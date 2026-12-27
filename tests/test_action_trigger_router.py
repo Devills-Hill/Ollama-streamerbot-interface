@@ -1575,6 +1575,28 @@ class TwitchSubscriptionAndRewardProviderBoundaryTests(unittest.TestCase):
             with self.subTest(event_type=event_type):
                 self.assertEqual(router.route(event, [action("reject", event_type)]), [])
 
+
+class TwitchAdBreakAndCheerProviderBoundaryTests(unittest.TestCase):
+    def test_ad_break_trigger_rejects_non_twitch_provider(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="other", platform="other",
+            event_type="channel.ad_break.begin", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="ad-break-provider-boundary", data={
+                "duration_seconds": 60, "is_automatic": True})
+        self.assertEqual(router.route(event, [action("reject",
+            "channel.ad_break.begin")]), [])
+
+    def test_cheer_trigger_rejects_non_twitch_provider_without_identity_filter(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="other", platform="other",
+            event_type="channel.cheer", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="cheer-provider-boundary",
+            data={"bits": 100, "message": "cheer"})
+        self.assertEqual(router.route(event, [action("reject",
+            "channel.cheer")]), [])
+
 if __name__ == "__main__":
     unittest.main()
 

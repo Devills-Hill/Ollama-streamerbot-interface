@@ -418,6 +418,8 @@ class NativeActionTriggerRouter:
                 if key in config and not _valid_obs_identifier(config[key]):
                     return False
         if trigger.get("type") == "channel.ad_break.begin":
+            if event.provider != "twitch":
+                return False
             for key in ("minimum_duration_seconds", "maximum_duration_seconds"):
                 value = config.get(key)
                 if key in config and (
@@ -443,6 +445,8 @@ class NativeActionTriggerRouter:
                     and event.data.get("is_automatic") is not config["is_automatic"]):
                 return False
         if trigger.get("type") == "channel.cheer":
+            if event.provider != "twitch":
+                return False
             for key in ("minimum_bits", "maximum_bits"):
                 value = config.get(key)
                 if key in config and (isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 10000000):

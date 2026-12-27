@@ -1096,3 +1096,7 @@
 
 ## 2026-12-27 — Close Twitch subscription and reward provider gaps
 - Subscription and Channel Points redemption trigger matching now enforce Twitch provider identity unconditionally, not only when optional user filters are present. Added regression tests for non-Twitch envelopes across subscription and redemption event types; execution pending.
+
+
+## 2026-12-27 — Close remaining cheer and ad-break provider gaps
+- Added unconditional Twitch provider checks for channel cheer and ad-break begin trigger matching. These routes no longer accept a non-Twitch envelope merely because no optional Twitch identity filter was configured. Added focused regression tests; execution pending.
