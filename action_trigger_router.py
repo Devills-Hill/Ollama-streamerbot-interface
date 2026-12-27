@@ -1278,9 +1278,12 @@ class NativeActionTriggerRouter:
                 return False
             if "minimum_amount" in config:
                 minimum = config["minimum_amount"]
-                if (isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0
+                if (isinstance(minimum, bool) or not isinstance(minimum, int)
+                        or not 0 <= minimum <= 10_000_000_000
                         or not isinstance(amount, Mapping) or isinstance(amount.get("value"), bool)
-                        or not isinstance(amount.get("value"), int) or amount["value"] < minimum):
+                        or not isinstance(amount.get("value"), int)
+                        or not 0 <= amount["value"] <= 10_000_000_000
+                        or amount["value"] < minimum):
                     return False
             if "user_id" in config or "user_login" in config:
                 if (kind != "donate" or event.provider != "twitch"
