@@ -974,3 +974,13 @@ if __name__ == "__main__":
         self.assertIn("state.triggerCatalogue.find(item=>item.type===type)", self.app_js)
         self.assertIn("entry.template_fields", self.app_js)
         self.assertNotIn('{match:/guest_star/', self.app_js)
+
+
+    def test_event_template_picker_renders_searchable_field_preview(self):
+        self.assertIn('search.placeholder="Filter available event fields"', self.app_js)
+        self.assertIn('fieldList.className="event-template-field-list"', self.app_js)
+        self.assertIn('field.element.hidden=!match', self.app_js)
+        self.assertIn('field.path.includes(query)', self.app_js)
+        self.assertIn('field.label.includes(query)', self.app_js)
+        self.assertIn('make("code",path)', self.app_js)
+        self.assertIn('button.setAttribute("aria-label","Insert ${"+path+"}")', self.app_js)
