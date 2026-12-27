@@ -1,3 +1,8 @@
+## 2026-12-27 — Add Core Text Join
+
+- Added `core.text.join` to combine a bounded array of text values with a literal delimiter, optionally skipping empty items. Source arrays are capped at 256 entries and joined output at 16 KiB; invalid inputs fail before destination mutation.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
 ## 2026-12-27 — Add Core Text Split
 
 - Added `core.text.split` to split an invocation text variable into a bounded array, with a non-empty literal delimiter and configurable maximum of 1–256 parts. The final part preserves any unsplit remainder; serialized output is capped at 16 KiB.
