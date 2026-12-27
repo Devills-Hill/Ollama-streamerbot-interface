@@ -84,7 +84,8 @@ def plan_native_command_subscriptions(
         isinstance(profile, dict)
         and profile.get("kind") == "command"
         and profile.get("enabled") is True
-        and profile.get("mode") in {"ai_prompt", "fixed_template", "built_in"}
+        and type(profile.get("mode")) is str
+        and profile["mode"] in {"ai_prompt", "fixed_template", "built_in"}
         for profile in profiles
     )
     if not enabled or not _has_command_triggered(event_catalog):
