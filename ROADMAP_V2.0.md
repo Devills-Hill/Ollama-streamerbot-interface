@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate durable idempotency lookup records
+- Keyed queue admission now validates the journal lookup response shape before using it. Malformed records degrade the journal and block further admission rather than raising an incidental attribute error or trusting invalid dedupe state. Added a scheduler regression; tests not executed.
+
 ## 2026-12-27 — Require journal idempotency lookup for keyed admission
 - When a durable invocation journal is configured, keyed action submissions now require its lookup capability. An incomplete backend degrades the journal and blocks all subsequent admissions rather than silently bypassing duplicate detection. Added a focused scheduler regression; tests not executed.
 
