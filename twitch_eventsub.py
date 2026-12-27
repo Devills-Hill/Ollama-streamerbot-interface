@@ -359,8 +359,10 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
         raise TwitchEventSubError("EventSub follow broadcaster, follower identity or timestamp is invalid.")
     # EventSub v2's followed_at is an RFC3339 timestamp. A merely non-empty
     # string is not a usable event time and must not reach trigger variables.
+    if "T" not in followed_at and "t" not in followed_at:
+        raise TwitchEventSubError("EventSub follow timestamp must use an RFC3339 date-time separator.")
     try:
-        parsed_followed_at = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+        parsed_followed_at = datetime.fromisoformat(followed_at.replace("Z", "+00:00").replace("t", "T"))
     except ValueError:
         raise TwitchEventSubError("EventSub follow timestamp is invalid.") from None
     if parsed_followed_at.tzinfo is None or parsed_followed_at.utcoffset() is None:

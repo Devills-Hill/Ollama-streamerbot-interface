@@ -4377,6 +4377,20 @@ class TwitchFollowDeliveryIdentityBoundaryTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_follow_notification(frame, broadcaster_user_id="123")
 
+    def test_follow_notification_rejects_non_rfc3339_space_separator(self):
+        frame = {
+            "metadata": {"message_type": "notification", "subscription_type": "channel.follow",
+                         "subscription_version": "2", "message_id": "delivery:space-time"},
+            "payload": {"event": {
+                "broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer", "user_id": "456",
+                "user_login": "viewer", "user_name": "Viewer",
+                "followed_at": "2026-12-24 12:00:00+00:00",
+            }},
+        }
+        with self.assertRaises(TwitchEventSubError):
+            normalize_follow_notification(frame, broadcaster_user_id="123")
+
     def test_follow_notification_preserves_valid_opaque_delivery_identity(self):
         frame = {
             "metadata": {
