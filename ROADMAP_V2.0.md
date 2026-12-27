@@ -1,3 +1,7 @@
+- 2026-12-27 — Shared Chat identity payload validation
+- Validate supplied host and participant Twitch IDs/logins and bounded display names while retaining compatibility with older normalized participant objects that omit optional identity fields. Added four regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch Raid payload validation
 - Validate viewer counts on every raid event, not only when thresholds are configured, and validate source/target channel login values whenever supplied. Added four regression tests.
 - Tests added but not executed.
