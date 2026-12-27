@@ -19,6 +19,7 @@ from twitch_http import read_bounded_json
 
 USERS_URL = "https://api.twitch.tv/helix/users"
 STREAMS_URL = "https://api.twitch.tv/helix/streams"
+GAMES_URL = "https://api.twitch.tv/helix/games"
 CHANNELS_URL = "https://api.twitch.tv/helix/channels"
 _TIMEOUT = (5, 15)
 _MAX_LOOKUPS = 100
@@ -342,6 +343,56 @@ class TwitchHelixClient:
             )
         except (KeyError, TypeError, ValueError):
             raise TwitchHelixRequestError("Twitch channel lookup returned an invalid record.") from None
+
+
+    def resolve_game_id(self, game_name: str) -> dict[str, str]:
+        """Resolve one exact category name without guessing between matches."""
+        if not isinstance(game_name, str) or not game_name.strip() or len(game_name) > 100 or any(ord(c)<32 or ord(c)==127 for c in game_name):
+            raise ValueError("A valid Twitch category name is required.")
+        try:
+            token=self._tokens.get_access_token()
+            response=self._session.get(GAMES_URL,params=[("name",game_name.strip())],headers={"Authorization":f"Bearer {token}","Client-Id":self._client_id},timeout=_TIMEOUT,stream=True)
+        except TwitchTokenError: raise
+        except requests.RequestException: raise TwitchHelixTransientError("Twitch category lookup could not reach the API.") from None
+        try:
+            if response.status_code==401:
+                self._tokens.invalidate(token); raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
+            if response.status_code==403: raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up categories.")
+            if response.status_code==429: raise TwitchHelixRateLimitError("Twitch category lookup is rate limited.")
+            if response.status_code>=500: raise TwitchHelixTransientError("Twitch category lookup is temporarily unavailable.")
+            if response.status_code!=200: raise TwitchHelixRequestError("Twitch category lookup was rejected.")
+            try: payload=read_bounded_json(response,max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError,TypeError): raise TwitchHelixRequestError("Twitch category lookup returned invalid JSON.") from None
+        except requests.RequestException: raise TwitchHelixTransientError("Twitch category lookup response was interrupted.") from None
+        finally: response.close()
+        if not isinstance(payload,dict) or not isinstance(payload.get("data"),list) or len(payload["data"])>100:
+            raise TwitchHelixRequestError("Twitch category lookup returned an invalid response.")
+        matches=[]
+        for item in payload["data"]:
+            if not isinstance(item,dict) or not isinstance(item.get("id"),str) or re.fullmatch(r"[0-9]{1,32}",item["id"]) is None or not isinstance(item.get("name"),str) or len(item["name"])>100:
+                raise TwitchHelixRequestError("Twitch category lookup returned an invalid record.")
+            if item["name"].casefold()==game_name.strip().casefold(): matches.append({"game_id":item["id"],"game_name":item["name"]})
+        if len(matches)!=1: raise LookupError("Twitch category name was not found uniquely; use its canonical game ID.")
+        return matches[0]
+
+    def update_channel_category(self,broadcaster_id: str,game_id: str,access_token: str)->bool:
+        """Submit one category mutation; ambiguous outcomes are never retried."""
+        ids=self._values([broadcaster_id],"user ID")
+        if len(ids)!=1 or re.fullmatch(r"[0-9]{1,32}",ids[0]) is None: raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if not isinstance(game_id,str) or re.fullmatch(r"[0-9]{1,32}",game_id) is None: raise ValueError("A canonical numeric Twitch game ID is required.")
+        if not isinstance(access_token,str) or not access_token or len(access_token)>8192 or any(ord(c)<33 or ord(c)==127 for c in access_token): raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response=self._session.patch(CHANNELS_URL,params=[("broadcaster_id",ids[0])],json={"game_id":game_id},headers={"Authorization":f"Bearer {access_token}","Client-Id":self._client_id},timeout=_TIMEOUT,stream=True,allow_redirects=False)
+        except requests.RequestException: raise TwitchHelixMutationUnknownError("Twitch may have applied the category change; verify before retrying.") from None
+        try:
+            status=response.status_code
+            if status==204: return True
+            if status==401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status==403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
+            if status==429: raise TwitchHelixRateLimitError("Twitch category update is rate limited; no automatic retry was made.")
+            if status>=500: raise TwitchHelixMutationUnknownError("Twitch may have applied the category change; verify before retrying.")
+            raise TwitchHelixRequestError("Twitch rejected the category update.")
+        finally: response.close()
 
     def update_channel_title(self, broadcaster_id: str, title: str, access_token: str) -> bool:
         """Set a broadcaster title once; transport/5xx failures are explicitly ambiguous."""
