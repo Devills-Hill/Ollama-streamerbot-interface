@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate native action queue idempotency keys
+- Queue admission now rejects leading/trailing whitespace, control characters, surrogate code points, invalid types, and overlong idempotency keys before indexing or durable journal access. Valid Unicode keys remain byte-for-byte unchanged. Added focused admission tests; execution pending.
+
 ## 2026-12-27 — Verify redemption retry recovery
 - Added regression coverage for clearing the exponential retry penalty after a successful reconciliation, alongside the first-failure delay test. Tests not executed.
 
