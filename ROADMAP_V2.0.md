@@ -664,3 +664,7 @@
 
 ## 2026-12-27 — Expose native Twitch chat moderation actions in the dashboard
 - Added dedicated editor entries for clearing chat and sending colored chat announcements. Chat clearing requires an explicit confirmation checkbox and persists the exact `confirm` flag validated by the action-definition layer; announcements expose message and supported color options. Existing runtime safety checks and OAuth scopes remain authoritative. Tests not executed.
+
+
+## 2026-12-27 — Complete dashboard palette for native Twitch channel controls
+- Added the existing native channel-tag and broadcast-language setters, raid cancellation, and poll/prediction lifecycle Actions to the workflow palette. Their existing dedicated editors, persisted-definition validation and runtime executors are reused; no new permission or execution path was introduced. Tests not executed.
