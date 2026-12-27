@@ -1169,6 +1169,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "scheduled": 0, "reason": "recovery_unavailable",
         }
 
+    def retry_native_twitch_pending_eventsub_deliveries(self) -> dict[str, Any]:
+        """Retry one bounded batch of retained EventSub notifications."""
+        with self._lock:
+            adapter = self.native_twitch_adapter
+            active = (
+                not self.stop_event.is_set()
+                and self.native_twitch_state == "connected"
+                and adapter is not None
+            )
+        if not active:
+            return {"retried": 0, "pending": 0, "reason": "session_not_active"}
+        retry = getattr(adapter, "retry_pending_eventsub_deliveries", None)
+        if not callable(retry):
+            return {"retried": 0, "pending": 0, "reason": "recovery_unavailable"}
+        result = retry()
+        return result if isinstance(result, dict) else {
+            "retried": 0, "pending": 0, "reason": "recovery_unavailable",
+        }
+
     def _native_twitch_status(self, state: str, detail: str = "", generation: int | None = None) -> None:
         normalized = state.casefold() if isinstance(state, str) else "unknown"
         invalidate_session = normalized in {"reconnecting", "handoff", "failed", "stopping", "stopped"}
