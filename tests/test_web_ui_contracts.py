@@ -835,6 +835,23 @@ class WebUIContractTests(unittest.TestCase):
 
 
 
+    def test_native_twitch_actions_are_all_selectable_and_have_editor_guidance(self):
+        help_start = self.app_js.index("const subactionHelp={")
+        help_end = self.app_js.index("\\n };", help_start)
+        help_block = self.app_js[help_start:help_end]
+        twitch_types = re.findall(r'^\\s*"(twitch\\.[^"]+)":\\{purpose:', help_block, re.MULTILINE)
+        self.assertTrue(twitch_types, "Native Twitch action help catalogue must not be empty")
+
+        picker_start = self.index_html.index('id="actions-step-type"')
+        picker_end = self.index_html.index("</select>", picker_start)
+        picker = self.index_html[picker_start:picker_end]
+        for action_type in twitch_types:
+            with self.subTest(action_type=action_type):
+                self.assertIn(f'<option value="{action_type}">', picker)
+                self.assertIn(f'"{action_type}"', self.app_js)
+                self.assertIn(f'step.type==="{action_type}"', self.app_js)
+                self.assertIn(f'"{action_type}":{{purpose:', help_block)
+
     def test_twitch_content_classification_action_is_discoverable_and_configurable(self):
         action_type = "twitch.channel.set_content_classification_labels"
         self.assertIn(f'"{action_type}":{{purpose:', self.app_js)
