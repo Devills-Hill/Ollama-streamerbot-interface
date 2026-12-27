@@ -1,3 +1,6 @@
+## 2026-12-27 — Surface invocation review audit warnings in dashboard
+- Dashboard now distinguishes a durable operator acknowledgement from a failed secondary activity-audit write, so operators are not told the acknowledgement failed after it committed. Added a focused frontend-source regression; tests not executed.
+
 ## 2026-12-27 — Preserve committed invocation acknowledgements on audit failure
 - Review acknowledgement is durably committed before its secondary activity audit. If that audit fails, the API now reports the committed acknowledgement as successful with `audit_recorded: false`, avoiding misleading failures and duplicate client retries. Added endpoint regression; tests not executed.
 
