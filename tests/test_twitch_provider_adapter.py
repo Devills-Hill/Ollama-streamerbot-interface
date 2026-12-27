@@ -4343,3 +4343,42 @@ class NativeTwitchGuestStarMappingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(self._event(
                 "channel.guest_star_session.begin", {"broadcaster_user_id": "channel-1"}))
+
+
+class NativeTwitchSharedChatMappingTests(unittest.TestCase):
+    def _event(self, event_type, data):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shared-chat-1", data=data,
+        )
+
+    def test_shared_chat_begin_exposes_host_and_participants(self):
+        mapped = normalized_twitch_event_to_runtime(self._event(
+            "channel.shared_chat.begin", {
+                "session_id": "session-1",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+                "broadcaster_user_name": "Broadcaster",
+                "host_broadcaster_user_id": "200", "host_broadcaster_user_login": "host",
+                "host_broadcaster_user_name": "Host",
+                "participants": [
+                    {"broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+                     "broadcaster_user_name": "Broadcaster"},
+                    {"broadcaster_user_id": "200", "broadcaster_user_login": "host",
+                     "broadcaster_user_name": "Host"},
+                ],
+            }))
+        self.assertEqual(mapped["type"], "SharedChatSessionStarted")
+        self.assertEqual(mapped["data"]["participants"][1]["broadcaster_user_id"], "200")
+        self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.shared_chat.begin")
+
+    def test_shared_chat_end_does_not_require_participants(self):
+        mapped = normalized_twitch_event_to_runtime(self._event(
+            "channel.shared_chat.end", {
+                "session_id": "session-1",
+                "broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+                "broadcaster_user_name": "Broadcaster",
+                "host_broadcaster_user_id": "200", "host_broadcaster_user_login": "host",
+                "host_broadcaster_user_name": "Host",
+            }))
+        self.assertEqual(mapped["type"], "SharedChatSessionEnded")
