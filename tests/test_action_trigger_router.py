@@ -5559,3 +5559,37 @@ class TwitchAdBreakPayloadValidationRegressionTests(unittest.TestCase):
     def test_ad_break_accepts_valid_payload(self):
         trigger = {"type": "channel.ad_break.begin", "config": {"minimum_duration_seconds": 30}}
         self.assertTrue(matches_trigger(trigger, self._event()))
+
+
+class TwitchBanUnbanPayloadValidationRegressionTests(unittest.TestCase):
+    def _event(self, event_type="channel.ban", data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "target", "user_name": "Target", "moderator_user_id": "300",
+            "moderator_user_login": "moderator", "moderator_user_name": "Moderator",
+            "reason": "Rule violation", "is_permanent": True,
+            "banned_at": "2026-12-27T12:00:00Z", "ends_at": None}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=event_type,
+            channel_id=channel_id, data=payload)
+
+    def test_ban_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.ban", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_ban_rejects_missing_target_user_id(self):
+        trigger = {"type": "channel.ban", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"user_id": None})))
+
+    def test_ban_rejects_invalid_timestamp(self):
+        trigger = {"type": "channel.ban", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"banned_at": "yesterday"})))
+
+    def test_ban_rejects_non_boolean_permanence(self):
+        trigger = {"type": "channel.ban", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"is_permanent": 1})))
+
+    def test_unban_accepts_valid_scoped_payload(self):
+        trigger = {"type": "channel.unban", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._event("channel.unban")))
