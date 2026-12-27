@@ -1383,6 +1383,43 @@ class NativeActionTriggerRouter:
         if trigger.get("type") in {"channel.moderator", "channel.vip", "channel.shield_mode"}:
             if event.provider != "twitch":
                 return False
+            is_shield = trigger.get("type") == "channel.shield_mode"
+            expected_suffixes = {"begin", "end"} if is_shield else {"add", "remove"}
+            suffix = event.event_type.rsplit(".", 1)[-1]
+            if suffix not in expected_suffixes:
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            identity_id_key = "moderator_user_id" if is_shield else "user_id"
+            if not _is_twitch_user_id(event.data.get(identity_id_key)):
+                return False
+            identity_login_keys = (
+                ("moderator_user_login",) if is_shield else ("user_login",)
+            )
+            identity_name_keys = (
+                ("moderator_user_name",) if is_shield else ("user_name",)
+            )
+            for key in ("broadcaster_user_login",) + identity_login_keys:
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name",) + identity_name_keys:
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            for key in (("started_at", "ended_at") if is_shield else ("created_at",)):
+                value = event.data.get(key)
+                if value is not None and (
+                        not isinstance(value, str) or len(value) > 64
+                        or not re.fullmatch(
+                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                            value, flags=re.ASCII)):
+                    return False
             event_types = config.get("event_types")
             allowed_event_types = (
                 {"begin", "end"} if trigger.get("type") == "channel.shield_mode"
