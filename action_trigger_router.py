@@ -285,7 +285,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.shoutout":
             allowed = common_keys | {"event_types", "minimum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "to_broadcaster_user_id", "to_broadcaster_user_login", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.cheer":
-            allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains"}
+            allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login"}
         elif trigger.get("type") == "channel.hype_train":
             allowed = common_keys | {"event_types", "minimum_level", "minimum_total", "contribution_user_id", "contribution_type", "minimum_contribution_total"}
         elif trigger.get("type") == "channel.poll":
@@ -406,6 +406,11 @@ class NativeActionTriggerRouter:
                     or ("maximum_bits" in config and bits > config["maximum_bits"]) or not isinstance(message, str)
                     or ("message_contains" in config and config["message_contains"].casefold() not in message.casefold())):
                 return False
+            for key in ("user_id", "user_login"):
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key]
+                        or len(config[key]) > 256 or event.data.get(key) != config[key]):
+                    return False
         if trigger.get("type") == "channel.follow":
             if event.provider != "twitch":
                 return False

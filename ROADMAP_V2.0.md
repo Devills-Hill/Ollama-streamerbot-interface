@@ -1,3 +1,6 @@
+## 2026-12-27 — Add exact cheerer identity filters to native Twitch Cheer Actions
+- Cheer triggers can now require the exact cheering user's Twitch ID and/or login; filters fail closed when identity is missing or malformed. Added focused identity match/mismatch regressions; tests not executed.
+
 ## 2026-12-27 — Harden channel content-label Action matching
 - Channel-update content-label filters now require a well-formed list of strings in the event envelope, preventing malformed provider payloads from causing membership TypeErrors or accidental matches. Added focused regression coverage; tests not executed.
 

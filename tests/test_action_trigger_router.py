@@ -931,6 +931,26 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             fresh = NativeActionTriggerRouter()
             self.assertEqual(fresh.route(event, [action("no-match", "channel.cheer", config=config)]), [])
 
+    def test_cheer_trigger_filters_exact_cheerer_identity(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.cheer",
+            channel_id="123", actor_id="456", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="cheer-identity", data={"bits": 250, "message": "great stream",
+                "user_id": "456", "user_login": "cheerer"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("identity", "channel.cheer", config={
+            "user_id": "456", "user_login": "cheerer"})])), 1)
+        for config in ({"user_id": "other"}, {"user_login": "other"},
+                       {"user_id": None}, {"user_login": []}, {"user_login": ""}):
+            with self.subTest(config=config):
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("no-match", "channel.cheer", config=config)]), [])
+        missing_identity = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.cheer", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="cheer-no-identity",
+            data={"bits": 250, "message": "great stream"})
+        self.assertEqual(router.route(missing_identity, [
+            action("identified", "channel.cheer", config={"user_id": "456"})]), [])
+
     def test_numeric_range_filters_fail_closed_on_invalid_bounds(self):
         raid_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.raid",
