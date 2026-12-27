@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden redemption status update routing
+- Native Twitch redemption update events now require a non-empty bounded redemption ID before matching or action execution. Added coverage for missing, malformed, overlong and valid IDs alongside status-filter matching. Tests added, not executed.
+
 ## 2026-12-27 — Match redemption editor identity limits
 - Dashboard redeemer identity inputs now cap Twitch user IDs at 32 characters and login/display names at 25, matching server-side validation. Added editor regression coverage. Tests added, not executed.
 
