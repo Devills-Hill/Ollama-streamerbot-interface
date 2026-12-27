@@ -2496,3 +2496,9 @@
 ## 2026-12-27 — Source template suggestions from the native trigger catalogue
 - Added `template_fields` metadata to supported chat and Twitch channel trigger definitions. The dashboard now derives its nested event-field insertion suggestions from the same API catalogue used to configure triggers, removing the duplicated hard-coded trigger schema from the editor.
 - Added a UI contract regression covering the published schemas and catalogue-driven lookup. Test added, not executed.
+
+
+## 2026-12-27 — Expand catalogue-backed template fields across runtime triggers
+- Corrected the template schema placement so `template_fields` is a top-level trigger property (the dashboard's catalogue lookup contract), rather than accidentally nesting it inside the Platform filter field. Existing chat and Twitch channel schemas now become discoverable.
+- Added field suggestions for moderation, stream markers, cheers, raids, chat notices/moderation, reward redemptions, ad breaks, stream lifecycle, quotes, variables, OBS, timers, file watchers and custom events.
+- Added catalogue structure and coverage regressions. Tests added, not executed.
