@@ -2490,9 +2490,52 @@ class NativeActionTriggerRouter:
                         key: value for key, value in fields.items()
                         if value is not None
                     })
+                if event.provider == "twitch" and event.event_type == "channel.chat_settings.update":
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    moderator_id = event.data.get("moderator_user_id")
+                    scope_valid = (
+                        _is_twitch_user_id(broadcaster_id)
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    fields = {
+                        "chatSettingsUpdated": True,
+                        "chatSettingsEventType": "update",
+                        "broadcastUserId": broadcaster_id if scope_valid else None,
+                        "broadcastUser": event.data.get("broadcaster_user_name") if scope_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if scope_valid else None,
+                    }
+                    if scope_valid and _is_twitch_user_id(moderator_id):
+                        fields["moderatorId"] = moderator_id
+                        login = event.data.get("moderator_user_login")
+                        name = event.data.get("moderator_user_name")
+                        if isinstance(login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", login, flags=re.ASCII):
+                            fields["moderatorLogin"] = login
+                        if isinstance(name, str) and 0 < len(name) <= 100 and not any(ord(c) < 32 or ord(c) == 127 for c in name):
+                            fields["moderatorName"] = name
+                    for source, target in (
+                        ("emote_mode", "emoteMode"),
+                        ("follower_mode", "followerMode"),
+                        ("slow_mode", "slowMode"),
+                        ("subscriber_mode", "subscriberMode"),
+                        ("unique_chat_mode", "uniqueChatMode"),
+                        ("non_moderator_chat_delay", "nonModeratorChatDelay"),
+                    ):
+                        value = event.data.get(source)
+                        if type(value) is bool:
+                            fields[target] = value
+                    for source, target in (
+                        ("follower_mode_duration", "followerModeDurationMinutes"),
+                        ("slow_mode_wait_time", "slowModeWaitTimeSeconds"),
+                        ("non_moderator_chat_delay_duration", "nonModeratorChatDelaySeconds"),
+                    ):
+                        value = event.data.get(source)
+                        if type(value) is int and 0 <= value <= 86400:
+                            fields[target] = value
+                    action_arguments.update({key: value for key, value in fields.items() if value is not None})
                 if event.provider == "twitch" and event.event_type in {
                     "channel.shield_mode.begin", "channel.shield_mode.end",
-                }:
+                }
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     moderator_id = event.data.get("moderator_user_id")
                     scope_valid = (
