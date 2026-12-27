@@ -3441,8 +3441,17 @@ class NativeActionService:
                     if unknown else (str(exc)[:300] or "Twitch rejected custom reward creation."),
                     result={"confirmed": False, "outcome_unknown": unknown}, has_result=True,
                 )
-            if not isinstance(result, dict) or not isinstance(result.get("id"), str):
-                return StepExecutionOutcome("Twitch returned an invalid custom reward acknowledgement.")
+            reward_id = result.get("id") if isinstance(result, dict) else None
+            if (not isinstance(reward_id, str) or not reward_id.isascii()
+                    or not reward_id.isdecimal() or not 1 <= len(reward_id) <= 64):
+                # The create request has already crossed the network boundary. A
+                # malformed acknowledgement cannot prove that Twitch rejected it;
+                # mark it ambiguous so callers do not blindly create duplicates.
+                context.variables.set("twitchCustomRewardCreateOutcomeUnknown", True)
+                return StepExecutionOutcome(
+                    "Twitch returned an invalid custom reward acknowledgement; verify Twitch before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                )
             context.variables.set(base, result)
             context.variables.set(base + "Id", result["id"])
             context.variables.set("twitchCustomRewardCreated", True)
