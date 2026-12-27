@@ -1,3 +1,6 @@
+## 2026-12-27 — Reject unhashable journal lifecycle statuses
+- Queue admission now type-checks the durable lifecycle status before set membership validation. Array/object status values therefore degrade the journal cleanly instead of leaking `TypeError` while leaving admission enabled. Added focused malformed-status regressions; tests not executed.
+
 ## 2026-12-27 — Validate idempotency record identity and lifecycle
 - Durable idempotency lookup validation now requires the returned key to match the requested key, bounds the retained job identifier, and accepts only known invocation lifecycle states. Invalid records degrade the journal and block admission. Added focused malformed-record cases; tests not executed.
 
