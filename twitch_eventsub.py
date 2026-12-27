@@ -57,6 +57,9 @@ CHANNEL_UPDATE_VERSION = "2"
 STREAM_MARKER_TYPE = "channel.stream_marker"
 STREAM_MARKER_VERSION = "1"
 
+SHOUTOUT_EVENT_TYPES = {"channel.shoutout.create", "channel.shoutout.receive"}
+SHOUTOUT_EVENT_VERSION = "1"
+
 AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
 AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
 AUTOMOD_MESSAGE_HOLD_VERSION = "2"
@@ -761,6 +764,55 @@ def normalize_stream_marker_notification(frame: dict[str, Any], *, broadcaster_u
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=STREAM_MARKER_TYPE,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
         occurred_at=created_at, delivery_id=delivery_id, data=data)
+
+
+
+def normalize_shoutout_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification" or event_type not in SHOUTOUT_EVENT_TYPES
+            or metadata.get("subscription_version") != SHOUTOUT_EVENT_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported shoutout event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "shoutout event")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub shoutout notification is for a different broadcaster.")
+    if isinstance(event.get("viewer_count"), bool) or not isinstance(event.get("viewer_count"), int) or event["viewer_count"] < 0:
+        raise TwitchEventSubError("EventSub shoutout viewer count is invalid.")
+    data = {"broadcaster_user_id": broadcaster_user_id, "viewer_count": event["viewer_count"]}
+    for key in ("broadcaster_user_login", "broadcaster_user_name"):
+        if not _safe_eventsub_text(event.get(key), maximum=256):
+            raise TwitchEventSubError("EventSub shoutout broadcaster details are invalid.")
+        data[key] = event[key]
+    if event_type == "channel.shoutout.create":
+        fields = ("moderator_user_id", "moderator_user_login", "moderator_user_name",
+                  "to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name")
+        actor_id = event.get("moderator_user_id")
+        if not all(_safe_twitch_user_id(event.get(k)) for k in ("moderator_user_id", "to_broadcaster_user_id")):
+            raise TwitchEventSubError("EventSub shoutout participant identity is invalid.")
+        if not all(_safe_eventsub_text(event.get(k), maximum=256) for k in fields if not k.endswith("_id")):
+            raise TwitchEventSubError("EventSub shoutout participant details are invalid.")
+        data.update({k: event[k] for k in fields})
+        occurred_at = _validated_eventsub_timestamp(event.get("started_at"), "shoutout")
+        for key in ("cooldown_ends_at", "target_cooldown_ends_at"):
+            if key in event:
+                data[key] = _validated_eventsub_timestamp(event[key], key, optional=True)
+    else:
+        actor_id = event.get("from_broadcaster_user_id")
+        if not _safe_twitch_user_id(actor_id):
+            raise TwitchEventSubError("EventSub shoutout sender identity is invalid.")
+        for key in ("from_broadcaster_user_login", "from_broadcaster_user_name"):
+            if not _safe_eventsub_text(event.get(key), maximum=256):
+                raise TwitchEventSubError("EventSub shoutout sender details are invalid.")
+            data[key] = event[key]
+        data["from_broadcaster_user_id"] = actor_id
+        occurred_at = _validated_eventsub_timestamp(event.get("started_at"), "received shoutout")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id,
+        occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
 def normalize_charity_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -2016,6 +2068,21 @@ class TwitchEventSubSubscriptionClient:
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
+
+    def subscribe_shoutouts(self, *, broadcaster_user_id: str, moderator_user_id: str,
+                            session_id: str) -> dict[str, dict[str, str]]:
+        if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(moderator_user_id)
+                or not _safe_eventsub_text(session_id, maximum=256)):
+            raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
+        results = {}
+        for event_type in sorted(SHOUTOUT_EVENT_TYPES):
+            body = {"type": event_type, "version": SHOUTOUT_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": broadcaster_user_id.strip(),
+                                  "moderator_user_id": moderator_user_id.strip()},
+                    "transport": {"method": "websocket", "session_id": session_id.strip()}}
+            results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
+        return results
+
     def subscribe_stream_marker(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
         body = {"type": STREAM_MARKER_TYPE, "version": STREAM_MARKER_VERSION,
                 "condition": {"user_id": broadcaster_user_id},
@@ -3231,6 +3298,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_channel_update_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == STREAM_MARKER_TYPE:
                 event = normalize_stream_marker_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in SHOUTOUT_EVENT_TYPES:
+                event = normalize_shoutout_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in CHARITY_EVENT_TYPES:
                 event = normalize_charity_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
@@ -3836,6 +3905,19 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             self._subscribe_optional(
+                "shoutouts", getattr(self.broadcaster_subscription_client, "subscribe_shoutouts", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": kind, "version": SHOUTOUT_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id,
+                                  "moderator_user_id": self.broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}
+                    for kind in sorted(SHOUTOUT_EVENT_TYPES)],
+                expected_session_generation=session_generation,
+                moderator_user_id=self.broadcaster_user_id, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
                 "ad_breaks",
                 getattr(self.broadcaster_subscription_client, "subscribe_ad_break_begin", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
@@ -3863,7 +3945,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers", "shoutouts")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
