@@ -3970,3 +3970,57 @@ class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
             with self.subTest(config=config):
                 self.assertEqual(router.route(event, [action("follow-reject",
                     "channel.follow", config=config)]), [])
+
+
+class TwitchSubscriptionActionVariableTests(unittest.TestCase):
+    def test_subscribe_event_exposes_recipient_and_gifter_variables(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscribe",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="sub-vars-1",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                "broadcaster_user_login": "channel", "user_id": "200",
+                "user_name": "Recipient", "user_login": "recipient",
+                "tier": "1000", "is_gift": True,
+                "gifter_user_id": "300", "gifter_user_name": "Gifter",
+                "gifter_user_login": "gifter",
+            },
+        )
+        matches = router.route(event, [action("subscription", "channel.subscription")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["user"], "Recipient")
+        self.assertEqual(args["userName"], "recipient")
+        self.assertEqual(args["userId"], "200")
+        self.assertEqual(args["gifter"], "Gifter")
+        self.assertEqual(args["gifterName"], "gifter")
+        self.assertEqual(args["gifterId"], "300")
+        self.assertTrue(args["isGift"])
+        self.assertEqual(args["subscriptionTier"], 1000)
+        self.assertEqual(args["subscriptionEventType"], "channel.subscribe")
+
+    def test_gift_batch_exposes_gift_counts_without_inventing_recipient(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift", channel_id="100",
+            account_id="100", actor_id="300",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="gift-vars-1",
+            data={"broadcaster_user_id": "100", "user_id": "300",
+                  "user_name": "Gifter", "user_login": "gifter",
+                  "tier": "2000", "is_anonymous": False,
+                  "total": 5, "cumulative_total": 12},
+        )
+        matches = router.route(event, [action("gift", "channel.subscription")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["user"], "Gifter")
+        self.assertTrue(args["isGift"])
+        self.assertEqual(args["tier"], "tier 2")
+        self.assertEqual(args["subscriptionTier"], 2000)
+        self.assertEqual(args["totalGifts"], 5)
+        self.assertEqual(args["totalSubsGifted"], 12)
+        self.assertFalse(args["anonymous"])
+        self.assertNotIn("gifter", args)
