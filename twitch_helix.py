@@ -375,32 +375,62 @@ class TwitchHelixClient:
 
     def resolve_game_id(self, game_name: str) -> dict[str, str]:
         """Resolve one exact category name without guessing between matches."""
-        if not isinstance(game_name, str) or not game_name.strip() or len(game_name) > 100 or any(ord(c)<32 or ord(c)==127 for c in game_name):
+        if (not isinstance(game_name, str) or not game_name.strip() or len(game_name) > 100
+                or any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF
+                       for char in game_name)):
             raise ValueError("A valid Twitch category name is required.")
+        requested_name = game_name.strip()
         try:
-            token=self._tokens.get_access_token()
-            response=self._session.get(GAMES_URL,params=[("name",game_name.strip())],headers={"Authorization":f"Bearer {token}","Client-Id":self._client_id},timeout=_TIMEOUT,stream=True)
-        except TwitchTokenError: raise
-        except requests.RequestException: raise TwitchHelixTransientError("Twitch category lookup could not reach the API.") from None
+            token = self._tokens.get_access_token()
+            response = self._session.get(
+                GAMES_URL,
+                params=[("name", requested_name)],
+                headers={"Authorization": f"Bearer {token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT,
+                stream=True,
+            )
+        except TwitchTokenError:
+            raise
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch category lookup could not reach the API.") from None
         try:
-            if response.status_code==401:
-                self._tokens.invalidate(token); raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
-            if response.status_code==403: raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up categories.")
-            if response.status_code==429: raise TwitchHelixRateLimitError("Twitch category lookup is rate limited.")
-            if response.status_code>=500: raise TwitchHelixTransientError("Twitch category lookup is temporarily unavailable.")
-            if response.status_code!=200: raise TwitchHelixRequestError("Twitch category lookup was rejected.")
-            try: payload=read_bounded_json(response,max_bytes=_MAX_RESPONSE_BYTES)
-            except (ValueError,TypeError): raise TwitchHelixRequestError("Twitch category lookup returned invalid JSON.") from None
-        except requests.RequestException: raise TwitchHelixTransientError("Twitch category lookup response was interrupted.") from None
-        finally: response.close()
-        if not isinstance(payload,dict) or not isinstance(payload.get("data"),list) or len(payload["data"])>100:
+            status = response.status_code
+            if status == 401:
+                self._tokens.invalidate(token)
+                raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up categories.")
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch category lookup is rate limited.")
+            if status >= 500:
+                raise TwitchHelixTransientError("Twitch category lookup is temporarily unavailable.")
+            if status != 200:
+                raise TwitchHelixRequestError("Twitch category lookup was rejected.")
+            try:
+                payload = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixRequestError("Twitch category lookup returned invalid or oversized JSON.") from None
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch category lookup response was interrupted.") from None
+        finally:
+            response.close()
+
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list) or len(payload["data"]) > 100:
             raise TwitchHelixRequestError("Twitch category lookup returned an invalid response.")
-        matches=[]
+        matches = []
         for item in payload["data"]:
-            if not isinstance(item,dict) or not isinstance(item.get("id"),str) or re.fullmatch(r"[0-9]{1,32}",item["id"]) is None or not isinstance(item.get("name"),str) or len(item["name"])>100:
+            if not isinstance(item, dict):
                 raise TwitchHelixRequestError("Twitch category lookup returned an invalid record.")
-            if item["name"].casefold()==game_name.strip().casefold(): matches.append({"game_id":item["id"],"game_name":item["name"]})
-        if len(matches)!=1: raise LookupError("Twitch category name was not found uniquely; use its canonical game ID.")
+            game_id, name = item.get("id"), item.get("name")
+            if (not isinstance(game_id, str) or re.fullmatch(r"[0-9]{1,32}", game_id) is None
+                    or not isinstance(name, str) or not name or len(name) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF
+                           for char in name)):
+                raise TwitchHelixRequestError("Twitch category lookup returned an invalid record.")
+            if name.casefold() == requested_name.casefold():
+                matches.append({"game_id": game_id, "game_name": name})
+        if len(matches) != 1:
+            raise LookupError("Twitch category name was not found uniquely; use its canonical game ID.")
         return matches[0]
 
 
