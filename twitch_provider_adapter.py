@@ -665,6 +665,50 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                          "channel_id": event.channel_id, "account_id": event.account_id,
                          "event_type": event.event_type}},
         }
+    if event.event_type in {
+            "channel.guest_star_session.begin", "channel.guest_star_session.end",
+            "channel.guest_star_guest.update", "channel.guest_star_settings.update"}:
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch Guest Star event has an invalid broadcaster identity.")
+        settings_update = event.event_type == "channel.guest_star_settings.update"
+        if settings_update:
+            required = ("is_moderator_send_live_enabled", "is_browser_source_audio_enabled",
+                        "slot_count", "group_layout")
+            if (any(type(data.get(key)) is not bool for key in required[:2])
+                    or isinstance(data.get("slot_count"), bool)
+                    or not isinstance(data.get("slot_count"), int)
+                    or not 1 <= data["slot_count"] <= 6
+                    or data.get("group_layout") not in {
+                        "tiled", "screenshare", "horizontal_top", "horizontal_bottom",
+                        "vertical_left", "vertical_right"}):
+                raise ValueError("Normalized Twitch Guest Star settings are incomplete.")
+        else:
+            session_id = data.get("session_id")
+            if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 256:
+                raise ValueError("Normalized Twitch Guest Star session identity is invalid.")
+        guest_id = data.get("guest_user_id")
+        if guest_id is not None and (not isinstance(guest_id, str) or not guest_id.isascii()
+                                     or not guest_id.isdigit() or len(guest_id) > 64):
+            raise ValueError("Normalized Twitch Guest Star guest identity is invalid.")
+        for key in ("broadcaster_user_login", "broadcaster_user_name",
+                    "guest_user_login", "guest_user_name", "slot_id", "state"):
+            value = data.get(key)
+            if value is not None and (not isinstance(value, str) or len(value) > 256):
+                raise ValueError("Normalized Twitch Guest Star metadata is invalid.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch",
+            "type": {
+                "channel.guest_star_session.begin": "GuestStarSessionStarted",
+                "channel.guest_star_session.end": "GuestStarSessionEnded",
+                "channel.guest_star_guest.update": "GuestStarGuestUpdated",
+                "channel.guest_star_settings.update": "GuestStarSettingsUpdated",
+            }[event.event_type],
+            "delivery_id": event.delivery_id,
+            "data": {**data, "meta": {"provider": "twitch", "platform": "twitch",
+                "event_type": event.event_type, "delivery_id": event.delivery_id,
+                "channel_id": event.channel_id, "account_id": event.account_id}},
+        }
     if event.event_type in STREAM_EVENT_TYPES:
         expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
         if event.data.get("broadcaster_user_id") != event.channel_id:
