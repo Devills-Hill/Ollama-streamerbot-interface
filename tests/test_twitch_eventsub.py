@@ -4328,6 +4328,50 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertNotIn(key, client._optional_retry_state)
         self.assertEqual(client.diagnostics()["optional_recovery_history"][-1]["result"], "recovered")
 
+    def test_optional_authorization_failure_preserves_enabled_sibling_health(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        specs = [
+            {"type": "channel.ban", "version": "1"},
+            {"type": "channel.unban", "version": "1"},
+        ]
+        client._optional_subscription_specs = {"moderation": (object(), specs)}
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "enabled", "reason": ""},
+            "channel_subscriptions": {"status": "enabled", "reason": ""},
+            "ad_breaks": {"status": "enabled", "reason": ""},
+            "moderation": {
+                "status": "partial", "reason": "old",
+                "events": {
+                    "channel.ban": {"status": "enabled"},
+                    "channel.unban": {"status": "unavailable", "reason": "old"},
+                },
+            },
+        }
+        client._optional_retry_state = {
+            ("moderation", "channel.unban"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def reject_authorization(*args, **kwargs):
+            raise TwitchEventSubAuthenticationError("sensitive provider detail")
+
+        client._subscribe_optional = reject_authorization
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(client.optional_subscription_status["moderation"]["status"], "partial")
+        self.assertEqual(client.optional_subscription_status["moderation"]["events"]["channel.ban"]["status"], "enabled")
+        self.assertEqual(client._optional_retry_state[("moderation", "channel.unban")]["status"], "blocked")
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+        self.assertEqual(client.broadcaster_subscriptions_error, "TwitchEventSubAuthenticationError")
+
     def test_stale_optional_recovery_result_cannot_mutate_replacement_session(self):
         entered = threading.Event()
         release = threading.Event()
