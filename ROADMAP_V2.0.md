@@ -1,3 +1,6 @@
+## 2026-12-27 — Complete snake_case Twitch redemption template variables
+- Native Action redemption contexts now expose snake_case reward title, prompt, cost and broadcaster/redeemer identity fields alongside the existing Streamer.bot-compatible aliases. Added focused router assertions; tests added, not executed.
+
 ## 2026-12-27 — Validate Native Action command tokens in the editor
 - The dashboard now validates the command-token grammar before saving, enforces 1–25 unique aliases, and reports actionable errors for malformed prefixes, names, and duplicates. Added a focused editor contract test; tests added, not executed.
 
