@@ -628,6 +628,29 @@ class ActiveActionLookupTests(unittest.TestCase):
 
 
 
+    def test_missing_idempotency_lookup_degrades_and_blocks_keyed_admission(self):
+        class IncompleteJournal:
+            def __init__(self):
+                self.record_calls = 0
+            def record(self, *args, **kwargs):
+                self.record_calls += 1
+
+        journal = IncompleteJournal()
+        scheduler = ActionQueueScheduler(invocation_journal=journal)
+        try:
+            with self.assertRaisesRegex(OSError, "does not support idempotency lookup"):
+                scheduler.submit(
+                    "first", lambda cancel: None,
+                    idempotency_key="event-missing-lookup",
+                )
+            self.assertEqual(journal.record_calls, 0)
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+            with self.assertRaisesRegex(OSError, "journal is degraded"):
+                scheduler.submit("second", lambda cancel: None)
+            self.assertEqual(journal.record_calls, 0)
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
+
     def test_idempotency_lookup_failure_degrades_and_blocks_admission(self):
         class LookupFailureJournal:
             def __init__(self):
