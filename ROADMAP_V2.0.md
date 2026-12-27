@@ -1,3 +1,6 @@
+## 2026-12-27 — Twitch chat deletion action/runtime regression coverage
+- Added focused action-executor tests for validated message IDs, cancellation, verified broadcaster/moderator context, safety rechecks and structured success results. Added runtime wiring tests for active channel, moderator identity and safety interlocks. Tests added, not executed.
+
 ## 2026-12-27 — Guarded Twitch chat-message deletion action
 - Registered `twitch.chat.message.delete` with explicit message ID configuration, execution cancellation/deadline checks, active broadcaster and moderator identity verification, and the final runtime safety/emergency-stop interlock. Dispatches only through the native adapter's moderator-authorized Helix transport.
 
