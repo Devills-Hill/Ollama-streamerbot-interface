@@ -224,3 +224,14 @@ def test_reward_redemption_identity_editor_uses_twitch_field_limits():
     assert 'field("Redeemer login (exact)","user_login","text","",25)' in app
     assert 'field("Redeemer display name (exact)","user_name","text","",25)' in app
 
+
+
+def test_core_variable_decrement_is_available_and_round_trips_editor_configuration():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.decrement">Core · Decrement execution variable</option>' in html
+    assert 'step.type==="core.variables.decrement"' in app
+    assert 'step.type==="core.variables.decrement"?"Decrement amount":"Increment amount"' in app
+    assert 'step.type==="core.variables.decrement"?"Decrement by":"Increment by"' in app
+    assert '"core.variables.decrement":{purpose:"Decrements a numeric execution variable."' in app
+    assert 'type==="core.variables.decrement")config={name:value||"counter",amount:1}' in app
