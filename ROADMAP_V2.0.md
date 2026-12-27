@@ -1,3 +1,6 @@
+## 2026-12-27 — Twitch shoutout Helix transport
+- Added a dedicated moderator-token Helix shoutout operation requiring `moderator:manage:shoutouts`, explicit target validation and a confirmed HTTP 204 acknowledgement. Ambiguous transport/server outcomes are marked unknown to prevent duplicate automatic sends; exposed through the native Twitch provider adapter.
+
 ## 2026-12-27 — Native Twitch shoutout action
 - Added a guarded `twitch.shoutout.create` action executor with explicit broadcaster/moderator/target identities, cancellation/deadline/authorization rechecks at the provider boundary, and ambiguous-outcome handling that prevents unsafe automatic retries. Provider transport remains injected by the application runtime.
 
