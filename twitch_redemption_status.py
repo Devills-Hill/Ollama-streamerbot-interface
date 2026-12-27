@@ -189,18 +189,44 @@ class TwitchRedemptionStatusStore:
                 pass
             raise
 
+    @classmethod
+    def validate_creation(cls, *, broadcaster_id: str, redemption_id: str,
+                          reward_id: str, status: str, delivery_id: str,
+                          created_at: str = "") -> None:
+        """Validate a creation notification before any runtime side effect."""
+        for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
+            if not cls._identity(value):
+                raise ValueError("A canonical provider identity is required.")
+        if (not cls._numeric_identity(broadcaster_id) or not cls._numeric_identity(reward_id)
+                or type(status) is not str or status != "unfulfilled"):
+            raise ValueError("Twitch redemption creation state must be unfulfilled.")
+        if not cls._valid_timestamp(created_at):
+            raise ValueError("Redemption creation timestamp is invalid.")
+
+    @classmethod
+    def validate_update(cls, *, broadcaster_id: str, redemption_id: str,
+                        reward_id: str, status: str, delivery_id: str,
+                        updated_at: str = "") -> None:
+        """Validate a terminal update before any runtime side effect."""
+        for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
+            if not cls._identity(value):
+                raise ValueError("A canonical provider identity is required.")
+        if not cls._numeric_identity(broadcaster_id) or not cls._numeric_identity(reward_id):
+            raise ValueError("Twitch account and reward IDs must be numeric.")
+        if type(status) is not str or status not in _STATUSES - {"unfulfilled"}:
+            raise ValueError("A terminal redemption status is required.")
+        if not cls._valid_timestamp(updated_at):
+            raise ValueError("Redemption update timestamp is invalid.")
+
     def record_creation(self, *, broadcaster_id: str, redemption_id: str,
                         reward_id: str, status: str, delivery_id: str,
                         created_at: str = "") -> str:
         """Track a newly observed redemption so periodic Helix reconciliation can recover it."""
-        for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
-            if not self._identity(value):
-                raise ValueError("A canonical provider identity is required.")
-        if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
-                or type(status) is not str or status != "unfulfilled"):
-            raise ValueError("Twitch redemption creation state must be unfulfilled.")
-        if not self._valid_timestamp(created_at):
-            raise ValueError("Redemption creation timestamp is invalid.")
+        self.validate_creation(
+            broadcaster_id=broadcaster_id, redemption_id=redemption_id,
+            reward_id=reward_id, status=status, delivery_id=delivery_id,
+            created_at=created_at,
+        )
         key = broadcaster_id + ":" + redemption_id
         with self._guard():
             data = self._read()
@@ -223,15 +249,11 @@ class TwitchRedemptionStatusStore:
                      reward_id: str, status: str, delivery_id: str,
                      updated_at: str = "") -> str:
         """Apply one validated EventSub update; return applied/duplicate."""
-        for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
-            if not self._identity(value):
-                raise ValueError("A canonical provider identity is required.")
-        if not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id):
-            raise ValueError("Twitch account and reward IDs must be numeric.")
-        if type(status) is not str or status not in _STATUSES - {"unfulfilled"}:
-            raise ValueError("A terminal redemption status is required.")
-        if not self._valid_timestamp(updated_at):
-            raise ValueError("Redemption update timestamp is invalid.")
+        self.validate_update(
+            broadcaster_id=broadcaster_id, redemption_id=redemption_id,
+            reward_id=reward_id, status=status, delivery_id=delivery_id,
+            updated_at=updated_at,
+        )
         key = broadcaster_id + ":" + redemption_id
         with self._guard():
             data = self._read()
