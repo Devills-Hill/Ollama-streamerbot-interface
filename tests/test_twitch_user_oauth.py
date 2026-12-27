@@ -71,7 +71,7 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         required = frozenset({
             "moderator:manage:banned_users", "moderator:read:moderators",
         })
-        requested = required | {"moderator:manage:shoutouts", "moderator:manage:chat_messages", "moderator:manage:chat_settings", "moderation:read"}
+        requested = required | {"moderator:manage:shoutouts", "moderator:manage:chat_messages", "moderator:manage:chat_settings", "moderation:read", "moderator:read:shield_mode"}
         client = TwitchUserOAuthClient(
             self.root, required_scopes=required, authorization_scopes=frozenset(requested),
         )
@@ -83,10 +83,12 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.assertIn("moderator:manage:shoutouts", scopes)
         self.assertIn("moderator:manage:chat_settings", scopes)
         self.assertIn("moderation:read", scopes)
+        self.assertIn("moderator:read:shield_mode", scopes)
         status = client.store.status()
         self.assertEqual(status["missing_required_scopes"], sorted(required))
         self.assertNotIn("moderator:manage:shoutouts", status["missing_required_scopes"])
         self.assertNotIn("moderation:read", status["missing_required_scopes"])
+        self.assertNotIn("moderator:read:shield_mode", status["missing_required_scopes"])
 
     def test_follow_scope_is_included_in_authorization_request(self):
         from urllib.parse import parse_qs, urlsplit
