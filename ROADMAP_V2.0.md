@@ -6884,3 +6884,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-27 — Optional recovery shutdown completion fence
 - Added a shutdown check after optional provider reconciliation returns, so a stop racing with a normal adapter return releases claimed contracts as stopped instead of recording a retryable failure or scheduling another attempt. Added a focused race regression. Tests added, not executed.
+
+
+## 2026-12-27 — Fair optional EventSub recovery scheduling
+- Added a rotating family cursor to the single-family retry scheduler. When several optional families are due, each scheduler turn starts after the previously serviced family, preventing an early registry entry from repeatedly consuming every turn and starving later families.
+- Added a focused regression proving three continuously due families each receive a turn in order. Tests added, not executed.
