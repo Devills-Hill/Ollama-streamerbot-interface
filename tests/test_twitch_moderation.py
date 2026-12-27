@@ -452,6 +452,28 @@ class TwitchSlowModeTransportTests(unittest.TestCase):
         self.assertEqual(self.client.add_blocked_term("").status, "rejected")
         self.assertEqual(self.client.remove_blocked_term("term-1").status, "permanent_failure")
 
+    def test_automod_settings_update_uses_scoped_put_and_verifies_response(self):
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:automod_settings")
+        settings = {"overall_level": 3}
+        response = FakeResponse(200, {"data": [{"broadcaster_id": "1001", "moderator_id": "2002", "overall_level": 3}]})
+        self.session.put.return_value = response
+        result = self.client.set_automod_settings(settings)
+        self.assertEqual(result.status, "sent")
+        call = self.session.put.call_args
+        self.assertEqual(call.args[0], "https://api.twitch.tv/helix/moderation/automod/settings")
+        self.assertEqual(call.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002"})
+        self.assertEqual(call.kwargs["json"], settings)
+        self.assertTrue(response.closed)
+
+    def test_automod_settings_rejects_invalid_or_unscoped_requests(self):
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:automod_settings")
+        self.assertEqual(self.client.set_automod_settings({"overall_level": 5}).status, "rejected")
+        self.assertEqual(self.client.set_automod_settings({"overall_level": True}).status, "rejected")
+        self.assertEqual(self.client.set_automod_settings({"overall_level": 2, "swearing": 1}).status, "rejected")
+        self.session.put.assert_not_called()
+        self.oauth.store.status.return_value["scopes"].remove("moderator:manage:automod_settings")
+        self.assertEqual(self.client.set_automod_settings({"overall_level": 2}).status, "permanent_failure")
+
     def test_shield_mode_requires_scope_and_verifies_returned_state(self):
         response = FakeResponse(200, {"data": [{"is_active": True}]})
         self.session.put.return_value = response
