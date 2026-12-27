@@ -7853,6 +7853,13 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label",step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"?"Multiply amount":step.type==="core.variables.divide"?"Division amount":step.type==="core.variables.modulo"?"Modulo divisor":"Increment amount");
       row.append(make("label","Variable name"),variableName,make("label",step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"?"Multiply by":step.type==="core.variables.divide"?"Divide by":step.type==="core.variables.modulo"?"Modulo by":"Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(step.type==="core.variables.random"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"roll";variableName.setAttribute("aria-label","Variable name");
+      const minimum=make("input");minimum.type="number";minimum.step="any";minimum.value=String(step.config.minimum??1);minimum.setAttribute("aria-label","Minimum value");
+      const maximum=make("input");maximum.type="number";maximum.step="any";maximum.value=String(step.config.maximum??100);maximum.setAttribute("aria-label","Maximum value");
+      const integer=make("input");integer.type="checkbox";integer.checked=step.config.integer===true;integer.setAttribute("aria-label","Generate integer");
+      row.append(make("label","Variable name"),variableName,make("label","Minimum"),minimum,make("label","Maximum"),maximum,make("label","Whole-number result"),integer);
+      readStepConfig=()=>{if(!minimum.value.trim()||!maximum.value.trim()||!Number.isFinite(Number(minimum.value))||!Number.isFinite(Number(maximum.value)))throw new Error("Enter finite numeric minimum and maximum bounds.");if(Number(minimum.value)>Number(maximum.value))throw new Error("Minimum cannot exceed maximum.");if(integer.checked&&(!Number.isInteger(Number(minimum.value))||!Number.isInteger(Number(maximum.value))))throw new Error("Integer mode requires whole-number bounds.");return {name:variableName.value,minimum:integer.checked?Number(minimum.value):Number(minimum.value),maximum:integer.checked?Number(maximum.value):Number(maximum.value),integer:integer.checked}};
      }else if(step.type==="core.variables.minimum"||step.type==="core.variables.maximum"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??0);amount.setAttribute("aria-label","Comparison value");
@@ -8621,6 +8628,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "core.variables.clamp":{purpose:"Constrains a numeric execution variable within inclusive minimum and maximum bounds.",settings:"Variable name, minimum and maximum numeric bounds.",requirements:"Invocation-local only; variable must exist and be finite. Bounds must be finite numbers and minimum cannot exceed maximum; boolean values are rejected."},
   "core.variables.minimum":{purpose:"Stores the smaller of an execution variable and a comparison value.",settings:"Variable name and numeric comparison value.",requirements:"Invocation-local only; variable must exist and both operands must be finite numbers. Boolean values are rejected."},
   "core.variables.maximum":{purpose:"Stores the larger of an execution variable and a comparison value.",settings:"Variable name and numeric comparison value.",requirements:"Invocation-local only; variable must exist and both operands must be finite numbers. Boolean values are rejected."},
+  "core.variables.random":{purpose:"Generates a random number and stores it in an execution variable.",settings:"Variable name, inclusive minimum/maximum bounds and optional whole-number mode.",requirements:"Bounds must be finite and ordered. Whole-number mode requires integer bounds and returns an inclusive integer; fractional mode returns a finite float."},
   "core.variables.delete":{purpose:"Deletes the current execution-scope variable.",settings:"Variable name.",requirements:"Only the current scope is changed; inherited parent values become visible again."},
   "core.variables.clear":{purpose:"Clears all variables created in the current execution scope.",settings:"No configuration.",requirements:"Inherited parent variables remain intact and become visible again. Publishes the number of local variables removed."},
   "core.arguments.set-argument":{purpose:"Sets an argument for this action invocation.",settings:"Argument name and JSON value.",requirements:"Only the current argument frame is changed."},
@@ -8670,6 +8678,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="core.variables.round")config={name:value||"counter",digits:0};
   else if(type==="core.variables.clamp")config={name:value||"counter",minimum:0,maximum:100};
   else if(type==="core.variables.minimum"||type==="core.variables.maximum")config={name:value||"counter",amount:0};
+  else if(type==="core.variables.random")config={name:value||"roll",minimum:1,maximum:100,integer:true};
   else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
