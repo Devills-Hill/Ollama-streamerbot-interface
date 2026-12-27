@@ -796,6 +796,16 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
         response = b"".join(webapp.application(environ, start_response))
         return captured, response
 
+    def test_membership_group_dashboard_has_actions_navigation_and_controls(self):
+        root = Path(__file__).resolve().parents[1] / "web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        script = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('data-workspace-panel-link="actions-membership-groups"', html)
+        self.assertIn('id="membership-group-create"', html)
+        self.assertIn('id="membership-group-list"', html)
+        self.assertIn('"/api/v1/membership-groups"', script)
+        self.assertIn('expected_revision:revision', script)
+
     def test_membership_group_dashboard_api_lists_and_mutates_with_revision_checks(self):
         from types import SimpleNamespace
         from membership_groups import MembershipGroupStore
