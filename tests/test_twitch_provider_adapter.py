@@ -2419,6 +2419,16 @@ class NativeTwitchModerationAdapterTests(unittest.TestCase):
             sender.timeout_user.assert_called_once_with("viewer-1", 60, "reason")
 
 class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
+    def test_role_resolution_rejects_non_string_permission_values(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+            )
+            for permission in (None, 1, [], {}, ["subscriber"], {"role": "subscriber"}):
+                with self.subTest(permission=permission):
+                    self.assertFalse(adapter.resolve_reward_permission(permission, "viewer-1"))
+
     class Response:
         def __init__(self, status, payload):
             self.status_code = status
