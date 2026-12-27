@@ -7049,6 +7049,16 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
 
 
 
+     }else if(step.type==="twitch.channel_points.redemptions.get"){
+      const reward=make("input");reward.maxLength=128;reward.value=step.config.reward_id||"";reward.placeholder="Twitch custom reward ID";
+      const status=make("select");[["UNFULFILLED","Unfulfilled"],["FULFILLED","Fulfilled"],["CANCELED","Canceled"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;status.append(option)});status.value=["UNFULFILLED","FULFILLED","CANCELED"].includes(step.config.status)?step.config.status:"UNFULFILLED";
+      const first=make("input");first.type="number";first.min="1";first.max="50";first.step="1";first.value=step.config.first??50;
+      const after=make("input");after.maxLength=512;after.value=step.config.after||"";after.placeholder="Optional pagination cursor";
+      const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchRedemptions";
+      row.append(make("label","Reward ID"),reward,make("label","Redemption status"),status,make("label","Page size (1–50)"),first,
+       make("label","Pagination cursor (optional)"),after,make("label","Output variable prefix"),output,
+       make("p","Reads one page of this reward's redemptions. The next cursor is published as <prefix>NextCursor. Requires the matching broadcaster redemption read or manage grant."));
+      readStepConfig=()=>({reward_id:reward.value.trim(),status:status.value,first:Number(first.value),...(after.value.trim()?{after:after.value.trim()}:{}),variable_name:output.value.trim()||"twitchRedemptions"});
      }else if(step.type==="twitch.channel_points.rewards.get"){
       const manageable=make("input");manageable.type="checkbox";manageable.checked=step.config.manageable_only===true;
       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchCustomRewards";
@@ -8306,6 +8316,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "twitch.channel.set_branded_content":{purpose:"Explicitly enables or disables Twitch branded-content disclosure for the channel.",settings:"Select Enable disclosure or Disable disclosure. The action publishes is_branded_content, twitchBrandedContentUpdated and twitchBrandedContentOutcomeUnknown. Use twitch.channel.info to inspect current state.",requirements:"Requires the matching broadcaster OAuth grant with channel:manage:broadcast. Twitch may reject changes temporarily or rate-limit frequent changes. An ambiguous update must be checked with twitch.channel.info before retrying."},
   "twitch.channel.set_content_classification_labels":{purpose:"Enables or disables Twitch content-classification labels on the broadcaster channel.",settings:"Select one or more label states. Only selected labels are sent; enabled and disabled states are explicit. Publishes twitchContentClassificationLabelsUpdated and twitchContentClassificationLabelsOutcomeUnknown.",requirements:"Requires the matching broadcaster OAuth grant with channel:manage:broadcast. Ambiguous writes are never retried automatically; inspect twitch.channel.info before retrying."},
   "twitch.channel_points.rewards.get":{purpose:"Lists Twitch Channel Points custom rewards.",settings:"Choose whether to return only rewards manageable by the connected broadcaster and set an output variable prefix. Publishes the reward array and count.",requirements:"Requires the matching broadcaster OAuth grant with channel:read:redemptions or channel:manage:redemptions."},
+  "twitch.channel_points.redemptions.get":{purpose:"Lists one page of redemptions for a specific Twitch Channel Points reward.",settings:"Enter the reward ID, redemption status, page size (1–50), optional pagination cursor and output variable prefix. Publishes the redemption array, count and next cursor.",requirements:"Requires the matching broadcaster OAuth grant with channel:read:redemptions or channel:manage:redemptions. Use the returned next cursor to fetch subsequent pages."},
   "twitch.channel_points.reward.update":{purpose:"Updates selected settings on a Twitch custom reward.",settings:"Enter a reward ID and JSON object of supported fields such as title, prompt, cost, background_color, enabled, paused, user_input_required and redemption limits.",requirements:"Requires the matching broadcaster OAuth grant with channel:manage:redemptions. Ambiguous outcomes are not retried; verify Twitch before running again."},
   "twitch.channel_points.reward.delete":{purpose:"Permanently deletes one custom reward owned by the active broadcaster.",settings:"Enter the exact Twitch custom reward ID. The action publishes twitchCustomRewardDeleted and twitchCustomRewardDeleteOutcomeUnknown.",requirements:"Requires the matching broadcaster OAuth grant with channel:manage:redemptions. Deletion is sent once; if the outcome is ambiguous, inspect the reward list in Twitch before retrying."},
   "twitch.channel_points.redemption.update":{purpose:"Marks a Twitch Channel Points redemption fulfilled or canceled.",settings:"Enter reward ID, redemption ID and terminal status.",requirements:"Requires channel:manage:redemptions on the matching broadcaster. Ambiguous outcomes are not retried; verify the redemption before running again."},
@@ -8419,6 +8430,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
   else if(type==="twitch.channel.info")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchChannel"};
   else if(type==="twitch.channel.set_content_classification_labels")config={labels:{}};
+  else if(type==="twitch.channel_points.redemptions.get")config={reward_id:"",status:"UNFULFILLED",first:50,variable_name:"twitchRedemptions"};
   else if(type==="twitch.channel_points.rewards.get")config={manageable_only:false,variable_name:"twitchCustomRewards"};
   else if(type==="twitch.channel_points.reward.create")config={reward:{title:"New reward",cost:100},variable_name:"twitchCustomReward"};
   else if(type==="twitch.channel_points.reward.delete")config={reward_id:""};

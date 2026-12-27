@@ -1,3 +1,6 @@
+# 2026-12-27 — Add dashboard workflow for paginated Twitch redemptions
+- Added the native redemption-list Action to the dashboard palette and editor with status, page-size, cursor and output-prefix controls, plus contextual help and quick-add defaults. Added dashboard contract coverage for redemption lookup and reward deletion; tests not executed.
+
 # 2026-12-27 — Add dashboard editor and palette for Twitch reward deletion
 - Added the Channel Points reward-delete sub-action to the dashboard palette, configuration editor, default configuration and contextual help, including its required broadcaster scope and ambiguous-outcome guidance.
 

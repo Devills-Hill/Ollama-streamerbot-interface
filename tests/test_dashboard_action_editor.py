@@ -145,3 +145,24 @@ def test_chat_command_editor_exposes_aliases_and_viewer_role_gates():
     assert 'rolePicker("Required viewer roles","required_roles")' in app
     assert 'rolePicker("Excluded viewer roles","excluded_roles")' in app
     assert 'for(const key of ["commands","required_roles","excluded_roles"])' in app
+
+ 
+def test_twitch_channel_points_redemption_lookup_is_available_and_round_trips_page_configuration():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'value="twitch.channel_points.redemptions.get"' in html
+    assert 'step.type==="twitch.channel_points.redemptions.get"' in app
+    assert 'step.config.variable_name||"twitchRedemptions"' in app
+    assert 'step.config.first??50' in app
+    assert 'step.config.after||""' in app
+    assert 'return {reward_id:reward.value.trim(),status:status.value,first:Number(first.value)' in app
+    assert '"twitch.channel_points.redemptions.get":{purpose:' in app
+
+
+def test_twitch_channel_points_reward_delete_is_available_in_dashboard_editor():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'value="twitch.channel_points.reward.delete"' in html
+    assert 'step.type==="twitch.channel_points.reward.delete"' in app
+    assert 'type==="twitch.channel_points.reward.delete")config={reward_id:""}' in app
+    assert '"twitch.channel_points.reward.delete":{purpose:' in app
