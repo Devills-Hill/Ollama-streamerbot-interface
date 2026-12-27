@@ -1094,6 +1094,24 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable increment is invalid.")
         return None
 
+    def decrement_variable(config: Mapping[str, Any], context: ExecutionContext,
+                           cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) - {"name", "amount"} or "name" not in config:
+            return StepExecutionOutcome("Decrement Variable configuration is invalid.")
+        name = config.get("name")
+        amount = config.get("amount", 1)
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+            return StepExecutionOutcome("Decrement amount must be numeric.")
+        try:
+            context.variables.increment(name, -amount)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Variable decrement is invalid.")
+        return None
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1173,6 +1191,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
+    registry.register("core.variables.decrement", decrement_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
