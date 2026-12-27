@@ -6902,3 +6902,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added a regression for stop racing with a successful reconciliation; tests added but not executed in this connector-only session.
 
 \n- EventSub reconnects now clear the prior session's optional recovery registry atomically with the generation reset, preventing retired contracts/clients from being scheduled in a replacement session; added a focused regression.\n
+- Broadcaster subscription aggregate health now publishes under the status lock with a session-generation/shutdown fence; retired session setup cannot overwrite replacement-session health. Added a focused regression.\n
