@@ -342,3 +342,7 @@
 
 ## 2026-12-27 — Validate Twitch prediction outcome totals
 - Prediction outcomes now reject channel-point totals below their bettor count, reflecting the minimum one-point wager per participant. Added malformed and boundary regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Repair prediction EventSub regression test structure
+- Restored the prediction test fixture and separated malformed-color and point-total tests into valid independent methods. This fixes a test-module syntax/indentation defect introduced during the preceding change. Tests not executed.

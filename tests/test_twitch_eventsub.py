@@ -5926,7 +5926,21 @@ class TwitchPollEventSubTests(unittest.TestCase):
 
 
 class TwitchPredictionEventSubTests(unittest.TestCase):
+    def prediction_frame(self, event_type="channel.prediction.progress"):
+        return {"metadata":{"message_id":"prediction-delivery","message_type":"notification",
+                "subscription_type":event_type,"subscription_version":"1"},
+            "payload":{"event":{"broadcaster_user_id":"123","id":"prediction-1","title":"Winner?",
+                "started_at":"2026-12-27T00:00:00Z","locks_at":"2026-12-27T00:05:00Z",
+                "outcomes":[{"id":"blue","title":"Blue","color":"BLUE","users":5,"channel_points":120},
+                            {"id":"pink","title":"Pink","color":"PINK","users":3,"channel_points":60}]}}}
+
     def test_prediction_rejects_non_string_outcome_color(self):
+        from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
+        frame=self.prediction_frame("channel.prediction.begin")
+        frame["payload"]["event"]["outcomes"][0]["color"]=[]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_prediction_notification(frame,broadcaster_user_id="123")
+
     def test_prediction_outcome_points_cannot_be_below_bettor_count(self):
         from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
         frame = {"metadata":{"message_id":"prediction-counts","message_type":"notification",
@@ -5942,19 +5956,6 @@ class TwitchPredictionEventSubTests(unittest.TestCase):
             normalize_prediction_notification(frame, broadcaster_user_id="123").data["outcomes"][0]["users"],
             2,
         )
-
-        from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
-        frame={"metadata":{"message_id":"prediction-color","message_type":"notification","subscription_type":"channel.prediction.begin","subscription_version":"1"},"payload":{"event":{"broadcaster_user_id":"123","id":"prediction-1","title":"Next?","outcomes":[{"id":"one","title":"One","color":[],"users":0,"channel_points":0},{"id":"two","title":"Two","color":"PINK","users":0,"channel_points":0}],"started_at":"2026-12-27T00:00:00Z","locks_at":"2026-12-27T01:00:00Z"}}}
-        with self.assertRaises(TwitchEventSubError):
-            normalize_prediction_notification(frame,broadcaster_user_id="123")
-
-    def prediction_frame(self, event_type="channel.prediction.progress"):
-        return {"metadata":{"message_id":"prediction-delivery","message_type":"notification",
-                "subscription_type":event_type,"subscription_version":"1"},
-            "payload":{"event":{"broadcaster_user_id":"123","id":"prediction-1","title":"Winner?",
-                "started_at":"2026-12-27T00:00:00Z","locks_at":"2026-12-27T00:05:00Z",
-                "outcomes":[{"id":"blue","title":"Blue","color":"BLUE","users":5,"channel_points":120},
-                            {"id":"pink","title":"Pink","color":"PINK","users":3,"channel_points":60}]}}}
 
     def test_prediction_progress_normalizes_outcomes(self):
         from twitch_eventsub import normalize_prediction_notification
