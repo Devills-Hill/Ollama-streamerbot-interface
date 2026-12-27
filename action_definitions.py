@@ -1604,6 +1604,64 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
             raise ValueError("Chat clear target_user_login must be a Twitch login.")
         return config
+    if trigger_type in {"channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity"}:
+        event_options = {
+            "channel.hype_train": {"begin", "progress", "end"},
+            "channel.poll": {"begin", "progress", "end"},
+            "channel.prediction": {"begin", "progress", "lock", "end"},
+            "channel.goal": {"begin", "progress", "end"},
+            "channel.charity": {"start", "progress", "stop", "donate"},
+        }[trigger_type]
+        field_limits = {
+            "channel.hype_train": {"minimum_level": 1000, "minimum_total": 10_000_000,
+                "contribution_user_id": 32, "contribution_type": 16},
+            "channel.poll": {"status": 16, "choice_id": 256, "choice_title_contains": 100},
+            "channel.prediction": {"winning_outcome_id": 256, "outcome_id": 256,
+                "outcome_title_contains": 100},
+            "channel.goal": {"goal_type": 64},
+            "channel.charity": {"currency": 3, "user_id": 32, "user_login": 25},
+        }[trigger_type]
+        numeric_fields = {
+            "channel.hype_train": ("minimum_level", "minimum_total", "minimum_contribution_total"),
+            "channel.poll": ("minimum_votes", "minimum_choice_votes"),
+            "channel.prediction": ("minimum_points", "minimum_users", "minimum_outcome_points", "minimum_outcome_users"),
+            "channel.goal": ("minimum_amount", "minimum_progress_percent"),
+            "channel.charity": ("minimum_amount",),
+        }[trigger_type]
+        allowed = common | {"event_types"} | set(field_limits) | set(numeric_fields)
+        if set(config) - allowed:
+            raise ValueError(f"{trigger_type} trigger contains unsupported fields.")
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(event_options)
+                    or any(not isinstance(item, str) or item not in event_options for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError(f"{trigger_type} event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in ((**{})):
+            pass
+        for key, maximum in ((key, 256) for key in ("platform", "channel_id", "account_id", "actor_id")):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key, maximum in field_limits.items():
+            if key in config:
+                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", maximum)
+        if "contribution_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["contribution_user_id"], flags=re.ASCII):
+            raise ValueError("Hype train contribution_user_id must be a Twitch numeric ID.")
+        if "user_id" in config and trigger_type == "channel.charity" and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Charity user_id must be a Twitch numeric ID.")
+        if "user_login" in config and trigger_type == "channel.charity" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Charity user_login must be a Twitch login.")
+        if "contribution_type" in config and config["contribution_type"] not in {"bits", "subscription", "other"}:
+            raise ValueError("Hype train contribution_type is unsupported.")
+        if "status" in config and trigger_type == "channel.poll" and config["status"] not in {"ACTIVE", "COMPLETED", "ARCHIVED"}:
+            raise ValueError("Poll status is unsupported.")
+        for key in numeric_fields:
+            if key in config:
+                value = config[key]
+                maximum = 100 if key == "minimum_progress_percent" else 10_000_000_000
+                if type(value) is not int or not 0 <= value <= maximum:
+                    raise ValueError(f"{trigger_type} {key} must be a bounded non-negative integer.")
+        return config
     if trigger_type == "channel.chat_settings":
         allowed = common | {
             "emote_mode", "follower_mode", "follower_mode_duration_minutes",
