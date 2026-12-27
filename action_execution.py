@@ -1112,6 +1112,27 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable decrement is invalid.")
         return None
 
+    def multiply_variable(config: Mapping[str, Any], context: ExecutionContext,
+                          cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) - {"name", "amount"} or "name" not in config:
+            return StepExecutionOutcome("Multiply Variable configuration is invalid.")
+        name = config.get("name")
+        amount = config.get("amount", 1)
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+            return StepExecutionOutcome("Multiply amount must be numeric.")
+        try:
+            current = context.variables.lookup(name)
+            if current.found and (isinstance(current.value, bool) or not isinstance(current.value, (int, float))):
+                raise ValueError("Only numeric variables can be multiplied.")
+            context.variables.set(name, (current.value if current.found else 0) * amount)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Variable multiplication is invalid.")
+        return None
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1192,6 +1213,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
     registry.register("core.variables.decrement", decrement_variable)
+    registry.register("core.variables.multiply", multiply_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
