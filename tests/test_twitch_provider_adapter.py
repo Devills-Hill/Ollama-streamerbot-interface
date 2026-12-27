@@ -4305,3 +4305,41 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
             normalized_twitch_event_to_runtime(self.make_event(
                 "automod.message.update", status="pending",
             ))
+
+
+class NativeTwitchGuestStarMappingTests(unittest.TestCase):
+    def _event(self, event_type, data):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="channel-1", account_id="channel-1", actor_id=data.get("guest_user_id"),
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-delivery-1", data=data,
+        )
+
+    def test_guest_star_guest_event_is_exposed_to_runtime_workflows(self):
+        mapped = normalized_twitch_event_to_runtime(self._event(
+            "channel.guest_star_guest.update", {
+                "broadcaster_user_id": "channel-1", "session_id": "session-1",
+                "guest_user_id": "guest-1", "guest_user_login": "guest",
+                "guest_user_name": "Guest", "slot_id": "2", "state": "ready",
+            }))
+        self.assertEqual(mapped["type"], "GuestStarGuestUpdated")
+        self.assertEqual(mapped["data"]["guest_user_id"], "guest-1")
+        self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.guest_star_guest.update")
+        self.assertEqual(mapped["delivery_id"], "guest-delivery-1")
+
+    def test_guest_star_settings_event_does_not_require_session(self):
+        mapped = normalized_twitch_event_to_runtime(self._event(
+            "channel.guest_star_settings.update", {
+                "broadcaster_user_id": "channel-1",
+                "is_moderator_send_live_enabled": True,
+                "is_browser_source_audio_enabled": False,
+                "slot_count": 4, "group_layout": "tiled",
+            }))
+        self.assertEqual(mapped["type"], "GuestStarSettingsUpdated")
+        self.assertEqual(mapped["data"]["slot_count"], 4)
+        self.assertIs(mapped["data"]["is_browser_source_audio_enabled"], False)
+
+    def test_guest_star_session_event_rejects_missing_session(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self._event(
+                "channel.guest_star_session.begin", {"broadcaster_user_id": "channel-1"}))
