@@ -1025,6 +1025,11 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Slow mode update request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown", detail="Slow mode update returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Slow mode acknowledgement could not be verified; check Twitch before retrying.")
                 return DeliveryResult("twitch", "twitch", "sent", detail="Twitch confirmed the slow mode update.")
             if response.status_code in (401, 403):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator chat-settings authorization.")
@@ -1069,6 +1074,11 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Chat color update request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown", detail="Chat color update returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Chat color acknowledgement could not be verified; check Twitch before retrying.")
                 return DeliveryResult("twitch", "twitch", "sent", detail="Twitch confirmed the chat color update.")
             if response.status_code in (401, 403):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected chat-color authorization.")
@@ -1125,6 +1135,11 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Chat mode update request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown", detail="Chat mode update returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Chat mode acknowledgement could not be verified; check Twitch before retrying.")
                 return DeliveryResult("twitch", "twitch", "sent", detail=f"Twitch confirmed {mode}-only mode update.")
             if response.status_code in (401, 403):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator chat-settings authorization.")
