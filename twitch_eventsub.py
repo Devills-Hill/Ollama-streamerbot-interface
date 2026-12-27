@@ -2586,6 +2586,11 @@ class TwitchEventSubWebSocketClient:
         return parse_eventsub_frame(payload)
 
     def _welcome(self, sock, *, old_socket=None, deadline_seconds=9.0):
+        # During handoff, the old socket remains authoritative only for the
+        # generation that owned it when replacement welcome began.
+        with self._status_lock:
+            old_session_id = self._session_id
+            old_session_generation = self._session_generation
         deadline = self._clock() + deadline_seconds
         while not self._stop.is_set() and self._clock() < deadline:
             frame = self._read_json(sock)
@@ -2618,7 +2623,11 @@ class TwitchEventSubWebSocketClient:
                         # A malformed/stale frame from the retiring socket must
                         # never invalidate a replacement that is still within
                         # its own welcome deadline.
-                        self._handle_frame(old_frame, update_activity=False)
+                        self._handle_frame(
+                            old_frame, update_activity=False,
+                            expected_session_id=old_session_id,
+                            expected_session_generation=old_session_generation,
+                        )
                 except BaseException:
                     # Every failure from the retiring transport or its
                     # best-effort frame handling belongs to that old socket.
