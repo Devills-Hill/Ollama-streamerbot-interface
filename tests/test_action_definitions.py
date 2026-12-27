@@ -76,6 +76,30 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(invalid)
 
+    def test_twitch_channel_title_update_validates_persisted_config(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "set-title", "type": "twitch.channel.set_title", "enabled": True,
+            "config": {"broadcaster_id": "123", "title": "Launch night"},
+        }]
+        normalized = validate_action_definition(item)
+        self.assertEqual(normalized["subactions"][0]["config"], {
+            "broadcaster_id": "123", "title": "Launch night",
+        })
+        for config in (
+            {"broadcaster_id": "not-numeric", "title": "Launch night"},
+            {"broadcaster_id": "123", "title": "bad\nvalue"},
+            {"broadcaster_id": "123", "title": "x" * 141},
+            {"broadcaster_id": "123", "title": "Launch night", "extra": True},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "set-title", "type": "twitch.channel.set_title", "enabled": True,
+                "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_core_scope_action_types_are_valid_persisted_subactions(self):
         item = sample_action()
         item["subactions"] = [
