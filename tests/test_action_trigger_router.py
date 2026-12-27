@@ -6388,3 +6388,21 @@ class TwitchStreamAndPollEnumTypeRegressionTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "session_id": "session-1"},
         )
         self.assertFalse(router._matches(trigger, event))
+
+
+    def test_guest_star_settings_trigger_matches_without_session_id(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.guest_star_settings.update",
+            channel_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-settings-1",
+            data={"broadcaster_user_id": "100",
+                  "is_moderator_send_live_enabled": True,
+                  "is_browser_source_audio_enabled": False,
+                  "slot_count": 4, "group_layout": "tiled"},
+        )
+        trigger = {"type": "channel.guest_star", "enabled": True, "config": {
+            "event_types": ["settings.update"], "slot_count": 4,
+            "group_layout": "tiled", "is_moderator_send_live_enabled": True,
+        }}
+        self.assertTrue(NativeActionTriggerRouter()._matches(trigger, event))
