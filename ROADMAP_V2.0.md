@@ -459,3 +459,7 @@
 
 ## 2026-12-27 — Add host and participant identity filters to Shared Chat Actions
 - Shared Chat Actions now filter by host broadcaster login and by the presence of a specific broadcaster participant ID/login. Identity filters validate strictly and fail closed when participant data is absent or mismatched. Focused regression tests added; tests not executed.
+
+
+## 2026-12-27 — Add broadcaster-login filters to native Twitch Shoutout Actions
+- Shoutout Actions now support exact source and target broadcaster login matching alongside existing broadcaster ID filters. Login values are bounded and control-character-safe; absent or mismatched event identities fail closed. Added create/receive and malformed-filter regressions; tests added, not executed.

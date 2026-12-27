@@ -1825,9 +1825,33 @@ class StreamLifecycleMetadataFilterTests(unittest.TestCase):
 class NativeShoutoutTriggerTests(unittest.TestCase):
     def test_shoutout_lifecycle_viewer_and_target_filters(self):
         router=NativeActionTriggerRouter()
-        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.shoutout.create",channel_id="123",account_id="123",actor_id="123",occurred_at="2026-12-27T00:00:00Z",delivery_id="shoutout-trigger-1",data={"viewer_count":50,"to_broadcaster_user_id":"456"})
-        self.assertEqual(len(router.route(event,[action("match","channel.shoutout",config={"event_types":["create"],"minimum_viewers":40,"to_broadcaster_user_id":"456"})])),1)
-        self.assertEqual(router.route(event,[action("wrong-viewers","channel.shoutout",config={"minimum_viewers":51}),action("wrong-kind","channel.shoutout",config={"event_types":["receive"]}),action("wrong-target","channel.shoutout",config={"to_broadcaster_user_id":"789"})]),[])
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.shoutout.create",channel_id="123",account_id="123",actor_id="123",occurred_at="2026-12-27T00:00:00Z",delivery_id="shoutout-trigger-1",data={"viewer_count":50,"to_broadcaster_user_id":"456","to_broadcaster_user_login":"targetchannel"})
+        self.assertEqual(len(router.route(event,[action("match","channel.shoutout",config={"event_types":["create"],"minimum_viewers":40,"to_broadcaster_user_id":"456","to_broadcaster_user_login":"targetchannel"})])),1)
+        self.assertEqual(router.route(event,[action("wrong-viewers","channel.shoutout",config={"minimum_viewers":51}),action("wrong-kind","channel.shoutout",config={"event_types":["receive"]}),action("wrong-target","channel.shoutout",config={"to_broadcaster_user_id":"789"}),action("wrong-login","channel.shoutout",config={"to_broadcaster_user_login":"otherchannel"})]),[])
+
+
+    def test_shoutout_source_login_filter_and_malformed_identity_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.shoutout.receive", channel_id="123", account_id="123",
+            actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="shoutout-receive-login",
+            data={"viewer_count": 12, "from_broadcaster_user_id": "789",
+                  "from_broadcaster_user_login": "sourcechannel"})
+        matching = action("source-login", "channel.shoutout",
+            config={"from_broadcaster_user_login": "sourcechannel"})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        rejected = [
+            action("wrong-source-login", "channel.shoutout",
+                config={"from_broadcaster_user_login": "anotherchannel"}),
+            action("empty-login", "channel.shoutout",
+                config={"from_broadcaster_user_login": ""}),
+            action("control-login", "channel.shoutout",
+                config={"from_broadcaster_user_login": "source\\nchannel"}),
+            action("oversized-login", "channel.shoutout",
+                config={"from_broadcaster_user_login": "x" * 257}),
+        ]
+        self.assertEqual(router.route(event, rejected), [])
 
 
 class NativeSharedChatTriggerTests(unittest.TestCase):
