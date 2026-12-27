@@ -6636,3 +6636,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core JSON object entries
 - Added `core.json.object-entries` to convert a JSON object into an ordered array of two-element key/value pairs. Source data is unchanged; JSON validation, cancellation polling and a 16 KB output bound are enforced.
 - Integrated runtime, persisted definitions, dashboard editor/help and picker with focused runtime, definition and UI regressions added but not executed.
+
+
+## 2026-12-27 — Core JSON selector cancellation
+- Updated `core.json.object-pick` to poll cancellation while validating selector keys, rather than validating the entire selector array in one uninterruptible pass. Target variables remain unchanged when cancellation arrives during validation.
+- Added a focused cancellation regression. Tests added but not executed in this connector-only session.
