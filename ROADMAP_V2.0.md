@@ -1,3 +1,6 @@
+## 2026-12-27 — Fix Twitch poll and prediction multiline editors
+- Corrected choice/outcome parsing to split on actual newline characters; the prior escaped regex matched literal backslash sequences, causing pasted multi-line choices to be treated as one entry. Added focused dashboard-source regression tests.
+
 ## 2026-12-27 — Repair Twitch action dashboard editor routing
 - Separated stream-marker and raid editors from adjacent reward-redemption and poll editors. Each Action now persists only its own fields instead of overwriting the preceding Action's configuration.
 

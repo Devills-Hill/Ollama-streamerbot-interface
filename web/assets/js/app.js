@@ -7096,7 +7096,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const outcomes=make("textarea");outcomes.rows=5;outcomes.maxLength=260;outcomes.value=Array.isArray(step.config.outcomes)?step.config.outcomes.join("\\n"):"";outcomes.placeholder="One outcome per line (2-10)";
       const window=make("input");window.type="number";window.min="30";window.max="1800";window.value=step.config.prediction_window||300;
       row.append(make("label","Prediction question"),title,make("label","Outcomes (one per line)"),outcomes,make("label","Prediction window in seconds (30-1800)"),window,make("p","Creates a prediction using broadcaster channel:manage:predictions. Save the returned outcome IDs for the resolution Action. Check Twitch before retrying ambiguous results."));
-      readStepConfig=()=>({title:title.value.trim(),outcomes:outcomes.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),prediction_window:Number(window.value)});
+      readStepConfig=()=>({title:title.value.trim(),outcomes:outcomes.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),prediction_window:Number(window.value)});
      }else if(step.type==="twitch.prediction.resolve"||step.type==="twitch.prediction.cancel"){
       const pid=make("input");pid.maxLength=128;pid.value=step.config.prediction_id||"";pid.placeholder="Twitch prediction ID";
       const outcome=make("input");outcome.maxLength=128;outcome.value=step.config.winning_outcome_id||"";outcome.placeholder="Winning outcome ID";
@@ -7113,7 +7113,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const choices=make("textarea");choices.rows=4;choices.maxLength=260;choices.value=Array.isArray(step.config.choices)?step.config.choices.join("\n"):"";choices.placeholder="One choice per line (2-5)";
       const duration=make("input");duration.type="number";duration.min="15";duration.max="1800";duration.value=step.config.duration_seconds||60;
       row.append(make("label","Poll question"),title,make("label","Choices (one per line)"),choices,make("label","Duration in seconds (15-1800)"),duration,make("p","Creates a Twitch poll using the active broadcaster's channel:manage:polls grant. A timeout may still have created the poll; check Twitch before retrying."));
-      readStepConfig=()=>({title:title.value.trim(),choices:choices.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),duration_seconds:Number(duration.value)});
+      readStepConfig=()=>({title:title.value.trim(),choices:choices.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),duration_seconds:Number(duration.value)});
 
      }else if(step.type==="twitch.raid.create"){
       const target=make("input");target.maxLength=32;target.inputMode="numeric";target.pattern="[0-9]*";target.value=step.config.user_id||"";target.placeholder="Numeric Twitch target user ID";
