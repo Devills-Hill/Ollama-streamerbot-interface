@@ -5793,3 +5793,27 @@ class TwitchPredictionEventSubTests(unittest.TestCase):
         frame["payload"]["event"]["winning_outcome_id"]="unknown"
         with self.assertRaises(TwitchEventSubError):
             normalize_prediction_notification(frame,broadcaster_user_id="123")
+
+
+class TwitchGoalEventSubTests(unittest.TestCase):
+    def goal_frame(self, event_type="channel.goal.progress"):
+        return {"metadata":{"message_id":"goal-delivery","message_type":"notification",
+                "subscription_type":event_type,"subscription_version":"1"},
+            "payload":{"event":{"broadcaster_user_id":"123","id":"goal-1","type":"follower",
+                "description":"Reach the next milestone","current_amount":75,"target_amount":100,
+                "started_at":"2026-12-27T00:00:00Z"}}}
+
+    def test_goal_progress_normalizes_amounts(self):
+        from twitch_eventsub import normalize_goal_notification
+        event=normalize_goal_notification(self.goal_frame(),broadcaster_user_id="123")
+        self.assertEqual(event.event_type,"channel.goal.progress")
+        self.assertEqual(event.data["current_amount"],75)
+
+    def test_goal_end_requires_end_timestamp(self):
+        from twitch_eventsub import normalize_goal_notification, TwitchEventSubError
+        frame=self.goal_frame("channel.goal.end")
+        frame["payload"]["event"]["ended_at"]="2026-12-27T00:10:00Z"
+        self.assertEqual(normalize_goal_notification(frame,broadcaster_user_id="123").data["ended_at"],"2026-12-27T00:10:00Z")
+        del frame["payload"]["event"]["ended_at"]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_goal_notification(frame,broadcaster_user_id="123")
