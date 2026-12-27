@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch moderation runtime and triggers
+- Mapped normalized ban/unban notifications into the native Twitch runtime envelope, admitted them only with the explicit provider marker, and dispatched them through the session-generation safety fence into Native Actions. Added persisted trigger allowlist, trigger router mappings, and dashboard trigger choices for both moderation lifecycle events.
+
 ## 2026-12-27 — Native Twitch moderation EventSub foundation\n- Added strict `channel.ban` / `channel.unban` v1 subscription construction and notification normalization, including broadcaster/moderator/user identity validation, bounded participant/reason fields, timezone-aware event timestamps, and ban expiry validation. WebSocket dispatch and revocation recognition now include both moderation event types. Focused contract tests added; not executed.\n\n## 2026-12-27 — Twitch stream-offline Native Action replay coverage
 - Strengthened the offline lifecycle replay regression to include a `stream.offline` Native Action trigger and assert its queued job completes while the runtime transitions offline. This exercises the native offline dispatch path and its dedicated safety generation. Test added but not executed.
 
