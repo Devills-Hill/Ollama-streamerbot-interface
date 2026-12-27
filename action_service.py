@@ -136,6 +136,7 @@ class NativeActionService:
         twitch_automod_message_manage: Callable[..., Any] | None = None,
         twitch_custom_rewards_lookup: Callable[..., Any] | None = None,
         twitch_custom_reward_update: Callable[..., Any] | None = None,
+        twitch_custom_reward_create: Callable[..., Any] | None = None,
         twitch_redemption_update: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
@@ -270,11 +271,12 @@ class NativeActionService:
         if twitch_automod_message_manage is not None and not callable(twitch_automod_message_manage):
             raise ValueError("Twitch AutoMod message manager must be callable.")
         self.twitch_automod_message_manage = twitch_automod_message_manage
-        for _name, _callback in (("custom reward lookup", twitch_custom_rewards_lookup), ("custom reward updater", twitch_custom_reward_update), ("redemption updater", twitch_redemption_update)):
+        for _name, _callback in (("custom reward lookup", twitch_custom_rewards_lookup), ("custom reward updater", twitch_custom_reward_update), ("custom reward creator", twitch_custom_reward_create), ("redemption updater", twitch_redemption_update)):
             if _callback is not None and not callable(_callback):
                 raise ValueError(f"Twitch {_name} must be callable.")
         self.twitch_custom_rewards_lookup = twitch_custom_rewards_lookup
         self.twitch_custom_reward_update = twitch_custom_reward_update
+        self.twitch_custom_reward_create = twitch_custom_reward_create
         self.twitch_redemption_update = twitch_redemption_update
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
@@ -3332,6 +3334,38 @@ class NativeActionService:
             context.variables.set("twitchCustomRewardUpdated", True)
             return StepExecutionOutcome(result={"confirmed": True, "reward": result}, has_result=True)
 
+        def twitch_custom_reward_create(config, context, cancellation):
+            if cancellation.is_set() or not callable(self.twitch_custom_reward_create):
+                return StepExecutionOutcome("Twitch custom reward creation is unavailable or cancelled.")
+            args = context.arguments.snapshot()
+            bid = args.get("broadcaster_id") or args.get("channel_id")
+            reward = config.get("reward")
+            base = config.get("variable_name", "twitchCustomReward")
+            safety = context.metadata.get("_native_action_safety_check")
+            if (not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal()
+                    or not isinstance(reward, dict) or not isinstance(base, str)
+                    or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", base)
+                    or set(config) - {"reward", "variable_name"}
+                    or not execution_safety_check(context, cancellation, safety)()):
+                return StepExecutionOutcome("Custom reward creation configuration or runtime authorization is invalid.")
+            try:
+                result = self.twitch_custom_reward_create(bid, reward)
+            except (PermissionError, ValueError, RuntimeError) as exc:
+                unknown = getattr(exc, "outcome_unknown", False) is True
+                context.variables.set("twitchCustomRewardCreateOutcomeUnknown", unknown)
+                return StepExecutionOutcome(
+                    "Custom reward creation outcome is unknown; verify Twitch before retrying."
+                    if unknown else (str(exc)[:300] or "Twitch rejected custom reward creation."),
+                    result={"confirmed": False, "outcome_unknown": unknown}, has_result=True,
+                )
+            if not isinstance(result, dict) or not isinstance(result.get("id"), str):
+                return StepExecutionOutcome("Twitch returned an invalid custom reward acknowledgement.")
+            context.variables.set(base, result)
+            context.variables.set(base + "Id", result["id"])
+            context.variables.set("twitchCustomRewardCreated", True)
+            context.variables.set("twitchCustomRewardCreateOutcomeUnknown", False)
+            return StepExecutionOutcome(result={"confirmed": True, "reward": result}, has_result=True)
+
         def twitch_redemption_update(config, context, cancellation):
             if cancellation.is_set() or not callable(self.twitch_redemption_update):
                 return StepExecutionOutcome("Twitch redemption management is unavailable or cancelled.")
@@ -3466,6 +3500,7 @@ class NativeActionService:
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.channel_points.rewards.get", twitch_custom_rewards),
             ("twitch.channel_points.reward.update", twitch_custom_reward_update),
+            ("twitch.channel_points.reward.create", twitch_custom_reward_create),
             ("twitch.channel_points.redemption.update", twitch_redemption_update),
             ("twitch.poll.create", twitch_poll_create),
             ("twitch.poll.end", twitch_poll_end),

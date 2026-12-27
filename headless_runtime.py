@@ -241,6 +241,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_automod_message_manage=self._manage_native_twitch_automod_message,
             twitch_custom_rewards_lookup=self.get_twitch_custom_rewards,
             twitch_custom_reward_update=self.update_twitch_custom_reward,
+            twitch_custom_reward_create=self.create_twitch_custom_reward,
             twitch_redemption_update=self.update_twitch_custom_reward_redemption,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
@@ -5426,6 +5427,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return self._get_native_twitch_helix_client().update_custom_reward(
             broadcaster_id, reward_id, token, updates,
         )
+
+    def create_twitch_custom_reward(self, broadcaster_id: str, reward: Mapping[str, Any]) -> dict[str, Any]:
+        adapter, token = self._get_twitch_redemption_management_context(broadcaster_id)
+        if not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active Twitch session changed before reward creation.")
+        return self._get_native_twitch_helix_client().create_custom_reward(broadcaster_id, token, reward)
 
     def update_twitch_custom_reward_redemption(
         self, broadcaster_id: str, reward_id: str, redemption_id: str, status: str,

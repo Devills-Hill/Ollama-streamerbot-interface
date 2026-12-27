@@ -579,5 +579,8 @@
 - Registered native actions to list custom rewards (including manageable-only filtering), edit reward settings, and fulfil/cancel individual redemptions. Added strict action-definition configuration validation and runtime callback wiring; mutation outcomes preserve the no-blind-retry unknown state. Focused tests not yet added or executed.
 
 
+## 2026-12-27 — Native Channel Points reward creation Action
+- Wired Helix reward creation through broadcaster OAuth/session validation and the guarded Native Action executor. Added strict definition validation, output variables, ambiguous-outcome reporting, and dashboard editor/palette support. Focused tests not yet executed.
+
 ## 2026-12-27 — Channel Points Actions in dashboard
 - Added the three native Channel Points actions to the workflow palette, contextual help and dedicated editors. Reward edits accept a JSON object and validate its shape before save; redemption status is constrained to Fulfilled/Canceled.

@@ -6998,7 +6998,15 @@ void initialiseDashboardAccess();
       row.append(label,make("label","Output variable prefix"),output,
        make("p","Reads the active broadcaster's Channel Points rewards. Requires channel:read:redemptions or channel:manage:redemptions."));
       readStepConfig=()=>({manageable_only:manageable.checked,variable_name:output.value.trim()||"twitchCustomRewards"});
-     }else if(step.type==="twitch.channel_points.reward.update"){
+     }else if(step.type==="twitch.channel_points.reward.create"){
+       const title=make("input");title.maxLength=45;title.value=step.config.reward?.title||"";title.placeholder="Reward title";
+       const cost=make("input");cost.type="number";cost.min="1";cost.max="1000000000";cost.step="1";cost.value=step.config.reward?.cost||100;
+       const prompt=make("textarea");prompt.maxLength=200;prompt.rows=2;prompt.value=step.config.reward?.prompt||"";
+       const variable=make("input");variable.maxLength=64;variable.value=step.config.variable_name||"twitchCustomReward";
+       row.append(make("label","Reward title"),title,make("label","Point cost"),cost,make("label","Viewer prompt"),prompt,make("label","Output variable prefix"),variable,
+        make("p","Creates a reward for the active broadcaster. Requires channel:manage:redemptions; verify Twitch before retrying an ambiguous result."));
+       readStepConfig=()=>({reward:{title:title.value.trim(),cost:Number(cost.value),...(prompt.value?{prompt:prompt.value}:{})},variable_name:variable.value.trim()||"twitchCustomReward"});
+      }else if(step.type==="twitch.channel_points.reward.update"){
       const reward=make("input");reward.maxLength=128;reward.value=step.config.reward_id||"";reward.placeholder="Twitch custom reward ID";
       const updates=make("textarea");updates.rows=8;updates.maxLength=8000;updates.value=JSON.stringify(step.config.updates||{cost:100},null,2);updates.placeholder='{"cost":250,"is_enabled":true}';
       row.append(make("label","Reward ID"),reward,make("label","Fields to update (JSON object)"),updates,
