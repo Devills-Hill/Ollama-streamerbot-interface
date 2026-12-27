@@ -1159,8 +1159,11 @@ class NativeActionTriggerRouter:
                 if not any(participant_matches(item) for item in participants):
                     return False
             if "minimum_participants" in config:
-                minimum, participants = config["minimum_participants"], event.data.get("participants", [])
-                if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1 or not isinstance(participants, list) or len(participants) < minimum:
+                minimum, participants = config["minimum_participants"], event.data.get("participants")
+                if (isinstance(minimum, bool) or not isinstance(minimum, int)
+                        or not 1 <= minimum <= 10_000_000
+                        or not isinstance(participants, list)
+                        or len(participants) > 10_000_000 or len(participants) < minimum):
                     return False
         if trigger.get("type") == "channel.shoutout":
             if event.provider != "twitch":
