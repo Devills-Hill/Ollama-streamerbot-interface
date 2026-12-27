@@ -6447,3 +6447,47 @@ class NativeGuestStarTriggerDispatchContractTests(unittest.TestCase):
         self.assertEqual(router.route(event, [
             action("guest-star", "channel.guest_star"),
         ]), [])
+
+
+class CanonicalEventMetadataContextTests(unittest.TestCase):
+    def test_native_twitch_trigger_context_exposes_canonical_metadata(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.guest_star_settings.update",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-settings-context-1",
+            data={
+                "broadcaster_user_id": "100", "slot_count": 4,
+                "meta": {"custom_adapter_field": "preserved", "event_type": "stale"},
+            },
+        )
+        matches = router.route(event, [
+            action("guest-star-settings", "channel.guest_star"),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        expected = {
+            "provider": "twitch", "platform": "twitch",
+            "event_type": "channel.guest_star_settings.update",
+            "delivery_id": "guest-settings-context-1",
+            "channel_id": "100", "account_id": "100",
+            "custom_adapter_field": "preserved",
+        }
+        self.assertEqual(arguments["event_meta"], expected)
+        self.assertEqual(arguments["event"]["meta"], expected)
+        self.assertEqual(arguments["event"]["slot_count"], 4)
+        self.assertEqual(arguments["event_type"], "channel.guest_star_settings.update")
+
+    def test_non_twitch_event_also_gets_provider_neutral_metadata(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="custom", platform="custom", event_type="custom.event",
+            channel_id=None, account_id=None, actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="custom-meta-1",
+            data={"name": "sample"},
+        )
+        matches = router.route(event, [action("custom-action", "custom.event")])
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["event_meta"]["event_type"], "custom.event")
+        self.assertEqual(arguments["event"]["meta"]["provider"], "custom")
