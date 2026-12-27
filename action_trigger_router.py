@@ -1279,6 +1279,14 @@ class NativeActionTriggerRouter:
             ):
                 return False
             amount = event.data.get("amount") if kind == "donate" else event.data.get("current_amount")
+            if amount is not None:
+                if (not isinstance(amount, Mapping)
+                        or isinstance(amount.get("value"), bool)
+                        or not isinstance(amount.get("value"), int)
+                        or not 0 <= amount["value"] <= 10_000_000_000
+                        or not isinstance(amount.get("currency"), str)
+                        or not re.fullmatch(r"[A-Z]{3}", amount["currency"], flags=re.ASCII)):
+                    return False
             if "currency" in config and (
                     not isinstance(config["currency"], str)
                     or not re.fullmatch(r"[A-Z]{3}", config["currency"], flags=re.ASCII)
