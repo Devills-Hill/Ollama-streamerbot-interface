@@ -1675,3 +1675,14 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [matching])), 1)
         self.assertEqual(router.route(event, [action("hype-no", "channel.hype_train", config={"event_types":["end"]})]), [])
         self.assertEqual(router.route(event, [action("hype-invalid", "channel.hype_train", config={"minimum_level":True})]), [])
+
+
+class TwitchPollTriggerTests(unittest.TestCase):
+    def test_poll_lifecycle_vote_and_status_filters(self):
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.poll.end",
+            channel_id="123",actor_id=None,occurred_at="2026-12-27T00:05:00Z",
+            delivery_id="poll-route",data={"status":"COMPLETED","total_votes":12})
+        router=NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event,[action("poll","channel.poll",config={
+            "event_types":["end"],"status":"COMPLETED","minimum_votes":10})])),1)
+        self.assertEqual(router.route(event,[action("poll-no","channel.poll",config={"minimum_votes":13})]),[])
