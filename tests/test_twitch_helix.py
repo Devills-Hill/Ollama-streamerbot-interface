@@ -459,6 +459,51 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(client.get_user_profile(login="someuser").user_id, "123")
         self.assertEqual(len(self.session.calls), 3)
 
+    def test_profile_cache_refresh_invalidates_renamed_login_alias(self):
+        client = TwitchHelixClient(
+            "client-id", self.tokens, session=self.session,
+            profile_cache_ttl=30, profile_cache_max_entries=10,
+        )
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "123", "login": "oldname", "display_name": "Old Name",
+        }]})
+        old_profile = client.get_user_profile(login="oldname")
+        self.assertEqual(old_profile.login, "oldname")
+
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "123", "login": "newname", "display_name": "New Name",
+        }]})
+        refreshed = client.get_user_profile(user_id="123")
+        self.assertEqual(refreshed.login, "newname")
+
+        self.session.response = FakeResponse(payload={"data": []})
+        self.assertIsNone(client.get_user_profile(login="oldname"))
+        self.assertEqual(len(self.session.calls), 3)
+
+    def test_profile_cache_refresh_invalidates_reassigned_login_alias(self):
+        client = TwitchHelixClient(
+            "client-id", self.tokens, session=self.session,
+            profile_cache_ttl=30, profile_cache_max_entries=10,
+        )
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "123", "login": "sharedname", "display_name": "First",
+        }]})
+        first = client.get_user_profile(login="sharedname")
+        self.assertEqual(first.user_id, "123")
+
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "456", "login": "sharedname", "display_name": "Second",
+        }]})
+        second = client.get_user_profile(user_id="456")
+        self.assertEqual(second.user_id, "456")
+
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "456", "login": "sharedname", "display_name": "Second",
+        }]})
+        refreshed = client.get_user_profile(login="sharedname")
+        self.assertEqual(refreshed.user_id, "456")
+        self.assertEqual(len(self.session.calls), 2)
+
     def test_profile_cache_expires(self):
         now = [0.0]
         client = TwitchHelixClient(
