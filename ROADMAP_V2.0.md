@@ -2308,3 +2308,7 @@
 ## 2026-12-27 — Preserve large integer support in JSON array sorting
 - Core Array Sort now applies finite-number validation only to floating-point values. Python integers are arbitrary precision and JSON-serializable within the action size limit; they no longer pass through `math.isfinite()`'s float conversion, which could overflow for valid large integers.
 - Added an engine regression test sorting positive and negative 401-digit integers. Test added, not executed.
+
+## 2026-12-27 — Add native Core Variable Decrement
+- Added `core.variables.decrement` as a first-class Core Native Action using the same scoped, bounded numeric variable semantics as Increment. It supports a default decrement of one and explicit numeric amounts while rejecting booleans and preserving the value on invalid input.
+- Registered the action in the supported sub-action catalogue and added engine regressions for integer/fractional decrements and boolean rejection. Tests added, not executed.
