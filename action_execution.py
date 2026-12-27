@@ -1815,6 +1815,37 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "parts": len(parts)}, has_result=True)
 
+    def starts_with_text(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        required = {"source_name", "target_name", "prefix", "case_sensitive"}
+        if not isinstance(config, Mapping) or set(config) != required:
+            return StepExecutionOutcome("Text Starts With configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        prefix, case_sensitive = config.get("prefix"), config.get("case_sensitive")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if not isinstance(prefix, str) or not prefix or len(prefix.encode("utf-8")) > 4096:
+            return StepExecutionOutcome("Prefix must contain 1-4096 UTF-8 bytes.")
+        if not isinstance(case_sensitive, bool):
+            return StepExecutionOutcome("Case-sensitive option must be a boolean.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, str):
+            return StepExecutionOutcome("Source variable must contain text.")
+        try:
+            if len(source.value.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Source text exceeds the supported size.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            matched = source.value.startswith(prefix) if case_sensitive else source.value.casefold().startswith(prefix.casefold())
+            context.variables.set(target_name, matched)
+        except (TypeError, ValueError, UnicodeError):
+            return StepExecutionOutcome("Text Starts With could not update the destination.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "starts_with": matched}, has_result=True)
+
     def slice_text(config: Mapping[str, Any], context: ExecutionContext,
                    cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1956,6 +1987,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.text.contains", contains_text)
     registry.register("core.text.length", text_length)
     registry.register("core.text.slice", slice_text)
+    registry.register("core.text.starts-with", starts_with_text)
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
