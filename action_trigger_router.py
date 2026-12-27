@@ -299,7 +299,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"event_types", "user_id", "user_login"}
         elif trigger.get("type") == "channel.chat_settings":
             allowed = common_keys | {"emote_mode", "follower_mode", "follower_mode_duration_minutes",
-                "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode", "unique_chat_mode"}
+                "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode", "unique_chat_mode",
+                "non_moderator_chat_delay", "non_moderator_chat_delay_duration_seconds"}
         elif trigger.get("type") == "channel.shared_chat":
             allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "participant_user_id", "participant_user_login", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
@@ -1078,12 +1079,12 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.chat_settings":
             if event.provider != "twitch":
                 return False
-            for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode", "unique_chat_mode"):
+            for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode", "unique_chat_mode", "non_moderator_chat_delay"):
                 if key in config and not isinstance(config[key], bool):
                     return False
                 if key in config and event.data.get(key) is not config[key]:
                     return False
-            for key in ("follower_mode_duration_minutes", "slow_mode_wait_time_seconds"):
+            for key in ("follower_mode_duration_minutes", "slow_mode_wait_time_seconds", "non_moderator_chat_delay_duration_seconds"):
                 if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
                     return False
                 if key in config and event.data.get(key) != config[key]:
