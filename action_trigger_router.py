@@ -1834,9 +1834,27 @@ class NativeActionTriggerRouter:
                         or not set(required).issubset(labels)):
                     return False
         if trigger.get("type") in {"stream.online", "stream.offline"}:
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type != trigger.get("type"):
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            broadcaster_login = event.data.get("broadcaster_user_login")
+            if broadcaster_login is not None and (
+                    not isinstance(broadcaster_login, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", broadcaster_login, flags=re.ASCII)):
+                return False
+            broadcaster_name = event.data.get("broadcaster_user_name")
+            if broadcaster_name is not None and (
+                    not isinstance(broadcaster_name, str) or not broadcaster_name.strip()
+                    or len(broadcaster_name) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in broadcaster_name)):
                 return False
             if event.event_type == "stream.online":
+                if not isinstance(event.data.get("stream_id"), str) or not event.data["stream_id"]:
+                    return False
                 if "stream_id" in event.data and (
                         not isinstance(event.data["stream_id"], str)
                         or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", event.data["stream_id"], flags=re.ASCII)):
@@ -1851,8 +1869,16 @@ class NativeActionTriggerRouter:
                             r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
                             event.data["started_at"], flags=re.ASCII)):
                     return False
-            elif "stream_id" in event.data or "stream_type" in event.data or "started_at" in event.data:
-                return False
+            else:
+                if "stream_id" in event.data or "stream_type" in event.data or "started_at" in event.data:
+                    return False
+                if "ended_at" in event.data and (
+                        not isinstance(event.data["ended_at"], str)
+                        or len(event.data["ended_at"]) > 64
+                        or not re.fullmatch(
+                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                            event.data["ended_at"], flags=re.ASCII)):
+                    return False
             if "stream_id" in config and (
                     event.event_type != "stream.online"
                     or event.data.get("stream_id") != config["stream_id"]):
