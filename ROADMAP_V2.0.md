@@ -1272,3 +1272,5 @@
 
 
 - Hardened slow-mode, chat-color and chat-mode HTTP 204 acknowledgements: only empty bounded response streams confirm settings mutations; unexpected or interrupted response bodies remain outcome-unknown to prevent false success and unsafe retries. Added focused transport regression coverage. Tests added, not executed.
+
+- Hardened native Twitch unban HTTP 204 handling: only an empty bounded response confirms the unban; unexpected or interrupted response streams remain outcome-unknown. Added a focused regression test. Tests added, not executed.
