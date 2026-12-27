@@ -161,6 +161,8 @@ class ModerationAuditStore:
                 "status": status,
             }
             doc = self._read()
+            if doc["revision"] >= 2**63 - 1:
+                raise OSError("Moderation audit revision is exhausted.")
             doc["records"].append(record)
             doc["records"] = doc["records"][-self.max_records:]
             doc["revision"] += 1
