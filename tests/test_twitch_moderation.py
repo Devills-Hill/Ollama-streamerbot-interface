@@ -389,3 +389,35 @@ class TwitchShoutoutTransportTests(unittest.TestCase):
         result = self.client.create_shoutout("3003")
         self.assertEqual(result.status, "unknown")
         self.session.post.assert_called_once()
+
+
+class TwitchChatMessageDeletionTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {"connected": True, "user_id": "2002", "scopes": [MODERATION_SCOPE, "moderator:manage:chat_messages"]}
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_delete_requires_scope_and_confirmed_no_content_response(self):
+        response = FakeResponse(204)
+        self.session.delete.return_value = response
+        result = self.client.delete_chat_message("3003")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.delete.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002", "message_id": "3003"})
+        self.assertTrue(response.closed)
+
+    def test_delete_missing_scope_or_invalid_id_fails_before_transport(self):
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
+        self.assertEqual(self.client.delete_chat_message("3003").status, "permanent_failure")
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:chat_messages")
+        self.assertEqual(self.client.delete_chat_message("not-an-id").status, "rejected")
+        self.session.delete.assert_not_called()
+
+    def test_delete_timeout_is_unknown_without_retry(self):
+        import requests
+        self.session.delete.side_effect = requests.Timeout()
+        self.assertEqual(self.client.delete_chat_message("3003").status, "unknown")
+        self.session.delete.assert_called_once()
