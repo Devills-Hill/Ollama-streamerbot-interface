@@ -422,6 +422,46 @@ class TwitchChatMessageDeletionTests(unittest.TestCase):
         self.assertEqual(self.client.delete_chat_message("3003").status, "unknown")
         self.session.delete.assert_called_once()
 
+class TwitchSlowModeTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "2002",
+            "scopes": [MODERATION_SCOPE, "moderator:manage:chat_settings"],
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_slow_mode_enable_and_disable_use_scoped_patch(self):
+        response = FakeResponse(204)
+        self.session.patch.return_value = response
+        self.assertEqual(self.client.set_slow_mode(True, 15).status, "sent")
+        call = self.session.patch.call_args
+        self.assertEqual(call.args[0], "https://api.twitch.tv/helix/chat/settings")
+        self.assertEqual(call.kwargs["json"], {"slow_mode": True, "slow_mode_wait_time": 15})
+        self.assertEqual(call.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002"})
+        self.assertTrue(response.closed)
+        self.assertEqual(self.client.set_slow_mode(False).status, "sent")
+        self.assertEqual(self.session.patch.call_args.kwargs["json"], {"slow_mode": False})
+
+    def test_slow_mode_requires_optional_scope_and_valid_settings(self):
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
+        self.assertEqual(self.client.set_slow_mode(True, 10).status, "permanent_failure")
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:chat_settings")
+        for enabled, wait in ((1, 10), (True, 2), (True, 121), (True, True)):
+            self.assertEqual(self.client.set_slow_mode(enabled, wait).status, "rejected")
+        self.session.patch.assert_not_called()
+
+    def test_slow_mode_timeout_is_unknown_without_retry(self):
+        import requests
+        self.session.patch.side_effect = requests.Timeout()
+        self.assertEqual(self.client.set_slow_mode(True, 10).status, "unknown")
+        self.session.patch.assert_called_once()
+
+
 class TwitchAnnouncementTransportTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
