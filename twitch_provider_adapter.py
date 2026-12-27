@@ -92,6 +92,15 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                          "channel_id": event.channel_id, "account_id": event.account_id},
             },
         }
+    if event.event_type in {"channel.ban", "channel.unban"}:
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch moderation event has an invalid broadcaster identity.")
+        user = {"userId": data["user_id"], "userLogin": data["user_login"], "userName": data["user_name"]}
+        moderator = {"userId": data["moderator_user_id"], "userLogin": data["moderator_user_login"], "userName": data["moderator_user_name"]}
+        return {"timestamp": event.occurred_at, "source": "Twitch", "type": "Ban" if event.event_type == "channel.ban" else "Unban", "delivery_id": event.delivery_id,
+            "data": {"user": user, "moderator": moderator, "reason": data.get("reason", ""), "is_permanent": data.get("is_permanent"), "ends_at": data.get("ends_at"),
+                     "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == "channel.follow":
         data = event.data
         if data.get("broadcaster_user_id") != event.channel_id:
