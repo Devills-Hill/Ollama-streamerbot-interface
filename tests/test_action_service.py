@@ -4108,6 +4108,46 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_dispatch_event_carries_verified_viewer_identity_into_membership_resolver(self):
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                item = definition()
+                item["triggers"] = [{"id": "follow", "type": "channel.follow",
+                                     "enabled": True, "config": {}}]
+                store.save(item, 0)
+                group = service.membership_group_store.create_group("Regulars")
+                service.membership_group_store.add_member(group["id"], {
+                    "provider": "twitch", "platform": "twitch",
+                    "account_id": "broadcaster-1", "user_id": "viewer-7",
+                })
+                submitted = {}
+                def capture(action, *, safety_check, context, idempotency_key=None):
+                    submitted["context"] = context
+                    return "captured-job"
+                service._submit_definition = capture
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.follow",
+                    channel_id="broadcaster-1", account_id="broadcaster-1",
+                    actor_id="viewer-7", occurred_at=None,
+                    delivery_id="membership-identity-dispatch", data={},
+                )
+                self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), ["captured-job"])
+                context = submitted["context"]
+                resolver = context.metadata["_native_action_membership_group_resolver"]
+                self.assertTrue(resolver(group["id"], context.arguments.snapshot()))
+                self.assertEqual(context.lookup("actor_identity").value, {
+                    "provider": "twitch", "platform": "twitch",
+                    "account_id": "broadcaster-1", "actor_id": "viewer-7",
+                    "key": '["twitch","twitch","broadcaster-1","viewer-7"]',
+                })
+            finally:
+                service.shutdown()
+
     def test_condition_resolver_uses_default_store_and_verified_actor_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             service = NativeActionService(
