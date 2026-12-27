@@ -610,7 +610,10 @@ class ActionDefinitionTests(unittest.TestCase):
             "id": "reward-trigger", "type": "channel.reward_redemption", "enabled": True,
             "config": {"reward_id": "reward-1", "status": "unfulfilled",
                        "minimum_cost": 100, "maximum_cost": 500,
-                       "user_input_contains": "hello"},
+                       "user_input_contains": "hello",
+                       "user_input_equals": "Hello world",
+                       "user_input_starts_with": "Hello",
+                       "user_input_ends_with": "world"},
         }]
         normalized = validate_action_definition(action)
         self.assertEqual(normalized["triggers"][0]["config"]["minimum_cost"], 100)
@@ -621,6 +624,9 @@ class ActionDefinitionTests(unittest.TestCase):
         identity = validate_action_definition(action)["triggers"][0]["config"]
         self.assertEqual(identity["user_id"], "123456789")
         for config in (
+            {"user_input_equals": "e" * 501},
+            {"user_input_starts_with": "s" * 501},
+            {"user_input_ends_with": "x" * 501},
             {"user_id": "not-a-twitch-id"},
             {"user_id": 123456789},
             {"user_login": ""},

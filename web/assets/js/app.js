@@ -6669,12 +6669,15 @@ void initialiseDashboardAccess();
     field("Minimum reward cost","minimum_cost","number");
     field("Maximum reward cost","maximum_cost","number");
     field("User input contains (case-insensitive)","user_input_contains");
+    field("User input equals (case-insensitive)","user_input_equals");
+    field("User input starts with (case-insensitive)","user_input_starts_with");
+    field("User input ends with (case-insensitive)","user_input_ends_with");
     field("Redeemer Twitch user ID (exact)","user_id");
     field("Redeemer login (exact)","user_login");
     field("Redeemer display name (exact)","user_name");
     readConfig=()=>{
      const result={};
-     ["reward_id","reward_title","status","minimum_cost","maximum_cost","user_input_contains","user_id","user_login","user_name"].forEach(key=>{
+     ["reward_id","reward_title","status","minimum_cost","maximum_cost","user_input_contains","user_input_equals","user_input_starts_with","user_input_ends_with","user_id","user_login","user_name"].forEach(key=>{
       if(draft[key]!==undefined&&draft[key]!=="")result[key]=draft[key];
      });
      return result;

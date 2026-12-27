@@ -613,6 +613,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         definition = [action("match", "channel.reward_redemption", config={
             "reward_id": "reward-1", "reward_title": "VIP", "status": "unfulfilled",
             "minimum_cost": 100, "maximum_cost": 300, "user_input_contains": "HELLO",
+            "user_input_starts_with": "HELLO", "user_input_ends_with": "WORLD",
         })]
         self.assertEqual([item[0] for item in router.route(event, definition)], ["match"])
         for config in (
@@ -622,6 +623,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             {"minimum_cost": 251},
             {"maximum_cost": 249},
             {"user_input_contains": "missing"},
+            {"user_input_equals": "hello"},
+            {"user_input_starts_with": "missing"},
+            {"user_input_ends_with": "missing"},
             {"unsupported": True},
         ):
             router = NativeActionTriggerRouter()

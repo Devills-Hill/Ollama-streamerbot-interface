@@ -600,3 +600,7 @@
 
 ## 2026-12-27 — Complete persisted Twitch redemption redeemer filters
 - Aligned Native Action definition validation with the existing redemption router and dashboard: exact redeemer Twitch user ID, login and display-name filters now survive save/load validation. Twitch user IDs are constrained to ASCII decimal IDs; login/display-name values remain bounded. Added focused valid/invalid definition regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Expand Twitch redemption text matching
+- Added case-insensitive equals, starts-with and ends-with filters for redemption user input alongside contains. Persisted definition validation, router allowlists/matching, and dashboard editor/serialization now share the expanded filter contract. Added focused matching and validation regressions. Tests added, not executed.

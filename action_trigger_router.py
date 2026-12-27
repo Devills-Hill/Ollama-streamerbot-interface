@@ -318,7 +318,8 @@ class NativeActionTriggerRouter:
                 allowed |= {"vendor_name", "vendor_event_type"}
         elif trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
-                           "maximum_cost", "user_input_contains", "user_id",
+                           "maximum_cost", "user_input_contains", "user_input_equals",
+                           "user_input_starts_with", "user_input_ends_with", "user_id",
                            "user_login", "user_name"}
             allowed = common_keys | reward_keys
         else:
@@ -531,8 +532,9 @@ class NativeActionTriggerRouter:
                     return False
         if trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             for key in ("reward_id", "reward_title", "status", "user_input_contains",
+                        "user_input_equals", "user_input_starts_with", "user_input_ends_with",
                         "user_id", "user_login", "user_name"):
-                limit = 500 if key == "user_input_contains" else 256
+                limit = 500 if key.startswith("user_input_") else 256
                 if key in config and (
                         not isinstance(config[key], str) or not config[key] or len(config[key]) > limit):
                     return False
@@ -1345,12 +1347,24 @@ class NativeActionTriggerRouter:
                 return False
             if "maximum_cost" in config and cost > config["maximum_cost"]:
                 return False
-            if "user_input_contains" in config:
+            input_filters = (
+                ("user_input_contains", lambda value, needle: needle in value),
+                ("user_input_equals", lambda value, needle: value == needle),
+                ("user_input_starts_with", lambda value, needle: value.startswith(needle)),
+                ("user_input_ends_with", lambda value, needle: value.endswith(needle)),
+            )
+            if any(key in config for key, _ in input_filters):
                 user_input = event.data.get("user_input")
-                needle = config["user_input_contains"]
-                if (not isinstance(user_input, str) or not isinstance(needle, str)
-                        or needle.casefold() not in user_input.casefold()):
+                if not isinstance(user_input, str):
                     return False
+                folded_input = user_input.casefold()
+                for key, matcher in input_filters:
+                    if key not in config:
+                        continue
+                    needle = config[key]
+                    if (not isinstance(needle, str) or not needle
+                            or not matcher(folded_input, needle.casefold())):
+                        return False
         return True
 
     def route(self, event: NormalizedEvent, definitions: list[dict[str, Any]]) -> list[tuple[str, ExecutionContext]]:
