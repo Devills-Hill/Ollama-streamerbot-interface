@@ -6228,6 +6228,24 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         self.assertIn('result.audit_recorded===false', script)
         self.assertIn('activity audit unavailable; operator review is still saved.', script)
 
+    def test_history_clear_remains_successful_when_activity_audit_fails(self):
+        headers = {"Content-Type": "application/json"}
+        history = Mock()
+        history.clear.return_value = 12
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
+             patch.object(webapp, "ACTION_EXECUTION_HISTORY", history), \\
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+             patch.object(webapp.LOG, "exception") as log_exception:
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/history/clear", method="POST",
+                headers=headers, body=json.dumps({"expected_revision": 11}).encode())
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        self.assertEqual(json.loads(body), {
+            "cleared": True, "revision": 12, "audit_recorded": False,
+        })
+        history.clear.assert_called_once_with(expected_revision=11)
+        log_exception.assert_called_once()
+
     def test_pending_cancel_remains_successful_when_activity_audit_fails(self):
         headers = {"Content-Type": "application/json"}
         service = Mock()
