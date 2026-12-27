@@ -8738,8 +8738,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   const invalidDrafts=drafts.map(action=>({action,paths:validateActionTemplateReferences(action)})).filter(item=>item.paths.length);
   if(invalidDrafts.length){status("Save All blocked by unknown event template fields: "+invalidDrafts.map(item=>item.action.name+" ("+item.paths.join(", ")+")").join("; ")+". Correct the templates or enable matching triggers.");return}
   const baselineById=new Map(drafts.map(action=>[action.id,JSON.stringify(action)]));
-  const selectedAtStart=state.selectedId,savedIds=new Set();
-  let serverActions=state.actions.map(action=>JSON.parse(JSON.stringify(action))),saved=0;
+  const selectedAtStart=state.selectedId;
   const reconcile=(server,local)=>{
    const localById=new Map(local.map(action=>[action.id,action]));
    const merged=server.map(stored=>{
@@ -8754,30 +8753,25 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   byId("actions-delete").disabled=true;byId("actions-duplicate").disabled=true;
   byId("actions-save-all").disabled=true;
   try{
-   for(const draft of drafts){
-    const response=await api("/api/v1/actions/definitions/save",{method:"POST",body:JSON.stringify({action:draft,expected_revision:state.revision})});
-    state.revision=response.revision;serverActions=response.actions;saved++;savedIds.add(draft.id);
-   }
+   const response=await api("/api/v1/actions/definitions/save-all",{
+    method:"POST",body:JSON.stringify({actions:drafts,expected_revision:state.revision})
+   });
+   state.revision=response.revision;
    const localActions=state.actions;
-   state.actions=reconcile(serverActions,localActions);
+   state.actions=reconcile(response.actions,localActions);
    const selected=state.actions.find(action=>action.id===state.selectedId);
    const selectedUnchanged=selected&&baselineById.get(selected.id)===JSON.stringify(selected);
-   const localDiffersFromStore=JSON.stringify(state.actions)!==JSON.stringify(serverActions);
-   state.dirty=localDiffersFromStore;
-   if(savedIds.has(state.selectedId)&&selectedUnchanged)resetDraftHistory();
+   state.dirty=JSON.stringify(state.actions)!==JSON.stringify(response.actions);
+   if(selectedUnchanged)resetDraftHistory();
    else if(state.selectedId!==selectedAtStart)updateUndoRedo();
    render();
-   status(state.dirty?"Saved "+saved+" definition(s). Changes made during Save All remain as unsaved drafts.":"Saved "+saved+" action definition(s). No action was queued or executed.");
+   status(state.dirty?"Saved "+drafts.length+" action definition(s). Changes made during Save All remain as unsaved drafts.":"Saved all "+drafts.length+" action definition(s) atomically. No action was queued or executed.");
   }catch(error){
-   const localActions=state.actions;
-   state.actions=reconcile(serverActions,localActions);
-   const selected=state.actions.find(action=>action.id===state.selectedId);
-   const selectedUnchanged=selected&&baselineById.get(selected.id)===JSON.stringify(selected);
    state.dirty=true;
-   if(savedIds.has(state.selectedId)&&selectedUnchanged)resetDraftHistory();
-   else updateUndoRedo();
    render();
-   status("Saved "+saved+" definition(s) before the next save failed: "+error.message+" Concurrent edits and remaining unsaved drafts were preserved.");
+   status(error.status===409
+    ?"Save All was rejected because another edit changed the action store. No drafts were saved; reload and review before retrying."
+    :"Save All failed atomically. No drafts were saved: "+error.message);
   }finally{state.saveAllInFlight=false;byId("actions-save-all").disabled=false;setEnabled(hasDashboardSession())}
  };
  const remove=async()=>{
