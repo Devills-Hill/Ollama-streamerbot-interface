@@ -2778,10 +2778,10 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         hold = NormalizedEvent(provider="twitch", platform="twitch", event_type="automod.message.hold",
             channel_id="100", actor_id="200", occurred_at=None, delivery_id="automod-hold-1",
-            data={"category":"SUSPICIOUS","level":2,"message":{"text":"blocked phrase"}})
+            data={"broadcaster_user_id":"100","user_id":"200","category":"SUSPICIOUS","level":2,"message":{"text":"blocked phrase"}})
         decision = NormalizedEvent(provider="twitch", platform="twitch", event_type="automod.message.update",
             channel_id="100", actor_id="200", occurred_at=None, delivery_id="automod-update-1",
-            data={"category":"SUSPICIOUS","level":2,"status":"denied","message":{"text":"blocked phrase"}})
+            data={"broadcaster_user_id":"100","user_id":"200","category":"SUSPICIOUS","level":2,"status":"denied","message":{"text":"blocked phrase"}})
         hold_trigger = action("automod-hold", "twitch.automod.message.hold", config={"category":"SUSPICIOUS","level":2,"message_contains":"blocked"})
         decision_trigger = action("automod-decision", "twitch.automod.message.update", config={"status":"denied"})
         self.assertEqual(len(router.route(hold, [hold_trigger])), 1)
@@ -2791,11 +2791,32 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
 
     def test_automod_triggers_reject_invalid_filters_and_non_twitch_provider(self):
         router=NativeActionTriggerRouter()
-        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-invalid",data={"category":"SPAM","level":1,"message":{"text":"hello"}})
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-invalid",data={"broadcaster_user_id":"100","user_id":"200","category":"SPAM","level":1,"message":{"text":"hello"}})
         for config in ({"level":True},{"level":5},{"message_contains":""},{"unexpected":True}):
             self.assertEqual(router.route(event,[action("bad-automod","twitch.automod.message.hold",config=config)]),[])
         foreign=NormalizedEvent(provider="kick",platform="kick",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-foreign",data={"category":"SPAM","level":1,"message":{"text":"hello"}})
         self.assertEqual(router.route(foreign,[action("foreign-automod","twitch.automod.message.hold")]),[])
+        wrong_channel = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="automod.message.hold", channel_id="100", actor_id="200",
+            occurred_at=None, delivery_id="automod-wrong-channel",
+            data={"broadcaster_user_id":"999","user_id":"200","category":"SPAM",
+                  "level":1,"message":{"text":"hello"}})
+        wrong_viewer = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="automod.message.hold", channel_id="100", actor_id="200",
+            occurred_at=None, delivery_id="automod-wrong-viewer",
+            data={"broadcaster_user_id":"100","user_id":"201","category":"SPAM",
+                  "level":1,"message":{"text":"hello"}})
+        self.assertEqual(router.route(wrong_channel,
+            [action("wrong-channel","twitch.automod.message.hold")]), [])
+        self.assertEqual(router.route(wrong_viewer,
+            [action("wrong-viewer","twitch.automod.message.hold")]), [])
+        malformed_decision = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="automod.message.update", channel_id="100", actor_id="200",
+            occurred_at=None, delivery_id="automod-invalid-status",
+            data={"broadcaster_user_id":"100","user_id":"200","category":"SPAM",
+                  "level":1,"status":"pending","message":{"text":"hello"}})
+        self.assertEqual(router.route(malformed_decision,
+            [action("invalid-status","twitch.automod.message.update")]), [])
 
 
 class TwitchHypeTrainTriggerTests(unittest.TestCase):
