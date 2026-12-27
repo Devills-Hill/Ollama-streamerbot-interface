@@ -443,3 +443,7 @@
 
 ## 2026-12-27 — Enforce unique Twitch poll and charity trigger event filters
 - Poll and charity Action trigger filters now use the shared strict enum-list validator, rejecting duplicate and malformed event-type selections consistently with other native Twitch triggers. Added focused regression tests; tests not executed.
+
+
+## 2026-12-27 — Add follower identity filters to native Twitch Follow Actions
+- Native Follow trigger configuration now supports exact follower user ID and login filters, with fail-closed validation and matching against normalized EventSub identity. Added match, mismatch, and malformed-filter regressions; tests not executed.

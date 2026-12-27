@@ -304,7 +304,9 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"event_types", "currency", "minimum_amount"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
-        elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
+        elif trigger.get("type") == "channel.follow":
+            allowed = common_keys | {"user_id", "user_login"}
+        elif trigger.get("type") == "channel.ad_break.begin":
             allowed = common_keys
         elif trigger.get("type", "").startswith("obs."):
             allowed = {"connection_id"}
@@ -404,6 +406,15 @@ class NativeActionTriggerRouter:
                     or ("maximum_bits" in config and bits > config["maximum_bits"]) or not isinstance(message, str)
                     or ("message_contains" in config and config["message_contains"].casefold() not in message.casefold())):
                 return False
+        if trigger.get("type") == "channel.follow":
+            if event.provider != "twitch":
+                return False
+            for key in ("user_id", "user_login"):
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key]
+                        or len(config[key]) > 256
+                        or event.data.get(key) != config[key]):
+                    return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
             return False

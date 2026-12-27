@@ -2122,3 +2122,29 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
         self.assertFalse(NativeActionTriggerRouter._matches(
             {"type": "channel.charity", "config": {"event_types": ["start", "start"]}}, event
         ))
+
+
+class TwitchFollowTriggerFilterTests(unittest.TestCase):
+    def setUp(self):
+        self.router = NativeActionTriggerRouter()
+        self.event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="follow-filter",
+            data={"user_id": "200", "user_login": "viewer", "user_name": "Viewer"},
+        )
+
+    def test_follow_filters_match_follower_id_and_login(self):
+        self.assertEqual(len(self.router.route(self.event, [
+            action("follower", "channel.follow", config={"user_id": "200", "user_login": "viewer"}),
+        ])), 1)
+
+    def test_follow_filters_reject_nonmatching_follower(self):
+        for config in ({"user_id": "201"}, {"user_login": "other"}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(self.event, [action("not-follower", "channel.follow", config=config)]), [])
+
+    def test_follow_filters_reject_malformed_identity_values(self):
+        for config in ({"user_id": None}, {"user_login": []}, {"user_id": ""}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(self.event, [action("bad-filter", "channel.follow", config=config)]), [])
