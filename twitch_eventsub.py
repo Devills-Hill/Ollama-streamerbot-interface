@@ -4475,7 +4475,7 @@ class TwitchEventSubWebSocketClient:
                             "events": events,
                         }
                         broadcaster_families = (
-                            "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
+                            "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
                         )
                         if name in broadcaster_families:
                             broadcaster_states = [
