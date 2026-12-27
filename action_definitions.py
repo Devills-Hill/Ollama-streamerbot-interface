@@ -84,7 +84,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             raise ValueError("A sub-action contains unsupported fields.")
         step_id = _validate_id(raw.get("id"), "Sub-action id")
         kind = raw.get("type")
-        if kind not in _ALLOWED_SUBACTION_TYPES:
+        if not isinstance(kind, str) or kind not in _ALLOWED_SUBACTION_TYPES:
             raise ValueError("Unsupported sub-action type.")
         if kind in {"logic.case", "logic.default"} and parent_kind != "logic.switch":
             raise ValueError("Switch branches are only valid directly inside a Switch.")
