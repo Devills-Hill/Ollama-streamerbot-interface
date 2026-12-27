@@ -3198,7 +3198,7 @@ class NativeActionService:
                 poll_id = interpolate_template(config.get("poll_id", ""), context.arguments, context.variables)
                 if not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal() or not 1 <= len(bid) <= 32:
                     raise ValueError("A valid active Twitch broadcaster ID is required.")
-                if not isinstance(poll_id, str) or not poll_id.strip() or len(poll_id.strip()) > 128:
+                if not isinstance(poll_id, str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", poll_id.strip()) is None:
                     raise ValueError("A valid Twitch poll ID is required.")
                 if not execution_safety_check(context, cancellation, safety)():
                     return StepExecutionOutcome("Runtime safety interlocks no longer permit Twitch poll termination.")
@@ -3351,9 +3351,9 @@ class NativeActionService:
                 outcome_id = interpolate_template(config.get("winning_outcome_id", ""), context.arguments, context.variables)
                 if not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal() or not 1 <= len(bid) <= 32:
                     raise ValueError("A valid active Twitch broadcaster ID is required.")
-                if not isinstance(pid, str) or not pid.strip() or len(pid) > 128:
+                if not isinstance(pid, str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", pid.strip()) is None:
                     raise ValueError("A valid Twitch prediction ID is required.")
-                if not cancel and (not isinstance(outcome_id, str) or not outcome_id.strip() or len(outcome_id) > 128):
+                if not cancel and (not isinstance(outcome_id, str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", outcome_id.strip()) is None):
                     raise ValueError("A winning outcome ID is required to resolve the prediction.")
                 if not execution_safety_check(context, cancellation, safety)():
                     return StepExecutionOutcome("Runtime safety interlocks no longer permit prediction update.")
