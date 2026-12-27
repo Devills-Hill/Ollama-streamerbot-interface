@@ -1520,7 +1520,10 @@ class NativeTwitchProviderAdapter:
                     reward_id = reward_ids[self._redemption_reconcile_cursor % len(reward_ids)]
                     self._redemption_reconcile_cursor += 1
                     redemption_ids = sorted(grouped[reward_id])
-                    offset = self._redemption_reconcile_item_cursors.get(reward_id, 0) % len(redemption_ids)
+                    # Durable per-reward rotation prevents a large backlog from
+                    # restarting at its first IDs after every process restart.
+                    offset = self._redemption_status_store.reconciliation_cursor(
+                        reward_id) % len(redemption_ids)
                     batch_count = min(batch_size, len(redemption_ids))
                     batch = [
                         redemption_ids[(offset + index) % len(redemption_ids)]
@@ -1536,6 +1539,7 @@ class NativeTwitchProviderAdapter:
                 selected_reward_id, selected_ids = next(iter(grouped.items()))
                 self._redemption_status_store.save_reconciliation_checkpoint(
                     reward_id=selected_reward_id, redemption_ids=selected_ids,
+                    next_offset=(offset + len(selected_ids)) % len(redemption_ids),
                 )
         result = {
             "checked": 0, "reconciled": 0, "refreshed": 0, "unchanged": 0,
