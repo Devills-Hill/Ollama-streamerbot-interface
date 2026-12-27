@@ -6616,3 +6616,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core JSON object value listing
 - Added `core.json.object-values` to copy a JSON object's values into an invocation array in source iteration order. Validates JSON-compatible values, cancellation and a 16 KB serialized output bound; the source remains unchanged and structured value/count results are published.
 - Integrated runtime registration, persisted definitions, dashboard editor/help and picker, with focused runtime, definition and UI contract regressions. Tests added but not executed in this connector-only session.
+
+## 2026-12-27 — Core JSON object property count
+- Added `core.json.object-size` to count a JSON object's properties into a destination number variable. Includes strict config/type validation, cancellation polling and structured count results without modifying the source.
+- Integrated runtime registration, persisted definitions, dashboard editor/help and picker, with focused runtime, definition and UI contract regressions. Tests added but not executed in this connector-only session.
