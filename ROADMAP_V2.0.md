@@ -1,3 +1,7 @@
+## 2026-12-27 — Validate Twitch chat-settings trigger filters
+- Added persisted schema validation for all six chat-mode flags and their corresponding bounded duration filters, matching the runtime trigger contract.
+- Added focused regression coverage for valid modes/durations and malformed values. Tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Align Twitch trigger schema with router contracts
 - Corrected suspicious-user event/status validation to match the runtime's canonical short event types and low-trust status values; classification remains bounded without assuming a fixed provider taxonomy.
 - Expanded unban-request runtime allowlisting so resolving-moderator filters already supported by matching logic are accepted instead of rejected before matching.
