@@ -423,6 +423,37 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._receive_normalized_event(event)
             self.assertEqual(received, [event])
 
+    def test_invalid_redemption_lifecycle_is_rejected_before_runtime_admission(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            invalid_events = [
+                NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.reward_redemption",
+                    channel_id="123", account_id="123", actor_id="viewer-1",
+                    occurred_at="2026-12-26T12:00:00Z", delivery_id="invalid-create",
+                    data={"redemption_id": "redemption-invalid", "status": "fulfilled",
+                          "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+                ),
+                NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.reward_redemption_update",
+                    channel_id="123", account_id="123", actor_id="viewer-1",
+                    occurred_at="2026-12-26T12:00:00Z", delivery_id="invalid-update",
+                    data={"redemption_id": "redemption-invalid", "status": "unfulfilled",
+                          "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+                ),
+            ]
+            for event in invalid_events:
+                with self.subTest(event_type=event.event_type):
+                    with self.assertRaises(ValueError):
+                        adapter._receive_normalized_event(event)
+            self.assertEqual(received, [])
+            self.assertFalse(adapter._redemption_status_store.has_delivery("invalid-create"))
+            self.assertFalse(adapter._redemption_status_store.has_delivery("invalid-update"))
+            self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-invalid"))
+
     def test_redemption_status_update_is_recorded_after_callback_admission(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
