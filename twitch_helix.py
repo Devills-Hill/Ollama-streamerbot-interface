@@ -709,9 +709,7 @@ class TwitchHelixClient:
             if (not isinstance(user_id, str) or user_id not in ids
                     or user_id in seen_user_ids
                     or not isinstance(stream_id, str)
-                    or len(stream_id) > 256 or not stream_id
-                    or any(ord(char) < 32 or ord(char) == 127
-                           or 0xD800 <= ord(char) <= 0xDFFF for char in stream_id)
+                    or re.fullmatch(r"[0-9]{1,32}", stream_id) is None
                     or not timestamp_valid
                     or type(viewer_count) is not int or not 0 <= viewer_count <= 100_000_000):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
@@ -730,6 +728,9 @@ class TwitchHelixClient:
                         or (required and not value)):
                     raise TwitchHelixRequestError("Twitch stream lookup returned invalid metadata.")
                 normalized[field] = value
+            if (re.fullmatch(r"[a-zA-Z0-9_]{1,25}", normalized["user_login"]) is None
+                    or not normalized["user_name"]):
+                raise TwitchHelixRequestError("Twitch stream lookup returned invalid broadcaster metadata.")
             if normalized["game_id"] and re.fullmatch(r"[0-9]{1,32}", normalized["game_id"]) is None:
                 raise TwitchHelixRequestError("Twitch stream lookup returned invalid category metadata.")
             if normalized["type"] not in {"live", ""}:
