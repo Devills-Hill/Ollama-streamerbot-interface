@@ -883,6 +883,18 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(len(router._seen), 2)
 
 
+    def test_cheer_trigger_matches_bit_range_and_message_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.cheer",
+            channel_id="123", actor_id="456", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="cheer-delivery", data={"bits": 250, "message": "great stream"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("cheer", "channel.cheer", config={
+            "minimum_bits": 100, "maximum_bits": 500, "message_contains": "GREAT"})])), 1)
+        for config in ({"minimum_bits": 251}, {"minimum_bits": True},
+                       {"minimum_bits": 500, "maximum_bits": 100}):
+            fresh = NativeActionTriggerRouter()
+            self.assertEqual(fresh.route(event, [action("no-match", "channel.cheer", config=config)]), [])
+
     def test_numeric_range_filters_fail_closed_on_invalid_bounds(self):
         raid_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.raid",
