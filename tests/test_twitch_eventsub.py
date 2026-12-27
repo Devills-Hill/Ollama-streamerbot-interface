@@ -6015,3 +6015,36 @@ class TwitchChatSettingsEventSubTests(unittest.TestCase):
             normalize_chat_settings_update_notification(self._frame(invalid), broadcaster_user_id="123")
         with self.assertRaises(TwitchEventSubError):
             normalize_chat_settings_update_notification(self._frame(event), broadcaster_user_id="999")
+
+
+class TwitchModeratorRoleEventSubTests(unittest.TestCase):
+    def _frame(self, event_type, event):
+        return {"metadata": {"message_id": "moderator-role-1", "message_type": "notification",
+            "message_timestamp": "2026-12-27T03:00:00Z",
+            "subscription_type": event_type, "subscription_version": "1"},
+            "payload": {"event": event}}
+
+    def test_normalizes_moderator_added_and_removed_events(self):
+        from twitch_eventsub import normalize_moderator_role_notification
+        event = {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "user_id": "200",
+            "user_login": "newmod", "user_name": "NewMod"}
+        for event_type in ("channel.moderator.add", "channel.moderator.remove"):
+            normalized = normalize_moderator_role_notification(
+                self._frame(event_type, event), broadcaster_user_id="100")
+            self.assertEqual(normalized.event_type, event_type)
+            self.assertEqual(normalized.actor_id, "200")
+            self.assertEqual(normalized.data["user_login"], "newmod")
+
+    def test_rejects_wrong_channel_and_invalid_user_identity(self):
+        from twitch_eventsub import normalize_moderator_role_notification, TwitchEventSubError
+        event = {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "user_id": "200",
+            "user_login": "newmod", "user_name": "NewMod"}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_moderator_role_notification(
+                self._frame("channel.moderator.add", event), broadcaster_user_id="999")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_moderator_role_notification(
+                self._frame("channel.moderator.remove", dict(event, user_id="bad id")),
+                broadcaster_user_id="100")
