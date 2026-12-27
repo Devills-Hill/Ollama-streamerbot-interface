@@ -2210,6 +2210,25 @@ class TwitchEventSubTerminalStateTests(unittest.TestCase):
         client.stop()
         self.assertEqual(client.state, "authorization_error")
 
+    def test_auth_failure_arriving_after_shutdown_does_not_override_stopped_state(self):
+        class StoppingAuthWorker(TwitchEventSubWebSocketClient):
+            def _connect(self, url):
+                return FakeSocket()
+            def _welcome(self, sock):
+                return "session-1", 30
+            def _subscribe(self, session_id):
+                self._stop.set()
+                raise TwitchEventSubAuthenticationError("late auth response")
+        client = StoppingAuthWorker(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            sleeper=lambda delay: None,
+        )
+        client._run()
+        self.assertEqual(client.state, "stopped")
+        self.assertNotEqual(client.state, "authorization_error")
+
     def test_worker_exit_preserves_authorization_revoked_state(self):
         class RevokedWorker(TwitchEventSubWebSocketClient):
             def _connect(self, url):
