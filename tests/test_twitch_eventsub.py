@@ -2531,6 +2531,26 @@ class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
         self.assertEqual(client.optional_subscription_status["reward_redemptions"]["status"], "enabled")
         self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "unavailable")
 
+    def test_revocation_of_poll_family_updates_broadcaster_aggregate(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client.optional_subscription_status = {
+            "polls": {"status": "enabled", "reason": ""},
+            "cheers": {"status": "enabled", "reason": ""},
+        }
+        client.broadcaster_subscriptions_status = "enabled"
+        frame = {
+            "metadata": {"message_id": "revoke-poll-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.poll.begin", "status": "authorization_revoked"
+            }},
+        }
+        client._handle_frame(frame)
+        self.assertEqual(client.optional_subscription_status["polls"]["status"], "unavailable")
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+
 class TwitchEventSubTerminalStateTests(unittest.TestCase):
     def test_stop_preserves_authorization_revoked_state_after_worker_exit(self):
         client = TwitchEventSubWebSocketClient(

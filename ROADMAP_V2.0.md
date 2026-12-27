@@ -1,3 +1,6 @@
+## 2026-12-27 — Include all optional EventSub families in broadcaster health
+- Revocation aggregation now accounts for polls, predictions, cheers, Hype Train, goals, charity, stream markers, shared chat and shoutouts. Previously a revoked subscription in these families could leave broadcaster health incorrectly reporting `enabled`. Added a focused poll-revocation regression; tests added, not executed.
+
 ## 2026-12-27 — Align headless broadcaster OAuth with dashboard grants
 - Headless native Twitch now requests the shared complete broadcaster scope set, including optional poll, prediction, broadcast, ads and charity capabilities, rather than only core scopes and raid management. Preserved the additional chat-write grant used by the runtime. Added focused grant-set regression; tests added, not executed.
 
