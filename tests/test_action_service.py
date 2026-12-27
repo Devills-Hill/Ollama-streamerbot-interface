@@ -76,6 +76,35 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_group_points_award_rejects_members_from_another_account(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                group = service.membership_group_store.create_group("VIP")
+                service.membership_group_store.add_member(group["id"], {
+                    "provider": "twitch", "platform": "twitch",
+                    "account_id": "broadcaster-1", "user_id": "viewer-7",
+                })
+                calls = []
+                service.points_store.award_many = lambda *args, **kwargs: calls.append(args)
+                context = ExecutionContext(
+                    arguments={"provider": "twitch", "platform": "twitch", "account_id": "broadcaster-2"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("points.award_group")(
+                    {"group_id": group["id"], "definition_id": "credits", "amount": "5"},
+                    context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(calls, [])
+                self.assertFalse(context.lookup("success").value)
+            finally:
+                service.shutdown()
+
     def test_membership_group_management_publishes_bounded_results(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
