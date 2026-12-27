@@ -2708,3 +2708,12 @@ class StreamOfflineSchemaRegressionTests(unittest.TestCase):
                              "enabled": True, "config": {"stream_id": "stream_123"}}]
         with self.assertRaisesRegex(ValueError, "do not include a stream ID"):
             validate_action_definition(item)
+
+
+class TwitchCharityAmountSchemaRegressionTests(unittest.TestCase):
+    def test_charity_minimum_amount_upper_bound(self):
+        item = sample_action()
+        item["triggers"] = [{"id": "charity", "type": "channel.charity",
+            "enabled": True, "config": {"minimum_amount": 10_000_000_001}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(item)
