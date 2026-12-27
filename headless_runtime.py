@@ -4431,18 +4431,43 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and isinstance(data.get("meta"), dict)
             and data["meta"].get("provider") == "twitch"
         )
-        native_prediction_event = (
-            source.casefold() == "twitch" and event_type.casefold() == "prediction"
-            and isinstance(data, dict) and isinstance(data.get("meta"), dict)
-            and data["meta"].get("provider") == "twitch"
-            and data.get("event_type") in {"begin", "progress", "lock", "end"}
-        )
-        native_poll_event = (
-            source.casefold() == "twitch" and event_type.casefold() == "poll"
-            and isinstance(data, dict) and isinstance(data.get("meta"), dict)
-            and data["meta"].get("provider") == "twitch"
-            and data.get("event_type") in {"begin", "progress", "end"}
-        )
+        native_twitch_action_event_type = None
+        if (source.casefold() == "twitch" and isinstance(data, dict)
+                and isinstance(data.get("meta"), dict)
+                and data["meta"].get("provider") == "twitch"):
+            lifecycle_types = {
+                "prediction": {"begin", "progress", "lock", "end"},
+                "poll": {"begin", "progress", "end"},
+                "hypetrain": {"begin", "progress", "end"},
+                "goal": {"begin", "progress", "end"},
+                "charitycampaign": {"start", "progress", "stop"},
+                "charitydonation": {"donate"},
+                "shoutout": {"create", "receive"},
+                "streammarker": {None},
+                "channelupdate": {None},
+            }
+            event_key = event_type.casefold()
+            suffix = data.get("event_type")
+            allowed_suffixes = lifecycle_types.get(event_key)
+            if allowed_suffixes is not None and suffix in allowed_suffixes:
+                if event_key == "prediction":
+                    native_twitch_action_event_type = f"channel.prediction.{suffix}"
+                elif event_key == "poll":
+                    native_twitch_action_event_type = f"channel.poll.{suffix}"
+                elif event_key == "hypetrain":
+                    native_twitch_action_event_type = f"channel.hype_train.{suffix}"
+                elif event_key == "goal":
+                    native_twitch_action_event_type = f"channel.goal.{suffix}"
+                elif event_key == "charitycampaign":
+                    native_twitch_action_event_type = f"channel.charity_campaign.{suffix}"
+                elif event_key == "charitydonation":
+                    native_twitch_action_event_type = "channel.charity_campaign.donate"
+                elif event_key == "shoutout":
+                    native_twitch_action_event_type = f"channel.shoutout.{suffix}"
+                elif event_key == "streammarker":
+                    native_twitch_action_event_type = "channel.stream_marker"
+                elif event_key == "channelupdate":
+                    native_twitch_action_event_type = "channel.update"
         native_moderation_event = (
             source.casefold() == "twitch" and event_type.casefold() in {"ban", "unban"}
             and isinstance(data.get("meta"), dict) and data["meta"].get("provider") == "twitch"
@@ -4458,7 +4483,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 and not native_subscription_event and not native_reward_event
                 and not native_reward_update_event and not native_ad_break_event
                 and not native_moderation_event and not native_automod_event
-                and not native_prediction_event and not native_poll_event):
+                and native_twitch_action_event_type is None):
             return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
@@ -4763,15 +4788,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native ad-break action dispatch was blocked: {type(exc).__name__}.")
-        if native_prediction_event or native_poll_event:
-            family = "prediction" if native_prediction_event else "poll"
+        if native_twitch_action_event_type is not None:
             channel_id = data["meta"].get("channel_id")
             account_id = data["meta"].get("account_id")
             try:
                 self._dispatch_native_action_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
-                        event_type=f"channel.{family}.{data['event_type']}",
+                        event_type=native_twitch_action_event_type,
                         channel_id=channel_id if isinstance(channel_id, str) else None,
                         account_id=account_id if isinstance(account_id, str) else None,
                         actor_id=None,
@@ -4783,7 +4807,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     generation=generation,
                 )
             except (TypeError, ValueError, PermissionError) as exc:
-                self._log(f"Native Twitch {family} action dispatch was blocked: {type(exc).__name__}.")
+                self._log(f"Native Twitch event action dispatch was blocked: {type(exc).__name__}.")
         if native_reward_update_event:
             redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
             try:

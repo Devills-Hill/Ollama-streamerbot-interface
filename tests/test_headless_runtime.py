@@ -1162,18 +1162,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.native_action_service.dispatch_event = Mock()
         generation = runtime.session_generation
         cases = [
-            ("Prediction", "lock", "channel.prediction.lock", "prediction-1"),
-            ("Poll", "progress", "channel.poll.progress", "poll-1"),
+            ("Prediction", "lock", "channel.prediction.lock", "prediction-1", "outcomes"),
+            ("Poll", "progress", "channel.poll.progress", "poll-1", "choices"),
+            ("HypeTrain", "begin", "channel.hype_train.begin", "train-1", "level"),
+            ("Goal", "progress", "channel.goal.progress", "goal-1", "current_amount"),
+            ("CharityCampaign", "start", "channel.charity_campaign.start", "campaign-1", "current_amount"),
+            ("CharityDonation", "donate", "channel.charity_campaign.donate", "donation-1", "amount"),
+            ("Shoutout", "create", "channel.shoutout.create", "shoutout-1", "viewer_count"),
+            ("StreamMarker", None, "channel.stream_marker", "marker-1", "position_seconds"),
+            ("ChannelUpdate", None, "channel.update", "channel-1", "title"),
         ]
-        for runtime_type, event_kind, expected_type, item_id in cases:
+        for runtime_type, event_kind, expected_type, item_id, payload_key in cases:
             runtime.native_action_service.dispatch_event.reset_mock()
             event = {
                 "timestamp": "2026-12-27T12:15:00Z", "source": "Twitch",
                 "type": runtime_type, "delivery_id": f"{runtime_type.lower()}-delivery",
                 "data": {
                     "broadcaster_user_id": "channel-1", "id": item_id,
-                    "title": "Will it happen?", "outcomes" if runtime_type == "Prediction" else "choices": [],
-                    "event_type": event_kind,
+                    "title": "Will it happen?", payload_key: [],
+                    **({"event_type": event_kind} if event_kind is not None else {}),
                     "meta": {"provider": "twitch", "channel_id": "channel-1",
                              "account_id": "channel-1", "delivery_id": f"{runtime_type.lower()}-delivery"},
                 },
