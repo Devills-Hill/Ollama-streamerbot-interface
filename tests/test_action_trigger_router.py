@@ -1841,3 +1841,19 @@ class TwitchVIPRoleActionTriggerTests(unittest.TestCase):
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["event_types"] = ["remove"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
+
+class TwitchShieldModeActionTriggerTests(unittest.TestCase):
+    def test_shield_mode_trigger_filters_lifecycle_and_moderator(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.shield_mode.begin", channel_id="channel-1", account_id="channel-1",
+            actor_id="moderator-1", occurred_at="2026-12-27T04:00:00Z",
+            delivery_id="shield-mode-1",
+            data={"broadcaster_user_id": "channel-1", "moderator_user_id": "moderator-1",
+                  "moderator_user_login": "mod", "active": True})
+        definition = [action("shield-on", "channel.shield_mode", config={
+            "event_types": ["begin"], "moderator_user_id": "moderator-1",
+            "moderator_user_login": "mod"})]
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        definition[0]["triggers"][0]["config"]["event_types"] = ["end"]
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
