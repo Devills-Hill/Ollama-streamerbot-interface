@@ -768,6 +768,24 @@ class ActionDefinitionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_action_definition(action)
 
+    def test_chat_command_validation_accepts_custom_punctuation_prefixes(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "command", "type": "chat.command", "enabled": True,
+            "config": {"commands": ["?song", "??music"]},
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["triggers"][0]["config"]["commands"], ["?song", "??music"])
+        action["triggers"][0]["config"] = {"command": "????????hello"}
+        self.assertEqual(
+            validate_action_definition(action)["triggers"][0]["config"]["command"],
+            "????????hello",
+        )
+        for invalid in ("song", "! two", "123hello", "?????????hello", "?" + "x" * 120):
+            action["triggers"][0]["config"] = {"command": invalid}
+            with self.subTest(command=invalid), self.assertRaises(ValueError):
+                validate_action_definition(action)
+
     def test_chat_command_aliases_roles_arguments_and_viewer_identity_are_validated(self):
         action = sample_action()
         action["triggers"] = [{
