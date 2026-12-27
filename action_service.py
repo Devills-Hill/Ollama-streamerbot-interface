@@ -119,6 +119,7 @@ class NativeActionService:
         twitch_chat_slow_mode_update: Callable[..., Any] | None = None,
         twitch_chat_mode_update: Callable[..., Any] | None = None,
         twitch_blocked_term_update: Callable[..., Any] | None = None,
+        twitch_automod_settings_update: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -216,6 +217,9 @@ class NativeActionService:
         if twitch_blocked_term_update is not None and not callable(twitch_blocked_term_update):
             raise ValueError("Twitch blocked-term updater must be callable.")
         self.twitch_blocked_term_update = twitch_blocked_term_update
+        if twitch_automod_settings_update is not None and not callable(twitch_automod_settings_update):
+            raise ValueError("Twitch AutoMod settings updater must be callable.")
+        self.twitch_automod_settings_update = twitch_automod_settings_update
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -506,6 +510,36 @@ class NativeActionService:
                     "status": result.status, "operation": f"blocked_term_{operation}",
                 }, has_result=True)
             return execute
+
+        def twitch_automod_settings(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set() or not callable(self.twitch_automod_settings_update):
+                return StepExecutionOutcome("Twitch AutoMod settings control is unavailable or execution was cancelled.")
+            arguments = context.arguments.snapshot()
+            broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
+            settings = config.get("settings")
+            fields = {"overall_level", "disability", "aggression", "sexuality_sex_or_gender",
+                      "misogyny", "bullying", "swearing", "race_ethnicity_or_religion", "sex_based_terms"}
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
+                    or not isinstance(moderator_id, str) or not moderator_id.strip()
+                    or not isinstance(settings, Mapping) or not settings or set(settings) - fields
+                    or any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 4 for v in settings.values())
+                    or ("overall_level" in settings and len(settings) != 1)):
+                return StepExecutionOutcome("AutoMod settings or runtime authorization are invalid.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not callable(safety_check) or not _safety_check_allows(safety_check):
+                return StepExecutionOutcome("AutoMod settings or runtime authorization are invalid.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
+            try:
+                if not final_safety_check():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit AutoMod changes.")
+                result = self.twitch_automod_settings_update(broadcaster_id, moderator_id, dict(settings), final_safety_check)
+            except BaseException as exc:
+                return StepExecutionOutcome(f"AutoMod settings outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+            if not isinstance(result, DeliveryResult) or result.status != "sent":
+                detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
+                return StepExecutionOutcome(detail or "Twitch did not confirm AutoMod settings.")
+            return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
+                "status": result.status, "operation": "automod_settings", "settings": dict(settings)}, has_result=True)
 
         def twitch_chat_mode(mode: str):
             def execute(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
@@ -2818,6 +2852,7 @@ class NativeActionService:
             ("twitch.shield_mode.set", twitch_chat_mode("shield_mode")),
             ("twitch.moderation.blocked_term.add", twitch_blocked_term("add")),
             ("twitch.moderation.blocked_term.remove", twitch_blocked_term("remove")),
+            ("twitch.moderation.automod_settings.set", twitch_automod_settings),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
