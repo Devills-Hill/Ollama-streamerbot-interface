@@ -395,7 +395,8 @@ SAFE_SETTINGS = {
     "stream_url": str,
     "native_twitch_viewer_lookup_enabled": bool,
     "provider_mode": str,
-    "twitch_broadcaster_user_id": str,\n    "twitch_command_prefix": str,
+    "twitch_broadcaster_user_id": str,
+    "twitch_command_prefix": str,
     "stream_events_json": str,
     "event_response_events_json": str,
     "event_reaction_guidance_json": str,
@@ -643,7 +644,9 @@ def setting_apply_info(key: str) -> dict:
         return {"mode": "next_obs_reconciliation", "description": "After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection."}
     if key == "bot_login":
         return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
-    if key == "twitch_command_prefix":\n        return {"mode": "next_event", "description": "The next native Twitch chat command is matched using the saved punctuation prefix."}\n    if key == "native_twitch_viewer_lookup_enabled":
+    if key == "twitch_command_prefix":
+        return {"mode": "next_event", "description": "The next native Twitch chat command is matched using the saved punctuation prefix."}
+    if key == "native_twitch_viewer_lookup_enabled":
         return {"mode": "next_viewer_lookup", "description": "The selected identity source is read from saved settings for each Twitch viewer lookup; the next lookup uses native Twitch Helix or the compatibility-provider catalogue according to this selection."}
     if key in {"provider_mode", "twitch_broadcaster_user_id"}:
         return {"mode": "runtime_restart", "description": "Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes."}
@@ -1170,7 +1173,10 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             raise ValueError(f"Invalid value for {key}")
         if key in ENUMS and value not in ENUMS[key]:
             raise ValueError(f"Unsupported value for {key}")
-        if key == "twitch_command_prefix":\n            if not 1 <= len(value) <= 8 or any(not char.isascii() or not char.isprintable() or char.isalnum() or char.isspace() for char in value):\n                raise ValueError("twitch_command_prefix must contain 1–8 printable ASCII punctuation characters")\n        if key == "action_allowlist_json":
+        if key == "twitch_command_prefix":
+            if not 1 <= len(value) <= 8 or any(not char.isascii() or not char.isprintable() or char.isalnum() or char.isspace() for char in value):
+                raise ValueError("twitch_command_prefix must contain 1–8 printable ASCII punctuation characters")
+        if key == "action_allowlist_json":
             if len(value) > 4000:
                 raise ValueError("action_allowlist_json is too large")
             try:
