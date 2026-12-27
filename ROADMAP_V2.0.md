@@ -1,3 +1,7 @@
+## 2026-12-27 — Twitch channel category metadata consistency
+- Enforced numeric category IDs and paired category ID/name values in normalized channel information, preventing partial or malformed category state from reaching Native Actions and read-back workflows.
+- Added malformed Helix response regressions. Tests added but not executed.
+
 ## 2026-12-27 — Twitch live-stream record identity uniqueness
 - Enforced uniqueness of Helix stream IDs across a multi-broadcaster response, complementing per-broadcaster uniqueness so duplicate/misassociated stream records cannot flow into Native Actions.
 - Added a focused malformed-response regression. Tests added but not executed.
