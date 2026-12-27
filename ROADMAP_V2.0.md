@@ -1,3 +1,6 @@
+## 2026-12-27 — Add idempotent Twitch redemption reconciliation action
+- Added `twitch.channel_points.redemption.reconcile`: it performs an exact-ID, status-agnostic lookup; verifies redemption and reward identity; treats an already-requested terminal state as a successful no-op; only mutates a verified UNFULFILLED redemption; and reports uncertain acknowledgements so a later run can re-check instead of blindly retrying. Opposite terminal states are left untouched. Added focused executor tests for no-op, verified update, and identity mismatch. Tests not executed (repository is accessed through GitHub API without a local checkout).
+
 ## 2026-12-27 — Keep status-agnostic redemption validation strict
 - Exact-ID queries now accept any legitimate Twitch redemption state while still rejecting missing or unsupported status values in the API response. Added malformed-status regression coverage; tests not executed.
 
