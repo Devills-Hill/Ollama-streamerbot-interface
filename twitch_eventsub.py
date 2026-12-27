@@ -3452,7 +3452,7 @@ class TwitchEventSubWebSocketClient:
             if not isinstance(revoked_type, str) or revoked_type not in {
                 CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, FOLLOW_EVENT_TYPE,
                 RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, *BAN_EVENT_TYPES,
-                AD_BREAK_BEGIN_TYPE, *AUTOMOD_MESSAGE_EVENT_TYPES, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES,
+                AD_BREAK_BEGIN_TYPE, *AUTOMOD_MESSAGE_EVENT_TYPES, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES, *SHARED_CHAT_EVENT_TYPES, *SHOUTOUT_EVENT_TYPES, STREAM_MARKER_TYPE, CHANNEL_UPDATE_TYPE, *CHARITY_EVENT_TYPES, *GOAL_EVENT_TYPES, *PREDICTION_EVENT_TYPES, *POLL_EVENT_TYPES, CHEER_EVENT_TYPE, *HYPE_TRAIN_EVENT_TYPES,
             }:
                 return
             raw_status = subscription.get("status", "revoked")
@@ -3468,7 +3468,17 @@ class TwitchEventSubWebSocketClient:
                 "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
                 "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
                 "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else\n                "moderation" if revoked_type in BAN_EVENT_TYPES | AUTOMOD_MESSAGE_EVENT_TYPES else
-                "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else None
+                "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else
+                "shared_chat" if revoked_type in SHARED_CHAT_EVENT_TYPES else
+                "shoutouts" if revoked_type in SHOUTOUT_EVENT_TYPES else
+                "stream_markers" if revoked_type == STREAM_MARKER_TYPE else
+                "channel_updates" if revoked_type == CHANNEL_UPDATE_TYPE else
+                "charity" if revoked_type in CHARITY_EVENT_TYPES else
+                "goals" if revoked_type in GOAL_EVENT_TYPES else
+                "predictions" if revoked_type in PREDICTION_EVENT_TYPES else
+                "polls" if revoked_type in POLL_EVENT_TYPES else
+                "cheers" if revoked_type == CHEER_EVENT_TYPE else
+                "hype_train" if revoked_type in HYPE_TRAIN_EVENT_TYPES else None
             )
             reason = "subscription_" + status
             with self._status_lock:
@@ -3517,7 +3527,7 @@ class TwitchEventSubWebSocketClient:
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
-                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation"}:
+                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
                         for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation")
