@@ -1,4 +1,5 @@
-## 2026-12-27 — Native Twitch shared chat EventSub
+## 2026-12-27 — Native Twitch chat settings EventSub
+- Added `channel.chat_settings.update` v1 normalization with strict broadcaster identity, boolean mode and nullable duration validation; subscribes using the already-authorized chat user identity, reconciles/monitors the optional subscription, maps updates to runtime `ChatSettings`, and exposes native Actions filters for all five chat modes and their durations. This uses the existing `user:read:chat` consent. Focused EventSub/router/catalogue tests added; not executed.\n\n## 2026-12-27 — Native Twitch shared chat EventSub
 - Added `channel.shared_chat.begin`, `.update` and `.end` v1 normalization with strict broadcaster/host/participant validation, timestamping from EventSub metadata, optional subscription reconciliation and health reporting, and runtime `SharedChat` envelopes. Added native action filters for lifecycle, host and active participant count. These events require no additional OAuth scope. Focused EventSub/router/catalogue tests added, not executed.
 
 ## 2026-12-27 — Native Twitch shoutout EventSub
