@@ -1,3 +1,6 @@
+## 2026-12-27 — Guard invocation journal admission and recovery revisions
+- Invocation journal record transitions and interrupted-work recovery now fail closed at the maximum revision, before mutating durable state. Added focused regressions for both paths; tests not executed.
+
 ## 2026-12-27 — Fence queue admission after idempotency lookup failures
 - Durable idempotency-key lookup failures now mark the invocation journal degraded before propagating the error. Subsequent action admissions are blocked, preventing work from being admitted while durable deduplication state is unavailable. Added a focused scheduler regression; tests not executed.
 
