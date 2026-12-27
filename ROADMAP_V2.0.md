@@ -923,3 +923,7 @@
 
 ## 2026-12-27 — Complete adapter-backed chat mutation session fencing
 - Added the same pre/post active-session validation to native Twitch chat-color changes, closing the remaining adapter-backed mutation path identified in the runtime audit. Tests not executed.
+
+
+## 2026-12-27 — Add direct regression coverage for Twitch mutation fencing
+- Added focused tests for successful adapter-backed mutation dispatch, rejection before dispatch when a session is stale, and explicit unknown-outcome handling when the session is replaced in flight. Tests added; execution pending.

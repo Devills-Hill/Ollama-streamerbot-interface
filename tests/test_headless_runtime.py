@@ -6884,3 +6884,56 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
                 self.assertIs(raised.exception.outcome_unknown, True)
                 callback.assert_called_once_with(*helix_args)
                 runtime.native_action_service.shutdown()
+
+
+    def test_native_twitch_adapter_mutation_fence_returns_result_for_current_session(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace()
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        dispatch = Mock(return_value={"confirmed": True})
+
+        result = runtime._run_native_twitch_adapter_mutation(adapter, "test mutation", dispatch)
+
+        self.assertEqual(result, {"confirmed": True})
+        dispatch.assert_called_once_with()
+        runtime.native_action_service.shutdown()
+
+    def test_native_twitch_adapter_mutation_fence_rejects_replaced_session_before_dispatch(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace()
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: False
+        dispatch = Mock()
+
+        with self.assertRaises(PermissionError):
+            runtime._run_native_twitch_adapter_mutation(adapter, "test mutation", dispatch)
+
+        dispatch.assert_not_called()
+        runtime.native_action_service.shutdown()
+
+    def test_native_twitch_adapter_mutation_fence_marks_inflight_replacement_unknown(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace()
+        runtime.native_twitch_adapter = adapter
+        state = {"current": True}
+
+        def dispatch():
+            state["current"] = False
+            return {"confirmed": True}
+
+        runtime._active_provider_adapter_is_current = lambda candidate: (
+            candidate is adapter and state["current"]
+        )
+
+        with self.assertRaises(RuntimeError) as raised:
+            runtime._run_native_twitch_adapter_mutation(adapter, "test mutation", dispatch)
+
+        self.assertIs(raised.exception.outcome_unknown, True)
+        runtime.native_action_service.shutdown()
