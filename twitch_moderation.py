@@ -212,6 +212,16 @@ class TwitchModerationClient:
                                   detail="Shoutout request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown",
+                                              detail="Shoutout returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Shoutout acknowledgement could not be verified; check Twitch before retrying.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Shoutout acknowledgement was interrupted; check Twitch before retrying.")
                 return DeliveryResult("twitch", "twitch", "sent", detail="Shoutout confirmed by Twitch.")
             if response.status_code in (401, 403):
                 return DeliveryResult("twitch", "twitch", "permanent_failure",
@@ -385,6 +395,16 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Announcement request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown",
+                                              detail="Announcement returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Announcement acknowledgement could not be verified; check Twitch before retrying.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Announcement acknowledgement was interrupted; check Twitch before retrying.")
                 return DeliveryResult("twitch", "twitch", "sent", detail="Announcement confirmed by Twitch.")
             if response.status_code in (401, 403):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator announcement authorization.")
