@@ -291,10 +291,13 @@ class OfflineEventReplayTests(unittest.TestCase):
             "channel_id": "channel-1", "delivery_id": "offline-1",
             "data": {"broadcaster_user_id": "channel-1"},
         }
-        result = execute_runtime_event_fixture(fixture([offline_event]), [])
+        offline_action = runtime_action_for_trigger("stream.offline")
+        result = execute_runtime_event_fixture(fixture([offline_event]), [offline_action])
         self.assertEqual(result["events_admitted"], 1)
         self.assertEqual(result["events_handled"], 1)
-        self.assertEqual(result["jobs"], [])
+        self.assertEqual(len(result["jobs"]), 1)
+        self.assertEqual(result["jobs"][0]["action_id"], "runtime-stream-offline")
+        self.assertEqual(result["jobs"][0]["status"], "completed")
         self.assertFalse(result["stream_live"])
         unsupported = dict(event())
         unsupported["event_type"] = "channel.unsupported"
