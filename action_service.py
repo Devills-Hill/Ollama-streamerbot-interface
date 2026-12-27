@@ -2423,7 +2423,7 @@ class NativeActionService:
                             if redemption_id is not None:
                                 provider = arguments.get("provider")
                                 account_id = arguments.get("account_id")
-                                if (provider != "twitch"
+                                if (provider != "twitch" or platform.casefold() != "twitch"
                                         or not isinstance(account_id, str) or not account_id.isascii()
                                         or not account_id.isdecimal()
                                         or not isinstance(redemption_id, str) or not redemption_id.strip()
