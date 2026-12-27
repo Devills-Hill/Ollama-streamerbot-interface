@@ -1313,6 +1313,44 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable clamp operation is invalid.")
         return None
 
+    def minmax_variable(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event, *, choose_minimum: bool) -> StepExecutionOutcome | None:
+        operation = "Minimum" if choose_minimum else "Maximum"
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) - {"name", "amount"} or not {"name", "amount"}.issubset(config):
+            return StepExecutionOutcome(f"{operation} Variable configuration is invalid.")
+        name = config.get("name")
+        amount = config.get("amount")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+            return StepExecutionOutcome(f"{operation} comparison value must be numeric.")
+        if isinstance(amount, float) and not math.isfinite(amount):
+            return StepExecutionOutcome(f"{operation} comparison value must be finite.")
+        try:
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            value = current.value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(value, float) and not math.isfinite(value):
+                return StepExecutionOutcome("Variable value must be finite.")
+            result = min(value, amount) if choose_minimum else max(value, amount)
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome(f"Variable {operation.lower()} operation is invalid.")
+        return None
+
+    def minimum_variable(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event) -> StepExecutionOutcome | None:
+        return minmax_variable(config, context, cancellation, choose_minimum=True)
+
+    def maximum_variable(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event) -> StepExecutionOutcome | None:
+        return minmax_variable(config, context, cancellation, choose_minimum=False)
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1400,6 +1438,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.power", power_variable)
     registry.register("core.variables.round", round_variable)
     registry.register("core.variables.clamp", clamp_variable)
+    registry.register("core.variables.minimum", minimum_variable)
+    registry.register("core.variables.maximum", maximum_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
