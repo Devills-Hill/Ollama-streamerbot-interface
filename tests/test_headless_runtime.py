@@ -1212,6 +1212,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertIsInstance(normalized, NormalizedEvent)
             self.assertEqual(normalized.event_type, expected_type)
             self.assertEqual(normalized.channel_id, "channel-1")
+            if payload_key == "user_id":
+                self.assertEqual(normalized.actor_id, item_id)
             self.assertEqual(normalized.delivery_id, f"{runtime_type.lower()}-delivery")
             self.assertNotIn("meta", normalized.data)
         runtime.native_action_service.shutdown()

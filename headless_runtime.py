@@ -4798,6 +4798,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if native_twitch_action_event_type is not None:
             channel_id = data["meta"].get("channel_id")
             account_id = data["meta"].get("account_id")
+            # Preserve the event actor across the adapter's varied EventSub
+            # envelopes so common actor_id filters work for native triggers.
+            actor_id = next((
+                data.get(key) for key in ("user_id", "actor_id", "target_user_id")
+                if isinstance(data.get(key), str) and data.get(key).strip()
+            ), None)
+            if actor_id is None:
+                for identity_key in ("user", "chatter", "moderator", "requestor"):
+                    identity = data.get(identity_key)
+                    if not isinstance(identity, dict):
+                        continue
+                    actor_id = next((
+                        identity.get(key) for key in ("userId", "id", "user_id")
+                        if isinstance(identity.get(key), str) and identity.get(key).strip()
+                    ), None)
+                    if actor_id is not None:
+                        break
             try:
                 self._dispatch_native_action_event(
                     NormalizedEvent(
@@ -4805,7 +4822,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         event_type=native_twitch_action_event_type,
                         channel_id=channel_id if isinstance(channel_id, str) else None,
                         account_id=account_id if isinstance(account_id, str) else None,
-                        actor_id=None,
+                        actor_id=actor_id,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                         data={key: value for key, value in data.items() if key not in {"meta", "event_type"}},

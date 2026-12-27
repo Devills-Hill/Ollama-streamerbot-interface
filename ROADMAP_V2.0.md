@@ -194,3 +194,7 @@
 
 ## 2026-12-27 — Native Twitch cheer Action dispatch
 - Connected the adapter's normalized `Cheer` envelope to the existing `channel.cheer` native trigger and added it to the runtime dispatch matrix. Tests not executed.
+
+
+## 2026-12-27 — Preserve actor identity in native Twitch lifecycle dispatch
+- Generic native EventSub-to-Action dispatch now extracts actor IDs from common flat and nested Twitch adapter envelopes, enabling the router's shared actor filter across moderator, VIP, suspicious-user and related events. Runtime matrix asserts actor identity for flat user-ID envelopes; tests not executed.
