@@ -5482,3 +5482,51 @@ class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
                 "user_id": "123", "user_login": "streamer", "user_name": "Streamer",
                 "position_seconds": 10, "description": "Moment"})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchFollowRewardIdentityPayloadRegressionTests(unittest.TestCase):
+    def test_follow_rejects_malformed_followed_at(self):
+        trigger = {"type": "channel.follow", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.follow",
+            channel_id="100", data={"broadcaster_user_id": "100",
+                "user_id": "200", "broadcaster_user_login": "streamer",
+                "user_login": "follower", "broadcaster_user_name": "Streamer",
+                "user_name": "Follower", "followed_at": "yesterday"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_follow_accepts_valid_followed_at(self):
+        trigger = {"type": "channel.follow", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.follow",
+            channel_id="100", data={"broadcaster_user_id": "100",
+                "user_id": "200", "broadcaster_user_login": "streamer",
+                "user_login": "follower", "broadcaster_user_name": "Streamer",
+                "user_name": "Follower", "followed_at": "2026-12-27T12:00:00Z"})
+        self.assertTrue(matches_trigger(trigger, event))
+
+    def _redemption(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "redeemer", "user_name": "Redeemer",
+            "redemption_id": "redemption-1", "redeemed_at": "2026-12-27T12:00:00Z",
+            "status": "unfulfilled", "reward": {"id": "reward-1",
+                "title": "Reward", "cost": 100}}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+            channel_id=channel_id, data=payload)
+
+    def test_redemption_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._redemption(), channel_id="999"))
+
+    def test_redemption_rejects_malformed_user_id(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._redemption({"user_id": "bad"})))
+
+    def test_redemption_rejects_invalid_timestamp(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._redemption({"redeemed_at": "today"})))
+
+    def test_redemption_accepts_valid_scoped_payload(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._redemption()))
