@@ -220,3 +220,6 @@
 
 ## 2026-12-27 — Preserve moderator actor on native ban/unban Actions
 - Corrected dedicated Twitch Ban/Unban dispatch to identify the moderator as the event actor while retaining the affected user in `user_id`. Added a focused runtime regression for both event types. Tests added, not executed.
+
+## 2026-12-27 — Cover moderator actor semantics across Twitch moderation decisions
+- Extended native lifecycle dispatch regression fixtures to distinguish the moderator from the affected user for warning send/acknowledgement and unban-request resolution. Tests added, not executed.
