@@ -768,6 +768,24 @@ class NativeTwitchProviderAdapter:
                 if not isinstance(reward, dict):
                     raise ValueError("Twitch redemption event is missing its reward identity.")
                 redemption_data = (data, reward)
+                # Validate the full lifecycle record before queue admission.
+                # Otherwise a malformed status/identity could be dispatched
+                # successfully and only fail when the ledger is written below.
+                common = {
+                    "broadcaster_id": self.broadcaster_user_id,
+                    "redemption_id": data.get("redemption_id"),
+                    "reward_id": reward.get("id"),
+                    "status": data.get("status"),
+                    "delivery_id": event.delivery_id,
+                }
+                if event.event_type == "channel.reward_redemption":
+                    self._redemption_status_store.validate_creation(
+                        **common, created_at=event.occurred_at or "",
+                    )
+                else:
+                    self._redemption_status_store.validate_update(
+                        **common, updated_at=event.occurred_at or "",
+                    )
 
             # The callback is the runtime's durable/queued admission boundary.
             # If it raises (for example, a full dispatch queue), leave the
