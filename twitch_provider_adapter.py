@@ -1096,7 +1096,8 @@ class NativeTwitchProviderAdapter:
         # Reconcile once immediately after startup so redemptions changed while
         # the bot was offline are repaired without waiting a full interval.
         first_run = True
-        while first_run or not self._redemption_reconcile_stop.wait(self._redemption_reconcile_interval):
+        wait_seconds = self._redemption_reconcile_interval
+        while first_run or not self._redemption_reconcile_stop.wait(wait_seconds):
             first_run = False
             if self._redemption_reconcile_stop.is_set():
                 return
@@ -1120,6 +1121,7 @@ class NativeTwitchProviderAdapter:
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
                         consecutive_failures=0, last_result=dict(result),
                     )
+                    wait_seconds = self._redemption_reconcile_interval
                 if not self._redemption_reconcile_stop.is_set():
                     try:
                         self.on_status("redemption_reconciliation", result)
@@ -1130,12 +1132,17 @@ class NativeTwitchProviderAdapter:
                 with self._redemption_reconcile_lock:
                     health = self._redemption_reconcile_health
                     stopping = self._redemption_reconcile_stop.is_set()
+                    failures = min(1_000_000_000, health["consecutive_failures"] + 1)
+                    wait_seconds = min(
+                        3600,
+                        self._redemption_reconcile_interval * (2 ** min(failures - 1, 4)),
+                    )
                     health.update(
                         state="stopping" if stopping else "degraded",
                         next_run_at=(None if stopping else
-                            (completed_at + timedelta(seconds=self._redemption_reconcile_interval)).isoformat()),
+                            (completed_at + timedelta(seconds=wait_seconds)).isoformat()),
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
-                        consecutive_failures=min(1_000_000_000, health["consecutive_failures"] + 1),
+                        consecutive_failures=failures,
                         last_result={"error": "PermissionError" if isinstance(exc, PermissionError) else type(exc).__name__},
                     )
                 if not self._redemption_reconcile_stop.is_set():
