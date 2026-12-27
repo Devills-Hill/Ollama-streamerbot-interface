@@ -1199,6 +1199,11 @@ class TwitchModerationClient:
 
         try:
             if operation == "unban" and response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown", detail="Unban returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Unban acknowledgement could not be verified; check Twitch before retrying.")
                 return DeliveryResult("twitch", "twitch", "sent", detail="Unban confirmed by Twitch.")
             if operation == "ban" and response.status_code == 200:
                 try:
