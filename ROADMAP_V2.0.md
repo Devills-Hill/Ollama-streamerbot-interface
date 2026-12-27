@@ -740,3 +740,7 @@
 
 ## 2026-12-27 — Add Twitch shoutout Action workflow support
 - Added a dedicated shoutout target-ID editor and help text, exposed it in the Actions palette, and added strict persisted validation for a numeric Twitch user ID with no unsupported fields. The existing native shoutout executor and runtime authorization/cooldown protections are reused. Focused validation test added; tests not executed.
+
+
+## 2026-12-27 — Add runtime coverage for Twitch blocked-term and AutoMod Actions
+- Added focused service-level tests for moderator identity and safety gating, add/remove callback arguments, AutoMod settings and held-message dispatch, and ambiguous mutation outcomes without automatic retries. Tests added; execution pending.

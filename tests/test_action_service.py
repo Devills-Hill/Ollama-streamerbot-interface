@@ -4060,3 +4060,90 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
                 self.assertEqual(len(calls), 1)
             finally:
                 service.shutdown()
+
+
+class TwitchAutoModAndBlockedTermActionServiceTests(unittest.TestCase):
+    def _service(self, directory, **callbacks):
+        return NativeActionService(
+            ActionDefinitionStore(Path(directory) / "actions.json"),
+            ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            **callbacks,
+        )
+
+    def test_blocked_term_operations_require_verified_moderator_and_safety(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            service = self._service(directory,
+                twitch_blocked_term_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"))
+            try:
+                executor = service.executors.get("twitch.moderation.blocked_term.add")
+                denied = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                self.assertFalse(executor({"term": "spoiler"}, denied, threading.Event()).has_result)
+                missing_moderator = ExecutionContext(arguments={"broadcaster_id": "1001"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                self.assertFalse(executor({"term": "spoiler"}, missing_moderator, threading.Event()).has_result)
+                self.assertEqual(calls, [])
+                allowed = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                result = executor({"term": "spoiler"}, allowed, threading.Event())
+                self.assertTrue(result.has_result)
+                self.assertEqual(calls[0][:4], ("1001", "2002", "add", "spoiler"))
+                remove = service.executors.get("twitch.moderation.blocked_term.remove")
+                self.assertTrue(remove({"term_id": "term-7"}, allowed, threading.Event()).has_result)
+                self.assertEqual(calls[1][:4], ("1001", "2002", "remove", "term-7"))
+            finally:
+                service.shutdown()
+
+    def test_automod_settings_and_held_message_dispatch_with_safety(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            service = self._service(directory,
+                twitch_automod_settings_update=lambda *args: calls.append(("settings", args)) or DeliveryResult("twitch", "twitch", "sent"),
+                twitch_automod_message_manage=lambda *args: calls.append(("message", args)) or DeliveryResult("twitch", "twitch", "sent"))
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                settings = {"overall_level": 3}
+                result = service.executors.get("twitch.moderation.automod_settings.set")(
+                    {"settings": settings}, context, threading.Event())
+                self.assertTrue(result.has_result)
+                self.assertEqual(calls[0][0], "settings")
+                self.assertEqual(calls[0][1][:3], ("1001", "2002", settings))
+                decision = service.executors.get("twitch.moderation.automod_message.manage")(
+                    {"message_id": "held-1", "decision": "DENY"}, context, threading.Event())
+                self.assertTrue(decision.has_result)
+                self.assertEqual(calls[1][1][:4], ("1001", "2002", "held-1", "DENY"))
+                denied = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                self.assertFalse(service.executors.get("twitch.moderation.automod_message.manage")(
+                    {"message_id": "held-2", "decision": "ALLOW"}, denied, threading.Event()).has_result)
+                self.assertEqual(len(calls), 2)
+            finally:
+                service.shutdown()
+
+    def test_automod_mutation_unknown_outcomes_are_not_retried(self):
+        from action_execution import ExecutionContext
+        class UnknownOutcome(RuntimeError):
+            outcome_unknown = True
+        calls = []
+        def mutate(*args):
+            calls.append(args)
+            raise UnknownOutcome("acknowledgement lost")
+        with tempfile.TemporaryDirectory() as directory:
+            service = self._service(directory,
+                twitch_automod_message_manage=mutate)
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                result = service.executors.get("twitch.moderation.automod_message.manage")(
+                    {"message_id": "held-1", "decision": "ALLOW"}, context, threading.Event())
+                self.assertFalse(result.has_result)
+                self.assertIn("outcome is unknown", result.message.lower())
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()
