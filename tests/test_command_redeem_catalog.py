@@ -93,6 +93,14 @@ class CommandCatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_command_catalog([{"name": "!" + "x" * 140}])
 
+    def test_profile_resolution_requires_bounded_list(self):
+        event = {"command": "hello"}
+        catalog = [{"name": "hello", "id": "cmd-1"}]
+        for profiles in (None, {}, tuple(), [ {"kind": "command"} ] * 2001):
+            with self.subTest(profile_count=(len(profiles) if hasattr(profiles, "__len__") else None)):
+                with self.assertRaises(ValueError):
+                    resolve_discovered_command_profile(event, catalog, profiles)
+
     def test_malformed_catalog_rejected(self):
         with self.assertRaises(ValueError):
             normalize_command_catalog([{"id": [], "name": "!hello"}])
