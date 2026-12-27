@@ -639,7 +639,9 @@ class ActionDefinitionTests(unittest.TestCase):
             {"minimum_cost": 501, "maximum_cost": 500},
             {"reward_id": ""},
             {"redemption_id": ""},
-            {"redemption_id": "r" * 257},
+            {"redemption_id": "r" * 65},
+            {"reward_id": "r" * 65},
+            {"reward_title": "t" * 46},
             {"unknown_filter": "x"},
         ):
             action["triggers"][0]["config"] = config
