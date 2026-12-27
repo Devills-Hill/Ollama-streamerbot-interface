@@ -1,3 +1,6 @@
+# 2026-12-27 — Cover Channel Points management dashboard workflows
+- Added dashboard contract coverage ensuring reward listing, reward creation/update, redemption fulfilment/cancellation, redemption paging and reward deletion remain available in the action palette and expose their editor configuration/help contracts. Tests added, not executed.
+
 # 2026-12-27 — Fix reward deletion transport test harness
 - Added DELETE support to the shared Helix fake session so the new reward deletion transport tests can exercise the request path; expanded coverage for 401/403/429/404 response classification and response cleanup. Tests added, not executed.
 
