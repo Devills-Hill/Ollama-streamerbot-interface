@@ -305,8 +305,11 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if not source.found or not isinstance(source.value, list):
                 return StepExecutionOutcome("Source variable must contain an array.")
             updated = [*source.value, config["value"]]
+            encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Updated JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Array append value is invalid.")
         return StepExecutionOutcome(result={
             "source_name": source_name, "target_name": target_name,
