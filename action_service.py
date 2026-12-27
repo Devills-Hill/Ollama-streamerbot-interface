@@ -1588,7 +1588,22 @@ class NativeActionService:
                     return StepExecutionOutcome("Native threaded replies are currently supported only on Twitch.")
                 args = context.arguments.snapshot()
                 event = args.get("event") if isinstance(args, Mapping) else None
-                reply_parent_message_id = event.get("message_id") if isinstance(event, Mapping) else None
+                # A reply is valid only for a native Twitch chat-message event.
+                # Bind the payload identity to the normalized event envelope so
+                # a similarly shaped event from another provider/channel cannot
+                # be used as a Twitch reply parent.
+                if (not isinstance(args, Mapping)
+                        or args.get("provider") != "twitch"
+                        or args.get("platform") != "twitch"
+                        or args.get("event_type") != "channel.chat.message"
+                        or not isinstance(args.get("channel_id"), str)
+                        or not args.get("channel_id").strip()
+                        or not isinstance(event, Mapping)):
+                    return StepExecutionOutcome("The triggering event is not a verified Twitch chat message.")
+                broadcaster_id = event.get("broadcaster_user_id")
+                if broadcaster_id is not None and broadcaster_id != args.get("channel_id"):
+                    return StepExecutionOutcome("The triggering chat message belongs to a different channel.")
+                reply_parent_message_id = event.get("message_id")
                 if (not isinstance(reply_parent_message_id, str)
                         or not reply_parent_message_id.strip() or len(reply_parent_message_id) > 256):
                     return StepExecutionOutcome("The triggering chat message has no verified reply identity.")

@@ -1,3 +1,6 @@
+## 2026-12-27 — Bind Twitch chat replies to verified native event envelopes
+- `chat.reply` now requires a native Twitch `channel.chat.message` envelope, a non-empty normalized channel identity, and a message broadcaster identity consistent with that channel when present. Cross-provider, cross-platform, mismatched-channel, non-chat, and missing-parent contexts fail closed before delivery. Added focused executor regression coverage; tests not executed.
+
 ## 2026-12-27 — Add explicit Twitch chat sender identity selection
 - Native chat.send and chat.reply Actions now expose an explicit bot-versus-broadcaster account selector. The Helix sender uses the selected account's own OAuth token and sender ID, verifies the broadcaster identity for channel sends, and fails closed if that account or its user:write:chat permission is unavailable. No implicit account fallback is performed. Focused sender and definition regressions were added; tests not executed.
 

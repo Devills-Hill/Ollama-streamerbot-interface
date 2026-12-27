@@ -2428,6 +2428,50 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
             finally:
                 service.shutdown(wait=True, timeout=2)
 
+    def test_chat_reply_requires_native_twitch_provider_and_channel_bound_message(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=lambda message, safety: (
+                    calls.append(message) or DeliveryResult("twitch", "twitch", "sent", "reply-1")),
+            )
+            executor = service.executors.get("chat.reply")
+            try:
+                base = {
+                    "provider": "twitch", "platform": "twitch",
+                    "event_type": "channel.chat.message", "channel_id": "channel-1",
+                    "event": {"message_id": "parent-1", "broadcaster_user_id": "channel-1"},
+                }
+                valid = executor({"message": "hello"}, ExecutionContext(
+                    arguments=base,
+                    metadata={"_native_action_safety_check": lambda: True},
+                ), threading.Event())
+                self.assertTrue(valid.has_result)
+                self.assertEqual(calls[0].reply_parent_message_id, "parent-1")
+
+                invalid_cases = [
+                    {**base, "provider": "youtube"},
+                    {**base, "platform": "youtube"},
+                    {**base, "channel_id": "channel-2"},
+                    {**base, "event_type": "channel.chat.notification"},
+                    {**base, "event": {**base["event"], "broadcaster_user_id": "channel-2"}},
+                    {**base, "event": {"broadcaster_user_id": "channel-1"}},
+                ]
+                for arguments in invalid_cases:
+                    with self.subTest(arguments=arguments):
+                        outcome = executor({"message": "must not send"}, ExecutionContext(
+                            arguments=arguments,
+                            metadata={"_native_action_safety_check": lambda: True},
+                        ), threading.Event())
+                        self.assertFalse(outcome.has_result)
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
     def test_revoked_authorization_before_worker_start_blocks_queued_moderation(self):
         from action_queue import ActionQueueScheduler
         from action_execution import ExecutionContext
