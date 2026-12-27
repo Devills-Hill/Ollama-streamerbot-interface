@@ -2025,6 +2025,7 @@ class NativeTwitchProviderAdapter:
                     or any(ord(char) < 32 and char not in "\t\n\r" for char in user_input)
                     or not isinstance(redeemed_at, str) or len(redeemed_at) > 64
                     or not valid_redeemed_at
+                    or item.get("status") not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
                     or (status is not None and item.get("status") != status)):
                 raise ConnectionError("Twitch redemption record failed validation.")
             seen.add(redemption_id)
