@@ -710,6 +710,23 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.chat.message_delete":
             if event.provider != "twitch":
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            if not _is_twitch_user_id(event.data.get("target_user_id")):
+                return False
+            for key in ("broadcaster_user_login", "target_user_login"):
+                if key in event.data and (
+                        not isinstance(event.data[key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
+                    return False
+            message_id_value = event.data.get("message_id")
+            if (not isinstance(message_id_value, str) or not message_id_value
+                    or len(message_id_value) > 128
+                    or any(ord(char) < 33 or ord(char) == 127 for char in message_id_value)):
+                return False
             if not _matches_twitch_identity_filter(
                     config, event, "target_user_id", "target_user_login"):
                 return False
@@ -722,6 +739,21 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.chat.clear":
             if event.provider != "twitch":
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            if event.event_type in {"channel.chat.clear_user_messages", "clear_user_messages"}:
+                if not _is_twitch_user_id(event.data.get("target_user_id")):
+                    return False
+            elif event.event_type not in {"channel.chat.clear", "clear"}:
+                return False
+            for key in ("broadcaster_user_login", "target_user_login"):
+                if key in event.data and event.data[key] is not None and (
+                        not isinstance(event.data[key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
+                    return False
             event_types = config.get("event_types")
             supported_clear_types = {"clear", "clear_user_messages",
                 "channel.chat.clear", "channel.chat.clear_user_messages"}
