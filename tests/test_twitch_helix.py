@@ -73,6 +73,23 @@ class TwitchHelixTests(unittest.TestCase):
         self.session = FakeSession(self.response)
         self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
 
+    def test_create_stream_marker_validates_acknowledgement_and_never_retries(self):
+        self.session.response=FakeResponse(status=200,payload={"data":[{"id":"marker123","created_at":"2026-12-27T00:00:00Z","position_seconds":42,"user_id":"123"}]})
+        result=self.client.create_stream_marker("123","broadcaster-token","Milestone")
+        self.assertEqual(result["marker_id"],"marker123")
+        self.assertEqual(result["position_seconds"],42)
+        method,url,call=self.session.calls[0]
+        self.assertEqual((method,url),("POST","https://api.twitch.tv/helix/streams/markers"))
+        self.assertEqual(call["json"],{"user_id":"123","description":"Milestone"})
+        self.assertFalse(call["allow_redirects"])
+        self.assertTrue(self.session.response.closed)
+
+    def test_create_stream_marker_server_failure_is_unknown_without_retry(self):
+        self.session.response=FakeResponse(status=503)
+        with self.assertRaises(TwitchHelixMutationUnknownError): self.client.create_stream_marker("123","broadcaster-token")
+        self.assertEqual(len(self.session.calls),1)
+        self.assertTrue(self.session.response.closed)
+
     def test_create_clip_returns_validated_identity_and_closes_response(self):
         self.session.response=FakeResponse(status=202,payload={"data":[{"id":"clip123","edit_url":"https://clips.twitch.tv/clip123"}]})
         result=self.client.create_clip("123","broadcaster-token",has_delay=True)
