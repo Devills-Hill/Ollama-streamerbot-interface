@@ -882,10 +882,15 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_chat_command_supports_configurable_punctuation_prefixes(self):
         router = NativeActionTriggerRouter()
         definition = [action("custom-prefix", "chat.command", config={"command": "?song"})]
-        self.assertEqual(len(router.route(
+        matched = router.route(
             self.event(text="?song play Daft Punk", delivery_id="custom-prefix-match"),
             definition,
-        )), 1)
+        )
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(matched[0][1].lookup("command").value, "?song")
+        self.assertEqual(matched[0][1].lookup("commandName").value, "song")
+        self.assertEqual(matched[0][1].lookup("arguments").value, "play Daft Punk")
+        self.assertEqual(matched[0][1].lookup("argumentCount").value, 3)
         self.assertEqual(router.route(
             self.event(text="!song play Daft Punk", delivery_id="custom-prefix-mismatch"),
             definition,
