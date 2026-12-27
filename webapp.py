@@ -6645,6 +6645,9 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     self.send_json(503, {"error": "Invocation review could not be durably saved; no work was replayed."})
                     return
+                except RuntimeError:
+                    self.send_json(503, {"error": "Durable invocation review is unavailable; no work was replayed."})
+                    return
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/file-watchers/outbox/review":
