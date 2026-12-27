@@ -1407,7 +1407,7 @@ class NativeActionTriggerRouter:
                 if value is not None and (
                         not isinstance(value, str) or len(value) > 64
                         or not re.fullmatch(
-                            r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z",
+                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
                             value, flags=re.ASCII)):
                     return False
             kind = event.event_type.rsplit(".", 1)[-1]
@@ -3490,7 +3490,7 @@ class NativeActionTriggerRouter:
                                 moderation_context["message"] = message_text
                                 moderation_context["rawInput"] = message_text
                         held_at = event.data.get("held_at")
-                        if isinstance(held_at, str) and len(held_at) <= 64 and re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}T[^\\s]{1,40}", held_at, flags=re.ASCII):
+                        if isinstance(held_at, str) and len(held_at) <= 64 and re.fullmatch(r"\d{4}-\d{2}-\d{2}T[^\s]{1,40}", held_at, flags=re.ASCII):
                             moderation_context["automodHeldAt"] = held_at
                         if status in {"approved", "denied", "invalid"}:
                             moderation_context["automodDecision"] = status
