@@ -3077,6 +3077,7 @@ class TwitchEventSubWebSocketClient:
         self._handoff_failure_count = 0
         self._notification_admitted = 0
         self._notification_rejected = 0
+        self._notification_pending_admission_overflow = 0
         self._notification_callback_errors = 0
         # EventSub may redeliver the same provider message after reconnect.
         # Remember only successfully admitted deliveries and keep the cache bounded.
@@ -3139,7 +3140,7 @@ class TwitchEventSubWebSocketClient:
             metrics = document.get("notification_metrics", {}) if schema_version >= 2 else {}
             if not isinstance(metrics, dict):
                 raise ValueError("invalid_document")
-            metric_names = ("admitted", "rejected", "callback_errors", "duplicates_suppressed")
+            metric_names = ("admitted", "rejected", "callback_errors", "duplicates_suppressed", "pending_admission_overflow")
             loaded_metrics = {}
             for name in metric_names:
                 value = metrics.get(name, 0)
@@ -3218,6 +3219,7 @@ class TwitchEventSubWebSocketClient:
             self._notification_rejected = loaded_metrics["rejected"]
             self._notification_callback_errors = loaded_metrics["callback_errors"]
             self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
+            self._notification_pending_admission_overflow = loaded_metrics["pending_admission_overflow"]
             self._notification_persisted_fingerprints = OrderedDict(
                 (fingerprint, None) for fingerprint in validated_fingerprints
             )
@@ -3279,9 +3281,11 @@ class TwitchEventSubWebSocketClient:
                         "rejected": self._notification_rejected,
                         "callback_errors": self._notification_callback_errors,
                         "duplicates_suppressed": self._notification_duplicate_count,
+                "pending_admission_overflow": self._notification_pending_admission_overflow,
                 "pending_admissions": len(self._notification_pending_admissions),
                 "pending_admission_limit": self._notification_pending_admission_limit,
                 "pending_admission_batch_size": self._notification_pending_admission_batch_size,
+                        "pending_admission_overflow": self._notification_pending_admission_overflow,
                     },
                     "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
                     "pending_notification_admissions": [
@@ -4260,6 +4264,7 @@ class TwitchEventSubWebSocketClient:
                     # the event for a later queue-capacity window; unlike an
                     # exception, this result guarantees no downstream side effect.
                     self._notification_rejected += 1
+                    stored = False
                     if delivery_key is not None and isinstance(event, dict):
                         try:
                             event_size = len(json.dumps(
@@ -4267,14 +4272,20 @@ class TwitchEventSubWebSocketClient:
                         except (TypeError, ValueError):
                             event_size = 16385
                         if event_size <= 4096:
-                            self._notification_pending_admissions[delivery_key] = (event, delivery_fingerprint)
-                            self._notification_pending_admissions.move_to_end(delivery_key)
-                            def pending_bytes():
-                                return sum(len(json.dumps(item[0], separators=(",", ":")).encode("utf-8"))
-                                           for item in self._notification_pending_admissions.values())
-                            while (len(self._notification_pending_admissions) > self._notification_pending_admission_limit
-                                   or pending_bytes() > 32768):
-                                self._notification_pending_admissions.popitem(last=False)
+                            pending_bytes = sum(
+                                len(json.dumps(item[0], separators=(",", ":")).encode("utf-8"))
+                                for item in self._notification_pending_admissions.values()
+                            )
+                            if (len(self._notification_pending_admissions) < self._notification_pending_admission_limit
+                                    and pending_bytes + event_size <= 32768):
+                                self._notification_pending_admissions[delivery_key] = (
+                                    event, delivery_fingerprint)
+                                self._notification_pending_admissions.move_to_end(delivery_key)
+                                stored = True
+                    if not stored:
+                        # Never evict an older durable delivery to make room
+                        # for a newer one. Surface the loss explicitly.
+                        self._notification_pending_admission_overflow += 1
                     self._persist_connection_history()
                     return
                 self._notification_admitted += 1
