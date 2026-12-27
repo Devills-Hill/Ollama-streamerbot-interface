@@ -2446,3 +2446,8 @@
 ## 2026-12-27 — Expose native Twitch Guest Star events to runtime workflows
 - Added a provider-boundary mapping for Guest Star session begin/end, guest updates and settings updates. Runtime event envelopes now preserve the validated Guest Star payload, delivery identity and normalized event metadata, including settings events that legitimately have no session ID.
 - Added focused mapping regressions for guest lifecycle data, settings payloads and missing-session rejection. Tests added, not executed.
+
+
+## 2026-12-27 — Route documented Guest Star settings events into native actions
+- Corrected the central Twitch event-to-trigger registry: documented Guest Star settings updates now activate the native Guest Star trigger, while the unsupported session-update event is no longer advertised as routable.
+- Added end-to-end router-context regressions for settings payload delivery and rejection of the unsupported event. Tests added, not executed.
