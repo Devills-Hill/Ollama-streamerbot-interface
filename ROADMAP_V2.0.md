@@ -2344,3 +2344,7 @@
 ## 2026-12-27 — Add Core Variable Clamp
 - Added `core.variables.clamp` to constrain an existing finite numeric variable between inclusive finite minimum/maximum bounds. Invalid or reversed bounds, missing variables, booleans and non-finite values fail without mutation.
 - Registered the action in the supported catalogue and added dashboard palette, dedicated min/max editor, client validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Minimum and Maximum
+- Added `core.variables.minimum` and `core.variables.maximum` to update an existing finite numeric variable against a finite comparison operand. Missing variables, booleans and non-finite operands fail without mutation.
+- Registered both actions in the supported catalogue and added dashboard palette entries, shared numeric comparison editor, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
