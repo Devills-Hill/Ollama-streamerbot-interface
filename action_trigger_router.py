@@ -649,6 +649,44 @@ class NativeActionTriggerRouter:
                             or not isinstance(actual, str) or needle.casefold() not in actual.casefold()):
                         return False
         if trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+            expected_event = (
+                "channel.reward_redemption" if trigger.get("type") == "channel.reward_redemption"
+                else "channel.reward_redemption_update"
+            )
+            if event.provider != "twitch" or event.event_type != expected_event:
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            user_id = event.data.get("user_id")
+            reward = event.data.get("reward")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not _is_twitch_user_id(user_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id
+                    or not isinstance(reward, Mapping)):
+                return False
+            reward_id = reward.get("id")
+            reward_title = reward.get("title")
+            reward_cost = reward.get("cost")
+            redemption_id = event.data.get("redemption_id")
+            status = event.data.get("status")
+            user_input = event.data.get("user_input")
+            if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                    or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+                    or not isinstance(reward_title, str) or not reward_title.strip() or len(reward_title) > 100
+                    or type(reward_cost) is not int or not 0 <= reward_cost <= 10_000_000
+                    or status not in {"unfulfilled", "fulfilled", "canceled"}
+                    or not isinstance(user_input, str) or len(user_input) > 500):
+                return False
+            for key in ("user_login",):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            user_name = event.data.get("user_name")
+            if user_name is not None and (not isinstance(user_name, str) or not user_name.strip()
+                    or len(user_name) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in user_name)):
+                return False
             for key in ("reward_id", "redemption_id", "reward_title", "status", "user_input_contains",
                         "user_input_equals", "user_input_starts_with", "user_input_ends_with",
                         "user_id", "user_login", "user_name"):
