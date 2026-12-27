@@ -2030,6 +2030,49 @@ class NativeActionTriggerRouter:
                         key: value for key, value in stream_identity.items()
                         if isinstance(value, str) and value
                     })
+                elif event.event_type in {"channel.shoutout.create", "channel.shoutout.receive"}:
+                    # Shoutout create identifies the target channel; receive
+                    # identifies the broadcaster being shouted out. Preserve
+                    # the event's direction rather than swapping identities.
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    broadcaster_valid = (
+                        _is_twitch_user_id(broadcaster_id)
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    target_id = event.data.get("to_broadcaster_user_id")
+                    target_valid = _is_twitch_user_id(target_id) and broadcaster_valid
+                    moderator_id = event.data.get("moderator_user_id")
+                    moderator_valid = _is_twitch_user_id(moderator_id) and broadcaster_valid
+                    shoutout_fields = {
+                        "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
+                        "broadcastUserId": broadcaster_id if broadcaster_valid else None,
+                        "shoutoutTargetId": target_id if target_valid else None,
+                        "shoutoutTargetName": event.data.get("to_broadcaster_user_name") if target_valid else None,
+                        "shoutoutTargetLogin": event.data.get("to_broadcaster_user_login") if target_valid else None,
+                        "moderatorId": moderator_id if moderator_valid else None,
+                        "moderatorName": event.data.get("moderator_user_name") if moderator_valid else None,
+                        "moderatorLogin": event.data.get("moderator_user_login") if moderator_valid else None,
+                    }
+                    viewers = event.data.get("viewer_count")
+                    if type(viewers) is int and 0 <= viewers <= 2_147_483_647:
+                        shoutout_fields["viewers"] = viewers
+                    started_at = event.data.get("started_at")
+                    if isinstance(started_at, str) and 0 < len(started_at) <= 64:
+                        shoutout_fields["startedAt"] = started_at
+                    if event.event_type == "channel.shoutout.create" and target_valid:
+                        shoutout_fields.update({
+                            "userId": target_id,
+                            "user": event.data.get("to_broadcaster_user_name"),
+                            "userName": event.data.get("to_broadcaster_user_login"),
+                            "userType": "twitch",
+                        })
+                    action_arguments.update({
+                        key: value for key, value in shoutout_fields.items()
+                        if (isinstance(value, str) and value)
+                        or (key == "viewers" and type(value) is int)
+                    })
                 elif event.event_type == "channel.raid":
                     # Incoming raids use the same common Twitch identity
                     # variables, with the destination as broadcaster and the
