@@ -150,6 +150,25 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+    def test_twitch_poll_create_validates_question_choices_and_duration(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "poll", "type": "twitch.poll.create", "enabled": True,
+            "config": {"title": "Choose", "choices": ["A", "B"], "duration_seconds": 90}}]
+        normalized = validate_action_definition(item)
+        self.assertEqual(normalized["subactions"][0]["config"], {
+            "title": "Choose", "choices": ["A", "B"], "duration_seconds": 90})
+        for config in ({"title": "x", "choices": ["A"]},
+                       {"title": "x", "choices": ["A", "A"]},
+                       {"title": "x", "choices": ["A", "B"], "duration_seconds": 14},
+                       {"title": "x" * 61, "choices": ["A", "B"]},
+                       {"title": "x", "choices": ["A", "B"], "unexpected": True}):
+            invalid = sample_action()
+            invalid["subactions"] = [{"id": "poll", "type": "twitch.poll.create",
+                "enabled": True, "config": config}]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
+
     def test_twitch_channel_title_update_validates_persisted_config(self):
         item = sample_action()
         item["subactions"] = [{

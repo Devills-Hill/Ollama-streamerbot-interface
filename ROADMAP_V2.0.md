@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch poll creation Action
+- Added twitch.poll.create with validated question/choices/duration, broadcaster OAuth channel:manage:polls authorization, Helix acknowledgement validation and ambiguous-outcome suppression. Wired runtime, guarded Action executor and dashboard editor; focused transport, action, definition and runtime tests added (not executed).
+
 ## 2026-12-27 — Native Twitch pending raid cancellation
 - Added broadcaster-authorized Helix raid cancellation via DELETE /helix/raids, strict active-channel OAuth identity and channel:manage:raids scope checks, and handling for confirmed cancellation, missing pending raid, rate limits and ambiguous transport outcomes.
 - Exposed guarded twitch.raid.cancel through the native adapter, runtime safety/emergency-stop boundary, Action executor and dashboard editor. Focused transport, action and runtime regression tests added; not executed.

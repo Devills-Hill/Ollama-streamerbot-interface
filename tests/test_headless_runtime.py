@@ -6106,6 +6106,27 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime.native_action_service.shutdown()
 
 
+    def test_native_twitch_poll_creation_requires_matching_broadcaster_scope(self):
+        from types import SimpleNamespace
+        runtime = self.make_runtime()
+        oauth = SimpleNamespace(
+            store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "channel-1",
+                "scopes": ["channel:manage:polls"]}),
+            get_valid_access_token=lambda: "broadcaster-token")
+        adapter = SimpleNamespace(broadcaster_user_id="channel-1", broadcaster_oauth=oauth)
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.get = lambda identity: adapter
+        helix = SimpleNamespace(create_poll=Mock(return_value={"poll_id": "poll-123"}))
+        runtime._get_native_twitch_helix_client = lambda: helix
+        result = runtime.create_twitch_poll("channel-1", "Choose", ["A", "B"], 60)
+        self.assertEqual(result["poll_id"], "poll-123")
+        helix.create_poll.assert_called_once_with("channel-1", "Choose", ["A", "B"], 60, "broadcaster-token")
+        oauth.store.status = lambda: {"connected": True, "user_id": "other", "scopes": ["channel:manage:polls"]}
+        with self.assertRaises(PermissionError):
+            runtime.create_twitch_poll("channel-1", "Choose", ["A", "B"], 60)
+        runtime.native_action_service.shutdown()
+
+
     def test_native_twitch_announcement_runtime_checks_channel_moderator_and_safety(self):
         from types import SimpleNamespace
         from provider_contracts import DeliveryResult, ProviderIdentity
