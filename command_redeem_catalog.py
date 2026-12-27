@@ -60,6 +60,8 @@ def normalize_command_catalog(entries: Any) -> list[dict[str, str]]:
 def resolve_discovered_command_profile(event_data: Any, catalog: Any,
                                        profiles: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Resolve event label -> unique catalog entry -> canonical profile, fail closed."""
+    if type(profiles) is not list or len(profiles) > 2000:
+        raise ValueError("Command profiles must be a bounded list.")
     event = validate_command_triggered(event_data)
     commands = normalize_command_catalog(catalog)
 
