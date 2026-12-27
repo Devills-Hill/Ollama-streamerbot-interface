@@ -6801,3 +6801,9 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Twitch moderation revocation health aggregation
 - Fixed EventSub revocation handling so a revoked `channel.ban` or `channel.unban` subscription also recomputes the combined broadcaster-subscription health indicator. Previously moderation was omitted from the aggregation trigger, leaving the dashboard incorrectly reporting the entire broadcaster subscription set as healthy.
 - Added a focused regression proving moderation becomes unavailable, the aggregate becomes partial, and unrelated subscription families remain enabled. Tests added, not executed.
+
+
+## 2026-12-27 — Initial broadcaster subscription health includes moderation
+- Fixed initial EventSub session setup to include the native moderation family in broadcaster subscription health aggregation and failure reporting, matching the revocation-time aggregation.
+- Without this, a session could be marked healthy while moderation was unavailable, or report a misleading aggregate failure after otherwise successful subscriptions.
+- Extended the broadcaster subscription wiring regression to require successful moderation and ad-break families before reporting the aggregate as enabled. Tests added, not executed.
