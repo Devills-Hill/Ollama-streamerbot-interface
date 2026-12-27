@@ -704,6 +704,24 @@ class TwitchEventSubTests(unittest.TestCase):
             malformed["metadata"]["message_timestamp"] = timestamp
             with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
                 normalize_raid_notification(malformed, broadcaster_user_id="channel-1")
+    def test_anonymous_gifted_subscriptions_reject_partial_gifter_identity(self):
+        frame = self._subscription_frame("channel.subscription.gift")
+        event = frame["payload"]["event"]
+        event.update({"is_anonymous": True, "user_id": None, "user_login": None,
+                      "user_name": None})
+        anonymous = normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        self.assertIsNone(anonymous.actor_id)
+        self.assertIsNone(anonymous.data["user_id"])
+        for field, value in (("user_id", "gifter-1"), ("user_login", "gifter"),
+                             ("user_name", "Gifter")):
+            malformed = self._subscription_frame("channel.subscription.gift")
+            malformed["payload"]["event"].update({
+                "is_anonymous": True, "user_id": None, "user_login": None, "user_name": None,
+            })
+            malformed["payload"]["event"][field] = value
+            with self.subTest(field=field), self.assertRaises(TwitchEventSubError):
+                normalize_subscription_notification(malformed, broadcaster_user_id="channel-1")
+
     def test_subscription_duration_months_must_be_positive(self):
         frame = self._subscription_frame("channel.subscription.end")
         frame["payload"]["event"]["duration_months"] = 0

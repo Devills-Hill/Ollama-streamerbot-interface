@@ -468,11 +468,16 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
                 or not isinstance(data.get("total"), int)
                 or data["total"] < 1 or data["total"] > 10000000):
             raise TwitchEventSubError("EventSub gifted subscription details are incomplete.")
-        # Twitch omits gifter identity for anonymous gifts; non-anonymous gifts
-        # must carry all three stable/display identity fields.
-        if not data["is_anonymous"] and not all(
-                _safe_eventsub_text(data.get(key), maximum=256)
-                for key in ("user_id", "user_login", "user_name")):
+        # Anonymous gifts must not expose partial gifter identity. Named
+        # gifts require a complete, validated identity tuple.
+        identity_fields = ("user_id", "user_login", "user_name")
+        if data["is_anonymous"]:
+            if any(event.get(key) is not None for key in identity_fields):
+                raise TwitchEventSubError("Anonymous EventSub gifts must not expose a gifter identity.")
+            data.update({key: None for key in identity_fields})
+        elif (not all(_safe_eventsub_text(data.get(key), maximum=256)
+                      for key in identity_fields)
+                or not _safe_twitch_user_id(data.get("user_id"))):
             raise TwitchEventSubError("EventSub gifter identity is incomplete.")
     else:
         if not all(_safe_eventsub_text(data.get(key), maximum=256)

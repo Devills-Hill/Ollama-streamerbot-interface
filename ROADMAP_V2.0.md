@@ -366,3 +366,7 @@
 
 ## 2026-12-27 — Enforce Twitch Hype Train lifecycle timestamp ordering
 - Optional Hype Train expiry and end timestamps must not predate the train start; added regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce anonymous Twitch gifted-sub identity consistency
+- Anonymous gifted-sub notifications now require all gifter identity fields to be absent/null; named gifter IDs are validated as Twitch user IDs. Added partial-identity regression cases. Tests added, not executed.
