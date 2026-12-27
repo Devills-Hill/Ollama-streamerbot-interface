@@ -66,17 +66,16 @@ BAN_EVENT_VERSION = "1"
 
 
 def build_ban_subscription(*, event_type: str, broadcaster_user_id: str,
-                            moderator_user_id: str, session_id: str) -> dict[str, Any]:
+                            session_id: str) -> dict[str, Any]:
+    """Build channel.ban/unban subscriptions using broadcaster authorization."""
     if event_type not in BAN_EVENT_TYPES:
         raise ValueError("Unsupported Twitch moderation event.")
     if (not _safe_twitch_user_id(broadcaster_user_id)
-            or not _safe_twitch_user_id(moderator_user_id)
             or not _safe_eventsub_text(session_id, maximum=256)):
-        raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
+        raise ValueError("Verified Twitch broadcaster and session IDs are required.")
     return {
         "type": event_type, "version": BAN_EVENT_VERSION,
-        "condition": {"broadcaster_user_id": broadcaster_user_id.strip(),
-                      "moderator_user_id": moderator_user_id.strip()},
+        "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
         "transport": {"method": "websocket", "session_id": session_id.strip()},
     }
 
@@ -1499,13 +1498,12 @@ class TwitchEventSubSubscriptionClient:
         body = build_raid_subscription(broadcaster_user_id=broadcaster_user_id, session_id=session_id)
         return self._create_subscription(body, expected_type=RAID_EVENT_TYPE, session_id=session_id)
 
-    def subscribe_moderation(self, *, broadcaster_user_id: str, moderator_user_id: str,
+    def subscribe_moderation(self, *, broadcaster_user_id: str,
                              session_id: str) -> dict[str, dict[str, str]]:
         results = {}
         for event_type in sorted(BAN_EVENT_TYPES):
             body = build_ban_subscription(event_type=event_type,
-                broadcaster_user_id=broadcaster_user_id, moderator_user_id=moderator_user_id,
-                session_id=session_id)
+                broadcaster_user_id=broadcaster_user_id, session_id=session_id)
             results[event_type] = self._create_subscription(
                 body, expected_type=event_type, session_id=session_id.strip())
         return results
@@ -3053,7 +3051,7 @@ class TwitchEventSubWebSocketClient:
             result, reconciliation_client=self.subscription_client,
             desired_specs=[build_follow_subscription(
                 broadcaster_user_id=self.broadcaster_user_id,
-                moderator_user_id=self.bot_user_id, session_id=session_id,
+                session_id=session_id,
             )], moderator_user_id=self.bot_user_id,
             expected_session_generation=session_generation, **common,
         )
@@ -3110,7 +3108,7 @@ class TwitchEventSubWebSocketClient:
             self._subscribe_optional(
                 "moderation", getattr(self.broadcaster_subscription_client, "subscribe_moderation", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
-                desired_specs=moderation_specs, moderator_user_id=self.bot_user_id,
+                desired_specs=moderation_specs,
                 expected_session_generation=session_generation, **common,
             )
             if self._stop.is_set():
