@@ -5346,3 +5346,39 @@ class TwitchSharedChatIdentityPayloadRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
             data={"participants": [{}, {}]})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchShoutoutPayloadValidationRegressionTests(unittest.TestCase):
+    def _event(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+            "viewer_count": 12, "started_at": "2026-12-27T12:00:00Z",
+            "to_broadcaster_user_id": "300", "to_broadcaster_user_login": "target",
+            "to_broadcaster_user_name": "Target"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
+            channel_id=channel_id, data=payload)
+
+    def test_shoutout_rejects_missing_viewer_count_without_filter(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        event = self._event()
+        event.data.pop("viewer_count")
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_shoutout_rejects_boolean_viewer_count_without_filter(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"viewer_count": True})))
+
+    def test_shoutout_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_shoutout_rejects_malformed_target_login(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"to_broadcaster_user_login": "bad login"})))
+
+    def test_shoutout_accepts_valid_payload(self):
+        trigger = {"type": "channel.shoutout", "config": {"minimum_viewers": 10}}
+        self.assertTrue(matches_trigger(trigger, self._event()))
