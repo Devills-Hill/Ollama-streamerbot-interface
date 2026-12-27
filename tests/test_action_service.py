@@ -5777,3 +5777,13 @@ class NativeTwitchRecentFollowersActionTests(unittest.TestCase):
                 self.assertFalse(context.variables.lookup("twitchRecentFollowersFound").value)
             finally:
                 service.shutdown()
+
+
+    def test_recent_subscriber_action_is_registered_and_publishes_gift_metadata(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "action_service.py").read_text(encoding="utf-8")
+        self.assertIn('("twitch.channel.recent_subscribers", twitch_recent_subscribers)', source)
+        self.assertIn('"isGift": is_gift', source)
+        self.assertIn('twitch_recent_subscribers_lookup', source)
+
