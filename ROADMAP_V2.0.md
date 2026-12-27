@@ -2285,3 +2285,7 @@
 ## 2026-12-27 — Bound native Twitch command/reward profile scans
 - Native Twitch chat-command and reward-redemption admission now reject profile collections above 2,000 entries before scanning for canonical identities, matching the Streamer.bot command resolver's bound and keeping event admission work predictable.
 - Added regression coverage for oversized chat-command catalogs; reward admission shares the same bound. Test added, not executed.
+
+## 2026-12-27 — Reject malformed native Twitch profile modes safely
+- Native chat-command and reward admission now verify profile mode values are strings before checking supported modes. Malformed JSON arrays/objects previously raised `TypeError` on the EventSub dispatch path; they now fail closed with `unsupported_mode`.
+- Added regression coverage for unhashable array/object modes on both command and reward paths. Tests added, not executed.
