@@ -6904,3 +6904,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 \n- EventSub reconnects now clear the prior session's optional recovery registry atomically with the generation reset, preventing retired contracts/clients from being scheduled in a replacement session; added a focused regression.\n
 - Broadcaster subscription aggregate health now publishes under the status lock with a session-generation/shutdown fence; retired session setup cannot overwrite replacement-session health. Added a focused regression.\n
 - Initial EventSub subscription setup now revalidates session generation after required-chat reconciliation and between optional family requests, stopping retired setup before it can submit further contracts. Added a stale-session regression.\n
+
+## 2026-12-27 — Optional recovery preserves complete session contract registry
+- Fixed partial optional recovery registration: retrying only due/unavailable event types now merges those contract updates into the active family's registry instead of replacing it. Healthy sibling contracts remain available for future revocation/manual recovery scheduling.
+- Added a focused regression for recovering one event while retaining its healthy sibling. Tests added, not executed.
