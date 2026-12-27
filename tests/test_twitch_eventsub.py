@@ -6231,3 +6231,36 @@ class TwitchWarningEventSubTests(unittest.TestCase):
         client._create_subscription = lambda body, **kwargs: {"type": body["type"], "version": body["version"]}
         result = client.subscribe_warnings(broadcaster_user_id="100", moderator_user_id="200", session_id="session")
         self.assertEqual(set(result), {"channel.warning.send", "channel.warning.acknowledge"})
+
+
+class TwitchChatClearEventSubTests(unittest.TestCase):
+    def _frame(self, event_type, event):
+        return {"metadata": {"message_type": "notification", "subscription_type": event_type,
+            "subscription_version": "1", "message_id": "clear-delivery",
+            "message_timestamp": "2026-12-27T05:00:00Z"}, "payload": {"event": event}}
+
+    def test_normalizes_full_chat_and_user_message_clears(self):
+        from twitch_eventsub import normalize_chat_clear_notification
+        common = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer"}
+        cleared = normalize_chat_clear_notification(
+            self._frame("channel.chat.clear", common), broadcaster_user_id="100")
+        self.assertEqual(cleared.event_type, "channel.chat.clear")
+        self.assertIsNone(cleared.actor_id)
+        user_cleared = normalize_chat_clear_notification(
+            self._frame("channel.chat.clear_user_messages", {**common, "target_user_id": "300",
+                "target_user_login": "viewer", "target_user_name": "Viewer"}), broadcaster_user_id="100")
+        self.assertEqual(user_cleared.actor_id, "300")
+        self.assertEqual(user_cleared.data["target_user_login"], "viewer")
+
+    def test_rejects_cross_channel_and_builds_bot_scoped_subscriptions(self):
+        from twitch_eventsub import normalize_chat_clear_notification, TwitchEventSubError, TwitchEventSubSubscriptionClient
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_clear_notification(self._frame("channel.chat.clear", {
+                "broadcaster_user_id": "999", "broadcaster_user_login": "other",
+                "broadcaster_user_name": "Other"}), broadcaster_user_id="100")
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        client._create_subscription = lambda body, **kwargs: body
+        result = client.subscribe_chat_clear(broadcaster_user_id="100", user_id="200", session_id="session")
+        self.assertEqual(set(result), {"channel.chat.clear", "channel.chat.clear_user_messages"})
+        self.assertEqual(result["channel.chat.clear"]["condition"]["user_id"], "200")

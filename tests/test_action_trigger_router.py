@@ -1898,3 +1898,16 @@ class TwitchWarningActionTriggerTests(unittest.TestCase):
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["event_types"] = ["acknowledge"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
+
+class TwitchChatClearActionTriggerTests(unittest.TestCase):
+    def test_matches_full_chat_and_user_message_clear_events(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.clear_user_messages", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T05:00:00Z", delivery_id="clear-1",
+            data={"target_user_id": "300", "target_user_login": "viewer"})
+        definition = [action("clear", "channel.chat.clear", config={
+            "event_types": ["clear_user_messages"], "target_user_id": "300"})]
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        definition[0]["triggers"][0]["config"]["target_user_id"] = "999"
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
