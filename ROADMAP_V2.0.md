@@ -1,3 +1,6 @@
+## 2026-12-27 — Complete Twitch moderation identity normalization
+- Applied shared strict Twitch ID validation and case-insensitive canonical login matching to unban-request and suspicious-user triggers. Added focused regression tests for mixed-case matches and malformed/mismatched IDs and logins. Tests not executed.
+
 ## 2026-12-27 — Normalize additional Twitch moderation identities
 - Applied strict Twitch ID validation and case-insensitive canonical login matching to warning, moderator/VIP, shield-mode and shoutout trigger filters. Added focused regression coverage for warning, moderator, VIP and shield-mode events. Tests not executed.
 

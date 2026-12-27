@@ -1003,9 +1003,8 @@ class NativeActionTriggerRouter:
                     or config["status"] not in {"pending", "approved", "denied", "canceled"}
                     or status != config["status"]):
                 return False
-            for key in ("user_id", "user_login"):
-                if key in config and (not isinstance(config[key], str) or not config[key] or event.data.get(key) != config[key]):
-                    return False
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+                return False
             if "message_contains" in config and (kind != "create" or not isinstance(event.data.get("text"), str) or config["message_contains"].casefold() not in event.data["text"].casefold()):
                 return False
             if "resolution_contains" in config and (kind != "resolve" or not isinstance(event.data.get("resolution_text"), str) or config["resolution_contains"].casefold() not in event.data["resolution_text"].casefold()):
