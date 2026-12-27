@@ -236,6 +236,20 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.worker_count, 0)
         self.assertEqual([item.provider_event_id for item in received], ["worker-delivery"])
 
+    def test_shutdown_without_workers_reports_queued_work_as_undrained(self):
+        service = NativeDispatchService()
+        self.assertEqual(service.submit(
+            "queued-before-start", valid_profile(), {"kind": "command"}), (True, "queued"))
+        self.assertFalse(service.stop_workers(timeout=0))
+        self.assertEqual(service.queue.size, 1)
+        received = []
+        service.start_workers(received.append)
+        deadline = time.monotonic() + 1
+        while service.queue.size and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual([item.provider_event_id for item in received], ["queued-before-start"])
+        self.assertTrue(service.stop_workers(timeout=1))
+
     def test_worker_shutdown_rejects_non_finite_and_invalid_timeouts(self):
         service = NativeDispatchService()
         for timeout in (True, -1, float("inf"), float("-inf"), float("nan"), "1"):
