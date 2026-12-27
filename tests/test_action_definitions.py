@@ -2275,3 +2275,12 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
                          {"overall_level": True}, {"overall_level": 5}, {"overall_level": 1.5}):
             with self.subTest(settings=settings), self.assertRaises(ValueError):
                 self._validate("twitch.moderation.automod_settings.set", {"settings": settings})
+
+    def test_subscription_trigger_accepts_and_validates_viewer_identity_filters(self):
+        valid = self._validate("channel.subscription", {"user_id": "123456", "user_login": "SomeViewer"})
+        self.assertEqual(valid["user_id"], "123456")
+        self.assertEqual(valid["user_login"], "SomeViewer")
+        for config in ({"user_id": "１２３"}, {"user_id": "x"},
+                       {"user_login": "invalid login"}, {"user_login": "x" * 26}):
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                self._validate("channel.subscription", config)
