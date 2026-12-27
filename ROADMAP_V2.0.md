@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch clip creation
+- Added `twitch.clip.create` with matching broadcaster `clips:edit` authorization, optional short delay, validated Helix 202 acknowledgement and clip identity, dashboard editor, strict persisted config, and explicit unknown-outcome protection. Clip creation is never automatically retried. Focused regression tests added; not executed.
+
 ## 2026-12-27 — Native Twitch channel category
 - Added `twitch.channel.set_category` with bounded Helix game lookup, exact case-insensitive name resolution, canonical game-ID mutation, broadcaster identity/scope checks, dashboard editor, and unknown-outcome handling. Missing/ambiguous names are rejected; mutations are never retried automatically. Focused test additions pending.
 
