@@ -1,3 +1,8 @@
+## 2026-12-27 — Complete Twitch warning reason text filters
+
+- Native `channel.warning` triggers now support case-insensitive reason contains, not-contains, exact, prefix and suffix filters. Configured reason filters fail closed when reason text is missing or invalid.
+- Added focused regression coverage for all filter modes, mismatches and invalid inputs. Tests added, not executed.
+
 ## 2026-12-27 — Expand Twitch chat moderation trigger filters
 
 - Native `channel.chat.message_moderation` triggers now support exact, prefix, suffix and negative-contains matching alongside existing contains matching. All filters are case-insensitive, composable and require a valid message body.
