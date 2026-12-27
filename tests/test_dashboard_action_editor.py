@@ -78,3 +78,8 @@ def test_twitch_eventsub_dashboard_exposes_required_retry_blocked_and_exhausted_
     assert '"blocked","stopped"].includes(retryInfo.status)' in app
     assert 'retryStatus==="blocked")detail.title' in app
     assert 'retryStatus==="stopped")detail.title' in app
+
+
+def test_membership_group_backup_export_uses_valid_escaped_newline():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'JSON.stringify(documentData,null,2)+"\\\\n"' in app
