@@ -1,3 +1,7 @@
+## 2026-12-27 — Unban-request moderator identity filters
+- Added optional moderator user ID/login matching for unban-request resolution events; filters are case-insensitive for login and fail closed on create events or mismatches.
+- Added focused router regression coverage. Tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Normalize suspicious-user message trigger matching
 - Suspicious-user `message_contains` now accepts nested EventSub message text, flat normalized message text, and legacy `message_text`/`text` fields, matching the warning-trigger normalization approach.
 - Added regression coverage for nested, flat, legacy, and missing message payloads. Tests have not been executed in this remote-only session.
