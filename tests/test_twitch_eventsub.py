@@ -14,7 +14,7 @@ from twitch_eventsub import (
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     build_chat_notification_subscription, normalize_shared_chat_raid_notification,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
-    normalize_follow_notification, build_follow_subscription, normalize_ban_notification, build_ban_subscription,
+    normalize_follow_notification, build_follow_subscription, normalize_ban_notification, build_ban_subscription,\n    build_automod_message_subscription, normalize_automod_message_notification,
     build_ad_break_begin_subscription, normalize_ad_break_begin_notification,
     normalize_raid_notification, build_raid_subscription,
     build_stream_lifecycle_subscription, parse_eventsub_frame,
@@ -5643,3 +5643,59 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
         self.assertEqual(callbacks, [])
         self.assertEqual(after, before)
 
+
+
+class TwitchAutoModMessageEventSubTests(unittest.TestCase):
+    def _frame(self, event_type, event):
+        version = "2"
+        return {"metadata": {
+            "message_id": "automod-delivery-1", "message_type": "notification",
+            "subscription_type": event_type, "subscription_version": version,
+            "message_timestamp": "2026-12-27T02:00:00Z",
+        }, "payload": {"event": event}}
+
+    def _event(self):
+        return {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Mod",
+            "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+            "message_id": "held-message-1", "message": {"text": "hello"},
+        }
+
+    def test_builds_moderator_scoped_v2_subscriptions(self):
+        for event_type in ("automod.message.hold", "automod.message.update"):
+            body = build_automod_message_subscription(
+                event_type=event_type, broadcaster_user_id=" 100 ",
+                moderator_user_id=" 200 ", session_id=" session ",
+            )
+            self.assertEqual(body["version"], "2")
+            self.assertEqual(body["condition"], {
+                "broadcaster_user_id": "100", "moderator_user_id": "200",
+            })
+            self.assertEqual(body["transport"]["session_id"], "session")
+
+    def test_normalizes_held_message_and_decision(self):
+        held = {**self._event(), "held_at": "2026-12-27T01:59:00Z",
+                "level": 4, "category": "aggressive"}
+        normalized = normalize_automod_message_notification(
+            self._frame("automod.message.hold", held), broadcaster_user_id="100")
+        self.assertEqual(normalized.data["message"]["text"], "hello")
+        self.assertEqual(normalized.data["level"], 4)
+        decision = {**self._event(), "status": "approved"}
+        normalized = normalize_automod_message_notification(
+            self._frame("automod.message.update", decision), broadcaster_user_id="100")
+        self.assertEqual(normalized.data["status"], "approved")
+
+    def test_rejects_wrong_channel_and_invalid_decision(self):
+        with self.assertRaises(Exception):
+            normalize_automod_message_notification(
+                self._frame("automod.message.update",
+                            {**self._event(), "status": "maybe"}),
+                broadcaster_user_id="100")
+        with self.assertRaises(Exception):
+            normalize_automod_message_notification(
+                self._frame("automod.message.update",
+                            {**self._event(), "status": "denied",
+                             "broadcaster_user_id": "999"}),
+                broadcaster_user_id="100")
