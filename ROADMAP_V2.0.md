@@ -238,3 +238,7 @@
 
 ## 2026-12-27 — Assert native stream lifecycle Action dispatch
 - Strengthened the native StreamOnline/StreamOffline runtime regression to assert both normalized lifecycle Actions are dispatched with the broadcaster channel identity and online stream payload, in addition to checking authoritative live-state transitions. Test added; execution pending.
+
+
+## 2026-12-27 — Preserve nested moderator/requester identity aliases
+- Expanded native EventSub actor extraction to recognize nested moderator-user, requestor-user, requester-user and actor identity objects. Added a regression proving suspicious-user status updates retain the moderator as actor while preserving the affected user separately. Test added; execution pending.

@@ -4824,8 +4824,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             ), None)
             if actor_id is None:
                 identity_keys = (
-                    ("moderator", "user", "chatter", "requestor", "requester",
-                     "target_user", "banned_user", "gifter", "subscriber",
+                    ("moderator", "moderator_user", "user", "chatter", "requestor", "requestor_user",
+                     "requester", "requester_user", "actor", "target_user", "banned_user", "gifter", "subscriber",
                      "from_broadcaster", "to_broadcaster")
                     if moderator_is_actor else
                     ("user", "chatter", "moderator", "requestor", "requester",
