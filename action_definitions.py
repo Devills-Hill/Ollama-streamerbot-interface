@@ -1608,7 +1608,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         allowed = common | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
         if set(config) - allowed:
             raise ValueError("Suspicious-user trigger contains unsupported fields.")
-        supported = {"channel.suspicious_user.message", "channel.suspicious_user.update"}
+        supported = {"message", "update"}
         if "event_types" in config:
             values = config["event_types"]
             if (not isinstance(values, list) or not values or len(values) > len(supported)
@@ -1625,10 +1625,8 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Suspicious-user user_id must be a Twitch numeric ID.")
         if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
             raise ValueError("Suspicious-user user_login must be a Twitch login.")
-        if "low_trust_status" in config and config["low_trust_status"] not in {"none", "low", "medium", "high", "restricted", "monitored"}:
+        if "low_trust_status" in config and config["low_trust_status"] not in {"active_monitoring", "restricted", "no_treatment"}:
             raise ValueError("Suspicious-user low_trust_status is unsupported.")
-        if "classification" in config and config["classification"] not in {"ban_evasion", "shared_ban"}:
-            raise ValueError("Suspicious-user classification is unsupported.")
         return config
     if trigger_type in {"channel.moderator", "channel.vip"}:
         allowed = common | {"event_types", "user_id", "user_login"}
