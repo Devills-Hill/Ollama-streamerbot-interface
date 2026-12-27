@@ -4896,6 +4896,25 @@ class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
 
 
 class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
+    def test_stale_session_cannot_publish_broadcaster_aggregate_health(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "replacement-session"
+        client._session_generation = 8
+        client.broadcaster_subscriptions_status = "enabled"
+        client.broadcaster_subscriptions_error = ""
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "unavailable", "reason": "OldSession"},
+        }
+
+        result = client._publish_broadcaster_subscription_health("retired-session", 7)
+
+        self.assertIsNone(result)
+        self.assertEqual(client.broadcaster_subscriptions_status, "enabled")
+        self.assertEqual(client.broadcaster_subscriptions_error, "")
+
     def test_new_session_clears_previous_optional_retry_registry(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
