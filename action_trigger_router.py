@@ -1222,10 +1222,37 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.update":
             if event.provider != "twitch":
                 return False
+            # Validate every supplied channel metadata field, even when no
+            # optional title/category filters are configured.
+            if "category_id" in event.data and (
+                    not isinstance(event.data["category_id"], str)
+                    or not re.fullmatch(r"[0-9]{1,32}", event.data["category_id"], flags=re.ASCII)):
+                return False
+            if "category_name" in event.data and (
+                    not isinstance(event.data["category_name"], str)
+                    or len(event.data["category_name"]) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in event.data["category_name"])):
+                return False
+            if "language" in event.data and (
+                    not isinstance(event.data["language"], str)
+                    or not re.fullmatch(r"[A-Za-z0-9-]{2,25}", event.data["language"], flags=re.ASCII)):
+                return False
             for key in ("category_id", "category_name", "language"):
                 if key in config and (not isinstance(config[key], str) or event.data.get(key) != config[key]):
                     return False
             title = event.data.get("title")
+            if "title" in event.data and (
+                    not isinstance(title, str) or len(title) > 140
+                    or any(ord(char) < 32 or ord(char) == 127 for char in title)):
+                return False
+            if "content_classification_labels" in event.data:
+                labels_payload = event.data["content_classification_labels"]
+                if (not isinstance(labels_payload, list) or len(labels_payload) > 10
+                        or any(not isinstance(item, str) or not item or len(item) > 100
+                               or any(ord(char) < 32 or ord(char) == 127 for char in item)
+                               for item in labels_payload)
+                        or len(set(labels_payload)) != len(labels_payload)):
+                    return False
             for key in ("title_contains", "title_equals", "title_starts_with", "title_ends_with"):
                 if key in config:
                     needle = config[key]
