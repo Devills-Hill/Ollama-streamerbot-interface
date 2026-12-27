@@ -1257,3 +1257,5 @@
 - Blocked-term deletion now requires a bounded ASCII decimal term ID (1–64 digits); term creation rejects ASCII control characters while retaining valid multi-word terms. Invalid inputs are rejected before provider dispatch.
 
 - The Twitch moderation transport now independently validates held AutoMod message IDs as bounded ASCII values and rejects whitespace/control characters before any network request; added adapter-level regression tests for invalid and valid IDs. Tests added but not executed.
+\n\n## 2026-12-27 — Enforce integer Twitch non-moderator chat-delay durations
+- Native chat-mode transport now rejects fractional numeric values and other non-integer duration types; only integer 2, 4, or 6 seconds are accepted for enabled non-moderator delay. Added focused transport regressions for accepted and rejected inputs. Tests added, not executed.
