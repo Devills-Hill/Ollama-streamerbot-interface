@@ -133,6 +133,37 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(session.calls[0][1]["headers"]["Authorization"], "Bearer broadcaster-token")
         self.assertEqual(session.calls[0][1]["json"]["sender_id"], "channel-1")
 
+    def test_opt_in_fallback_uses_broadcaster_when_bot_lacks_chat_scope(self):
+        bot = FakeTokens()
+        bot.store.value["scopes"] = ["user:read:chat"]
+        broadcaster = FakeTokens("broadcaster-token")
+        broadcaster.store.value["user_id"] = "channel-1"
+        session = FakeSession()
+        sender = TwitchChatSender("client-1", bot, "channel-1",
+                                  broadcaster_token_provider=broadcaster, session=session)
+        result = sender.send_chat(OutboundMessage(
+            "twitch", "fallback for missing scope", bot=True, allow_sender_fallback=True,
+        ))
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(len(session.calls), 1)
+        self.assertEqual(session.calls[0][1]["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertEqual(session.calls[0][1]["json"]["sender_id"], "channel-1")
+
+    def test_fallback_does_not_send_when_alternate_lacks_chat_scope(self):
+        bot = FakeTokens()
+        bot.store.value["connected"] = False
+        broadcaster = FakeTokens("broadcaster-token")
+        broadcaster.store.value["user_id"] = "channel-1"
+        broadcaster.store.value["scopes"] = ["user:read:chat"]
+        session = FakeSession()
+        sender = TwitchChatSender("client-1", bot, "channel-1",
+                                  broadcaster_token_provider=broadcaster, session=session)
+        result = sender.send_chat(OutboundMessage(
+            "twitch", "must not send", bot=True, allow_sender_fallback=True,
+        ))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertEqual(session.calls, [])
+
     def test_sender_fallback_is_disabled_by_default(self):
         bot = FakeTokens()
         bot.store.value["scopes"] = ["user:read:chat"]
