@@ -43,6 +43,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.charity_campaign.donate": {"channel.charity"},
     "channel.update": {"channel.update"},
     "channel.stream_marker": {"channel.stream_marker"},
+    "channel.shoutout.create": {"channel.shoutout"},
+    "channel.shoutout.receive": {"channel.shoutout"},
     "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
@@ -208,6 +210,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") == "channel.shoutout":
+            allowed = common_keys | {"event_types", "minimum_viewers", "from_broadcaster_user_id", "to_broadcaster_user_id"}
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains"}
         elif trigger.get("type") == "channel.hype_train":
@@ -672,6 +676,18 @@ class NativeActionTriggerRouter:
             if "minimum_total" in config:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
+                    return False
+        if trigger.get("type") == "channel.shoutout":
+            kind = event.event_type.rsplit(".", 1)[-1]
+            kinds = config.get("event_types")
+            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(v not in {"create", "receive"} for v in kinds) or kind not in kinds):
+                return False
+            if "minimum_viewers" in config:
+                minimum, viewers = config["minimum_viewers"], event.data.get("viewer_count")
+                if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0 or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < minimum:
+                    return False
+            for key in ("from_broadcaster_user_id", "to_broadcaster_user_id"):
+                if key in config and (not isinstance(config[key], str) or event.data.get(key) != config[key]):
                     return False
         if trigger.get("type") == "channel.update":
             for key in ("category_id", "category_name", "language"):
