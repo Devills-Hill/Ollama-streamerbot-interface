@@ -1688,6 +1688,9 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
                 self.calls.append(kwargs)
                 return {"channel.ban": {"status": "enabled"},
                         "channel.unban": {"status": "enabled"}}
+            def subscribe_ad_break_begin(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"status": "enabled"}
         broadcaster = BroadcasterSubscriptions()
         self.client.broadcaster_subscription_client = broadcaster
         result = self.client._subscribe("session-1")
@@ -1698,6 +1701,9 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         ])
         self.assertIn("channel_subscriptions", result)
         self.assertEqual(self.client.optional_subscription_status["moderation"]["status"], "enabled")
+        self.assertEqual(self.client.optional_subscription_status["ad_breaks"]["status"], "enabled")
+        self.assertEqual(self.client.broadcaster_subscriptions_status, "enabled")
+        self.assertEqual(result["broadcaster_subscriptions"]["status"], "enabled")
 
     def test_subscription_notification_is_broadcaster_bound_and_normalized(self):
         from twitch_eventsub import normalize_subscription_notification
