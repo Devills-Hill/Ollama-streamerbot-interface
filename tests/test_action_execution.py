@@ -1032,6 +1032,16 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.variables.lookup("text").value, "3.9")
         self.assertEqual(context.variables.lookup("infinite").value, float("inf"))
 
+    def test_core_scope_executor_registration_has_no_duplicate_action_types(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        supported = registry.supported_types()
+        self.assertEqual(len(supported), len(set(supported)))
+        self.assertIn("core.variables.absolute", supported)
+        self.assertIn("core.variables.negate", supported)
+        self.assertIn("core.variables.power", supported)
+        self.assertIn("core.variables.square-root", supported)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
