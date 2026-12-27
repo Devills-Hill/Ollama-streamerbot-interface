@@ -427,6 +427,36 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["input"], "there viewer")
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-1")
 
+    def test_native_twitch_commands_dedupe_only_by_eventsub_message_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeDispatchService(
+                dedupe_store=DurableDispatchDedupeStore(Path(directory) / "command-dedupe.json"))
+            profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+            context = {"user_id": "123456", "user": "Viewer", "channel": "12345"}
+
+            # A repeated EventSub message ID is the same delivery and must be
+            # rejected even if the transport retries it.
+            self.assertEqual(service.submit_twitch_chat_command_event(
+                "eventsub-message-1", "!hello same text", context, [profile]),
+                (True, "queued"))
+            self.assertEqual(service.submit_twitch_chat_command_event(
+                "eventsub-message-1", "!hello same text", context, [profile]),
+                (False, "duplicate"))
+
+            # Different message IDs are distinct user actions; message text is
+            # never used as a global idempotency key.
+            self.assertEqual(service.submit_twitch_chat_command_event(
+                "eventsub-message-2", "!hello same text", context, [profile]),
+                (True, "queued"))
+            self.assertEqual(service.queue.size, 2)
+            received = []
+            self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+            self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+            self.assertEqual(
+                [item.context["provider_delivery_id"] for item in received],
+                ["eventsub-message-1", "eventsub-message-2"],
+            )
+
     def test_native_twitch_chat_command_supports_configured_prefix(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="?hello")
