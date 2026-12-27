@@ -1666,8 +1666,10 @@ class NativeActionService:
                         or not isinstance(event, Mapping)):
                     return StepExecutionOutcome("The triggering event is not a verified Twitch chat message.")
                 broadcaster_id = event.get("broadcaster_user_id")
-                if broadcaster_id is not None and broadcaster_id != args.get("channel_id"):
-                    return StepExecutionOutcome("The triggering chat message belongs to a different channel.")
+                if (not isinstance(broadcaster_id, str)
+                        or not broadcaster_id.strip()
+                        or broadcaster_id != args.get("channel_id")):
+                    return StepExecutionOutcome("The triggering chat message has no verified matching channel identity.")
                 reply_parent_message_id = event.get("message_id")
                 if (not isinstance(reply_parent_message_id, str)
                         or not reply_parent_message_id.strip() or len(reply_parent_message_id) > 256):
