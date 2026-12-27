@@ -209,6 +209,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_channel_info_lookup=self.get_twitch_channel_info,
             twitch_channel_title_update=self.set_twitch_channel_title,
             twitch_channel_category_update=self.set_twitch_channel_category,
+            twitch_clip_create=self.create_twitch_clip,
             twitch_viewer_count_lookup=self.get_twitch_channel_viewer_count,
             twitch_subscriber_count_lookup=self.get_twitch_channel_subscriber_count,
             twitch_follower_count_lookup=self.get_twitch_channel_follower_count,
