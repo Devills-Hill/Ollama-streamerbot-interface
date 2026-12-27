@@ -35,7 +35,7 @@ REQUIRED_BROADCASTER_SCOPES = frozenset({
     "channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips",
     "channel:manage:redemptions", "moderator:read:followers", "channel:moderate",
 })
-OPTIONAL_BROADCASTER_SCOPES = frozenset({"channel:read:ads", "channel:manage:broadcast", "clips:edit", "bits:read", "channel:read:hype_train"})
+OPTIONAL_BROADCASTER_SCOPES = frozenset({"channel:read:ads", "channel:manage:broadcast", "clips:edit", "bits:read", "channel:read:hype_train", "channel:read:polls"})
 REQUESTED_BROADCASTER_SCOPES = REQUIRED_BROADCASTER_SCOPES | OPTIONAL_BROADCASTER_SCOPES
 _TIMEOUT = (5, 15)
 _MAX_TOKEN_BYTES = 32 * 1024
