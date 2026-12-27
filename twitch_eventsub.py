@@ -3362,6 +3362,23 @@ class TwitchEventSubWebSocketClient:
                             self._optional_retry_state[key] = {
                                 **retry, "status": "blocked", "next_retry_at": 0.0,
                             }
+                            recovery_record = {
+                                "session_generation": session_generation,
+                                "family": name,
+                                "event_type": event_type,
+                                "result": "blocked",
+                                "attempt": int(retry.get("attempts", 0)),
+                                "reason": type(exc).__name__,
+                                "at": round(self._clock(), 3),
+                                "recorded_at": round(time.time(), 3),
+                                "duration_ms": round(max(0.0, self._clock() - recovery_started_at) * 1000.0, 1),
+                            }
+                            self._optional_recovery_history.append(dict(recovery_record))
+                            self._optional_recovery_history_archive.append(recovery_record)
+                            if len(self._optional_recovery_history) > 32:
+                                del self._optional_recovery_history[:-32]
+                            if len(self._optional_recovery_history_archive) > 128:
+                                del self._optional_recovery_history_archive[:-128]
                         event_states = [
                             item.get("status") for item in events.values()
                             if isinstance(item, dict)
