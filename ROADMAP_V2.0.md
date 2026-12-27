@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch Goals EventSub integration
+- Added begin/progress/end EventSub normalization with validated goal identity, amounts and timestamps; wired optional broadcaster subscriptions, runtime `Goal` envelopes, native lifecycle/type/progress filters and `channel:read:goals` consent. Added focused EventSub/router/catalogue tests (not executed).
+
 ## 2026-12-27 — Native Twitch Predictions EventSub integration
 - Added begin/progress/lock/end EventSub normalization with validated outcomes, point/user totals, timestamps and winning outcome; wired optional broadcaster subscriptions, runtime `Prediction` envelopes, native lifecycle/outcome filters and `channel:read:predictions` consent. Added focused EventSub/router/catalogue tests (not executed).
 
