@@ -2812,16 +2812,16 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "user_id": "200",
                   "message": {"text": "Please stop spamming now"}},
         )
-        for config in (
+        for index, config in enumerate((
             {"message_equals": "please stop spamming now"},
             {"message_starts_with": "PLEASE"},
             {"message_ends_with": "NOW"},
             {"message_contains": "spamming", "message_starts_with": "please",
              "message_ends_with": "now"},
-        ):
+        )):
             with self.subTest(config=config):
                 self.assertEqual(len(router.route(
-                    event, [action("automod-text", "twitch.automod.message.hold", config=config)]
+                    event, [action(f"automod-text-{index}", "twitch.automod.message.hold", config=config)]
                 )), 1)
         for config in (
             {"message_equals": "please stop"},
