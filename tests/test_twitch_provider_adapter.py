@@ -608,6 +608,46 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             request.assert_not_called()
             self.assertEqual(adapter._redemption_reconcile_item_cursors, {})
 
+    def test_successful_reconciliation_rotates_backlog_slice_after_restart(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            for redemption_id in ("rotate-a", "rotate-b", "rotate-c"):
+                adapter._redemption_status_store.apply_update(
+                    broadcaster_id="123", redemption_id=redemption_id,
+                    reward_id="456", status="unfulfilled",
+                    delivery_id="seed-" + redemption_id,
+                )
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            seen_batches = []
+            def get_response(*args, **kwargs):
+                ids = [value for key, value in kwargs["params"] if key == "id"]
+                seen_batches.append(ids)
+                response = Mock()
+                response.status_code = 200
+                response.iter_content.return_value = [json.dumps({"data": [
+                    {"id": item, "status": "UNFULFILLED", "reward": {"id": "456"}}
+                    for item in ids
+                ]}).encode()]
+                return response
+            with patch("twitch_provider_adapter.requests.get", side_effect=get_response):
+                adapter.reconcile_reward_redemptions(batch_size=2)
+            restarted = self.make_adapter(root, broadcaster_user_id="123")
+            restarted.broadcaster_oauth = BroadcasterOAuth()
+            with patch("twitch_provider_adapter.requests.get", side_effect=get_response):
+                restarted.reconcile_reward_redemptions(batch_size=2)
+            self.assertEqual(seen_batches, [
+                ["rotate-a", "rotate-b"], ["rotate-c", "rotate-a"],
+            ])
+            self.assertEqual(restarted._redemption_status_store.reconciliation_cursor("456"), 1)
+
     def test_failed_reconciliation_batch_resumes_after_adapter_restart(self):
         import json
         import requests
