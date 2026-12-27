@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate redemption lifecycle mapping boundary
+- Runtime event mapping now rejects malformed redemption IDs, unknown statuses, invalid user-input payloads and noncanonical reward IDs before producing Streamer.bot-compatible redemption events. Added focused update-mapping regression cases. Tests added, not executed.
+
 ## 2026-12-27 — Harden redemption status update routing
 - Native Twitch redemption update events now require a non-empty bounded redemption ID before matching or action execution. Added coverage for missing, malformed, overlong and valid IDs alongside status-filter matching. Tests added, not executed.
 
