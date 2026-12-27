@@ -24,6 +24,6 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('language:language.value.trim()', source)
         self.assertIn('}else if(step.type==="twitch.channel.set_tags"){', source)
         self.assertIn('tags.value=Array.isArray(step.config.tags)?step.config.tags.join("\\n"):"";', source)
-        self.assertIn(r'tags:tags.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)', source)
+        self.assertIn(r'tags:tags.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)', source)
         self.assertIn('}else if(step.type==="twitch.channel.set_content_classification_labels"){', source)
         self.assertIn('if(Object.prototype.hasOwnProperty.call(labels,id)||value==="true")selected[id]=value==="true";', source)
