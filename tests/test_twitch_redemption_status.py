@@ -38,6 +38,21 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             self.assertEqual(store.pending_deliveries(), {})
             self.assertTrue(store.has_delivery("old-delivery"))
 
+    def test_corrupt_pending_journal_kind_is_rejected_as_invalid_state(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_text(json.dumps({
+                "schema_version": 2, "revision": 1, "redemptions": {},
+                "deliveries": [],
+                "pending": {"delivery": {
+                    "kind": [], "broadcaster_id": "123", "redemption_id": "r",
+                    "reward_id": "456", "status": "unfulfilled", "updated_at": "",
+                }},
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "state is invalid|Pending redemption"):
+                TwitchRedemptionStatusStore(path).pending_deliveries()
+
     def test_creation_tracking_is_deduplicated_and_reconcilable(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
