@@ -246,3 +246,5 @@
 
 ## 2026-12-27 — Validate complete Twitch role-event participant identity
 - Native VIP and moderator add/remove events now reject missing or blank participant login/display-name fields instead of dispatching partially identified actors; added positive and negative adapter mapping regressions. Tests added, not executed.
+
+- Follow-up: VIP/moderator role events now also require complete broadcaster login/display-name identity before producing runtime payloads; added missing-broadcaster regression coverage.

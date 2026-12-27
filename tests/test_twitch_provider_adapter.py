@@ -2662,3 +2662,20 @@ class NativeTwitchRoleEventMappingTests(unittest.TestCase):
                 self.assertEqual(mapped["data"]["user"]["userId"], "200")
                 self.assertEqual(mapped["data"]["user"]["userLogin"], "mod")
                 self.assertEqual(mapped["data"]["user"]["userName"], "Moderator")
+
+
+class NativeTwitchRoleEventBroadcasterValidationTests(unittest.TestCase):
+    def test_role_events_reject_incomplete_broadcaster_identity(self):
+        for event_type in ("channel.vip.add", "channel.vip.remove",
+                           "channel.moderator.add", "channel.moderator.remove"):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100",
+                    occurred_at="2026-12-27T06:10:00Z", delivery_id="role-event",
+                    data={"broadcaster_user_id": "100", "broadcaster_user_login": "",
+                          "broadcaster_user_name": "Channel", "user_id": "200",
+                          "user_login": "mod", "user_name": "Moderator"},
+                )
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)
