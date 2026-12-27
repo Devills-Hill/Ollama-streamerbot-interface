@@ -917,7 +917,7 @@ class TwitchAutoModMessageIdentifierValidationTests(unittest.TestCase):
         self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
     def test_automod_rejects_non_ascii_whitespace_and_control_message_ids_before_dispatch(self):
-        for message_id in ("", " held", "held ", "held\\nmessage", "held\\x00", "消息", "x" * 257):
+        for message_id in ("", " held", "held ", "held\nmessage", "held\x00", "消息", "x" * 257):
             with self.subTest(message_id=repr(message_id)):
                 result = self.client.manage_automod_message(message_id, "ALLOW")
                 self.assertEqual(result.status, "rejected")
