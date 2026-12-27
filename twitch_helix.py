@@ -508,6 +508,58 @@ class TwitchHelixClient:
             raise TwitchHelixMutationUnknownError("Twitch may have created the marker but returned invalid marker metadata; inspect VOD markers before retrying.")
         return {"marker_id":marker_id,"created_at":created,"position_seconds":position,"user_id":ids[0],"description":returned_description}
 
+    def create_poll(self, broadcaster_id: str, title: str, choices: list[str],
+                    duration_seconds: int, access_token: str) -> dict[str, Any]:
+        """Create a broadcaster poll once; never retry an ambiguous Helix mutation."""
+        ids = self._values([broadcaster_id], "user ID")
+        if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 60 or any(ord(c) < 32 or ord(c) == 127 for c in title):
+            raise ValueError("Poll title must contain 1-60 printable characters.")
+        if (not isinstance(choices, list) or not 2 <= len(choices) <= 5
+                or any(not isinstance(c, str) or not c.strip() or len(c.strip()) > 25
+                       or any(ord(ch) < 32 or ord(ch) == 127 for ch in c) for c in choices)
+                or len({c.strip().casefold() for c in choices}) != len(choices)):
+            raise ValueError("A poll requires 2-5 distinct choices of 1-25 printable characters.")
+        if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int) or not 15 <= duration_seconds <= 1800:
+            raise ValueError("Poll duration must be from 15 to 1800 seconds.")
+        if not isinstance(access_token, str) or not access_token or len(access_token) > 8192 or any(ord(c) < 33 or ord(c) == 127 for c in access_token):
+            raise ValueError("A valid broadcaster access token is required.")
+        payload = {"broadcaster_id": ids[0], "title": title.strip(),
+                   "choices": [{"title": choice.strip()} for choice in choices],
+                   "duration": duration_seconds}
+        try:
+            response = self._session.post("https://api.twitch.tv/helix/polls", json=payload,
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False)
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have created the poll; check the channel's Polls dashboard before retrying.") from None
+        try:
+            status = response.status_code
+            if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:polls.")
+            if status == 429: raise TwitchHelixRateLimitError("Twitch poll creation is rate limited; no automatic retry was made.")
+            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have created the poll; check the channel's Polls dashboard before retrying.")
+            if status != 200: raise TwitchHelixRequestError("Twitch rejected poll creation.")
+            try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError): raise TwitchHelixMutationUnknownError("Twitch may have created the poll but its acknowledgement was unreadable; check the Polls dashboard.") from None
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have created the poll; check the Polls dashboard before retrying.") from None
+        finally:
+            response.close()
+        records = data.get("data") if isinstance(data, dict) else None
+        if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+            raise TwitchHelixMutationUnknownError("Twitch may have created the poll but returned no usable poll identity.")
+        item = records[0]
+        poll_id = item.get("id")
+        if (not isinstance(poll_id, str) or not poll_id or len(poll_id) > 128
+                or item.get("broadcaster_id") != ids[0] or item.get("title") != title.strip()
+                or not isinstance(item.get("choices"), list) or len(item["choices"]) != len(choices)):
+            raise TwitchHelixMutationUnknownError("Twitch may have created the poll but returned invalid poll metadata.")
+        return {"poll_id": poll_id, "broadcaster_id": ids[0], "title": title.strip(),
+                "status": item.get("status", "ACTIVE")}
+
+
     def update_channel_category(self,broadcaster_id: str,game_id: str,access_token: str)->bool:
         """Submit one category mutation; ambiguous outcomes are never retried."""
         ids=self._values([broadcaster_id],"user ID")
