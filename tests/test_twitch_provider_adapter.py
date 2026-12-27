@@ -4382,3 +4382,43 @@ class NativeTwitchSharedChatMappingTests(unittest.TestCase):
                 "host_broadcaster_user_name": "Host",
             }))
         self.assertEqual(mapped["type"], "SharedChatSessionEnded")
+
+
+class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
+    def _event(self, event_type, data):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="channel-event-1", data=data,
+        )
+
+    def test_hype_train_progress_payload_is_preserved(self):
+        mapped = normalized_twitch_event_to_runtime(self._event(
+            "channel.hype_train.progress", {
+                "broadcaster_user_id": "100", "id": "train-1",
+                "level": 3, "progress": 500, "goal": 1000,
+                "started_at": "2026-12-27T12:00:00Z",
+            }))
+        self.assertEqual(mapped["type"], "HypeTrainProgress")
+        self.assertEqual(mapped["data"]["progress"], 500)
+        self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.hype_train.progress")
+
+    def test_poll_prediction_goal_and_charity_events_have_runtime_types(self):
+        cases = [
+            ("channel.poll.end", "PollEnded"),
+            ("channel.prediction.lock", "PredictionLocked"),
+            ("channel.goal.progress", "GoalProgress"),
+            ("channel.charity_campaign.donate", "CharityCampaignDonation"),
+        ]
+        for event_type, runtime_type in cases:
+            with self.subTest(event_type=event_type):
+                mapped = normalized_twitch_event_to_runtime(self._event(
+                    event_type, {"broadcaster_user_id": "100", "id": "resource-1"}))
+                self.assertEqual(mapped["type"], runtime_type)
+                self.assertEqual(mapped["data"]["id"], "resource-1")
+                self.assertEqual(mapped["delivery_id"], "channel-event-1")
+
+    def test_channel_event_rejects_broadcaster_identity_mismatch(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self._event(
+                "channel.poll.begin", {"broadcaster_user_id": "999", "id": "poll-1"}))
