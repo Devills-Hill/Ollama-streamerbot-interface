@@ -96,11 +96,35 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         data = dict(event.data)
         if data.get("broadcaster_user_id") != event.channel_id:
             raise ValueError("Normalized Twitch moderation event has an invalid broadcaster identity.")
+        required = ("user_id", "user_login", "user_name", "moderator_user_id",
+                    "moderator_user_login", "moderator_user_name")
+        if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
+            raise ValueError("Normalized Twitch moderation event has incomplete participant identity.")
+        is_ban = event.event_type == "channel.ban"
+        if is_ban:
+            if (not isinstance(data.get("reason"), str)
+                    or isinstance(data.get("is_permanent"), bool) is False
+                    or ("banned_at" not in data)
+                    or (data["is_permanent"] and data.get("ends_at") is not None)
+                    or (not data["is_permanent"] and not isinstance(data.get("ends_at"), str))):
+                raise ValueError("Normalized Twitch ban event has invalid ban semantics.")
+        elif any(data.get(key) is not None
+                 for key in ("reason", "is_permanent", "ends_at", "banned_at")):
+            raise ValueError("Normalized Twitch unban event contains fabricated ban details.")
         user = {"userId": data["user_id"], "userLogin": data["user_login"], "userName": data["user_name"]}
         moderator = {"userId": data["moderator_user_id"], "userLogin": data["moderator_user_login"], "userName": data["moderator_user_name"]}
-        return {"timestamp": event.occurred_at, "source": "Twitch", "type": "Ban" if event.event_type == "channel.ban" else "Unban", "delivery_id": event.delivery_id,
-            "data": {"user": user, "moderator": moderator, "reason": data.get("reason", ""), "is_permanent": data.get("is_permanent"), "ends_at": data.get("ends_at"),
-                     "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id}}}
+        runtime_data = {
+            "user": user, "moderator": moderator,
+            "reason": data.get("reason"),
+            "is_permanent": data.get("is_permanent"),
+            "ends_at": data.get("ends_at"),
+            "banned_at": data.get("banned_at"),
+            "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                     "channel_id": event.channel_id, "account_id": event.account_id},
+        }
+        return {"timestamp": event.occurred_at, "source": "Twitch",
+                "type": "Ban" if is_ban else "Unban",
+                "delivery_id": event.delivery_id, "data": runtime_data}
     if event.event_type == "channel.follow":
         data = event.data
         if data.get("broadcaster_user_id") != event.channel_id:
