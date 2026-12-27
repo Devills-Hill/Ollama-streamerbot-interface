@@ -938,13 +938,15 @@ class NativeActionTriggerRouter:
             for key in ("minimum_viewers", "maximum_viewers"):
                 value = config.get(key)
                 if key in config and (
-                        isinstance(value, bool) or not isinstance(value, int) or value < 0):
+                        isinstance(value, bool) or not isinstance(value, int)
+                        or not 0 <= value <= 10_000_000):
                     return False
             if ("minimum_viewers" in config and "maximum_viewers" in config
                     and config["minimum_viewers"] > config["maximum_viewers"]):
                 return False
             if ("minimum_viewers" in config or "maximum_viewers" in config) and (
-                    isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0):
+                    isinstance(viewers, bool) or not isinstance(viewers, int)
+                    or not 0 <= viewers <= 10_000_000):
                 return False
             if "minimum_viewers" in config and viewers < config["minimum_viewers"]:
                 return False
