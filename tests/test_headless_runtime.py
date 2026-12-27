@@ -15,6 +15,69 @@ from usage_analytics import read_analytics
 
 
 class HeadlessRuntimeTests(unittest.TestCase):
+    def test_native_twitch_chat_event_uses_normalized_command_dispatch(self):
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.session_generation = 3
+        runtime._dispatch_native_action_event = Mock()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(True, "accepted")
+        )
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "timestamp": "2026-12-28T12:00:00Z", "delivery_id": "delivery-chat-1",
+            "data": {
+                "message": {"text": "!hello"},
+                "user": {"userId": "123", "userLogin": "viewer", "userName": "Viewer"},
+                "meta": {"provider": "twitch", "platform": "twitch",
+                         "account_id": "456", "channel_id": "456"},
+            },
+        }
+
+        runtime._handle_event(event, 3)
+
+        call = runtime.command_redeem_dispatch.submit_normalized_twitch_event.call_args
+        normalized = call.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "channel.chat.message")
+        self.assertEqual(normalized.delivery_id, "delivery-chat-1")
+        self.assertEqual(normalized.data["message"], "!hello")
+        self.assertEqual(call.kwargs["runtime_generation"], 3)
+        runtime.native_action_service.shutdown()
+
+    def test_native_twitch_reward_event_uses_normalized_command_dispatch(self):
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.session_generation = 5
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(True, "accepted")
+        )
+        event = {
+            "source": "Twitch", "type": "RewardRedemption",
+            "timestamp": "2026-12-28T12:00:00Z", "delivery_id": "delivery-reward-1",
+            "data": {
+                "reward": {"id": "789", "title": "Test reward"},
+                "redemption": {"id": "redemption-1", "status": "unfulfilled",
+                               "user_input": "hello", "redeemed_at": "2026-12-28T12:00:00Z"},
+                "user": {"userId": "123", "userLogin": "viewer", "userName": "Viewer"},
+                "meta": {"provider": "twitch", "platform": "twitch",
+                         "account_id": "456", "channel_id": "456"},
+            },
+        }
+
+        runtime._handle_event(event, 5)
+
+        call = runtime.command_redeem_dispatch.submit_normalized_twitch_event.call_args
+        normalized = call.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "channel.reward_redemption")
+        self.assertEqual(normalized.data["redemption_id"], "redemption-1")
+        self.assertEqual(normalized.data["reward"]["id"], "789")
+        self.assertEqual(call.kwargs["runtime_generation"], 5)
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_helix_mutation_blocks_revoked_grant_before_dispatch(self):
         runtime = self.make_runtime()
         adapter = Mock()
