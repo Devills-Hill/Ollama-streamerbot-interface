@@ -513,6 +513,13 @@ class NativeActionTriggerRouter:
                 if (not isinstance(value, str) or not value.strip()
                         or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
                     return False
+            if "followed_at" in event.data and (
+                    not isinstance(event.data["followed_at"], str)
+                    or len(event.data["followed_at"]) > 64
+                    or not re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                        event.data["followed_at"], flags=re.ASCII)):
+                return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
@@ -1837,6 +1844,32 @@ class NativeActionTriggerRouter:
                 if (not isinstance(redemption_id, str)
                         or not redemption_id.strip() or len(redemption_id) > 64):
                     return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for key in ("user_id",):
+                if key in event.data and event.data[key] is not None and not _is_twitch_user_id(event.data[key]):
+                    return False
+            for key in ("broadcaster_user_login", "user_login"):
+                if key in event.data and event.data[key] is not None and (
+                        not isinstance(event.data[key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "user_name"):
+                if key in event.data and event.data[key] is not None:
+                    name = event.data[key]
+                    if (not isinstance(name, str) or not name.strip() or len(name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in name)):
+                        return False
+            if "redeemed_at" in event.data and (
+                    not isinstance(event.data["redeemed_at"], str)
+                    or len(event.data["redeemed_at"]) > 64
+                    or not re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                        event.data["redeemed_at"], flags=re.ASCII)):
+                return False
             reward = event.data.get("reward")
             if not isinstance(reward, Mapping):
                 return False
