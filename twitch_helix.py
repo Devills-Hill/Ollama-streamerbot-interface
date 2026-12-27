@@ -82,8 +82,10 @@ class TwitchUserProfile:
                 for char in value
             ):
                 raise ValueError("Twitch user profile contains an invalid field.")
-        if not self.user_id or not self.login or not self.display_name:
-            raise ValueError("Twitch user profile identity is incomplete.")
+        if (re.fullmatch(r"[0-9]{1,32}", self.user_id) is None
+                or re.fullmatch(r"[a-zA-Z0-9_]{1,25}", self.login) is None
+                or not self.display_name):
+            raise ValueError("Twitch user profile identity is incomplete or malformed.")
         if self.broadcaster_type not in {"", "affiliate", "partner"}:
             raise ValueError("Twitch user profile broadcaster type is invalid.")
         if self.created_at:
