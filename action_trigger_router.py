@@ -1507,6 +1507,46 @@ class NativeActionTriggerRouter:
                     return False
                 if key in config and event.data.get(key) != config[key]:
                     return False
+        if trigger.get("type") == "channel.guest_star":
+            if event.provider != "twitch" or event.event_type not in {
+                    "channel.guest_star_session.begin", "channel.guest_star_session.update",
+                    "channel.guest_star_session.end", "channel.guest_star_guest.update"}:
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            session_id = event.data.get("session_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or event.channel_id != broadcaster_id
+                    or not isinstance(session_id, str) or not session_id or len(session_id) > 256):
+                return False
+            kind = event.event_type.removeprefix("channel.guest_star_")
+            kind = kind.removeprefix("session.") if kind.startswith("session.") else kind
+            configured = config.get("event_types")
+            if configured is not None and (
+                    not _valid_unique_string_options(
+                        configured, {"begin", "update", "end", "guest.update"})
+                    or kind not in configured):
+                return False
+            if "session_id" in config and (
+                    not isinstance(config["session_id"], str)
+                    or config["session_id"] != session_id):
+                return False
+            guest_id = event.data.get("guest_user_id")
+            if guest_id is not None and not _is_twitch_user_id(guest_id):
+                return False
+            if "guest_user_id" in config and (
+                    not _is_twitch_user_id(config["guest_user_id"])
+                    or guest_id != config["guest_user_id"]):
+                return False
+            for key in ("state", "slot_id"):
+                value = event.data.get(key)
+                if value is not None and (
+                        not isinstance(value, str) or not value or len(value) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key]
+                        or event.data.get(key) != config[key]):
+                    return False
         if trigger.get("type") == "channel.shared_chat":
             if event.provider != "twitch":
                 return False
