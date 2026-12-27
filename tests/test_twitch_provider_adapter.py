@@ -517,6 +517,35 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._receive_normalized_event(event)
             self.assertEqual(len(attempts), 2)
 
+    def test_pending_redemption_journal_recovers_after_adapter_restart(self):
+        with tempfile.TemporaryDirectory() as root:
+            first_received = []
+            adapter = self.make_adapter(root, callback=first_received.append, broadcaster_user_id="123")
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="restart-pending",
+                data={"redemption_id": "restart-redemption", "status": "unfulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            def fail(**kwargs):
+                raise OSError("simulated process interruption")
+            adapter._redemption_status_store.record_creation = fail
+            with self.assertRaisesRegex(OSError, "simulated process interruption"):
+                adapter._receive_normalized_event(event)
+            self.assertEqual(first_received, [event])
+            self.assertEqual(len(adapter._redemption_status_store.pending_deliveries()), 1)
+
+            second_received = []
+            restarted = self.make_adapter(root, callback=second_received.append, broadcaster_user_id="123")
+            self.assertEqual(second_received, [])
+            self.assertEqual(restarted._redemption_status_store.pending_deliveries(), {})
+            self.assertEqual(restarted._redemption_status_store.get(
+                "123", "restart-redemption")["status"], "unfulfilled")
+            restarted._receive_normalized_event(event)
+            self.assertEqual(second_received, [])
+
     def test_redemption_ledger_write_retry_does_not_enqueue_event_twice(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
