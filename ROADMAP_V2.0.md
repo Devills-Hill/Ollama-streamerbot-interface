@@ -1203,3 +1203,7 @@
 
 ## 2026-12-27 — Validate optional Twitch subscription counters
 - Subscription payload counters (cumulative/streak/duration months and gift totals) are now checked whenever present, independent of configured filters. Booleans, fractional values, strings, negative values, arrays and objects fail closed; zero and omitted optional values remain supported. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Treat malformed Twitch reward-create acknowledgements as ambiguous
+- The Native Action executor now marks malformed post-dispatch reward IDs as an unknown outcome and exposes an explicit verification warning instead of reporting a definitive failure that could prompt duplicate reward creation. Added regressions for empty, non-ASCII, nonnumeric and overlong IDs. Tests added, not executed.
