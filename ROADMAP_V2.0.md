@@ -1,3 +1,7 @@
+- 2026-12-27 — Unban Request payload validation
+- Enforce broadcaster/channel scope and required appeal-user identity; validate moderator identity, status taxonomy, bounded appeal/resolution text and lifecycle timestamps. Added five regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — AutoMod and Suspicious User payload validation
 - Enforce broadcaster/channel scope and required user/message identity for AutoMod; validate held timestamps and bounded message content. Validate suspicious-user status taxonomy, classification lists and shared-ban channel IDs. Added eight regression tests.
 - Tests added but not executed.
