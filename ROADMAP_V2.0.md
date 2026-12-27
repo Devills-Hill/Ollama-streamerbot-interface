@@ -1,3 +1,6 @@
+## 2026-12-27 — Durable rotation through large Twitch redemption backlogs
+- Upgraded the redemption ledger to schema v4 with validated per-reward reconciliation cursors. The adapter now advances the cursor in the same durable write that reserves a checkpoint batch, so failed requests resume that exact batch and successful passes continue at the next slice even after a process restart. Added v3 migration and checkpoint/cursor restart tests. Tests added, not executed.
+
 ## 2026-12-27 — Twitch reconciliation outcome accounting
 - Reconciliation now reports requested IDs omitted from Helix's default status filter separately from records missing from the local ledger. This makes the existing not_in_status_filter and missing counters meaningful without incorrectly treating filtered-out redemptions as deleted or terminal. Added regression coverage for an empty Helix result page and a Helix record with no corresponding local ledger entry. Tests added, not executed.
 
