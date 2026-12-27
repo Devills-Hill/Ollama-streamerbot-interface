@@ -1509,22 +1509,24 @@ class NativeActionTriggerRouter:
                     return False
         if trigger.get("type") == "channel.guest_star":
             if event.provider != "twitch" or event.event_type not in {
-                    "channel.guest_star_session.begin", "channel.guest_star_session.update",
+                    "channel.guest_star_session.begin",
                     "channel.guest_star_session.end", "channel.guest_star_guest.update",
                     "channel.guest_star_settings.update"}:
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             session_id = event.data.get("session_id")
+            settings_event = event.event_type == "channel.guest_star_settings.update"
             if (not _is_twitch_user_id(broadcaster_id)
                     or event.channel_id != broadcaster_id
-                    or not isinstance(session_id, str) or not session_id or len(session_id) > 256):
+                    or (not settings_event and (
+                        not isinstance(session_id, str) or not session_id or len(session_id) > 256))):
                 return False
             kind = event.event_type.removeprefix("channel.guest_star_")
             kind = kind.removeprefix("session.") if kind.startswith("session.") else kind
             configured = config.get("event_types")
             if configured is not None and (
                     not _valid_unique_string_options(
-                        configured, {"begin", "update", "end", "guest.update", "settings.update"})
+                        configured, {"begin", "end", "guest.update", "settings.update"})
                     or kind not in configured):
                 return False
             if "session_id" in config and (
