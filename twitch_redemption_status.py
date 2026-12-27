@@ -116,7 +116,7 @@ class TwitchRedemptionStatusStore:
         try:
             fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
-            return {"schema_version": 4, "revision": 0, "redemptions": {}, "deliveries": [], "pending": {}, "reconcile_pending": None, "reconcile_cursors": {}}
+            return {"schema_version": 5, "revision": 0, "redemptions": {}, "deliveries": [], "pending": {}, "reconcile_pending": None, "reconcile_cursors": {}, "reconcile_last_reward_id": None}
         except OSError:
             raise ValueError("Redemption status state file is unsafe.") from None
         try:
@@ -148,9 +148,14 @@ class TwitchRedemptionStatusStore:
                 "schema_version", "revision", "redemptions", "deliveries",
                 "pending", "reconcile_pending"}:
             data = {**data, "schema_version": 4, "reconcile_cursors": {}}
+        if data["schema_version"] == 4 and set(data) == {
+                "schema_version", "revision", "redemptions", "deliveries",
+                "pending", "reconcile_pending", "reconcile_cursors"}:
+            data = {**data, "schema_version": 5, "reconcile_last_reward_id": None}
         if (set(data) != {"schema_version", "revision", "redemptions", "deliveries",
-                          "pending", "reconcile_pending", "reconcile_cursors"}
-                or data["schema_version"] != 4
+                          "pending", "reconcile_pending", "reconcile_cursors",
+                          "reconcile_last_reward_id"}
+                or data["schema_version"] != 5
                 or type(data.get("revision")) is not int or data["revision"] < 0
                 or type(data.get("redemptions")) is not dict
                 or type(data.get("deliveries")) is not list
@@ -175,6 +180,9 @@ class TwitchRedemptionStatusStore:
         if (any(not self._identity(item) for item in data["deliveries"])
                 or len(set(data["deliveries"])) != len(data["deliveries"])):
             raise ValueError("Redemption delivery history is invalid.")
+        last_reward_id = data["reconcile_last_reward_id"]
+        if last_reward_id is not None and not self._numeric_identity(last_reward_id):
+            raise ValueError("Last reconciliation reward identity is invalid.")
         for reward_id, offset in data["reconcile_cursors"].items():
             if (not self._numeric_identity(reward_id) or type(offset) is not int
                     or offset < 0 or offset > self.max_redemptions):
@@ -244,6 +252,10 @@ class TwitchRedemptionStatusStore:
                      "redemption_ids": list(checkpoint["redemption_ids"])}
                     if checkpoint is not None else None)
 
+    def reconciliation_last_reward_id(self) -> str | None:
+        with self._guard():
+            return self._read()["reconcile_last_reward_id"]
+
     def reconciliation_cursor(self, reward_id: str) -> int:
         if not self._numeric_identity(reward_id):
             raise ValueError("Redemption reward identity is invalid.")
@@ -252,13 +264,15 @@ class TwitchRedemptionStatusStore:
 
     def save_reconciliation_checkpoint(self, *, reward_id: str,
                                        redemption_ids: list[str],
-                                       next_offset: int | None = None) -> None:
+                                       next_offset: int | None = None,
+                                       last_reward_id: str | None = None) -> None:
         if (not self._numeric_identity(reward_id) or type(redemption_ids) is not list
                 or not 1 <= len(redemption_ids) <= 50
                 or any(not self._identity(item) for item in redemption_ids)
                 or len(set(redemption_ids)) != len(redemption_ids)
                 or (next_offset is not None and
-                    (type(next_offset) is not int or not 0 <= next_offset <= self.max_redemptions))):
+                    (type(next_offset) is not int or not 0 <= next_offset <= self.max_redemptions))
+                or (last_reward_id is not None and not self._numeric_identity(last_reward_id))):
             raise ValueError("Redemption reconciliation checkpoint is invalid.")
         checkpoint = {"reward_id": reward_id, "redemption_ids": list(redemption_ids)}
         with self._guard():
@@ -267,6 +281,9 @@ class TwitchRedemptionStatusStore:
             data["reconcile_pending"] = checkpoint
             if next_offset is not None and data["reconcile_cursors"].get(reward_id, 0) != next_offset:
                 data["reconcile_cursors"][reward_id] = next_offset
+                changed = True
+            if last_reward_id is not None and data["reconcile_last_reward_id"] != last_reward_id:
+                data["reconcile_last_reward_id"] = last_reward_id
                 changed = True
             if changed:
                 data["revision"] += 1
