@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden interrupted invocation acknowledgement
+- Job-ID acknowledgement now fails closed when the journal revision is exhausted and preserves timestamp ordering if the system clock moves backwards, matching opaque-reference acknowledgement semantics. Added focused regressions; tests not executed.
+
 ## 2026-12-27 — Normalize deeply nested recovery audit records
 - Recovery audit-chain parsing now converts JSON recursion failures into the integrity error used for corrupt records. Added a focused regression; tests not executed.
 
