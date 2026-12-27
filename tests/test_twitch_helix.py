@@ -701,3 +701,18 @@ class TwitchUserProfileIdentityValidationTests(unittest.TestCase):
                 with self.assertRaises(TwitchHelixRequestError):
                     self.client.get_user_profiles(logins=["someuser"])
                 self.assertTrue(self.session.response.closed)
+
+
+class TwitchUserIdentityParserValidationTests(unittest.TestCase):
+    def test_user_lookup_rejects_malformed_twitch_identity(self):
+        for record in (
+            {"id": "abc", "login": "someuser", "display_name": "Some User"},
+            {"id": "1" * 33, "login": "someuser", "display_name": "Some User"},
+            {"id": "123", "login": "bad login", "display_name": "Some User"},
+            {"id": "123", "login": "x" * 26, "display_name": "Some User"},
+        ):
+            with self.subTest(record=record):
+                self.session.response = FakeResponse(payload={"data": [record]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_users(logins=["someuser"])
+                self.assertTrue(self.session.response.closed)
