@@ -3367,7 +3367,7 @@ class TwitchEventSubWebSocketClient:
                                 "family": name,
                                 "event_type": event_type,
                                 "result": "blocked",
-                                "attempt": int(retry.get("attempts", 0)),
+                                "attempt": min(max_attempts, int(retry.get("attempts", 0)) + 1),
                                 "reason": type(exc).__name__,
                                 "at": round(self._clock(), 3),
                                 "recorded_at": round(time.time(), 3),
@@ -3461,7 +3461,7 @@ class TwitchEventSubWebSocketClient:
                         "family": name,
                         "event_type": event_type,
                         "result": "recovered" if recovered else "failed",
-                        "attempt": min(max_attempts, int(retry.get("attempts", 0)) + (0 if recovered else 1)),
+                        "attempt": min(max_attempts, int(retry.get("attempts", 0)) + 1),
                         "reason": "" if recovered else (
                             str(outcome.get("reason", "RecoveryUnavailable"))[:80]
                             if isinstance(outcome, dict) else "RecoveryUnavailable"
