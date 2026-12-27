@@ -1,6 +1,6 @@
 - 2026-12-27 — Add native Twitch Guest Star EventSub support
-- Added moderator-scoped subscriptions for Guest Star session begin/update/end and guest updates, bounded identity/state normalization, runtime dispatch, trigger routing and a dashboard catalogue definition. Optional-family recovery and health reporting include Guest Star.
-- Tests not executed.
+- Added moderator-scoped subscriptions for Guest Star session begin/update/end and guest updates, bounded identity/state normalization, runtime dispatch, trigger routing/filtering and a dashboard catalogue definition. Optional-family recovery and health reporting include Guest Star.
+- Added focused subscription, normalization, trigger-matching and catalogue regressions. Tests not executed.
 
 ## 2026-12-27 — Add Core Text Pad
 
