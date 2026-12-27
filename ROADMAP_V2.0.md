@@ -2593,3 +2593,8 @@
 - Added client-side validation for `${event.*}` and `${event_meta.*}` references in action sub-actions against the union of template fields from that action's enabled trigger catalogue entries. Parent paths remain valid when they contain known nested fields; disabled or unrelated triggers cannot authorize a field.
 - Single-action Save and Save All now stop before issuing write requests when a referenced event path is unknown, with actionable errors identifying the invalid paths. Other runtime variable namespaces remain unaffected.
 - Added dashboard contract regressions for trigger-aware validation and Save All preflight. Tests added, not executed.
+
+
+## 2026-12-27 — Add maximum viewer filters to Twitch shoutouts
+- Extended native shoutout triggers with an inclusive `maximum_viewers` bound alongside `minimum_viewers`. Both bounds are range-validated, and reversed ranges fail closed.
+- Added regression coverage for inclusive boundaries, out-of-range events, invalid values and reversed bounds. Tests added, not executed.
