@@ -3648,8 +3648,13 @@ class NativeActionService:
                 return StepExecutionOutcome("Redemption update configuration or runtime authorization is invalid.")
             try:
                 result = self.twitch_redemption_update(bid, reward_id.strip(), redemption_id.strip(), status)
-            except (PermissionError, ValueError, RuntimeError) as exc:
-                unknown = getattr(exc, "outcome_unknown", False) is True
+            except (PermissionError, ValueError, RuntimeError, OSError) as exc:
+                # The adapter reports transport/acknowledgement failures as
+                # ConnectionError. A lost response can follow a committed
+                # Twitch mutation, so never present it as a definite failure
+                # or encourage an automatic retry.
+                unknown = (getattr(exc, "outcome_unknown", False) is True
+                           or isinstance(exc, ConnectionError))
                 context.variables.set("twitchRedemptionOutcomeUnknown", unknown)
                 return StepExecutionOutcome(
                     "Redemption update outcome is unknown; verify Twitch before retrying."
