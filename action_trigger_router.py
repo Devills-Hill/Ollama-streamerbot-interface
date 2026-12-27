@@ -298,9 +298,9 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.chat.message_moderation":
             allowed = common_keys | {"event_types", "status", "user_id", "user_login", "user_name", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with"}
         elif trigger.get("type") == "channel.chat.message_delete":
-            allowed = common_keys | {"target_user_id", "target_user_login", "message_id"}
+            allowed = common_keys | {"target_user_id", "target_user_login", "target_user_name", "message_id"}
         elif trigger.get("type") == "channel.chat.clear":
-            allowed = common_keys | {"event_types", "target_user_id", "target_user_login"}
+            allowed = common_keys | {"event_types", "target_user_id", "target_user_login", "target_user_name"}
         elif trigger.get("type") == "channel.warning":
             allowed = common_keys | {"event_types", "user_id", "user_login", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with", "reason_contains", "reason_not_contains", "reason_equals", "reason_starts_with", "reason_ends_with"}
         elif trigger.get("type") == "channel.unban_request":
@@ -858,13 +858,20 @@ class NativeActionTriggerRouter:
                         not isinstance(event.data[key], str)
                         or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
                     return False
+            target_name = event.data.get("target_user_name")
+            if target_name is not None and (
+                    not isinstance(target_name, str) or not target_name.strip()
+                    or len(target_name) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in target_name)):
+                return False
             message_id_value = event.data.get("message_id")
             if (not isinstance(message_id_value, str) or not message_id_value
                     or len(message_id_value) > 128
                     or any(ord(char) < 33 or ord(char) == 127 for char in message_id_value)):
                 return False
             if not _matches_twitch_identity_filter(
-                    config, event, "target_user_id", "target_user_login"):
+                    config, event, "target_user_id", "target_user_login",
+                    "target_user_name"):
                 return False
             if "message_id" in config:
                 message_id = config["message_id"]
@@ -890,6 +897,12 @@ class NativeActionTriggerRouter:
                         not isinstance(event.data[key], str)
                         or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
                     return False
+            target_name = event.data.get("target_user_name")
+            if target_name is not None and (
+                    not isinstance(target_name, str) or not target_name.strip()
+                    or len(target_name) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in target_name)):
+                return False
             event_types = config.get("event_types")
             supported_clear_types = {"clear", "clear_user_messages",
                 "channel.chat.clear", "channel.chat.clear_user_messages"}
