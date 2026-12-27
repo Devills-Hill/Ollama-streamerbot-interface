@@ -187,7 +187,7 @@ class RecoveryAuditAnchorStore:
                 digest = hashlib.sha256(_canonical(unsigned)).hexdigest()
                 if entry["hash"] != digest or (records and checkpoint["sequence"] <= records[-1]["checkpoint"]["sequence"]):
                     raise ValueError
-            except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            except (ValueError, TypeError, KeyError, json.JSONDecodeError, RecursionError) as exc:
                 raise RecoveryAuditIntegrityError(f"Recovery checkpoint history failed at entry {sequence}.") from exc
             records.append(entry)
             previous = digest
@@ -403,7 +403,7 @@ class RecoveryAuditAnchorStore:
             unsigned = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
             if hashlib.sha256(_canonical(unsigned)).hexdigest() != checkpoint["checkpoint_id"]:
                 raise ValueError
-        except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        except (ValueError, TypeError, KeyError, json.JSONDecodeError, RecursionError) as exc:
             raise RecoveryAuditIntegrityError("Recovery checkpoint anchor document is invalid.") from exc
         return document
 
