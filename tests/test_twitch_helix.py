@@ -667,3 +667,37 @@ class TwitchChannelMetadataControlCharacterTests(unittest.TestCase):
             with self.subTest(field=field, value=repr(value)):
                 with self.assertRaises(ValueError):
                     TwitchChannelInfo(**{**common, "tags": (), field: value})
+
+
+class TwitchUserProfileIdentityValidationTests(unittest.TestCase):
+    def test_profile_model_rejects_malformed_twitch_identity(self):
+        from twitch_helix import TwitchUserProfile
+        common = dict(
+            user_id="123", login="some_user", display_name="Some User",
+            broadcaster_type="", description="", profile_image_url="",
+            offline_image_url="", created_at="",
+        )
+        invalid = (
+            {"user_id": "not-numeric"},
+            {"user_id": "1" * 33},
+            {"login": "invalid login"},
+            {"login": "x" * 26},
+            {"login": "bad-login"},
+            {"login": ""},
+        )
+        for changes in invalid:
+            with self.subTest(changes=changes):
+                with self.assertRaises(ValueError):
+                    TwitchUserProfile(**{**common, **changes})
+
+    def test_profile_parser_rejects_malformed_identity_and_closes_response(self):
+        for record in (
+            {"id": "abc", "login": "someuser", "display_name": "Some User"},
+            {"id": "123", "login": "bad login", "display_name": "Some User"},
+            {"id": "123", "login": "x" * 26, "display_name": "Some User"},
+        ):
+            with self.subTest(record=record):
+                self.session.response = FakeResponse(payload={"data": [record]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_user_profiles(logins=["someuser"])
+                self.assertTrue(self.session.response.closed)
