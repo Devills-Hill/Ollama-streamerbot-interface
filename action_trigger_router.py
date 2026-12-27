@@ -1411,6 +1411,30 @@ class NativeActionTriggerRouter:
                 return False
             description = event.data.get("description")
             position = event.data.get("position_seconds")
+            if "id" in event.data and (
+                    not isinstance(event.data["id"], str) or not event.data["id"]
+                    or len(event.data["id"]) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in event.data["id"])):
+                return False
+            if "created_at" in event.data and (
+                    not isinstance(event.data["created_at"], str)
+                    or len(event.data["created_at"]) > 64
+                    or not re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                        event.data["created_at"], flags=re.ASCII)):
+                return False
+            if "user_id" in event.data and not _is_twitch_user_id(event.data["user_id"]):
+                return False
+            if "user_login" in event.data and (
+                    not isinstance(event.data["user_login"], str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
+                                        event.data["user_login"], flags=re.ASCII)):
+                return False
+            if "user_name" in event.data and (
+                    not isinstance(event.data["user_name"], str)
+                    or not event.data["user_name"].strip() or len(event.data["user_name"]) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in event.data["user_name"])):
+                return False
             if "description" in event.data and (
                     not isinstance(description, str) or len(description) > 500
                     or any(ord(char) == 0 for char in description)):
