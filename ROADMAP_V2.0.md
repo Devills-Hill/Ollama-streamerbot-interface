@@ -1,3 +1,6 @@
+## 2026-12-27 — Expose verified exact redemption reconciliation results
+- Exact-ID lookup now verifies the returned redemption and reward IDs, rejects duplicate or mismatched records, and exposes `found` plus a singular redemption object/variables. Workflows can branch on an authoritative exact lookup before repeating an idempotent points debit or deciding whether a redemption still needs fulfilment. Corrected the explicit-status regression expectation and added not-found/identity tests; tests not executed.
+
 ## 2026-12-27 — Do not confirm stale redemption mutation state
 - Native Action redemption updates now treat an adapter result marked state_current=false as outcome-unknown instead of success. A newer EventSub state can supersede the immediate mutation acknowledgement, so workflows must reconcile the exact redemption before assuming the requested status is current. Added a focused stale-state regression; tests not executed.
 
