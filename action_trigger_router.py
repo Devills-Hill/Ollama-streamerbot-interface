@@ -976,9 +976,8 @@ class NativeActionTriggerRouter:
                     or status not in {"active_monitoring", "restricted", "no_treatment"}
                     or event.data.get("low_trust_status") != status):
                 return False
-            for key in ("user_id", "user_login"):
-                if key in config and (not isinstance(config[key], str) or not config[key] or event.data.get(key) != config[key]):
-                    return False
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+                return False
             if "message_contains" in config:
                 message = event.data.get("message")
                 if not isinstance(message, dict) or not isinstance(message.get("text"), str) or config["message_contains"].casefold() not in message["text"].casefold():

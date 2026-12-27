@@ -1064,3 +1064,7 @@
 
 ## 2026-12-27 — Prevent stale Commands & Redeems dashboard refreshes
 - Added a monotonically increasing load token to the Commands & Redeems workspace. If refreshes overlap, only the newest response may replace profiles, discovery, dispatch diagnostics, or the page status; older failures are also suppressed. Added a focused dashboard source regression. Tests not executed.
+
+
+## 2026-12-27 — Normalize Twitch suspicious-user trigger identities
+- Suspicious-user EventSub filters now share the strict numeric user-ID and canonical, case-insensitive Twitch login matcher used by other native triggers. Added focused regression coverage for mixed-case login matching and malformed/mismatched identity rejection. Tests added; execution pending.
