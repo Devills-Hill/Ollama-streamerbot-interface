@@ -1228,7 +1228,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         recover = getattr(adapter, "recover_overflowed_reward_redemptions", None)
         if not callable(recover):
             return {"checked": 0, "recovered": 0, "reason": "recovery_unavailable"}
-        result = recover()
+        try:
+            result = recover()
+        except Exception:
+            # Provider failures can contain transport or credential details;
+            # keep the dashboard/API contract stable and avoid leaking them.
+            return {"checked": 0, "recovered": 0, "reason": "recovery_failed"}
         return result if isinstance(result, dict) else {
             "checked": 0, "recovered": 0, "reason": "recovery_unavailable",
         }
