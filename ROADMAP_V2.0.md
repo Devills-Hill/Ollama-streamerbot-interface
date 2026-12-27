@@ -573,3 +573,7 @@
 
 ## 2026-12-27 — Expose Twitch reward management in runtime
 - Added runtime operations for updating custom reward settings and fulfilling/canceling an individual redemption. Both require the currently active broadcaster identity and channel:manage:redemptions; session identity is rechecked immediately before the Helix mutation. Added focused runtime authorization tests. Combined Helix/runtime tests have not been executed.
+
+
+## 2026-12-27 — Expose Twitch Channel Points reward management as Native Actions
+- Registered native actions to list custom rewards (including manageable-only filtering), edit reward settings, and fulfil/cancel individual redemptions. Added strict action-definition configuration validation and runtime callback wiring; mutation outcomes preserve the no-blind-retry unknown state. Focused tests not yet added or executed.

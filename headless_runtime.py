@@ -239,6 +239,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_blocked_term_update=self._change_native_twitch_blocked_term,
             twitch_automod_settings_update=self._set_native_twitch_automod_settings,
             twitch_automod_message_manage=self._manage_native_twitch_automod_message,
+            twitch_custom_rewards_lookup=self.get_twitch_custom_rewards,
+            twitch_custom_reward_update=self.update_twitch_custom_reward,
+            twitch_redemption_update=self.update_twitch_custom_reward_redemption,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
