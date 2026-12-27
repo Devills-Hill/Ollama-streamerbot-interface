@@ -1,3 +1,7 @@
+- 2026-12-27 — Stream Lifecycle payload scope validation
+- Require the event name to match the configured online/offline trigger and enforce broadcaster/channel identity. Online events require a stream ID; offline events reject online-only fields and validate optional end timestamps. Updated lifecycle fixtures and added two scope/event-routing regressions.
+- Tests added but not executed.
+
 - 2026-12-27 — Subscription and Redemption payload validation
 - Subscription triggers now enforce canonical lifecycle events, configured event-type selection, broadcaster/channel scope, tier, actor/anonymous-gift identity, optional gift flags, bounded month counters and message shape. Hardened redemption status type checking against malformed unhashable payloads. Added six subscription regression tests.
 - Tests added but not executed.
