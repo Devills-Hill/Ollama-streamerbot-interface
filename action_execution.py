@@ -1815,6 +1815,37 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "parts": len(parts)}, has_result=True)
 
+    def contains_text(config: Mapping[str, Any], context: ExecutionContext,
+                      cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        required = {"source_name", "target_name", "search", "case_sensitive"}
+        if not isinstance(config, Mapping) or set(config) != required:
+            return StepExecutionOutcome("Text Contains configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        search, case_sensitive = config.get("search"), config.get("case_sensitive")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if not isinstance(search, str) or not search or len(search.encode("utf-8")) > 4096:
+            return StepExecutionOutcome("Search text must contain 1-4096 UTF-8 bytes.")
+        if not isinstance(case_sensitive, bool):
+            return StepExecutionOutcome("Case-sensitive option must be a boolean.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, str):
+            return StepExecutionOutcome("Source variable must contain text.")
+        try:
+            if len(source.value.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Source text exceeds the supported size.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            found = search in source.value if case_sensitive else search.casefold() in source.value.casefold()
+            context.variables.set(target_name, found)
+        except (TypeError, ValueError, UnicodeError):
+            return StepExecutionOutcome("Text Contains could not update the destination.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "contains": found}, has_result=True)
+
     def join_text(config: Mapping[str, Any], context: ExecutionContext,
                   cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1861,6 +1892,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.text.replace", replace_text)
     registry.register("core.text.split", split_text)
     registry.register("core.text.join", join_text)
+    registry.register("core.text.contains", contains_text)
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
