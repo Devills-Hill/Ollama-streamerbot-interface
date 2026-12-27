@@ -4838,3 +4838,24 @@ class TwitchSharedChatParticipantBoundsRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
             data={})
         self.assertFalse(matches_trigger(trigger, event))
+
+
+class TwitchHypeTrainNumericBoundsRegressionTests(unittest.TestCase):
+    def test_hype_train_rejects_oversized_event_total(self):
+        trigger = {"type": "channel.hype_train", "config": {"minimum_total": 1}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"total": 10_000_000_001})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_hype_train_rejects_oversized_configured_threshold(self):
+        trigger = {"type": "channel.hype_train", "config": {"minimum_level": 10_000_000_001}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"level": 1})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_hype_train_rejects_oversized_contribution_total(self):
+        trigger = {"type": "channel.hype_train", "config": {"minimum_contribution_total": 1}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"top_contributions": [{"user_id": "123", "type": "bits",
+                "total": 10_000_000_001}]})
+        self.assertFalse(matches_trigger(trigger, event))
