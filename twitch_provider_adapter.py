@@ -634,6 +634,10 @@ class NativeTwitchProviderAdapter:
             TwitchModerationClient(data_dir, self.broadcaster_user_id, moderation_oauth_client)
             if moderation_oauth_client is not None else None
         )
+        self._raid_client = (
+            TwitchModerationClient(data_dir, self.broadcaster_user_id, broadcaster_oauth_client)
+            if broadcaster_oauth_client is not None else None
+        )
         self._websocket = websocket_client
         self._reward_catalog_lock = threading.RLock()
         self._reward_catalog_cache: list[dict] = []
@@ -2175,10 +2179,10 @@ class NativeTwitchProviderAdapter:
 
 
     def create_raid(self, target_user_id: str) -> DeliveryResult:
-        if self._moderation_client is None:
+        if self._raid_client is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                  detail="Dedicated Twitch moderator authorization is not connected.")
-        return self._moderation_client.create_raid(target_user_id)
+                                  detail="Twitch broadcaster authorization is not connected.")
+        return self._raid_client.create_raid(target_user_id)
 
     def send_announcement(self, message: str, color: str = "primary") -> DeliveryResult:
         if self._moderation_client is None:

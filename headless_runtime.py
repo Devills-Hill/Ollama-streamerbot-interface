@@ -1033,7 +1033,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 authorization_scopes=frozenset({
                     "moderator:manage:banned_users", "moderator:read:moderators",
                     "moderator:manage:shoutouts",
-                    "moderator:manage:raids",
                     "moderator:manage:chat_messages",
                     "moderator:manage:announcements",
                     "moderator:manage:chat_settings",
@@ -2117,10 +2116,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
 
     def _create_native_twitch_raid(
-        self, broadcaster_id: str, moderator_id: str, target_user_id: str,
+        self, broadcaster_id: str, target_user_id: str,
         final_safety_check: Callable[[], bool],
     ) -> DeliveryResult:
-        """Start a raid only for the active channel and connected moderator."""
+        """Start a raid only with the active broadcaster's own OAuth identity."""
         adapter = self.native_twitch_adapter
         if adapter is None or adapter is not self.provider_registry.get(adapter.identity):
             return DeliveryResult("twitch", "twitch", "permanent_failure",
@@ -2129,14 +2128,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure",
                                   detail="Raid broadcaster does not match the active Twitch channel.")
         try:
-            oauth = adapter._moderation_oauth
+            oauth = adapter.broadcaster_oauth
             status = oauth.store.status() if oauth is not None else None
         except Exception:
             status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
         if (not isinstance(status, dict) or status.get("connected") is not True
-                or status.get("user_id") != moderator_id):
+                or status.get("user_id") != broadcaster_id
+                or not isinstance(scopes, list) or "channel:manage:raids" not in scopes):
             return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                  detail="Raid moderator does not match the connected moderator authorization.")
+                                  detail="The active broadcaster grant with channel:manage:raids is required.")
         try:
             if final_safety_check() is not True or emergency_stop_active(self.data_dir):
                 return DeliveryResult("twitch", "twitch", "permanent_failure",

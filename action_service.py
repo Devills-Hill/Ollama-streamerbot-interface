@@ -355,15 +355,13 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch shoutout is unavailable or execution was cancelled.")
             arguments = context.arguments.snapshot()
             broadcaster_id = arguments.get("broadcaster_id")
-            moderator_id = arguments.get("moderator_id")
             target_user_id = config.get("user_id")
             safety_check = context.metadata.get("_native_action_safety_check")
             if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
                     or len(broadcaster_id) > 256
-                    or not isinstance(moderator_id, str) or not moderator_id.strip()
-                    or len(moderator_id) > 256
                     or not isinstance(target_user_id, str) or not target_user_id.strip()
-                    or len(target_user_id) > 256 or target_user_id in {broadcaster_id, moderator_id}
+                    or len(target_user_id) > 32 or not target_user_id.isascii()
+                    or not target_user_id.isdecimal() or target_user_id == broadcaster_id
                     or not callable(safety_check) or not _safety_check_allows(safety_check)):
                 return StepExecutionOutcome("Shoutout target or runtime authorization is unavailable.")
             final_safety_check = execution_safety_check(context, cancellation, safety_check)
@@ -411,7 +409,7 @@ class NativeActionService:
                 if not final_safety_check():
                     return StepExecutionOutcome("Runtime safety interlocks no longer permit raids.")
                 result = self.twitch_raid_create(
-                    broadcaster_id, moderator_id, target_user_id, final_safety_check,
+                    broadcaster_id, target_user_id, final_safety_check,
                 )
             except BaseException as exc:
                 return StepExecutionOutcome(

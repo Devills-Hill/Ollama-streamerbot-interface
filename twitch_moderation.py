@@ -216,23 +216,20 @@ class TwitchModerationClient:
 
 
     def create_raid(self, target_user_id: str) -> DeliveryResult:
-        """Start an outgoing Twitch raid using the dedicated moderator grant."""
-        scope = "moderator:manage:raids"
+        """Queue a raid using the broadcaster's own channel:manage:raids grant."""
         if not _valid_twitch_user_id(target_user_id):
             return DeliveryResult("twitch", "twitch", "rejected",
                                   detail="A numeric Twitch raid target ID is required.")
-        moderator_id = _authorized_moderator_id(self.oauth)
-        if moderator_id is None:
-            return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                  detail="Dedicated moderator authorization or identity is unavailable.")
         try:
             status = self.oauth.store.status()
         except Exception:
             status = None
         scopes = status.get("scopes") if isinstance(status, dict) else None
-        if not isinstance(scopes, list) or scope not in scopes:
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != self.broadcaster_user_id
+                or not isinstance(scopes, list) or "channel:manage:raids" not in scopes):
             return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                  detail="Moderator raid permission is not granted.")
+                                  detail="The active broadcaster OAuth grant with channel:manage:raids is required.")
         if target_user_id == self.broadcaster_user_id:
             return DeliveryResult("twitch", "twitch", "rejected",
                                   detail="A channel cannot raid itself.")
@@ -244,38 +241,37 @@ class TwitchModerationClient:
             token = _moderation_access_token(self.oauth)
             if token is None:
                 return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                      detail="Dedicated moderator access token is unavailable.")
+                                      detail="Broadcaster access token is unavailable.")
             response = self.session.post(
                 "https://api.twitch.tv/helix/raids",
                 params={"from_broadcaster_id": self.broadcaster_user_id,
-                        "to_broadcaster_id": target_user_id,
-                        "moderator_id": moderator_id},
+                        "to_broadcaster_id": target_user_id},
                 headers={"Authorization": "Bearer " + token,
                          "Client-Id": credentials["client_id"]},
                 timeout=_TIMEOUT, stream=True,
             )
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown",
-                                  detail="Raid outcome is unknown; automatic retry is unsafe.")
+                                  detail="Raid request outcome is unknown; automatic retry is unsafe.")
         except requests.RequestException:
             return DeliveryResult("twitch", "twitch", "unknown",
                                   detail="Raid request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 200:
                 return DeliveryResult("twitch", "twitch", "sent",
-                                      detail="Raid creation confirmed by Twitch.")
+                                      detail="Twitch accepted the raid request; the broadcaster must confirm it in Twitch.")
             if response.status_code in (401, 403):
                 return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                      detail="Twitch rejected moderator raid authorization.")
-            if response.status_code in (400, 404, 422):
+                                      detail="Twitch rejected broadcaster raid authorization.")
+            if response.status_code in (400, 404, 409, 422):
                 return DeliveryResult("twitch", "twitch", "rejected",
-                                      detail="Twitch rejected the raid target or request.")
+                                      detail="Twitch rejected the raid target or current raid state.")
             if response.status_code == 429:
                 return DeliveryResult("twitch", "twitch", "retryable_failure",
-                                      detail="Twitch raid cooldown or rate limit is active.")
+                                      detail="Twitch raid rate limit is active.")
             if response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown",
-                                      detail="Raid outcome is unknown; automatic retry is unsafe.")
+                                      detail="Raid request outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure",
                                   detail="Twitch rejected the raid request.")
         finally:
