@@ -2451,3 +2451,8 @@
 ## 2026-12-27 — Route documented Guest Star settings events into native actions
 - Corrected the central Twitch event-to-trigger registry: documented Guest Star settings updates now activate the native Guest Star trigger, while the unsupported session-update event is no longer advertised as routable.
 - Added end-to-end router-context regressions for settings payload delivery and rejection of the unsupported event. Tests added, not executed.
+
+
+## 2026-12-27 — Complete Guest Star EventSub revocation handling
+- Added Guest Star event types to the supported revocation allowlist and map revocations to their own optional subscription family. Guest Star authorization loss now updates only Guest Star health instead of being silently ignored.
+- Added a regression for settings-event revocation isolation. Test added, not executed.
