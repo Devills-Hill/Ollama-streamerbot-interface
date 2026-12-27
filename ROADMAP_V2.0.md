@@ -1,3 +1,8 @@
+## 2026-12-27 — Surface safe redemption reconciliation in the Native Actions editor
+- Registered `twitch.channel_points.redemption.reconcile` in the action-definition allowlist and added strict config validation for exact reward/redemption identities and terminal target states.
+- Extended the redemption lookup editor with optional exact-ID and Any-status controls; exact lookups retain status-agnostic defaults, including in validated saved definitions.
+- Added a dedicated reconciliation editor and action-picker entry with recovery guidance. Added focused action-definition tests for exact lookup defaults and invalid reconciliation configuration. Tests not executed (no local checkout in this session).
+
 ## 2026-12-27 — Add idempotent Twitch redemption reconciliation action
 - Added `twitch.channel_points.redemption.reconcile`: it performs an exact-ID, status-agnostic lookup; verifies redemption and reward identity; treats an already-requested terminal state as a successful no-op; only mutates a verified UNFULFILLED redemption; and reports uncertain acknowledgements so a later run can re-check instead of blindly retrying. Opposite terminal states are left untouched. Added focused executor tests for no-op, verified update, and identity mismatch. Tests not executed (repository is accessed through GitHub API without a local checkout).
 
