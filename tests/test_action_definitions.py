@@ -76,6 +76,15 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(invalid)
 
+    def test_twitch_clip_create_validates_persisted_config(self):
+        item=sample_action()
+        item["subactions"]=[{"id":"clip","type":"twitch.clip.create","enabled":True,"config":{"broadcaster_id":"123","has_delay":True}}]
+        self.assertTrue(validate_action_definition(item)["subactions"][0]["config"]["has_delay"])
+        for config in ({"broadcaster_id":"x"},{"has_delay":"yes"},{"unexpected":True}):
+            invalid=sample_action()
+            invalid["subactions"]=[{"id":"clip","type":"twitch.clip.create","enabled":True,"config":config}]
+            with self.subTest(config=config),self.assertRaises(ValueError): validate_action_definition(invalid)
+
     def test_twitch_channel_category_validates_persisted_config(self):
         item = sample_action()
         item["subactions"] = [{
