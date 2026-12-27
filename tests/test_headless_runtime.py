@@ -7593,3 +7593,15 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
+
+    def test_native_twitch_moderation_mutations_revalidate_live_grants_at_dispatch(self):
+        import inspect
+        for method_name in (
+            "_clear_native_twitch_chat",
+            "_mutate_native_twitch_pinned_chat",
+        ):
+            source = inspect.getsource(getattr(HeadlessChatbotRuntime, method_name))
+            self.assertIn("_native_twitch_moderator_grant_is_current", source)
+            self.assertIn("self.native_twitch_adapter is adapter", source)
+        pinned_source = inspect.getsource(HeadlessChatbotRuntime._mutate_native_twitch_pinned_chat)
+        self.assertGreaterEqual(pinned_source.count("_native_twitch_moderator_grant_is_current"), 3)
