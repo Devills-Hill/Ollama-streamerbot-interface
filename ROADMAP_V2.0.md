@@ -1,3 +1,7 @@
+- 2026-12-27 — Hype Train payload scope validation
+- Enforce known Twitch Hype Train lifecycle event names, broadcaster/channel identity consistency and valid lifecycle timestamps. Added four regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Shoutout and Charity payload validation
 - Require correct Twitch lifecycle event names and directional source/target identities for shoutouts. Charity events now enforce broadcaster/channel scope, donation-user identity and currency consistency across donation/campaign amounts. Added seven regression tests.
 - Tests added but not executed.
