@@ -1422,6 +1422,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.list_custom_reward_redemptions_page = Mock(return_value={
                 "redemptions": [{
                     "id": "redemption-overflow", "user_id": "viewer-1",
+                    "reward_title": "Bonus", "reward_prompt": "Say hello", "reward_cost": 100,
                     "user_login": "viewer", "user_name": "Viewer",
                     "user_input": "hello",
                     "redeemed_at": datetime.now().astimezone().isoformat(),
@@ -1461,6 +1462,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.list_custom_reward_redemptions_page = Mock(return_value={
                 "redemptions": [{
                     "id": "old-redemption", "user_id": "12345",
+                    "reward_title": "Bonus", "reward_prompt": "", "reward_cost": 100,
                     "user_login": "viewer", "user_name": "Viewer",
                     "user_input": "", "redeemed_at": "2020-01-01T00:00:00Z",
                 }],
@@ -2241,7 +2243,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             )
             response = self.Response(200, {
                 "data": [{
-                    "id": "redemption-1", "reward": {"id": "reward-1"},
+                    "id": "redemption-1", "reward": {"id": "reward-1", "title": "Bonus", "prompt": "", "cost": 100},
                     "user_id": "12345", "user_name": "Viewer", "user_login": "viewer",
                     "status": "UNFULFILLED", "redeemed_at": "2026-12-24T00:00:00Z",
                     "user_input": "",
@@ -2284,7 +2286,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             )
             response = self.Response(200, {
                 "data": [{
-                    "id": "redemption-1", "reward": {"id": "reward-1"},
+                    "id": "redemption-1", "reward": {"id": "reward-1", "title": "Bonus", "prompt": "", "cost": 100},
                     "user_id": "12345", "user_name": "Viewer", "user_login": "viewer",
                     "status": "FULFILLED", "redeemed_at": "2026-12-24T00:00:00Z",
                     "user_input": "",
@@ -2355,7 +2357,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             )
             response = self.Response(200, {
                 "data": [{
-                    "id": "redemption-1", "reward": {"id": "reward-1"},
+                    "id": "redemption-1", "reward": {"id": "reward-1", "title": "Bonus", "prompt": "", "cost": 100},
                     "user_id": "12345", "user_name": "Viewer", "user_login": "viewer",
                     "status": "PENDING", "redeemed_at": "2026-12-24T00:00:00Z",
                     "user_input": "",
@@ -2378,7 +2380,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             for timestamp in ("not-a-date", "2026-12-26T12:00:00", "2026-99-99T12:00:00Z"):
                 response = self.Response(200, {
                     "data": [{
-                        "id": "redemption-1", "reward": {"id": "reward-1"},
+                        "id": "redemption-1", "reward": {"id": "reward-1", "title": "Bonus", "prompt": "", "cost": 100},
                         "user_id": "12345", "user_name": "Viewer", "user_login": "viewer",
                         "status": "UNFULFILLED", "redeemed_at": timestamp,
                         "user_input": "",
@@ -2400,7 +2402,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             for redemption_id in ("redemption with-space", "redemption-\u00e9", "redemption-\x7f"):
                 response = self.Response(200, {
                     "data": [{
-                        "id": redemption_id, "reward": {"id": "reward-1"},
+                        "id": redemption_id, "reward": {"id": "reward-1", "title": "Bonus", "prompt": "", "cost": 100},
                         "user_id": "12345", "user_name": "Viewer", "user_login": "viewer",
                         "status": "UNFULFILLED", "redeemed_at": "2026-12-24T00:00:00Z",
                         "user_input": "",
@@ -2427,7 +2429,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             )
             malformed = self.Response(200, {
                 "data": [{
-                    "id": "redemption-1", "reward": {"id": "reward-1"},
+                    "id": "redemption-1", "reward": {"id": "reward-1", "title": "Bonus", "prompt": "", "cost": 100},
                     "user_id": "12345", "user_name": {"unexpected": "object"}, "user_login": "viewer",
                     "status": "UNFULFILLED", "redeemed_at": "2026-12-24T00:00:00Z",
                     "user_input": "",
@@ -2453,7 +2455,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                 broadcaster_oauth_client=broadcaster,
             )
             wrong_status = self.Response(200, {
-                "data": [{"id": "redemption-1", "reward": {"id": "reward-1"},
+                "data": [{"id": "redemption-1", "reward": {"id": "reward-1", "title": "Bonus", "prompt": "", "cost": 100},
                           "user": {}, "status": "FULFILLED"}],
                 "pagination": {},
             })
