@@ -6438,6 +6438,45 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
             self.assertTrue(captured["status"].startswith("400 "), body.decode())
 
 
+class TwitchEventSubOverflowRecoveryEndpointFailureTests(unittest.TestCase):
+    def _server(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(worker.join, 2)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def test_sanitized_provider_failure_returns_service_unavailable(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.recover_native_twitch_overflowed_redemptions.return_value = {
+            "checked": 0, "recovered": 0, "reason": "recovery_failed",
+        }
+        original = webapp.RUNTIME
+        webapp.RUNTIME = runtime
+        try:
+            request = urllib.request.Request(
+                base + "/api/v1/twitch/eventsub/recover-overflowed-redemptions",
+                data=b"{}", method="POST",
+                headers={
+                    "Authorization": "Bearer " + webapp.TOKEN,
+                    "Content-Type": "application/json",
+                },
+            )
+            with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(request, timeout=2)
+            self.assertEqual(caught.exception.code, 503)
+            payload = json.loads(caught.exception.read())
+            self.assertEqual(payload["reason"], "recovery_failed")
+            self.assertNotIn("traceback", json.dumps(payload).lower())
+            runtime.recover_native_twitch_overflowed_redemptions.assert_called_once_with()
+        finally:
+            webapp.RUNTIME = original
+
+
 class TwitchEventSubDiagnosticsEndpointTests(unittest.TestCase):
     def _server(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
