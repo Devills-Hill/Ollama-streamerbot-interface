@@ -1628,3 +1628,28 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         arguments = matches[0][1].arguments.snapshot()
         self.assertNotIn("obsEvent.late_valid", arguments)
         self.assertNotIn("late_valid", arguments["obsEventData"])
+
+
+class TwitchAutoModTriggerTests(unittest.TestCase):
+    def test_automod_hold_and_decision_triggers_match_native_event_contract(self):
+        router = NativeActionTriggerRouter()
+        hold = NormalizedEvent(provider="twitch", platform="twitch", event_type="automod.message.hold",
+            channel_id="100", actor_id="200", occurred_at=None, delivery_id="automod-hold-1",
+            data={"category":"SUSPICIOUS","level":2,"message":{"text":"blocked phrase"}})
+        decision = NormalizedEvent(provider="twitch", platform="twitch", event_type="automod.message.update",
+            channel_id="100", actor_id="200", occurred_at=None, delivery_id="automod-update-1",
+            data={"category":"SUSPICIOUS","level":2,"status":"denied","message":{"text":"blocked phrase"}})
+        hold_trigger = action("automod-hold", "twitch.automod.message.hold", config={"category":"SUSPICIOUS","level":2,"message_contains":"blocked"})
+        decision_trigger = action("automod-decision", "twitch.automod.message.update", config={"status":"denied"})
+        self.assertEqual(len(router.route(hold, [hold_trigger])), 1)
+        self.assertEqual(router.route(hold, [decision_trigger]), [])
+        self.assertEqual(len(router.route(decision, [decision_trigger])), 1)
+        self.assertEqual(router.route(decision, [action("wrong-decision","twitch.automod.message.update",config={"status":"approved"})]), [])
+
+    def test_automod_triggers_reject_invalid_filters_and_non_twitch_provider(self):
+        router=NativeActionTriggerRouter()
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-invalid",data={"category":"SPAM","level":1,"message":{"text":"hello"}})
+        for config in ({"level":True},{"level":5},{"message_contains":""},{"unexpected":True}):
+            self.assertEqual(router.route(event,[action("bad-automod","twitch.automod.message.hold",config=config)]),[])
+        foreign=NormalizedEvent(provider="kick",platform="kick",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-foreign",data={"category":"SPAM","level":1,"message":{"text":"hello"}})
+        self.assertEqual(router.route(foreign,[action("foreign-automod","twitch.automod.message.hold")]),[])

@@ -65,3 +65,6 @@
 
 ## 2026-12-27 — EventSub notification admission generation fence
 - Serialize the final notification admission boundary with session replacement so retired socket readers cannot mutate deduplication state, counters, callbacks or persisted history after handoff. Added a deterministic stale-generation regression; tests not executed.
+
+## 2026-12-27 — Native Twitch AutoMod action triggers
+- Exposed first-class AutoMod held-message and decision triggers in the saved-action schema and native trigger catalogue. The runtime router now matches hold/update events with typed category, level and decision filters plus optional held-message text matching; rejects cross-provider events. Focused router/catalogue tests added, not executed.

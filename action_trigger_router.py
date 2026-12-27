@@ -23,6 +23,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription.end": {"channel.subscription"},
     "channel.subscription": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
+    "automod.message.hold": {"twitch.automod.message.hold"},
+    "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
     "channel.reward_redemption_update": {"channel.reward_redemption_update"},
     "channel.ad_break.begin": {"channel.ad_break.begin"},
@@ -179,6 +181,8 @@ class NativeActionTriggerRouter:
                                      "global.variable.updated", "global.variable.deleted",
                                      "user.global.variable.updated"}:
             allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
+        elif trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
+            allowed = common_keys | {"category", "level", "status", "message_contains"}
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
@@ -303,6 +307,30 @@ class NativeActionTriggerRouter:
                     return False
             if "status" in config and config["status"] not in {"unfulfilled", "fulfilled", "canceled"}:
                 return False
+        if trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
+            if event.provider != "twitch":
+                return False
+            for key in ("category", "status"):
+                if key in config and (not isinstance(config[key], str) or not config[key] or len(config[key]) > 128):
+                    return False
+            if "level" in config and (type(config["level"]) is not int or not 0 <= config["level"] <= 4):
+                return False
+            if trigger.get("type") == "twitch.automod.message.update" and event.event_type != "automod.message.update":
+                return False
+            if trigger.get("type") == "twitch.automod.message.hold" and event.event_type != "automod.message.hold":
+                return False
+            if "status" in config and event.data.get("status") != config["status"]:
+                return False
+            if "category" in config and event.data.get("category") != config["category"]:
+                return False
+            if "level" in config and event.data.get("level") != config["level"]:
+                return False
+            if "message_contains" in config:
+                message = event.data.get("message")
+                text = message.get("text") if isinstance(message, Mapping) else None
+                if (not isinstance(config["message_contains"], str) or not config["message_contains"]
+                        or not isinstance(text, str) or config["message_contains"].casefold() not in text.casefold()):
+                    return False
         checks = {
             "platform": event.platform,
             "channel_id": event.channel_id,
