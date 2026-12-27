@@ -1711,6 +1711,21 @@ class TwitchGoalTriggerTests(unittest.TestCase):
         self.assertEqual(router.route(event,[action("goal-low","channel.goal",config={"minimum_progress_percent":80})]),[])
 
 
+class TwitchChannelUpdateTriggerTests(unittest.TestCase):
+    def test_channel_update_metadata_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.update",
+            channel_id="123", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="channel-update", data={"category_id":"509658","category_name":"Just Chatting",
+            "language":"en","title":"A new stream","content_classification_labels":["MatureGame"]})
+        router = NativeActionTriggerRouter()
+        trigger = action("channel-update", "channel.update", config={
+            "category_id":"509658", "language":"en", "title_contains":"NEW",
+            "content_label":"MatureGame"})
+        self.assertEqual(len(router.route(event, [trigger])), 1)
+        self.assertEqual(router.route(event, [action("wrong-category","channel.update",
+            config={"category_id":"123"})]), [])
+
+
 class TwitchCharityTriggerTests(unittest.TestCase):
     def test_charity_donation_currency_and_amount_filters(self):
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.charity_campaign.donate",
