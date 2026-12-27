@@ -1,3 +1,6 @@
+## 2026-12-27 — Surface stale invocation review cursors as conflicts
+- The interrupted-invocation review endpoint now returns HTTP 409 when a stable cursor is invalidated by journal changes, distinguishing refresh-required conflicts from malformed requests. Added a focused endpoint regression; tests not executed.
+
 ## 2026-12-27 — Repair interrupted-review cursor pagination
 - Initial page cursors now include the journal revision required by cursor parsing, matching subsequent-page cursors. Added an assertion for the complete cursor format; tests not executed.
 
