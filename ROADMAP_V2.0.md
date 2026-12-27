@@ -1,6 +1,7 @@
 ## 2026-12-27 — Durable Twitch redemption delivery recovery
 - Upgraded the redemption ledger to schema v2 with a bounded pending-delivery journal and backward-compatible v1 reads. After runtime admission, the adapter journals the canonical lifecycle record before updating the status ledger; startup recovery completes interrupted writes without re-enqueueing. Duplicate EventSub retries also finish pending persistence without trusting altered payloads. Added store migration/journal and adapter restart-recovery tests. Tests added, not executed.
 
+- Hardened pending-journal decoding against non-string/unhashable lifecycle kinds and added corrupt-state regression coverage.
 ## 2026-12-27 — Recover redemption ledger failures without duplicate dispatch
 - The adapter now retains a bounded in-memory copy of a redemption EventSub payload after runtime admission if the durable status-ledger write fails. A retry with the same delivery ID completes persistence from the original payload without re-enqueueing or trusting a changed retry body. Callback failures still clear the reservation so Twitch can safely retry admission. Added persistence-failure/retry regression coverage. Tests added, not executed.
 
