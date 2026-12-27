@@ -1,65 +1,45 @@
 # Twitch chat sub-action contract gaps
 
-**Review date:** 2026-12-24  
-**Scope:** Eight Twitch chat sub-action reference pages in the supplied historical archive, compared with the current native action-definition schema and moderation transport on `develop`.  
-**Evidence boundary:** This is a contract/schema audit. It does not claim that a native action is wired end-to-end unless that wiring was established by the inspected source.
+**Review date:** 2026-12-27  
+**Scope:** Eight historical Twitch chat sub-action contracts compared with the native implementation on `develop`.  
+**Evidence boundary:** Source inspection confirms implementation paths; it does not establish passing tests or live Twitch acceptance.
 
-## Reviewed reference contracts
+## Current native disposition
 
-| Reference page | Documented contract | Current native disposition |
+| Reference operation | Native implementation | Remaining parity gap |
 |---|---|---|
-| Send Message | Message text; choose bot or broadcaster account; optional fallback to broadcaster. | Partial executable analogue: `chat.send` is registered by `NativeActionService`; `HeadlessChatbotRuntime` injects the chat callback, which sends through the active provider adapter. The current schema/runtime does not establish legacy bot-versus-broadcaster selection or fallback semantics. |
-| Reply to Message | Reply target message ID (defaults from `%msgId%`); message text; bot/broadcaster selection and fallback. | Partial schema-level analogue: `chat.reply` accepts message only and derives context elsewhere; explicit reply ID and account/fallback contract are absent from its definition schema. |
-| Send Announcement | Preferred bot/broadcaster account, announcement color and message. | No dedicated announcement action or color/account contract identified. Generic `chat.send` must not be presented as announcement parity. |
-| Clear Chat Messages | Clear all chat messages; outputs `clearSuccess`. | No dedicated clear-chat action or result variable identified. |
-| Pin Chat Message | Message ID and optional duration (30–1800 seconds, or null until stream end). | No dedicated pin action, duration contract or acknowledgement output identified. |
-| Unpin Chat Message | Unpin the current pinned message. | No dedicated unpin action identified. |
-| Get Pinned Chat Message | Retrieve current pinned message. | No dedicated read action or pinned-message output contract identified. |
-| Update Pinned Chat Message Duration | Message ID and optional duration (30–1800 seconds, or null until stream end). | No dedicated duration-update action identified. |
+| Send Message | `chat.send` routes through the active provider adapter and returns structured delivery data. | Explicit bot/broadcaster account selection and fallback are not implemented. |
+| Reply to Message | `chat.reply` uses the verified triggering message ID as the reply parent. | Explicit account selection/fallback and an independently configured reply target are not implemented. |
+| Send Announcement | `twitch.chat.announcement.send` uses the dedicated announcement operation with a validated message and color. | Explicit preferred sender-account selection is not implemented. |
+| Clear Chat Messages | `twitch.chat.clear` uses a dedicated moderator-authorized Helix operation and explicit confirmation. | Legacy-style `clearSuccess` compatibility output is not established. |
+| Pin Chat Message | `twitch.chat.pin` is wired through dedicated Helix transport, runtime authorization and Action execution. | Confirm full editor parity and result-variable naming. |
+| Unpin Chat Message | `twitch.chat.unpin` is wired through dedicated Helix transport, runtime authorization and Action execution. | Confirm full editor parity and result-variable naming. |
+| Get Pinned Chat Message | `twitch.chat.pin.get` reads the current pinned message and exposes structured output. | Confirm full editor parity and legacy output aliases. |
+| Update Pinned Chat Message Duration | `twitch.chat.pin_duration.update` is wired through dedicated Helix transport, runtime authorization and Action execution. | Confirm full editor parity and result-variable naming. |
 
-## Current native schema evidence
+## Safety and implementation notes
 
-The inspected `action_definitions.py` allowlist includes:
-- `chat.send` with message and platform fields; Twitch message length is constrained to 500 characters.
-- `chat.reply` with message only.
-- `moderation.timeout`, with bounded duration and reason.
-- `moderation.ban`, requiring explicit operator confirmation.
-- `moderation.unban`, whose target is taken from triggering context.
+- Chat send/reply delivery is routed through the active provider adapter; the native outbound message currently selects the bot identity. No implicit broadcaster fallback should be introduced.
+- Replies derive their parent message ID from the triggering event, rather than accepting an arbitrary persisted ID. Keep the target bound to verified Twitch event context.
+- Announcements are a distinct Helix operation, not a cosmetic option on ordinary chat send.
+- Clear-chat and pinned-message mutations require the dedicated chat-management permission, broadcaster/moderator binding and runtime safety checks.
+- Pinned-message reads accept the documented read or manage chat-message scope.
+- Mutating transport outcomes must remain unknown when the request may have succeeded but acknowledgement was lost; never blindly retry these operations.
+- Historical reference output names are not automatically compatibility guarantees. Add aliases only where the editor/runtime variable contract is explicitly defined.
 
-The inspected `twitch_moderation.py` exposes dedicated timeout, permanent-ban and unban transport operations. It requires dedicated moderation authorization and validates acknowledgements. Ambiguous transport outcomes are represented as unknown rather than being blindly retried.
+## Next implementation priorities
 
-Current-source follow-up confirms runtime wiring for both operations: `NativeActionService` registers `chat.send` and `chat.reply`; the runtime injects `_send_native_action_chat`; the callback resolves the active provider adapter; and the Twitch adapter exposes Helix chat send. `chat.reply` obtains the verified triggering message ID from the execution context and sends it as the reply parent. This establishes an executable native path in source, not passing tests or live acceptance. Legacy account selection/fallback and announcement, clear-chat and pinned-message parity remain absent.
+1. Complete explicit sender identity selection for send, reply and announcement only after the runtime can prove which authorized Twitch account is connected; never silently switch identities.
+2. Add provider/channel binding checks for reply context at the final send boundary.
+3. Align clear-chat and pinned-message execution variables with the dashboard's documented output contract.
+4. Batch exact-HEAD verification: compile, focused transport/action tests, broader Twitch regression tests and container startup checks.
+5. Update editor capability metadata only after the corresponding runtime behavior is verified.
 
-## Compatibility and safety gaps
+## Evidence inspected
 
-1. **Account identity:** The reference explicitly chooses bot vs broadcaster identity and, for message/reply, defines fallback behavior. A future native contract needs an explicit authorized sender identity policy; it must not silently switch accounts.
-2. **Reply target:** A reply needs a validated source message ID and provider/channel binding. The current action definition does not expose a target ID.
-3. **Announcement semantics:** Announcement color and account requirements are a distinct API operation, not a cosmetic chat-send option.
-4. **Pinned-message lifecycle:** Pin/unpin/read/update require dedicated Helix contracts, scopes, message ownership validation, duration bounds and result variables.
-5. **Clear-chat behavior:** Clearing chat is a high-impact moderation operation and requires explicit authorization, audit and a structured success/failure outcome.
-6. **Delivery uncertainty:** Mutating requests must preserve unknown outcomes when acknowledgement is absent; automatic retries can duplicate or repeat moderation effects.
-7. **Editor visibility:** Unsupported reference operations must not appear as supported merely because a related generic chat action exists.
+- `action_definitions.py`, `action_service.py`, `headless_runtime.py`, `twitch_provider_adapter.py`
+- `twitch_moderation.py`
+- `tests/test_action_definitions.py`, `tests/test_action_service.py`
+- `ROADMAP_V2.0.md`
 
-## Recommended implementation sequence
-
-1. Verify and document the existing native chat send/reply execution path and identity-selection policy.
-2. Define provider-qualified reply context and a dedicated announcement action, with explicit account and color settings.
-3. Add pinned-message read/mutation operations only after scopes, permission UX, bounded response validation and acknowledgement behavior are defined.
-4. Treat clear-chat as a separately authorized moderation capability.
-5. Add deterministic transport and executor tests for success, permission failure, malformed acknowledgement, timeout/unknown outcome and response closure.
-6. Update the native editor capability catalogue only after executable wiring and tests pass.
-
-## Sources inspected
-
-- Historical reference pages:
-  - `docs/streamerbot/3.api/1.sub-actions/twitch/chat/send-message-to-channel.md`
-  - `reply-to-message.md`
-  - `send-announcement-to-channel.md`
-  - `clear-chat-messages.md`
-  - `pin-chat-message.md`
-  - `unpin-chat-message.md`
-  - `get-pinned-chat-message.md`
-  - `update-pinned-chat-message-duration.md`
-- Current `action_definitions.py` and `twitch_moderation.py` on `develop`.
-
-No runtime source changed and no tests were executed. Runtime wiring was confirmed by inspecting `action_service.py`, `headless_runtime.py` and `twitch_provider_adapter.py`; exact-HEAD test execution and live acceptance remain open.
+Tests were not executed during this review. Source inspection is not a substitute for exact-HEAD verification or live Twitch acceptance.

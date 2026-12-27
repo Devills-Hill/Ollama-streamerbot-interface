@@ -1,3 +1,6 @@
+## 2026-12-27 — Complete native Twitch chat moderation and pinned-message lifecycle wiring
+- Native Actions now expose dedicated chat clear, announcement, pinned-message read, pin, unpin and duration-update operations through the Twitch adapter/runtime. Authorization is bound to the connected moderator and chat-message scopes; mutating transport ambiguity is preserved to prevent blind retries. Focused transport, definition, executor and dashboard coverage has been added in the implementation series; tests have not been executed. Remaining chat parity work is explicit authorized sender-account selection and provider/channel-bound reply context.
+
 ## 2026-12-27 — Add Twitch Stream Marker position range filters
 - Stream Marker Actions now support a maximum position alongside the existing minimum, enabling bounded position windows. Bounds are limited to valid stream offsets, cross-validated, and missing/malformed event positions fail closed when configured. Added focused regression coverage; tests not executed.
 
