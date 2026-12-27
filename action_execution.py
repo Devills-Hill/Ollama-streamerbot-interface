@@ -1815,8 +1815,52 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "parts": len(parts)}, has_result=True)
 
+    def join_text(config: Mapping[str, Any], context: ExecutionContext,
+                  cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        required = {"source_name", "target_name", "delimiter", "skip_empty"}
+        if not isinstance(config, Mapping) or set(config) != required:
+            return StepExecutionOutcome("Text Join configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        delimiter, skip_empty = config.get("delimiter"), config.get("skip_empty")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if not isinstance(delimiter, str) or len(delimiter.encode("utf-8")) > 4096:
+            return StepExecutionOutcome("Delimiter must be no more than 4096 UTF-8 bytes.")
+        if not isinstance(skip_empty, bool):
+            return StepExecutionOutcome("Skip empty items must be a boolean.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, list):
+            return StepExecutionOutcome("Source variable must contain an array.")
+        if len(source.value) > 256:
+            return StepExecutionOutcome("Source array cannot contain more than 256 items.")
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        try:
+            values = []
+            for item in source.value:
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                if not isinstance(item, str):
+                    return StepExecutionOutcome("Every source array item must be text.")
+                if len(item.encode("utf-8")) > 16_384:
+                    return StepExecutionOutcome("A source item exceeds the supported size.")
+                if not (skip_empty and item == ""):
+                    values.append(item)
+            value = delimiter.join(values)
+            if len(value.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Joined text exceeds the supported size.")
+            context.variables.set(target_name, value)
+        except (TypeError, ValueError, UnicodeError):
+            return StepExecutionOutcome("Text Join could not update the destination.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "items": len(values), "length": len(value)}, has_result=True)
+
     registry.register("core.text.replace", replace_text)
     registry.register("core.text.split", split_text)
+    registry.register("core.text.join", join_text)
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
