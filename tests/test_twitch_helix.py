@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
+
+import requests
 
 from twitch_helix import (
     TwitchHelixClient, TwitchHelixAuthenticationError, TwitchHelixRateLimitError,
-    TwitchHelixTransientError, TwitchHelixRequestError, TwitchHelixAuthorizationError, USERS_URL,
+    TwitchHelixTransientError, TwitchHelixRequestError, TwitchHelixAuthorizationError,
+    TwitchHelixMutationUnknownError, USERS_URL,
 )
 
 
@@ -47,7 +51,11 @@ class FakeSession:
         self.calls = []
 
     def get(self, url, **kwargs):
-        self.calls.append((url, kwargs))
+        self.calls.append(("GET", url, kwargs))
+        return self.response
+
+    def patch(self, url, **kwargs):
+        self.calls.append(("PATCH", url, kwargs))
         return self.response
 
 
@@ -60,6 +68,37 @@ class TwitchHelixTests(unittest.TestCase):
         }]})
         self.session = FakeSession(self.response)
         self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
+
+    def test_update_channel_title_uses_broadcaster_token_and_closes_response(self):
+        self.session.response = FakeResponse(status=204)
+        self.assertTrue(self.client.update_channel_title("123", "A new title", "broadcaster-token"))
+        method, url, call = self.session.calls[0]
+        self.assertEqual(method, "PATCH")
+        self.assertEqual(url, "https://api.twitch.tv/helix/channels")
+        self.assertEqual(call["params"], [("broadcaster_id", "123")])
+        self.assertEqual(call["json"], {"title": "A new title"})
+        self.assertEqual(call["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertTrue(call["stream"])
+        self.assertTrue(self.session.response.closed)
+
+    def test_update_channel_title_marks_server_failure_as_unknown_and_never_retries(self):
+        self.session.response = FakeResponse(status=503)
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.update_channel_title("123", "A new title", "broadcaster-token")
+        self.assertEqual(len(self.session.calls), 1)
+        self.assertTrue(self.session.response.closed)
+
+    def test_update_channel_title_rejects_invalid_input_before_request(self):
+        for broadcaster_id, title in (("x", "valid"), ("123", ""), ("123", "x" * 141), ("123", "bad\nvalue")):
+            with self.subTest(broadcaster_id=broadcaster_id, title=title):
+                with self.assertRaises(ValueError):
+                    self.client.update_channel_title(broadcaster_id, title, "broadcaster-token")
+        self.assertEqual(self.session.calls, [])
+
+    def test_update_channel_title_transport_error_is_unknown(self):
+        with patch.object(self.session, "patch", side_effect=requests.ConnectionError):
+            with self.assertRaises(TwitchHelixMutationUnknownError):
+                self.client.update_channel_title("123", "A new title", "broadcaster-token")
 
     def test_get_streams_returns_only_validated_current_stream_fields(self):
         self.session.response = FakeResponse(payload={"data": [{
