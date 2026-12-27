@@ -2310,6 +2310,70 @@ class NativeActionTriggerRouter:
                             if (isinstance(value, str) and value)
                             or (key == "rewardCost" and type(value) is int and value >= 0)
                         })
+                if event.provider == "twitch" and event.event_type in {
+                    "channel.ban", "channel.unban",
+                    "channel.chat.message_delete", "channel.chat.clear",
+                    "channel.chat.clear_user_messages",
+                    "channel.warning.send", "channel.warning.acknowledge",
+                }:
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    broadcaster_valid = (
+                        _is_twitch_user_id(broadcaster_id)
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    moderation_fields = {
+                        "broadcastUserId": broadcaster_id if broadcaster_valid else None,
+                        "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
+                    }
+                    target_id = event.data.get("user_id", event.data.get("target_user_id"))
+                    target_valid = _is_twitch_user_id(target_id) and broadcaster_valid
+                    if target_valid:
+                        target_name = event.data.get("user_name", event.data.get("target_user_name"))
+                        target_login = event.data.get("user_login", event.data.get("target_user_login"))
+                        moderation_fields.update({
+                            "userId": target_id,
+                            "user": target_name if isinstance(target_name, str) and 0 < len(target_name) <= 100 else None,
+                            "userName": target_login if isinstance(target_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", target_login, flags=re.ASCII) else None,
+                            "userType": "twitch",
+                            "targetUserId": target_id,
+                            "targetUserName": target_name if isinstance(target_name, str) and 0 < len(target_name) <= 100 else None,
+                            "targetUserLogin": target_login if isinstance(target_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", target_login, flags=re.ASCII) else None,
+                        })
+                    moderator_id = event.data.get("moderator_user_id")
+                    if _is_twitch_user_id(moderator_id) and broadcaster_valid:
+                        moderator_name = event.data.get("moderator_user_name")
+                        moderator_login = event.data.get("moderator_user_login")
+                        moderation_fields.update({
+                            "moderatorId": moderator_id,
+                            "moderatorName": moderator_name if isinstance(moderator_name, str) and 0 < len(moderator_name) <= 100 else None,
+                            "moderatorLogin": moderator_login if isinstance(moderator_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", moderator_login, flags=re.ASCII) else None,
+                        })
+                    for source, target in (
+                        ("reason", "reason"), ("banned_at", "bannedAt"),
+                        ("ends_at", "endsAt"), ("message_id", "messageId"),
+                    ):
+                        value = event.data.get(source)
+                        if isinstance(value, str) and 0 < len(value) <= 5000:
+                            moderation_fields[target] = value
+                    if type(event.data.get("is_permanent")) is bool:
+                        moderation_fields["isPermanent"] = event.data["is_permanent"]
+                    message = event.data.get("message")
+                    if isinstance(message, Mapping):
+                        text = message.get("text")
+                        if isinstance(text, str) and len(text) <= 5000:
+                            moderation_fields["message"] = text
+                            moderation_fields["rawInput"] = text
+                    rules = event.data.get("chat_rules_cited")
+                    if isinstance(rules, list) and len(rules) <= 100 and all(
+                        isinstance(rule, str) and 0 < len(rule) <= 500 for rule in rules
+                    ):
+                        moderation_fields["chatRulesCited"] = list(rules)
+                    action_arguments.update({
+                        key: value for key, value in moderation_fields.items()
+                        if value is not None
+                    })
                 if event.event_type in {"quote.added", "quote.shown"}:
                     quote = event.data.get("quote")
                     if not isinstance(quote, Mapping):
