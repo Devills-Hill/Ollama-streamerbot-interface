@@ -81,7 +81,7 @@ def dispatch_worker_warnings(diagnostics: Any) -> list[str]:
         return ["dispatch_worker_metrics_unavailable"]
     health = diagnostics.get("worker_health")
     errors = diagnostics.get("worker_error_count")
-    if health not in {"healthy", "degraded"} or type(errors) is not int or errors < 0:
+    if type(health) is not str or health not in {"healthy", "degraded"} or type(errors) is not int or errors < 0:
         return ["dispatch_worker_metrics_unavailable"]
     warnings = []
     if health == "degraded":
@@ -94,7 +94,7 @@ def dispatch_worker_warnings(diagnostics: Any) -> list[str]:
     if "worker_status" in diagnostics or "queue_depth" in diagnostics:
         status = diagnostics.get("worker_status")
         depth = diagnostics.get("queue_depth")
-        if status not in {"running", "stopping", "stopped"} or type(depth) is not int or depth < 0:
+        if type(status) is not str or status not in {"running", "stopping", "stopped"} or type(depth) is not int or depth < 0:
             return ["dispatch_worker_metrics_unavailable"]
         if status == "stopped" and depth:
             warnings.append("dispatch_workers_stopped_with_pending_events")
