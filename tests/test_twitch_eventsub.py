@@ -5738,3 +5738,32 @@ class HypeTrainEventSubTests(unittest.TestCase):
         frame = {"metadata":{"message_type":"notification","subscription_type":"channel.hype_train.end","subscription_version":"1","message_id":"hype-end"},"payload":{"event":{"broadcaster_user_id":"100","id":"train-1","level":2,"total":500,"started_at":"2026-12-27T00:00:00Z","ended_at":"2026-12-27T00:10:00Z","top_contributions":[]}}}
         event = normalize_hype_train_notification(frame, broadcaster_user_id="100")
         self.assertEqual(event.event_type, "channel.hype_train.end")
+
+
+class TwitchPollEventSubTests(unittest.TestCase):
+    def poll_frame(self, event_type="channel.poll.progress"):
+        return {"metadata":{"message_id":"poll-delivery","message_type":"notification",
+                "subscription_type":event_type,"subscription_version":"1"},
+            "payload":{"event":{"broadcaster_user_id":"123","id":"poll-1","title":"Choose",
+                "status":"ACTIVE","started_at":"2026-12-27T00:00:00Z",
+                "ends_at":"2026-12-27T00:05:00Z",
+                "choices":[{"id":"a","title":"A","votes":4,"channel_points_votes":1,"bits_votes":0},
+                           {"id":"b","title":"B","votes":2,"channel_points_votes":0,"bits_votes":0}],
+                "bits_voting":{"is_enabled":False,"amount_per_vote":0},
+                "channel_points_voting":{"is_enabled":True,"amount_per_vote":10}}}}
+
+    def test_poll_progress_normalizes_choices_and_votes(self):
+        from twitch_eventsub import normalize_poll_notification
+        event=normalize_poll_notification(self.poll_frame(), broadcaster_user_id="123")
+        self.assertEqual(event.event_type,"channel.poll.progress")
+        self.assertEqual(event.data["total_votes"],6)
+        self.assertEqual(event.data["choices"][0]["id"],"a")
+
+    def test_poll_end_requires_valid_winner_and_end_timestamp(self):
+        from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
+        frame=self.poll_frame("channel.poll.end")
+        frame["payload"]["event"].update({"status":"COMPLETED","ended_at":"2026-12-27T00:05:00Z","winning_vote_id":"b"})
+        self.assertEqual(normalize_poll_notification(frame,broadcaster_user_id="123").data["winning_vote_id"],"b")
+        frame["payload"]["event"]["winning_vote_id"]="missing"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame,broadcaster_user_id="123")
