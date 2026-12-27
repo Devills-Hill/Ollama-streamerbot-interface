@@ -767,6 +767,41 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.warning":
             if event.provider != "twitch":
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            if not _is_twitch_user_id(event.data.get("user_id")):
+                return False
+            for key in ("moderator_user_id",):
+                if key in event.data and event.data[key] is not None and not _is_twitch_user_id(event.data[key]):
+                    return False
+            for key in ("broadcaster_user_login", "user_login", "moderator_user_login"):
+                if key in event.data and event.data[key] is not None and (
+                        not isinstance(event.data[key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "user_name", "moderator_user_name"):
+                if key in event.data and event.data[key] is not None:
+                    name = event.data[key]
+                    if (not isinstance(name, str) or not name.strip() or len(name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in name)):
+                        return False
+            for key in ("message", "message_text", "reason"):
+                value = event.data.get(key)
+                if value is not None and (
+                        not isinstance(value, str) or len(value) > 5000
+                        or any(ord(char) == 0 for char in value)):
+                    return False
+            for key in ("sent_at", "acknowledged_at"):
+                value = event.data.get(key)
+                if value is not None and (
+                        not isinstance(value, str) or len(value) > 64
+                        or not re.fullmatch(
+                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                            value, flags=re.ASCII)):
+                    return False
             configured = config.get("event_types")
             supported_warning_types = {"send", "acknowledge",
                 "channel.warning.send", "channel.warning.acknowledge"}
