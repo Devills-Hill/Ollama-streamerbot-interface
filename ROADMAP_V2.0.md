@@ -646,3 +646,7 @@
 
 ## 2026-12-27 — Add preview mappings for native Twitch chat and moderation triggers
 - Added synthetic EventSub preview mappings for chat notifications, message moderation, chat settings, moderator/VIP roles, Shield Mode, suspicious users, unban requests, warnings, chat clear/delete, and AutoMod hold/update events. Preview fixtures remain editable and match-only; they never execute Actions. Tests not executed.
+
+
+## 2026-12-27 — Align Twitch chat moderation preview identity contracts
+- Corrected the chat message moderation preview to represent the authenticated bot identity required by the EventSub normalizer, and supplied the required message fragments array. Removed unrelated actor/moderator identity fields from the chat notification fixture so its payload mirrors the normalized event shape. Tests not executed.
