@@ -7096,13 +7096,16 @@ void initialiseDashboardAccess();
       const note=make("p","Target is the verified actor ID from the triggering event. No free-form user ID is accepted.");note.className="muted";row.append(note);
      }else if(step.type==="chat.send"||step.type==="chat.reply"){
       const message=make("textarea");message.rows=3;message.maxLength=step.type==="chat.reply"?500:1000;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
+      let platform=null;
       if(step.type==="chat.send"){
-       const platform=make("select");[["twitch","Twitch"],["youtube","YouTube"],["kick","Kick"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform"),platform);
-       readStepConfig=()=>({message:message.value,platform:platform.value});
+       platform=make("select");[["twitch","Twitch"],["youtube","YouTube"],["kick","Kick"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform"),platform);
       }else{
        row.append(make("p","Replies use the verified message ID from the triggering Twitch chat event."));
-       readStepConfig=()=>({message:message.value});
       }
+      const sender=make("select");[["true","Bot account"],["false","Broadcaster account"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;sender.append(option)});sender.value=step.config.bot===false?"false":"true";row.append(make("label","Send as"),sender);
+      const fallback=make("input");fallback.type="checkbox";fallback.checked=step.config.allow_sender_fallback===true;fallback.setAttribute("aria-label","Allow sender account fallback");
+      const fallbackLabel=make("label","Allow fallback to the other account only when this account is disconnected or lacks chat permission");fallbackLabel.append(fallback);row.append(fallbackLabel);
+      readStepConfig=()=>({message:message.value,...(platform?{platform:platform.value}:{}),bot:sender.value==="true",allow_sender_fallback:fallback.checked});
      }else if(step.type==="input.get"){
       const prompt=make("textarea");prompt.rows=2;prompt.maxLength=500;prompt.value=step.config.prompt||"";prompt.setAttribute("aria-label","Operator prompt text");
       const inputType=make("select");[["text","Text"],["number","Number"],["boolean","True / false"],["choice","Choose an option"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;inputType.append(option)});inputType.value=step.config.input_type||"text";

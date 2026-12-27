@@ -1,3 +1,6 @@
+## 2026-12-27 — Expose Twitch chat sender policy in the action editor
+- The dashboard action editor now exposes bot/broadcaster identity selection and the opt-in safe-fallback switch for both chat.send and chat.reply. The fallback control is off by default and describes the limited pre-send conditions under which identity substitution is permitted. Added dashboard editor regression coverage; tests not executed.
+
 ## 2026-12-27 — Add opt-in safe Twitch chat sender fallback
 - Native chat.send/chat.reply support `allow_sender_fallback` (default off); action-definition tests cover the opt-in flag and reject non-boolean values. When enabled, the sender may select the alternate connected identity only if the requested identity is definitively disconnected, absent, or missing `user:write:chat` before any send request. Identity mismatches, malformed authorization state, token-refresh failures, API rejections, and all ambiguous/transport outcomes do not trigger fallback; at most one Helix POST is made. Focused sender regressions added; tests not executed.
 

@@ -102,3 +102,11 @@ def test_twitch_pinned_chat_actions_are_available_and_have_editors():
         assert f'value="{action}"' in html
         assert action in app
     assert "twitchPinnedMessage" in app
+
+
+def test_chat_action_editor_exposes_sender_identity_and_safe_fallback():
+    app = (Path(__file__).parents[1] / "web" / "assets" / "js" / "app.js").read_text()
+    assert '["true","Bot account"],["false","Broadcaster account"]' in app
+    assert 'step.config.allow_sender_fallback===true' in app
+    assert 'allow_sender_fallback:fallback.checked' in app
+    assert 'bot:sender.value==="true"' in app
