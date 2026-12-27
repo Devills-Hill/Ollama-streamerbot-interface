@@ -671,6 +671,19 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_cheer_notification(frame, broadcaster_user_id="123")
 
+        for identity_field in ("user_login", "user_name"):
+            malformed = {
+                "metadata": {"message_id": "cheer-anonymous", "message_type": "notification",
+                    "subscription_type": "channel.cheer", "subscription_version": "1",
+                    "message_timestamp": "2026-12-27T12:05:00Z"},
+                "payload": {"event": {"broadcaster_user_id": "123", "broadcaster_user_login": "channel",
+                    "broadcaster_user_name": "Channel", "is_anonymous": True, "user_id": None,
+                    "user_login": None, "user_name": None, "message": "", "bits": 1}},
+            }
+            malformed["payload"]["event"][identity_field] = "unexpected-user"
+            with self.subTest(identity_field=identity_field), self.assertRaises(TwitchEventSubError):
+                normalize_cheer_notification(malformed, broadcaster_user_id="123")
+
     def test_raid_subscription_and_notification_validation(self):
         body = build_raid_subscription(broadcaster_user_id="channel-1", session_id="session-1")
         self.assertEqual(body["version"], "1")

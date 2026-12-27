@@ -1575,7 +1575,7 @@ def normalize_cheer_notification(frame: dict[str, Any], *, broadcaster_user_id: 
         data[key] = event[key]
     user_id = event.get("user_id")
     if anonymous:
-        if user_id is not None:
+        if any(event.get(key) is not None for key in ("user_id", "user_login", "user_name")):
             raise TwitchEventSubError("Anonymous EventSub cheer must not expose a user identity.")
         data.update({"user_id": None, "user_login": None, "user_name": None})
     else:

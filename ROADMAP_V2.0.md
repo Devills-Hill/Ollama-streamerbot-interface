@@ -322,3 +322,7 @@
 
 ## 2026-12-27 — Validate Twitch subscription duration values
 - Native subscription EventSub normalization now rejects a zero-month duration while retaining valid positive durations; added focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce anonymous Twitch Cheer identity consistency
+- Anonymous Cheer EventSub notifications now reject any supplied user ID, login or display name rather than silently discarding partial identity data. Added focused malformed-envelope regressions; tests added, not executed.
