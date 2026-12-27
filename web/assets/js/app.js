@@ -1040,6 +1040,7 @@ function renderProviderCapabilities(runtime){
 }
 function renderNativeTwitchEventSub(runtime){
  const state=$("twitch-eventsub-state"),root=$("twitch-eventsub-subscriptions"),diagnostics=$("twitch-eventsub-diagnostics"),retryAll=$("twitch-eventsub-retry-all"),updated=$("twitch-eventsub-updated"),requiredBadge=$("twitch-eventsub-required-chat"),retryRequired=$("twitch-eventsub-retry-required"),recoverySummary=$("twitch-eventsub-recovery-summary");
+ const retryDeliveries=$("twitch-eventsub-retry-deliveries");
  if(updated)updated.textContent="Last runtime snapshot received "+new Date().toLocaleTimeString()+" · updates arrive over the live runtime event stream.";
  if(!state||!root||!diagnostics)return;
  const data=runtime&&runtime.native_twitch_eventsub;
@@ -1053,6 +1054,7 @@ function renderNativeTwitchEventSub(runtime){
  const healthRetry=Number.isFinite(Number(health.retry_in))&&Number(health.retry_in)>=0?" · retry in "+Number(health.retry_in).toFixed(1)+"s":"";
  const notificationMetrics=data.notifications&&typeof data.notifications==="object"?data.notifications:{};
  const notificationCount=key=>Number.isSafeInteger(notificationMetrics[key])&&notificationMetrics[key]>=0?notificationMetrics[key]:0;
+ if(retryDeliveries)retryDeliveries.disabled=notificationCount("pending_admissions")<1;
  const notificationAdmitted=notificationCount("admitted"),notificationDuplicates=notificationCount("duplicates_suppressed");
  state.textContent=(data.state||"unknown")+" · "+healthStatus+" · "+(data.worker_alive?"worker active":"worker inactive")+" · notifications "+notificationAdmitted+" · duplicates "+notificationDuplicates;
  const required=data.required_subscription_status&&typeof data.required_subscription_status==="object"?data.required_subscription_status:{};
@@ -1789,6 +1791,7 @@ function renderNativeTwitchEventSub(runtime){
   "Notifications admitted: "+notificationAdmitted,
   "Notifications rejected: "+notificationCount("rejected"),
   "Pending delivery retries: "+notificationCount("pending_admissions")+" / "+notificationCount("pending_admission_limit"),
+  "Unretained deliveries require provider redelivery: "+notificationCount("pending_admission_overflow"),
   "Pending delivery overflow (not retained): "+notificationCount("pending_admission_overflow"),
   "Retry callbacks per socket turn: "+notificationCount("pending_admission_batch_size"),
   "Notification callback errors: "+notificationCount("callback_errors"),
@@ -10202,6 +10205,7 @@ $("twitch-broadcaster-oauth-refresh")?.addEventListener("click",refreshTwitchBro
  $("twitch-eventsub-history-scope")?.addEventListener("change",refreshRuntime);
  $("twitch-eventsub-retry-all")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null));
  $("twitch-eventsub-retry-required")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null,true));
+ $("twitch-eventsub-retry-deliveries")?.addEventListener("click",retryNativeEventSubDeliveries);
  $("twitch-eventsub-subscriptions")?.addEventListener("click",event=>{const button=event.target.closest("[data-eventsub-retry]");if(!button)return;void scheduleNativeEventSubRetry(button.dataset.family||null,button.dataset.eventsubRetry==="event"?button.dataset.eventType||null:null)});
  
 $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwitchBroadcasterOAuth);
