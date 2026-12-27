@@ -2060,6 +2060,44 @@ class NativeActionTriggerRouter:
                         if (isinstance(value, str) and value)
                         or (key == "viewers" and type(value) is int and value >= 0)
                     })
+                elif event.event_type == "channel.chat.notification":
+                    # Chat-notification EventSub records can represent
+                    # anonymous notices; publish chatter identity only when
+                    # Twitch supplies a valid ID and matching broadcaster.
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    chatter_id = event.data.get("chatter_user_id")
+                    broadcaster_valid = (
+                        _is_twitch_user_id(broadcaster_id)
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    chatter_valid = _is_twitch_user_id(chatter_id) and broadcaster_valid
+                    notification_fields = {
+                        "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
+                        "broadcastUserId": broadcaster_id if broadcaster_valid else None,
+                        "user": event.data.get("chatter_user_name") if chatter_valid else None,
+                        "userName": event.data.get("chatter_user_login") if chatter_valid else None,
+                        "userId": chatter_id if chatter_valid else None,
+                        "userType": "twitch" if chatter_valid else None,
+                        "noticeType": event.data.get("notice_type"),
+                        "systemMessage": event.data.get("system_message"),
+                    }
+                    message = event.data.get("message")
+                    if isinstance(message, Mapping):
+                        message_text = message.get("text")
+                        if isinstance(message_text, str) and len(message_text) <= 5000:
+                            notification_fields["message"] = message_text
+                            notification_fields["rawInput"] = message_text
+                    anonymous = event.data.get("chatter_is_anonymous")
+                    if type(anonymous) is bool:
+                        notification_fields["isAnonymous"] = anonymous
+                    action_arguments.update({
+                        key: value for key, value in notification_fields.items()
+                        if isinstance(value, str) and value
+                    })
+                    if type(anonymous) is bool:
+                        action_arguments["isAnonymous"] = anonymous
                 elif event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
                     # Reward-redemption pages declare TwitchBroadcaster and
                     # TwitchUser common identity plus reward-specific fields.
