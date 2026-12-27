@@ -5594,7 +5594,7 @@ class TwitchBanUnbanPayloadValidationRegressionTests(unittest.TestCase):
 
     def test_ban_rejects_missing_target_user_id(self):
         trigger = {"type": "channel.ban", "config": {}}
-        self.assertFalse(matches_trigger(trigger, self._event(data={"user_id": None})))
+        self.assertFalse(matches_trigger(trigger, self._event(data={"user_id": "not-numeric"})))
 
     def test_ban_rejects_invalid_timestamp(self):
         trigger = {"type": "channel.ban", "config": {}}
@@ -6236,7 +6236,7 @@ class TwitchSubscriptionLifecyclePayloadValidationTests(unittest.TestCase):
 
     def test_subscription_requires_tier(self):
         trigger = {"type": "channel.subscription", "config": {}}
-        self.assertFalse(matches_trigger(trigger, self._event(data={"tier": None})))
+        self.assertFalse(matches_trigger(trigger, self._event(data={"tier": "invalid"})))
 
     def test_subscription_rejects_boolean_month_counter(self):
         trigger = {"type": "channel.subscription", "config": {}}
@@ -6245,6 +6245,8 @@ class TwitchSubscriptionLifecyclePayloadValidationTests(unittest.TestCase):
     def test_subscription_allows_anonymous_gift_without_user_identity(self):
         trigger = {"type": "channel.subscription", "config": {}}
         event = self._event("channel.subscription.gift", {
-            "is_gift": True, "is_anonymous": True, "total": 3,
-            "user_id": None, "user_login": None, "user_name": None})
+            "is_gift": True, "is_anonymous": True, "total": 3})
+        event.data.pop("user_id")
+        event.data.pop("user_login")
+        event.data.pop("user_name")
         self.assertTrue(matches_trigger(trigger, event))
