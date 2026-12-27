@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch Shoutout payload validation
+- Validate viewer counts and broadcaster/channel scope for every shoutout, validate supplied source/target/moderator identities and display names, and validate optional start timestamps regardless of filters. Added five regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Shared Chat identity payload validation
 - Validate supplied host and participant Twitch IDs/logins and bounded display names while retaining compatibility with older normalized participant objects that omit optional identity fields. Added four regression tests.
 - Tests added but not executed.
