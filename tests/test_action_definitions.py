@@ -117,6 +117,13 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+    def test_twitch_branded_content_requires_explicit_boolean(self):
+        item=sample_action();item["subactions"]=[{"id":"brand","type":"twitch.channel.set_branded_content","enabled":True,"config":{"enabled":False}}]
+        self.assertIs(validate_action_definition(item)["subactions"][0]["config"]["enabled"],False)
+        for config in ({"enabled":"false"},{"enabled":True,"extra":1},{"broadcaster_id":"x","enabled":True}):
+            invalid=sample_action();invalid["subactions"]=[{"id":"brand","type":"twitch.channel.set_branded_content","enabled":True,"config":config}]
+            with self.subTest(config=config),self.assertRaises(ValueError): validate_action_definition(invalid)
+
     def test_twitch_channel_title_update_validates_persisted_config(self):
         item = sample_action()
         item["subactions"] = [{
