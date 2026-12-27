@@ -1521,7 +1521,26 @@ class NativeActionTriggerRouter:
                                 ("reward_title", reward_title),
                                 ("status", status.casefold())):
                 expected = config.get(key)
-                if expected is not None and expected != actual:
+                if key in config and (
+                        not isinstance(expected, str) or not expected.strip()
+                        or len(expected) > (64 if key == "reward_id" else 45)
+                        or expected != actual):
+                    return False
+            if "redemption_id" in config:
+                expected_redemption_id = config["redemption_id"]
+                actual_redemption_id = event.data.get("redemption_id")
+                if (not isinstance(expected_redemption_id, str)
+                        or not expected_redemption_id.strip()
+                        or len(expected_redemption_id) > 64
+                        or actual_redemption_id != expected_redemption_id):
+                    return False
+            if "user_name" in config:
+                expected_user_name = config["user_name"]
+                actual_user_name = event.data.get("user_name")
+                if (not isinstance(expected_user_name, str)
+                        or not expected_user_name.strip() or len(expected_user_name) > 25
+                        or not isinstance(actual_user_name, str)
+                        or actual_user_name.casefold() != expected_user_name.casefold()):
                     return False
             for key in ("minimum_cost", "maximum_cost"):
                 value = config.get(key)
