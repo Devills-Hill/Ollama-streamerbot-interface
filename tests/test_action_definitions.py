@@ -2484,3 +2484,43 @@ class NativeTwitchEventTriggerSchemaTests(unittest.TestCase):
             with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
                 self._validate(trigger_type, config)
 
+
+class NativeTwitchCollaborationTriggerSchemaTests(unittest.TestCase):
+    def _validate(self, trigger_type, config):
+        item = sample_action()
+        item["triggers"] = [{"id": "native", "type": trigger_type,
+                             "enabled": True, "config": config}]
+        return validate_action_definition(item)
+
+    def test_shared_chat_and_shoutout_filter_schemas(self):
+        cases = [
+            ("channel.shared_chat", {"event_types": ["begin", "update"],
+             "host_broadcaster_user_id": "123", "host_broadcaster_user_login": "host",
+             "participant_user_id": "456", "participant_user_login": "guest",
+             "minimum_participants": 2}),
+            ("channel.shoutout", {"event_types": ["create", "receive"],
+             "minimum_viewers": 10, "from_broadcaster_user_id": "123",
+             "from_broadcaster_user_login": "source", "to_broadcaster_user_id": "456",
+             "to_broadcaster_user_login": "target", "moderator_user_id": "789",
+             "moderator_user_login": "mod"}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type):
+                self.assertEqual(self._validate(trigger_type, config)["triggers"][0]["config"], config)
+
+    def test_shared_chat_and_shoutout_reject_invalid_filters(self):
+        cases = [
+            ("channel.shared_chat", {"event_types": ["create"]}),
+            ("channel.shared_chat", {"host_broadcaster_user_id": "abc"}),
+            ("channel.shared_chat", {"participant_user_login": "bad login"}),
+            ("channel.shared_chat", {"minimum_participants": 0}),
+            ("channel.shoutout", {"event_types": ["begin"]}),
+            ("channel.shoutout", {"minimum_viewers": True}),
+            ("channel.shoutout", {"to_broadcaster_user_id": "abc"}),
+            ("channel.shoutout", {"moderator_user_login": "bad login"}),
+            ("channel.shoutout", {"unknown_filter": "x"}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
+                self._validate(trigger_type, config)
+
