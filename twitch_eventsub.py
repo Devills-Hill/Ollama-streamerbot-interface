@@ -1751,7 +1751,7 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
     if event.get("broadcaster_user_id") != broadcaster_user_id:
         raise TwitchEventSubError("EventSub chat notification is for a different broadcaster.")
     notice_type = event.get("notice_type")
-    if not isinstance(notice_type, str):
+    if not _safe_eventsub_text(notice_type, maximum=64):
         raise TwitchEventSubError("EventSub chat notice type is invalid.")
     if notice_type not in {"raid", "shared_chat_raid"}:
         anonymous = event.get("chatter_is_anonymous")
