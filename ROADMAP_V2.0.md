@@ -1609,3 +1609,4 @@
 
 ## 2026-12-27 — Sanitize Twitch overflow recovery failures
 - Headless runtime now converts provider exceptions during manual overflow recovery into a stable `recovery_failed` result without exposing transport or credential details. The API maps this result to a service-unavailable response, and a focused runtime regression test covers the failure path. Test added, not executed.
+- Added an HTTP-level regression proving a sanitized provider recovery failure is returned as HTTP 503 with no internal exception details. Test added, not executed.
