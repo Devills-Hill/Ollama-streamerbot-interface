@@ -70,7 +70,7 @@ BROADCASTER_EVENTSUB_HEALTH_FAMILIES = (
 )
 
 GUEST_STAR_EVENT_TYPES = {
-    "channel.guest_star_session.begin", "channel.guest_star_session.update",
+    "channel.guest_star_session.begin",
     "channel.guest_star_session.end", "channel.guest_star_guest.update",
     "channel.guest_star_settings.update",
 }
