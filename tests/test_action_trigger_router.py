@@ -6094,6 +6094,15 @@ class TwitchUnbanRequestPayloadValidationRegressionTests(unittest.TestCase):
             "resolved_at": "2026-12-27T12:01:00Z"})
         self.assertTrue(matches_trigger(trigger, event))
 
+    def test_unban_request_accepts_and_validates_iso_timestamps(self):
+        trigger = {"type": "channel.unban_request", "config": {}}
+        valid = self._event("channel.unban_request.create", {
+            "created_at": "2026-12-27T12:00:00Z"})
+        self.assertTrue(matches_trigger(trigger, valid))
+        invalid = self._event("channel.unban_request.create", {
+            "created_at": "yesterday"})
+        self.assertFalse(matches_trigger(trigger, invalid))
+
 
 class TwitchModeratorVipShieldPayloadRegressionTests(unittest.TestCase):
     def _membership(self, trigger_type="channel.moderator", suffix="add", data=None, channel_id="100"):
