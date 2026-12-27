@@ -6805,7 +6805,15 @@ void initialiseDashboardAccess();
     field("Channel ID filter (optional)","channel_id");
     field("Actor ID filter (optional)","actor_id");
     if(trigger.type==="chat.message"){
-     field("Message contains (case-insensitive)","message_contains");
+     for(const [label,key] of [["Message contains","message_contains"],["Message starts with","message_starts_with"],["Message ends with","message_ends_with"],["Message equals","message_equals"],["Message must not contain","message_not_contains"],["Twitch user ID","user_id"],["Twitch login","user_login"],["Twitch display name","user_name"]])field(label,key);
+     const numericField=(label,key,max)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max=String(max);input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
+     numericField("Minimum bits","minimum_bits",2147483647);numericField("Maximum bits","maximum_bits",2147483647);
+     numericField("Minimum message length","minimum_length",4096);numericField("Maximum message length","maximum_length",4096);
+     numericField("Minimum word count","minimum_words",2048);numericField("Maximum word count","maximum_words",2048);
+     const roleChoices=["broadcaster","moderator","vip","subscriber","founder"];
+     const rolePicker=(label,key)=>{const wrap=make("fieldset");const legend=make("legend",label);wrap.append(legend);roleChoices.forEach(role=>{const box=make("input");box.type="checkbox";box.checked=Array.isArray(draft[key])&&draft[key].includes(role);box.addEventListener("change",()=>{const selected=new Set(Array.isArray(draft[key])?draft[key]:[]);if(box.checked)selected.add(role);else selected.delete(role);draft[key]=roleChoices.filter(item=>selected.has(item))});const item=make("label",role);item.prepend(box);wrap.append(item)});row.append(wrap)};
+     rolePicker("Required viewer roles","required_roles");rolePicker("Excluded viewer roles","excluded_roles");
+     const first=make("input");first.type="checkbox";first.checked=draft.first_message===true;const firstLabel=make("label","First message only ");firstLabel.prepend(first);row.append(firstLabel);first.addEventListener("change",()=>{draft.first_message=first.checked});
     }else{
      field("Command token (for example !hello)","command");
      const aliasesWrap=make("label","Command aliases (comma-separated)");const aliasesInput=make("input");aliasesInput.type="text";aliasesInput.maxLength=500;aliasesInput.value=Array.isArray(draft.commands)?draft.commands.join(", "):"";aliasesInput.addEventListener("input",()=>{draft.commands=aliasesInput.value.split(",").map(value=>value.trim()).filter(Boolean)});aliasesWrap.append(aliasesInput);row.append(aliasesWrap);
@@ -6827,8 +6835,12 @@ void initialiseDashboardAccess();
      sensitive.addEventListener("change",()=>{draft.case_sensitive=sensitive.checked});
     }
     readConfig=()=>{
-     const keys=trigger.type==="chat.message"?["platform","channel_id","actor_id","message_contains"]:["platform","channel_id","actor_id","command","commands","required_roles","excluded_roles","arguments_contains","arguments_equals","arguments_starts_with","arguments_ends_with","minimum_arguments","maximum_arguments","argument_index","argument_equals"];
-     const result={};keys.forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();else if(["minimum_arguments","maximum_arguments","argument_index"].includes(key)&&Number.isInteger(draft[key]))result[key]=draft[key]});
+     const messageKeys=["message_contains","message_starts_with","message_ends_with","message_equals","message_not_contains","user_id","user_login","user_name"];
+     const messageNumbers=["minimum_bits","maximum_bits","minimum_length","maximum_length","minimum_words","maximum_words"];
+     const commandNumbers=["minimum_arguments","maximum_arguments","argument_index"];
+     const keys=trigger.type==="chat.message"?["platform","channel_id","actor_id",...messageKeys]:["platform","channel_id","actor_id","command","commands","required_roles","excluded_roles","arguments_contains","arguments_equals","arguments_starts_with","arguments_ends_with",...commandNumbers,"argument_equals"];
+     const result={};keys.forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();else if(commandNumbers.includes(key)&&Number.isInteger(draft[key]))result[key]=draft[key]});
+     if(trigger.type==="chat.message"){for(const key of messageNumbers)if(Number.isInteger(draft[key]))result[key]=draft[key];if(typeof draft.first_message==="boolean")result.first_message=draft.first_message;for(const key of ["required_roles","excluded_roles"])if(Array.isArray(draft[key])&&draft[key].length)result[key]=draft[key]};
      if(trigger.type==="chat.command"){result.case_sensitive=draft.case_sensitive===true;for(const key of ["commands","required_roles","excluded_roles"])if(Array.isArray(draft[key])&&draft[key].length)result[key]=draft[key]};
      return result;
     };
