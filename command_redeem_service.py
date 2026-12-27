@@ -444,6 +444,67 @@ class NativeDispatchService:
             return False, "malformed_event_or_catalog"
         return self.submit(provider_delivery_id.strip(), profile, context)
 
+    def submit_normalized_twitch_event(self, event: Any, profiles: Any, *,
+                                        status_store: Any = None,
+                                        command_prefix: str = "!") -> tuple[bool, str]:
+        """Route normalized Twitch chat/reward events into native dispatch.
+
+        Chat/status use the EventSub delivery ID; reward execution is
+        deduplicated separately by broadcaster-scoped redemption identity.
+        """
+        try:
+            provider, platform = event.provider, event.platform
+            event_type, channel_id = event.event_type, event.channel_id
+            account_id, delivery_id, data = event.account_id, event.delivery_id, event.data
+        except (AttributeError, TypeError):
+            return False, "invalid_normalized_event"
+        if (provider != "twitch" or platform != "twitch"
+                or type(channel_id) is not str
+                or not re.fullmatch(r"[0-9]{1,64}", channel_id)
+                or (account_id is not None and account_id != channel_id)
+                or not _valid_delivery_identity(delivery_id)
+                or type(data) is not dict):
+            return False, "invalid_normalized_event"
+        if event_type == "channel.chat.message":
+            if data.get("broadcaster_user_id") != channel_id:
+                return False, "broadcaster_identity_mismatch"
+            context = {
+                "channel": channel_id, "user_id": data.get("user_id"),
+                "user": data.get("user_name", data.get("user", "")),
+                "roles": data.get("roles", []),
+            }
+            return self.submit_twitch_chat_command_event(
+                delivery_id, data.get("message"), context, profiles,
+                command_prefix=command_prefix,
+            )
+        if event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+            if data.get("broadcaster_user_id") != channel_id:
+                return False, "broadcaster_identity_mismatch"
+            reward = data.get("reward")
+            if type(reward) is not dict:
+                return False, "invalid_reward"
+            context = {
+                "channel": channel_id,
+                "provider_redemption_id": data.get("redemption_id"),
+                "redeemer_user_id": data.get("user_id"),
+                "user_id": data.get("user_id"),
+                "redeemer_login": data.get("user_login", ""),
+                "redeemer_display_name": data.get("user_name", ""),
+                "user": data.get("user_name", ""),
+                "input": data.get("user_input", ""),
+                "redeemed_at": data.get("redeemed_at", ""),
+            }
+            if event_type == "channel.reward_redemption":
+                return self.submit_twitch_reward_event(delivery_id, reward, context, profiles)
+            if status_store is None:
+                return False, "redemption_status_storage_unavailable"
+            context["status"] = data.get("status")
+            context["updated_at"] = getattr(event, "occurred_at", "")
+            return self.sync_twitch_reward_status(
+                delivery_id, {"id": reward.get("id")}, context, status_store,
+            )
+        return False, "unsupported_event_type"
+
     def submit_twitch_chat_command_event(self, provider_delivery_id: str, message: Any,
                                           context: Any, profiles: Any, *,
                                           command_prefix: str = "!") -> tuple[bool, str]:
