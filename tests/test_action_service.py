@@ -5210,6 +5210,33 @@ class NativeActionPermanentModerationContextTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_redemption_update_stale_eventsub_state_is_not_confirmed(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemption_update=lambda *args: {
+                    "confirmed": True, "redemption_id": "redemption-1",
+                    "reward_id": "reward-1", "status": "UNFULFILLED",
+                    "state_current": False, "stale": True,
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.update")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchRedemptionOutcomeUnknown").value)
+                self.assertFalse(context.variables.lookup("twitchRedemptionUpdated").value)
+            finally:
+                service.shutdown()
+
     def test_redemption_update_mismatched_acknowledgement_is_unknown(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
