@@ -1696,6 +1696,31 @@ class TwitchChannelTagsDefinitionTests(unittest.TestCase):
                 validate_action_definition(invalid)
 
 
+class TwitchPinnedChatDefinitionTests(unittest.TestCase):
+    def test_pin_and_duration_update_accept_bounded_duration(self):
+        for kind in ("twitch.chat.pin", "twitch.chat.pin_duration.update"):
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "pin-message", "type": kind, "enabled": True,
+                "config": {"message_id": "msg-abc", "duration_seconds": 300},
+            }]
+            config = validate_action_definition(item)["subactions"][0]["config"]
+            self.assertEqual(config["duration_seconds"], 300)
+
+    def test_pinned_message_actions_reject_invalid_ids_and_durations(self):
+        cases = [
+            ("twitch.chat.pin", {"message_id": "bad\n", "duration_seconds": 300}),
+            ("twitch.chat.pin", {"message_id": "msg", "duration_seconds": True}),
+            ("twitch.chat.pin_duration.update", {"message_id": "msg", "duration_seconds": 29}),
+            ("twitch.chat.unpin", {"message_id": "msg", "duration_seconds": 30}),
+        ]
+        for kind, config in cases:
+            item = sample_action()
+            item["subactions"] = [{"id": "pin-message", "type": kind, "enabled": True, "config": config}]
+            with self.subTest(kind=kind, config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)
+
+
 class TwitchChatClearDefinitionTests(unittest.TestCase):
     def test_chat_clear_requires_explicit_confirmation(self):
         item = sample_action()

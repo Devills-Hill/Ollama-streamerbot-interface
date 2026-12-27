@@ -2302,6 +2302,21 @@ class NativeTwitchProviderAdapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
         return self._moderation_client.clear_chat()
 
+    def pin_chat_message(self, message_id: str, duration_seconds: int | None = None) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.pin_chat_message(message_id, duration_seconds)
+
+    def update_pinned_chat_message(self, message_id: str, duration_seconds: int | None = None) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.update_pinned_chat_message(message_id, duration_seconds)
+
+    def unpin_chat_message(self, message_id: str) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.unpin_chat_message(message_id)
+
     def add_blocked_term(self, term: str) -> DeliveryResult:
         if self._moderation_client is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")

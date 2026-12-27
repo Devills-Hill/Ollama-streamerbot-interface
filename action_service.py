@@ -126,6 +126,7 @@ class NativeActionService:
         twitch_raid_cancel: Callable[..., Any] | None = None,
         twitch_chat_message_delete: Callable[..., Any] | None = None,
         twitch_chat_clear: Callable[..., Any] | None = None,
+        twitch_pinned_chat_mutation: Callable[..., Any] | None = None,
         twitch_chat_announcement_send: Callable[..., Any] | None = None,
         twitch_chat_slow_mode_update: Callable[..., Any] | None = None,
         twitch_chat_mode_update: Callable[..., Any] | None = None,
@@ -241,6 +242,9 @@ class NativeActionService:
         if twitch_chat_clear is not None and not callable(twitch_chat_clear):
             raise ValueError("Twitch chat clearer must be callable.")
         self.twitch_chat_clear = twitch_chat_clear
+        if twitch_pinned_chat_mutation is not None and not callable(twitch_pinned_chat_mutation):
+            raise ValueError("Twitch pinned-chat mutator must be callable.")
+        self.twitch_pinned_chat_mutation = twitch_pinned_chat_mutation
         if twitch_chat_announcement_send is not None and not callable(twitch_chat_announcement_send):
             raise ValueError("Twitch announcement sender must be callable.")
         self.twitch_chat_announcement_send = twitch_chat_announcement_send
@@ -539,6 +543,37 @@ class NativeActionService:
                 "status": result.status, "deliveryId": result.delivery_id,
                 "operation": "chat_clear",
             }, has_result=True)
+
+        def twitch_pinned_chat_mutation(operation: str):
+            def execute(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+                if cancellation.is_set() or not callable(self.twitch_pinned_chat_mutation):
+                    return StepExecutionOutcome("Twitch pinned-message operation is unavailable or cancelled.")
+                args = context.arguments.snapshot()
+                broadcaster_id, moderator_id = args.get("broadcaster_id"), args.get("moderator_id")
+                message_id, duration = config.get("message_id"), config.get("duration_seconds")
+                safety_check = context.metadata.get("_native_action_safety_check")
+                if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal()
+                        or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal()
+                        or not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 256
+                        or (duration is not None and (isinstance(duration, bool) or not isinstance(duration, int) or not 30 <= duration <= 1800))
+                        or not callable(safety_check) or not _safety_check_allows(safety_check)):
+                    return StepExecutionOutcome("Pinned-message configuration or moderator authorization is invalid.")
+                final_check = execution_safety_check(context, cancellation, safety_check)
+                try:
+                    if not final_check():
+                        return StepExecutionOutcome("Runtime safety interlocks no longer permit this pinned-message operation.")
+                    result = self.twitch_pinned_chat_mutation(operation, broadcaster_id, moderator_id, message_id, duration, final_check)
+                except BaseException as exc:
+                    return StepExecutionOutcome(f"Twitch pinned-message outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+                if not isinstance(result, DeliveryResult) or result.status != "sent":
+                    detail = result.detail if isinstance(result, DeliveryResult) else "No verified Twitch acknowledgement."
+                    return StepExecutionOutcome(detail or "Twitch did not confirm the pinned-message operation.")
+                return StepExecutionOutcome(result={
+                    "provider": result.provider, "platform": result.platform,
+                    "status": result.status, "deliveryId": result.delivery_id,
+                    "operation": operation, "messageId": message_id,
+                }, has_result=True)
+            return execute
 
         def twitch_chat_announcement_send(config: Mapping[str, Any], context: ExecutionContext,
                                           cancellation: threading.Event):
@@ -3299,6 +3334,9 @@ class NativeActionService:
             ("twitch.raid.cancel", twitch_raid_cancel),
             ("twitch.chat.message.delete", twitch_chat_message_delete),
             ("twitch.chat.clear", twitch_chat_clear),
+            ("twitch.chat.pin", twitch_pinned_chat_mutation("pin")),
+            ("twitch.chat.pin_duration.update", twitch_pinned_chat_mutation("update")),
+            ("twitch.chat.unpin", twitch_pinned_chat_mutation("unpin")),
             ("twitch.chat.announcement.send", twitch_chat_announcement_send),
             ("twitch.chat.slow_mode.set", twitch_chat_slow_mode),
             ("twitch.chat.follower_mode.set", twitch_follower_mode),
