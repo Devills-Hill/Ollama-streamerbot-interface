@@ -1779,3 +1779,9 @@
 - Moderator/VIP add/remove and Shield Mode begin/end events now expose normalized lifecycle state and validated identities.
 - Shield Mode includes moderator identity and available lifecycle timestamps; all identity projection is channel-scoped.
 - Added focused regression tests for lifecycle states and mismatched channels. Tests added, not executed.
+
+
+## 2026-12-27 — Publish native Twitch chat-settings update context
+- Chat-settings update actions now expose validated broadcaster/moderator identity, mode flags and bounded follower/slow-mode/non-moderator-delay durations.
+- Malformed values and identities from a mismatched broadcaster channel are omitted rather than projected into action variables.
+- Added focused context-projection regressions. Tests added, not executed.
