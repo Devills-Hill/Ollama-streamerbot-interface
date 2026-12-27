@@ -306,6 +306,9 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") == "channel.follow":
             allowed = common_keys | {"user_id", "user_login"}
+        elif trigger.get("type") in {"channel.ban", "channel.unban"}:
+            allowed = common_keys | {"user_id", "user_login", "moderator_user_id",
+                "moderator_user_login", "reason_contains", "is_permanent"}
         elif trigger.get("type") == "channel.ad_break.begin":
             allowed = common_keys | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic"}
         elif trigger.get("type", "").startswith("obs."):
@@ -566,6 +569,25 @@ class NativeActionTriggerRouter:
                 text = message.get("text") if isinstance(message, Mapping) else None
                 if (not isinstance(config["message_contains"], str) or not config["message_contains"]
                         or not isinstance(text, str) or config["message_contains"].casefold() not in text.casefold()):
+                    return False
+        if trigger.get("type") in {"channel.ban", "channel.unban"}:
+            if event.provider != "twitch" or event.event_type != trigger.get("type"):
+                return False
+            for key in ("user_id", "user_login", "moderator_user_id", "moderator_user_login"):
+                if key in config and (
+                    not isinstance(config[key], str) or not config[key]
+                    or len(config[key]) > 256 or event.data.get(key) != config[key]
+                ):
+                    return False
+            if "reason_contains" in config:
+                reason = event.data.get("reason")
+                needle = config["reason_contains"]
+                if (not isinstance(needle, str) or not needle or len(needle) > 500
+                        or not isinstance(reason, str) or needle.casefold() not in reason.casefold()):
+                    return False
+            if "is_permanent" in config:
+                permanent = event.data.get("is_permanent")
+                if type(permanent) is not bool or config["is_permanent"] is not permanent:
                     return False
         if trigger.get("type") == "channel.warning":
             if event.provider != "twitch":

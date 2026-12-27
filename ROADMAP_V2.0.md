@@ -1,3 +1,7 @@
+## 2026-12-27 — Add Twitch ban/unban action trigger filters
+- Added first-class moderation actor/target identity filters for ban and unban triggers, plus reason and permanence filters for ban events. Unban events do not fabricate ban-only metadata.
+- Added focused router regression coverage. Tests not executed.
+
 ## 2026-12-27 — Add Commands & Redeems profile status filters
 - Added dashboard filters for all, enabled, and disabled/draft profiles; filters compose with the existing command/redeem view and text search, without changing profile state.
 - Added focused markup/controller regression coverage. Tests not executed.

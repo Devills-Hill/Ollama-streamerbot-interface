@@ -1330,6 +1330,50 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
         ])
         self.assertEqual(router.route(first, definition), [])
 
+    def test_ban_and_unban_triggers_filter_moderation_identity_and_ban_details(self):
+        router = NativeActionTriggerRouter()
+        ban = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ban",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="ban-filter-1",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "moderator_user_id": "300",
+                  "moderator_user_login": "mod", "reason": "Repeated spam",
+                  "is_permanent": False},
+        )
+        self.assertEqual(len(router.route(ban, [
+            action("match", "channel.ban", config={"user_id": "200",
+                "moderator_user_login": "mod", "reason_contains": "SPAM",
+                "is_permanent": False}),
+        ])), 1)
+        for config in (
+            {"user_id": "201"}, {"moderator_user_id": "301"},
+            {"reason_contains": "harassment"}, {"is_permanent": True},
+            {"reason_contains": ""},
+        ):
+            self.assertEqual(router.route(ban, [
+                action("miss", "channel.ban", config=config),
+            ]), [])
+
+        unban = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.unban",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:01:00Z", delivery_id="unban-filter-1",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "moderator_user_id": "300",
+                  "moderator_user_login": "mod", "reason": None,
+                  "is_permanent": None},
+        )
+        self.assertEqual(len(router.route(unban, [
+            action("unban-match", "channel.unban", config={
+                "user_id": "200", "moderator_user_id": "300"}),
+        ])), 1)
+        self.assertEqual(router.route(unban, [
+            action("invalid-ban-only-filter", "channel.unban",
+                   config={"is_permanent": False}),
+            action("wrong-event", "channel.ban", config={}),
+        ]), [])
+
 
 if __name__ == "__main__":
     unittest.main()
