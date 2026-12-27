@@ -5079,3 +5079,43 @@ class TwitchFollowIdentityPayloadRegressionTests(unittest.TestCase):
     def test_follow_accepts_valid_identity_payload(self):
         trigger = {"type": "channel.follow", "config": {"user_login": "FOLLOWER"}}
         self.assertTrue(matches_trigger(trigger, self._event()))
+
+
+class TwitchSubscriptionIdentityAndCounterRegressionTests(unittest.TestCase):
+    def _event(self, data=None, channel_id="100", event_type="channel.subscription.message"):
+        payload = {
+            "broadcaster_user_id": "100",
+            "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer",
+            "user_id": "200",
+            "user_login": "subscriber",
+            "user_name": "Subscriber",
+            "tier": "1000",
+            "cumulative_months": 2,
+        }
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=event_type,
+            channel_id=channel_id, data=payload)
+
+    def test_subscription_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.subscription", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(channel_id="999")))
+
+    def test_subscription_rejects_malformed_broadcaster_login(self):
+        trigger = {"type": "channel.subscription", "config": {}}
+        self.assertFalse(matches_trigger(trigger,
+            self._event({"broadcaster_user_login": "not a login"})))
+
+    def test_subscription_rejects_oversized_month_counter(self):
+        trigger = {"type": "channel.subscription", "config": {}}
+        self.assertFalse(matches_trigger(trigger,
+            self._event({"cumulative_months": 10_000_000_001})))
+
+    def test_subscription_accepts_anonymous_gift_without_actor_identity(self):
+        trigger = {"type": "channel.subscription", "config": {}}
+        event = self._event({
+            "user_id": None, "user_login": None, "user_name": None,
+            "is_gift": True, "is_anonymous": True, "total": 3,
+        }, event_type="channel.subscription.gift")
+        self.assertFalse(matches_trigger(trigger, event))
