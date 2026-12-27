@@ -586,9 +586,19 @@ class PointsStore:
         def op(d):
             if definition_id not in d["definitions"]: raise KeyError("Points definition not found.")
             if op_id and (op_id + ":source" in d["operation_ids"] or op_id + ":target" in d["operation_ids"]):
-                definition = d["definitions"][definition_id]
-                return (d["balances"].get(source_key, definition["starting_balance"]),
-                        d["balances"].get(target_key, definition["starting_balance"])), False
+                prior = {entry["operation_id"]: entry for entry in d["ledger"]
+                         if entry["operation_id"] in {op_id + ":source", op_id + ":target"}}
+                source_entry, target_entry = prior.get(op_id + ":source"), prior.get(op_id + ":target")
+                if (source_entry is None or target_entry is None
+                        or source_entry["definition_id"] != definition_id
+                        or target_entry["definition_id"] != definition_id
+                        or source_entry["platform"].casefold() != source_platform.casefold()
+                        or target_entry["platform"].casefold() != target_platform.casefold()
+                        or source_entry["user_id"] != source_id or target_entry["user_id"] != target_id
+                        or source_entry["delta"] != -amount or target_entry["delta"] != amount
+                        or source_entry["reason"] != "transfer" or target_entry["reason"] != "transfer"):
+                    raise ValueError("Operation ID was already used for a different points transfer.")
+                return (source_entry["balance"], target_entry["balance"]), False
             definition = d["definitions"][definition_id]
             source = d["balances"].get(source_key, definition["starting_balance"])
             target = d["balances"].get(target_key, definition["starting_balance"])
