@@ -1535,7 +1535,9 @@ class NativeTwitchProviderAdapter:
             "not_in_status_filter": 0, "missing": 0,
         }
         for reward_id, redemption_ids in grouped.items():
-            batch = redemption_ids[:batch_size]
+            # A persisted checkpoint is an immutable API work unit; a caller
+            # changing batch_size during retry must not silently drop IDs.
+            batch = list(redemption_ids) if checkpoint is not None else redemption_ids[:batch_size]
             params = [
                 ("broadcaster_id", self.broadcaster_user_id),
                 ("reward_id", reward_id),
