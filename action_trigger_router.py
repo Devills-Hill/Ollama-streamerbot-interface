@@ -954,6 +954,15 @@ class NativeActionTriggerRouter:
             if event.provider != "twitch":
                 return False
             viewers = event.data.get("viewers")
+            if (isinstance(viewers, bool) or not isinstance(viewers, int)
+                    or not 0 <= viewers <= 10_000_000):
+                return False
+            for login_key in ("source_channel_login", "target_channel_login"):
+                if login_key in event.data and (
+                        not isinstance(event.data[login_key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
+                                            event.data[login_key], flags=re.ASCII)):
+                    return False
             if not _matches_twitch_identity_filter(
                     config, event, "source_channel_id", "source_channel_login"):
                 return False
@@ -968,10 +977,6 @@ class NativeActionTriggerRouter:
                     return False
             if ("minimum_viewers" in config and "maximum_viewers" in config
                     and config["minimum_viewers"] > config["maximum_viewers"]):
-                return False
-            if ("minimum_viewers" in config or "maximum_viewers" in config) and (
-                    isinstance(viewers, bool) or not isinstance(viewers, int)
-                    or not 0 <= viewers <= 10_000_000):
                 return False
             if "minimum_viewers" in config and viewers < config["minimum_viewers"]:
                 return False
