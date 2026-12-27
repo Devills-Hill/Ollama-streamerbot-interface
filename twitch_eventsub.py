@@ -50,6 +50,8 @@ PREDICTION_EVENT_TYPES = {"channel.prediction.begin", "channel.prediction.progre
 PREDICTION_EVENT_VERSION = "1"
 GOAL_EVENT_TYPES = {"channel.goal.begin", "channel.goal.progress", "channel.goal.end"}
 GOAL_EVENT_VERSION = "1"
+CHARITY_EVENT_TYPES = {"channel.charity_campaign.start", "channel.charity_campaign.progress", "channel.charity_campaign.stop", "channel.charity_campaign.donate"}
+CHARITY_EVENT_VERSION = "1"
 
 AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
 AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
@@ -688,6 +690,64 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
         occurred_at=started_at, delivery_id=delivery_id, data=data)
+
+
+def normalize_charity_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification" or event_type not in CHARITY_EVENT_TYPES
+            or metadata.get("subscription_version") != CHARITY_EVENT_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported charity event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "charity event")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub charity notification is for a different broadcaster.")
+
+    def amount(value: Any, label: str) -> dict[str, Any]:
+        value = _object(value, label)
+        number, decimals, currency = value.get("value"), value.get("decimal_places"), value.get("currency")
+        if (isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10**15
+                or isinstance(decimals, bool) or not isinstance(decimals, int) or not 0 <= decimals <= 4
+                or not isinstance(currency, str) or not re.fullmatch(r"[A-Z]{3}", currency)):
+            raise TwitchEventSubError("EventSub charity amount is invalid.")
+        return {"value": number, "decimal_places": decimals, "currency": currency}
+
+    if event_type == "channel.charity_campaign.donate":
+        donation_id, campaign_id = event.get("id"), event.get("campaign_id")
+        if not _safe_eventsub_text(donation_id, maximum=256) or not _safe_eventsub_text(campaign_id, maximum=256):
+            raise TwitchEventSubError("EventSub charity donation identity is invalid.")
+        user_id, login, name = event.get("user_id"), event.get("user_login"), event.get("user_name")
+        if not _safe_twitch_user_id(user_id) or not _safe_eventsub_text(login, maximum=64) or not _safe_eventsub_text(name, maximum=128):
+            raise TwitchEventSubError("EventSub charity donor identity is invalid.")
+        data = {"broadcaster_user_id": broadcaster_user_id, "id": donation_id,
+                "campaign_id": campaign_id, "user_id": user_id, "user_login": login,
+                "user_name": name, "charity_name": event.get("charity_name"),
+                "amount": amount(event.get("amount"), "donation amount")}
+        if not _safe_eventsub_text(data["charity_name"], maximum=256):
+            raise TwitchEventSubError("EventSub charity name is invalid.")
+        occurred_at = _validated_eventsub_timestamp(event.get("created_at"), "charity donation created_at")
+        data["created_at"] = occurred_at
+    else:
+        campaign_id, charity_name = event.get("id"), event.get("charity_name")
+        if not _safe_eventsub_text(campaign_id, maximum=256) or not _safe_eventsub_text(charity_name, maximum=256):
+            raise TwitchEventSubError("EventSub charity campaign identity is invalid.")
+        description = event.get("charity_description", "")
+        if not isinstance(description, str) or len(description) > 2000:
+            raise TwitchEventSubError("EventSub charity description is invalid.")
+        data = {"broadcaster_user_id": broadcaster_user_id, "id": campaign_id,
+                "charity_name": charity_name, "charity_description": description,
+                "charity_logo": event.get("charity_logo"), "charity_website": event.get("charity_website"),
+                "target_amount": amount(event.get("charity_target_amount"), "charity target amount")}
+        if event_type != "channel.charity_campaign.start":
+            data["current_amount"] = amount(event.get("current_amount"), "charity current amount")
+        occurred_at = _validated_eventsub_timestamp(event.get("started_at") if event_type == "channel.charity_campaign.start" else event.get("stopped_at") if event_type == "channel.charity_campaign.stop" else event.get("started_at"), "charity campaign timestamp")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=data.get("user_id"), occurred_at=occurred_at,
+        delivery_id=delivery_id, data=data)
 
 
 def normalize_goal_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -1892,6 +1952,15 @@ class TwitchEventSubSubscriptionClient:
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
+    def subscribe_charity(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        results = {}
+        for event_type in sorted(CHARITY_EVENT_TYPES):
+            body = {"type": event_type, "version": CHARITY_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}
+            results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
+        return results
+
     def subscribe_goals(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
         results = {}
         for event_type in sorted(GOAL_EVENT_TYPES):
@@ -3082,6 +3151,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_prediction_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in GOAL_EVENT_TYPES:
                 event = normalize_goal_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in CHARITY_EVENT_TYPES:
+                event = normalize_charity_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
                 event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == REWARD_REDEMPTION_TYPE:
@@ -3657,6 +3728,14 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             self._subscribe_optional(
+                "charity", getattr(self.broadcaster_subscription_client, "subscribe_charity", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": kind, "version": CHARITY_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(CHARITY_EVENT_TYPES)],
+                expected_session_generation=session_generation, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
                 "ad_breaks",
                 getattr(self.broadcaster_subscription_client, "subscribe_ad_break_begin", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
@@ -3684,7 +3763,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls", "predictions", "goals")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls", "predictions", "goals", "charity")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
