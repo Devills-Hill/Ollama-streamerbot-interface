@@ -1925,3 +1925,33 @@ class TwitchChatMessageDeleteActionTriggerTests(unittest.TestCase):
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["message_id"] = "other"
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
+
+class TwitchChatNotificationTriggerTests(unittest.TestCase):
+    def test_notice_type_anonymity_and_text_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z", delivery_id="notice-1",
+            data={"notice_type": "sub", "chatter_is_anonymous": False,
+                  "system_message": "Viewer subscribed at Tier 1.",
+                  "message": {"text": "Thanks for the support!"}})
+        router = NativeActionTriggerRouter()
+        matching = action("notice", "channel.chat.notification", config={
+            "notice_type": "sub", "anonymous": False, "system_message_contains": "subscribed",
+            "message_contains": "support"})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        self.assertEqual(router.route(event, [action("wrong-type", "channel.chat.notification",
+            config={"notice_type": "raid"})]), [])
+        self.assertEqual(router.route(event, [action("wrong-text", "channel.chat.notification",
+            config={"message_contains": "unrelated"})]), [])
+
+    def test_notice_trigger_rejects_malformed_filter_configuration(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100", account_id="100",
+            actor_id=None, occurred_at="2026-12-27T12:00:00Z", delivery_id="notice-2",
+            data={"notice_type": "sub", "chatter_is_anonymous": True,
+                  "system_message": "Anonymous user subscribed.", "message": {"text": ""}})
+        router = NativeActionTriggerRouter()
+        for config in ({"notice_type": ["sub"]}, {"anonymous": "true"},
+                       {"system_message_contains": ""}, {"unknown": "filter"}):
+            self.assertEqual(router.route(event, [action("bad", "channel.chat.notification", config=config)]), [])
