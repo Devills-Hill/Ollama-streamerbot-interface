@@ -45,6 +45,25 @@ class PointsStoreValidationTests(unittest.TestCase):
                 10,
             )
 
+    def test_bulk_award_applies_each_recipient_multiplier_atomically(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = PointsStore(Path(directory) / "points.json")
+            store.define("points", "Points", "Points", 0)
+            store.set_user_multiplier("points", "twitch", "viewer-1", 2)
+            store.set_user_multiplier("points", "twitch", "viewer-2", 0.5)
+            store.set_group_members("twitch", "vip", ["viewer-1"])
+            store.set_group_multiplier("points", "vip", 3)
+
+            self.assertEqual(store.award_many(
+                "points", [("twitch", "viewer-1"), ("twitch", "viewer-2")], 10,
+                operation_id="community-reward",
+            ), 2)
+            self.assertEqual(store.get_balance("points", "twitch", "viewer-1"), 60)
+            self.assertEqual(store.get_balance("points", "twitch", "viewer-2"), 5)
+
     def test_unhashable_membership_record_is_rejected_as_invalid_store(self):
         document = PointsStore._empty()
         document["definitions"]["points"] = {
