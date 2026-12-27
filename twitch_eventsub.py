@@ -2727,7 +2727,7 @@ class TwitchEventSubWebSocketClient:
                 "raids" if revoked_type == RAID_EVENT_TYPE else
                 "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
                 "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
-                "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else
+                "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else\n                "moderation" if revoked_type in BAN_EVENT_TYPES else
                 "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else None
             )
             reason = "subscription_" + status
@@ -2780,7 +2780,7 @@ class TwitchEventSubWebSocketClient:
                 if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
-                        for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks")
+                        for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")
                     ]
                     self.broadcaster_subscriptions_status = (
                         "enabled" if all(item == "enabled" for item in broadcaster_states)
@@ -3087,6 +3087,10 @@ class TwitchEventSubWebSocketClient:
                 }
                 for event_type in sorted(SUBSCRIPTION_EVENT_TYPES)
             ]
+            moderation_specs = [build_ban_subscription(
+                event_type=event_type, broadcaster_user_id=self.broadcaster_user_id,
+                moderator_user_id=self.bot_user_id, session_id=session_id,
+            ) for event_type in sorted(BAN_EVENT_TYPES)]
             self._subscribe_optional(
                 "reward_redemptions",
                 self.broadcaster_subscription_client.subscribe_reward_redemptions,
@@ -3101,6 +3105,12 @@ class TwitchEventSubWebSocketClient:
                 self.broadcaster_subscription_client.subscribe_channel_subscriptions,
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=subscription_specs,
+                expected_session_generation=session_generation, **common,
+            )
+            self._subscribe_optional(
+                "moderation", getattr(self.broadcaster_subscription_client, "subscribe_moderation", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=moderation_specs, moderator_user_id=self.bot_user_id,
                 expected_session_generation=session_generation, **common,
             )
             if self._stop.is_set():
