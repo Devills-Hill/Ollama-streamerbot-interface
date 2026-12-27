@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch Channel Update payload validation
+- Validate supplied title, category ID/name, language and content-classification labels even without optional filters; enforce bounded fields, numeric category IDs and unique label collections. Added four focused regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch Subscription identity and counter validation
 - Enforced broadcaster/channel scope, validated supplied broadcaster/actor/gifter identities and bounded display names; capped all subscription counters at 10 billion. Added regression tests including anonymous gift payload handling.
 - Tests added but not executed.
