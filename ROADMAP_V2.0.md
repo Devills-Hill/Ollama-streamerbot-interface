@@ -6692,3 +6692,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Persisted trigger type validation hardening
 - Applied the same explicit string-type guard to persisted trigger definitions, ensuring malformed array/object trigger types return the documented ValueError rather than failing during set membership.
 - Added malformed-type and valid-trigger regression cases. Tests added but not executed in this connector-only session.
+
+ 
+## 2026-12-27 — Twitch channel metadata validation
+- Tightened channel metadata parsing and the immutable channel-info model to reject control characters and unpaired Unicode surrogates in tags and classification-label IDs, matching the validation already applied to other Helix text fields.
+- Added parser and direct-model regression coverage. Tests added but not executed in this connector-only session.
