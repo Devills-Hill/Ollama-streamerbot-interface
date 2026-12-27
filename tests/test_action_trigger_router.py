@@ -7123,3 +7123,21 @@ class TwitchShoutoutDisplayNameFilterTests(unittest.TestCase):
         missing.data.pop("to_broadcaster_user_name")
         self.assertEqual(router.route(missing,[action("reject","channel.shoutout",
             config={"to_broadcaster_user_name":"Target Channel"})]),[])
+
+
+class TwitchCheerDisplayNameFilterTests(unittest.TestCase):
+    def test_cheerer_display_name_filter_matches_case_insensitively(self):
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.cheer",
+            channel_id="100",account_id="100",actor_id="200",occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="cheer-display-name",data={"broadcaster_user_id":"100",
+            "user_id":"200","user_login":"cheerer","user_name":"Some Cheerer",
+            "bits":250,"message":"cheers"})
+        router=NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event,[action("match","channel.cheer",
+            config={"user_name":"some cheerer"})])),1)
+        for config in ({"user_name":"Other"},{"user_name":""},{"user_name":None},
+                       {"user_name":"x"*101}):
+            self.assertEqual(router.route(event,[action("reject","channel.cheer",config=config)]),[])
+        event.data.pop("user_name")
+        self.assertEqual(router.route(event,[action("missing","channel.cheer",
+            config={"user_name":"Some Cheerer"})]),[])
