@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch chat command throttle integration
+- Added service-level coverage through `submit_twitch_chat_command_event`: a delivered command consumes its actor-specific cooldown, another actor can still execute, and the rolling profile rate limit blocks further commands. The regression uses the custom `?` prefix and asserts only admitted deliveries reach the handler. Test added, not executed (no local checkout).
+
 ## 2026-12-27 — Dispatch gate concurrency and rollback regression coverage
 - Added concurrent reservation stress coverage (16 simultaneous attempts; exactly one reservation per profile) and rollback coverage proving releasing a failed reservation restores prior committed cooldown/rate history without deleting it. Tests added, not executed (no local checkout).
 
