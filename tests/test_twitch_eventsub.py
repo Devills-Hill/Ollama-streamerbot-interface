@@ -1,0 +1,5703 @@
+"""Fixture-driven tests for the Twitch EventSub protocol boundary."""
+import json
+import unittest
+import threading
+import websocket
+import requests
+from unittest.mock import patch
+from twitch_user_oauth import TwitchUserOAuthTransientError
+
+from twitch_eventsub import (
+    EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
+    TwitchEventSubAuthenticationError,
+    TwitchEventSubShutdownError,
+    TwitchEventSubDeadlineError,
+    TwitchEventSubSubscriptionClient, build_chat_message_subscription,
+    build_chat_notification_subscription, normalize_shared_chat_raid_notification,
+    normalize_chat_notification, normalize_stream_lifecycle_notification,
+    normalize_follow_notification, build_follow_subscription, normalize_ban_notification, build_ban_subscription,
+    build_automod_message_subscription, normalize_automod_message_notification,
+    build_ad_break_begin_subscription, normalize_ad_break_begin_notification,
+    normalize_raid_notification, build_raid_subscription,
+    build_stream_lifecycle_subscription, parse_eventsub_frame,
+    TwitchEventSubWebSocketClient, _ReconnectRequested,
+)
+
+
+class TwitchAdBreakEventSubTests(unittest.TestCase):
+    def test_reward_redemption_subscription_rejects_unverified_scope_before_network(self):
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        client._create_subscription = lambda *args, **kwargs: self.fail("network call must not occur")
+        for broadcaster, session in (
+            ("", "session-1"), ("channel-1", ""), ("channel-1", "bad\n-session"),
+            ("１２３", "session-1"),
+        ):
+            with self.subTest(broadcaster=broadcaster, session=session), self.assertRaises(ValueError):
+                client.subscribe_reward_redemptions(
+                    broadcaster_user_id=broadcaster, session_id=session,
+                )
+
+    def test_reward_redemption_subscription_normalizes_verified_scope(self):
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        calls = []
+        client._create_subscription = lambda body, **kwargs: (
+            calls.append((body, kwargs)) or {"status": "enabled"}
+        )
+        result = client.subscribe_reward_redemptions(
+            broadcaster_user_id=" channel-1 ", session_id=" session-1 ",
+        )
+        self.assertEqual(result, {"status": "enabled"})
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(
+            {body["type"] for body, _ in calls},
+            {"channel.channel_points_custom_reward_redemption.add",
+             "channel.channel_points_custom_reward_redemption.update"},
+        )
+        for body, kwargs in calls:
+            self.assertEqual(body["condition"], {"broadcaster_user_id": "channel-1"})
+            self.assertEqual(body["transport"]["session_id"], "session-1")
+            self.assertEqual(kwargs["session_id"], "session-1")
+
+
+    def frame(self, **overrides):
+        event = {
+            "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
+            "is_automatic": True, "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+            "requester_user_id": "channel-1", "requester_user_login": "streamer",
+            "requester_user_name": "Streamer",
+        }
+        event.update(overrides)
+        return {
+            "metadata": {"message_type": "notification",
+                         "subscription_type": "channel.ad_break.begin",
+                         "message_id": "ad-delivery-1"},
+            "payload": {"event": event},
+        }
+
+    def test_build_ad_break_subscription_uses_broadcaster_and_current_session(self):
+        self.assertEqual(build_ad_break_begin_subscription(
+            broadcaster_user_id=" channel-1 ", session_id=" session-1 ",
+        ), {
+            "type": "channel.ad_break.begin", "version": "1",
+            "condition": {"broadcaster_user_id": "channel-1"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        })
+
+    def test_normalize_ad_break_notification_preserves_documented_facts(self):
+        event = normalize_ad_break_begin_notification(
+            self.frame(), broadcaster_user_id="channel-1",
+        )
+        self.assertEqual(event.event_type, "channel.ad_break.begin")
+        self.assertEqual(event.account_id, "channel-1")
+        self.assertEqual(event.actor_id, "channel-1")
+        self.assertEqual(event.delivery_id, "ad-delivery-1")
+        self.assertEqual(event.data["duration_seconds"], 90)
+        self.assertIs(event.data["is_automatic"], True)
+
+    def test_websocket_routes_ad_break_notification_to_normalized_callback(self):
+        received = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=received.append,
+        )
+        client._handle_frame(self.frame())
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0].event_type, "channel.ad_break.begin")
+        self.assertEqual(received[0].delivery_id, "ad-delivery-1")
+
+    def test_normalize_ad_break_rejects_wrong_channel_and_invalid_fields(self):
+        with self.assertRaises(TwitchEventSubError):
+            normalize_ad_break_begin_notification(self.frame(), broadcaster_user_id="other")
+        for overrides in (
+            {"duration_seconds": True}, {"duration_seconds": 86401},
+            {"is_automatic": "true"}, {"started_at": ""},
+            {"started_at": "not-a-timestamp"},
+            {"started_at": "2026-12-24T12:00:00"},
+            {"started_at": "2026-02-30T12:00:00Z"},
+            {"started_at": "2026-12-24T12:00:00Z\n"},
+            {"broadcaster_user_login": "streamer\ninvalid"},
+            {"broadcaster_user_name": "bad\ud800name"},
+            {"requester_user_id": "requester\x00id"},
+            {"requester_user_login": "requester\nlogin"},
+            {"requester_user_name": "bad\udfffname"},
+        ):
+            with self.subTest(overrides=overrides), self.assertRaises(TwitchEventSubError):
+                normalize_ad_break_begin_notification(
+                    self.frame(**overrides), broadcaster_user_id="channel-1",
+                )
+
+
+class FakeTokenProvider:
+    def get_valid_access_token(self):
+        return "user-access-token"
+
+class FailingRefreshTokenProvider:
+    def get_valid_access_token(self):
+        raise TwitchUserOAuthTransientError("sanitized refresh failure")
+
+
+class FakeResponse:
+    def __init__(self, status=202, payload=None, raw_body=None):
+        self.status_code = status
+        self.payload = payload if payload is not None else {"data": [{
+            "id": "sub-1", "status": "enabled", "type": "channel.chat.message",
+            "transport": {"session_id": "session-1"},
+        }]}
+        self.raw_body = raw_body if raw_body is not None else json.dumps(self.payload).encode("utf-8")
+        self.requested_chunk_sizes = []
+
+    def iter_content(self, chunk_size):
+        self.requested_chunk_sizes.append(chunk_size)
+        for offset in range(0, len(self.raw_body), chunk_size):
+            yield self.raw_body[offset:offset + chunk_size]
+
+    def close(self):
+        self.closed = True
+
+
+class FakeSession:
+    def __init__(self, response):
+        self.response = response
+        self.calls = []
+
+    def post(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        return self.response
+
+
+class TwitchEventSubReconciliationShutdownTests(unittest.TestCase):
+    def test_inventory_pagination_stops_before_requesting_next_page(self):
+        stop = {"value": False}
+        class PaginatedSession:
+            def __init__(self): self.calls = 0; self.responses = []
+            def get(self, url, **kwargs):
+                self.calls += 1
+                response = FakeResponse(status=200, payload={
+                    "data": [], "pagination": {"cursor": "next"} if self.calls == 1 else {},
+                })
+                self.responses.append(response)
+                stop["value"] = True
+                return response
+        session = PaginatedSession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client.list_subscriptions(should_stop=lambda: stop["value"])
+        self.assertEqual(session.calls, 1)
+        self.assertTrue(session.responses[0].closed)
+
+    def test_reconciliation_stops_before_next_create_after_shutdown(self):
+        stop = {"value": False}
+        class ReconcileSession:
+            def __init__(self): self.posts = 0
+            def get(self, url, **kwargs):
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+            def post(self, url, **kwargs):
+                self.posts += 1
+                stop["value"] = True
+                body = kwargs["json"]
+                return FakeResponse(status=202, payload={"data": [{
+                    "id": "created", "type": body["type"], "status": "enabled",
+                    "transport": {"session_id": "s"},
+                }]})
+        session = ReconcileSession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        desired = [
+            {"type": "channel.raid", "version": "1",
+             "condition": {"to_broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+            {"type": "channel.follow", "version": "2",
+             "condition": {"broadcaster_user_id": "c", "moderator_user_id": "b"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+        ]
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client.reconcile_subscriptions(
+                desired, session_id="s", should_stop=lambda: stop["value"],
+            )
+        self.assertEqual(session.posts, 1)
+
+
+class TwitchEventSubReconciliationDeadlineTests(unittest.TestCase):
+    def test_deadline_bounds_each_inventory_request_and_stops_pagination(self):
+        clock = {"now": 100.0}
+        class AdvancingResponse(FakeResponse):
+            def iter_content(self, chunk_size):
+                yield from super().iter_content(chunk_size)
+                clock["now"] += 4.0
+        class Session:
+            def __init__(self): self.calls = []; self.responses = []
+            def get(self, url, **kwargs):
+                self.calls.append(kwargs)
+                response = AdvancingResponse(status=200, payload={
+                    "data": [], "pagination": {"cursor": "next"},
+                })
+                self.responses.append(response)
+                return response
+        session = Session()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+            monotonic=lambda: clock["now"],
+        )
+        with self.assertRaises(TwitchEventSubDeadlineError):
+            client.reconcile_subscriptions([], session_id="s", timeout_seconds=5)
+        self.assertEqual(len(session.calls), 2)
+        self.assertEqual(session.calls[0]["timeout"], (3, 5))
+        self.assertEqual(session.calls[1]["timeout"], (1, 1))
+        self.assertTrue(all(response.closed for response in session.responses))
+
+    def test_remaining_deadline_is_passed_to_oauth_provider(self):
+        clock = {"now": 10.0}
+        class BoundedTokenProvider:
+            def __init__(self): self.timeouts = []
+            def get_valid_access_token(self):
+                raise AssertionError("Bounded OAuth method should be preferred")
+            def get_valid_access_token_with_timeout(self, timeout):
+                self.timeouts.append(timeout)
+                return "token"
+        class Session:
+            def get(self, url, **kwargs):
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+        provider = BoundedTokenProvider()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", provider, session=Session(),
+            monotonic=lambda: clock["now"],
+        )
+        self.assertEqual(
+            client.list_subscriptions(deadline=15.0),
+            [],
+        )
+        self.assertEqual(provider.timeouts, [(3, 5)])
+
+    def test_native_oauth_timeout_provider_rechecks_remaining_budget(self):
+        clock = {"now": 10.0}
+        class OAuthProvider:
+            def __init__(self): self.timeouts = []
+            def get_valid_access_token(self):
+                raise AssertionError("Native timeout-provider method should be preferred")
+            def get_valid_access_token_with_timeout_provider(self, provider):
+                self.timeouts.append(provider())
+                clock["now"] += 2.0
+                self.timeouts.append(provider())
+                return "token"
+        class Session:
+            def get(self, url, **kwargs):
+                self.kwargs = kwargs
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+        provider, session = OAuthProvider(), Session()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", provider, session=session, monotonic=lambda: clock["now"],
+        )
+        client.list_subscriptions(deadline=15.0)
+        self.assertEqual(provider.timeouts, [(3, 5), (3, 3)])
+        self.assertEqual(session.kwargs["timeout"], (3, 3))
+
+    def test_expired_deadline_prevents_create_request(self):
+        clock = {"now": 10.0}
+        class Session:
+            def __init__(self): self.posts = 0
+            def get(self, url, **kwargs):
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+            def post(self, url, **kwargs):
+                self.posts += 1
+                return FakeResponse(status=202)
+        session = Session()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+            monotonic=lambda: clock["now"],
+        )
+        desired = [{"type": "channel.raid", "version": "1",
+                    "condition": {"to_broadcaster_user_id": "c"},
+                    "transport": {"method": "websocket", "session_id": "s"}}]
+        # The token provider advances time while resolving credentials.
+        class SlowTokenProvider:
+            def __init__(self): self.calls = 0
+            def get_valid_access_token(self):
+                self.calls += 1
+                if self.calls == 2:
+                    clock["now"] += 3
+                return "token"
+        client.token_provider = SlowTokenProvider()
+        with self.assertRaises(TwitchEventSubDeadlineError):
+            client.reconcile_subscriptions(
+                desired, session_id="s", timeout_seconds=2,
+            )
+        self.assertEqual(session.posts, 0)
+
+
+class TwitchEventSubResponseCleanupTests(unittest.TestCase):
+    def test_response_close_failure_does_not_mask_successful_subscription(self):
+        class CloseFailureResponse(FakeResponse):
+            def close(self):
+                raise RuntimeError("cleanup failed")
+        payload = {"data": [{
+            "id": "sub-cleanup", "status": "enabled",
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "123", "user_id": "456"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }]}
+        session = FakeSession(CloseFailureResponse(status=202, payload=payload))
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+        )
+        result = client._create_subscription(
+            {"type": "channel.chat.message", "version": "1",
+             "condition": {"broadcaster_user_id": "123", "user_id": "456"},
+             "transport": {"method": "websocket", "session_id": "session-1"}},
+            expected_type="channel.chat.message", session_id="session-1",
+        )
+        self.assertEqual(result["subscription_id"], "sub-cleanup")
+
+
+class TwitchEventSubTokenValidationTests(unittest.TestCase):
+    def test_blank_access_token_is_rejected_before_subscription_request(self):
+        class BlankTokenProvider:
+            def get_valid_access_token(self):
+                return "  "
+        session = FakeSession(FakeResponse())
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", BlankTokenProvider(), session=session,
+        )
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._access_token()
+        self.assertEqual(getattr(session, "posts", 0), 0)
+
+    def test_reconciliation_rejects_non_finite_timeout_before_network(self):
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            session = FakeSession(FakeResponse())
+            client = TwitchEventSubSubscriptionClient(
+                "client-id", FakeTokenProvider(), session=session,
+            )
+            with self.assertRaises(ValueError):
+                client.reconcile_subscriptions([], session_id="s", timeout_seconds=invalid)
+            self.assertEqual(session.calls, [])
+
+    def test_expired_deadline_keeps_deadline_error_classification(self):
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=FakeSession(FakeResponse()),
+            monotonic=lambda: 10.0,
+        )
+        with self.assertRaises(TwitchEventSubDeadlineError):
+            client._access_token(deadline=9.0)
+
+    def test_unexpected_token_provider_failure_is_normalized(self):
+        class BrokenTokenProvider:
+            def get_valid_access_token(self):
+                raise RuntimeError("sensitive provider detail")
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", BrokenTokenProvider(), session=FakeSession(FakeResponse()),
+        )
+        with self.assertRaises(TwitchEventSubAuthenticationError) as raised:
+            client._access_token()
+        self.assertNotIn("sensitive provider detail", str(raised.exception))
+
+
+class TwitchEventSubTokenRefreshFailureTests(unittest.TestCase):
+    def test_subscription_refresh_failure_is_transient(self):
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FailingRefreshTokenProvider(), session=FakeSession(FakeResponse()),
+        )
+        with self.assertRaises(TwitchEventSubTransientError):
+            client.subscribe_chat_messages(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1",
+            )
+
+    def test_inventory_refresh_failure_is_transient(self):
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FailingRefreshTokenProvider(),
+        )
+        with self.assertRaises(TwitchEventSubTransientError):
+            client.list_subscriptions()
+
+
+class TwitchEventSubTests(unittest.TestCase):
+    def frame(self, message_type="notification"):
+        return {
+            "metadata": {
+                "message_id": "delivery-1", "message_type": message_type,
+                "subscription_type": "channel.chat.message",
+                "message_timestamp": "2026-12-23T12:00:00Z",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
+                "chatter_user_id": "viewer-1", "chatter_user_login": "viewer",
+                "chatter_user_name": "Viewer",
+                "message_id": "chat-message-1", "message": {"text": "hello"},
+            }},
+        }
+
+    def follow_frame(self):
+        return {
+            "metadata": {"message_id": "follow-1", "message_type": "notification",
+                         "subscription_type": "channel.follow"},
+            "payload": {"event": {"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                                  "user_login": "viewer", "user_name": "Viewer",
+                                  "followed_at": "2026-12-23T12:00:00Z"}},
+        }
+
+    def test_fatal_event_callback_is_counted_without_transport_failure(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(),
+            on_event=lambda event: (_ for _ in ()).throw(SystemExit("callback failure")),
+        )
+        client._handle_frame(self.frame())
+        self.assertEqual(client._notification_admitted, 0)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client._notification_callback_errors, 1)
+
+    def test_welcome_resets_keepalive_clock_for_new_session(self):
+        clock = {"now": 250.0}
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: clock["now"],
+        )
+        client._last_activity = 100.0
+        client._read_json = lambda _sock: {
+            "metadata": {"message_type": "session_welcome"},
+            "payload": {"session": {
+                "id": "replacement-session",
+                "keepalive_timeout_seconds": 30,
+            }},
+        }
+        session_id, timeout = client._welcome(object(), old_socket=object())
+        self.assertEqual((session_id, timeout), ("replacement-session", 30))
+        self.assertEqual(client._last_activity, 250.0)
+
+    def test_replacement_reconnect_signal_is_preserved_before_welcome(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=next"
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: 100.0, sleeper=lambda _delay: None,
+        )
+        reads = iter([{
+            "metadata": {"message_type": "session_reconnect"},
+            "payload": {"session": {"reconnect_url": reconnect_url}},
+        }])
+        client._read_json = lambda _sock: next(reads)
+        with self.assertRaises(_ReconnectRequested) as raised:
+            client._welcome(object(), deadline_seconds=24.0)
+        self.assertEqual(raised.exception.url, reconnect_url)
+
+    def test_malformed_old_session_frame_does_not_abort_replacement_welcome(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: 100.0, sleeper=lambda _delay: None,
+        )
+        reads = iter([
+            None,
+            {"metadata": {"message_type": "notification",
+                          "subscription_type": "unsupported.event"}},
+            {"metadata": {"message_type": "session_welcome"},
+             "payload": {"session": {
+                 "id": "replacement-session",
+                 "keepalive_timeout_seconds": 30,
+             }}},
+        ])
+        client._read_json = lambda _sock: next(reads)
+        self.assertEqual(
+            client._welcome(object(), old_socket=object()),
+            ("replacement-session", 30),
+        )
+
+    def test_retiring_socket_io_error_does_not_abort_replacement_welcome(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: 100.0, sleeper=lambda _delay: None,
+        )
+        reads = iter([
+            None,
+            OSError("retiring socket failed"),
+            {"metadata": {"message_type": "session_welcome"},
+             "payload": {"session": {
+                 "id": "replacement-session",
+                 "keepalive_timeout_seconds": 30,
+             }}},
+        ])
+        client._read_json = lambda _sock: next(reads)
+        self.assertEqual(
+            client._welcome(object(), old_socket=object()),
+            ("replacement-session", 30),
+        )
+
+    def test_fatal_retiring_socket_error_does_not_abort_replacement_welcome(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: 100.0, sleeper=lambda _delay: None,
+        )
+        reads = iter([
+            None,
+            SystemExit("retiring socket failed"),
+            {"metadata": {"message_type": "session_welcome"},
+             "payload": {"session": {
+                 "id": "replacement-session",
+                 "keepalive_timeout_seconds": 30,
+             }}},
+        ])
+        def read(_sock):
+            value = next(reads)
+            if isinstance(value, BaseException):
+                raise value
+            return value
+        client._read_json = read
+        self.assertEqual(
+            client._welcome(object(), old_socket=object()),
+            ("replacement-session", 30),
+        )
+
+    def test_retired_old_socket_notification_is_rejected_during_welcome_handoff(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: 100.0, sleeper=lambda _delay: None,
+        )
+        with client._status_lock:
+            client._session_id = "old-session"
+            client._session_generation = 3
+        received = []
+        client.on_event = lambda event: received.append(event) or True
+        replacement_reads = iter([None, {
+            "metadata": {"message_type": "session_welcome"},
+            "payload": {"session": {
+                "id": "new-session", "keepalive_timeout_seconds": 30,
+            }},
+        }])
+        def read(sock):
+            if sock is replacement_socket:
+                value = next(replacement_reads)
+                if value is None:
+                    with client._status_lock:
+                        client._session_id = "new-session"
+                        client._session_generation = 4
+                return value
+            return self.frame()
+        replacement_socket = object()
+        client._read_json = read
+        self.assertEqual(
+            client._welcome(replacement_socket, old_socket=object()),
+            ("new-session", 30),
+        )
+        self.assertEqual(received, [])
+        self.assertEqual(client._notification_admitted, 0)
+
+    def test_old_session_notification_does_not_refresh_replacement_keepalive(self):
+        clock = {"now": 250.0}
+        received = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: received.append(event) or True,
+            clock=lambda: clock["now"],
+        )
+        client._last_activity = 100.0
+        client._handle_frame(self.frame(), update_activity=False)
+        self.assertEqual(len(received), 1)
+        self.assertEqual(client._last_activity, 100.0)
+        client._handle_frame(
+            {"metadata": {"message_type": "session_keepalive"}}, update_activity=True,
+        )
+        self.assertEqual(client._last_activity, 250.0)
+
+    def test_notification_decoded_before_stop_is_not_admitted_after_shutdown(self):
+        admitted = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: admitted.append(event) or True,
+        )
+        client._stop.set()
+        client._handle_frame(self.frame())
+        self.assertEqual(admitted, [])
+        self.assertEqual(client._notification_admitted, 0)
+
+    def test_rejected_event_is_counted_without_transport_failure(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: False,
+        )
+        client._handle_frame(self.frame())
+        self.assertEqual(client._notification_admitted, 0)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client._notification_callback_errors, 0)
+
+    def test_follow_subscription_v2_and_normalization(self):
+        body = build_follow_subscription(
+            broadcaster_user_id="channel-1", moderator_user_id="bot-1", session_id="session-1",
+        )
+        self.assertEqual(body["version"], "2")
+        self.assertEqual(body["condition"]["moderator_user_id"], "bot-1")
+        event = normalize_follow_notification(self.follow_frame(), broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.follow")
+        self.assertEqual(event.actor_id, "viewer-1")
+        self.assertEqual(event.delivery_id, "follow-1")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_follow_notification(self.follow_frame(), broadcaster_user_id="other")
+
+    def raid_frame(self):
+        return {
+            "metadata": {"message_id": "raid-1", "message_type": "notification",
+                         "subscription_type": "channel.raid", "message_timestamp": "2026-12-23T12:05:00Z"},
+            "payload": {"event": {
+                "from_broadcaster_user_id": "raider-1", "from_broadcaster_user_login": "raider",
+                "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "channel-1",
+                "to_broadcaster_user_login": "channel", "to_broadcaster_user_name": "Channel",
+                "viewers": 42,
+            }},
+        }
+
+    def test_raid_subscription_and_notification_validation(self):
+        body = build_raid_subscription(broadcaster_user_id="channel-1", session_id="session-1")
+        self.assertEqual(body["version"], "1")
+        self.assertEqual(body["condition"], {"to_broadcaster_user_id": "channel-1"})
+        event = normalize_raid_notification(self.raid_frame(), broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.raid")
+        self.assertEqual(event.actor_id, "raider-1")
+        self.assertEqual(event.delivery_id, "raid-1")
+        self.assertEqual(event.data["viewers"], 42)
+        with self.assertRaises(TwitchEventSubError):
+            normalize_raid_notification(self.raid_frame(), broadcaster_user_id="other")
+        broken = self.raid_frame()
+        broken["payload"]["event"]["viewers"] = True
+        with self.assertRaises(TwitchEventSubError):
+            normalize_raid_notification(broken, broadcaster_user_id="channel-1")
+        for timestamp in ("", "not-a-timestamp", "2026-12-23T12:05:00", "2026-12-23T12:05:00Z\n"):
+            malformed = self.raid_frame()
+            malformed["metadata"]["message_timestamp"] = timestamp
+            with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
+                normalize_raid_notification(malformed, broadcaster_user_id="channel-1")
+    def test_subscription_notifications_reject_unsafe_optional_and_required_text(self):
+        for event_type, field in (
+            ("channel.subscribe", "user_login"),
+            ("channel.subscription.gift", "user_name"),
+            ("channel.subscription.message", "user_login"),
+            ("channel.subscription.end", "user_name"),
+        ):
+            frame = self._subscription_frame(event_type)
+            frame["payload"]["event"][field] = "unsafe\\nvalue"
+            with self.subTest(event_type=event_type, field=field):
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
+        frame = self._subscription_frame("channel.subscription.message")
+        frame["payload"]["event"]["message"]["text"] = "unsafe\\ttext"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
+        frame = self._subscription_frame("channel.subscription.gift")
+        frame["payload"]["event"]["gifter_user_login"] = "unsafe\\nlogin"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
+    @staticmethod
+    def _subscription_frame(event_type):
+        event = {
+            "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel",
+            "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+            "tier": "1000", "is_gift": False,
+        }
+        if event_type == "channel.subscription.gift":
+            event.update({"is_anonymous": False, "total": 1,
+                          "gifter_user_id": "gifter-1", "gifter_user_login": "gifter",
+                          "gifter_user_name": "Gifter"})
+        if event_type == "channel.subscription.message":
+            event.update({"cumulative_months": 2, "message": {"text": "hello"}})
+        return {
+            "metadata": {"message_id": "subscription-delivery", "message_type": "notification",
+                         "subscription_type": event_type, "subscription_version": "1",
+                         "message_timestamp": "2026-12-26T12:00:00Z"},
+            "payload": {"event": event},
+        }
+
+    def test_reward_redemption_update_accepts_terminal_status_transitions(self):
+        from twitch_eventsub import normalize_reward_redemption_update_notification
+        frame = {
+            "metadata": {
+                "message_id": "redeem-update-delivery",
+                "message_type": "notification",
+                "subscription_type": "channel.channel_points_custom_reward_redemption.update",
+                "subscription_version": "1",
+                "message_timestamp": "2026-12-26T12:05:00Z",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "user_id": "viewer-1", "user_login": "viewer",
+                "user_name": "Viewer", "id": "redemption-1",
+                "status": "fulfilled", "user_input": "",
+                "redeemed_at": "2026-12-26T12:00:00Z",
+                "reward": {"id": "reward-1", "title": "Hydrate",
+                           "prompt": "", "cost": 100},
+            }},
+        }
+        event = normalize_reward_redemption_update_notification(
+            frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.reward_redemption_update")
+        self.assertEqual(event.data["status"], "fulfilled")
+        self.assertEqual(event.occurred_at, "2026-12-26T12:05:00Z")
+        frame["payload"]["event"]["status"] = "canceled"
+        canceled = normalize_reward_redemption_update_notification(
+            frame, broadcaster_user_id="channel-1")
+        self.assertEqual(canceled.data["status"], "canceled")
+
+    def test_reward_redemption_add_rejects_terminal_statuses(self):
+        from twitch_eventsub import normalize_reward_redemption_notification
+        frame = {
+            "metadata": {
+                "message_id": "redeem-delivery-status",
+                "message_type": "notification",
+                "subscription_type": "channel.channel_points_custom_reward_redemption.add",
+                "subscription_version": "1",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "user_id": "viewer-1", "user_login": "viewer",
+                "user_name": "Viewer", "id": "redemption-1",
+                "status": "unfulfilled", "user_input": "",
+                "redeemed_at": "2026-12-26T12:00:00Z",
+                "reward": {"id": "reward-1", "title": "Hydrate",
+                           "prompt": "", "cost": 100},
+            }},
+        }
+        event = normalize_reward_redemption_notification(
+            frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.data["status"], "unfulfilled")
+        for status in ("fulfilled", "canceled"):
+            invalid = json.loads(json.dumps(frame))
+            invalid["payload"]["event"]["status"] = status
+            with self.subTest(status=status), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(
+                    invalid, broadcaster_user_id="channel-1")
+
+    def test_reward_redemption_subscription_and_notification_validation(self):
+        from twitch_eventsub import REWARD_REDEMPTION_TYPE, normalize_reward_redemption_notification
+        frame = {
+            "metadata": {"message_id": "redeem-delivery-1", "message_type": "notification",
+                         "subscription_type": REWARD_REDEMPTION_TYPE},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel_login",
+                "broadcaster_user_name": "Channel Display", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer",
+                "id": "redemption-1", "status": "unfulfilled",
+                "user_input": "hello", "redeemed_at": "2026-12-23T12:15:00Z",
+                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "Type a greeting", "cost": 100},
+            }},
+        }
+        event = normalize_reward_redemption_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.reward_redemption")
+        self.assertEqual(event.actor_id, "viewer-1")
+        self.assertEqual(event.delivery_id, "redeem-delivery-1")
+        self.assertEqual(event.data["reward"]["title"], "Say hello")
+        self.assertEqual(event.data["broadcaster_user_login"], "channel_login")
+        self.assertEqual(event.data["broadcaster_user_name"], "Channel Display")
+        for field in ("broadcaster_user_login", "broadcaster_user_name"):
+            invalid_identity = json.loads(json.dumps(frame))
+            invalid_identity["payload"]["event"][field] = ""
+            with self.subTest(field=field), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(
+                    invalid_identity, broadcaster_user_id="channel-1",
+                )
+        with self.assertRaises(TwitchEventSubError):
+            normalize_reward_redemption_notification(frame, broadcaster_user_id="other")
+        broken = dict(frame)
+        broken["payload"] = {"event": dict(frame["payload"]["event"], reward={
+            "id": "reward-1", "title": "Say hello", "prompt": "Type a greeting", "cost": True,
+        })}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_reward_redemption_notification(broken, broadcaster_user_id="channel-1")
+        unsafe_text_fields = (
+            ("user_id",), ("user_login",), ("user_name",), ("id",), ("user_input",),
+            ("reward", "id"), ("reward", "title"), ("reward", "prompt"),
+        )
+        for field_path in unsafe_text_fields:
+            invalid_text = json.loads(json.dumps(frame))
+            target = invalid_text["payload"]["event"]
+            for part in field_path[:-1]:
+                target = target[part]
+            target[field_path[-1]] = "unsafe\\ntext"
+            with self.subTest(field_path=field_path), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(
+                    invalid_text, broadcaster_user_id="channel-1",
+                )
+        for timestamp in ("not-a-timestamp", "2026-12-23T12:15:00",
+                          "2026-02-30T12:15:00Z", "2026-12-23T12:15:00Z\n"):
+            invalid_timestamp = json.loads(json.dumps(frame))
+            invalid_timestamp["payload"]["event"]["redeemed_at"] = timestamp
+            with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(
+                    invalid_timestamp, broadcaster_user_id="channel-1",
+                )
+
+    def test_reward_redemption_update_notification_is_normalized(self):
+        from twitch_eventsub import (
+            REWARD_REDEMPTION_UPDATE_TYPE,
+            normalize_reward_redemption_update_notification,
+        )
+        frame = {
+            "metadata": {"message_id": "update-delivery-1", "message_type": "notification",
+                         "subscription_type": REWARD_REDEMPTION_UPDATE_TYPE},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel_login",
+                "broadcaster_user_name": "Channel Display", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer",
+                "id": "redemption-1", "status": "fulfilled",
+                "user_input": "hello", "redeemed_at": "2026-12-24T12:15:00Z",
+                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100},
+            }},
+        }
+        event = normalize_reward_redemption_update_notification(
+            frame, broadcaster_user_id="channel-1",
+        )
+        self.assertEqual(event.event_type, "channel.reward_redemption_update")
+        self.assertEqual(event.data["status"], "fulfilled")
+        self.assertEqual(event.delivery_id, "update-delivery-1")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_reward_redemption_update_notification(
+                frame, broadcaster_user_id="other",
+            )
+
+    def test_broadcaster_subscription_client_uses_its_own_user_token(self):
+        class TokenProvider:
+            def get_valid_access_token(self): return "broadcaster-user-token"
+        class Response:
+            status_code = 202
+            def __init__(self, kind, session_id):
+                self.kind, self.session_id = kind, session_id
+            def json(self):
+                return {"data": [{"id": "sub-id", "status": "enabled", "type": self.kind,
+                                  "transport": {"session_id": self.session_id}}]}
+        class Session:
+            def __init__(self): self.calls = []
+            def post(self, url, **kwargs):
+                self.calls.append(kwargs)
+                body = kwargs["json"]
+                return Response(body["type"], body["transport"]["session_id"])
+        session = Session()
+        client = TwitchEventSubSubscriptionClient("client-id", TokenProvider(), session=session)
+        result = client.subscribe_channel_subscriptions(
+            broadcaster_user_id="channel-1", session_id="session-1",
+        )
+        self.assertEqual(len(result), 4)
+        self.assertEqual({call["headers"]["Authorization"] for call in session.calls},
+                         {"Bearer broadcaster-user-token"})
+        self.assertEqual({call["json"]["condition"]["broadcaster_user_id"] for call in session.calls},
+                         {"channel-1"})
+        reward = client.subscribe_reward_redemptions(
+            broadcaster_user_id="channel-1", session_id="session-1",
+        )
+        self.assertEqual(reward["type"], "channel.channel_points_custom_reward_redemption.add")
+        self.assertEqual(session.calls[-1]["headers"]["Authorization"], "Bearer broadcaster-user-token")
+
+    def test_channel_subscription_family_propagates_transient_failure(self):
+        from twitch_eventsub import TwitchEventSubTransientError
+        class TokenProvider:
+            def get_valid_access_token(self):
+                return "broadcaster-user-token"
+        class Session:
+            pass
+        client = TwitchEventSubSubscriptionClient("client-id", TokenProvider(), session=Session())
+        attempts = []
+        def create(body, *, expected_type, session_id):
+            attempts.append(expected_type)
+            if expected_type == "channel.subscription.gift":
+                raise TwitchEventSubTransientError("temporary service failure")
+            return {"status": "enabled", "type": expected_type}
+        client._create_subscription = create
+        with self.assertRaises(TwitchEventSubTransientError):
+            client.subscribe_channel_subscriptions(
+                broadcaster_user_id="channel-1", session_id="session-1",
+            )
+        self.assertEqual(attempts, ["channel.subscribe", "channel.subscription.gift"])
+
+    def test_optional_subscription_propagates_transient_failure(self):
+        from twitch_eventsub import TwitchEventSubTransientError
+        class BotSubscriptions:
+            def subscribe_chat_messages(self, **kwargs):
+                return {"chat": {"status": "enabled"}}
+            def subscribe_stream_lifecycle(self, **kwargs):
+                raise TwitchEventSubTransientError("temporary service failure")
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=BotSubscriptions(), on_event=lambda event: True,
+        )
+        with self.assertRaises(TwitchEventSubTransientError):
+            client._subscribe("session-1")
+
+    def test_channel_subscription_family_preserves_partial_success(self):
+        class TokenProvider:
+            def get_valid_access_token(self):
+                return "broadcaster-user-token"
+        class Response:
+            def __init__(self, event_type):
+                self.status_code = 202
+                self.event_type = event_type
+            def json(self):
+                if self.event_type == "channel.subscription.gift":
+                    return {"data": []}
+                return {"data": [{
+                    "id": "sub-" + self.event_type,
+                    "status": "enabled", "type": self.event_type,
+                    "transport": {"session_id": "session-1"},
+                }]}
+        class Session:
+            def __init__(self): self.calls = []
+            def post(self, url, **kwargs):
+                event_type = kwargs["json"]["type"]
+                self.calls.append(event_type)
+                return Response(event_type)
+        session = Session()
+        client = TwitchEventSubSubscriptionClient("client-id", TokenProvider(), session=session)
+        result = client.subscribe_channel_subscriptions(
+            broadcaster_user_id="channel-1", session_id="session-1",
+        )
+        self.assertEqual(len(session.calls), 4)
+        self.assertEqual(result["channel.subscribe"]["status"], "enabled")
+        self.assertEqual(result["channel.subscription.gift"]["status"], "unavailable")
+        self.assertEqual(result["channel.subscription.gift"]["reason"], "TwitchEventSubError")
+        self.assertEqual(result["channel.subscription.message"]["status"], "enabled")
+        self.assertEqual(result["channel.subscription.end"]["status"], "enabled")
+
+    def test_parse_validates_json_envelope_and_frame_size(self):
+        parsed = parse_eventsub_frame(json.dumps(self.frame()))
+        self.assertEqual(parsed["metadata"]["message_id"], "delivery-1")
+        with self.assertRaises(TwitchEventSubError):
+            parse_eventsub_frame("not json")
+        with self.assertRaises(TwitchEventSubError):
+            parse_eventsub_frame(" " * (256 * 1024 + 1))
+
+    def test_parse_rejects_unpaired_unicode_surrogates(self):
+        invalid_frames = (
+            '{"metadata":{"message_type":"ping"},"payload":{"text":"\\ud800"}}',
+            '{"metadata":{"message_type":"ping"},"payload":{"\\ud800":"value"}}',
+        )
+        for raw in invalid_frames:
+            with self.subTest(raw=raw):
+                with self.assertRaises(TwitchEventSubError):
+                    parse_eventsub_frame(raw)
+
+    def test_parse_rejects_excessively_nested_json_without_leaking_recursion_error(self):
+        nested = "[" * 2000 + "0" + "]" * 2000
+        raw = '{"metadata":{"message_type":"ping"},"payload":{"nested":' + nested + '}}'
+        self.assertLess(len(raw.encode("utf-8")), 256 * 1024)
+        with self.assertRaises(TwitchEventSubError):
+            parse_eventsub_frame(raw)
+
+    def test_parse_rejects_non_standard_json_constants(self):
+        for value in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(value=value):
+                with self.assertRaises(TwitchEventSubError):
+                    parse_eventsub_frame(
+                        '{"metadata":{"message_type":"ping","extension":' + value + '}}'
+                    )
+
+    def test_parse_rejects_duplicate_json_keys_at_any_depth(self):
+        invalid_frames = (
+            '{"metadata":{"message_type":"ping","message_type":"notification"}}',
+            '{"metadata":{"message_type":"ping"},"payload":{"event":{"id":"a","id":"b"}}}',
+        )
+        for raw in invalid_frames:
+            with self.subTest(raw=raw):
+                with self.assertRaises(TwitchEventSubError):
+                    parse_eventsub_frame(raw)
+
+    def test_subscription_body_uses_distinct_bot_and_broadcaster_ids(self):
+        body = build_chat_message_subscription(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1"
+        )
+        self.assertEqual(body["condition"], {
+            "broadcaster_user_id": "channel-1", "user_id": "bot-1"
+        })
+        self.assertEqual(body["transport"], {
+            "method": "websocket", "session_id": "session-1"
+        })
+        with self.assertRaises(ValueError):
+            build_chat_message_subscription(
+                broadcaster_user_id="", bot_user_id="bot-1", session_id="session-1"
+            )
+
+
+    def test_chat_notification_subscription_is_bot_and_broadcaster_scoped(self):
+        body = build_chat_notification_subscription(broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1")
+        self.assertEqual(body["type"], "channel.chat.notification")
+        self.assertEqual(body["version"], "1")
+        self.assertEqual(body["condition"], {"broadcaster_user_id": "channel-1", "user_id": "bot-1"})
+
+    def test_chat_subscription_builders_reject_unpaired_surrogates(self):
+        builders = (build_chat_message_subscription, build_chat_notification_subscription)
+        for builder in builders:
+            for field in ("broadcaster_user_id", "bot_user_id", "session_id"):
+                values = {
+                    "broadcaster_user_id": "channel-1",
+                    "bot_user_id": "bot-1",
+                    "session_id": "session-1",
+                }
+                values[field] = "invalid-\\ud800"
+                with self.subTest(builder=builder.__name__, field=field):
+                    with self.assertRaises(ValueError):
+                        builder(**values)
+
+    def test_shared_chat_raid_notice_normalizes_structured_raider_not_system_text(self):
+        frame = {"metadata": {"message_id": "shared-raid-delivery", "message_type": "notification",
+                             "subscription_type": "channel.chat.notification", "message_timestamp": "2026-12-25T12:00:00Z"},
+                 "payload": {"event": {"broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
+                     "broadcaster_user_name": "Channel", "notice_type": "shared_chat_raid",
+                     "system_message": "Display-only text must not become chat input",
+                     "shared_chat_raid": {"user_id": "raider-1", "user_login": "raider", "user_name": "Raider", "viewer_count": 37}}}}
+        event = normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.raid")
+        self.assertEqual(event.actor_id, "raider-1")
+        self.assertEqual(event.delivery_id, "shared-raid-delivery")
+        self.assertEqual(event.data["from_broadcaster_user_id"], "raider-1")
+        self.assertEqual(event.data["viewers"], 37)
+        self.assertNotIn("system_message", event.data)
+
+    def test_shared_chat_raid_rejects_malformed_optional_timestamp(self):
+        for timestamp in ("", "not-a-timestamp", "2026-12-25T12:00:00",
+                          "2026-02-30T12:00:00Z", "2026-12-25T12:00:00Z\n"):
+            frame = {"metadata": {
+                "message_id": "shared-raid-delivery", "message_type": "notification",
+                "subscription_type": "channel.chat.notification", "message_timestamp": timestamp,
+            }, "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "notice_type": "shared_chat_raid",
+                "shared_chat_raid": {
+                    "user_id": "raider-1", "user_login": "raider",
+                    "user_name": "Raider", "viewer_count": 37,
+                },
+            }}}
+            with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
+                normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
+
+    def test_shared_chat_raid_rejects_non_string_notice_type_without_type_error(self):
+        for notice_type in (None, True, 1, [], {}):
+            with self.subTest(notice_type=notice_type):
+                frame = {"metadata": {"message_id": "delivery", "message_type": "notification",
+                                     "subscription_type": "channel.chat.notification"},
+                         "payload": {"event": {"broadcaster_user_id": "channel-1",
+                                     "notice_type": notice_type}}}
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
+
+    def test_chat_notification_ignores_non_shared_raid_notices_and_rejects_bad_raid(self):
+        frame = {"metadata": {"message_id": "notice-1", "message_type": "notification", "subscription_type": "channel.chat.notification"},
+                 "payload": {"event": {"broadcaster_user_id": "channel-1", "notice_type": "sub"}}}
+        self.assertIsNone(normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1"))
+        frame["payload"]["event"].update({"notice_type": "shared_chat_raid", "shared_chat_raid": {
+            "user_id": "raider-1", "user_login": "raider", "user_name": "Raider", "viewer_count": True}})
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
+
+    def test_notification_maps_provider_delivery_id_and_chat_identity(self):
+        event = normalize_chat_notification(
+            self.frame(), broadcaster_user_id="channel-1", bot_user_id="bot-1"
+        )
+        self.assertEqual(event.delivery_id, "delivery-1")
+        self.assertEqual(event.deduplication_key, "twitch:twitch:delivery-1")
+        self.assertEqual(event.channel_id, "channel-1")
+        self.assertEqual(event.actor_id, "viewer-1")
+        self.assertEqual(event.data["message"], "hello")
+        self.assertEqual(event.data["message_id"], "chat-message-1")
+        self.assertEqual(event.data["user"], "viewer")
+
+    def test_chat_message_requires_complete_safe_participant_profiles(self):
+        for field in ("broadcaster_user_login", "broadcaster_user_name",
+                      "chatter_user_login", "chatter_user_name"):
+            for invalid in (None, "", "bad\nvalue", "bad\\ud800"):
+                with self.subTest(field=field, invalid=repr(invalid)):
+                    frame = self.frame()
+                    frame["payload"]["event"][field] = invalid
+                    with self.assertRaises(TwitchEventSubError):
+                        normalize_chat_notification(
+                            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                        )
+
+    def test_chat_message_rejects_unsafe_chatter_id(self):
+        for invalid in ("", " ", "bad\nvalue", "bad\\ud800"):
+            with self.subTest(invalid=repr(invalid)):
+                frame = self.frame()
+                frame["payload"]["event"]["chatter_user_id"] = invalid
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
+
+    def test_chat_message_rejects_unsafe_text_message_ids_and_badge_ids(self):
+        cases = (
+            ("message_text", "bad\ntext"),
+            ("message_text", "bad\ud800text"),
+            ("message_id", "bad\x00id"),
+            ("badge_set_id", "bad\nbadge"),
+            ("badge_set_id", "bad\udfffbadge"),
+        )
+        for field, invalid in cases:
+            with self.subTest(field=field, invalid=repr(invalid)):
+                frame = self.frame()
+                event = frame["payload"]["event"]
+                if field == "message_text":
+                    event["message"]["text"] = invalid
+                elif field == "message_id":
+                    event["message_id"] = invalid
+                else:
+                    event["badges"] = [{"set_id": invalid}]
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
+
+    def test_chat_notification_rejects_malformed_delivery_timestamps(self):
+        invalid_timestamps = (
+            "", "not-a-date", "2026-12-23T12:00:00",
+            "2026-02-30T12:00:00Z", "2026-12-23T12:00:00Z\n",
+        )
+        for timestamp in invalid_timestamps:
+            with self.subTest(timestamp=timestamp):
+                frame = self.frame()
+                frame["metadata"]["message_timestamp"] = timestamp
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
+
+    def test_chat_notification_normalizes_only_documented_role_badges(self):
+        frame = self.frame()
+        frame["payload"]["event"]["badges"] = [
+            {"set_id": "subscriber", "id": "12", "info": ""},
+            {"set_id": "moderator", "id": "1", "info": ""},
+            {"set_id": "unknown-custom", "id": "1", "info": ""},
+        ]
+        event = normalize_chat_notification(
+            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
+        )
+        self.assertEqual(event.data["roles"], ["moderator", "subscriber"])
+
+    def test_chat_notification_derives_broadcaster_role_from_verified_identity(self):
+        frame = self.frame()
+        frame["payload"]["event"]["chatter_user_id"] = "channel-1"
+        event = normalize_chat_notification(
+            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
+        )
+        self.assertEqual(event.data["roles"], ["broadcaster"])
+
+    def test_chat_notification_rejects_malformed_role_badges(self):
+        frame = self.frame()
+        frame["payload"]["event"]["badges"] = [{"set_id": ["moderator"]}]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_notification(
+                frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
+            )
+
+    def test_chat_notification_requires_real_message_id_separate_from_delivery_id(self):
+        frame = self.frame()
+        frame["payload"]["event"].pop("message_id")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
+        frame = self.frame()
+        frame["payload"]["event"]["message_id"] = ["not-an-id"]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
+
+    def test_notification_rejects_wrong_channel_or_missing_delivery_id(self):
+        frame = self.frame()
+        frame["payload"]["event"]["broadcaster_user_id"] = "other"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
+        frame = self.frame()
+        frame["metadata"].pop("message_id")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_notification(frame, broadcaster_user_id="channel-1", bot_user_id="bot-1")
+
+    def test_stream_lifecycle_subscription_body_is_broadcaster_scoped(self):
+        for event_type in ("stream.online", "stream.offline"):
+            body = build_stream_lifecycle_subscription(
+                event_type=event_type, broadcaster_user_id="channel-1", session_id="session-1",
+            )
+            self.assertEqual(body["type"], event_type)
+            self.assertEqual(body["version"], "1")
+            self.assertEqual(body["condition"], {"broadcaster_user_id": "channel-1"})
+            self.assertEqual(body["transport"], {
+                "method": "websocket", "session_id": "session-1",
+            })
+        with self.assertRaises(ValueError):
+            build_stream_lifecycle_subscription(
+                event_type="channel.follow", broadcaster_user_id="channel-1",
+                session_id="session-1",
+            )
+
+    def test_stream_lifecycle_helpers_reject_unhashable_event_types(self):
+        with self.assertRaises(ValueError):
+            build_stream_lifecycle_subscription(
+                event_type=["stream.online"], broadcaster_user_id="channel-1",
+                session_id="session-1",
+            )
+        frame = {
+            "metadata": {"message_id": "id", "message_type": "notification",
+                         "subscription_type": ["stream.online"]},
+            "payload": {"event": {"broadcaster_user_id": "channel-1"}},
+        }
+        with self.assertRaises(TwitchEventSubError):
+            normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
+
+    def test_stream_lifecycle_notification_normalizes_delivery_and_channel(self):
+        for event_type in ("stream.online", "stream.offline"):
+            frame = {
+                "metadata": {"message_id": "stream-delivery", "message_type": "notification",
+                             "subscription_type": event_type,
+                             "message_timestamp": "2026-12-23T12:00:00Z"},
+                "payload": {"event": {
+                    "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "broadcaster",
+                    "broadcaster_user_name": "Broadcaster",
+                    "id": "stream-1",
+                    "started_at": "2026-12-23T11:59:00Z",
+                }},
+            }
+            event = normalize_stream_lifecycle_notification(
+                frame, broadcaster_user_id="channel-1",
+            )
+            self.assertEqual(event.event_type, event_type)
+            self.assertEqual(event.delivery_id, "stream-delivery")
+            self.assertEqual(event.channel_id, "channel-1")
+        frame["payload"]["event"]["broadcaster_user_id"] = "other"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
+
+    def test_stream_lifecycle_rejects_invalid_started_at_timestamps(self):
+        invalid_timestamps = (
+            "", "not-a-date", "2026-12-23T11:59:00",
+            "2026-02-30T11:59:00Z", "2026-12-23T11:59:00Z\n",
+        )
+        for timestamp in invalid_timestamps:
+            with self.subTest(timestamp=timestamp):
+                frame = {
+                    "metadata": {"message_id": "stream-delivery",
+                                 "message_type": "notification",
+                                 "subscription_type": "stream.online"},
+                    "payload": {"event": {
+                        "broadcaster_user_id": "channel-1",
+                        "broadcaster_user_login": "broadcaster",
+                        "broadcaster_user_name": "Broadcaster",
+                        "id": "stream-1", "type": "live",
+                        "started_at": timestamp,
+                    }},
+                }
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_stream_lifecycle_notification(
+                        frame, broadcaster_user_id="channel-1",
+                    )
+
+    def test_stream_lifecycle_subscriptions_are_created_for_both_event_types(self):
+        class SequenceSession:
+            def __init__(self):
+                self.calls = []
+            def post(self, url, **kwargs):
+                self.calls.append(kwargs["json"])
+                kind = kwargs["json"]["type"]
+                return FakeResponse(payload={"data": [{
+                    "id": "sub-" + kind, "status": "enabled", "type": kind,
+                    "transport": {"session_id": "session-1"},
+                }]})
+        session = SequenceSession()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+        )
+        results = client.subscribe_stream_lifecycle(
+            broadcaster_user_id="channel-1", session_id="session-1",
+        )
+        self.assertEqual([item["type"] for item in results],
+                         ["stream.online", "stream.offline"])
+        self.assertEqual([item["type"] for item in session.calls],
+                         ["stream.online", "stream.offline"])
+
+    def test_list_subscriptions_returns_validated_metadata_and_paginates(self):
+        class InventorySession:
+            def __init__(self): self.calls, self.responses = [], []
+            def get(self, url, **kwargs):
+                self.calls.append((url, kwargs))
+                if len(self.calls) == 1:
+                    response = FakeResponse(status=200, payload={"data": [{
+                        "id": "sub-1", "type": "channel.chat.message",
+                        "version": "1", "status": "enabled",
+                        "condition": {"broadcaster_user_id": "channel-1"},
+                        "transport": {"method": "websocket", "session_id": "session-1"},
+                    }], "pagination": {"cursor": "next-page"}})
+                else:
+                    response = FakeResponse(status=200, payload={"data": [], "pagination": {}})
+                self.responses.append(response)
+                return response
+        session = InventorySession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        result = client.list_subscriptions(status="enabled")
+        self.assertEqual(result[0]["id"], "sub-1")
+        self.assertEqual(result[0]["transport"]["session_id"], "session-1")
+        self.assertEqual(session.calls[0][0], SUBSCRIPTIONS_URL)
+        self.assertEqual(session.calls[0][1]["params"], {"first": "100", "status": "enabled"})
+        self.assertEqual(session.calls[1][1]["params"], {
+            "first": "100", "status": "enabled", "after": "next-page",
+        })
+        self.assertEqual(len(session.responses), 2)
+        self.assertTrue(all(response.closed for response in session.responses))
+
+
+    def test_list_subscriptions_rejects_repeated_cursor_and_page_overrun(self):
+        class RepeatingSession:
+            def get(self, url, **kwargs):
+                return FakeResponse(status=200, payload={"data": [], "pagination": {"cursor": "same"}})
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=RepeatingSession(),
+        )
+        with self.assertRaises(TwitchEventSubError):
+            client.list_subscriptions(max_pages=2)
+
+    def test_list_subscriptions_rejects_invalid_page_bound(self):
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider())
+        with self.assertRaises(ValueError):
+            client.list_subscriptions(max_pages=0)
+
+    def test_reconciliation_planner_matches_missing_stale_and_isolates_sessions(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+        desired = [
+            {"type": "channel.chat.message", "version": "1",
+             "condition": {"broadcaster_user_id": "channel-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+            {"type": "channel.follow", "version": "2",
+             "condition": {"broadcaster_user_id": "channel-1", "moderator_user_id": "bot-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+        ]
+        inventory = [
+            {"id": "chat-ok", "type": "channel.chat.message", "version": "1", "status": "enabled",
+             "condition": {"broadcaster_user_id": "channel-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+            {"id": "follow-old", "type": "channel.follow", "version": "1", "status": "enabled",
+             "condition": {"moderator_user_id": "bot-1", "broadcaster_user_id": "channel-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+            {"id": "old-session", "type": "channel.follow", "version": "2", "status": "enabled",
+             "condition": {"broadcaster_user_id": "channel-1", "moderator_user_id": "bot-1"},
+             "transport": {"method": "websocket", "session_id": "session-old"}},
+            {"id": "other-type", "type": "channel.raid", "version": "1", "status": "enabled",
+             "condition": {"to_broadcaster_user_id": "channel-1"},
+             "transport": {"method": "websocket", "session_id": "session-new"}},
+        ]
+        plan = plan_subscription_reconciliation(desired, inventory, session_id="session-new")
+        self.assertEqual([item["subscription_id"] for item in plan["matched"]], ["chat-ok"])
+        self.assertEqual([item["type"] for item in plan["missing"]], ["channel.follow"])
+        self.assertEqual([item["id"] for item in plan["stale"]], ["follow-old"])
+        self.assertEqual({item["id"] for item in plan["unrelated"]}, {"old-session", "other-type"})
+
+    def test_reconciliation_planner_accepts_full_bounded_two_thousand_record_inventory(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+        inventory = [{
+            "id": f"subscription-{index}", "type": "channel.raid",
+            "version": "1", "status": "enabled",
+            "condition": {"to_broadcaster_user_id": f"channel-{index}"},
+            "transport": {"method": "websocket", "session_id": "other-session"},
+        } for index in range(2000)]
+        plan = plan_subscription_reconciliation([], inventory, session_id="current-session")
+        self.assertEqual(len(plan["unrelated"]), 2000)
+
+    def test_inventory_condition_validator_rejects_non_finite_numbers(self):
+        from twitch_eventsub import _validate_eventsub_condition_account_ids
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            self.assertFalse(_validate_eventsub_condition_account_ids({"threshold": invalid}))
+        self.assertTrue(_validate_eventsub_condition_account_ids({"threshold": 1.5}))
+
+    def test_reconciliation_planner_rejects_non_finite_condition_numbers(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            desired = [{
+                "type": "channel.raid", "version": "1",
+                "condition": {"threshold": invalid},
+                "transport": {"method": "websocket", "session_id": "s"},
+            }]
+            with self.assertRaises(ValueError):
+                plan_subscription_reconciliation(desired, [], session_id="s")
+
+    def test_reconciliation_planner_is_deterministic_and_rejects_bad_inputs(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+        desired = [
+            {"type": "channel.raid", "version": "1", "condition": {"to_broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+            {"type": "channel.follow", "version": "2", "condition": {"broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+        ]
+        first = plan_subscription_reconciliation(desired, [], session_id="s")
+        second = plan_subscription_reconciliation(list(reversed(desired)), [], session_id="s")
+        self.assertEqual(first, second)
+        duplicate = [desired[0], dict(desired[0])]
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation(duplicate, [], session_id="s")
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation([dict(desired[0], transport={"method": "websocket", "session_id": "elsewhere"})], [], session_id="s")
+        with self.assertRaises(ValueError):
+            plan_subscription_reconciliation(desired, [dict(id="same", type="x", version="1", status="enabled", condition={}, transport={"method": "websocket", "session_id": "s"}),
+                                                       dict(id="same", type="x", version="1", status="enabled", condition={}, transport={"method": "websocket", "session_id": "s"})], session_id="s")
+
+    def test_reconcile_subscriptions_creates_only_missing_and_never_deletes(self):
+        class ReconcileSession:
+            def __init__(self): self.get_calls = 0; self.posts = []
+            def get(self, url, **kwargs):
+                self.get_calls += 1
+                return FakeResponse(status=200, payload={"data": [{
+                    "id": "already", "type": "channel.chat.message", "version": "1",
+                    "status": "enabled", "condition": {"broadcaster_user_id": "c"},
+                    "transport": {"method": "websocket", "session_id": "s"},
+                }], "pagination": {}})
+            def post(self, url, **kwargs):
+                self.posts.append(kwargs["json"])
+                body = kwargs["json"]
+                return FakeResponse(status=202, payload={"data": [{
+                    "id": "created", "type": body["type"], "status": "enabled",
+                    "transport": {"session_id": "s"},
+                }]})
+        session = ReconcileSession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        desired = [
+            {"type": "channel.chat.message", "version": "1", "condition": {"broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+            {"type": "channel.raid", "version": "1", "condition": {"to_broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+        ]
+        result = client.reconcile_subscriptions(desired, session_id="s")
+        self.assertEqual(len(session.posts), 1)
+        self.assertEqual(session.posts[0]["type"], "channel.raid")
+        self.assertEqual([item["subscription_id"] for item in result["matched"]], ["already", "created"])
+        self.assertEqual(result["missing"], [])
+        self.assertEqual(result["created"][0]["subscription_id"], "created")
+
+    def test_reconcile_subscriptions_recovers_provider_conflict_from_fresh_inventory(self):
+        from twitch_eventsub import TwitchEventSubConflictError
+        class ConflictSession:
+            def __init__(self): self.get_calls = 0; self.post_calls = 0
+            def get(self, url, **kwargs):
+                self.get_calls += 1
+                data = [] if self.get_calls == 1 else [{
+                    "id": "raced", "type": "channel.raid", "version": "1", "status": "enabled",
+                    "condition": {"to_broadcaster_user_id": "c"},
+                    "transport": {"method": "websocket", "session_id": "s"},
+                }]
+                return FakeResponse(status=200, payload={"data": data, "pagination": {}})
+            def post(self, url, **kwargs):
+                self.post_calls += 1
+                raise AssertionError("Use a conflict response rather than an exception")
+        session = ConflictSession()
+        def post(url, **kwargs):
+            session.post_calls += 1
+            return FakeResponse(status=409, payload={})
+        session.post = post
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        desired = [{"type": "channel.raid", "version": "1", "condition": {"to_broadcaster_user_id": "c"},
+                    "transport": {"method": "websocket", "session_id": "s"}}]
+        result = client.reconcile_subscriptions(desired, session_id="s")
+        self.assertEqual(session.post_calls, 1)
+        self.assertEqual(session.get_calls, 2)
+        self.assertEqual(result["matched"][0]["subscription_id"], "raced")
+        self.assertEqual(result["conflicts_recovered"], 1)
+
+    def test_conflict_refresh_preserves_prior_successful_creations(self):
+        class PartialInventorySession:
+            def __init__(self):
+                self.get_calls = 0
+                self.post_calls = []
+            def get(self, url, **kwargs):
+                self.get_calls += 1
+                data = []
+                if self.get_calls == 2:
+                    data = [{
+                        "id": "raced-second", "type": "channel.raid", "version": "1",
+                        "status": "enabled", "condition": {"to_broadcaster_user_id": "c"},
+                        "transport": {"method": "websocket", "session_id": "s"},
+                    }]
+                return FakeResponse(status=200, payload={"data": data, "pagination": {}})
+            def post(self, url, **kwargs):
+                body = kwargs["json"]
+                self.post_calls.append(body["type"])
+                if body["type"] == "channel.raid":
+                    return FakeResponse(status=409, payload={})
+                return FakeResponse(status=202, payload={"data": [{
+                    "id": "created-first", "status": "enabled",
+                    "type": body["type"], "transport": {"session_id": "s"},
+                }]})
+        session = PartialInventorySession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        desired = [
+            {"type": "channel.chat.message", "version": "1",
+             "condition": {"broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+            {"type": "channel.raid", "version": "1",
+             "condition": {"to_broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+        ]
+        result = client.reconcile_subscriptions(desired, session_id="s")
+        self.assertEqual(session.post_calls, ["channel.chat.message", "channel.raid"])
+        self.assertEqual(session.get_calls, 2)
+        self.assertEqual(
+            {item["subscription_id"] for item in result["matched"]},
+            {"created-first", "raced-second"},
+        )
+        self.assertEqual(result["missing"], [])
+        self.assertEqual([item["subscription_id"] for item in result["created"]], ["created-first"])
+
+    def test_reconcile_subscriptions_rejects_invalid_retry_bound_before_network(self):
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider())
+        with self.assertRaises(ValueError):
+            client.reconcile_subscriptions([], session_id="s", max_conflict_retries=4)
+
+    def test_subscription_uses_user_token_and_checks_enabled_ack(self):
+        session = FakeSession(FakeResponse())
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        result = client.subscribe_chat_messages(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1"
+        )
+        self.assertEqual(result["subscription_id"], "sub-1")
+        url, call = session.calls[0]
+        self.assertEqual(url, SUBSCRIPTIONS_URL)
+        self.assertEqual(call["headers"]["Authorization"], "Bearer user-access-token")
+        self.assertEqual(call["headers"]["Client-Id"], "client-id")
+        self.assertEqual(call["json"]["transport"]["session_id"], "session-1")
+        self.assertTrue(call["stream"])
+        self.assertEqual(call["timeout"], (3, 5))
+        self.assertEqual(call["timeout"], (3, 5))
+        self.assertTrue(session.response.closed)
+
+    def test_subscription_response_is_closed_for_provider_error_statuses(self):
+        for status in (400, 401, 409, 429, 503):
+            with self.subTest(status=status):
+                response = FakeResponse(status=status)
+                session = FakeSession(response)
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=session,
+                )
+                with self.assertRaises(TwitchEventSubError):
+                    client._create_subscription(
+                        {"type": "channel.chat.message"}, 
+                        expected_type="channel.chat.message", session_id="session-1",
+                    )
+                self.assertTrue(response.closed)
+
+
+    def test_subscription_fails_closed_when_ack_is_not_enabled(self):
+        response = FakeResponse(payload={"data": [{
+            "id": "sub-1", "status": "websocket_disconnected",
+            "type": "channel.chat.message",
+            "transport": {"session_id": "session-1"},
+        }]})
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=FakeSession(response)
+        )
+        with self.assertRaises(TwitchEventSubError):
+            client.subscribe_chat_messages(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1"
+            )
+        self.assertTrue(response.closed)
+
+
+
+class FakeSocket:
+    def __init__(self, items=()):
+        self.items = list(items)
+        self.closed = False
+        self.pongs = []
+
+    def recv_data(self, control_frame=True):
+        if self.items:
+            return self.items.pop(0)
+        raise websocket.WebSocketTimeoutException("timeout")
+
+    def pong(self, payload):
+        self.pongs.append(payload)
+
+    def close(self):
+        self.closed = True
+
+
+class FakeSubscriptionClient:
+    def __init__(self):
+        self.sessions = []
+
+    def subscribe_chat_messages(self, **kwargs):
+        self.sessions.append(kwargs)
+        return {"subscription_id": "sub-1", "status": "enabled",
+                "session_id": kwargs["session_id"]}
+
+    def subscribe_stream_lifecycle(self, **kwargs):
+        self.lifecycle = kwargs
+        return [{"type": "stream.online"}, {"type": "stream.offline"}]
+
+    def subscribe_follows(self, **kwargs):
+        self.follow = kwargs
+        return {"type": "channel.follow"}
+
+    def subscribe_raids(self, **kwargs):
+        self.raid = kwargs
+        return {"type": "channel.raid"}
+
+
+class TwitchEventSubLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        self.events = []
+        self.statuses = []
+        self.subscriptions = FakeSubscriptionClient()
+        self.client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=self.subscriptions,
+            on_event=self.events.append,
+            on_status=lambda state, detail="": self.statuses.append((state, detail)),
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            clock=lambda: 100.0, sleeper=lambda delay: None,
+        )
+
+    def test_rejected_runtime_event_callback_is_counted_and_socket_stays_connected(self):
+        self.client.on_event = lambda event: False
+        self.client._set_state("connected")
+        self.client._handle_frame(self.frame())
+        self.assertEqual(self.client.state, "connected")
+        self.assertEqual(self.client._notification_rejected, 1)
+
+    def test_session_subscription_reconciles_required_chat_for_welcomed_session(self):
+        calls = []
+        class ReconciledSubscriptions(FakeSubscriptionClient):
+            def reconcile_subscriptions(self, desired, *, session_id):
+                calls.append((desired, session_id))
+                return {
+                    "matched": [{"subscription_id": "already-enabled", "status": "enabled"}],
+                    "created": [], "missing": [],
+                }
+            def subscribe_chat_messages(self, **kwargs):
+                raise AssertionError("Production reconciliation path must be used")
+        subscriptions = ReconciledSubscriptions()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=subscriptions, on_event=lambda event: True,
+        )
+        result = client._subscribe("fresh-session")
+        self.assertEqual(len(calls), 1)
+        desired, reconciled_session = calls[0]
+        self.assertEqual(reconciled_session, "fresh-session")
+        self.assertEqual(desired, [{
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "transport": {"method": "websocket", "session_id": "fresh-session"},
+        }])
+        self.assertEqual(result["subscription_id"], "already-enabled")
+        self.assertEqual(result["session_id"], "fresh-session")
+        self.assertEqual(subscriptions.lifecycle["session_id"], "fresh-session")
+
+    def test_shutdown_between_optional_specs_skips_remaining_event_types(self):
+        calls = []
+        class ReconciledSubscriptions(FakeSubscriptionClient):
+            def reconcile_subscriptions(inner_self, desired, *, session_id):
+                event_type = desired[0]["type"]
+                calls.append(event_type)
+                if event_type == "channel.chat.message":
+                    return {"matched": [{"subscription_id": "chat-sub", "status": "enabled"}],
+                            "created": [], "missing": []}
+                if event_type == "stream.online":
+                    self.client._stop.set()
+                    return {"matched": [{"subscription_id": "online-sub", "status": "enabled"}],
+                            "created": [], "missing": []}
+                raise AssertionError("Shutdown must skip the remaining stream event type")
+        subscriptions = ReconciledSubscriptions()
+        self.client.subscription_client = subscriptions
+        result = self.client._subscribe("fresh-session")
+        self.assertEqual(calls, ["channel.chat.message", "stream.online"])
+        self.assertEqual(self.client.optional_subscription_status["stream_lifecycle"]["status"], "partial")
+        self.assertEqual(
+            self.client.optional_subscription_status["stream_lifecycle"]["reason"],
+            "ShutdownRequested",
+        )
+        self.assertNotIn("follows", result)
+        self.assertNotIn("raids", result)
+
+    def test_session_reconciliation_fails_closed_when_required_chat_is_missing(self):
+        class MissingSubscriptions(FakeSubscriptionClient):
+            def reconcile_subscriptions(self, desired, *, session_id):
+                return {"matched": [], "created": [], "missing": desired}
+            def subscribe_chat_messages(self, **kwargs):
+                raise AssertionError("Must not fall back after reconciliation failure")
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=MissingSubscriptions(), on_event=lambda event: True,
+        )
+        with self.assertRaises(TwitchEventSubError):
+            client._subscribe("fresh-session")
+
+    def test_broadcaster_subscription_events_use_separate_authorized_client(self):
+        class BroadcasterSubscriptions:
+            def __init__(self): self.calls = []
+            def subscribe_channel_subscriptions(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"channel.subscribe": {"status": "enabled"}}
+            def subscribe_reward_redemptions(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"status": "enabled"}
+            def subscribe_moderation(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"channel.ban": {"status": "enabled"},
+                        "channel.unban": {"status": "enabled"}}
+            def subscribe_ad_break_begin(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"status": "enabled"}
+        broadcaster = BroadcasterSubscriptions()
+        self.client.broadcaster_subscription_client = broadcaster
+        result = self.client._subscribe("session-1")
+        self.assertEqual(broadcaster.calls, [
+            {"broadcaster_user_id": "channel-1", "session_id": "session-1"},
+            {"broadcaster_user_id": "channel-1", "session_id": "session-1"},
+            {"broadcaster_user_id": "channel-1", "session_id": "session-1"},
+        ])
+        self.assertIn("channel_subscriptions", result)
+        self.assertEqual(self.client.optional_subscription_status["moderation"]["status"], "enabled")
+        self.assertEqual(self.client.optional_subscription_status["ad_breaks"]["status"], "enabled")
+        self.assertEqual(self.client.broadcaster_subscriptions_status, "enabled")
+        self.assertEqual(result["broadcaster_subscriptions"]["status"], "enabled")
+
+    def test_subscription_notification_is_broadcaster_bound_and_normalized(self):
+        from twitch_eventsub import normalize_subscription_notification
+        frame = {
+            "metadata": {"message_id": "sub-event-1", "message_type": "notification",
+                         "subscription_type": "channel.subscription.message",
+                         "message_timestamp": "2026-12-23T12:10:00Z"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+                "cumulative_months": 4, "message": {"text": "Thanks!"},
+            }},
+        }
+        event = normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.subscription.message")
+        self.assertEqual(event.actor_id, "viewer-1")
+        self.assertEqual(event.delivery_id, "sub-event-1")
+        self.assertEqual(event.data["message"]["text"], "Thanks!")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="other")
+        frame["metadata"]["subscription_type"] = []
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        frame["metadata"]["subscription_type"] = "channel.subscription.message"
+        frame["payload"]["event"]["is_gift"] = "false"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
+    def test_subscription_notification_rejects_incomplete_family_payloads(self):
+        from twitch_eventsub import normalize_subscription_notification
+        base = {
+            "metadata": {"message_id": "sub-event-2", "message_type": "notification",
+                         "subscription_type": "channel.subscription.message",
+                         "message_timestamp": "2026-12-24T12:10:00Z"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+                "cumulative_months": 4, "message": {"text": "Thanks!"},
+            }},
+        }
+        missing_message = json.loads(json.dumps(base))
+        del missing_message["payload"]["event"]["message"]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(missing_message, broadcaster_user_id="channel-1")
+
+        missing_identity = json.loads(json.dumps(base))
+        del missing_identity["payload"]["event"]["user_id"]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(missing_identity, broadcaster_user_id="channel-1")
+
+        invalid_tier = json.loads(json.dumps(base))
+        invalid_tier["payload"]["event"]["tier"] = "500"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(invalid_tier, broadcaster_user_id="channel-1")
+
+        for timestamp in (
+            "x" * 81, "", "not-a-timestamp", "2026-12-24T12:10:00",
+            "2026-02-30T12:10:00Z", "2026-12-24T12:10:00Z\n",
+        ):
+            invalid_timestamp = json.loads(json.dumps(base))
+            invalid_timestamp["metadata"]["message_timestamp"] = timestamp
+            with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
+                normalize_subscription_notification(invalid_timestamp, broadcaster_user_id="channel-1")
+
+    def test_broadcaster_subscription_failure_does_not_break_bot_eventsub(self):
+        class FailingBroadcasterSubscriptions:
+            def subscribe_reward_redemptions(self, **kwargs):
+                raise RuntimeError("private token failure")
+        self.client.broadcaster_subscription_client = FailingBroadcasterSubscriptions()
+        result = self.client._subscribe("session-1")
+        self.assertEqual(self.subscriptions.sessions[0]["bot_user_id"], "bot-1")
+        self.assertEqual(self.client.broadcaster_subscriptions_status, "unavailable")
+        self.assertEqual(result["broadcaster_subscriptions"]["status"], "unavailable")
+        self.assertEqual(result["broadcaster_subscriptions"]["reason"], "RuntimeError")
+
+    def test_stop_is_safe_when_called_from_worker_thread(self):
+        self.client._thread = threading.current_thread()
+        self.client.stop()
+        self.assertEqual(self.client.state, "stopping")
+
+    def welcome(self):
+        return {
+            "metadata": {"message_id": "welcome-1", "message_type": "session_welcome"},
+            "payload": {"session": {
+                "id": "session-1", "status": "connected",
+                "keepalive_timeout_seconds": 10, "reconnect_url": None,
+            }},
+        }
+
+    def test_initial_welcome_subscribes_chat_and_stream_lifecycle(self):
+        result = self.client._subscribe("session-1")
+        self.assertEqual(self.subscriptions.sessions[0], {
+            "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
+            "session_id": "session-1",
+        })
+        self.assertEqual(self.subscriptions.lifecycle, {
+            "broadcaster_user_id": "channel-1", "session_id": "session-1",
+        })
+        self.assertEqual([item["type"] for item in result["stream_lifecycle"]],
+                         ["stream.online", "stream.offline"])
+        self.assertEqual(self.subscriptions.follow, {
+            "broadcaster_user_id": "channel-1", "moderator_user_id": "bot-1",
+            "session_id": "session-1",
+        })
+        self.assertEqual(result["follows"]["type"], "channel.follow")
+        self.assertEqual(self.subscriptions.raid, {"broadcaster_user_id": "channel-1", "session_id": "session-1"})
+        self.assertEqual(result["raids"]["type"], "channel.raid")
+
+    def test_welcome_extracts_session_and_timeout(self):
+        sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(self.welcome()))])
+        self.assertEqual(self.client._welcome(sock), ("session-1", 10))
+
+    def test_welcome_rejects_control_characters_in_session_id(self):
+        frame = self.welcome()
+        frame["payload"]["session"]["id"] = "session-1\\ninvalid"
+        sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(frame))])
+        with self.assertRaises(TwitchEventSubError):
+            self.client._welcome(sock)
+
+    def test_welcome_rejects_non_welcome_first_message(self):
+        frame = {"metadata": {"message_id": "keep-1", "message_type": "session_keepalive"},
+                 "payload": {}}
+        sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(frame))])
+        with self.assertRaises(TwitchEventSubError):
+            self.client._welcome(sock)
+
+    def test_reconnect_welcome_survives_old_socket_closing(self):
+        old_socket = FakeSocket([(websocket.ABNF.OPCODE_CLOSE, b"")])
+        replacement = FakeSocket([
+            (websocket.ABNF.OPCODE_TEXT, json.dumps(self.welcome()))
+        ])
+        self.assertEqual(
+            self.client._welcome(replacement, old_socket=old_socket, deadline_seconds=1),
+            ("session-1", 10),
+        )
+
+    def test_ping_is_answered_with_pong(self):
+        sock = FakeSocket([(websocket.ABNF.OPCODE_PING, b"ping-data")])
+        self.assertIsNone(self.client._read_json(sock))
+        self.assertEqual(sock.pongs, [b"ping-data"])
+
+    def test_closed_socket_exception_is_normalized_as_transient(self):
+        class ClosedSocket:
+            def recv_data(self, control_frame=True):
+                raise websocket.WebSocketConnectionClosedException("closed")
+
+        with self.assertRaises(TwitchEventSubTransientError):
+            self.client._read_json(ClosedSocket())
+
+    def test_diagnostics_expose_bounded_notification_deduplication_metrics(self):
+        frame = self.frame()
+        self.client._handle_frame(frame)
+        self.client._handle_frame(frame)
+        diagnostics = self.client.diagnostics()
+        self.assertEqual(diagnostics["notifications"], {
+            "admitted": 1,
+            "rejected": 0,
+            "callback_errors": 0,
+            "duplicates_suppressed": 1,
+            "deduplication_cache_size": 1,
+            "deduplication_cache_limit": 4096,
+        })
+        self.assertNotIn("delivery-1", str(diagnostics["notifications"]))
+
+    def test_duplicate_eventsub_delivery_is_admitted_only_once(self):
+        frame = self.frame()
+        self.client._handle_frame(frame)
+        self.client._handle_frame(frame)
+        self.assertEqual(len(self.events), 1)
+        self.assertEqual(self.client._notification_admitted, 1)
+        self.assertEqual(self.client._notification_duplicate_count, 1)
+
+    def test_rejected_eventsub_delivery_can_be_retried_with_same_id(self):
+        attempts = []
+        self.client.on_event = lambda event: attempts.append(event) or (len(attempts) > 1)
+        frame = self.frame()
+        self.client._handle_frame(frame)
+        self.client._handle_frame(frame)
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(self.client._notification_admitted, 1)
+        self.assertEqual(self.client._notification_duplicate_count, 0)
+
+    def test_eventsub_delivery_deduplication_cache_is_bounded(self):
+        from collections import OrderedDict
+        self.client._notification_deduplication_limit = 2
+        for delivery_id in ("delivery-a", "delivery-b", "delivery-c"):
+            frame = self.frame()
+            frame["metadata"]["message_id"] = delivery_id
+            self.client._handle_frame(frame)
+        self.assertIsInstance(self.client._notification_delivery_ids, OrderedDict)
+        self.assertEqual(len(self.client._notification_delivery_ids), 2)
+        self.assertNotIn("twitch:twitch:delivery-a", self.client._notification_delivery_ids)
+
+    def test_notification_is_normalized_and_delivered_to_callback(self):
+        frame = self.frame()
+        self.client._handle_frame(frame)
+        self.assertEqual(len(self.events), 1)
+        self.assertEqual(self.events[0].delivery_id, "delivery-1")
+
+    def test_stream_lifecycle_notifications_are_normalized_and_delivered(self):
+        for event_type in ("stream.online", "stream.offline"):
+            frame = {
+                "metadata": {"message_id": "stream-" + event_type,
+                             "message_type": "notification",
+                             "subscription_type": event_type,
+                             "message_timestamp": "2026-12-23T12:00:00Z"},
+                "payload": {"event": {
+                    "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "broadcaster",
+                    "broadcaster_user_name": "Broadcaster",
+                    "id": "stream-1",
+                    "started_at": "2026-12-23T11:59:00Z",
+                }},
+            }
+            self.client._handle_frame(frame)
+        self.assertEqual([event.event_type for event in self.events],
+                         ["stream.online", "stream.offline"])
+        self.assertEqual([event.delivery_id for event in self.events],
+                         ["stream-stream.online", "stream-stream.offline"])
+
+    def test_follow_notification_is_normalized_and_delivered(self):
+        frame = {
+            "metadata": {"message_id": "follow-1", "message_type": "notification",
+                         "subscription_type": "channel.follow"},
+            "payload": {"event": {"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                                  "user_login": "viewer", "user_name": "Viewer",
+                                  "followed_at": "2026-12-23T12:00:00Z"}},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(self.events[-1].event_type, "channel.follow")
+        self.assertEqual(self.events[-1].actor_id, "viewer-1")
+        self.assertEqual(self.events[-1].delivery_id, "follow-1")
+
+    def test_raid_notification_is_normalized_and_delivered(self):
+        frame = {"metadata": {"message_id": "raid-1", "message_type": "notification", "subscription_type": "channel.raid"},
+                 "payload": {"event": {"from_broadcaster_user_id": "raider-1", "from_broadcaster_user_login": "raider",
+                                       "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "channel-1",
+                                       "to_broadcaster_user_login": "channel", "to_broadcaster_user_name": "Channel", "viewers": 12}}}
+        self.client._handle_frame(frame)
+        self.assertEqual(self.events[-1].event_type, "channel.raid")
+        self.assertEqual(self.events[-1].actor_id, "raider-1")
+        self.assertEqual(self.events[-1].data["viewers"], 12)
+    def test_reward_redemption_notification_is_dispatched(self):
+        from twitch_eventsub import REWARD_REDEMPTION_TYPE
+        frame = {
+            "metadata": {"message_id": "redeem-1", "message_type": "notification",
+                         "subscription_type": REWARD_REDEMPTION_TYPE},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
+                "status": "unfulfilled", "user_input": "", "redeemed_at": "2026-12-23T12:15:00Z",
+                "reward": {"id": "reward-1", "title": "Hello", "prompt": "", "cost": 100},
+            }},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(self.events[-1].event_type, "channel.reward_redemption")
+        self.assertEqual(self.events[-1].actor_id, "viewer-1")
+
+    def test_revocation_degrades_and_stops_client(self):
+        frame = {
+            "metadata": {"message_id": "revoke-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.chat.message", "status": "authorization_revoked"
+            }},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(self.client.state, "authorization_revoked")
+        self.assertTrue(self.client._stop.is_set())
+
+    def test_revocation_marks_only_affected_optional_family_unavailable(self):
+        self.client.optional_subscription_status = {
+            "follows": {"status": "enabled", "reason": ""},
+            "raids": {"status": "enabled", "reason": ""},
+        }
+        frame = {
+            "metadata": {"message_id": "revoke-follow-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "authorization_revoked"
+            }},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(self.client.optional_subscription_status["follows"]["status"], "unavailable")
+        self.assertEqual(self.client.optional_subscription_status["follows"]["reason"], "subscription_revoked")
+        self.assertEqual(self.client.optional_subscription_status["raids"]["status"], "enabled")
+
+    def test_beta_maintenance_revocation_records_time_and_schedules_optional_retry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: 1234.5,
+        )
+        client._optional_subscription_specs = {
+            "follows": (object(), [{"type": FOLLOW_EVENT_TYPE, "version": "2", "condition": {}}]),
+        }
+        frame = {
+            "metadata": {"message_id": "revoke-beta-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance"
+            }},
+        }
+        with patch("twitch_eventsub.time.time", return_value=1700000000.0):
+            client._handle_frame(frame)
+        diagnostics = client.diagnostics()
+        self.assertEqual(diagnostics["subscription_revocations"][-1], {
+            "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance",
+            "family": "follows", "received_at": 1700000000.0,
+        })
+        retry = diagnostics["optional_subscription_retry_state"]["('follows', 'channel.follow')"]
+        self.assertEqual(retry["status"], "scheduled")
+        self.assertEqual(retry["next_retry_at"], 1264.5)
+
+    def test_revocation_history_is_bounded(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: 10.0,
+        )
+        with patch("twitch_eventsub.time.time", return_value=1700000000.0):
+            for index in range(40):
+                client._handle_frame({
+                    "metadata": {"message_id": "revoke-" + str(index), "message_type": "revocation"},
+                    "payload": {"subscription": {
+                        "type": FOLLOW_EVENT_TYPE, "status": "user_removed"
+                    }},
+                })
+        history = client.diagnostics()["subscription_revocations"]
+        self.assertEqual(len(history), 32)
+        self.assertEqual(history[0]["received_at"], 1700000000.0)
+
+    def test_reconnect_message_rejects_untrusted_or_malformed_urls(self):
+        for url in (
+            "https://eventsub.wss.twitch.tv/ws",
+            "wss://evil.example/ws",
+            "wss://eventsub.wss.twitch.tv:444/ws",
+            "wss://user@eventsub.wss.twitch.tv/ws",
+            "wss://eventsub.wss.twitch.tv/other",
+            "wss://eventsub.wss.twitch.tv/ws#fragment",
+            "wss://eventsub.wss.twitch.tv/ws\\n",
+        ):
+            frame = {
+                "metadata": {"message_id": "reconnect-invalid", "message_type": "session_reconnect"},
+                "payload": {"session": {"reconnect_url": url}},
+            }
+            with self.subTest(url=url), self.assertRaises(TwitchEventSubError):
+                self.client._handle_frame(frame)
+
+    def test_reconnect_message_preserves_exact_url(self):
+        url = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30&opaque=1"
+        frame = {
+            "metadata": {"message_id": "reconnect-1", "message_type": "session_reconnect"},
+            "payload": {"session": {"reconnect_url": url}},
+        }
+        with self.assertRaises(_ReconnectRequested) as raised:
+            self.client._handle_frame(frame)
+        self.assertEqual(raised.exception.url, url)
+
+
+
+class TwitchEventSubRequiredContractPublicationTests(unittest.TestCase):
+    def test_stale_session_cannot_publish_required_chat_spec(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda _event: True,
+        )
+
+        def build_and_replace(**_kwargs):
+            with client._status_lock:
+                client._session_id = "replacement-session"
+                client._session_generation += 1
+                client._required_chat_spec = {"type": "replacement-contract"}
+            return {
+                "type": "channel.chat.message", "version": "1",
+                "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+                "transport": {"method": "websocket", "session_id": "old-session"},
+            }
+
+        with patch("twitch_eventsub.build_chat_message_subscription", side_effect=build_and_replace):
+            result = client._subscribe("old-session")
+        self.assertEqual(result, {})
+        self.assertEqual(client._required_chat_spec, {"type": "replacement-contract"})
+        self.assertFalse(client._session_ready)
+
+
+class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
+    def test_optional_registration_owns_deep_copied_contracts(self):
+        class Reconciler:
+            def reconcile_subscriptions(self, specs, *, session_id):
+                return {"matched": [{"id": "sub-1"}], "created": [], "missing": []}
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        client._session_generation = 3
+        spec = {
+            "type": "channel.follow", "version": "2",
+            "condition": {"broadcaster_user_id": "channel-1"},
+        }
+        client._subscribe_optional(
+            "follows", None, {}, desired_specs=[spec],
+            reconciliation_client=Reconciler(), session_id="session-1",
+            expected_session_generation=3,
+        )
+        spec["condition"]["broadcaster_user_id"] = "replacement"
+        stored = client._optional_subscription_specs["follows"][1][0]
+        self.assertEqual(stored["condition"]["broadcaster_user_id"], "channel-1")
+
+    def test_stale_generation_cannot_publish_optional_capability_state(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        client._session_generation = 3
+        client.optional_subscription_status = {"existing": {"status": "enabled"}}
+        result = {}
+        client._subscribe_optional(
+            "stale-family",
+            lambda **_kwargs: {"status": "enabled"},
+            result,
+            expected_session_generation=2,
+        )
+        self.assertEqual(result["stale-family"], {"status": "enabled"})
+        self.assertNotIn("stale-family", client.optional_subscription_status)
+
+    def test_shutdown_during_optional_reconciliation_cannot_publish_capability(self):
+        client = None
+        class StoppingReconciler:
+            def reconcile_subscriptions(self, specs, *, session_id):
+                client._stop.set()
+                return {"matched": [{"id": "sub-1"}], "created": [], "missing": []}
+
+        reconciler = StoppingReconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_generation = 3
+        result = {}
+        client._subscribe_optional(
+            "follows", None, result,
+            desired_specs=[{
+                "type": "channel.follow", "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+            }],
+            reconciliation_client=reconciler, session_id="session-1",
+            expected_session_generation=3,
+        )
+        self.assertNotIn("follows", client.optional_subscription_status)
+        self.assertNotIn(("follows", "channel.follow"), client._optional_retry_state)
+
+
+class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
+    def test_revocation_updates_aggregate_to_partial_when_sibling_family_remains_enabled(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "enabled", "reason": ""},
+            "channel_subscriptions": {"status": "enabled", "reason": ""},
+        }
+        client.broadcaster_subscriptions_status = "enabled"
+        frame = {
+            "metadata": {"message_id": "revoke-sub-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.subscribe", "status": "authorization_revoked"
+            }},
+        }
+        client._handle_frame(frame)
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+        self.assertEqual(client.optional_subscription_status["reward_redemptions"]["status"], "enabled")
+        self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "unavailable")
+
+class TwitchEventSubTerminalStateTests(unittest.TestCase):
+    def test_stop_preserves_authorization_revoked_state_after_worker_exit(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._set_state("authorization_revoked", "revoked")
+        client.stop()
+        self.assertEqual(client.state, "authorization_revoked")
+
+    def test_stop_preserves_authorization_error_after_worker_exit(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._set_state("authorization_error", "authorization failed")
+        client.stop()
+        self.assertEqual(client.state, "authorization_error")
+
+    def test_auth_failure_arriving_after_shutdown_does_not_override_stopped_state(self):
+        class StoppingAuthWorker(TwitchEventSubWebSocketClient):
+            def _connect(self, url):
+                return FakeSocket()
+            def _welcome(self, sock):
+                return "session-1", 30
+            def _subscribe(self, session_id):
+                self._stop.set()
+                raise TwitchEventSubAuthenticationError("late auth response")
+        client = StoppingAuthWorker(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            sleeper=lambda delay: None,
+        )
+        client._run()
+        self.assertEqual(client.state, "stopped")
+        self.assertNotEqual(client.state, "authorization_error")
+
+    def test_worker_exit_preserves_authorization_revoked_state(self):
+        class RevokedWorker(TwitchEventSubWebSocketClient):
+            def _connect(self, url):
+                return FakeSocket()
+            def _welcome(self, sock):
+                return "session-1", 30
+            def _subscribe(self, session_id):
+                return {}
+            def _serve(self, sock):
+                self._set_state("authorization_revoked", "revoked")
+                self._stop.set()
+        client = RevokedWorker(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            sleeper=lambda delay: None,
+        )
+        client._run()
+        self.assertEqual(client.state, "authorization_revoked")
+
+class TwitchEventSubAdmissionRecoveryTests(unittest.TestCase):
+    def test_runtime_queue_rejection_does_not_trigger_transport_reconnect(self):
+        class RecoveryClient(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=FakeSubscriptionClient(),
+                    on_event=lambda event: False,
+                    on_status=lambda state, detail="": states.append(state),
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=lambda delay: None,
+                )
+                self.connect_count = 0
+                self.serve_count = 0
+
+            def _connect(self, url):
+                self.connect_count += 1
+                return FakeSocket()
+
+            def _welcome(self, sock, **kwargs):
+                return "session-1", 10
+
+            def _subscribe(self, session_id):
+                return {}
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    self._handle_frame({
+                        "metadata": {
+                            "message_type": "notification",
+                            "subscription_type": "channel.chat.message",
+                            "message_id": "delivery-rejected",
+                            "message_timestamp": "2026-12-24T00:00:00Z",
+                        },
+                        "payload": {"event": {
+                            "broadcaster_user_id": "channel-1",
+                            "chatter_user_id": "viewer-1",
+                            "chatter_user_login": "viewer",
+                            "chatter_user_name": "Viewer",
+                            "message_id": "chat-1",
+                            "message": {"text": "hello"},
+                        }},
+                    })
+                    self._stop.set()
+                else:
+                    self._stop.set()
+
+        states = []
+        client = RecoveryClient()
+        client._run()
+        self.assertEqual(client.connect_count, 1)
+        self.assertEqual(client.serve_count, 1)
+        self.assertNotIn("reconnecting", states)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client.state, "stopped")
+
+
+class TwitchEventSubStopDuringBackoffTests(unittest.TestCase):
+    def test_stop_during_reconnect_backoff_prevents_another_connection(self):
+        states = []
+        attempts = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": states.append(state),
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            sleeper=lambda delay: client._stop.set(),
+        )
+
+        def fail_connect(url):
+            attempts.append(url)
+            raise TwitchEventSubTransientError("temporary transport failure")
+
+        client._connect = fail_connect
+        client._run()
+        self.assertEqual(len(attempts), 1)
+        self.assertIn("reconnecting", states)
+        self.assertEqual(client.state, "stopped")
+
+
+class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
+    def test_failed_handoff_reconciles_every_family_against_new_fresh_session(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        bot_calls, broadcaster_calls, attempted_urls = [], [], []
+
+        class Reconciler:
+            def __init__(self, calls, prefix):
+                self.calls, self.prefix = calls, prefix
+            def reconcile_subscriptions(self, desired, *, session_id):
+                self.calls.append((desired[0]["type"], session_id))
+                return {
+                    "matched": [{"subscription_id": self.prefix + "-" + str(len(self.calls)),
+                                 "status": "enabled"}],
+                    "created": [], "missing": [],
+                }
+            def subscribe_chat_messages(self, **kwargs):
+                raise AssertionError("Fresh sessions must use reconciliation")
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=Reconciler(bot_calls, "bot"),
+                    broadcaster_subscription_client=Reconciler(broadcaster_calls, "broadcaster"),
+                    on_event=lambda event: True,
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=lambda delay: None,
+                )
+            def _connect(self, url):
+                attempted_urls.append(url)
+                if url == reconnect_url:
+                    raise TwitchEventSubTransientError("handoff transport failed")
+                return FakeSocket()
+            def _welcome(self, sock, **kwargs):
+                return ("session-fresh-" + str(len(attempted_urls)), 10)
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    raise _ReconnectRequested(reconnect_url)
+                self._stop.set()
+
+        client = Worker()
+        client._run()
+        self.assertEqual(attempted_urls, [EVENTSUB_URL, reconnect_url, EVENTSUB_URL])
+        self.assertEqual(client.serve_count, 2)
+        self.assertEqual({session for _, session in bot_calls}, {"session-fresh-1", "session-fresh-3"})
+        self.assertEqual({session for _, session in broadcaster_calls}, {"session-fresh-1", "session-fresh-3"})
+        self.assertEqual(len(bot_calls), 10)
+        self.assertEqual(len(broadcaster_calls), 10)
+        self.assertTrue(all(session != "session-fresh-2" for _, session in bot_calls + broadcaster_calls))
+        self.assertEqual(client._session_id, "session-fresh-3")
+
+    def test_successful_handoff_retains_subscriptions_without_reconciliation(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        bot_calls, broadcaster_calls = [], []
+
+        class Reconciler:
+            def __init__(self, calls, prefix):
+                self.calls, self.prefix = calls, prefix
+            def reconcile_subscriptions(self, desired, *, session_id):
+                self.calls.append((desired[0]["type"], session_id))
+                return {"matched": [{"subscription_id": self.prefix, "status": "enabled"}],
+                        "created": [], "missing": []}
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=Reconciler(bot_calls, "bot"),
+                    broadcaster_subscription_client=Reconciler(broadcaster_calls, "broadcaster"),
+                    on_event=lambda event: True,
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=lambda delay: None,
+                )
+            def _connect(self, url):
+                return FakeSocket()
+            def _welcome(self, sock, **kwargs):
+                return ("initial-session" if "old_socket" not in kwargs else "handoff-session", 10)
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    raise _ReconnectRequested(reconnect_url)
+                self._stop.set()
+
+        client = Worker()
+        client._run()
+        self.assertEqual(client.serve_count, 2)
+        self.assertEqual({session for _, session in bot_calls}, {"initial-session"})
+        self.assertEqual({session for _, session in broadcaster_calls}, {"initial-session"})
+        self.assertEqual(len(bot_calls), 5)
+        self.assertEqual(len(broadcaster_calls), 5)
+        self.assertEqual(client._session_id, "handoff-session")
+
+
+class TwitchEventSubRetiredSocketCleanupTests(unittest.TestCase):
+    def test_fatal_old_socket_close_does_not_discard_successful_handoff(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        connected_urls = []
+        states = []
+
+        class Socket:
+            def __init__(self, *, fatal_close=False):
+                self.fatal_close = fatal_close
+                self.closed = False
+
+            def close(self):
+                self.closed = True
+                if self.fatal_close:
+                    raise SystemExit("sensitive retired socket failure")
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=FakeSubscriptionClient(),
+                    on_event=lambda event: True,
+                    on_status=lambda state, detail="": states.append(state),
+                    websocket_factory=lambda *args, **kwargs: Socket(),
+                    sleeper=lambda delay: None,
+                )
+
+            def _connect(self, url):
+                connected_urls.append(url)
+                return Socket(fatal_close=len(connected_urls) == 1)
+
+            def _welcome(self, sock, **kwargs):
+                return ("initial-session" if "old_socket" not in kwargs
+                        else "handoff-session", 10)
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    raise _ReconnectRequested(reconnect_url)
+                self._stop.set()
+
+        client = Worker()
+        client._run()
+
+        self.assertEqual(client.serve_count, 2)
+        self.assertEqual(connected_urls, [EVENTSUB_URL, reconnect_url])
+        self.assertEqual(client._session_id, "handoff-session")
+        self.assertIn("connected", states)
+        self.assertNotIn("reconnecting", states)
+        self.assertEqual(client.state, "stopped")
+
+
+class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
+    def test_stop_cannot_miss_socket_during_retirement_handoff(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+        retirement_entered = threading.Event()
+        allow_retirement = threading.Event()
+        original_close = client._close_socket_bounded
+        retirement_thread_id = []
+
+        def pause_retirement_handoff(target, timeout=0.1):
+            if threading.get_ident() == retirement_thread_id[0]:
+                retirement_entered.set()
+                allow_retirement.wait(1)
+            return original_close(target, timeout)
+
+        client._close_socket_bounded = pause_retirement_handoff
+
+        def retire():
+            retirement_thread_id.append(threading.get_ident())
+            client._retire_socket(sock)
+
+        thread = threading.Thread(target=retire)
+        thread.start()
+        self.assertTrue(retirement_entered.wait(1))
+        self.assertTrue(client.stop(timeout=0.5))
+        self.assertEqual(sock.close_count, 1)
+        allow_retirement.set()
+        thread.join(1)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(client.diagnostics()["registered_socket_count"], 0)
+
+    def test_socket_close_exception_retains_ownership_and_is_reported_until_retry(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+                if self.close_count == 1:
+                    raise RuntimeError("sensitive provider detail")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+
+        self.assertFalse(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(diagnostic["registered_socket_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error"], "RuntimeError")
+        self.assertEqual(diagnostic["shutdown_detail"], "socket_close_failed")
+
+        self.assertTrue(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(sock.close_count, 2)
+        self.assertEqual(diagnostic["registered_socket_count"], 0)
+        self.assertEqual(diagnostic["socket_close_error_count"], 0)
+        self.assertEqual(diagnostic["socket_close_error"], "")
+        self.assertEqual(diagnostic["shutdown_detail"], "stopped")
+
+    def test_independent_socket_close_failures_remain_visible_across_retries(self):
+        class Socket:
+            def __init__(self, failure, failures=1):
+                self.failure = failure
+                self.failures = failures
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+                if self.failures:
+                    self.failures -= 1
+                    raise self.failure("sensitive provider detail")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        first = Socket(OSError)
+        second = Socket(RuntimeError, failures=2)
+        self.assertTrue(client._publish_socket(first))
+        self.assertTrue(client._publish_socket(second))
+
+        self.assertFalse(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["socket_close_error_count"], 2)
+        self.assertEqual(diagnostic["socket_close_error_types"], ["OSError", "RuntimeError"])
+        self.assertEqual(diagnostic["registered_socket_count"], 2)
+
+        # One socket's successful retry must not erase the other socket's
+        # independent failure record.
+        self.assertFalse(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(first.close_count, 2)
+        self.assertEqual(second.close_count, 2)
+        self.assertEqual(diagnostic["socket_close_error_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error_types"], ["RuntimeError"])
+        self.assertEqual(diagnostic["registered_socket_count"], 1)
+
+        self.assertTrue(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(second.close_count, 3)
+        self.assertEqual(diagnostic["socket_close_error_count"], 0)
+        self.assertEqual(diagnostic["socket_close_error_types"], [])
+        self.assertEqual(diagnostic["registered_socket_count"], 0)
+
+    def test_close_worker_construction_failure_retains_socket_for_shutdown_retry(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+        original_thread = threading.Thread
+
+        def fail_close_constructor(*args, **kwargs):
+            if kwargs.get("name") == "twitch-eventsub-socket-close":
+                raise RuntimeError("thread construction unavailable")
+            return original_thread(*args, **kwargs)
+
+        threading.Thread = fail_close_constructor
+        try:
+            self.assertFalse(client._retire_socket(sock))
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["registered_socket_count"], 1)
+            self.assertEqual(diagnostic["socket_close_error"], "ThreadCreateError")
+            self.assertEqual(sock.close_count, 0)
+        finally:
+            threading.Thread = original_thread
+
+        self.assertTrue(client.stop(timeout=0.1))
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(client.diagnostics()["registered_socket_count"], 0)
+
+    def test_close_worker_constructor_failure_does_not_resurrect_socket_after_stop(self):
+        entered = threading.Event()
+        release = threading.Event()
+        original_thread = threading.Thread
+        failed_once = []
+
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+
+        def gated_constructor(*args, **kwargs):
+            if (kwargs.get("name") == "twitch-eventsub-socket-close"
+                    and not failed_once):
+                failed_once.append(True)
+                entered.set()
+                release.wait(timeout=1)
+                raise RuntimeError("thread construction unavailable")
+            return original_thread(*args, **kwargs)
+
+        threading.Thread = gated_constructor
+        retire_results = []
+        retire_thread = original_thread(
+            target=lambda: retire_results.append(client._retire_socket(sock)))
+        try:
+            retire_thread.start()
+            self.assertTrue(entered.wait(timeout=1))
+            self.assertTrue(client.stop(timeout=0.2))
+            self.assertEqual(sock.close_count, 1)
+        finally:
+            release.set()
+            threading.Thread = original_thread
+        retire_thread.join(timeout=1)
+        self.assertFalse(retire_thread.is_alive())
+        self.assertEqual(retire_results, [False])
+        self.assertEqual(client.diagnostics()["registered_socket_count"], 0)
+        self.assertTrue(client.stop(timeout=0.1))
+
+    def test_close_worker_start_failure_retains_socket_for_shutdown_retry(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+        original_start = threading.Thread.start
+
+        def fail_close_start(thread, *args, **kwargs):
+            if thread.name == "twitch-eventsub-socket-close":
+                raise RuntimeError("thread creation unavailable")
+            return original_start(thread, *args, **kwargs)
+
+        threading.Thread.start = fail_close_start
+        try:
+            self.assertFalse(client._retire_socket(sock))
+            self.assertEqual(sock.close_count, 0)
+            self.assertEqual(client.diagnostics()["registered_socket_count"], 1)
+            self.assertFalse(client.stop(timeout=0.01))
+            self.assertEqual(client.diagnostics()["shutdown_detail"], "socket_close_pending")
+            self.assertEqual(client.diagnostics()["registered_socket_count"], 1)
+        finally:
+            threading.Thread.start = original_start
+
+        self.assertTrue(client.stop(timeout=0.1))
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(client.diagnostics()["registered_socket_count"], 0)
+        self.assertEqual(client.diagnostics()["shutdown_detail"], "stopped")
+
+
+    def test_stop_waits_for_registered_socket_close_worker_to_start(self):
+        entered_start = threading.Event()
+        allow_start = threading.Event()
+        stop_finished = threading.Event()
+        original_start = threading.Thread.start
+        stop_results = []
+
+        class Socket:
+            def close(self):
+                return None
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+
+        def gated_start(thread, *args, **kwargs):
+            if thread.name == "twitch-eventsub-socket-close":
+                entered_start.set()
+                allow_start.wait(timeout=2)
+            return original_start(thread, *args, **kwargs)
+
+        def stop_client():
+            stop_results.append(client.stop(timeout=1))
+            stop_finished.set()
+
+        threading.Thread.start = gated_start
+        retire_thread = threading.Thread(target=lambda: client._retire_socket(sock))
+        stop_thread = threading.Thread(target=stop_client)
+        try:
+            retire_thread.start()
+            self.assertTrue(entered_start.wait(timeout=1))
+            stop_thread.start()
+            # stop() must wait for the socket-lock-protected start operation;
+            # it cannot treat the not-yet-started close worker as completed.
+            self.assertFalse(stop_finished.wait(timeout=0.05))
+        finally:
+            allow_start.set()
+            threading.Thread.start = original_start
+        retire_thread.join(timeout=1)
+        stop_thread.join(timeout=1)
+        self.assertFalse(retire_thread.is_alive())
+        self.assertFalse(stop_thread.is_alive())
+        self.assertTrue(stop_finished.is_set())
+        self.assertEqual(stop_results, [True])
+        self.assertEqual(client._pending_socket_closes, set())
+
+
+    def test_stop_and_worker_cleanup_share_single_close_ownership(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+
+        # stop() claims and closes the registered handoff socket. The worker's
+        # finally block must observe that ownership has already transferred.
+        self.assertTrue(client.stop())
+        self.assertFalse(client._retire_socket(sock))
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(client._sockets, [])
+        self.assertIsNone(client._socket)
+
+    def test_concurrent_socket_retirement_does_not_report_duplicate_success(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        class BlockingSocket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+                entered.set()
+                release.wait(timeout=2)
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = BlockingSocket()
+        self.assertTrue(client._publish_socket(sock))
+        results = []
+        first = threading.Thread(target=lambda: results.append(client._retire_socket(sock)))
+        first.start()
+        self.assertTrue(entered.wait(timeout=1))
+        self.assertFalse(client._retire_socket(sock))
+        release.set()
+        first.join(timeout=1)
+        self.assertFalse(first.is_alive())
+        self.assertEqual(results, [True])
+        self.assertEqual(sock.close_count, 1)
+        self.assertNotIn(sock, client._sockets)
+
+    def test_worker_retirement_removes_socket_before_later_stop(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+        self.assertTrue(client._retire_socket(sock))
+        self.assertFalse(client._retire_socket(sock))
+        self.assertTrue(client.stop())
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(client._sockets, [])
+
+
+class TwitchEventSubReconnectHandoffFailureTests(unittest.TestCase):
+    def test_failed_reconnect_handoff_falls_back_to_fresh_session(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        states = []
+        attempted_urls = []
+
+        class HandoffClient(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=FakeSubscriptionClient(),
+                    on_event=lambda event: True,
+                    on_status=lambda state, detail="": states.append(state),
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=lambda delay: None,
+                )
+                self.serve_count = 0
+
+            def _connect(self, url):
+                attempted_urls.append(url)
+                if url == reconnect_url:
+                    raise TwitchEventSubTransientError("handoff connection failed")
+                return FakeSocket()
+
+            def _welcome(self, sock, **kwargs):
+                return "session-1", 10
+
+            def _subscribe(self, session_id):
+                return {}
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    raise _ReconnectRequested(reconnect_url)
+                self._stop.set()
+
+        client = HandoffClient()
+        client._run()
+        self.assertEqual(attempted_urls, [EVENTSUB_URL, reconnect_url, EVENTSUB_URL])
+        self.assertEqual(client.serve_count, 2)
+        self.assertIn("reconnecting", states)
+        self.assertEqual(client.state, "stopped")
+
+class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
+    def test_stop_reports_stopping_until_worker_really_exits(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": None,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+
+        def worker():
+            entered.set()
+            release.wait(timeout=2)
+            client._set_state("stopped")
+
+        thread = threading.Thread(target=worker, daemon=True)
+        client._thread = thread
+        thread.start()
+        self.assertTrue(entered.wait(timeout=1))
+        client.stop(timeout=0.01)
+        self.assertTrue(thread.is_alive())
+        self.assertEqual(client.state, "stopping")
+        release.set()
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(client.state, "stopped")
+
+class TwitchEventSubSharedCloseDeadlineTests(unittest.TestCase):
+    def test_stop_joins_preexisting_close_workers_with_one_shared_deadline(self):
+        entered = [threading.Event(), threading.Event()]
+        release = threading.Event()
+
+        class BlockingCloseSocket:
+            def __init__(self, index):
+                self.index = index
+
+            def close(self):
+                entered[self.index].set()
+                release.wait(timeout=2)
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sockets = [BlockingCloseSocket(0), BlockingCloseSocket(1)]
+        for sock in sockets:
+            self.assertTrue(client._publish_socket(sock))
+            self.assertFalse(client._close_socket_bounded(sock, timeout=0))
+        self.assertTrue(all(event.wait(timeout=1) for event in entered))
+
+        started = __import__("time").monotonic()
+        self.assertFalse(client.stop(timeout=0.18))
+        elapsed = __import__("time").monotonic() - started
+        self.assertGreaterEqual(elapsed, 0.10)
+        self.assertLess(elapsed, 0.60)
+        with client._socket_lock:
+            pending = tuple(client._pending_socket_closes)
+        self.assertEqual(len(pending), 2)
+        self.assertEqual(len(client._sockets), 2)
+
+        release.set()
+        for worker in pending:
+            worker.join(timeout=1)
+        self.assertTrue(client.stop(timeout=0.2))
+        self.assertEqual(client._pending_socket_closes, set())
+        self.assertEqual(client._sockets, [])
+
+
+class TwitchEventSubBlockedSocketCloseTests(unittest.TestCase):
+    def test_blocked_socket_close_is_bounded_and_prevents_restart(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        class BlockingCloseSocket:
+            def close(self):
+                entered.set()
+                release.wait(timeout=2)
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = BlockingCloseSocket()
+        self.assertTrue(client._publish_socket(sock))
+
+        self.assertFalse(client.stop(timeout=0.01))
+        self.assertTrue(entered.is_set())
+        self.assertEqual(client.state, "stopping")
+        with self.assertRaises(RuntimeError):
+            client.start()
+
+        with client._socket_lock:
+            pending = tuple(client._pending_socket_closes)
+        self.assertEqual(len(pending), 1)
+        release.set()
+        pending[0].join(timeout=1)
+        self.assertFalse(pending[0].is_alive())
+        self.assertTrue(client.stop(timeout=0.1))
+        self.assertEqual(client._pending_socket_closes, set())
+
+
+class TwitchEventSubLateSocketPublicationTests(unittest.TestCase):
+    def test_socket_connected_after_shutdown_is_still_retired(self):
+        class Socket:
+            def __init__(self):
+                self.closed = threading.Event()
+
+            def close(self):
+                self.closed.set()
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        client._request_stop()
+        self.assertFalse(client._publish_socket(sock))
+        self.assertIn(sock, client._sockets)
+        self.assertTrue(client._retire_socket(sock))
+        self.assertTrue(sock.closed.wait(timeout=1))
+        self.assertNotIn(sock, client._sockets)
+
+
+class TwitchEventSubWorkerStartupTests(unittest.TestCase):
+    def test_worker_thread_construction_failure_restores_stopped_state(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        with unittest.mock.patch(
+                "twitch_eventsub.threading.Thread",
+                side_effect=RuntimeError("thread construction failed")):
+            with self.assertRaisesRegex(RuntimeError, "thread construction failed"):
+                client.start()
+        self.assertEqual(client.state, "stopped")
+        self.assertIsNone(client._thread)
+        self.assertTrue(client._stop.is_set())
+        self.assertEqual(client._last_error, "ThreadCreateError")
+
+    def test_worker_thread_start_failure_restores_stopped_state(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        with unittest.mock.patch.object(threading.Thread, "start",
+                                        side_effect=RuntimeError("thread start failed")):
+            with self.assertRaisesRegex(RuntimeError, "thread start failed"):
+                client.start()
+        self.assertEqual(client.state, "stopped")
+        self.assertIsNone(client._thread)
+        self.assertTrue(client._stop.is_set())
+
+class TwitchEventSubShutdownDiagnosticsTests(unittest.TestCase):
+    def test_worker_exit_keeps_stopping_state_while_close_worker_is_alive(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        def wait_for_release():
+            entered.set()
+            release.wait(timeout=2)
+
+        close_worker = threading.Thread(
+            target=wait_for_release, name="twitch-eventsub-socket-close", daemon=True)
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        with client._socket_lock:
+            client._pending_socket_closes.add(close_worker)
+        close_worker.start()
+        self.assertTrue(entered.wait(timeout=1))
+        client._request_stop()
+        client._run()
+        self.assertEqual(client.state, "stopping")
+        release.set()
+        close_worker.join(timeout=1)
+        self.assertTrue(client.stop(timeout=0.1))
+        self.assertEqual(client.state, "stopped")
+
+    def test_diagnostics_distinguish_blocked_close_from_worker_exit(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        class BlockingCloseSocket:
+            def close(self):
+                entered.set()
+                release.wait(timeout=2)
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        self.assertTrue(client._publish_socket(BlockingCloseSocket()))
+        self.assertFalse(client.stop(timeout=0.01))
+        self.assertTrue(entered.is_set())
+
+        diagnostics = client.diagnostics()
+        self.assertEqual(diagnostics["state"], "stopping")
+        self.assertFalse(diagnostics["worker_alive"])
+        self.assertEqual(diagnostics["registered_socket_count"], 0)
+        self.assertEqual(diagnostics["pending_socket_close_count"], 1)
+        self.assertEqual(diagnostics["shutdown_detail"], "socket_close_pending")
+
+        release.set()
+        with client._socket_lock:
+            pending = tuple(client._pending_socket_closes)
+        for worker in pending:
+            worker.join(timeout=1)
+        self.assertTrue(client.stop(timeout=0.1))
+        diagnostics = client.diagnostics()
+        self.assertEqual(diagnostics["pending_socket_close_count"], 0)
+        self.assertEqual(diagnostics["shutdown_detail"], "stopped")
+
+
+class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
+    def test_connection_history_survives_client_recreation(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            first = self.make_client(history_path=path)
+            first._set_state("connecting")
+            first._set_state("authorization_revoked")
+            self.assertEqual(first.diagnostics()["connection_history_storage"]["status"], "healthy")
+            second = self.make_client(history_path=path)
+            diagnostic = second.diagnostics()
+            self.assertEqual(diagnostic["connection_transition_count"], 2)
+            self.assertEqual([item["category"] for item in diagnostic["connection_history"]], [
+                "connection", "authorization",
+            ])
+            self.assertEqual(diagnostic["connection_history_storage"]["status"], "healthy")
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored["schema_version"], 3)
+            self.assertNotIn("private", path.read_text(encoding="utf-8"))
+
+    def test_notification_metrics_persist_across_client_recreation(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            events = []
+            first = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=events.append,
+                history_path=path,
+            )
+            frame = {
+                "metadata": {"message_type": "notification", "subscription_type": "channel.ad_break.begin", "message_id": "delivery-private"},
+                "payload": {"event": {
+                    "duration_seconds": 60, "started_at": "2026-12-24T12:00:00Z",
+                    "is_automatic": True, "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                    "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                    "requester_user_name": "Streamer",
+                }},
+            }
+            first._handle_frame(frame)
+            first._handle_frame(frame)
+            first.on_event = lambda event: False
+            rejected = dict(frame)
+            rejected["metadata"] = dict(frame["metadata"], message_id="delivery-rejected")
+            first._handle_frame(rejected)
+            second = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+                history_path=path,
+            )
+            metrics = second.diagnostics()["notifications"]
+            self.assertEqual(metrics["admitted"], 1)
+            self.assertEqual(metrics["duplicates_suppressed"], 1)
+            self.assertEqual(metrics["rejected"], 1)
+            self.assertEqual(metrics["callback_errors"], 0)
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored["notification_metrics"]["duplicates_suppressed"], 1)
+            self.assertNotIn("delivery-private", path.read_text(encoding="utf-8"))
+
+    def test_notification_duplicate_is_suppressed_after_client_restart(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            delivered = []
+            frame = {
+                "metadata": {"message_type": "notification", "subscription_type": "channel.ad_break.begin", "message_id": "provider-delivery-id"},
+                "payload": {"event": {
+                    "duration_seconds": 60, "started_at": "2026-12-24T12:00:00Z",
+                    "is_automatic": True, "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                    "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                    "requester_user_name": "Streamer",
+                }},
+            }
+            first = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=delivered.append,
+                history_path=path,
+            )
+            first._handle_frame(frame)
+            self.assertEqual(len(delivered), 1)
+            second = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=delivered.append,
+                history_path=path,
+            )
+            second._handle_frame(frame)
+            # The restored fingerprint must also seed the current-process LRU;
+            # a subsequent redelivery must remain a duplicate without a KeyError.
+            second._handle_frame(frame)
+            metrics = second.diagnostics()["notifications"]
+            self.assertEqual(len(delivered), 1)
+            self.assertEqual(metrics["duplicates_suppressed"], 2)
+            self.assertEqual(metrics["persisted_fingerprints"], 1)
+            self.assertEqual(metrics["deduplication_cache_size"], 1)
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored["schema_version"], 3)
+            self.assertNotIn("provider-delivery-id", path.read_text(encoding="utf-8"))
+
+    def test_notification_persistence_failure_is_visible_and_recovers(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            client = self.make_client(history_path=path)
+            with patch("twitch_eventsub.os.replace", side_effect=OSError("disk unavailable")):
+                client._set_state("connecting")
+            failed = client.diagnostics()["notifications"]
+            self.assertEqual(failed["storage_status"], "degraded")
+            self.assertEqual(failed["storage_error"], "OSError")
+            self.assertEqual(failed["storage_failures"], 1)
+            self.assertTrue(failed["storage_pending"])
+            client._set_state("connected")
+            recovered = client.diagnostics()["notifications"]
+            self.assertEqual(recovered["storage_status"], "healthy")
+            self.assertEqual(recovered["storage_error"], "")
+            self.assertEqual(recovered["storage_failures"], 1)
+            self.assertFalse(recovered["storage_pending"])
+            self.assertEqual(len(client.diagnostics()["connection_history"]), 2)
+
+    def test_shutdown_retries_pending_history_persistence(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            client = self.make_client(history_path=path)
+            with patch("twitch_eventsub.os.replace", side_effect=OSError("disk unavailable")):
+                client._persist_connection_history()
+            self.assertTrue(client.diagnostics()["notifications"]["storage_pending"])
+            self.assertTrue(client.stop())
+            diagnostic = client.diagnostics()["notifications"]
+            self.assertFalse(diagnostic["storage_pending"])
+            self.assertEqual(diagnostic["storage_status"], "healthy")
+            self.assertTrue(path.exists())
+
+    def test_directory_sync_failure_marks_history_storage_pending(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        if os.name != "posix":
+            self.skipTest("directory fsync is POSIX-specific")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            client = self.make_client(history_path=path)
+            real_fsync = os.fsync
+            calls = []
+            def fail_directory_sync(fd):
+                calls.append(fd)
+                if len(calls) == 2:
+                    raise OSError("directory sync unavailable")
+                return real_fsync(fd)
+            with patch("twitch_eventsub.os.fsync", side_effect=fail_directory_sync):
+                client._set_state("connecting")
+            diagnostic = client.diagnostics()["notifications"]
+            self.assertTrue(path.exists())
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(diagnostic["storage_status"], "degraded")
+            self.assertTrue(diagnostic["storage_pending"])
+            client._persist_connection_history()
+            self.assertFalse(client.diagnostics()["notifications"]["storage_pending"])
+
+    def test_storage_failure_keeps_live_duplicate_suppression_until_retry(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            delivered = []
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=delivered.append,
+                history_path=path,
+            )
+            frame = {
+                "metadata": {"message_type": "notification", "subscription_type": "channel.ad_break.begin",
+                             "message_id": "delivery-storage-failure"},
+                "payload": {"event": {
+                    "duration_seconds": 60, "started_at": "2026-12-24T12:00:00Z",
+                    "is_automatic": True, "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                    "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                    "requester_user_name": "Streamer",
+                }},
+            }
+            with patch("twitch_eventsub.os.replace", side_effect=OSError("disk unavailable")):
+                client._handle_frame(frame)
+                client._handle_frame(frame)
+            self.assertEqual(len(delivered), 1)
+            failed = client.diagnostics()["notifications"]
+            self.assertTrue(failed["storage_pending"])
+            self.assertEqual(failed["duplicates_suppressed"], 1)
+            client._persist_connection_history()
+            recovered = client.diagnostics()["notifications"]
+            self.assertFalse(recovered["storage_pending"])
+            self.assertEqual(recovered["storage_status"], "healthy")
+            self.assertEqual(len(delivered), 1)
+
+    def test_connection_history_corrupt_file_degrades_without_crashing(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            path.write_text('{"schema_version":99,"records":[]}', encoding="utf-8")
+            client = self.make_client(history_path=path)
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["connection_history"], [])
+            self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+            self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_document")
+            client._set_state("connecting")
+            self.assertEqual(client.diagnostics()["connection_history_storage"]["status"], "healthy")
+
+    def make_client(self, history_path=None):
+        return TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            history_path=history_path,
+        )
+
+    def test_optional_retry_diagnostics_include_exhausted_without_counting_it_queued(self):
+        client = self.make_client()
+        client._optional_subscription_specs = {
+            "stream_lifecycle": (None, [{"type": "stream.online"}])
+        }
+        client.optional_subscription_status = {
+            "stream_lifecycle": {
+                "status": "partial",
+                "events": {"stream.online": {"status": "unavailable"}},
+            }
+        }
+        client._optional_retry_state[("stream_lifecycle", "stream.online")] = {
+            "status": "exhausted", "attempts": 5,
+        }
+        diagnostic = client.diagnostics()
+        retry = diagnostic["optional_subscription_retry_details"]["stream_lifecycle:stream.online"]
+        self.assertEqual(retry["status"], "exhausted")
+        self.assertEqual(retry["attempts"], 5)
+        self.assertNotIn("next_retry_in", retry)
+        self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
+
+    def test_concurrent_history_persistence_is_serialized(self):
+        import json
+        import tempfile
+        import threading
+        import time
+        from pathlib import Path
+        import twitch_eventsub
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            client = self.make_client(history_path=path)
+            original_replace = twitch_eventsub.os.replace
+            active = 0
+            maximum_active = 0
+            guard = threading.Lock()
+
+            def observed_replace(source, destination):
+                nonlocal active, maximum_active
+                with guard:
+                    active += 1
+                    maximum_active = max(maximum_active, active)
+                time.sleep(0.02)
+                try:
+                    return original_replace(source, destination)
+                finally:
+                    with guard:
+                        active -= 1
+
+            twitch_eventsub.os.replace = observed_replace
+            try:
+                workers = [threading.Thread(target=client._persist_connection_history)
+                           for _ in range(6)]
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join(timeout=2)
+                self.assertTrue(all(not worker.is_alive() for worker in workers))
+            finally:
+                twitch_eventsub.os.replace = original_replace
+            self.assertEqual(maximum_active, 1)
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored["schema_version"], 4)
+
+    def test_history_persistence_lock_order_is_safe_for_status_callbacks(self):
+        import tempfile
+        import threading
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            ready = threading.Barrier(2)
+            errors = []
+
+            def status_callback_writer():
+                try:
+                    with client._status_lock:
+                        ready.wait(timeout=1)
+                        client._persist_connection_history()
+                except Exception as exc:
+                    errors.append(exc)
+
+            def independent_writer():
+                try:
+                    ready.wait(timeout=1)
+                    client._persist_connection_history()
+                except Exception as exc:
+                    errors.append(exc)
+
+            workers = [
+                threading.Thread(target=status_callback_writer),
+                threading.Thread(target=independent_writer),
+            ]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(timeout=2)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertEqual(errors, [])
+
+    def test_concurrent_history_retry_ticks_claim_only_one_write(self):
+        import tempfile
+        import threading
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            client._connection_history_storage_dirty = True
+            barrier = threading.Barrier(6)
+            outcomes = []
+            calls = []
+            def persist():
+                calls.append(True)
+                client._next_history_storage_retry = 15.0
+            def retry():
+                barrier.wait(timeout=1)
+                outcomes.append(client._retry_pending_connection_history(10.0))
+            with patch.object(client, "_persist_connection_history", side_effect=persist):
+                workers = [threading.Thread(target=retry) for _ in range(6)]
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join(timeout=2)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(sum(outcomes), 1)
+
+    def test_direct_history_write_resets_old_retry_deadline(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            client._next_history_storage_retry = client._clock() + 123.0
+            client._connection_history_storage_dirty = False
+            client._persist_connection_history()
+            self.assertFalse(client._connection_history_storage_dirty)
+            self.assertEqual(client._next_history_storage_retry, 0.0)
+
+    def test_successful_history_retry_resets_retry_deadline(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            client._connection_history_storage_dirty = True
+            def persist():
+                client._connection_history_storage_dirty = False
+            with patch.object(client, "_persist_connection_history", side_effect=persist):
+                self.assertTrue(client._retry_pending_connection_history(10.0))
+            self.assertEqual(client._next_history_storage_retry, 0.0)
+            self.assertFalse(client._retry_pending_connection_history(10.1))
+
+    def test_failed_history_retry_keeps_bounded_retry_deadline(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            client._connection_history_storage_dirty = True
+            clock = {"now": 10.0}
+            client._clock = lambda: clock["now"]
+            def fail_persist():
+                client._connection_history_storage_dirty = True
+                client._next_history_storage_retry = clock["now"] + 5.0
+            with patch.object(client, "_persist_connection_history", side_effect=fail_persist):
+                self.assertTrue(client._retry_pending_connection_history(10.0))
+                self.assertFalse(client._retry_pending_connection_history(14.9))
+                clock["now"] = 15.0
+                self.assertTrue(client._retry_pending_connection_history(15.0))
+            self.assertEqual(client._next_history_storage_retry, 20.0)
+
+    def test_optional_recovery_archive_is_restored_from_durable_history(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        record = {
+            "session_generation": 3, "family": "stream_lifecycle",
+            "event_type": "stream.online", "result": "failed", "attempt": 2,
+            "reason": "MissingScope", "at": 12.5, "recorded_at": 1700000000.0,
+            "duration_ms": 42.0,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            path.write_text(json.dumps({
+                "schema_version": 4, "records": [], "optional_recovery_history_archive": [record],
+            }), encoding="utf-8")
+            client = self.make_client(history_path=path)
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["optional_recovery_history_archive"], [record])
+            self.assertEqual(diagnostic["optional_recovery_history"], [record])
+
+    def test_durable_history_rejects_boolean_schema_and_unsafe_recovery_identifiers(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        invalid_documents = [
+            {"schema_version": True, "records": []},
+            {"schema_version": 4, "records": [], "optional_recovery_history_archive": [{
+                "session_generation": 1, "family": "stream\n_lifecycle",
+                "event_type": "stream.online", "result": "failed", "attempt": 1,
+                "reason": "", "at": 1.0, "recorded_at": 1.0, "duration_ms": 1.0,
+            }]},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            for document in invalid_documents:
+                path.write_text(json.dumps(document), encoding="utf-8")
+                client = self.make_client(history_path=path)
+                self.assertEqual(
+                    client.diagnostics()["connection_history_storage"]["status"],
+                    "degraded",
+                )
+                self.assertEqual(client.diagnostics()["optional_recovery_history_archive"], [])
+
+    def test_corrupt_recovery_archive_does_not_partially_restore_history(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            path.write_text(json.dumps({
+                "schema_version": 4,
+                "transition_count": 9,
+                "records": [{
+                    "at": "2026-12-26T12:00:00+00:00", "from": "stopped",
+                    "to": "connected", "category": "recovered",
+                }],
+                "notification_metrics": {"admitted": 7},
+                "delivery_fingerprints": ["a" * 64],
+                "optional_recovery_history_archive": [{
+                    "session_generation": 1, "family": "stream_lifecycle",
+                    "event_type": "stream.online", "result": "unexpected",
+                    "attempt": 1, "reason": "", "at": 1.0,
+                    "recorded_at": 1.0, "duration_ms": 1.0,
+                }],
+            }), encoding="utf-8")
+            client = self.make_client(history_path=path)
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["connection_history"], [])
+            self.assertEqual(diagnostic["connection_transition_count"], 0)
+            self.assertEqual(diagnostic["notifications"]["admitted"], 0)
+            self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
+            self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+
+    def test_connection_history_records_sanitized_state_categories(self):
+        client = self.make_client()
+        client._set_state("connecting", "private socket url and token")
+        client._set_state("authorization_revoked", "private oauth response")
+        client._set_state("connected", "private viewer payload")
+        diagnostic = client.diagnostics()
+        history = diagnostic["connection_history"]
+        self.assertEqual(diagnostic["connection_transition_count"], 3)
+        self.assertEqual([item["category"] for item in history], [
+            "connection", "authorization", "recovered",
+        ])
+        self.assertEqual([item["to"] for item in history], [
+            "connecting", "authorization_revoked", "connected",
+        ])
+        self.assertTrue(all(item["at"].endswith("+00:00") for item in history))
+        self.assertNotIn("private", repr(history))
+
+    def test_connection_history_is_bounded_and_ignores_repeated_states(self):
+        client = self.make_client()
+        for index in range(90):
+            client._set_state("connecting" if index % 2 == 0 else "reconnecting")
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["connection_transition_count"], 90)
+        self.assertEqual(len(diagnostic["connection_history"]), 32)
+
+    def test_stopped_connection_reports_startup_action(self):
+        diagnostic = self.make_client().diagnostics()["connection_health"]
+        self.assertEqual(diagnostic["status"], "offline")
+        self.assertEqual(diagnostic["issue"], "runtime_stopped")
+        self.assertIn("Start the native Twitch runtime", diagnostic["action"])
+
+    def test_authorization_failure_reports_reauthorization_action(self):
+        client = self.make_client()
+        client._set_state("authorization_revoked")
+        diagnostic = client.diagnostics()["connection_health"]
+        self.assertEqual(diagnostic["status"], "attention")
+        self.assertEqual(diagnostic["issue"], "authorization_required")
+        self.assertIn("Reconnect the broadcaster Twitch account", diagnostic["action"])
+
+    def test_connected_session_without_worker_is_attention(self):
+        client = self.make_client()
+        client._set_state("connected")
+        diagnostic = client.diagnostics()["connection_health"]
+        self.assertEqual(diagnostic["status"], "attention")
+        self.assertEqual(diagnostic["issue"], "worker_not_running")
+
+    def test_connected_session_with_healthy_worker_needs_no_action(self):
+        client = self.make_client()
+        client._set_state("connected")
+        worker = threading.Thread(target=lambda: threading.Event().wait(1))
+        client._thread = worker
+        worker.start()
+        try:
+            diagnostic = client.diagnostics()["connection_health"]
+            self.assertEqual(diagnostic["status"], "healthy")
+            self.assertEqual(diagnostic["issue"], "none")
+        finally:
+            # Release the short-lived worker deterministically.
+            worker.join(timeout=1)
+
+    def test_connected_session_surfaces_degraded_history_storage(self):
+        client = self.make_client()
+        client._set_state("connected")
+        worker = threading.Thread(target=lambda: threading.Event().wait(1))
+        client._thread = worker
+        client._connection_history_storage_status = "degraded"
+        worker.start()
+        try:
+            diagnostic = client.diagnostics()["connection_health"]
+            self.assertEqual(diagnostic["status"], "degraded")
+            self.assertEqual(diagnostic["issue"], "notification_history_storage_degraded")
+            self.assertIn("may not survive a restart", diagnostic["action"])
+        finally:
+            worker.join(timeout=1)
+    def test_connected_session_surfaces_notification_consumer_failures(self):
+        client = self.make_client()
+        client._set_state("connected")
+        worker = threading.Thread(target=lambda: threading.Event().wait(1))
+        client._thread = worker
+        client._notification_callback_errors = 1
+        client._notification_rejected = 1
+        worker.start()
+        try:
+            diagnostic = client.diagnostics()["connection_health"]
+            self.assertEqual(diagnostic["status"], "degraded")
+            self.assertEqual(diagnostic["issue"], "notification_consumer_errors")
+            self.assertIn("not replayed", diagnostic["action"])
+        finally:
+            worker.join(timeout=1)
+
+    def test_connected_session_surfaces_queue_admission_rejections(self):
+        client = self.make_client()
+        client._set_state("connected")
+        worker = threading.Thread(target=lambda: threading.Event().wait(1))
+        client._thread = worker
+        client._notification_rejected = 2
+        worker.start()
+        try:
+            diagnostic = client.diagnostics()["connection_health"]
+            self.assertEqual(diagnostic["status"], "degraded")
+            self.assertEqual(diagnostic["issue"], "notification_admission_rejections")
+        finally:
+            worker.join(timeout=1)
+
+
+class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
+    def test_blocked_connect_keeps_stopping_state_and_prevents_restart_until_exit(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": None,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+
+        def blocked_connect(url):
+            entered.set()
+            release.wait(timeout=2)
+            return FakeSocket()
+
+        client._connect = blocked_connect
+        lifecycle_calls = []
+        client._welcome = lambda sock, **kwargs: lifecycle_calls.append("welcome") or ("unexpected", 10)
+        client._subscribe = lambda session_id: lifecycle_calls.append("subscribe") or {}
+        self.assertTrue(client.start())
+        self.assertTrue(entered.wait(timeout=1))
+        client.stop(timeout=0.01)
+        self.assertEqual(client.state, "stopping")
+        self.assertFalse(client.start())
+        release.set()
+        first_thread = client._thread
+        first_thread.join(timeout=1)
+        self.assertFalse(first_thread.is_alive())
+        self.assertEqual(client.state, "stopped")
+        self.assertEqual(lifecycle_calls, [])
+
+        client._connect = lambda url: FakeSocket()
+        client._welcome = lambda sock, **kwargs: ("session-restarted", 10)
+        client._subscribe = lambda session_id: {}
+        client._serve = lambda sock: client._stop.set()
+        self.assertTrue(client.start())
+        second_thread = client._thread
+        second_thread.join(timeout=1)
+        self.assertFalse(second_thread.is_alive())
+        self.assertEqual(client.state, "stopped")
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
+    def test_connect_rejects_nonstandard_port_and_unexpected_path(self):
+        calls = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": None,
+            websocket_factory=lambda url, **kwargs: calls.append(url) or FakeSocket(),
+        )
+        for url in (
+            "wss://eventsub.wss.twitch.tv:8443/ws?reconnect=1",
+            "wss://eventsub.wss.twitch.tv/other?reconnect=1",
+            "wss://eventsub.wss.twitch.tv:invalid/ws",
+            "wss://eventsub.wss.twitch.tv/ws?reconnect=1\\r\nHost:attacker.invalid",
+            "wss://eventsub.wss.twitch.tv/ws?reconnect=1\\t",
+            "wss://eventsub.wss.twitch.tv/ws?" + "a" * 4100,
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(TwitchEventSubError):
+                    client._connect(url)
+        self.assertEqual(calls, [])
+
+    def test_connect_accepts_documented_eventsub_endpoint(self):
+        calls = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": None,
+            websocket_factory=lambda url, **kwargs: calls.append(url) or FakeSocket(),
+        )
+        url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        client._connect(url)
+        self.assertEqual(calls, [url])
+
+
+class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
+    def test_optional_bot_families_reconcile_independently_for_current_session(self):
+        class Reconciler:
+            def __init__(self): self.calls = []
+            def reconcile_subscriptions(self, desired, *, session_id):
+                self.calls.append((desired, session_id))
+                if desired[0]["type"] == "channel.raid":
+                    return {"matched": [], "created": [{"subscription_id": "new", "status": "enabled"}],
+                            "missing": []}
+                return {"matched": [{"subscription_id": "existing", "status": "enabled"}],
+                        "created": [], "missing": []}
+            def subscribe_stream_lifecycle(self, **kwargs):
+                raise AssertionError("Reconciliation should replace direct creation")
+            def subscribe_follows(self, **kwargs):
+                raise AssertionError("Reconciliation should replace direct creation")
+            def subscribe_raids(self, **kwargs):
+                raise AssertionError("Reconciliation should replace direct creation")
+        bot = Reconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=bot, on_event=lambda event: True,
+        )
+        result = client._subscribe("current-session")
+        self.assertEqual(len(bot.calls), 5)
+        self.assertTrue(all(session == "current-session" for _, session in bot.calls))
+        self.assertEqual([specs[0]["type"] for specs, _ in bot.calls[1:]],
+                         ["stream.online", "stream.offline", "channel.follow", "channel.raid"])
+        self.assertEqual(client.optional_subscription_status["stream_lifecycle"]["status"], "enabled")
+        self.assertEqual(client.optional_subscription_status["follows"]["status"], "enabled")
+        self.assertEqual(client.optional_subscription_status["raids"]["status"], "enabled")
+        self.assertEqual(bot.calls[3][0][0]["condition"], {
+            "broadcaster_user_id": "channel-1", "moderator_user_id": "bot-1",
+        })
+        self.assertIn("stream_lifecycle", result)
+
+    def test_broadcaster_families_reconcile_with_broadcaster_client_and_isolate_types(self):
+        from twitch_eventsub import TwitchEventSubError
+        class Bot:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                return {"matched": [{"subscription_id": "bot-match"}], "created": [], "missing": []}
+        class Broadcaster:
+            def __init__(self): self.calls = []
+            def reconcile_subscriptions(self, desired, *, session_id):
+                self.calls.append((desired, session_id))
+
+class TwitchEventSubReentrantCallbackShutdownTests(unittest.TestCase):
+    def test_event_callback_can_request_stop_without_deadlocking_worker(self):
+        callback_results = []
+        client = None
+
+        def on_event(event):
+            callback_results.append(client.stop(timeout=0.01))
+            return True
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=on_event,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(), sleeper=lambda delay: None,
+        )
+        frame = {
+            "metadata": {"message_type": "notification", "subscription_type": "channel.chat.message",
+                         "message_id": "delivery-stop-from-callback", "message_timestamp": "2026-12-24T00:00:00Z"},
+            "payload": {"event": {"broadcaster_user_id": "channel-1", "chatter_user_id": "viewer-1",
+                        "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                        "message_id": "chat-stop-from-callback", "message": {"text": "hello"}}},
+        }
+
+        def serve(sock):
+            client._handle_frame(frame)
+            self.assertTrue(client._stop.is_set())
+
+        client._connect = lambda url: FakeSocket()
+        client._welcome = lambda sock, **kwargs: ("session-1", 10)
+        client._subscribe = lambda session_id: {}
+        client._serve = serve
+        self.assertTrue(client.start())
+        worker = client._thread
+        worker.join(timeout=1)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(callback_results, [False])
+        self.assertEqual(client.state, "stopped")
+
+
+class TwitchEventSubConcurrentCallbackStopTests(unittest.TestCase):
+    def test_callback_stop_and_external_stop_do_not_invert_lifecycle_locks(self):
+        callback_entered = threading.Event()
+        allow_callback_stop = threading.Event()
+        external_stop_started = threading.Event()
+        callback_results = []
+        external_results = []
+        client = None
+
+        def on_event(event):
+            callback_entered.set()
+            self.assertTrue(allow_callback_stop.wait(timeout=1))
+            callback_results.append(client.stop(timeout=0.01))
+            return True
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=on_event,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+        frame = {
+            "metadata": {"message_type": "notification", "subscription_type": "channel.chat.message",
+                         "message_id": "delivery-concurrent-stop", "message_timestamp": "2026-12-24T00:00:00Z"},
+            "payload": {"event": {"broadcaster_user_id": "channel-1", "chatter_user_id": "viewer-1",
+                        "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                        "message_id": "chat-concurrent-stop", "message": {"text": "hello"}}},
+        }
+
+        def serve(sock):
+            client._handle_frame(frame)
+
+        client._connect = lambda url: FakeSocket()
+        client._welcome = lambda sock, **kwargs: ("session-1", 10)
+        client._subscribe = lambda session_id: {}
+        client._serve = serve
+        self.assertTrue(client.start())
+        worker = client._thread
+        self.assertTrue(callback_entered.wait(timeout=1))
+
+        def external_stop():
+            external_stop_started.set()
+            external_results.append(client.stop(timeout=0.5))
+
+        stopper = threading.Thread(target=external_stop, daemon=True)
+        stopper.start()
+        self.assertTrue(external_stop_started.wait(timeout=1))
+        allow_callback_stop.set()
+        stopper.join(timeout=1)
+        worker.join(timeout=1)
+        self.assertFalse(stopper.is_alive())
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(callback_results, [False])
+        self.assertEqual(len(external_results), 1)
+        self.assertTrue(external_results[0])
+        self.assertEqual(client.state, "stopped")
+
+class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
+    def test_dirty_history_retries_at_bounded_five_second_cadence(self):
+        from unittest.mock import patch
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._connection_history_storage_dirty = True
+        clock = {"now": 10.0}
+        client._clock = lambda: clock["now"]
+        def failed_write():
+            client._connection_history_storage_dirty = True
+            client._next_history_storage_retry = clock["now"] + 5.0
+        with patch.object(client, "_persist_connection_history", side_effect=failed_write) as persist:
+            self.assertTrue(client._retry_pending_connection_history(10.0))
+            self.assertFalse(client._retry_pending_connection_history(10.1))
+            self.assertFalse(client._retry_pending_connection_history(14.99))
+            clock["now"] = 15.0
+            self.assertTrue(client._retry_pending_connection_history(15.0))
+        self.assertEqual(persist.call_count, 2)
+        self.assertEqual(client._next_history_storage_retry, 20.0)
+
+    def test_successful_retry_clears_dirty_state_without_waiting_for_shutdown(self):
+        from unittest.mock import patch
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._connection_history_storage_dirty = True
+        def recover():
+            client._connection_history_storage_dirty = False
+        with patch.object(client, "_persist_connection_history", side_effect=recover) as persist:
+            self.assertTrue(client._retry_pending_connection_history(25.0))
+            self.assertFalse(client._retry_pending_connection_history(30.0))
+        persist.assert_called_once_with()
+
+
+    def test_direct_persistence_failures_share_the_five_second_backoff(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            )
+            client._connection_history_path = Path(directory) / "history.json"
+            clock = {"now": 100.0}
+            client._clock = lambda: clock["now"]
+            with patch("os.replace", side_effect=OSError("disk unavailable")) as replace:
+                client._persist_connection_history()
+                self.assertEqual(replace.call_count, 1)
+                self.assertEqual(client._connection_history_storage_status, "degraded")
+                self.assertTrue(client._connection_history_storage_dirty)
+                self.assertEqual(client._next_history_storage_retry, 105.0)
+
+                client._persist_connection_history()
+                self.assertEqual(replace.call_count, 1)
+
+                clock["now"] = 104.99
+                client._persist_connection_history()
+                self.assertEqual(replace.call_count, 1)
+
+                clock["now"] = 105.0
+                client._persist_connection_history()
+                self.assertEqual(replace.call_count, 2)
+                self.assertEqual(client._next_history_storage_retry, 110.0)
+                self.assertEqual(client._connection_history_storage_failures, 2)
+
+class TwitchEventSubCallbackProcessControlTests(unittest.TestCase):
+    def test_keyboard_interrupt_from_callback_is_not_swallowed_as_delivery_failure(self):
+        def interrupt(_event):
+            raise KeyboardInterrupt()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=interrupt,
+        )
+        frame = {
+            "metadata": {"message_type": "notification",
+                         "subscription_type": "channel.ad_break.begin",
+                         "message_id": "process-control-delivery"},
+            "payload": {"event": {
+                "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
+                "is_automatic": True, "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                "requester_user_name": "Streamer",
+            }},
+        }
+        with self.assertRaises(KeyboardInterrupt):
+            client._handle_frame(frame)
+        self.assertEqual(client.diagnostics()["notifications"]["callback_errors"], 0)
+        self.assertEqual(client.diagnostics()["notifications"]["rejected"], 0)
+
+class TwitchEventSubMissingDeliveryIdentityTests(unittest.TestCase):
+    def test_events_without_delivery_identity_are_not_collapsed_into_one_duplicate(self):
+        from dataclasses import replace
+        from unittest.mock import patch
+        frame = {
+            "metadata": {"message_type": "notification",
+                         "subscription_type": "channel.ad_break.begin",
+                         "message_id": "provider-frame-ignored-by-normalizer"},
+            "payload": {"event": {
+                "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
+                "is_automatic": True, "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                "requester_user_name": "Streamer",
+            }},
+        }
+        normalized = normalize_ad_break_begin_notification(frame, broadcaster_user_id="channel-1")
+        normalized = replace(normalized, delivery_id=None)
+        received = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=received.append,
+        )
+        with patch("twitch_eventsub.normalize_ad_break_begin_notification", return_value=normalized):
+            client._handle_frame(frame)
+            client._handle_frame(frame)
+        self.assertEqual(len(received), 2)
+        self.assertEqual(client.diagnostics()["notifications"]["duplicates_suppressed"], 0)
+        self.assertEqual(len(client._notification_delivery_ids), 0)
+
+
+
+class TwitchFollowDeliveryIdentityBoundaryTests(unittest.TestCase):
+    def test_follow_notification_rejects_control_characters_in_delivery_identity(self):
+        frame = {
+            "metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.follow",
+                "subscription_version": "2",
+                "message_id": "delivery\\nforged",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "123",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "user_id": "456",
+                "user_login": "viewer",
+                "user_name": "Viewer",
+                "followed_at": "2026-12-24T12:00:00Z",
+            }},
+        }
+        with self.assertRaises(TwitchEventSubError):
+            normalize_follow_notification(frame, broadcaster_user_id="123")
+
+    def test_follow_notification_preserves_valid_opaque_delivery_identity(self):
+        frame = {
+            "metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.follow",
+                "subscription_version": "2",
+                "message_id": "delivery:opaque-1",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "123",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "user_id": "456",
+                "user_login": "viewer",
+                "user_name": "Viewer",
+                "followed_at": "2026-12-24T12:00:00Z",
+            }},
+        }
+        normalized = normalize_follow_notification(frame, broadcaster_user_id="123")
+        self.assertEqual(normalized.delivery_id, "delivery:opaque-1")
+
+
+class TwitchEventSubDeliveryIdentityAllNormalizersTests(unittest.TestCase):
+    def test_every_notification_normalizer_rejects_control_characters_in_delivery_id(self):
+        from twitch_eventsub import (
+            normalize_subscription_notification,
+            normalize_reward_redemption_notification,
+            normalize_stream_lifecycle_notification,
+            normalize_shared_chat_raid_notification,
+        )
+        cases = (
+            (normalize_ad_break_begin_notification, "channel.ad_break.begin", "1", {"broadcaster_user_id": "123"}),
+            (normalize_follow_notification, "channel.follow", "2", {"broadcaster_user_id": "123"}),
+            (normalize_subscription_notification, "channel.subscribe", "1", {"broadcaster_user_id": "123"}),
+            (normalize_reward_redemption_notification, "channel.channel_points_custom_reward_redemption.add", "1", {"broadcaster_user_id": "123"}),
+            (normalize_raid_notification, "channel.raid", "1", {"broadcaster_user_id": "123"}),
+            (normalize_stream_lifecycle_notification, "stream.online", "1", {"broadcaster_user_id": "123"}),
+            (normalize_shared_chat_raid_notification, "channel.chat.notification", "1", {"broadcaster_user_id": "123"}),
+            (normalize_chat_notification, "channel.chat.message", "1", {"broadcaster_user_id": "123", "bot_user_id": "456"}),
+        )
+        for normalizer, event_type, version, kwargs in cases:
+            with self.subTest(normalizer=normalizer.__name__):
+                frame = {
+                    "metadata": {
+                        "message_type": "notification",
+                        "subscription_type": event_type,
+                        "subscription_version": version,
+                        "message_id": "bad\\ndelivery-id",
+                    },
+                    "payload": {},
+                }
+                with self.assertRaises(TwitchEventSubError):
+                    normalizer(frame, **kwargs)
+
+
+class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
+    def _client(self, outcome):
+        class Reconciler:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=Reconciler(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        return client
+
+    def test_required_chat_recovery_uses_claimed_session_spec_snapshot(self):
+        client = self._client({
+            "matched": [{"subscription_id": "chat-subscription"}],
+            "created": [], "missing": [],
+        })
+        original = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "old-channel"},
+            "transport": {"method": "websocket", "session_id": "old-session"},
+        }
+        replacement = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "new-channel"},
+            "transport": {"method": "websocket", "session_id": "new-session"},
+        }
+        client._required_chat_spec = original
+
+        class Reconciler:
+            @property
+            def reconcile_subscriptions(inner):
+                # Simulate a session transition after the recovery claim but
+                # before the provider call is assembled.
+                client._required_chat_spec = replacement
+                def reconcile(desired, *, session_id):
+                    self.assertEqual(session_id, "session-1")
+                    self.assertEqual(desired, [original])
+                    return {
+                        "matched": [{"subscription_id": "chat-subscription"}],
+                        "created": [], "missing": [],
+                    }
+                return reconcile
+
+        client.subscription_client = Reconciler()
+        client._retry_required_chat_subscription()
+        self.assertEqual(client.required_subscription_status["status"], "enabled")
+
+    def test_successful_required_chat_recovery_is_visible_in_diagnostics(self):
+        client = self._client({
+            "matched": [{"subscription_id": "chat-subscription"}],
+            "created": [], "missing": [],
+        })
+        client._retry_required_chat_subscription()
+        history = client.diagnostics()["required_chat_recovery_history"]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["event_type"], "channel.chat.message")
+        self.assertEqual(history[0]["result"], "recovered")
+        self.assertEqual(history[0]["attempt"], 2)
+        self.assertEqual(client.required_subscription_status["status"], "enabled")
+
+    def test_manual_retry_cannot_replace_an_in_flight_required_chat_recovery(self):
+        entered = threading.Event()
+        release = threading.Event()
+        class Reconciler:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                entered.set()
+                if not release.wait(2):
+                    raise RuntimeError("test timed out")
+                return {"matched": [{"subscription_id": "chat-subscription"}],
+                        "created": [], "missing": []}
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=Reconciler(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._thread = object()
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client.required_subscription_status = {"status": "unavailable", "reason": "RuntimeError"}
+        client._required_chat_retry_state = {
+            "attempts": 2, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        worker = threading.Thread(target=client._retry_required_chat_subscription)
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        self.assertEqual(client._required_chat_retry_state["status"], "running")
+        self.assertEqual(client.retry_optional_subscriptions(required_chat=True), {
+            "scheduled": 0, "reason": "required_chat_recovery_in_progress",
+        })
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(client.required_subscription_status["status"], "enabled")
+        self.assertEqual(client._required_chat_retry_state["status"], "idle")
+
+    def test_stale_session_recovery_result_cannot_mutate_replacement_session(self):
+        entered = threading.Event()
+        release = threading.Event()
+        class Reconciler:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                entered.set()
+                if not release.wait(2):
+                    raise RuntimeError("test timed out")
+                return {"matched": [{"subscription_id": "old-chat"}],
+                        "created": [], "missing": []}
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=Reconciler(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "old-session"
+        client._session_generation = 4
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client.required_subscription_status = {"status": "unavailable", "reason": "RuntimeError"}
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        worker = threading.Thread(target=client._retry_required_chat_subscription)
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        with client._status_lock:
+            client._session_id = "replacement-session"
+            client._session_generation = 5
+            client.required_subscription_status = {"status": "enabled", "reason": ""}
+            client._required_chat_retry_state = {
+                "attempts": 0, "next_retry_at": 0.0, "status": "idle",
+            }
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(client.required_subscription_status["status"], "enabled")
+        self.assertEqual(client._required_chat_retry_state["status"], "idle")
+        self.assertEqual(client.diagnostics()["required_chat_recovery_history"], [])
+
+    def test_optional_retry_due_includes_manual_pending_after_wakeup_is_consumed(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        key = ("channel_follows", "channel.follow")
+        client._optional_retry_state[key] = {
+            "attempts": 0, "next_retry_at": 123.5, "status": "manual_pending",
+        }
+        # The wakeup event is deliberately not set: due-state remains the
+        # source of truth if a wakeup was consumed before scheduler polling.
+        self.assertTrue(client._optional_subscription_retry_due(123.5))
+        client._optional_retry_state[key] = {
+            "attempts": 1, "next_retry_at": 153.5, "status": "scheduled",
+        }
+        self.assertFalse(client._optional_subscription_retry_due(123.5))
+
+    def test_optional_provider_exception_releases_running_claim_and_schedules_retry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "MissingScope",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "MissingScope"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def fail_provider(*args, **kwargs):
+            raise RuntimeError("provider response contained sensitive details")
+
+        client._subscribe_optional = fail_provider
+        client._retry_unavailable_optional_subscriptions()
+
+        retry = client._optional_retry_state[("channel_follows", "channel.follow")]
+        self.assertEqual(retry["status"], "scheduled")
+        self.assertEqual(retry["attempts"], 1)
+        self.assertGreater(retry["next_retry_at"], 123.5)
+        history = client.diagnostics()["optional_recovery_history"]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["result"], "failed")
+        self.assertEqual(history[0]["reason"], "RuntimeError")
+        self.assertNotIn("sensitive", str(history))
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["events"]["channel.follow"]["reason"],
+            "RuntimeError",
+        )
+
+    def test_successful_optional_recovery_history_keeps_prior_attempt_count(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 50.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 6
+        client._optional_subscription_specs = {
+            "channel_follows": (
+                object(),
+                [{"type": "channel.follow", "version": "2", "condition": {}}],
+            ),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "Transient",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "Transient"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 3, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def recover(name, callback, result, **kwargs):
+            result[name] = {"channel.follow": {"status": "enabled"}}
+
+        client._subscribe_optional = recover
+        client._retry_unavailable_optional_subscriptions()
+
+        history = client.diagnostics()["optional_recovery_history"]
+        self.assertEqual(history[-1]["result"], "recovered")
+        self.assertEqual(history[-1]["attempt"], 4)
+
+    def test_optional_recovery_history_uses_one_based_attempt_numbers(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def fail_provider(*args, **kwargs):
+            raise RuntimeError("temporary provider failure")
+
+        client._subscribe_optional = fail_provider
+        client._retry_unavailable_optional_subscriptions()
+
+        history = client.diagnostics()["optional_recovery_history"]
+        self.assertEqual(history[0]["result"], "failed")
+        self.assertEqual(history[0]["attempt"], 1)
+
+    def test_optional_recovery_shutdown_race_stops_claim_without_failure_history(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 321.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 8
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        key = ("channel_follows", "channel.follow")
+        client._optional_retry_state = {
+            key: {"attempts": 2, "next_retry_at": 0.0, "status": "scheduled"},
+        }
+
+        def stop_after_provider_returns(*args, **kwargs):
+            client._stop.set()
+            args[2]["channel_follows"] = {
+                "channel.follow": {"status": "unavailable", "reason": "ShutdownRequested"},
+            }
+
+        client._subscribe_optional = stop_after_provider_returns
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(client._optional_retry_state[key]["status"], "stopped")
+        self.assertEqual(client._optional_retry_state[key]["attempts"], 2)
+        self.assertEqual(client.diagnostics()["optional_recovery_history"], [])
+
+    def test_optional_recovery_auth_failure_during_shutdown_is_stopped_not_blocked(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 321.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 9
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        key = ("channel_follows", "channel.follow")
+        client._optional_retry_state = {
+            key: {"attempts": 2, "next_retry_at": 0.0, "status": "scheduled"},
+        }
+
+        def auth_failure_after_stop(*args, **kwargs):
+            client._stop.set()
+            raise TwitchEventSubAuthenticationError("authorization expired")
+
+        client._subscribe_optional = auth_failure_after_stop
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(client._optional_retry_state[key]["status"], "stopped")
+        self.assertEqual(client._optional_retry_state[key]["attempts"], 2)
+        self.assertEqual(client.diagnostics()["optional_recovery_history"], [])
+
+    def test_optional_recovery_recomputes_broadcaster_aggregate_health(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        moderation_specs = [
+            {"type": "channel.ban", "version": "1", "condition": {"broadcaster_user_id": "channel-1"}},
+            {"type": "channel.unban", "version": "1", "condition": {"broadcaster_user_id": "channel-1"}},
+        ]
+        client._optional_subscription_specs = {
+            "reward_redemptions": (object(), [{"type": "reward", "version": "1"}]),
+            "channel_subscriptions": (object(), [{"type": "subscription", "version": "1"}]),
+            "ad_breaks": (object(), [{"type": "ad_break", "version": "1"}]),
+            "moderation": (object(), moderation_specs),
+        }
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "enabled", "reason": "", "events": {}},
+            "channel_subscriptions": {"status": "enabled", "reason": "", "events": {}},
+            "ad_breaks": {"status": "enabled", "reason": "", "events": {}},
+            "moderation": {
+                "status": "partial", "reason": "subscription_user_removed",
+                "events": {
+                    "channel.ban": {"status": "enabled"},
+                    "channel.unban": {"status": "unavailable", "reason": "subscription_user_removed"},
+                },
+            },
+        }
+        client.broadcaster_subscriptions_status = "partial"
+        client.broadcaster_subscriptions_error = "subscription_user_removed"
+        key = ("moderation", "channel.unban")
+        client._optional_retry_state[key] = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        def recover(name, callback, result, **kwargs):
+            result[name] = {"channel.unban": {"status": "enabled"}}
+
+        client._subscribe_optional = recover
+        client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(client.optional_subscription_status["moderation"]["status"], "enabled")
+        self.assertEqual(client.broadcaster_subscriptions_status, "enabled")
+        self.assertEqual(client.broadcaster_subscriptions_error, "")
+        self.assertNotIn(key, client._optional_retry_state)
+        self.assertEqual(client.diagnostics()["optional_recovery_history"][-1]["result"], "recovered")
+
+    def test_optional_authorization_failure_preserves_enabled_sibling_health(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        specs = [
+            {"type": "channel.ban", "version": "1"},
+            {"type": "channel.unban", "version": "1"},
+        ]
+        client._optional_subscription_specs = {"moderation": (object(), specs)}
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "enabled", "reason": ""},
+            "channel_subscriptions": {"status": "enabled", "reason": ""},
+            "ad_breaks": {"status": "enabled", "reason": ""},
+            "moderation": {
+                "status": "partial", "reason": "old",
+                "events": {
+                    "channel.ban": {"status": "enabled"},
+                    "channel.unban": {"status": "unavailable", "reason": "old"},
+                },
+            },
+        }
+        client._optional_retry_state = {
+            ("moderation", "channel.unban"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def reject_authorization(*args, **kwargs):
+            raise TwitchEventSubAuthenticationError("sensitive provider detail")
+
+        client._subscribe_optional = reject_authorization
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(client.optional_subscription_status["moderation"]["status"], "partial")
+        self.assertEqual(client.optional_subscription_status["moderation"]["events"]["channel.ban"]["status"], "enabled")
+        self.assertEqual(client._optional_retry_state[("moderation", "channel.unban")]["status"], "blocked")
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+        self.assertEqual(client.broadcaster_subscriptions_error, "TwitchEventSubAuthenticationError")
+        history = client.diagnostics()["optional_recovery_history"]
+        self.assertEqual(history[-1]["result"], "blocked")
+        self.assertEqual(history[-1]["reason"], "TwitchEventSubAuthenticationError")
+        self.assertEqual(history[-1]["event_type"], "channel.unban")
+
+    def test_stale_optional_recovery_result_cannot_mutate_replacement_session(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "old-session"
+        client._session_generation = 7
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "MissingScope",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "MissingScope"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def reconcile(name, callback, result, **kwargs):
+            entered.set()
+            if not release.wait(2):
+                raise RuntimeError("test timed out")
+            result[name] = {"channel.follow": {"status": "enabled"}}
+
+        client._subscribe_optional = reconcile
+        worker = threading.Thread(target=client._retry_unavailable_optional_subscriptions)
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        with client._status_lock:
+            client._session_id = "replacement-session"
+            client._session_generation = 8
+            client.optional_subscription_status = {
+                "channel_follows": {
+                    "status": "enabled", "reason": "",
+                    "events": {"channel.follow": {"status": "enabled"}},
+                },
+            }
+            client._optional_retry_state = {}
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["status"], "enabled"
+        )
+        self.assertEqual(client._optional_retry_state, {})
+        self.assertEqual(client.diagnostics()["optional_recovery_history"], [])
+
+    def test_stale_optional_recovery_auth_failure_cannot_stop_replacement_worker(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "old-session"
+        client._session_generation = 7
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def fail_auth(name, callback, result, **kwargs):
+            entered.set()
+            if not release.wait(2):
+                raise RuntimeError("test timed out")
+            raise TwitchEventSubAuthenticationError("retired session credentials")
+
+        client._subscribe_optional = fail_auth
+        worker = threading.Thread(target=client._retry_unavailable_optional_subscriptions)
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        with client._status_lock:
+            client._session_id = "replacement-session"
+            client._session_generation = 8
+            client.optional_subscription_status = {
+                "channel_follows": {
+                    "status": "enabled",
+                    "events": {"channel.follow": {"status": "enabled"}},
+                },
+            }
+            client._optional_retry_state = {}
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertFalse(client._stop.is_set())
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["status"], "enabled"
+        )
+        self.assertEqual(client._optional_retry_state, {})
+        self.assertEqual(client.diagnostics()["optional_recovery_history"], [])
+
+    def test_manual_optional_retry_does_not_replace_in_flight_recovery(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._thread = object()
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 2, "next_retry_at": 0.0, "status": "running",
+            },
+        }
+        result = client.retry_optional_subscriptions(family="channel_follows")
+        self.assertEqual(result["scheduled"], 0)
+        # Repeated API requests must not replace/reset an already queued retry.
+        client._optional_retry_state[("channel_follows", "channel.follow")] = {
+            "attempts": 2, "next_retry_at": 123.5, "status": "manual_pending",
+        }
+        duplicate = client.retry_optional_subscriptions(family="channel_follows")
+        self.assertEqual(duplicate["scheduled"], 0)
+        self.assertEqual(
+            client._optional_retry_state[("channel_follows", "channel.follow")]["attempts"],
+            2,
+        )
+        self.assertEqual(
+            client._optional_retry_state[("channel_follows", "channel.follow")]["status"],
+            "running",
+        )
+
+    def test_authorization_failure_blocks_required_chat_retry_without_stuck_claim(self):
+        client = self._client(TwitchEventSubAuthenticationError("authorization revoked"))
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._retry_required_chat_subscription()
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
+        self.assertEqual(client.required_subscription_status["reason"], "TwitchEventSubAuthenticationError")
+        self.assertEqual(client._required_chat_retry_state["status"], "blocked")
+        self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+
+    def test_required_chat_blocked_retry_is_visible_as_operator_attention(self):
+        client = self._client(TwitchEventSubAuthenticationError("authorization revoked"))
+        client._session_id = "session-1"
+        client.required_subscription_status = {
+            "status": "unavailable", "reason": "TwitchEventSubAuthenticationError",
+        }
+        client._required_chat_retry_state = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "blocked",
+        }
+        client.state = "connected"
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["connection_health"]["status"], "attention")
+        self.assertEqual(diagnostic["connection_health"]["issue"], "required_chat_subscription_blocked")
+        self.assertEqual(diagnostic["retry_scheduler"]["required_status"], "blocked")
+        self.assertEqual(diagnostic["retry_scheduler"]["required_queued"], 0)
+
+    def test_required_chat_exhausted_retry_is_visible_and_not_queued(self):
+        client = self._client(RuntimeError("temporary failure"))
+        client.required_subscription_status = {"status": "unavailable", "reason": "RuntimeError"}
+        client._required_chat_retry_state = {
+            "attempts": 5, "next_retry_at": 0.0, "status": "exhausted",
+        }
+        client.state = "connected"
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["connection_health"]["status"], "degraded")
+        self.assertEqual(diagnostic["connection_health"]["issue"], "required_chat_subscription_retries_exhausted")
+        self.assertEqual(diagnostic["retry_scheduler"]["required_status"], "exhausted")
+        self.assertEqual(diagnostic["retry_scheduler"]["required_queued"], 0)
+
+    def test_failed_required_chat_recovery_records_safe_error_type(self):
+        client = self._client(RuntimeError("provider response included secret material"))
+        client._retry_required_chat_subscription()
+        history = client.diagnostics()["required_chat_recovery_history"]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["result"], "failed")
+        self.assertEqual(history[0]["reason"], "RuntimeError")
+        self.assertNotIn("secret", str(history))
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
+
+
+    def test_manual_optional_retry_reopens_only_selected_blocked_or_exhausted_contract(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 789.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 7
+        client._session_ready = True
+        client._thread = object()
+        client._optional_subscription_specs = {
+            "moderation": (object(), [
+                {"type": "channel.ban", "version": "1"},
+                {"type": "channel.unban", "version": "1"},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "moderation": {
+                "status": "unavailable",
+                "events": {
+                    "channel.ban": {"status": "unavailable"},
+                    "channel.unban": {"status": "unavailable"},
+                },
+            },
+        }
+        client._optional_retry_state = {
+            ("moderation", "channel.ban"): {
+                "attempts": 5, "next_retry_at": 0.0, "status": "exhausted",
+            },
+            ("moderation", "channel.unban"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "blocked",
+            },
+        }
+
+        result = client.retry_optional_subscriptions(
+            family="moderation", event_type="channel.ban",
+        )
+
+        self.assertEqual(result["scheduled"], 1)
+        self.assertEqual(result["event_types"], ["channel.ban"])
+        self.assertEqual(
+            client._optional_retry_state[("moderation", "channel.ban")],
+            {"attempts": 0, "next_retry_at": 789.0, "status": "manual_pending"},
+        )
+        self.assertEqual(
+            client._optional_retry_state[("moderation", "channel.unban")]["status"],
+            "blocked",
+        )
+        self.assertEqual(
+            client._optional_retry_state[("moderation", "channel.unban")]["attempts"],
+            0,
+        )
+
+
+class TwitchEventSubSessionPublicationTests(unittest.TestCase):
+    def test_manual_required_chat_retry_can_recover_blocked_authorization_state(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 456.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 4
+        client._session_ready = True
+        client._thread = object()
+        client._required_chat_spec = {"type": CHAT_MESSAGE_TYPE, "version": "1"}
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_retry_state = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "blocked",
+        }
+        result = client.retry_optional_subscriptions(required_chat=True)
+        self.assertEqual(result, {
+            "scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": "",
+        })
+        self.assertEqual(client._required_chat_retry_state, {
+            "attempts": 0, "next_retry_at": 456.0, "status": "manual_pending",
+        })
+        self.assertTrue(client._optional_retry_wakeup.is_set())
+
+    def test_manual_retry_is_rejected_until_session_subscriptions_finish(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._session_ready = False
+        client._thread = object()
+        result = client.retry_optional_subscriptions(family="channel_follows")
+        self.assertEqual(result, {"scheduled": 0, "reason": "session_not_ready"})
+        self.assertEqual(client._optional_retry_state, {})
+
+
+    def test_stale_subscription_completion_cannot_publish_readiness_for_same_session_id(self):
+        class GenerationChangingClient:
+            def subscribe_chat_messages(inner, **kwargs):
+                with client._status_lock:
+                    client._session_generation += 1
+                return {"status": "enabled"}
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=GenerationChangingClient(), on_event=lambda event: True,
+        )
+        client._subscribe("reused-session-id")
+        self.assertEqual(client._session_id, "reused-session-id")
+        self.assertEqual(client._session_generation, 2)
+        self.assertFalse(client._session_ready)
+
+    def test_required_retry_due_reads_status_and_schedule_under_status_lock(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        class LockCheckedDict(dict):
+            def get(inner, key, default=None):
+                self.assertTrue(client._status_lock._is_owned())
+                return super(LockCheckedDict, inner).get(key, default)
+
+        client.required_subscription_status = LockCheckedDict({"status": "unavailable"})
+        client._required_chat_retry_state = LockCheckedDict({
+            "status": "scheduled", "next_retry_at": 10.0,
+        })
+        self.assertTrue(client._required_chat_retry_due(10.0))
+
+    def test_optional_authorization_failure_blocks_claimed_retry_and_propagates(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{
+                "type": "channel.follow", "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+            }]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "temporary",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "temporary"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "manual_pending",
+            },
+        }
+
+        def fail_authorization(*args, **kwargs):
+            raise TwitchEventSubAuthenticationError("authorization revoked")
+
+        client._subscribe_optional = fail_authorization
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(
+            client._optional_retry_state[("channel_follows", "channel.follow")]["status"],
+            "blocked",
+        )
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["events"]["channel.follow"]["reason"],
+            "TwitchEventSubAuthenticationError",
+        )
+
+    def test_optional_recovery_registry_snapshot_is_taken_under_status_lock(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 4
+
+        class LockCheckedRegistry(dict):
+            def items(inner):
+                self.assertTrue(client._status_lock._is_owned())
+                return super(LockCheckedRegistry, inner).items()
+
+        client._optional_subscription_specs = LockCheckedRegistry({
+            "channel_follows": (
+                object(),
+                [{"type": "channel.follow", "version": "2", "condition": {"broadcaster_user_id": "channel-1"}}],
+            ),
+        })
+        client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(client._optional_retry_state, {})
+
+    def test_optional_recovery_registration_preserves_healthy_sibling_contracts(self):
+        class Reconciler:
+            def reconcile_subscriptions(self, specs, **kwargs):
+                return {"matched": [{"type": specs[0]["type"]}]}
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        reconciler = Reconciler()
+        healthy = {
+            "type": "channel.follow", "version": "2",
+            "condition": {"broadcaster_user_id": "channel-1"},
+        }
+        recovering = {
+            "type": "channel.raid", "version": "1",
+            "condition": {"to_broadcaster_user_id": "channel-1"},
+        }
+        client._session_id = "session-1"
+        client._session_generation = 5
+        client._optional_subscription_specs = {
+            "broadcaster_events": (reconciler, [healthy, recovering]),
+        }
+
+        client._subscribe_optional(
+            "broadcaster_events", None, {},
+            desired_specs=[recovering], reconciliation_client=reconciler,
+            expected_session_generation=5, session_id="session-1",
+        )
+
+        registered = client._optional_subscription_specs["broadcaster_events"][1]
+        self.assertEqual(
+            {spec["type"] for spec in registered},
+            {"channel.follow", "channel.raid"},
+        )
+        self.assertEqual(registered[0], healthy)
+
+    def test_stale_optional_setup_does_not_register_or_execute_contracts(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_generation = 3
+        called = []
+        client._subscribe_optional(
+            "stale_family", lambda **kwargs: called.append(True), {},
+            desired_specs=[{"type": "channel.follow", "version": "2", "condition": {}}],
+            reconciliation_client=object(), expected_session_generation=2,
+            session_id="old-session",
+        )
+        self.assertEqual(called, [])
+        self.assertNotIn("stale_family", client._optional_subscription_specs)
+        self.assertNotIn("stale_family", client.optional_subscription_status)
+
+    def test_subscribe_publishes_generation_and_session_before_provider_work(self):
+        observed = []
+        class BlockingSubscriptionClient:
+            def subscribe_chat_messages(inner, **kwargs):
+                observed.append((client._session_id, client._session_generation))
+                raise RuntimeError("expected test interruption")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=BlockingSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._session_id = "old-session"
+        client._session_generation = 4
+        with self.assertRaises(RuntimeError):
+            client._subscribe("new-session")
+        self.assertEqual(observed, [("new-session", 5)])
+        self.assertEqual(client._session_id, "new-session")
+        self.assertEqual(client._session_generation, 5)
+        self.assertEqual(client.optional_subscription_status, {})
+
+
+class TwitchEventSubOptionalRecoveryFairnessTests(unittest.TestCase):
+    def test_single_family_turns_rotate_across_due_families(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 8
+        client._optional_subscription_specs = {
+            name: (object(), [{
+                "type": event_type, "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+            }])
+            for name, event_type in (
+                ("channel_follows", "channel.follow"),
+                ("stream_lifecycle", "stream.online"),
+                ("raids", "channel.raid"),
+            )
+        }
+        client.optional_subscription_status = {
+            name: {"status": "unavailable", "events": {
+                event_type: {"status": "unavailable", "reason": "temporary"},
+            }}
+            for name, event_type in (
+                ("channel_follows", "channel.follow"),
+                ("stream_lifecycle", "stream.online"),
+                ("raids", "channel.raid"),
+            )
+        }
+        for name, event_type in (
+            ("channel_follows", "channel.follow"),
+            ("stream_lifecycle", "stream.online"),
+            ("raids", "channel.raid"),
+        ):
+            client._optional_retry_state[(name, event_type)] = {
+                "attempts": 0, "next_retry_at": 0.0, "status": "manual_pending",
+            }
+        visited = []
+        def recover(name, callback, result, **kwargs):
+            visited.append(name)
+            event_type = kwargs["desired_specs"][0]["type"]
+            result[name] = {event_type: {"status": "enabled"}}
+        client._subscribe_optional = recover
+
+        for _ in range(3):
+            client._retry_unavailable_optional_subscriptions(max_families=1)
+
+        self.assertEqual(visited, ["channel_follows", "stream_lifecycle", "raids"])
+        self.assertEqual(client._optional_retry_family_cursor, "raids")
+
+
+class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
+    def test_retirement_reports_close_exception_and_allows_retry(self):
+        class FlakySocket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+                if self.close_count == 1:
+                    raise OSError("sensitive socket detail")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = FlakySocket()
+        self.assertTrue(client._publish_socket(sock))
+
+        self.assertFalse(client._retire_socket(sock))
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["registered_socket_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error"], "OSError")
+
+        self.assertTrue(client._retire_socket(sock))
+        diagnostic = client.diagnostics()
+        self.assertEqual(sock.close_count, 2)
+        self.assertEqual(diagnostic["registered_socket_count"], 0)
+        self.assertEqual(diagnostic["socket_close_error_count"], 0)
+
+
+class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
+    def test_session_readiness_requires_current_session_and_completed_reconciliation(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-2"
+        client._session_generation = 2
+        client._session_ready = True
+        self.assertTrue(client._session_is_ready("session-2"))
+        self.assertTrue(client._session_is_ready("session-2", expected_generation=2))
+        # A matching session ID is insufficient when a later generation has
+        # taken ownership (session IDs can be reused by adapters/test doubles).
+        self.assertFalse(client._session_is_ready("session-2", expected_generation=1))
+        self.assertFalse(client._session_is_ready("session-1"))
+        client._session_ready = False
+        self.assertFalse(client._session_is_ready("session-2"))
+        client._session_ready = True
+        client._stop.set()
+        self.assertFalse(client._session_is_ready("session-2"))
+
+    def test_connected_state_publication_is_atomic_with_session_generation(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-2"
+        client._session_generation = 2
+        client._session_ready = True
+        client.state = "subscribing"
+
+        published = client._set_state(
+            "connected", expected_session_id="session-2",
+            expected_session_generation=1,
+        )
+
+        self.assertFalse(published)
+        self.assertEqual(client.state, "subscribing")
+        self.assertTrue(client._set_state(
+            "connected", expected_session_id="session-2",
+            expected_session_generation=2,
+        ))
+        self.assertEqual(client.state, "connected")
+
+    def test_retired_session_stops_initial_subscription_sequence(self):
+        client = None
+        class ReplacingReconciler:
+            def __init__(self):
+                self.calls = 0
+            def reconcile_subscriptions(self, specs, **kwargs):
+                self.calls += 1
+                client._session_generation += 1
+                return {
+                    "matched": [{"subscription_id": "chat-subscription"}],
+                    "created": [], "missing": [],
+                }
+
+        reconciler = ReplacingReconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=reconciler, on_event=lambda event: True,
+        )
+
+        result = client._subscribe("session-1")
+
+        self.assertEqual(result, {})
+        self.assertEqual(reconciler.calls, 1)
+        self.assertEqual(client._optional_subscription_specs, {})
+
+    def test_stale_session_cannot_publish_broadcaster_aggregate_health(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "replacement-session"
+        client._session_generation = 8
+        client.broadcaster_subscriptions_status = "enabled"
+        client.broadcaster_subscriptions_error = ""
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "unavailable", "reason": "OldSession"},
+        }
+
+        result = client._publish_broadcaster_subscription_health("retired-session", 7)
+
+        self.assertIsNone(result)
+        self.assertEqual(client.broadcaster_subscriptions_status, "enabled")
+        self.assertEqual(client.broadcaster_subscriptions_error, "")
+
+    def test_new_session_clears_previous_optional_retry_registry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "old-session"
+        client._session_generation = 4
+        client._optional_subscription_specs = {
+            "retired_family": (object(), [
+                {"type": "retired.event", "version": "1", "condition": {}},
+            ]),
+        }
+        client._stop.set()
+
+        self.assertEqual(client._subscribe("new-session"), {})
+        self.assertEqual(client._session_id, "new-session")
+        self.assertEqual(client._session_generation, 5)
+        self.assertEqual(client._optional_subscription_specs, {})
+
+    def test_required_shutdown_releases_claimed_retry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        class ShutdownSubscriptionClient:
+            def reconcile_subscriptions(self, *args, **kwargs):
+                raise TwitchEventSubShutdownError("shutdown")
+        client.subscription_client = ShutdownSubscriptionClient()
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._required_chat_spec = {"type": CHAT_MESSAGE_TYPE, "condition": {}, "transport": {}}
+        client._required_chat_retry_state = {
+            "attempts": 2, "next_retry_at": 12.0, "status": "running",
+        }
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_required_chat_subscription()
+        self.assertEqual(client._required_chat_retry_state["status"], "stopped")
+        self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+
+    def test_required_chat_recovery_releases_claim_when_stop_races_with_success(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+
+        class StopAfterReconcile:
+            def reconcile_subscriptions(inner, *args, **kwargs):
+                client._stop.set()
+                return {
+                    "matched": [{"subscription_id": "chat-subscription"}],
+                    "created": [], "missing": [],
+                }
+
+        client.subscription_client = StopAfterReconcile()
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._required_chat_spec = {
+            "type": CHAT_MESSAGE_TYPE, "condition": {}, "transport": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 2, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_required_chat_subscription()
+
+        self.assertEqual(client._required_chat_retry_state["status"], "stopped")
+        self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
+
+    def test_required_chat_recovery_does_not_publish_success_after_stop_before_commit(self):
+        stop = threading.Event()
+        calls = {"count": 0}
+        def clock():
+            calls["count"] += 1
+            if calls["count"] == 2:
+                stop.set()
+            return 123.5
+
+        class Reconciler:
+            def reconcile_subscriptions(self, *args, **kwargs):
+                return {
+                    "matched": [{"subscription_id": "chat-subscription"}],
+                    "created": [], "missing": [],
+                }
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=Reconciler(), on_event=lambda event: True,
+            clock=clock,
+        )
+        client._stop = stop
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._required_chat_spec = {
+            "type": CHAT_MESSAGE_TYPE, "condition": {}, "transport": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_required_chat_subscription()
+
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
+        self.assertEqual(client._required_chat_retry_state["status"], "stopped")
+        self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+        self.assertEqual(client._required_chat_recovery_history, [])
+
+    def test_optional_shutdown_releases_all_claimed_retries(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [
+                {"type": "channel.follow", "version": "2", "condition": {}},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "unavailable"},
+            }},
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 1, "next_retry_at": 0.0, "status": "manual_pending",
+            },
+        }
+        def shutdown(*args, **kwargs):
+            raise TwitchEventSubShutdownError("shutdown")
+        client._subscribe_optional = shutdown
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_unavailable_optional_subscriptions()
+        state = client._optional_retry_state[("channel_follows", "channel.follow")]
+        self.assertEqual(state["status"], "stopped")
+        self.assertEqual(state["next_retry_at"], 0.0)
+
+
+class TwitchEventSubStoppedDiagnosticsTests(unittest.TestCase):
+    def test_stopped_optional_retry_is_not_reported_as_queued(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [
+                {"type": "channel.follow", "version": "2", "condition": {}},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "unavailable"},
+            }},
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 1, "next_retry_at": 0.0, "status": "stopped",
+            },
+        }
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["optional_retry_queued"], 0)
+        detail = diagnostic["optional_retry_details"]["channel_follows:channel.follow"]
+        self.assertEqual(detail["status"], "stopped")
+        self.assertNotIn("next_retry_in", detail)
+
+
+class TwitchEventSubOptionalHealthDiagnosticsTests(unittest.TestCase):
+    def test_blocked_optional_subscription_is_not_reported_healthy(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [
+                {"type": "channel.follow", "version": "2", "condition": {}},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "unavailable", "reason": "AuthorizationError"},
+            }},
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "blocked",
+            },
+        }
+        client.state = "connected"
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["connection_health"]["status"], "attention")
+        self.assertEqual(diagnostic["connection_health"]["issue"], "optional_subscriptions_blocked")
+        self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
+
+    def test_subscription_inventory_counts_required_and_optional_contracts(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [
+                {"type": "channel.follow", "version": "2", "condition": {}},
+                {"type": "channel.raid", "version": "1", "condition": {}},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "enabled"},
+                "channel.raid": {"status": "unavailable"},
+            }},
+        }
+        client.required_subscription_status = {"status": "enabled", "reason": ""}
+        client._subscription_revocations = [{"type": "channel.follow", "status": "revoked"}]
+        inventory = client.diagnostics()["subscription_inventory"]
+        self.assertEqual(inventory, {
+            "desired": 3, "enabled": 2, "unavailable": 1, "unknown": 0,
+            "revocations_observed": 1,
+        })
+
+
+class TwitchModerationRevocationStatusTests(unittest.TestCase):
+    def test_moderation_revocation_recomputes_broadcaster_subscription_health(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "enabled", "reason": ""},
+            "channel_subscriptions": {"status": "enabled", "reason": ""},
+            "ad_breaks": {"status": "enabled", "reason": ""},
+            "moderation": {
+                "status": "enabled", "reason": "",
+                "events": {
+                    "channel.ban": {"status": "enabled"},
+                    "channel.unban": {"status": "enabled"},
+                },
+            },
+        }
+        client.broadcaster_subscriptions_status = "enabled"
+        client._handle_frame({
+            "metadata": {"message_id": "revoke-ban-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.ban", "status": "user_removed",
+            }},
+        })
+        self.assertEqual(
+            client.optional_subscription_status["moderation"]["events"]["channel.ban"]["status"],
+            "unavailable",
+        )
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+        self.assertEqual(client.optional_subscription_status["reward_redemptions"]["status"], "enabled")
+        self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "enabled")
+
+
+class TwitchBanEventSubContractTests(unittest.TestCase):
+    def test_ban_and_unban_subscriptions_use_broadcaster_only_condition(self):
+        for event_type in ("channel.ban", "channel.unban"):
+            with self.subTest(event_type=event_type):
+                body = build_ban_subscription(
+                    event_type=event_type, broadcaster_user_id=" channel-1 ",
+                    session_id=" session-1 ",
+                )
+                self.assertEqual(body, {
+                    "type": event_type, "version": "1",
+                    "condition": {"broadcaster_user_id": "channel-1"},
+                    "transport": {"method": "websocket", "session_id": "session-1"},
+                })
+
+    def _frame(self, event_type, event):
+        return {
+            "metadata": {"message_id": "delivery-1", "message_type": "notification",
+                         "subscription_type": event_type, "subscription_version": "1",
+                         "message_timestamp": "2026-12-27T01:00:00Z"},
+            "payload": {"event": event},
+        }
+
+    def _identity(self):
+        return {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Mod",
+            "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+        }
+
+    def test_ban_payload_validates_permanence_and_banned_timestamp(self):
+        event = {**self._identity(), "reason": "", "is_permanent": False,
+                 "ends_at": "2026-12-27T01:05:00Z",
+                 "banned_at": "2026-12-27T01:00:00Z"}
+        normalized = normalize_ban_notification(
+            self._frame("channel.ban", event), broadcaster_user_id="100")
+        self.assertEqual(normalized.data["banned_at"], event["banned_at"])
+        self.assertEqual(normalized.data["ends_at"], event["ends_at"])
+        for invalid in (
+            {**event, "is_permanent": True},
+            {**event, "ends_at": None},
+            {**event, "banned_at": "not-a-time"},
+        ):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(Exception):
+                    normalize_ban_notification(
+                        self._frame("channel.ban", invalid), broadcaster_user_id="100")
+
+    def test_unban_does_not_invent_ban_reason_or_permanence(self):
+        normalized = normalize_ban_notification(
+            self._frame("channel.unban", self._identity()), broadcaster_user_id="100")
+        self.assertIsNone(normalized.data["reason"])
+        self.assertIsNone(normalized.data["is_permanent"])
+        self.assertIsNone(normalized.data["ends_at"])
+        self.assertIsNone(normalized.data["banned_at"])
+
+    def test_ban_subscription_rejects_invalid_broadcaster_or_session(self):
+        for broadcaster, session in (("", "session-1"), ("channel-1", ""),
+                                     ("１２３", "session-1"), ("channel-1", "bad\\n-session")):
+            with self.subTest(broadcaster=broadcaster, session=session):
+                with self.assertRaises(ValueError):
+                    build_ban_subscription(
+                        event_type="channel.ban", broadcaster_user_id=broadcaster,
+                        session_id=session,
+                    )
+
+
+
+class TwitchEventSubServeOwnershipTests(unittest.TestCase):
+    def test_retired_socket_does_not_dispatch_frame_after_generation_changes(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "session-1"
+            client._session_generation = 4
+        client._keepalive_timeout = 60
+        dispatched = []
+        client._handle_frame = lambda frame, **kwargs: dispatched.append((frame, kwargs))
+
+        def read_then_replace(_sock):
+            with client._status_lock:
+                client._session_id = "session-2"
+                client._session_generation = 5
+            return {"metadata": {"message_type": "session_keepalive"}}
+
+        client._read_json = read_then_replace
+        client._serve(object())
+
+        self.assertEqual(dispatched, [])
+        # The reader must carry the generation it captured into the final
+        # admission boundary; a pre-dispatch check alone is not sufficient.
+        self.assertEqual(dispatched, [])
+    def test_serve_passes_captured_generation_into_frame_admission(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "session-live"
+            client._session_generation = 8
+        client._keepalive_timeout = 60
+        observed = []
+
+        def admit(frame, **kwargs):
+            observed.append(kwargs)
+            client._stop.set()
+
+        client._handle_frame = admit
+        client._read_json = lambda _sock: {"metadata": {"message_type": "session_keepalive"}}
+        client._serve(object())
+        self.assertEqual(observed, [{
+            "expected_session_id": "session-live",
+            "expected_session_generation": 8,
+        }])
+
+    def test_retired_generation_is_rejected_at_notification_admission(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "session-2"
+            client._session_generation = 5
+        before = client._notification_diagnostics_snapshot()
+        callbacks = []
+        client.on_event = lambda event: callbacks.append(event) or True
+        client._handle_frame(
+            {"metadata": {"message_id": "stream-delivery",
+                          "message_type": "notification",
+                          "subscription_type": "stream.online",
+                          "message_timestamp": "2026-12-23T12:00:00Z"},
+             "payload": {"event": {
+                 "broadcaster_user_id": "channel-1",
+                 "broadcaster_user_login": "broadcaster",
+                 "broadcaster_user_name": "Broadcaster",
+                 "id": "stream-1", "started_at": "2026-12-23T11:59:00Z",
+             }}},
+            expected_session_id="session-1",
+            expected_session_generation=4,
+        )
+        after = client._notification_diagnostics_snapshot()
+        self.assertEqual(callbacks, [])
+        self.assertEqual(after, before)
+
+
+
+class TwitchAutoModMessageEventSubTests(unittest.TestCase):
+    def _frame(self, event_type, event):
+        version = "2"
+        return {"metadata": {
+            "message_id": "automod-delivery-1", "message_type": "notification",
+            "subscription_type": event_type, "subscription_version": version,
+            "message_timestamp": "2026-12-27T02:00:00Z",
+        }, "payload": {"event": event}}
+
+    def _event(self):
+        return {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Mod",
+            "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+            "message_id": "held-message-1", "message": {"text": "hello"},
+        }
+
+    def test_builds_moderator_scoped_v2_subscriptions(self):
+        for event_type in ("automod.message.hold", "automod.message.update"):
+            body = build_automod_message_subscription(
+                event_type=event_type, broadcaster_user_id=" 100 ",
+                moderator_user_id=" 200 ", session_id=" session ",
+            )
+            self.assertEqual(body["version"], "2")
+            self.assertEqual(body["condition"], {
+                "broadcaster_user_id": "100", "moderator_user_id": "200",
+            })
+            self.assertEqual(body["transport"]["session_id"], "session")
+
+    def test_normalizes_held_message_and_decision(self):
+        held = {**self._event(), "held_at": "2026-12-27T01:59:00Z",
+                "level": 4, "category": "aggressive"}
+        normalized = normalize_automod_message_notification(
+            self._frame("automod.message.hold", held), broadcaster_user_id="100")
+        self.assertEqual(normalized.data["message"]["text"], "hello")
+        self.assertEqual(normalized.data["level"], 4)
+        decision = {**self._event(), "status": "approved"}
+        normalized = normalize_automod_message_notification(
+            self._frame("automod.message.update", decision), broadcaster_user_id="100")
+        self.assertEqual(normalized.data["status"], "approved")
+
+    def test_rejects_wrong_channel_and_invalid_decision(self):
+        with self.assertRaises(Exception):
+            normalize_automod_message_notification(
+                self._frame("automod.message.update",
+                            {**self._event(), "status": "maybe"}),
+                broadcaster_user_id="100")
+        with self.assertRaises(Exception):
+            normalize_automod_message_notification(
+                self._frame("automod.message.update",
+                            {**self._event(), "status": "denied",
+                             "broadcaster_user_id": "999"}),
+                broadcaster_user_id="100")
