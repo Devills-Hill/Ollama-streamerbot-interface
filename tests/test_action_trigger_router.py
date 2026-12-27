@@ -4296,3 +4296,73 @@ class TwitchRaidActionVariableTests(unittest.TestCase):
             routed = router.route(malformed, [action("raid-invalid", "channel.raid")])
             self.assertEqual(len(routed), 1)
             self.assertNotIn("viewers", routed[0][1].arguments)
+
+
+class TwitchModerationActionVariableTests(unittest.TestCase):
+    def test_ban_exposes_target_moderator_reason_and_permanence(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ban",
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="ban-action-context",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                "broadcaster_user_login": "channel", "user_id": "200",
+                "user_name": "Target", "user_login": "target",
+                "moderator_user_id": "300", "moderator_user_name": "Mod",
+                "moderator_user_login": "mod", "reason": "spam",
+                "is_permanent": True, "banned_at": "2026-12-27T11:00:00Z",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [action("ban-context", "channel.ban")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["broadcastUserId"], "100")
+        self.assertEqual(args["userId"], "200")
+        self.assertEqual(args["userName"], "target")
+        self.assertEqual(args["moderatorId"], "300")
+        self.assertEqual(args["reason"], "spam")
+        self.assertTrue(args["isPermanent"])
+        self.assertEqual(args["bannedAt"], "2026-12-27T11:00:00Z")
+
+    def test_message_delete_exposes_deleted_message_and_target(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.message_delete", channel_id="100",
+            account_id="100", actor_id="300",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="delete-action-context",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                "broadcaster_user_login": "channel", "target_user_id": "200",
+                "target_user_name": "Target", "target_user_login": "target",
+                "moderator_user_id": "300", "moderator_user_name": "Mod",
+                "moderator_user_login": "mod", "message_id": "msg-1",
+                "message": {"text": "deleted content"},
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("delete-context", "channel.chat.message_delete")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["targetUserId"], "200")
+        self.assertEqual(args["user"], "Target")
+        self.assertEqual(args["messageId"], "msg-1")
+        self.assertEqual(args["message"], "deleted content")
+        self.assertEqual(args["rawInput"], "deleted content")
+        self.assertEqual(args["moderatorLogin"], "mod")
+
+    def test_mismatched_broadcaster_suppresses_moderation_identities(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.unban",
+            channel_id="999", account_id="999", actor_id="300",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="unban-scope-mismatch",
+            data={
+                "broadcaster_user_id": "100", "user_id": "200",
+                "user_name": "Target", "moderator_user_id": "300",
+                "reason": "appeal accepted",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [action("unban-context", "channel.unban")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        for key in ("broadcastUserId", "userId", "moderatorId"):
+            self.assertNotIn(key, args)
