@@ -1844,3 +1844,16 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
                                       "redemption_id": "redemption-1", "status": status}}]
             with self.subTest(status=status), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
+
+    def test_reward_create_requires_valid_title_cost_and_supported_fields(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "create", "type": "twitch.channel_points.reward.create",
+            "enabled": True, "config": {"reward": {"title": "Bonus", "cost": 100}}}]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"]["reward"]["cost"], 100)
+        for reward in ({"title": "", "cost": 100}, {"title": "Bonus", "cost": True},
+                       {"title": "Bonus", "cost": 0}, {"title": "Bonus", "cost": 100, "unknown": 1}):
+            invalid = sample_action()
+            invalid["subactions"] = [{"id": "create", "type": "twitch.channel_points.reward.create",
+                "enabled": True, "config": {"reward": reward}}]
+            with self.subTest(reward=reward), self.assertRaises(ValueError):
+                validate_action_definition(invalid)

@@ -3985,3 +3985,55 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
                 self.assertEqual(len(calls), 1)
             finally:
                 service.shutdown()
+
+    def test_reward_create_requires_safety_and_publishes_reward_id(self):
+        from action_execution import ExecutionContext
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_custom_reward_create=lambda *args: calls.append(args) or {"id": "reward-new", "title": "Bonus"},
+            )
+            try:
+                executor = service.executors.get("twitch.channel_points.reward.create")
+                denied = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                self.assertFalse(executor({"reward": {"title": "Bonus", "cost": 100}}, denied,
+                    threading.Event()).has_result)
+                self.assertEqual(calls, [])
+                allowed = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = executor({"reward": {"title": "Bonus", "cost": 100},
+                    "variable_name": "newReward"}, allowed, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(allowed.variables.lookup("newRewardId").found)
+                self.assertEqual(allowed.variables.lookup("newRewardId").value, "reward-new")
+                self.assertEqual(calls, [("123", {"title": "Bonus", "cost": 100})])
+            finally:
+                service.shutdown()
+
+    def test_reward_create_unknown_outcome_is_not_retried(self):
+        from action_execution import ExecutionContext
+        class UnknownOutcome(RuntimeError):
+            outcome_unknown = True
+        calls = []
+        def create(*args):
+            calls.append(args)
+            raise UnknownOutcome("acknowledgement lost")
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_custom_reward_create=create,
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.channel_points.reward.create")(
+                    {"reward": {"title": "Bonus", "cost": 100}}, context, threading.Event())
+                self.assertTrue(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchCustomRewardCreateOutcomeUnknown").value)
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()

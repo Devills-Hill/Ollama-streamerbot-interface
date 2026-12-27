@@ -8277,6 +8277,7 @@ void initialiseDashboardAccess();
   else if(type==="twitch.channel.info")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchChannel"};
   else if(type==="twitch.channel.set_content_classification_labels")config={labels:{}};
   else if(type==="twitch.channel_points.rewards.get")config={manageable_only:false,variable_name:"twitchCustomRewards"};
+  else if(type==="twitch.channel_points.reward.create")config={reward:{title:"New reward",cost:100},variable_name:"twitchCustomReward"};
   else if(type==="twitch.channel_points.reward.update")config={reward_id:"",updates:{cost:100}};
   else if(type==="twitch.channel_points.redemption.update")config={reward_id:"",redemption_id:"",status:"FULFILLED"};
   else if(type==="twitch.channel.set_title")config={title:value||"New stream title"};
