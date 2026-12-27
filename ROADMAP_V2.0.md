@@ -1140,3 +1140,7 @@
 
 ## 2026-12-27 — Validate optional Twitch poll counters
 - Poll `total_votes` is now validated whenever supplied, even without a configured minimum-votes filter. Negative, boolean, fractional, string, array, and object values fail closed; zero and omitted values remain supported. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch prediction payload counters
+- Prediction outcomes are now validated whenever supplied, independent of configured thresholds: the collection must be a list of objects and any present point/user counters must be nonnegative integers (booleans excluded). Missing optional counters and zero remain valid. Added malformed-shape and counter regression tests; execution pending.

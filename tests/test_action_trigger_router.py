@@ -1855,6 +1855,48 @@ class TwitchPollOptionalCounterValidationTests(unittest.TestCase):
                 self.assertEqual(len(router.route(event, [action("match",
                     "channel.poll")])), 1)
 
+
+class TwitchPredictionOptionalPayloadValidationTests(unittest.TestCase):
+    def test_present_outcome_counters_are_validated_without_thresholds(self):
+        router = NativeActionTriggerRouter()
+        invalid_values = (-1, True, 1.5, "4", [], {})
+        for index, value in enumerate(invalid_values):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.prediction.progress", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"prediction-invalid-counter-{index}",
+                data={"outcomes": [{"id": "outcome-1", "channel_points": value}]})
+            with self.subTest(counter=value):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.prediction")]), [])
+
+    def test_present_outcomes_must_be_a_list_of_objects(self):
+        router = NativeActionTriggerRouter()
+        for index, outcomes in enumerate(({}, "invalid", [None], ["outcome"])):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.prediction.progress", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"prediction-invalid-outcomes-{index}",
+                data={"outcomes": outcomes})
+            with self.subTest(outcomes=repr(outcomes)):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.prediction")]), [])
+
+    def test_zero_and_omitted_outcome_counters_are_supported(self):
+        router = NativeActionTriggerRouter()
+        for index, data in enumerate((
+            {"outcomes": [{"id": "outcome-1", "channel_points": 0, "users": 0}]},
+            {"outcomes": [{"id": "outcome-1"}]},
+            {},
+        )):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.prediction.progress", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"prediction-valid-counter-{index}", data=data)
+            with self.subTest(data=data):
+                self.assertEqual(len(router.route(event, [action("match",
+                    "channel.prediction")])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 

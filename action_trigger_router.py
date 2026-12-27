@@ -1285,6 +1285,20 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(kinds, {"begin", "progress", "lock", "end"})
                     or kind not in kinds):
                 return False
+            if "outcomes" in event.data:
+                outcomes_payload = event.data["outcomes"]
+                if not isinstance(outcomes_payload, list):
+                    return False
+                for outcome_payload in outcomes_payload:
+                    if not isinstance(outcome_payload, Mapping):
+                        return False
+                    for counter_field in ("channel_points", "users"):
+                        if counter_field in outcome_payload:
+                            counter_value = outcome_payload[counter_field]
+                            if (isinstance(counter_value, bool)
+                                    or not isinstance(counter_value, int)
+                                    or counter_value < 0):
+                                return False
             if "winning_outcome_id" in config:
                 winning_id = config["winning_outcome_id"]
                 if (kind != "end" or not isinstance(winning_id, str) or not winning_id
