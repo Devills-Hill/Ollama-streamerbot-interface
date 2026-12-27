@@ -1914,6 +1914,11 @@ class NativeTwitchProviderAdapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
         return self._moderation_client.set_slow_mode(enabled, wait_time)
 
+    def set_chat_mode(self, mode: str, enabled: bool, duration: int = 0) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.set_chat_mode(mode, enabled, duration)
+
     def timeout_user(self, user_id: str, duration_seconds: int, reason: str = "") -> DeliveryResult:
         if self._moderation_client is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure",
