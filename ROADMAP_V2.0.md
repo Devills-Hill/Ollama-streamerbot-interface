@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden channel content-label Action matching
+- Channel-update content-label filters now require a well-formed list of strings in the event envelope, preventing malformed provider payloads from causing membership TypeErrors or accidental matches. Added focused regression coverage; tests not executed.
+
 ## 2026-12-27 — Guard remaining Twitch Action enum filters against malformed JSON
 - Extended fail-closed option validation to update, shoutout, unban-request and suspicious-user filters, including non-string status values. Added malformed nested-value regression cases; tests not executed.
 

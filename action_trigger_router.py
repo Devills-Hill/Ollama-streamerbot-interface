@@ -904,9 +904,13 @@ class NativeActionTriggerRouter:
             if "title_contains" in config and (not isinstance(config["title_contains"], str)
                     or not config["title_contains"] or config["title_contains"].casefold() not in str(event.data.get("title", "")).casefold()):
                 return False
-            if "content_label" in config and (not isinstance(config["content_label"], str)
-                    or config["content_label"] not in event.data.get("content_classification_labels", [])):
-                return False
+            if "content_label" in config:
+                labels = event.data.get("content_classification_labels")
+                if (not isinstance(config["content_label"], str) or not config["content_label"]
+                        or not isinstance(labels, list)
+                        or any(not isinstance(label, str) for label in labels)
+                        or config["content_label"] not in labels):
+                    return False
         if trigger.get("type") in {"stream.online", "stream.offline"}:
             if "stream_id" in config and event.data.get("stream_id") != config["stream_id"]:
                 return False

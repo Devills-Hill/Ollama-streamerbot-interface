@@ -1725,6 +1725,19 @@ class TwitchChannelUpdateTriggerTests(unittest.TestCase):
         self.assertEqual(router.route(event, [action("wrong-category","channel.update",
             config={"category_id":"123"})]), [])
 
+    def test_content_label_filter_fails_closed_for_malformed_event_labels(self):
+        router = NativeActionTriggerRouter()
+        trigger = action("content-label", "channel.update", config={"content_label": "MatureGame"})
+        for malformed in (None, "MatureGame", 42, {"MatureGame": True}, [None], [["MatureGame"]]):
+            with self.subTest(labels=malformed):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.update",
+                    channel_id="123", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+                    delivery_id=f"bad-labels-{type(malformed).__name__}",
+                    data={"content_classification_labels": malformed},
+                )
+                self.assertEqual(router.route(event, [trigger]), [])
+
 
 class TwitchCharityTriggerTests(unittest.TestCase):
     def test_charity_donation_currency_and_amount_filters(self):
