@@ -1185,9 +1185,31 @@ class NativeActionTriggerRouter:
                     not isinstance(config["participant_user_login"], str)
                     or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["participant_user_login"], flags=re.ASCII)):
                 return False
+            if "host_broadcaster_user_id" in event.data and not _is_twitch_user_id(
+                    event.data["host_broadcaster_user_id"]):
+                return False
+            if "host_broadcaster_user_login" in event.data and (
+                    not isinstance(event.data["host_broadcaster_user_login"], str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
+                                        event.data["host_broadcaster_user_login"], flags=re.ASCII)):
+                return False
             if "participants" in event.data:
                 participants_payload = event.data["participants"]
-                if not isinstance(participants_payload, list) or len(participants_payload) > 6:
+                if (not isinstance(participants_payload, list) or len(participants_payload) > 6
+                        or any(not isinstance(item, Mapping)
+                               or ("broadcaster_user_id" in item
+                                   and not _is_twitch_user_id(item["broadcaster_user_id"]))
+                               or ("broadcaster_user_login" in item
+                                   and (not isinstance(item["broadcaster_user_login"], str)
+                                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
+                                            item["broadcaster_user_login"], flags=re.ASCII)))
+                               or ("broadcaster_user_name" in item
+                                   and (not isinstance(item["broadcaster_user_name"], str)
+                                        or not item["broadcaster_user_name"].strip()
+                                        or len(item["broadcaster_user_name"]) > 100
+                                        or any(ord(char) < 32 or ord(char) == 127
+                                               for char in item["broadcaster_user_name"])))
+                               for item in participants_payload)):
                     return False
             if "participant_user_id" in config or "participant_user_login" in config:
                 participants = event.data.get("participants")
