@@ -1113,6 +1113,58 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.event_queue.task_done()
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_chat_message_routes_custom_prefix_into_command_dispatch(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "offline_mode": False, "twitch_command_prefix": "?",
+        }
+        profile = {
+            "schema_version": 1, "id": "twitch:12345:command:hello",
+            "kind": "command", "display_name": "?hello", "enabled": True,
+            "mode": "fixed_template", "template": "Hello {user}!",
+            "cooldown_seconds": 0, "per_user_cooldown_seconds": 0,
+            "rate_limit_per_minute": 3, "permission": "everyone",
+            "random_values": [],
+        }
+        runtime.command_redeem_profile_store.snapshot = Mock(
+            return_value={"profiles": [profile]})
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "delivery_id": "eventsub-delivery-1",
+            "data": {
+                "meta": {"provider": "twitch", "channel_id": "12345"},
+                "message": {"text": "?hello"},
+                "user": {
+                    "userId": "234567", "userName": "Viewer",
+                    "userLogin": "viewer", "roles": [],
+                },
+            },
+        }
+        try:
+            runtime._handle_event(event, runtime.session_generation)
+            self.assertEqual(runtime.command_redeem_dispatch.queue.size, 1)
+            received = []
+            self.assertEqual(
+                runtime.command_redeem_dispatch.run_one(received.append),
+                (True, "dispatched_to_handler"),
+            )
+            self.assertEqual(len(received), 1)
+            self.assertEqual(received[0].context["provider_delivery_id"],
+                             "eventsub-delivery-1")
+            self.assertEqual(received[0].context["user_id"], "234567")
+            self.assertEqual(received[0].profile["id"], "twitch:12345:command:hello")
+
+            # The same event path honours the configured prefix, not a hard-coded
+            # exclamation mark, and ignores messages that do not use that prefix.
+            runtime._handle_event({
+                **event, "delivery_id": "eventsub-delivery-2",
+                "data": {**event["data"], "message": {"text": "!hello"}},
+            }, runtime.session_generation)
+            self.assertEqual(runtime.command_redeem_dispatch.queue.size, 0)
+        finally:
+            runtime.native_action_service.shutdown()
+            runtime.command_redeem_dispatch.stop_workers(timeout=0)
+
     def test_normalized_native_event_reports_full_runtime_queue(self):
         import queue
         from provider_contracts import NormalizedEvent
