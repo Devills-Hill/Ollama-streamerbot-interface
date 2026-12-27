@@ -1770,18 +1770,19 @@ class NativeActionTriggerRouter:
                     # Expose parsed command fields to Native Action templates
                     # only when the message begins with the supported bang-command
                     # grammar. Ordinary chat remains unchanged.
-                    raw_text = event.data.get("text")
-                    if isinstance(raw_text, str) and len(raw_text) <= 500:
-                        command_parts = raw_text.strip().split(None, 1)
-                        command_token = command_parts[0] if command_parts else ""
-                        if re.fullmatch(r"![A-Za-z0-9_-]{1,120}", command_token):
-                            command_arguments = command_parts[1] if len(command_parts) > 1 else ""
-                            action_arguments.update({
-                                "command": command_token,
-                                "commandName": command_token[1:],
-                                "arguments": command_arguments,
-                                "argumentCount": len(command_arguments.split()),
-                            })
+                    if "chat.command" in matched_trigger_types:
+                        raw_text = event.data.get("text")
+                        if isinstance(raw_text, str) and len(raw_text) <= 500:
+                            command_parts = raw_text.strip().split(None, 1)
+                            command_token = command_parts[0] if command_parts else ""
+                            if re.fullmatch(r"![A-Za-z0-9_-]{1,120}", command_token):
+                                command_arguments = command_parts[1] if len(command_parts) > 1 else ""
+                                action_arguments.update({
+                                    "command": command_token,
+                                    "commandName": command_token[1:],
+                                    "arguments": command_arguments,
+                                    "argumentCount": len(command_arguments.split()),
+                                })
                 elif event.event_type == "channel.follow":
                     # Streamer.bot exposes TwitchBroadcaster and TwitchUser
                     # common identity variables on follow triggers. Populate
