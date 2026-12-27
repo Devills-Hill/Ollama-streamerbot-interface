@@ -6655,3 +6655,11 @@ class NativeUnbanRequestTriggerEditorTests(unittest.TestCase):
             self.assertIn('"' + field + '"', script)
         self.assertIn("Resolving moderator ID (optional)", script)
         self.assertIn("Resolving moderator login (optional)", script)
+
+ 
+class NativeUnbanRequestEventTypeEditorTests(unittest.TestCase):
+    def test_unban_request_editor_exposes_create_and_resolve_event_types(self):
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('"channel.unban_request.create","Appeal created"', script)
+        self.assertIn('"channel.unban_request.resolve","Appeal resolved"', script)
