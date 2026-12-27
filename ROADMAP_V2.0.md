@@ -318,3 +318,7 @@
 
 ## 2026-12-27 — Enforce Twitch charity amount consistency
 - Charity campaign progress/stop events now reject current and target amounts that disagree on currency or decimal precision, preventing downstream totals from being compared or displayed using incompatible units. Added focused regression coverage; tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch subscription duration values
+- Native subscription EventSub normalization now rejects a zero-month duration while retaining valid positive durations; added focused regression coverage. Tests added, not executed.

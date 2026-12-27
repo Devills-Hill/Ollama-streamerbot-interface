@@ -691,6 +691,15 @@ class TwitchEventSubTests(unittest.TestCase):
             malformed["metadata"]["message_timestamp"] = timestamp
             with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
                 normalize_raid_notification(malformed, broadcaster_user_id="channel-1")
+    def test_subscription_duration_months_must_be_positive(self):
+        frame = self._subscription_frame("channel.subscription.end")
+        frame["payload"]["event"]["duration_months"] = 0
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        frame["payload"]["event"]["duration_months"] = 1
+        event = normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.data["duration_months"], 1)
+
     def test_subscription_notifications_reject_unsafe_optional_and_required_text(self):
         for event_type, field in (
             ("channel.subscribe", "user_login"),
