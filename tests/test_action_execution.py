@@ -731,6 +731,41 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertIs(context.variables.lookup("enabled").value, True)
 
+    def test_core_variable_clamp_constrains_values_to_inclusive_bounds(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"low": -12, "high": 150, "inside": 25, "fraction": 2.75})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("clamp-low", "core.variables.clamp", {"name": "low", "minimum": 0, "maximum": 100}),
+            step("clamp-high", "core.variables.clamp", {"name": "high", "minimum": 0, "maximum": 100}),
+            step("clamp-inside", "core.variables.clamp", {"name": "inside", "minimum": 0, "maximum": 100}),
+            step("clamp-fraction", "core.variables.clamp", {"name": "fraction", "minimum": 0.5, "maximum": 2.5}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("low").value, 0)
+        self.assertEqual(context.variables.lookup("high").value, 100)
+        self.assertEqual(context.variables.lookup("inside").value, 25)
+        self.assertEqual(context.variables.lookup("fraction").value, 2.5)
+
+    def test_core_variable_clamp_rejects_invalid_bounds_and_values_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"score": 17, "enabled": True})
+        invalid_configs = (
+            {"name": "score", "minimum": 10, "maximum": 1},
+            {"name": "score", "minimum": True, "maximum": 20},
+            {"name": "score", "minimum": 0, "maximum": float("inf")},
+            {"name": "missing", "minimum": 0, "maximum": 20},
+            {"name": "enabled", "minimum": 0, "maximum": 20},
+        )
+        for config in invalid_configs:
+            result = ActionExecutionEngine(registry).execute(action([
+                step("clamp-invalid", "core.variables.clamp", config),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.variables.lookup("score").value, 17)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
