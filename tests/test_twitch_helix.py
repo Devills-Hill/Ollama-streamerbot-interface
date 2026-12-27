@@ -114,6 +114,19 @@ class TwitchHelixTests(unittest.TestCase):
                     self.client.get_streams(user_ids=["123"])
                 self.assertTrue(self.session.response.closed)
 
+    def test_get_streams_rejects_duplicate_stream_ids(self):
+        base = {
+            "user_id": "123", "id": "987654321", "started_at": "2026-12-27T00:00:00Z",
+            "viewer_count": 1, "user_login": "someuser", "user_name": "SomeUser",
+            "game_id": "", "game_name": "", "title": "Live", "language": "en",
+            "type": "live", "tags": [], "is_mature": False,
+        }
+        second = {**base, "user_id": "456", "user_login": "otheruser", "user_name": "OtherUser"}
+        self.session.response = FakeResponse(payload={"data": [base, second]})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_streams(user_ids=["123", "456"])
+        self.assertTrue(self.session.response.closed)
+
     def test_get_streams_accepts_both_category_fields_empty(self):
         self.session.response = FakeResponse(payload={"data": [{
             "user_id": "123", "id": "987654321", "started_at": "2026-12-27T00:00:00Z",
