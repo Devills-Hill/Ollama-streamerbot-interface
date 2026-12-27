@@ -5562,12 +5562,23 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
             client._session_id = "session-2"
             client._session_generation = 5
         before = client._notification_diagnostics_snapshot()
+        callbacks = []
+        client.on_event = lambda event: callbacks.append(event) or True
         client._handle_frame(
-            {"metadata": {"message_type": "notification",
-                          "subscription_type": "unsupported"}},
+            {"metadata": {"message_id": "stream-delivery",
+                          "message_type": "notification",
+                          "subscription_type": "stream.online",
+                          "message_timestamp": "2026-12-23T12:00:00Z"},
+             "payload": {"event": {
+                 "broadcaster_user_id": "channel-1",
+                 "broadcaster_user_login": "broadcaster",
+                 "broadcaster_user_name": "Broadcaster",
+                 "id": "stream-1", "started_at": "2026-12-23T11:59:00Z",
+             }}},
             expected_session_id="session-1",
             expected_session_generation=4,
         )
         after = client._notification_diagnostics_snapshot()
+        self.assertEqual(callbacks, [])
         self.assertEqual(after, before)
 
