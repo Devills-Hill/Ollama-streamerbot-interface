@@ -3441,20 +3441,27 @@ class TwitchEventSubWebSocketClient:
                 if not isinstance(repaired, dict):
                     repaired = {}
             except TwitchEventSubAuthenticationError as exc:
+                # A retired session's late provider response has no authority
+                # over the replacement session, including its worker lifetime.
+                # Check ownership before interpreting the authentication error.
+                with self._status_lock:
+                    owns_session = (
+                        session_id == self._session_id
+                        and session_generation == self._session_generation
+                    )
+                    stopping = self._stop.is_set()
+                    if owns_session and stopping:
+                        for spec in due:
+                            key = (name, spec["type"])
+                            retry = self._optional_retry_state.get(key, {})
+                            self._optional_retry_state[key] = {
+                                **retry, "status": "stopped", "next_retry_at": 0.0,
+                            }
+                if not owns_session:
+                    return
                 # A concurrent user shutdown takes precedence over an auth
                 # failure returned by an adapter that was already in flight.
-                # Do not let the outer worker turn an intentional stop into a
-                # misleading authorization_error terminal state.
-                if self._stop.is_set():
-                    with self._status_lock:
-                        if (session_id == self._session_id
-                                and session_generation == self._session_generation):
-                            for spec in due:
-                                key = (name, spec["type"])
-                                retry = self._optional_retry_state.get(key, {})
-                                self._optional_retry_state[key] = {
-                                    **retry, "status": "stopped", "next_retry_at": 0.0,
-                                }
+                if stopping:
                     raise TwitchEventSubShutdownError(
                         "EventSub optional subscription recovery stopped."
                     ) from exc
