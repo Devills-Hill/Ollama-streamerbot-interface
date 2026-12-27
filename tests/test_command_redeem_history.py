@@ -202,6 +202,22 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
             self.assertEqual(store.max_records, 10)
             self.assertEqual(store.snapshot()["retention_limit"], 10)
 
+    def test_history_deeply_nested_json_fails_with_value_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_text("[" * 1500 + "0" + "]" * 1500, encoding="utf-8")
+            path.chmod(0o600)
+            with self.assertRaises(ValueError):
+                CommandRedeemHistoryStore(path).snapshot()
+
+    def test_history_invalid_utf8_fails_with_value_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_bytes(b"\\xff")
+            path.chmod(0o600)
+            with self.assertRaises(ValueError):
+                CommandRedeemHistoryStore(path).snapshot()
+
     def test_history_rejects_duplicate_json_keys(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.json"
