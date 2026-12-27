@@ -5888,3 +5888,29 @@ class TwitchCharityEventSubTests(unittest.TestCase):
         normalized=normalize_charity_notification(frame,broadcaster_user_id="123")
         self.assertEqual(normalized.actor_id,"456")
         self.assertEqual(normalized.data["amount"]["value"],1234)
+
+
+class TwitchStreamMarkerEventSubTests(unittest.TestCase):
+    def test_stream_marker_notification_normalizes_position_and_description(self):
+        from twitch_eventsub import normalize_stream_marker_notification
+        frame={"metadata":{"message_id":"marker-delivery","message_type":"notification",
+            "message_timestamp":"2026-12-27T00:00:00Z","subscription_type":"channel.stream_marker",
+            "subscription_version":"1"},"payload":{"event":{"user_id":"123","id":"marker-1",
+            "description":"Boss fight","position_seconds":420,"created_at":"2026-12-27T00:00:00Z",
+            "url":"https://www.twitch.tv/videos/123"}}}
+        event=normalize_stream_marker_notification(frame,broadcaster_user_id="123")
+        self.assertEqual(event.data["position_seconds"],420)
+        self.assertEqual(event.data["description"],"Boss fight")
+
+    def test_stream_marker_rejects_wrong_broadcaster_and_boolean_position(self):
+        from twitch_eventsub import normalize_stream_marker_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"marker-delivery","message_type":"notification",
+            "subscription_type":"channel.stream_marker","subscription_version":"1"},
+            "payload":{"event":{"user_id":"999","id":"marker-1","description":"",
+            "position_seconds":0,"created_at":"2026-12-27T00:00:00Z"}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_stream_marker_notification(frame,broadcaster_user_id="123")
+        frame["payload"]["event"]["user_id"]="123"
+        frame["payload"]["event"]["position_seconds"]=True
+        with self.assertRaises(TwitchEventSubError):
+            normalize_stream_marker_notification(frame,broadcaster_user_id="123")
