@@ -1,3 +1,6 @@
+## 2026-12-27 — Surface membership activity audit warnings
+- Membership workspace mutation, creation and backup-restore flows now preserve the explicit success state while displaying a warning when the secondary activity audit failed. Added a dashboard regression; tests not executed.
+
 ## 2026-12-27 — Preserve membership mutations on activity audit failure
 - Membership group create/rename/delete, member add/remove/clear and backup import now treat activity audit as secondary metadata. A committed mutation returns success with `audit_recorded: false` if that audit write fails, avoiding misleading retry behavior. Added endpoint/helper regressions; tests not executed.
 
