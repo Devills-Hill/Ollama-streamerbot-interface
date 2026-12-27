@@ -1,5 +1,5 @@
 ## 2026-12-27 — Native Twitch outgoing raid Action
-- Added `twitch.raid.create` with broadcaster `channel:manage:raids` authorization, explicit target validation, active broadcaster identity checks, final safety/emergency-stop interlocks, and ambiguous-outcome retry suppression. Wired the Helix transport through the provider and native Action executor; focused transport tests added.
+- Added `twitch.raid.create` with the broadcaster's `channel:manage:raids` grant, explicit target validation, active broadcaster identity checks, final safety/emergency-stop interlocks, and ambiguous-outcome retry suppression. The Helix response means the raid request was queued; completion is confirmed separately through Channel Raid EventSub. Wired transport, provider, Action executor and dashboard editor.
 - Added executor coverage for explicit target dispatch, self-target rejection, cancellation and safety denial, plus runtime checks for broadcaster identity and final safety. Tests added, not executed.
 
 ## 2026-12-27 — Membership group lookup in native Actions
