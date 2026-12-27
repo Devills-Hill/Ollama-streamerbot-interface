@@ -1602,6 +1602,9 @@
 - Added focused coverage for a custom `?` prefix and invalid configuration. Tests added, not executed.
 
 
+## 2026-12-27 — Align Native Action command triggers with configurable prefixes
+- Native Action `chat.command` definitions now accept bounded punctuation prefixes (including `?`) rather than hard-coding `!`; matching, argument extraction and template command variables use the configured command token. The default bang prefix remains compatible. Added focused regression coverage for matching, mismatched and malformed prefixes. Tests added, not executed.
+
 ## 2026-12-27 — User-configurable Twitch command prefix
 - Added persisted `twitch_command_prefix` setting (default `!`) with strict punctuation-only validation and wired it into headless native Twitch chat-command admission. Existing installations retain the default; custom prefixes now survive settings save/load and are used by live intake.
 - Added settings persistence/validation coverage. Tests added, not executed.
