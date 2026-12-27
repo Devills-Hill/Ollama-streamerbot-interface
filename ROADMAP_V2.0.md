@@ -1,3 +1,6 @@
+- Dashboard regression cleanup — removed stale YouTube/Kick option assertions from the Twitch-only native chat editor test; explicitly asserts those unsupported options are absent.
+- Tests adjusted but not executed.
+
 - 2026-12-27 — Twitch chat sender fallback coverage
 - Added focused tests proving explicit fallback is used when the selected bot account lacks `user:write:chat`, and that fallback is still blocked when the alternate broadcaster account lacks the required scope. Both cases verify delivery/no-delivery and prevent accidental duplicate sends.
 - Tests added but not executed.
