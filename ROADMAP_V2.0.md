@@ -1,3 +1,8 @@
+## 2026-12-27 — Add Core Text Contains
+
+- Added `core.text.contains` to test literal text presence with optional case-sensitive matching, writing a boolean into an invocation variable. Source and search inputs are bounded and invalid requests preserve the prior destination.
+- Registered the action, added a dedicated dashboard editor and palette entry, and added focused engine/UI contract tests. Tests added, not executed.
+
 ## 2026-12-27 — Add Core Text Join
 
 - Added `core.text.join` to combine a bounded array of text values with a literal delimiter, optionally skipping empty items. Source arrays are capped at 256 entries and joined output at 16 KiB; invalid inputs fail before destination mutation.
