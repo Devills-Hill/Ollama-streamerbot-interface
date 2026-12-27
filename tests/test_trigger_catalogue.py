@@ -89,3 +89,30 @@ class TriggerCatalogueTemplateFieldCoverageTests(unittest.TestCase):
         for trigger_type in expected:
             with self.subTest(trigger_type=trigger_type):
                 self.assertTrue(by_type[trigger_type]["template_fields"])
+
+
+class TriggerTemplateFieldContractTests(unittest.TestCase):
+    def test_template_paths_match_action_event_payload_root(self):
+        items = get_trigger_catalogue()
+        by_type = {item["type"]: item for item in items}
+        for trigger_type in (
+            "channel.guest_star", "channel.shared_chat", "channel.poll",
+            "channel.prediction", "channel.hype_train", "channel.goal",
+            "channel.charity", "channel.update", "channel.shoutout",
+            "channel.raid", "channel.cheer", "channel.stream_marker",
+        ):
+            with self.subTest(trigger_type=trigger_type):
+                paths = [field[0] for field in by_type[trigger_type]["template_fields"]]
+                self.assertTrue(paths)
+                self.assertTrue(all(path.startswith("event.") for path in paths))
+                self.assertFalse(any(path.startswith("event.data.") for path in paths))
+
+    def test_template_field_schemas_are_detached_from_catalogue_constants(self):
+        first = get_trigger_catalogue()
+        guest_star = next(item for item in first if item["type"] == "channel.guest_star")
+        guest_star["template_fields"][0][0] = "event.corrupted"
+        second = get_trigger_catalogue()
+        clean = next(item for item in second if item["type"] == "channel.guest_star")
+        self.assertNotEqual(clean["template_fields"][0][0], "event.corrupted")
+        self.assertTrue(clean["template_fields"][0][0].startswith("event."))
+
