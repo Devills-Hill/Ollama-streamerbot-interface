@@ -329,7 +329,18 @@ class TwitchModerationClient:
         except requests.Timeout: return DeliveryResult("twitch", "twitch", "unknown", detail="Raid cancellation outcome is unknown; check Twitch before retrying.")
         except requests.RequestException: return DeliveryResult("twitch", "twitch", "unknown", detail="Raid cancellation outcome is unknown; check Twitch before retrying.")
         try:
-            if response.status_code == 204: return DeliveryResult("twitch", "twitch", "sent", detail="Pending Twitch raid request cancelled.")
+            if response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown",
+                                              detail="Raid cancellation returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Raid cancellation response could not be verified; check Twitch before retrying.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Raid cancellation response was interrupted; check Twitch before retrying.")
+                return DeliveryResult("twitch", "twitch", "sent", detail="Pending Twitch raid request cancelled.")
             if response.status_code in (401, 403): return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected broadcaster raid cancellation authorization.")
             if response.status_code == 404: return DeliveryResult("twitch", "twitch", "rejected", detail="No cancellable pending raid was found; check whether the raid has already started.")
             if response.status_code == 429: return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch raid cancellation rate limit is active.")
