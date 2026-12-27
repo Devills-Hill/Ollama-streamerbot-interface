@@ -1,3 +1,7 @@
+## 2026-12-27 — Revalidate broadcaster OAuth grants at Helix dispatch
+- Added a fail-closed live broadcaster identity/scope check inside the shared Helix mutation fence. Polls, predictions, Channel Points, channel metadata, disclosure, markers and clip mutations now re-read the grant immediately before dispatch, rejecting revoked/disconnected grants and identity changes.
+- Added focused helper coverage for matching grants, wrong identity, missing scope, disconnected grants and status-store failures. Tests not executed.
+
 \n\n## 2026-12-27 — Revalidate moderator OAuth grants at mutation dispatch
 - Added a fail-closed live moderator-grant check and applied it at the final dispatch boundary for shoutouts, chat deletion, announcements, chat settings, blocked terms, AutoMod, shield mode, pinned chat, and chat color. This prevents a revoked scope or replaced moderator identity from being used after the earlier validation. Added focused grant-validation regression coverage; tests not executed.\n\n\n## 2026-12-27 — Enforce final safety checks across native Twitch moderation
 - Extended dispatch-boundary safety revalidation to shoutouts, raids, chat deletion/clearing, announcements, slow mode, blocked terms, AutoMod, chat modes, and chat-color changes. Failed or unavailable safety checks now prevent the adapter request. Added regression coverage for safety-check exceptions; tests not executed.\n\n\n## 2026-12-27 — Recheck pinned-chat safety at dispatch boundary

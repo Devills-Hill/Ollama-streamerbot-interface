@@ -15,6 +15,22 @@ from usage_analytics import read_analytics
 
 
 class HeadlessRuntimeTests(unittest.TestCase):
+    def test_native_twitch_broadcaster_grant_is_revalidated(self):
+        adapter = Mock()
+        adapter.broadcaster_user_id = "broadcaster-1"
+        adapter.broadcaster_oauth.store.status.return_value = {
+            "connected": True, "user_id": "broadcaster-1",
+            "scopes": ["channel:manage:broadcast"],
+        }
+        check = HeadlessChatbotRuntime._native_twitch_broadcaster_grant_is_current
+        self.assertTrue(check(adapter, "broadcaster-1", "channel:manage:broadcast"))
+        self.assertFalse(check(adapter, "other-user", "channel:manage:broadcast"))
+        self.assertFalse(check(adapter, "broadcaster-1", "clips:edit"))
+        adapter.broadcaster_oauth.store.status.return_value["connected"] = False
+        self.assertFalse(check(adapter, "broadcaster-1", "channel:manage:broadcast"))
+        adapter.broadcaster_oauth.store.status.side_effect = OSError("store unavailable")
+        self.assertFalse(check(adapter, "broadcaster-1", "channel:manage:broadcast"))
+
     def test_native_twitch_broadcaster_grant_requests_dashboard_optional_scopes(self):
         from twitch_user_oauth import REQUESTED_BROADCASTER_SCOPES
         self.assertIn("channel:manage:polls", REQUESTED_BROADCASTER_SCOPES)

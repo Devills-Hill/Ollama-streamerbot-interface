@@ -5610,11 +5610,51 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._assert_native_twitch_mutation_session(adapter, operation, after_request=True)
         return result
 
+    @staticmethod
+    def _native_twitch_broadcaster_grant_is_current(
+        adapter: Any, broadcaster_id: str, required_scope: str,
+    ) -> bool:
+        """Re-read the broadcaster grant immediately before a Helix mutation."""
+        try:
+            oauth = getattr(adapter, "broadcaster_oauth", None)
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            return False
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        return bool(
+            isinstance(status, dict)
+            and status.get("connected") is True
+            and status.get("user_id") == broadcaster_id
+            and broadcaster_id == getattr(adapter, "broadcaster_user_id", None)
+            and isinstance(scopes, list)
+            and required_scope in scopes
+        )
+
     def _run_native_twitch_helix_mutation(
         self, adapter: Any, operation: str, dispatch: Callable[[], Any],
     ) -> Any:
-        """Fence a Helix mutation against broadcaster-session replacement."""
+        """Fence a Helix mutation against session replacement and grant revocation."""
+        required_scopes = {
+            "poll termination": "channel:manage:polls", "poll creation": "channel:manage:polls",
+            "reward update": "channel:manage:redemptions", "reward deletion": "channel:manage:redemptions",
+            "reward creation": "channel:manage:redemptions", "redemption update": "channel:manage:redemptions",
+            "prediction creation": "channel:manage:predictions", "prediction update": "channel:manage:predictions",
+            "branded-content update": "channel:manage:broadcast",
+            "content-classification update": "channel:manage:broadcast",
+            "channel title update": "channel:manage:broadcast",
+            "channel category update": "channel:manage:broadcast",
+            "channel language update": "channel:manage:broadcast",
+            "channel tag update": "channel:manage:broadcast",
+            "stream marker creation": "channel:manage:broadcast", "clip creation": "clips:edit",
+        }
+        required_scope = required_scopes.get(operation)
+        if required_scope is None:
+            raise PermissionError(f"No broadcaster OAuth policy is defined for Twitch {operation}.")
         self._assert_native_twitch_mutation_session(adapter, operation)
+        if not self._native_twitch_broadcaster_grant_is_current(
+            adapter, getattr(adapter, "broadcaster_user_id", ""), required_scope,
+        ):
+            raise PermissionError(f"The active broadcaster grant no longer authorizes Twitch {operation}.")
         result = dispatch()
         self._assert_native_twitch_mutation_session(adapter, operation, after_request=True)
         return result
