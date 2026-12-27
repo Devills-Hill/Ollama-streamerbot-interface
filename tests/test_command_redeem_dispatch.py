@@ -34,6 +34,8 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertEqual(context["user_type"], "twitch")
         self.assertEqual(context["command_resource_id"], "command-resource-id")
         self.assertEqual(context["input"], "hello there")
+        missing_id = build_command_context(self.event(id=None))
+        self.assertEqual(missing_id["command_resource_id"], "")
         self.assertEqual(context["random_values"], {"roll": 8})
         self.assertIsNone(context["first_message_timestamp"])
 
