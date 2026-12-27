@@ -5242,12 +5242,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def get_twitch_channel_viewer_count(self, broadcaster_id: str) -> dict[str, Any]:
         """Return live viewer count from the current Helix stream result; offline is explicitly zero."""
-        settings = self.settings_provider()
-        if settings.get("native_twitch_viewer_lookup_enabled") is not True:
-            raise PermissionError("Native Twitch viewer lookup is disabled.")
         if (not isinstance(broadcaster_id, str)
                 or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None):
             raise ValueError("A numeric Twitch broadcaster ID is required.")
+        settings = self.settings_provider()
+        if settings.get("native_twitch_viewer_lookup_enabled") is not True:
+            raise PermissionError("Native Twitch viewer lookup is disabled.")
         streams = self._get_native_twitch_helix_client().get_streams(user_ids=[broadcaster_id])
         if not streams:
             return {
@@ -5461,7 +5461,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self, broadcaster_id: str, *, only_manageable_rewards: bool = False,
     ) -> list[dict[str, Any]]:
         """Discover channel rewards using the active broadcaster's redemption grant."""
-        if (not isinstance(broadcaster_id, str) or not broadcaster_id.isdigit()
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
                 or not isinstance(only_manageable_rewards, bool)):
             raise ValueError("A valid broadcaster ID and boolean reward filter are required.")
         adapter = self.native_twitch_adapter

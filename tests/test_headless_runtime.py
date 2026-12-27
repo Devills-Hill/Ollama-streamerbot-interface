@@ -4635,7 +4635,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_native_twitch_viewer_count_rejects_malformed_broadcaster_before_token_lookup(self):
         runtime = self.make_runtime()
-        runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
+        settings_calls = []
+        runtime.settings_provider = lambda: (
+            settings_calls.append(True) or {"native_twitch_viewer_lookup_enabled": True}
+        )
         native = Mock()
         with patch.object(runtime, "_get_native_twitch_helix_client", return_value=native):
             for broadcaster_id in ("", "broadcaster-1", "12 34", "1" * 33, None, 123):
@@ -4643,6 +4646,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         runtime.get_twitch_channel_viewer_count(broadcaster_id)
         native.get_streams.assert_not_called()
+        self.assertEqual(settings_calls, [])
         runtime.native_action_service.shutdown()
 
     def test_native_twitch_profile_lookup_rejects_malformed_identity_before_token_lookup(self):
@@ -6768,39 +6772,41 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
             store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "channel-1",
+                "connected": True, "user_id": "12345",
                 "scopes": ["channel:read:redemptions"],
             }),
             get_valid_access_token=lambda: "broadcaster-token",
         )
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+            identity=ProviderIdentity("twitch", "twitch", "12345"),
+            broadcaster_user_id="12345", broadcaster_oauth=oauth,
         )
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
         helix = SimpleNamespace(get_custom_rewards=Mock(return_value=[{"id": "reward-1"}]))
         runtime._get_native_twitch_helix_client = lambda: helix
 
-        self.assertEqual(runtime.get_twitch_custom_rewards("channel-1"), [{"id": "reward-1"}])
+        self.assertEqual(runtime.get_twitch_custom_rewards("12345"), [{"id": "reward-1"}])
         helix.get_custom_rewards.assert_called_once_with(
-            "channel-1", "broadcaster-token", only_manageable_rewards=False,
+            "12345", "broadcaster-token", only_manageable_rewards=False,
         )
         self.assertEqual(runtime.get_twitch_custom_rewards(
-            "channel-1", only_manageable_rewards=True), [{"id": "reward-1"}])
+            "12345", only_manageable_rewards=True), [{"id": "reward-1"}])
         oauth.store.status = lambda: {
-            "connected": True, "user_id": "channel-1", "scopes": ["user:read:email"],
+            "connected": True, "user_id": "12345", "scopes": ["user:read:email"],
         }
         with self.assertRaises(PermissionError):
-            runtime.get_twitch_custom_rewards("channel-1")
+            runtime.get_twitch_custom_rewards("12345")
         oauth.store.status = lambda: {
-            "connected": True, "user_id": "other-channel",
+            "connected": True, "user_id": "67890",
             "scopes": ["channel:manage:redemptions"],
         }
         with self.assertRaises(PermissionError):
-            runtime.get_twitch_custom_rewards("channel-1")
-        with self.assertRaises(ValueError):
-            runtime.get_twitch_custom_rewards("not-an-id")
+            runtime.get_twitch_custom_rewards("12345")
+        for invalid_id in ("not-an-id", "١٢٣", "1" * 33, 12345):
+            with self.subTest(invalid_id=invalid_id):
+                with self.assertRaises(ValueError):
+                    runtime.get_twitch_custom_rewards(invalid_id)
         self.assertEqual(helix.get_custom_rewards.call_count, 2)
         runtime.native_action_service.shutdown()
 

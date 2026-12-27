@@ -989,3 +989,7 @@
 
 ## 2026-12-27 — Validate native Twitch profile lookup identities
 - Profile lookup now requires exactly one valid Twitch login or numeric user ID and rejects malformed values before Helix client/token access. Added focused boundary regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Tighten Twitch viewer and reward identity boundaries
+- Viewer-count requests now reject malformed broadcaster IDs before settings access. Custom reward discovery now accepts only bounded ASCII decimal Twitch IDs, rejecting Unicode digit lookalikes and unbounded values; regression fixtures and invalid-ID coverage updated. Tests added, not executed.
