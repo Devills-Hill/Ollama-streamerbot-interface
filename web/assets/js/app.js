@@ -8168,6 +8168,25 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const modeHelp=make("p","Enabled: run inline and return child variables. Disabled: enqueue independently; the caller does not wait or receive asynchronous variables.");modeHelp.className="muted";
       row.append(make("label","Action to run"),target,make("label","Arguments (JSON object)"),args,make("label","Run Action Immediately"),immediate,modeHelp);
       readStepConfig=()=>{const parsed=JSON.parse(args.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Arguments must be a JSON object.");return {action_id:target.value,arguments:parsed,run_immediately:immediate.checked}};
+     }else if(step.type==="core.text.transform"){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"output";target.setAttribute("aria-label","Destination text variable");
+      const operation=make("select");operation.setAttribute("aria-label","Text transformation");
+      [["trim","Trim whitespace"],["lower","Lowercase"],["upper","Uppercase"],["title","Title case"],["capitalize","Capitalize"],["reverse","Reverse text"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;operation.append(option)});
+      operation.value=step.config.operation||"trim";
+      row.append(make("label","Source variable"),source,make("label","Destination variable"),target,make("label","Operation"),operation);
+      readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),operation:operation.value});
+     }else if(step.type==="core.text.replace"){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"output";target.setAttribute("aria-label","Destination text variable");
+      const search=make("textarea");search.rows=2;search.maxLength=4096;search.value=step.config.search??"";search.setAttribute("aria-label","Literal text to find");
+      const replacement=make("textarea");replacement.rows=2;replacement.maxLength=4096;replacement.value=step.config.replacement??"";replacement.setAttribute("aria-label","Replacement text");
+      const replaceAll=make("input");replaceAll.type="checkbox";replaceAll.checked=step.config.replace_all!==false;replaceAll.setAttribute("aria-label","Replace all matches");
+      const caseSensitive=make("input");caseSensitive.type="checkbox";caseSensitive.checked=step.config.case_sensitive!==false;caseSensitive.setAttribute("aria-label","Case-sensitive matching");
+      row.append(make("label","Source variable"),source,make("label","Destination variable"),target,make("label","Find literal text"),search,make("label","Replacement text"),replacement,make("label","Replace all matches"),replaceAll,make("label","Case-sensitive"),caseSensitive);
+      const note=make("p","Search and replacement are literal text, not regular expressions. Inputs and resulting text are bounded to protect action execution.");note.className="muted";row.append(note);
+      readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),search:search.value,replacement:replacement.value,replace_all:replaceAll.checked,case_sensitive:caseSensitive.checked});
+
      }else{
       const config=make("textarea");config.rows=3;config.value=JSON.stringify(step.config,null,2);config.setAttribute("aria-label","Sub-action configuration JSON");row.append(config);
       readStepConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
