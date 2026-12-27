@@ -6632,3 +6632,15 @@ class NativeChatSettingsTriggerEditorTests(unittest.TestCase):
         self.assertIn('"non_moderator_chat_delay_duration_seconds"', script)
         self.assertIn("Non-moderator chat delay", script)
         self.assertIn("Matches only Twitch chat-settings update events", script)
+
+class NativeChatModerationTriggerEditorTests(unittest.TestCase):
+    def test_moderation_trigger_editors_expose_event_and_identity_filters(self):
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        for trigger_type in ("channel.chat.message_moderation", "channel.chat.message_delete",
+                             "channel.chat.clear", "channel.warning"):
+            self.assertIn(trigger_type, script)
+        for field in ("message_contains", "reason_contains", "target_user_id",
+                      "target_user_login", "message_id", "event_types"):
+            self.assertIn('"' + field + '"', script)
+        self.assertIn("Native Twitch moderation EventSub filters", script)
