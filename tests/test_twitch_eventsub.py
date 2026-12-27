@@ -14,7 +14,7 @@ from twitch_eventsub import (
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     build_chat_notification_subscription, normalize_shared_chat_raid_notification,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
-    normalize_follow_notification, build_follow_subscription,
+    normalize_follow_notification, build_follow_subscription, normalize_ban_notification, build_ban_subscription,
     build_ad_break_begin_subscription, normalize_ad_break_begin_notification,
     normalize_raid_notification, build_raid_subscription,
     build_stream_lifecycle_subscription, parse_eventsub_frame,
