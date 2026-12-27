@@ -1,3 +1,6 @@
+## 2026-12-27 — Verify account isolation for membership group awards
+- Added a regression proving that the default application-owned group inventory cannot award points when the invoking provider account differs from the group members' account; the points mutation is never called. Test added but not executed.
+
 ## 2026-12-27 — Connect group points awards to the application membership store
 - Native Actions now supplies a default membership-group inventory resolver backed by its application-owned MembershipGroupStore, so points.award_group works without custom dependency injection while retaining explicit resolver overrides. Added an end-to-end executor regression for account-scoped group awards; tests not executed.
 
