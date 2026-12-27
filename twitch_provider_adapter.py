@@ -250,8 +250,11 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                         "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SHIELD_MODE_EVENT_TYPES:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("moderator_user_id"), str):
-            raise ValueError("Normalized Twitch Shield Mode event has an invalid moderator identity.")
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in ("broadcaster_user_login", "broadcaster_user_name",
+                                   "moderator_user_id", "moderator_user_login", "moderator_user_name"))):
+            raise ValueError("Normalized Twitch Shield Mode event has incomplete broadcaster or moderator identity.")
         active = event.event_type == "channel.shield_mode.begin"
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "ShieldModeBegin" if active else "ShieldModeEnd",

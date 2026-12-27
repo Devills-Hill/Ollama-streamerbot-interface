@@ -2679,3 +2679,25 @@ class NativeTwitchRoleEventBroadcasterValidationTests(unittest.TestCase):
                 )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
+
+
+class NativeTwitchShieldModeIdentityValidationTests(unittest.TestCase):
+    def test_shield_mode_rejects_incomplete_moderator_or_broadcaster_identity(self):
+        base = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+        }
+        for key in ("broadcaster_user_login", "broadcaster_user_name",
+                    "moderator_user_login", "moderator_user_name"):
+            with self.subTest(missing=key):
+                data = dict(base)
+                data[key] = ""
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.shield_mode.begin", channel_id="100",
+                    account_id="100", occurred_at="2026-12-27T06:20:00Z",
+                    delivery_id="shield-mode", data=data,
+                )
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)

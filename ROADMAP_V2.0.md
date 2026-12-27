@@ -248,3 +248,5 @@
 - Native VIP and moderator add/remove events now reject missing or blank participant login/display-name fields instead of dispatching partially identified actors; added positive and negative adapter mapping regressions. Tests added, not executed.
 
 - Follow-up: VIP/moderator role events now also require complete broadcaster login/display-name identity before producing runtime payloads; added missing-broadcaster regression coverage.
+
+- Follow-up: Shield Mode begin/end mapping now requires complete broadcaster and moderator identities, preventing partially populated native actor payloads; added four malformed-identity regressions.
