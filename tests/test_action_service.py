@@ -3456,6 +3456,64 @@ class TwitchAnnouncementActionTests(unittest.TestCase):
                 service.shutdown()
 
 
+class TwitchRaidActionTests(unittest.TestCase):
+    def test_raid_action_uses_explicit_target_and_rechecks_safety(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_raid_create=lambda *args: (
+                    calls.append(args) or DeliveryResult("twitch", "twitch", "sent", delivery_id="raid-1")
+                ),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.raid.create")(
+                    {"user_id": "3003"}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(calls[0][:3], ("1001", "2002", "3003"))
+                self.assertTrue(calls[0][3]())
+                self.assertEqual(outcome.result["operation"], "raid")
+                self.assertEqual(outcome.result["targetUserId"], "3003")
+            finally:
+                service.shutdown()
+
+    def test_raid_action_rejects_self_target_cancelled_or_unsafe_execution(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_raid_create=lambda *args: calls.append(args),
+            )
+            try:
+                executor = service.executors.get("twitch.raid.create")
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                self.assertFalse(executor({"user_id": "1001"}, context, threading.Event()).has_result)
+                unsafe = ExecutionContext(
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: False},
+                )
+                self.assertFalse(executor({"user_id": "3003"}, unsafe, threading.Event()).has_result)
+                cancelled = threading.Event()
+                cancelled.set()
+                self.assertFalse(executor({"user_id": "3003"}, context, cancelled).has_result)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
+
+
 class MembershipGroupContainsActionTests(unittest.TestCase):
     def test_contains_queries_verified_invoking_identity_and_publishes_result(self):
         from action_execution import ExecutionContext
