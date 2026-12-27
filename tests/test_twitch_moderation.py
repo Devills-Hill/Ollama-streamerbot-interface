@@ -928,6 +928,12 @@ class TwitchPinnedChatTransportTests(unittest.TestCase):
                 self.assertNotIn("duration_seconds", params)
             self.assertTrue(response.closed)
 
+            response = FakeResponse(204, chunks=[b"unexpected"])
+            getattr(self.session, method).return_value = response
+            result = operation("msg-abc", duration) if method != "delete" else operation("msg-abc")
+            self.assertEqual(result.status, "unknown", method)
+            self.assertTrue(response.closed, method)
+
     def test_pin_duration_and_message_id_are_validated_before_transport(self):
         for duration in (True, 29, 1801, "300"):
             self.assertEqual(self.client.pin_chat_message("msg-abc", duration).status, "rejected")
