@@ -1889,6 +1889,26 @@ class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
 
 
 class TwitchWarningActionTriggerTests(unittest.TestCase):
+    def test_unhashable_status_and_lifecycle_filters_fail_closed(self):
+        cases = [
+            ("channel.unban_request", "channel.unban_request.resolve", {"status": {"invalid": True}}),
+            ("channel.suspicious_user", "channel.suspicious_user.update", {"low_trust_status": []}),
+            ("channel.update", "channel.update", {"event_types": [{}]}),
+            ("channel.shoutout", "channel.shoutout.create", {"event_types": [[]]}),
+        ]
+        for trigger_type, event_type, config in cases:
+            with self.subTest(trigger_type=trigger_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id=None,
+                    occurred_at="2026-12-27T05:00:00Z", delivery_id=f"bad-filter-{trigger_type}",
+                    data={},
+                )
+                self.assertEqual(
+                    NativeActionTriggerRouter().route(event, [action("invalid", trigger_type, config=config)]),
+                    [],
+                )
+
     def test_malformed_event_type_options_fail_closed_without_type_error(self):
         cases = [
             ("channel.warning", "channel.warning.send", {"event_types": [{"unexpected": "object"}]}),

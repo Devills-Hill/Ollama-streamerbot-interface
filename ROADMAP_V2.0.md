@@ -1,3 +1,6 @@
+## 2026-12-27 — Guard remaining Twitch Action enum filters against malformed JSON
+- Extended fail-closed option validation to update, shoutout, unban-request and suspicious-user filters, including non-string status values. Added malformed nested-value regression cases; tests not executed.
+
 ## 2026-12-27 — Fail-closed validation for malformed Action lifecycle filters
 - Hardened native warning, Hype Train, unban-request, suspicious-user and Shield Mode event-type filters so nested JSON arrays/objects are rejected cleanly rather than raising TypeError during set membership. Added focused malformed-envelope regressions; tests not executed.
 

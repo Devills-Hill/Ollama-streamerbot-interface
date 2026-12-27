@@ -803,7 +803,10 @@ class NativeActionTriggerRouter:
                     or kind not in kinds):
                 return False
             status = event.data.get("status")
-            if "status" in config and (config["status"] not in {"pending", "approved", "denied", "canceled"} or status != config["status"]):
+            if "status" in config and (
+                    not isinstance(config["status"], str)
+                    or config["status"] not in {"pending", "approved", "denied", "canceled"}
+                    or status != config["status"]):
                 return False
             for key in ("user_id", "user_login"):
                 if key in config and (not isinstance(config[key], str) or not config[key] or event.data.get(key) != config[key]):
@@ -822,7 +825,8 @@ class NativeActionTriggerRouter:
                     or kind not in kinds):
                 return False
             status = config.get("low_trust_status")
-            if status is not None and (status not in {"active_monitoring", "restricted", "no_treatment"}
+            if status is not None and (not isinstance(status, str)
+                    or status not in {"active_monitoring", "restricted", "no_treatment"}
                     or event.data.get("low_trust_status") != status):
                 return False
             for key in ("user_id", "user_login"):
@@ -869,7 +873,9 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.shared_chat":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(v not in {"begin", "update", "end"} for v in kinds) or kind not in kinds):
+            if kinds is not None and (
+                    not _valid_unique_string_options(kinds, {"begin", "update", "end"})
+                    or kind not in kinds):
                 return False
             if "host_broadcaster_user_id" in config and event.data.get("host_broadcaster_user_id") != config["host_broadcaster_user_id"]:
                 return False
@@ -880,7 +886,9 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.shoutout":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(v not in {"create", "receive"} for v in kinds) or kind not in kinds):
+            if kinds is not None and (
+                    not _valid_unique_string_options(kinds, {"create", "receive"})
+                    or kind not in kinds):
                 return False
             if "minimum_viewers" in config:
                 minimum, viewers = config["minimum_viewers"], event.data.get("viewer_count")
