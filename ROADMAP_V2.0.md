@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch Raid payload validation
+- Validate viewer counts on every raid event, not only when thresholds are configured, and validate source/target channel login values whenever supplied. Added four regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Charity amount payload validation
 - Require a valid amount object for donation and campaign events, validate currency and bounded integer values, and validate optional target/current amount objects. Added four regression tests.
 - Tests added but not executed.
