@@ -1754,3 +1754,9 @@
 ## 2026-12-27 — Validate Twitch raid action context
 - Raid source/destination identity labels now require valid Twitch login/name shapes and matching destination channel scope; viewer counts are bounded exact integers.
 - Added regression coverage for valid raid context and malformed viewer counts. Tests added, not executed.
+
+
+## 2026-12-27 — Add Twitch moderation action context
+- Native ban/unban, chat-delete/clear and warning actions now expose broadcaster, target and moderator identity plus available reason, timing, permanence, deleted-message and cited-rule fields.
+- Identity fields require a matching broadcaster channel and validated Twitch IDs/logins; malformed optional fields are omitted.
+- Added focused regression tests for ban, deleted-message and mismatched-channel payloads. Tests added, not executed.
