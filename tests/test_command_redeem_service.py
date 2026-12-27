@@ -3,6 +3,7 @@ import unittest
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch, PropertyMock
 
@@ -25,6 +26,84 @@ def valid_profile(**updates):
 
 
 class NativeDispatchServiceTests(unittest.TestCase):
+    def test_normalized_twitch_chat_event_routes_to_native_command_dispatch(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello")
+        event = SimpleNamespace(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="12345", account_id="12345", delivery_id="eventsub-chat-1",
+            data={"broadcaster_user_id": "12345", "message": "!hello world",
+                  "user_id": "23456", "user_name": "Viewer", "roles": []},
+        )
+        self.assertEqual(service.submit_normalized_twitch_event(event, [profile]), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-chat-1")
+        self.assertEqual(received[0].context["input"], "world")
+
+    def test_normalized_twitch_reward_event_uses_redemption_identity(self):
+        service = NativeDispatchService()
+        profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",
+                                display_name="Hydrate", template="Hydrate!")
+        def make_event(delivery):
+            return SimpleNamespace(
+                provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+                channel_id="12345", account_id="12345", delivery_id=delivery,
+                data={"broadcaster_user_id": "12345", "redemption_id": "redemption-1",
+                      "user_id": "23456", "user_login": "viewer", "user_name": "Viewer",
+                      "user_input": "blue", "redeemed_at": "2026-12-28T10:00:00Z",
+                      "reward": {"id": "42000", "title": "Hydrate", "cost": 100}},
+            )
+        self.assertEqual(service.submit_normalized_twitch_event(make_event("delivery-a"), [profile]),
+                         (True, "queued"))
+        self.assertEqual(service.submit_normalized_twitch_event(make_event("delivery-b"), [profile]),
+                         (False, "duplicate"))
+        self.assertEqual(service.queue.size, 1)
+
+    def test_normalized_twitch_reward_status_event_updates_store_only(self):
+        class StatusStore:
+            def __init__(self):
+                self.calls = []
+            def apply_update(self, **kwargs):
+                self.calls.append(kwargs)
+                return "applied"
+        service, store = NativeDispatchService(), StatusStore()
+        event = SimpleNamespace(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption_update", channel_id="12345",
+            account_id="12345", delivery_id="status-delivery",
+            occurred_at="2026-12-28T10:01:00Z",
+            data={"broadcaster_user_id": "12345", "redemption_id": "redemption-1",
+                  "user_id": "23456", "user_login": "viewer", "user_name": "Viewer",
+                  "user_input": "", "redeemed_at": "2026-12-28T10:00:00Z",
+                  "status": "fulfilled",
+                  "reward": {"id": "42000", "title": "Hydrate", "cost": 100}},
+        )
+        self.assertEqual(service.submit_normalized_twitch_event(
+            event, [], status_store=store), (True, "status_synchronized"))
+        self.assertEqual(service.queue.size, 0)
+        self.assertEqual(store.calls[0]["redemption_id"], "redemption-1")
+        self.assertEqual(store.calls[0]["status"], "fulfilled")
+
+    def test_normalized_twitch_event_router_fails_closed(self):
+        service = NativeDispatchService()
+        base = dict(provider="twitch", platform="twitch",
+                    event_type="channel.chat.message", channel_id="12345",
+                    account_id="12345", delivery_id="delivery",
+                    data={"broadcaster_user_id": "12345", "message": "!hello",
+                          "user_id": "23456", "user_name": "Viewer", "roles": []})
+        wrong_channel = SimpleNamespace(**{**base, "data": {
+            **base["data"], "broadcaster_user_id": "99999"}})
+        self.assertEqual(service.submit_normalized_twitch_event(wrong_channel, []),
+                         (False, "broadcaster_identity_mismatch"))
+        unknown = SimpleNamespace(**{**base, "event_type": "channel.follow"})
+        self.assertEqual(service.submit_normalized_twitch_event(unknown, []),
+                         (False, "unsupported_event_type"))
+        malformed = SimpleNamespace(**{**base, "delivery_id": ""})
+        self.assertEqual(service.submit_normalized_twitch_event(malformed, []),
+                         (False, "invalid_normalized_event"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_twitch_status_update_is_persisted_without_dispatching_redeem(self):
         from twitch_redemption_status import TwitchRedemptionStatusStore
 
