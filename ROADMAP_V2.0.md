@@ -1,3 +1,7 @@
+## 2026-12-28 — Match the Commands & Redeems history route exactly
+
+- Tightened the history GET route to match the parsed URL path exactly rather than accepting arbitrary suffixes such as `/history-extra`. Added a focused route contract regression; tests not executed.
+
 ## 2026-12-28 — Make dispatch-history CSV exports complete and snapshot-consistent
 
 - History exports now page through retained records in bounded batches instead of relying on one maximum-size API response. The export aborts if the history revision or matching count changes between pages, or if pagination stops before all matching records are retrieved. Added focused UI contract coverage; tests not executed.
