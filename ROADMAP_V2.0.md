@@ -1,3 +1,6 @@
+## 2026-12-27 — Native command identity fixture alignment
+- Updated legacy command-admission test fixtures to use Twitch numeric user IDs, matching the production admission contract. This ensures tests reach profile resolution/mode validation instead of failing earlier at actor-identity validation. Tests adjusted, not executed.
+
 ## 2026-12-27 — Native Twitch command delivery identity regression
 - Added durable-dispatch coverage proving repeated EventSub message IDs are suppressed while identical command text with distinct message IDs remains two independent user actions. This guards against both duplicate execution and over-broad text-based deduplication. Tests added, not executed (no local checkout).
 
