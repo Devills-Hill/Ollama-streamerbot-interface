@@ -1760,3 +1760,10 @@
 - Native ban/unban, chat-delete/clear and warning actions now expose broadcaster, target and moderator identity plus available reason, timing, permanence, deleted-message and cited-rule fields.
 - Identity fields require a matching broadcaster channel and validated Twitch IDs/logins; malformed optional fields are omitted.
 - Added focused regression tests for ban, deleted-message and mismatched-channel payloads. Tests added, not executed.
+
+
+## 2026-12-27 — Add AutoMod and trust-safety action context
+- AutoMod hold/decision actions now expose validated category, level, decision, message ID and channel-scoped user identity.
+- Suspicious-user message/update actions expose safe message text, low-trust status, validated shared-ban channel IDs and classification types.
+- Unban-request actions expose request ID, status, appeal text and moderator identity when supplied.
+- Added focused regression coverage for context projection and broadcaster mismatch. Tests added, not executed.
