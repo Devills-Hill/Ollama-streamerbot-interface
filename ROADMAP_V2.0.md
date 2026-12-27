@@ -1,3 +1,7 @@
+## 2026-12-27 — Add Twitch follow display-name filtering
+
+- Native follow triggers now support exact, case-insensitive follower display-name matching alongside user ID/login filters. Invalid, missing or malformed names fail closed. Added focused matching and rejection regressions; tests not executed.
+
 ## 2026-12-27 — Add maximum Twitch charity amount filter
 
 - Native charity campaign/donation triggers now support inclusive `maximum_amount` alongside `minimum_amount`. Thresholds are validated and reversed ranges fail closed. Added donation and campaign regression coverage; tests not executed.
