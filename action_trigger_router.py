@@ -323,9 +323,9 @@ class NativeActionTriggerRouter:
                 "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode", "unique_chat_mode",
                 "non_moderator_chat_delay", "non_moderator_chat_delay_duration_seconds"}
         elif trigger.get("type") == "channel.guest_star":
-            allowed = common_keys | {"event_types", "session_id", "guest_user_id", "state", "slot_id", "group_layout", "slot_count", "is_moderator_send_live_enabled", "is_browser_source_audio_enabled"}
+            allowed = common_keys | {"event_types", "session_id", "guest_user_id", "guest_user_name", "state", "slot_id", "group_layout", "slot_count", "is_moderator_send_live_enabled", "is_browser_source_audio_enabled"}
         elif trigger.get("type") == "channel.shared_chat":
-            allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "participant_user_id", "participant_user_login", "minimum_participants"}
+            allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "host_broadcaster_user_name", "participant_user_id", "participant_user_login", "participant_user_name", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
             allowed = common_keys | {"event_types", "minimum_viewers", "maximum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name", "to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.cheer":
@@ -1773,6 +1773,17 @@ class NativeActionTriggerRouter:
                     not _is_twitch_user_id(config["guest_user_id"])
                     or guest_id != config["guest_user_id"]):
                 return False
+            if "guest_user_name" in config:
+                expected_name = config["guest_user_name"]
+                actual_name = event.data.get("guest_user_name")
+                if (not isinstance(expected_name, str) or not expected_name.strip()
+                        or len(expected_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in expected_name)
+                        or not isinstance(actual_name, str) or not actual_name.strip()
+                        or len(actual_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
+                        or actual_name.casefold() != expected_name.casefold()):
+                    return False
             for key in ("state", "slot_id"):
                 value = event.data.get(key)
                 if value is not None and (
@@ -1821,7 +1832,7 @@ class NativeActionTriggerRouter:
                     or kind not in kinds):
                 return False
             if not _matches_twitch_identity_filter(
-                    config, event, "host_broadcaster_user_id", "host_broadcaster_user_login"):
+                    config, event, "host_broadcaster_user_id", "host_broadcaster_user_login", "host_broadcaster_user_name"):
                 return False
             if "participant_user_id" in config:
                 if not _is_twitch_user_id(config["participant_user_id"]):
@@ -1829,6 +1840,12 @@ class NativeActionTriggerRouter:
             if "participant_user_login" in config and (
                     not isinstance(config["participant_user_login"], str)
                     or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["participant_user_login"], flags=re.ASCII)):
+                return False
+            if "participant_user_name" in config and (
+                    not isinstance(config["participant_user_name"], str)
+                    or not config["participant_user_name"].strip()
+                    or len(config["participant_user_name"]) > 100
+                    or any(ord(char) < 32 or ord(char) == 127 for char in config["participant_user_name"])):
                 return False
             if "host_broadcaster_user_id" in event.data and not _is_twitch_user_id(
                     event.data["host_broadcaster_user_id"]):
@@ -1856,7 +1873,8 @@ class NativeActionTriggerRouter:
                                                for char in item["broadcaster_user_name"])))
                                for item in participants_payload)):
                     return False
-            if "participant_user_id" in config or "participant_user_login" in config:
+            if ("participant_user_id" in config or "participant_user_login" in config
+                    or "participant_user_name" in config):
                 participants = event.data.get("participants")
                 if not isinstance(participants, list):
                     return False
@@ -1870,6 +1888,11 @@ class NativeActionTriggerRouter:
                             not isinstance(participant.get("broadcaster_user_login"), str)
                             or participant["broadcaster_user_login"].casefold()
                             != config["participant_user_login"].casefold()):
+                        return False
+                    if "participant_user_name" in config and (
+                            not isinstance(participant.get("broadcaster_user_name"), str)
+                            or participant["broadcaster_user_name"].casefold()
+                            != config["participant_user_name"].casefold()):
                         return False
                     return True
                 if not any(participant_matches(item) for item in participants):
