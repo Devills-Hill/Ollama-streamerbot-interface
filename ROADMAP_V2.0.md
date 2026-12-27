@@ -1,3 +1,6 @@
+## 2026-12-27 — Retry explicitly rejected Twitch EventSub deliveries
+- EventSub now retains bounded, identified notifications when the runtime callback explicitly returns False (queue not admitted), and retries them during the live session. Pending IDs suppress duplicate frames; successful retry promotes the delivery into the existing bounded dedupe history. Stale session generations cannot retry old work. Callback exceptions remain non-retryable because their side effects are ambiguous. Added focused retry, stale-session and exception-safety tests. Tests added, not executed.
+
 ## 2026-12-27 — Persist round-robin fairness across Twitch rewards
 - Upgraded the redemption ledger to schema v5 with a durable last-selected reward ID. Reward selection now resumes after that reward across process restarts instead of repeatedly starting at the first reward, while per-reward redemption cursors continue rotating within each backlog. The selected reward marker is persisted atomically with the reserved batch checkpoint. Added v4 migration, marker persistence, and multi-reward restart fairness tests. Tests added, not executed.
 
