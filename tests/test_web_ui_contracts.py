@@ -900,3 +900,10 @@ if __name__ == "__main__":
         self.assertIn('step.type==="core.arguments.set-argument"', self.app_js)
         self.assertIn('step.type==="core.variables.delete"', self.app_js)
         self.assertIn('step.type==="core.arguments.delete-argument"', self.app_js)
+
+
+    def test_eventsub_overflow_redemption_recovery_is_selectable(self):
+        self.assertIn('id="twitch-eventsub-recover-overflow"', self.index_html)
+        self.assertIn('async function recoverNativeEventSubOverflow', self.app_js)
+        self.assertIn('/api/v1/twitch/eventsub/recover-overflowed-redemptions', self.app_js)
+        self.assertIn('pending_admission_overflow_first_seen_by_type', self.app_js)
