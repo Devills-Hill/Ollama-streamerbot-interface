@@ -1,3 +1,7 @@
+## 2026-12-27 — Include viewer membership groups in application backups
+- Confirmed the existing application-data backup inventory automatically captures the membership store without exporting model data or local security controls.
+- Added a backup/restore regression proving group membership survives a full snapshot restore and can be reopened by the store. Test added; execution is pending.
+
 ## 2026-12-27 — Viewer membership group dashboard workflow
 - Added an Actions workspace panel to create, inspect, rename, clear and delete viewer membership groups.
 - Added revision-aware dashboard API calls, stale-write feedback and regression checks for endpoint behavior and UI wiring.
