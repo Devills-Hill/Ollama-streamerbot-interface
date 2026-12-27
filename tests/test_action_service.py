@@ -3717,6 +3717,67 @@ class TwitchChannelTagsActionTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_channel_language_action_interpolates_and_reports_success(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_language_update=lambda bid, language: calls.append((bid, language)) or True,
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123", "lang": "en"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.channel.set_language")(
+                    {"language": "{{lang}}"}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result, {"confirmed": True, "broadcaster_id": "123", "language": "en"})
+                self.assertEqual(calls, [("123", "en")])
+                self.assertTrue(context.lookup("twitchChannelLanguageUpdated").value)
+                self.assertFalse(context.lookup("twitchChannelLanguageOutcomeUnknown").value)
+            finally:
+                service.shutdown()
+
+    def test_channel_language_action_fails_closed_and_suppresses_ambiguous_retry(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_language_update=lambda *args: calls.append(args),
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                result = service.executors.get("twitch.channel.set_language")(
+                    {"language": "en"}, context, threading.Event())
+                self.assertFalse(result.has_result)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
+
+        class UnknownOutcome(RuntimeError):
+            outcome_unknown = True
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_language_update=lambda *args: (_ for _ in ()).throw(UnknownOutcome()),
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                result = service.executors.get("twitch.channel.set_language")(
+                    {"language": "en"}, context, threading.Event())
+                self.assertTrue(result.has_result)
+                self.assertTrue(result.result["outcome_unknown"])
+                self.assertTrue(context.lookup("twitchChannelLanguageOutcomeUnknown").value)
+                self.assertFalse(context.lookup("twitchChannelLanguageUpdated").value)
+            finally:
+                service.shutdown()
+
     def test_tag_action_fails_closed_and_reports_ambiguous_outcome(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:

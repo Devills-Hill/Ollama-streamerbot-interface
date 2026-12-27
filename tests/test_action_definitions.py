@@ -1611,6 +1611,26 @@ class TwitchStreamScheduleDefinitionTests(unittest.TestCase):
                 validate_action_definition(invalid)
 
 
+class TwitchChannelLanguageDefinitionTests(unittest.TestCase):
+    def test_channel_language_accepts_valid_configuration_and_rejects_invalid_values(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "set-language", "type": "twitch.channel.set_language", "enabled": True,
+            "config": {"broadcaster_id": "123", "language": "en"},
+        }]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"],
+                         {"broadcaster_id": "123", "language": "en"})
+        for config in ({"language": "EN"}, {"language": "english"}, {"language": "e"},
+                       {"language": "en", "extra": True}, {"broadcaster_id": "bad", "language": "en"}):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "set-language", "type": "twitch.channel.set_language", "enabled": True,
+                "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
+
 class TwitchChannelTagsDefinitionTests(unittest.TestCase):
     def test_channel_tags_accept_valid_configuration_and_reject_invalid_values(self):
         item = sample_action()
