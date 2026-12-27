@@ -436,6 +436,22 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._receive_normalized_event(event)
             self.assertEqual(len(attempts), 2)
 
+    def test_reconciliation_skips_oauth_when_no_unfulfilled_redemptions_exist(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_reconcile_item_cursors["stale-reward"] = 9
+            with patch.object(adapter, "_broadcaster_access_token") as token, \
+                    patch("twitch_provider_adapter.requests.get") as request:
+                result = adapter.reconcile_reward_redemptions()
+            self.assertEqual(result, {
+                "checked": 0, "reconciled": 0, "refreshed": 0, "unchanged": 0,
+                "stale_ignored": 0, "unordered": 0,
+                "not_in_status_filter": 0, "missing": 0,
+            })
+            token.assert_not_called()
+            request.assert_not_called()
+            self.assertEqual(adapter._redemption_reconcile_item_cursors, {})
+
     def test_helix_reconciliation_recovers_missed_redemption_status_update(self):
         import json
         with tempfile.TemporaryDirectory() as root:
