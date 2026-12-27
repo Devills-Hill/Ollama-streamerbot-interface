@@ -175,6 +175,7 @@ class TwitchHelixClient:
         self._profile_cache_clock = monotonic_clock or time.monotonic
         self._profile_cache_lock = threading.RLock()
         self._profile_cache: OrderedDict[str, tuple[float, TwitchUserProfile | None]] = OrderedDict()
+        self._profile_cache_revision = 0
 
     @staticmethod
     def _values(values: Iterable[str] | None, label: str) -> list[str]:
@@ -841,29 +842,35 @@ class TwitchHelixClient:
         """Clear the process-local public-profile cache, for explicit refresh workflows."""
         with self._profile_cache_lock:
             self._profile_cache.clear()
+            self._profile_cache_revision += 1
 
-    def _profile_cache_get(self, key: str) -> tuple[bool, TwitchUserProfile | None]:
+    def _profile_cache_get(self, key: str) -> tuple[bool, TwitchUserProfile | None, int]:
         if self._profile_cache_ttl <= 0:
-            return False, None
+            with self._profile_cache_lock:
+                return False, None, self._profile_cache_revision
         now = self._profile_cache_clock()
         with self._profile_cache_lock:
             entry = self._profile_cache.get(key)
             if entry is None:
-                return False, None
+                return False, None, self._profile_cache_revision
             expires_at, profile = entry
             if expires_at <= now:
                 self._profile_cache.pop(key, None)
-                return False, None
+                return False, None, self._profile_cache_revision
             self._profile_cache.move_to_end(key)
-            return True, profile
+            return True, profile, self._profile_cache_revision
 
     def _profile_cache_put(self, keys: Iterable[str], profile: TwitchUserProfile | None,
-                           *, ttl: float | None = None) -> None:
+                           *, ttl: float | None = None, expected_revision: int) -> None:
         lifetime = self._profile_cache_ttl if ttl is None else ttl
         if lifetime <= 0:
             return
         expires_at = self._profile_cache_clock() + lifetime
         with self._profile_cache_lock:
+            # Never let a slow earlier request repopulate entries after a newer
+            # lookup or an explicit cache clear has already advanced the revision.
+            if expected_revision != self._profile_cache_revision:
+                return
             if profile is not None:
                 # A profile can be renamed or an old login can be reassigned.
                 # Remove aliases that conflict with its stable ID or current login.
@@ -882,6 +889,7 @@ class TwitchHelixClient:
                 self._profile_cache.move_to_end(key)
             while len(self._profile_cache) > self._profile_cache_max_entries:
                 self._profile_cache.popitem(last=False)
+            self._profile_cache_revision += 1
 
     def get_user_profile(self, *, login: str | None = None,
                          user_id: str | None = None) -> TwitchUserProfile | None:
@@ -901,7 +909,7 @@ class TwitchHelixClient:
             normalized = self._values([user_id], "user ID")[0]
             key = "id:" + normalized
             selector = {"user_ids": [normalized]}
-        found, cached = self._profile_cache_get(key)
+        found, cached, cache_revision = self._profile_cache_get(key)
         if found:
             return cached
         profiles = self.get_user_profiles(**selector)
@@ -911,7 +919,10 @@ class TwitchHelixClient:
         cache_keys = [key]
         if profile is not None:
             cache_keys.extend(("id:" + profile.user_id, "login:" + profile.login.casefold()))
-            self._profile_cache_put(cache_keys, profile)
+            self._profile_cache_put(cache_keys, profile, expected_revision=cache_revision)
         else:
-            self._profile_cache_put(cache_keys, None, ttl=min(self._profile_cache_ttl, 5.0))
+            self._profile_cache_put(
+                cache_keys, None, ttl=min(self._profile_cache_ttl, 5.0),
+                expected_revision=cache_revision,
+            )
         return profile
