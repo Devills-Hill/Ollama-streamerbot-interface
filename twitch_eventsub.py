@@ -1754,7 +1754,94 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
     if not isinstance(notice_type, str):
         raise TwitchEventSubError("EventSub chat notice type is invalid.")
     if notice_type not in {"raid", "shared_chat_raid"}:
-        return None
+        anonymous = event.get("chatter_is_anonymous")
+        chatter_id = event.get("chatter_user_id")
+        chatter_login = event.get("chatter_user_login")
+        chatter_name = event.get("chatter_user_name")
+        if not isinstance(anonymous, bool):
+            raise TwitchEventSubError("EventSub chat notice anonymous flag is invalid.")
+        if anonymous:
+            if any(value is not None for value in (chatter_id, chatter_login, chatter_name)):
+                raise TwitchEventSubError("Anonymous EventSub chat notice contains chatter identity.")
+        elif (not _safe_twitch_user_id(chatter_id)
+              or not _safe_eventsub_text(chatter_login, maximum=256)
+              or not _safe_eventsub_text(chatter_name, maximum=256)):
+            raise TwitchEventSubError("EventSub chat notice chatter identity is invalid.")
+        if (not _safe_twitch_user_id(broadcaster_user_id)
+                or not _safe_eventsub_text(event.get("broadcaster_user_login"), maximum=256)
+                or not _safe_eventsub_text(event.get("broadcaster_user_name"), maximum=256)):
+            raise TwitchEventSubError("EventSub chat notice broadcaster identity is invalid.")
+        system_message, color, message_id = event.get("system_message"), event.get("color"), event.get("message_id")
+        message = _object(event.get("message"), "chat notice message")
+        message_text, fragments = message.get("text"), message.get("fragments")
+        if (not _safe_eventsub_text(system_message, maximum=2000, allow_empty=True)
+                or not _safe_eventsub_text(color, maximum=32, allow_empty=True)
+                or not _safe_eventsub_text(message_id, maximum=256)
+                or not _safe_eventsub_text(message_text, maximum=4096, allow_empty=True)
+                or not isinstance(fragments, list) or len(fragments) > 100
+                or any(not isinstance(item, dict) for item in fragments)):
+            raise TwitchEventSubError("EventSub chat notice message is invalid.")
+        badges = event.get("badges")
+        if not isinstance(badges, list) or len(badges) > 100:
+            raise TwitchEventSubError("EventSub chat notice badges are invalid.")
+        safe_badges = []
+        for badge in badges:
+            badge = _object(badge, "chat notice badge")
+            safe_badges.append({key: value for key, value in badge.items()
+                                if key in {"set_id", "id", "info"}
+                                and _safe_eventsub_text(value, maximum=256, allow_empty=True)})
+        notice_data = {}
+        notice_fields = (
+            "sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade",
+            "prime_paid_upgrade", "pay_it_forward", "unraid", "announcement",
+            "bits_badge_tier", "charity_donation", "watch_streak", "modiversary",
+            "gifted_drops_summary", "shared_chat_sub", "shared_chat_resub",
+            "shared_chat_sub_gift", "shared_chat_community_sub_gift",
+            "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade",
+            "shared_chat_pay_it_forward", "shared_chat_announcement",
+            "shared_chat_modiversary", "shared_chat_gifted_drops_summary",
+        )
+        for key in notice_fields:
+            value = event.get(key)
+            if value is not None:
+                if not isinstance(value, dict):
+                    raise TwitchEventSubError("EventSub chat notice details are invalid.")
+                notice_data[key] = copy.deepcopy(value)
+        source = {}
+        for suffix in ("user_id", "user_login", "user_name"):
+            key = "source_broadcaster_" + suffix
+            value = event.get(key)
+            if value is not None:
+                valid = _safe_twitch_user_id(value) if suffix == "user_id" else _safe_eventsub_text(value, maximum=256)
+                if not valid:
+                    raise TwitchEventSubError("EventSub shared-chat source identity is invalid.")
+            source[key] = value
+        source_message_id = event.get("source_message_id")
+        if source_message_id is not None and not _safe_eventsub_text(source_message_id, maximum=256):
+            raise TwitchEventSubError("EventSub shared-chat source message identity is invalid.")
+        is_source_only = event.get("is_source_only")
+        if is_source_only is not None and not isinstance(is_source_only, bool):
+            raise TwitchEventSubError("EventSub shared-chat source-only flag is invalid.")
+        data = {
+            "broadcaster_user_id": broadcaster_user_id,
+            "broadcaster_user_login": event["broadcaster_user_login"],
+            "broadcaster_user_name": event["broadcaster_user_name"],
+            "chatter_user_id": chatter_id, "chatter_user_login": chatter_login,
+            "chatter_user_name": chatter_name, "chatter_is_anonymous": anonymous,
+            "color": color, "badges": safe_badges, "system_message": system_message,
+            "message_id": message_id, "message": {"text": message_text, "fragments": copy.deepcopy(fragments)},
+            "notice_type": notice_type, "notice_data": notice_data,
+            **source, "source_message_id": source_message_id, "is_source_only": is_source_only,
+        }
+        try:
+            if len(json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 16_384:
+                raise TwitchEventSubError("EventSub chat notice details exceed the supported size.")
+        except (TypeError, ValueError):
+            raise TwitchEventSubError("EventSub chat notice details are invalid.") from None
+        timestamp = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "chat notice")
+        return NormalizedEvent(provider="twitch", platform="twitch", event_type=CHAT_NOTIFICATION_TYPE,
+            channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=chatter_id,
+            occurred_at=timestamp, delivery_id=delivery_id, data=data)
     raid_field = "shared_chat_raid" if notice_type == "shared_chat_raid" else "raid"
     raid = _object(event.get(raid_field), raid_field)
     raider_id, raider_login, raider_name = (

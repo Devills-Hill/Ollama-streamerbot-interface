@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch chat notification Actions
+- Extended the existing channel.chat.notification EventSub path beyond raid notices to expose subscriptions, gifts, announcements, charity and other documented notice types as structured ChatNotification runtime events. Added bounded payload validation, anonymous-chatter identity handling, generic native Action filters and catalogue entry; dedicated Raid events remain unchanged. Focused normalizer tests added, not executed.
+
 ## 2026-12-27 — Native Twitch chat message deletion EventSub
 - Added strict v1 normalization for individual deleted messages, chat-user-scoped WebSocket subscription construction, runtime `ChatMessageDeleted` envelope, native Action trigger filters, and catalogue exposure. Wired optional-session reconciliation, revocation recovery and aggregate health reporting using the existing `user:read:chat` identity. Added focused payload, cross-channel, subscription-condition and Action-routing tests; tests added, not executed.
 

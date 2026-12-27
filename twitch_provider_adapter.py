@@ -57,6 +57,28 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise ValueError("Only normalized Twitch events are supported.")
     if event.account_id is not None and event.account_id != event.channel_id:
         raise ValueError("Normalized Twitch event account does not match its broadcaster channel.")
+    if event.event_type == "channel.chat.notification":
+        data = event.data
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch chat notice has an invalid broadcaster identity.")
+        if not isinstance(data.get("notice_type"), str) or not isinstance(data.get("system_message"), str):
+            raise ValueError("Normalized Twitch chat notice is incomplete.")
+        return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChatNotification",
+            "delivery_id": event.delivery_id, "data": {
+                "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),
+                                "userName": data.get("broadcaster_user_name")},
+                "chatter": {"userId": data.get("chatter_user_id"), "userLogin": data.get("chatter_user_login"),
+                            "userName": data.get("chatter_user_name"), "isAnonymous": data.get("chatter_is_anonymous") is True},
+                "notice_type": data["notice_type"], "system_message": data["system_message"],
+                "message": data.get("message"), "message_id": data.get("message_id"),
+                "color": data.get("color"), "badges": data.get("badges", []),
+                "notice_data": data.get("notice_data", {}),
+                "source_broadcaster": {"userId": data.get("source_broadcaster_user_id"),
+                    "userLogin": data.get("source_broadcaster_user_login"), "userName": data.get("source_broadcaster_user_name")}
+                    if data.get("source_broadcaster_user_id") is not None else None,
+                "source_message_id": data.get("source_message_id"), "is_source_only": data.get("is_source_only"),
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == AD_BREAK_BEGIN_TYPE:
         data = dict(event.data)
         if data.get("broadcaster_user_id") != event.channel_id:

@@ -23,6 +23,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription.end": {"channel.subscription"},
     "channel.subscription": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
+    "channel.chat.notification": {"channel.chat.notification"},
     "channel.cheer": {"channel.cheer"},
     "channel.hype_train.begin": {"channel.hype_train"},
     "channel.hype_train.progress": {"channel.hype_train"},
@@ -229,6 +230,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") == "channel.chat.notification":
+            allowed = common_keys | {"notice_types", "message_contains", "system_message_contains", "anonymous"}
         elif trigger.get("type") == "channel.chat.message_delete":
             allowed = common_keys | {"target_user_id", "target_user_login", "message_id"}
         elif trigger.get("type") == "channel.chat.clear":
@@ -386,6 +389,28 @@ class NativeActionTriggerRouter:
                            for item in configured_event_types)
                     or len(set(configured_event_types)) != len(configured_event_types)):
                 return False
+        if trigger.get("type") == "channel.chat.notification":
+            if event.provider != "twitch":
+                return False
+            if "notice_types" in config:
+                values = config["notice_types"]
+                if (not isinstance(values, list) or not values or len(values) > 32
+                        or any(not isinstance(value, str) or not value or len(value) > 64 for value in values)
+                        or len(set(values)) != len(values)
+                        or event.data.get("notice_type") not in values):
+                    return False
+            if "anonymous" in config and not isinstance(config["anonymous"], bool):
+                return False
+            if "anonymous" in config and event.data.get("chatter_is_anonymous") is not config["anonymous"]:
+                return False
+            for key, field in (("message_contains", "message"), ("system_message_contains", "system_message")):
+                if key in config:
+                    needle, actual = config[key], event.data.get(field)
+                    if field == "message" and isinstance(actual, Mapping):
+                        actual = actual.get("text")
+                    if (not isinstance(needle, str) or not needle or len(needle) > 500
+                            or not isinstance(actual, str) or needle.casefold() not in actual.casefold()):
+                        return False
         if trigger.get("type") == "channel.raid" and "source_channel_id" in config:
             source_channel_id = config["source_channel_id"]
             if (not isinstance(source_channel_id, str) or not source_channel_id

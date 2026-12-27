@@ -6291,3 +6291,46 @@ class TwitchChatMessageDeleteEventSubTests(unittest.TestCase):
             broadcaster_user_id="100", user_id="200", session_id="session")
         self.assertEqual(result["type"], "channel.chat.message_delete")
         self.assertEqual(result["condition"], {"broadcaster_user_id": "100", "user_id": "200"})
+
+
+class TwitchChatNoticeEventSubTests(unittest.TestCase):
+    def _frame(self, broadcaster="channel-1", anonymous=False):
+        return {"metadata": {"message_type": "notification", "subscription_type": "channel.chat.notification",
+            "subscription_version": "1", "message_id": "delivery-1",
+            "message_timestamp": "2026-12-27T12:00:00Z"},
+            "payload": {"event": {"broadcaster_user_id": broadcaster,
+                "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                "chatter_user_id": None if anonymous else "user-2",
+                "chatter_user_login": None if anonymous else "viewer",
+                "chatter_user_name": None if anonymous else "Viewer",
+                "chatter_is_anonymous": anonymous, "color": "", "badges": [],
+                "system_message": "Viewer subscribed at Tier 1.", "message_id": "notice-message-1",
+                "message": {"text": "", "fragments": []}, "notice_type": "sub",
+                "sub": {"sub_tier": "1000", "is_prime": False, "duration_months": 1, "is_free_trial": False},
+                "resub": None, "sub_gift": None, "community_sub_gift": None, "gift_paid_upgrade": None,
+                "prime_paid_upgrade": None, "pay_it_forward": None, "unraid": None, "announcement": None,
+                "bits_badge_tier": None, "charity_donation": None, "watch_streak": None, "modiversary": None,
+                "gifted_drops_summary": None, "source_broadcaster_user_id": None,
+                "source_broadcaster_user_login": None, "source_broadcaster_user_name": None,
+                "source_message_id": None, "is_source_only": None}}}
+
+    def test_non_raid_notice_is_normalized_with_structured_notice_data(self):
+        event = normalize_shared_chat_raid_notification(self._frame(), broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.chat.notification")
+        self.assertEqual(event.actor_id, "user-2")
+        self.assertEqual(event.data["notice_type"], "sub")
+        self.assertEqual(event.data["notice_data"]["sub"]["sub_tier"], "1000")
+
+    def test_anonymous_notice_keeps_actor_identity_null(self):
+        event = normalize_shared_chat_raid_notification(self._frame(anonymous=True), broadcaster_user_id="channel-1")
+        self.assertIsNone(event.actor_id)
+        self.assertTrue(event.data["chatter_is_anonymous"])
+
+    def test_notice_rejects_cross_channel_and_spoofed_anonymous_identity(self):
+        frame = self._frame(broadcaster="other-channel")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
+        frame = self._frame(anonymous=True)
+        frame["payload"]["event"]["chatter_user_id"] = "spoofed"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
