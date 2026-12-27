@@ -2224,7 +2224,19 @@ class NativeTwitchProviderAdapter:
                 partial_reasons.append("invalid_reward_record")
                 continue
             rewards_scanned += 1
-            cursor = None
+            progress_map = notifications.get("redemption_recovery_progress", {}) if isinstance(
+                notifications, dict) else {}
+            saved_progress = progress_map.get(reward_id) if isinstance(progress_map, dict) else None
+            if (isinstance(saved_progress, dict)
+                    and saved_progress.get("first_seen") == first_seen
+                    and saved_progress.get("last_seen") == last_seen
+                    and isinstance(saved_progress.get("cursor"), str)):
+                cursor = saved_progress["cursor"]
+            else:
+                cursor = None
+                setter = getattr(websocket, "set_redemption_recovery_progress", None)
+                if callable(setter):
+                    setter(reward_id, None)
             seen_cursors = set()
             # Bound recovery to at most 250 redemptions per reward per run.
             # Helix sorts newest-first, so an older-than-window record ends
@@ -2287,9 +2299,15 @@ class NativeTwitchProviderAdapter:
                     self._receive_normalized_event(event)
                     recovered += 1
                 if stop_reward:
+                    setter = getattr(websocket, "set_redemption_recovery_progress", None)
+                    if callable(setter):
+                        setter(reward_id, None)
                     break
                 next_cursor = page.get("next_cursor")
                 if next_cursor is None:
+                    setter = getattr(websocket, "set_redemption_recovery_progress", None)
+                    if callable(setter):
+                        setter(reward_id, None)
                     break
                 if (not isinstance(next_cursor, str) or not next_cursor
                         or len(next_cursor) > 512 or next_cursor in seen_cursors):
@@ -2297,6 +2315,12 @@ class NativeTwitchProviderAdapter:
                     break
                 seen_cursors.add(next_cursor)
                 cursor = next_cursor
+                setter = getattr(websocket, "set_redemption_recovery_progress", None)
+                if callable(setter) and not setter(reward_id, {
+                    "cursor": cursor, "first_seen": first_seen, "last_seen": last_seen,
+                }):
+                    partial_reasons.append("resume_state_unavailable")
+                    break
             else:
                 # A cursor remains after the fifth page: this reward's
                 # history is not fully scanned in this bounded run.
