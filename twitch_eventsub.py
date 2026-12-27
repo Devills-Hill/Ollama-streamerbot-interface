@@ -41,6 +41,82 @@ REWARD_REDEMPTION_UPDATE_TYPE = "channel.channel_points_custom_reward_redemption
 RAID_EVENT_TYPE = "channel.raid"
 RAID_EVENT_VERSION = "1"
 
+AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
+AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
+AUTOMOD_MESSAGE_HOLD_VERSION = "2"
+AUTOMOD_MESSAGE_UPDATE_VERSION = "2"
+AUTOMOD_MESSAGE_EVENT_TYPES = {AUTOMOD_MESSAGE_HOLD_TYPE, AUTOMOD_MESSAGE_UPDATE_TYPE}
+
+
+def build_automod_message_subscription(*, event_type: str, broadcaster_user_id: str,
+                                       moderator_user_id: str, session_id: str) -> dict[str, Any]:
+    versions = {AUTOMOD_MESSAGE_HOLD_TYPE: AUTOMOD_MESSAGE_HOLD_VERSION,
+                AUTOMOD_MESSAGE_UPDATE_TYPE: AUTOMOD_MESSAGE_UPDATE_VERSION}
+    if event_type not in versions:
+        raise ValueError("Unsupported Twitch AutoMod message event.")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(moderator_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
+        raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
+    return {"type": event_type, "version": versions[event_type],
+            "condition": {"broadcaster_user_id": broadcaster_user_id.strip(),
+                          "moderator_user_id": moderator_user_id.strip()},
+            "transport": {"method": "websocket", "session_id": session_id.strip()}}
+
+
+def normalize_automod_message_notification(frame: dict[str, Any], *,
+                                           broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    versions = {AUTOMOD_MESSAGE_HOLD_TYPE: AUTOMOD_MESSAGE_HOLD_VERSION,
+                AUTOMOD_MESSAGE_UPDATE_TYPE: AUTOMOD_MESSAGE_UPDATE_VERSION}
+    if (metadata.get("message_type") != "notification" or event_type not in versions
+            or metadata.get("subscription_version") != versions.get(event_type)):
+        raise TwitchEventSubError("EventSub notification is not a supported AutoMod message event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "AutoMod message event")
+    for key in ("broadcaster_user_id", "moderator_user_id", "user_id"):
+        if not _safe_twitch_user_id(event.get(key)):
+            raise TwitchEventSubError("EventSub AutoMod participant identity is invalid.")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event["broadcaster_user_id"] != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub AutoMod notification is for a different broadcaster.")
+    for key in ("broadcaster_user_login", "broadcaster_user_name", "moderator_user_login",
+                "moderator_user_name", "user_login", "user_name", "message_id"):
+        if not _safe_eventsub_text(event.get(key), maximum=256):
+            raise TwitchEventSubError("EventSub AutoMod message details are invalid.")
+    message = event.get("message")
+    message_text = message.get("text") if isinstance(message, dict) else message
+    if not _safe_eventsub_text(message_text, maximum=5000, allow_empty=True):
+        raise TwitchEventSubError("EventSub AutoMod message body is invalid.")
+    data = {key: event[key] for key in (
+        "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name",
+        "moderator_user_id", "moderator_user_login", "moderator_user_name",
+        "user_id", "user_login", "user_name", "message_id")}
+    data["message"] = {"text": message_text}
+    if event_type == AUTOMOD_MESSAGE_HOLD_TYPE:
+        held_at = _validated_eventsub_timestamp(event.get("held_at"), "AutoMod held")
+        level, category = event.get("level"), event.get("category")
+        if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 100:
+            raise TwitchEventSubError("EventSub AutoMod level is invalid.")
+        if not _safe_eventsub_text(category, maximum=128):
+            raise TwitchEventSubError("EventSub AutoMod category is invalid.")
+        data.update({"held_at": held_at, "level": level, "category": category})
+        occurred_at = held_at
+    else:
+        status = event.get("status")
+        if status not in {"approved", "denied"}:
+            raise TwitchEventSubError("EventSub AutoMod decision status is invalid.")
+        data["status"] = status
+        occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "AutoMod decision")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=event["user_id"], occurred_at=occurred_at,
+        delivery_id=delivery_id, data=data)
+
+
 
 def _validated_eventsub_timestamp(value: Any, label: str, *, optional: bool = False) -> str | None:
     """Validate an EventSub RFC3339 timestamp before exposing it to trigger actions."""
@@ -1505,6 +1581,20 @@ class TwitchEventSubSubscriptionClient:
         body = build_raid_subscription(broadcaster_user_id=broadcaster_user_id, session_id=session_id)
         return self._create_subscription(body, expected_type=RAID_EVENT_TYPE, session_id=session_id)
 
+    def subscribe_automod_messages(self, *, broadcaster_user_id: str,
+                                    moderator_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        """Subscribe to held AutoMod messages and their approval/denial updates."""
+        results = {}
+        for event_type in sorted(AUTOMOD_MESSAGE_EVENT_TYPES):
+            body = build_automod_message_subscription(
+                event_type=event_type, broadcaster_user_id=broadcaster_user_id,
+                moderator_user_id=moderator_user_id, session_id=session_id,
+            )
+            results[event_type] = self._create_subscription(
+                body, expected_type=event_type, session_id=session_id.strip(),
+            )
+        return results
+
     def subscribe_moderation(self, *, broadcaster_user_id: str,
                              session_id: str) -> dict[str, dict[str, str]]:
         results = {}
@@ -2673,6 +2763,10 @@ class TwitchEventSubWebSocketClient:
                 )
             elif subscription_type in BAN_EVENT_TYPES:
                 event = normalize_ban_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in AUTOMOD_MESSAGE_EVENT_TYPES:
+                event = normalize_automod_message_notification(
+                    frame, broadcaster_user_id=self.broadcaster_user_id,
+                )
             elif subscription_type == FOLLOW_EVENT_TYPE:
                 event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == RAID_EVENT_TYPE:
@@ -2758,7 +2852,7 @@ class TwitchEventSubWebSocketClient:
             if not isinstance(revoked_type, str) or revoked_type not in {
                 CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, FOLLOW_EVENT_TYPE,
                 RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, *BAN_EVENT_TYPES,
-                AD_BREAK_BEGIN_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES,
+                AD_BREAK_BEGIN_TYPE, *AUTOMOD_MESSAGE_EVENT_TYPES, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES,
             }:
                 return
             raw_status = subscription.get("status", "revoked")
@@ -2773,7 +2867,7 @@ class TwitchEventSubWebSocketClient:
                 "raids" if revoked_type == RAID_EVENT_TYPE else
                 "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
                 "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
-                "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else\n                "moderation" if revoked_type in BAN_EVENT_TYPES else
+                "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else\n                "moderation" if revoked_type in BAN_EVENT_TYPES | AUTOMOD_MESSAGE_EVENT_TYPES else
                 "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else None
             )
             reason = "subscription_" + status
