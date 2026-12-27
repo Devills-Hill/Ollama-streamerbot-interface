@@ -6924,3 +6924,28 @@ class TwitchRewardRedemptionLifecycleOrderingTests(unittest.TestCase):
             broadcaster_user_id="channel-1",
         )
         self.assertEqual(event.occurred_at, "2026-12-26T12:00:00Z")
+
+
+class TwitchEventSubRfc3339TimestampShapeTests(unittest.TestCase):
+    def test_rejects_iso8601_extensions_not_allowed_by_rfc3339(self):
+        from twitch_eventsub import _validated_eventsub_timestamp
+        invalid = (
+            "2026-12-27 06:00:00Z",
+            "20261227T060000Z",
+            "2026-12-27T06:00Z",
+            "2026-12-27T06:00:00+010000",
+            "2026-12-27T06:00:00",
+        )
+        for value in invalid:
+            with self.subTest(value=value), self.assertRaises(TwitchEventSubError):
+                _validated_eventsub_timestamp(value, "test")
+
+    def test_accepts_rfc3339_fraction_and_timezone_forms(self):
+        from twitch_eventsub import _validated_eventsub_timestamp
+        for value in (
+            "2026-12-27T06:00:00Z",
+            "2026-12-27t06:00:00z",
+            "2026-12-27T06:00:00.123456+01:30",
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(_validated_eventsub_timestamp(value, "test"), value)

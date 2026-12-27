@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import tempfile
 from pathlib import Path
 from collections import OrderedDict
@@ -146,10 +147,16 @@ def _validated_eventsub_timestamp(value: Any, label: str, *, optional: bool = Fa
     if (not isinstance(value, str) or not value.strip() or len(value) > 80
             or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
         raise TwitchEventSubError(f"EventSub {label} timestamp is invalid.")
-    if "T" not in value and "t" not in value:
-        raise TwitchEventSubError(f"EventSub {label} timestamp must use an RFC3339 date-time separator.")
+    # datetime.fromisoformat accepts several ISO-8601 extensions (such as
+    # compact dates and offsets with seconds). EventSub requires RFC3339's
+    # fixed date/time and timezone shape, so constrain the lexical form first.
+    if not re.fullmatch(
+            r"\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})",
+            value):
+        raise TwitchEventSubError(f"EventSub {label} timestamp is not RFC3339.")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        normalized = value[:-1] + "+00:00" if value[-1:] in {"Z", "z"} else value
+        parsed = datetime.fromisoformat(normalized)
     except ValueError:
         raise TwitchEventSubError(f"EventSub {label} timestamp is invalid.") from None
     if parsed.tzinfo is None or parsed.utcoffset() is None:

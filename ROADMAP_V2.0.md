@@ -410,3 +410,7 @@
 
 ## 2026-12-27 — Validate Twitch subscription streak totals
 - Subscription message notifications now reject a streak-month count greater than the subscriber's cumulative months; absent streak values remain supported. Added valid-boundary and inconsistent-total regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce strict RFC3339 EventSub timestamp syntax
+- Tightened the shared timestamp boundary to reject ISO-8601 extensions accepted by Python but not valid EventSub RFC3339 forms (compact dates, omitted seconds, space separators, and offsets with seconds). Added accepted/rejected shape regression cases. Tests added, not executed.
