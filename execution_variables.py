@@ -119,7 +119,7 @@ class ExecutionArgumentStack:
             raise ValueError("Argument name must be text.")
         for frame in reversed(self._frames):
             if name in frame:
-                return VariableLookup(True, frame[name], "argument")
+                return VariableLookup(True, _validate_json_value(frame[name]), "argument")
         return VariableLookup(False)
 
     def snapshot(self) -> dict[str, Any]:
@@ -145,7 +145,7 @@ class ExecutionVariableScope:
         if not isinstance(name, str):
             raise ValueError("Variable name must be text.")
         if name in self._values:
-            return VariableLookup(True, self._values[name], "local")
+            return VariableLookup(True, _validate_json_value(self._values[name]), "local")
         if self.parent is not None:
             inherited = self.parent.lookup(name)
             if inherited.found:
