@@ -7953,7 +7953,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"updatedPayload";targetName.setAttribute("aria-label","Destination variable");
       const path=make("input");path.maxLength=256;path.value=step.config.path||"";path.setAttribute("aria-label","Object path");
       const value=make("textarea");value.rows=3;value.value=JSON.stringify(step.config.value??null,null,2);value.setAttribute("aria-label","JSON value to set");
-      row.append(make("label","Source object variable"),sourceName,make("label","Store updated object in"),targetName,make("label","Object path (dot-separated keys)"),path,make("label","Value (valid JSON)"),value);
+      row.append(make("label","Source object variable"),sourceName,make("label","Store updated object in"),targetName,make("label","Object path (dot-separated keys/array indexes)"),path,make("label","Value (valid JSON)"),value);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value,path:path.value,value:JSON.parse(value.value)});
      }else if(step.type==="core.json.object-keys"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON object variable");
