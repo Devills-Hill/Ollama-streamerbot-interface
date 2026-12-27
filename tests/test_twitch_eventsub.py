@@ -5527,3 +5527,29 @@ class TwitchBanEventSubContractTests(unittest.TestCase):
                         event_type="channel.ban", broadcaster_user_id=broadcaster,
                         session_id=session,
                     )
+
+
+
+class TwitchEventSubServeOwnershipTests(unittest.TestCase):
+    def test_retired_socket_does_not_dispatch_frame_after_generation_changes(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "session-1"
+            client._session_generation = 4
+        client._keepalive_timeout = 60
+        dispatched = []
+        client._handle_frame = lambda frame: dispatched.append(frame)
+
+        def read_then_replace(_sock):
+            with client._status_lock:
+                client._session_id = "session-2"
+                client._session_generation = 5
+            return {"metadata": {"message_type": "session_keepalive"}}
+
+        client._read_json = read_then_replace
+        client._serve(object())
+
+        self.assertEqual(dispatched, [])
