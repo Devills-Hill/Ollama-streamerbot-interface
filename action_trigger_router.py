@@ -2150,7 +2150,7 @@ class NativeActionTriggerRouter:
                             if isinstance(text, str) and len(text) <= 5000:
                                 notice_fields["message"] = text
                                 notice_fields["rawInput"] = text
-                        charity_amount = notice.get("charity_amount")
+                        charity_amount = notice.get("amount") if isinstance(notice.get("amount"), Mapping) else notice.get("charity_amount")
                         if isinstance(charity_amount, Mapping):
                             amount = charity_amount.get("value")
                             decimals = charity_amount.get("decimal_places")
@@ -2166,6 +2166,18 @@ class NativeActionTriggerRouter:
                         charity_name = notice.get("charity_name")
                         if isinstance(charity_name, str) and 0 < len(charity_name) <= 200:
                             notice_fields["charityName"] = charity_name
+                        raid_user_id = notice.get("user_id")
+                        if _is_twitch_user_id(raid_user_id) and broadcaster_valid:
+                            raid_login = notice.get("user_login")
+                            raid_name = notice.get("user_name")
+                            notice_fields.update({
+                                "raidUserId": raid_user_id,
+                                "raidUserLogin": raid_login if isinstance(raid_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", raid_login, flags=re.ASCII) else None,
+                                "raidUserName": raid_name if isinstance(raid_name, str) and 0 < len(raid_name) <= 100 else None,
+                            })
+                        announcement_color = notice.get("color")
+                        if announcement_color in {"primary", "blue", "green", "orange", "purple"}:
+                            notice_fields["announcementColor"] = announcement_color
                         action_arguments.update({
                             key: value for key, value in notice_fields.items()
                             if value is not None
