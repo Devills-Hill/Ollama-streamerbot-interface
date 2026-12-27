@@ -387,6 +387,79 @@ class TwitchHelixClient:
             })
         return rewards
 
+    def create_custom_reward(
+        self, broadcaster_id: str, access_token: str, reward: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """Create one broadcaster-owned Channel Points reward without retrying ambiguity."""
+        ids = self._values([broadcaster_id], "broadcaster identity")
+        if re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if (not isinstance(access_token, str) or not access_token.strip()
+                or len(access_token) > 8192
+                or any(ord(ch) < 33 or ord(ch) == 127 for ch in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
+        allowed = {"title", "cost", "prompt", " is_enabled"}
+        allowed = {"title", "cost", "prompt", "background_color", "is_enabled",
+                   "is_user_input_required", "is_max_per_stream_enabled", "max_per_stream",
+                   "is_max_per_user_per_stream_enabled", "max_per_user_per_stream",
+                   "is_global_cooldown_enabled", "global_cooldown_seconds"}
+        if not isinstance(reward, Mapping) or set(reward) - allowed or not {"title", "cost"} <= set(reward):
+            raise ValueError("Reward creation requires a title and cost and only supported fields.")
+        payload = dict(reward)
+        title = payload["title"]
+        if (not isinstance(title, str) or not 1 <= len(title) <= 45
+                or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in title)):
+            raise ValueError("Custom reward title is invalid.")
+        if type(payload["cost"]) is not int or not 1 <= payload["cost"] <= 1_000_000_000:
+            raise ValueError("Custom reward cost must be a positive integer.")
+        if "prompt" in payload and (not isinstance(payload["prompt"], str) or len(payload["prompt"]) > 200
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in payload["prompt"])):
+            raise ValueError("Custom reward prompt is invalid.")
+        if "background_color" in payload and (
+            not isinstance(payload["background_color"], str)
+            or re.fullmatch(r"#[0-9A-Fa-f]{6}", payload["background_color"]) is None):
+            raise ValueError("Custom reward background color must be a six-digit hex color.")
+        for key in allowed - {"title", "cost", "prompt", "background_color"}:
+            value = payload.get(key)
+            if key.startswith("is_"):
+                if key in payload and type(value) is not bool:
+                    raise ValueError(f"Custom reward {key} must be boolean.")
+            elif key in payload and (type(value) is not int or not 0 <= value <= 31_536_000):
+                raise ValueError(f"Custom reward {key} is outside its supported range.")
+        try:
+            response = self._session.post(
+                CUSTOM_REWARDS_URL, params=[("broadcaster_id", ids[0])], json=payload,
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False,
+            )
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError(
+                "Twitch may have created the custom reward; verify before retrying."
+            ) from None
+        try:
+            status = response.status_code
+            if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:redemptions.")
+            if status == 429: raise TwitchHelixRateLimitError("Twitch reward creation is rate limited; no automatic retry was made.")
+            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have created the reward; verify before retrying.")
+            if status != 200: raise TwitchHelixRequestError("Twitch rejected custom reward creation.")
+            try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixMutationUnknownError("Twitch may have created the reward but its acknowledgement was unreadable.") from None
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have created the reward; verify before retrying.") from None
+        finally:
+            response.close()
+        records = data.get("data") if isinstance(data, dict) else None
+        if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+            raise TwitchHelixMutationUnknownError("Twitch may have created the reward but returned no usable acknowledgement.")
+        item = records[0]
+        if item.get("broadcaster_id") != ids[0] or not isinstance(item.get("id"), str) or not item["id"]:
+            raise TwitchHelixMutationUnknownError("Twitch returned mismatched reward identity after creation.")
+        return {"id": item["id"], "broadcaster_id": ids[0], **{
+            key: item[key] for key in allowed if key in item
+        }}
+
     def update_custom_reward(
         self, broadcaster_id: str, reward_id: str, access_token: str,
         updates: Mapping[str, Any],

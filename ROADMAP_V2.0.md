@@ -1,4 +1,4 @@
-## 2026-12-27 — Native Twitch Channel Points reward discovery
+## 2026-12-27 — Add native Twitch Channel Points reward creation\n- Added a bounded Helix reward-creation client operation with broadcaster identity validation, strict field/type checks, sanitized authorization failures, acknowledgement identity checks, and explicit unknown-outcome handling that prevents blind retries. Added focused client regressions; tests not executed.\n\n## 2026-12-27 — Native Twitch Channel Points reward discovery
 - Added a broadcaster-token Helix read path for custom reward discovery, including manageable-only filtering, broadcaster identity checks, bounded response parsing, strict reward/limit validation and sanitized error mapping. Added focused client regressions. Requires the matching broadcaster grant with `channel:read:redemptions` or `channel:manage:redemptions`; tests not executed.
 
 ## 2026-12-27 — Acknowledge unordered Twitch redemption status updates

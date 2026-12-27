@@ -1196,6 +1196,46 @@ class TwitchUserIdentityParserValidationTests(unittest.TestCase):
                     self.client.get_users(logins=["someuser"])
                 self.assertTrue(self.session.response.closed)
  
+    def test_create_custom_reward_posts_validated_payload_and_checks_identity(self):
+        self.response.payload = {"data": [{
+            "id": "reward-new", "broadcaster_id": "123", "title": "Community choice",
+            "cost": 500, "is_enabled": True,
+        }]}
+        result = self.client.create_custom_reward(
+            "123", "broadcaster-token", {"title": "Community choice", "cost": 500})
+        self.assertEqual(result, {
+            "id": "reward-new", "broadcaster_id": "123", "title": "Community choice",
+            "cost": 500, "is_enabled": True,
+        })
+        method, url, kwargs = self.session.calls[0]
+        self.assertEqual(method, "POST")
+        self.assertEqual(url, "https://api.twitch.tv/helix/channel_points/custom_rewards")
+        self.assertEqual(kwargs["params"], [("broadcaster_id", "123")])
+        self.assertEqual(kwargs["json"], {"title": "Community choice", "cost": 500})
+        self.assertTrue(self.response.closed)
+
+    def test_create_custom_reward_rejects_invalid_input_before_request(self):
+        for broadcaster, token, reward in (
+            ("abc", "token", {"title": "Valid", "cost": 10}),
+            ("123", "", {"title": "Valid", "cost": 10}),
+            ("123", "token", {"title": "", "cost": 10}),
+            ("123", "token", {"title": "x" * 46, "cost": 10}),
+            ("123", "token", {"title": "Valid", "cost": True}),
+            ("123", "token", {"title": "Valid", "cost": 10, "is_enabled": 1}),
+            ("123", "token", {"title": "Valid", "cost": 10, "unexpected": True}),
+        ):
+            with self.subTest(reward=reward):
+                with self.assertRaises(ValueError):
+                    self.client.create_custom_reward(broadcaster, token, reward)
+        self.assertEqual(self.session.calls, [])
+
+    def test_create_custom_reward_does_not_retry_ambiguous_server_outcome(self):
+        self.response.status_code = 503
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.create_custom_reward("123", "token", {"title": "New", "cost": 10})
+        self.assertTrue(self.response.closed)
+        self.assertEqual(len(self.session.calls), 1)
+
     def test_update_custom_reward_sends_validated_patch_and_returns_minimal_result(self):
         self.response.payload = {"data": [{
             "id": "reward-1", "broadcaster_id": "123", "title": "New title",
