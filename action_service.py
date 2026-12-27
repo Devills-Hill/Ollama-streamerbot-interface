@@ -3817,16 +3817,28 @@ class NativeActionService:
         required = {"provider", "platform", "account_id", "actor_id", "key"}
         if type(identity) is not dict or set(identity) != required:
             raise ValueError("Membership lookup requires verified viewer identity.")
+        identity_fields = ("provider", "platform", "account_id", "actor_id")
         if not all(
-            isinstance(identity.get(key), str) and identity[key].strip()
-            for key in ("provider", "platform", "account_id", "actor_id", "key")
+            type(identity.get(key)) is str
+            and identity[key].strip()
+            and len(identity[key]) <= 256
+            and not any(
+                ord(char) < 32 or ord(char) == 127
+                or 0xD800 <= ord(char) <= 0xDFFF
+                for char in identity[key]
+            )
+            for key in identity_fields
         ):
             raise ValueError("Membership lookup requires verified viewer identity.")
+        normalized = [identity[key].strip() for key in identity_fields]
+        expected_key = json.dumps(normalized, ensure_ascii=False, separators=(",", ":"))
+        if type(identity.get("key")) is not str or identity["key"] != expected_key:
+            raise ValueError("Membership lookup requires verified viewer identity.")
         member = {
-            "provider": identity["provider"],
-            "platform": identity["platform"],
-            "account_id": identity["account_id"],
-            "user_id": identity["actor_id"],
+            "provider": normalized[0],
+            "platform": normalized[1],
+            "account_id": normalized[2],
+            "user_id": normalized[3],
         }
         return self.membership_group_store.contains(group_id, member)
 
