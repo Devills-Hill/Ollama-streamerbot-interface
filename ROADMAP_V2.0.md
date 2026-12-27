@@ -2456,3 +2456,8 @@
 ## 2026-12-27 — Complete Guest Star EventSub revocation handling
 - Added Guest Star event types to the supported revocation allowlist and map revocations to their own optional subscription family. Guest Star authorization loss now updates only Guest Star health instead of being silently ignored.
 - Added a regression for settings-event revocation isolation. Test added, not executed.
+
+
+## 2026-12-27 — Expose Twitch Shared Chat lifecycle events to runtime workflows
+- Added provider-adapter mappings for Shared Chat begin, participant updates and end. Runtime payloads preserve validated session/host/participant data and attach canonical Twitch event metadata; end events correctly do not require a participant list.
+- Added focused mapping regressions. Tests added, not executed.
