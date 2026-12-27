@@ -7435,3 +7435,48 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             runtime._run_native_twitch_helix_read(adapter, "test lookup", dispatch)
 
         runtime.native_action_service.shutdown()
+
+
+class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
+    def make_runtime(self):
+        return HeadlessRuntimeTests().make_runtime()
+
+    def test_inactive_session_returns_empty_recovery_summary(self):
+        runtime = self.make_runtime()
+        result = runtime.native_twitch_eventsub_diagnostics()
+        self.assertFalse(result["available"])
+        self.assertEqual(result["reason"], "session_not_active")
+        self.assertEqual(result["redemption_recovery"], {
+            "checkpoint_count": 0, "interrupted_count": 0,
+            "resumed_count": 0, "rewards": [],
+        })
+        runtime.native_action_service.shutdown()
+
+    def test_active_session_returns_adapter_recovery_summary(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.diagnostics.return_value = {
+            "state": "connected",
+            "redemption_recovery": {
+                "checkpoint_count": 3, "interrupted_count": 1,
+                "resumed_count": 2, "rewards": [],
+            },
+        }
+        runtime.native_twitch_adapter = adapter
+        result = runtime.native_twitch_eventsub_diagnostics()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["state"], "connected")
+        self.assertEqual(result["redemption_recovery"]["checkpoint_count"], 3)
+        adapter.diagnostics.assert_called_once_with()
+        runtime.native_action_service.shutdown()
+
+    def test_adapter_diagnostic_failure_is_reported_as_unavailable(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.diagnostics.side_effect = RuntimeError("private diagnostic detail")
+        runtime.native_twitch_adapter = adapter
+        result = runtime.native_twitch_eventsub_diagnostics()
+        self.assertFalse(result["available"])
+        self.assertEqual(result["reason"], "diagnostics_unavailable")
+        self.assertNotIn("private diagnostic detail", str(result))
+        runtime.native_action_service.shutdown()
