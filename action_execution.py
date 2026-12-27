@@ -464,6 +464,45 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "overlay_name": overlay_name,
             "target_name": target_name, "merged": True, "count": len(merged)}, has_result=True)
 
+    def pick_object_keys(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "keys_name", "target_name"}:
+            return StepExecutionOutcome("Pick Object Keys configuration is invalid.")
+        source_name, keys_name, target_name = (
+            config.get("source_name"), config.get("keys_name"), config.get("target_name")
+        )
+        for label, name in (("Source", source_name), ("Keys", keys_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        source = context.variables.lookup(source_name)
+        requested = context.variables.lookup(keys_name)
+        if not source.found or not isinstance(source.value, Mapping):
+            return StepExecutionOutcome("Source variable must contain a JSON object.")
+        if not requested.found or not isinstance(requested.value, list):
+            return StepExecutionOutcome("Keys variable must contain an array of property names.")
+        if any(not isinstance(key, str) for key in requested.value):
+            return StepExecutionOutcome("Keys array must contain only strings.")
+        selected = set(requested.value)
+        picked = {}
+        try:
+            for key, value in source.value.items():
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                if not isinstance(key, str):
+                    return StepExecutionOutcome("Source object contains a non-string key.")
+                if key in selected:
+                    picked[key] = value
+            encoded = json.dumps(picked, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Picked object exceeds the supported size.")
+            context.variables.set(target_name, picked)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return StepExecutionOutcome("Source object values are not valid bounded JSON.")
+        return StepExecutionOutcome(result={"source_name": source_name, "keys_name": keys_name,
+            "target_name": target_name, "object": picked, "count": len(picked)}, has_result=True)
+
     def get_object_path(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1048,6 +1087,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.object-size", get_object_size)
     registry.register("core.json.object-has-key", object_has_key)
     registry.register("core.json.object-merge", merge_objects)
+    registry.register("core.json.object-pick", pick_object_keys)
     registry.register("core.json.object-values", get_object_values)
     registry.register("core.json.get-path", get_object_path)
     registry.register("core.json.set-path", set_object_path)
