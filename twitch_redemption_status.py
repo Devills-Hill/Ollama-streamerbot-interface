@@ -274,7 +274,7 @@ class TwitchRedemptionStatusStore:
                                        last_reward_id: str | None = None) -> None:
         if (not self._numeric_identity(reward_id) or type(redemption_ids) is not list
                 or not 1 <= len(redemption_ids) <= 50
-                or any(not self._identity(item) for item in redemption_ids)
+                or any(not self._redemption_identity(item) for item in redemption_ids)
                 or len(set(redemption_ids)) != len(redemption_ids)
                 or (next_offset is not None and
                     (type(next_offset) is not int or not 0 <= next_offset <= self.max_redemptions))
@@ -459,7 +459,7 @@ class TwitchRedemptionStatusStore:
             return delivery_id in self._read()["deliveries"]
 
     def get(self, broadcaster_id: str, redemption_id: str) -> dict[str, Any] | None:
-        if not self._identity(broadcaster_id) or not self._identity(redemption_id):
+        if not self._numeric_identity(broadcaster_id) or not self._redemption_identity(redemption_id):
             raise ValueError("A canonical redemption identity is required.")
         with self._guard():
             item = self._read()["redemptions"].get(broadcaster_id + ":" + redemption_id)
@@ -545,7 +545,7 @@ class TwitchRedemptionStatusStore:
             redemption_id = record["redemption_id"]
             status = record["status"]
             updated_at = record["updated_at"]
-            if (not self._identity(redemption_id) or redemption_id in seen
+            if (not self._redemption_identity(redemption_id) or redemption_id in seen
                     or type(status) is not str or status not in _STATUSES
                     or not self._valid_timestamp(updated_at)):
                 raise ValueError("Helix redemption batch record is invalid.")
@@ -597,9 +597,11 @@ class TwitchRedemptionStatusStore:
     def record_confirmed_status(self, *, broadcaster_id: str, redemption_id: str,
                                 reward_id: str, status: str, updated_at: str) -> str:
         """Persist a state only after Helix confirms its exact redemption identity."""
-        for value in (broadcaster_id, redemption_id, reward_id):
+        for value in (broadcaster_id, reward_id):
             if not self._identity(value):
                 raise ValueError("A canonical redemption identity is required.")
+        if not self._redemption_identity(redemption_id):
+            raise ValueError("A canonical Twitch redemption identity is required.")
         if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
                 or type(status) is not str or status not in _STATUSES):
             raise ValueError("Confirmed redemption state is invalid.")
