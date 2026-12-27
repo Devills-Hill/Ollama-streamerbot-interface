@@ -38,6 +38,10 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('}else if(step.type==="twitch.channel.set_content_classification_labels"){', source)
         self.assertIn('if(Object.prototype.hasOwnProperty.call(labels,id)||value==="true")selected[id]=value==="true";', source)
 
+    def test_core_json_set_path_editor_documents_array_index_segments(self):
+        source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('make("label","Object path (dot-separated keys/array indexes)"),path', source)
+
     def test_commands_redeems_load_ignores_stale_refresh_responses(self):
         source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
         load = source[source.index("async function load(forceRewardRefresh=false)"):source.index("async function loadMigrationInventory")]
