@@ -15,6 +15,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         client._stop = threading.Event()
         client._session_id = "session-1"
         client._session_generation = 3
+        client._session_ready = True
         client.on_event = callback
         client._notification_pending_admissions = OrderedDict()
         client._notification_delivery_ids = OrderedDict()
@@ -155,6 +156,31 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             session_id="session-1", session_generation=3), 0)
         callback.assert_not_called()
         self.assertIn("delivery-shutdown", client._notification_pending_admissions)
+
+    def test_public_manual_retry_returns_bounded_batch_and_remaining_depth(self):
+        client = self.make_client(Mock(return_value=True))
+        for index in range(10):
+            client._notification_pending_admissions[f"manual-{index}"] = (
+                {"index": index}, f"{index:064x}",
+            )
+
+        result = client.retry_pending_notification_admissions()
+
+        self.assertEqual(result, {"retried": 8, "pending": 2, "reason": "completed"})
+
+    def test_public_manual_retry_refuses_unready_session(self):
+        callback = Mock(return_value=True)
+        client = self.make_client(callback)
+        client._session_ready = False
+        client._notification_pending_admissions["pending"] = (
+            {"event": {}}, "a" * 64,
+        )
+
+        result = client.retry_pending_notification_admissions()
+
+        self.assertEqual(result["reason"], "session_not_ready")
+        callback.assert_not_called()
+        self.assertIn("pending", client._notification_pending_admissions)
 
     def test_stale_session_cannot_retry_pending_delivery(self):
         event = Mock()
