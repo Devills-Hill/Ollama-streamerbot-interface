@@ -4051,6 +4051,31 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_redemption_lookup_rejects_oversized_or_malformed_provider_pages(self):
+        from action_execution import ExecutionContext
+        invalid_pages = (
+            {"redemptions": [{"id": "1"}, {"id": "2"}], "next_cursor": None},
+            {"redemptions": ["not-an-object"], "next_cursor": None},
+            {"redemptions": [], "next_cursor": "x" * 513},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: invalid_pages.pop(0),
+            )
+            try:
+                for _ in range(3):
+                    context = ExecutionContext(arguments={"channel_id": "123"})
+                    outcome = service.executors.get("twitch.channel_points.redemptions.get")(
+                        {"reward_id": "reward-1", "first": 1},
+                        context, threading.Event(),
+                    )
+                    self.assertFalse(outcome.has_result)
+                    self.assertIsNone(context.variables.lookup("twitchRedemptions").value)
+            finally:
+                service.shutdown()
+
     def test_redemption_lookup_rejects_malformed_provider_page(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:

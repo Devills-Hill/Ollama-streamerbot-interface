@@ -3455,7 +3455,11 @@ class NativeActionService:
             except (PermissionError, ValueError, RuntimeError, OSError) as exc:
                 return StepExecutionOutcome(str(exc)[:300] or "Twitch redemption lookup failed.")
             if (not isinstance(page, dict) or not isinstance(page.get("redemptions"), list)
-                    or (page.get("next_cursor") is not None and not isinstance(page.get("next_cursor"), str))):
+                    or len(page["redemptions"]) > first
+                    or any(not isinstance(item, dict) for item in page["redemptions"])
+                    or (page.get("next_cursor") is not None
+                        and (not isinstance(page.get("next_cursor"), str)
+                             or len(page["next_cursor"]) > 512))):
                 return StepExecutionOutcome("Twitch returned an invalid redemption page.")
             redemptions = page["redemptions"]
             context.variables.set(base, redemptions)

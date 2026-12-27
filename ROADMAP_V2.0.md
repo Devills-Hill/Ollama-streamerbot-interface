@@ -1,3 +1,6 @@
+# 2026-12-27 — Bound Channel Points redemption page responses
+- Redemption lookup now rejects provider pages containing more records than requested, non-object entries, or oversized pagination cursors before publishing action variables. Added focused malformed-page regressions; tests added, not executed.
+
 # 2026-12-27 — Harden paginated Channel Points redemption reads
 - Added runtime coverage for paginated redemption lookup, cursor forwarding, broadcaster matching, inactive-session rejection, and session replacement during an in-flight lookup.
 - Runtime now revalidates the active adapter after the Helix page returns, preventing results from a replaced Twitch session from reaching action execution. Tests added, not executed.
