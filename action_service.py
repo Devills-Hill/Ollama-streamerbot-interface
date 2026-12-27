@@ -504,6 +504,8 @@ class NativeActionService:
 
         twitch_follower_mode = twitch_chat_mode("follower")
         twitch_subscriber_mode = twitch_chat_mode("subscriber")
+        twitch_emote_mode = twitch_chat_mode("emote")
+        twitch_unique_chat_mode = twitch_chat_mode("unique_chat")
 
         def file_presence(kind: str, config: Mapping[str, Any], context: ExecutionContext,
                           cancellation: threading.Event):
@@ -2772,6 +2774,8 @@ class NativeActionService:
             ("twitch.chat.slow_mode.set", twitch_chat_slow_mode),
             ("twitch.chat.follower_mode.set", twitch_follower_mode),
             ("twitch.chat.subscriber_mode.set", twitch_subscriber_mode),
+            ("twitch.chat.emote_mode.set", twitch_emote_mode),
+            ("twitch.chat.unique_chat_mode.set", twitch_unique_chat_mode),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
