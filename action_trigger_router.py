@@ -48,6 +48,10 @@ EVENT_TRIGGER_TYPES = {
     "channel.stream_marker": {"channel.stream_marker"},
     "channel.shoutout.create": {"channel.shoutout"},
     "channel.shoutout.receive": {"channel.shoutout"},
+    "channel.guest_star_session.begin": {"channel.guest_star"},
+    "channel.guest_star_session.update": {"channel.guest_star"},
+    "channel.guest_star_session.end": {"channel.guest_star"},
+    "channel.guest_star_guest.update": {"channel.guest_star"},
     "channel.shared_chat.begin": {"channel.shared_chat"},
     "channel.shared_chat.update": {"channel.shared_chat"},
     "channel.shared_chat.end": {"channel.shared_chat"},
@@ -250,7 +254,7 @@ class NativeActionTriggerRouter:
             "channel.chat.message_delete", "channel.chat.clear",
             "channel.warning", "channel.unban_request", "channel.suspicious_user",
             "channel.moderator", "channel.vip", "channel.shield_mode",
-            "channel.chat_settings", "channel.shared_chat", "channel.shoutout",
+            "channel.chat_settings", "channel.shared_chat", "channel.shoutout", "channel.guest_star",
             "channel.cheer", "channel.hype_train", "channel.poll",
             "channel.prediction", "channel.goal", "channel.charity",
             "channel.update", "channel.stream_marker", "channel.ad_break.begin",
@@ -301,6 +305,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"emote_mode", "follower_mode", "follower_mode_duration_minutes",
                 "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode", "unique_chat_mode",
                 "non_moderator_chat_delay", "non_moderator_chat_delay_duration_seconds"}
+        elif trigger.get("type") == "channel.guest_star":
+            allowed = common_keys | {"event_types", "session_id", "guest_user_id", "state", "slot_id"}
         elif trigger.get("type") == "channel.shared_chat":
             allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "participant_user_id", "participant_user_login", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
