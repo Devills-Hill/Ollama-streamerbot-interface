@@ -71,7 +71,7 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         required = frozenset({
             "moderator:manage:banned_users", "moderator:read:moderators",
         })
-        requested = required | {"moderator:manage:shoutouts", "moderator:manage:chat_messages", "moderator:manage:chat_settings", "moderation:read", "moderator:read:shield_mode", "moderator:read:suspicious_users"}
+        requested = required | {"moderator:manage:shoutouts", "moderator:manage:chat_messages", "moderator:manage:chat_settings", "moderation:read", "moderator:read:shield_mode", "moderator:read:suspicious_users", "moderator:read:unban_requests", "moderator:read:warnings"} | OPTIONAL_MODERATOR_SCOPES
         client = TwitchUserOAuthClient(
             self.root, required_scopes=required, authorization_scopes=frozenset(requested),
         )
@@ -87,7 +87,9 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.assertIn("moderator:read:suspicious_users", scopes)
         self.assertIn("moderator:read:unban_requests", scopes)
         self.assertIn("moderator:read:warnings", scopes)
+        self.assertIn("user:manage:chat_color", scopes)
         status = client.store.status()
+        self.assertNotIn("user:manage:chat_color", status["missing_required_scopes"])
         self.assertEqual(status["missing_required_scopes"], sorted(required))
         self.assertNotIn("moderator:manage:shoutouts", status["missing_required_scopes"])
         self.assertNotIn("moderation:read", status["missing_required_scopes"])
