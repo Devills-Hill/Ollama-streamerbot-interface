@@ -1773,3 +1773,9 @@
 - Moderator and VIP add/remove events now publish normalized membership type/action, broadcaster and user identity, and current membership flags.
 - Identity variables are emitted only when the broadcaster matches the normalized channel and both Twitch IDs are valid.
 - Added regression coverage for all four lifecycle events and channel-scope mismatch. Tests added, not executed.
+
+
+## 2026-12-27 — Add Twitch Shield Mode and membership lifecycle context
+- Moderator/VIP add/remove and Shield Mode begin/end events now expose normalized lifecycle state and validated identities.
+- Shield Mode includes moderator identity and available lifecycle timestamps; all identity projection is channel-scoped.
+- Added focused regression tests for lifecycle states and mismatched channels. Tests added, not executed.
