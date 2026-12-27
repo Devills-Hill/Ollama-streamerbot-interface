@@ -4160,6 +4160,48 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, [trigger]), [])
 
 
+class TwitchStreamMarkerIdentityFilterTests(unittest.TestCase):
+    def test_marker_broadcaster_and_creator_identity_filters(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.stream.marker.create",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="marker-identities",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display",
+                  "user_id": "200", "user_login": "moderator",
+                  "user_name": "Moderator Display", "description": "Highlight",
+                  "position_seconds": 300})
+        router = NativeActionTriggerRouter()
+        for config in (
+            {"broadcaster_user_id": "100"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+            {"user_id": "200"},
+            {"user_login": "MODERATOR"},
+            {"user_name": "moderator display"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [action("identity-match",
+                    "channel.stream_marker", config=config)])), 1)
+        for config in (
+            {"broadcaster_user_name": "Other"},
+            {"user_id": "201"},
+            {"user_login": "other"},
+            {"user_name": "Other Moderator"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("identity-miss",
+                    "channel.stream_marker", config=config)]), [])
+        missing_creator = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event.event_type,
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at=event.occurred_at, delivery_id="marker-no-creator",
+            data={"broadcaster_user_id": "100", "description": "Highlight",
+                  "position_seconds": 300})
+        self.assertEqual(router.route(missing_creator, [action("creator-required",
+            "channel.stream_marker", config={"user_name": "Moderator Display"})]), [])
+
+
 class TwitchStreamMarkerPositionRangeTests(unittest.TestCase):
     def test_stream_marker_position_range(self):
         event = NormalizedEvent(
