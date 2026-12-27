@@ -3087,7 +3087,7 @@ class TwitchEventSubWebSocketClient:
         # A False callback result is an explicit bounded-queue rejection,
         # so it is safe to retry locally without risking ambiguous dispatch.
         self._notification_pending_admissions = OrderedDict()
-        self._notification_pending_admission_limit = 256
+        self._notification_pending_admission_limit = 64
         self._notification_deduplication_limit = 4096
         if self._connection_history_path is not None:
             self._load_connection_history()
@@ -3161,6 +3161,7 @@ class TwitchEventSubWebSocketClient:
             if not isinstance(pending_admissions, list) or len(pending_admissions) > self._notification_pending_admission_limit:
                 raise ValueError("invalid_document")
             validated_pending_admissions = []
+            pending_admission_bytes = 0
             seen_delivery_ids = set()
             for item in pending_admissions:
                 if not isinstance(item, dict):
@@ -3175,8 +3176,11 @@ class TwitchEventSubWebSocketClient:
                         or not isinstance(event, dict)):
                     raise ValueError("invalid_record")
                 encoded_event = json.dumps(event, separators=(",", ":"), allow_nan=False).encode("utf-8")
-                if len(encoded_event) > 16384:
+                if len(encoded_event) > 4096:
                     raise ValueError("invalid_record")
+                pending_admission_bytes += len(encoded_event)
+                if pending_admission_bytes > 32768:
+                    raise ValueError("invalid_document")
                 seen_delivery_ids.add(delivery_id)
                 validated_pending_admissions.append((delivery_id, event, fingerprint))
             recovery_history = document.get("optional_recovery_history_archive", []) if schema_version >= 4 else []
@@ -4252,11 +4256,21 @@ class TwitchEventSubWebSocketClient:
                     # the event for a later queue-capacity window; unlike an
                     # exception, this result guarantees no downstream side effect.
                     self._notification_rejected += 1
-                    if delivery_key is not None:
-                        self._notification_pending_admissions[delivery_key] = (event, delivery_fingerprint)
-                        self._notification_pending_admissions.move_to_end(delivery_key)
-                        while len(self._notification_pending_admissions) > self._notification_pending_admission_limit:
-                            self._notification_pending_admissions.popitem(last=False)
+                    if delivery_key is not None and isinstance(event, dict):
+                        try:
+                            event_size = len(json.dumps(
+                                event, separators=(",", ":"), allow_nan=False).encode("utf-8"))
+                        except (TypeError, ValueError):
+                            event_size = 16385
+                        if event_size <= 4096:
+                            self._notification_pending_admissions[delivery_key] = (event, delivery_fingerprint)
+                            self._notification_pending_admissions.move_to_end(delivery_key)
+                            def pending_bytes():
+                                return sum(len(json.dumps(item[0], separators=(",", ":")).encode("utf-8"))
+                                           for item in self._notification_pending_admissions.values())
+                            while (len(self._notification_pending_admissions) > self._notification_pending_admission_limit
+                                   or pending_bytes() > 32768):
+                                self._notification_pending_admissions.popitem(last=False)
                     self._persist_connection_history()
                     return
                 self._notification_admitted += 1
