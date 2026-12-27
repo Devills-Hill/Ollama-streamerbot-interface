@@ -1752,10 +1752,6 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.increase-percentage", increase_percentage_variable)
     registry.register("core.variables.decrease-percentage", decrease_percentage_variable)
     registry.register("core.variables.percentage-of", percentage_of_variable)
-    registry.register("core.variables.absolute", absolute_variable)
-    registry.register("core.variables.negate", negate_variable)
-    registry.register("core.variables.power", power_variable)
-    registry.register("core.variables.square-root", square_root_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
