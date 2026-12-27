@@ -349,3 +349,43 @@ class TwitchModerationResponseCleanupTests(unittest.TestCase):
             client = TwitchModerationClient(root, "1001", oauth, session=session)
             self.assertEqual(client.timeout_user("3003", 60).status, "sent")
             response.close.assert_called_once()
+
+
+class TwitchShoutoutTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "2002",
+            "scopes": [MODERATION_SCOPE, "moderator:manage:shoutouts"],
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_shoutout_requires_scope_and_confirmed_no_content_response(self):
+        response = FakeResponse(204)
+        self.session.post.return_value = response
+        result = self.client.create_shoutout("3003")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.post.call_args.kwargs["params"], {
+            "from_broadcaster_id": "1001",
+            "to_broadcaster_id": "3003",
+            "moderator_id": "2002",
+        })
+        self.assertTrue(response.closed)
+
+    def test_shoutout_missing_scope_or_self_target_fails_before_transport(self):
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
+        self.assertEqual(self.client.create_shoutout("3003").status, "permanent_failure")
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:shoutouts")
+        self.assertEqual(self.client.create_shoutout("1001").status, "rejected")
+        self.session.post.assert_not_called()
+
+    def test_shoutout_transport_timeout_is_unknown_without_retry(self):
+        import requests
+        self.session.post.side_effect = requests.Timeout()
+        result = self.client.create_shoutout("3003")
+        self.assertEqual(result.status, "unknown")
+        self.session.post.assert_called_once()
