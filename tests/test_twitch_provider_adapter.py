@@ -1548,6 +1548,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                              "saved-cursor")
             adapter._websocket.set_redemption_recovery_progress.assert_called_once_with("456", None)
 
+    def test_overflow_recovery_rejects_noncanonical_cursor_without_checkpointing(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            now = int(datetime.now().timestamp())
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {"notifications": {
+                "pending_admission_overflow_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": 1},
+                "pending_admission_overflow_first_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+                "pending_admission_overflow_last_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+            }}
+            adapter.list_custom_rewards = Mock(return_value=[
+                {"id": "456", "title": "Bonus", "cost": 100, "prompt": ""}])
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [], "next_cursor": "bad cursor"})
+            
+            result = adapter.recover_overflowed_reward_redemptions()
+
+            self.assertEqual(result["reason"], "partial")
+            self.assertIn("invalid_or_repeated_cursor", result["partial_reasons"])
+            adapter._websocket.set_redemption_recovery_progress.assert_not_called()
+
     def test_overflow_recovery_reports_page_limit_as_partial(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
