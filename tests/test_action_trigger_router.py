@@ -624,17 +624,21 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
             channel_id="channel-1", actor_id="actor-1",
             occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-delivery",
-            data={"user_id": "actor-1", "status": "unfulfilled", "user_input": "Hello world",
+            data={"user_id": "actor-1", "redemption_id": "redemption-123",
+                  "status": "unfulfilled", "user_input": "Hello world",
                   "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
         )
         definition = [action("match", "channel.reward_redemption", config={
-            "reward_id": "reward-1", "reward_title": "VIP", "status": "unfulfilled",
+            "reward_id": "reward-1", "redemption_id": "redemption-123",
+            "reward_title": "VIP", "status": "unfulfilled",
             "minimum_cost": 100, "maximum_cost": 300, "user_input_contains": "HELLO",
             "user_input_starts_with": "HELLO", "user_input_ends_with": "WORLD",
         })]
         self.assertEqual([item[0] for item in router.route(event, definition)], ["match"])
         for config in (
             {"reward_id": "other"},
+            {"redemption_id": "another-redemption"},
+            {"redemption_id": None},
             {"reward_title": "Other"},
             {"status": "fulfilled"},
             {"minimum_cost": 251},
@@ -647,6 +651,35 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         ):
             router = NativeActionTriggerRouter()
             self.assertEqual(router.route(event, [action("no-match", "channel.reward_redemption", config=config)]), [])
+
+    def test_reward_redemption_exact_id_filter_requires_matching_event_identity(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="channel-1", actor_id="actor-1",
+            occurred_at="2026-12-27T12:20:00Z", delivery_id="reward-exact-id",
+            data={"redemption_id": "redemption-123", "status": "unfulfilled",
+                  "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("match", "channel.reward_redemption",
+                   config={"redemption_id": "redemption-123"})
+        ])), 1)
+        self.assertEqual(router.route(event, [
+            action("mismatch", "channel.reward_redemption",
+                   config={"redemption_id": "redemption-456"})
+        ]), [])
+        missing_identity = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="channel-1", actor_id="actor-1",
+            occurred_at="2026-12-27T12:20:00Z", delivery_id="reward-no-id",
+            data={"status": "unfulfilled",
+                  "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
+        )
+        self.assertEqual(router.route(missing_identity, [
+            action("missing", "channel.reward_redemption",
+                   config={"redemption_id": "redemption-123"})
+        ]), [])
 
     def test_reward_redemption_filters_match_exact_redeemer_identity(self):
         router = NativeActionTriggerRouter()
