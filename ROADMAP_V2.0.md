@@ -1,3 +1,7 @@
+## 2026-12-28 — Isolate command/redeem callback context
+
+- Permission resolvers and dispatch handlers now receive shallow context copies. Callback mutation can no longer rewrite the caller's top-level event fields or change which user identity is charged to per-user cooldown. Added resolver/handler mutation regression tests; tests not executed.
+
 ## 2026-12-28 — Add transactional command/redeem handler dispatch
 
 - Added DispatchGate.dispatch() to reserve capacity, execute handlers outside the lock, commit cooldown/rate accounting only on success, and release reservations on handler exceptions. Provider exception details are not leaked. Added focused success, rollback, invalid-handler and rejection tests; tests not executed.
