@@ -7502,7 +7502,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       readStepConfig=()=>({duration_seconds:Number(duration.value),reason:reason.value});
       const note=make("p","Target is the verified actor ID from the triggering event. No free-form user ID is accepted.");note.className="muted";row.append(note);
      }else if(step.type==="chat.send"||step.type==="chat.reply"){
-      const message=make("textarea");message.rows=3;message.maxLength=step.type==="chat.reply"?500:1000;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
+      const message=make("textarea");message.rows=3;message.maxLength=500;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
       let platform=null;
       if(step.type==="chat.send"){
        platform=make("select");[[ "twitch","Twitch (native runtime)"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform (currently supported)"),platform);
