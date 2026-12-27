@@ -1,3 +1,6 @@
+## 2026-12-27 — Consolidate Twitch identity matching
+- Replaced duplicated cheer, follow and chat-moderation identity checks with the shared Twitch identity filter helper. Existing regression tests cover mixed-case logins and malformed IDs/logins. Tests not executed.
+
 ## 2026-12-27 — Normalize Twitch raid identity filters
 - Raid source/target IDs and logins now use the shared Twitch identity validator and case-insensitive login comparison. Added focused regression coverage for mixed-case matches and malformed identities. Tests not executed.
 

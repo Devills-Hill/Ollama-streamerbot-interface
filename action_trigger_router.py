@@ -454,29 +454,12 @@ class NativeActionTriggerRouter:
                     or ("maximum_bits" in config and bits > config["maximum_bits"]) or not isinstance(message, str)
                     or ("message_contains" in config and config["message_contains"].casefold() not in message.casefold())):
                 return False
-            if "user_id" in config and (
-                    not _is_twitch_user_id(config["user_id"])
-                    or event.data.get("user_id") != config["user_id"]):
-                return False
-            if "user_login" in config and (
-                    not isinstance(config["user_login"], str)
-                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII)
-                    or not isinstance(event.data.get("user_login"), str)
-                    or event.data["user_login"].casefold() != config["user_login"].casefold()):
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
         if trigger.get("type") == "channel.follow":
             if event.provider != "twitch":
                 return False
-            if "user_id" in config and (
-                    not isinstance(config["user_id"], str)
-                    or not _is_twitch_user_id(config["user_id"])
-                    or event.data.get("user_id") != config["user_id"]):
-                return False
-            if "user_login" in config and (
-                    not isinstance(config["user_login"], str)
-                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII)
-                    or not isinstance(event.data.get("user_login"), str)
-                    or event.data["user_login"].casefold() != config["user_login"].casefold()):
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
@@ -512,15 +495,7 @@ class NativeActionTriggerRouter:
                     or config["status"] not in {"approved", "denied", "invalid"}
                     or event.data.get("status") != config["status"]):
                 return False
-            if "user_id" in config and (
-                    not _is_twitch_user_id(config["user_id"])
-                    or event.data.get("user_id") != config["user_id"]):
-                return False
-            if "user_login" in config and (
-                    not isinstance(config["user_login"], str)
-                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII)
-                    or not isinstance(event.data.get("user_login"), str)
-                    or event.data["user_login"].casefold() != config["user_login"].casefold()):
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
             if "message_contains" in config:
                 message = event.data.get("message")
