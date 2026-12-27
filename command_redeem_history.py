@@ -110,7 +110,13 @@ class CommandRedeemHistoryStore:
                 result[key] = item
             return result
 
-        value = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+        try:
+            value = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+            # History is a persisted recovery/diagnostics boundary. Treat
+            # malformed encoding and adversarial nesting as corrupt data,
+            # rather than exposing parser-specific exceptions to callers.
+            raise ValueError("Command/redeem history is invalid.") from exc
         retention_limit = value.get("retention_limit", self.max_records) if isinstance(value, dict) else None
         if (type(value) is not dict or type(value.get("schema_version")) is not int
                 or value.get("schema_version") != SCHEMA_VERSION
