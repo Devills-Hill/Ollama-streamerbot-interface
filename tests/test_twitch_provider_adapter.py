@@ -3079,3 +3079,32 @@ class NativeTwitchSuspiciousUserIdentityValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(
                         self._event(event_type, **overrides))
+
+
+class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
+    def make_event(self, anonymous):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="channel-1",
+            account_id="channel-1", occurred_at="2026-12-27T06:00:00Z",
+            delivery_id="notice-delivery-1",
+            data={
+                "broadcaster_user_id": "channel-1",
+                "notice_type": "announcement",
+                "system_message": "Announcement",
+                "chatter_user_id": None if anonymous is not False else "user-1",
+                "chatter_user_login": None if anonymous is not False else "viewer",
+                "chatter_user_name": None if anonymous is not False else "Viewer",
+                "chatter_is_anonymous": anonymous,
+            },
+        )
+
+    def test_chat_notification_preserves_explicit_anonymous_state(self):
+        for anonymous in (True, False):
+            with self.subTest(anonymous=anonymous):
+                mapped = normalized_twitch_event_to_runtime(self.make_event(anonymous))
+                self.assertIs(mapped["data"]["chatter"]["isAnonymous"], anonymous)
+
+    def test_chat_notification_does_not_infer_anonymous_when_state_is_absent(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event(None))
+        self.assertIsNone(mapped["data"]["chatter"]["isAnonymous"])

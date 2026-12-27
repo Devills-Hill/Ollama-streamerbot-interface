@@ -1,4 +1,4 @@
-## 2026-12-27 — Unify remaining Twitch EventSub timestamp boundaries
+## 2026-12-27 — Preserve unknown Twitch chat-notice anonymity\n- The native runtime envelope now preserves a missing `chatter_is_anonymous` value as unknown instead of coercing it to `false`; explicit true/false values remain unchanged. Added focused adapter mapping regressions. Tests added, not executed.\n\n## 2026-12-27 — Unify remaining Twitch EventSub timestamp boundaries
 - Ad-break start and raid message timestamps now use the shared RFC3339 validator, including strict date-time separator, timezone and control-character checks. Added focused malformed timestamp regressions. Tests added, not executed.
 
 ## 2026-12-27 — Enforce RFC3339 date-time separator across EventSub timestamps
