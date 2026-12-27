@@ -1594,6 +1594,23 @@ class ConditionalActionExecutionTests(unittest.TestCase):
                 self.assertEqual(result.status, ActionExecutionStatus.FAILED)
                 self.assertEqual(calls, [])
 
+    def test_membership_lookup_does_not_swallow_keyboard_interrupt(self):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {
+                "source": "membership_group", "group_id": "regulars",
+                "operator": "is_member",
+            },
+            "children": [],
+        }])
+        context = ExecutionContext(
+            arguments={"actor_id": "viewer-7"},
+            metadata={"_native_action_membership_group_resolver":
+                lambda *_: (_ for _ in ()).throw(KeyboardInterrupt())},
+        )
+        with self.assertRaises(KeyboardInterrupt):
+            ActionExecutionEngine(SubActionExecutorRegistry()).execute(definition, context=context)
+
     def test_membership_condition_rejects_exists_operator_even_with_resolver(self):
         definition = action([{
             "id": "condition", "type": "condition", "enabled": True,
