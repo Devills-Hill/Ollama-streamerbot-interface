@@ -6702,3 +6702,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Twitch category lookup response validation
 - Hardened category-name lookup input and Helix response validation against control characters, unpaired Unicode surrogates, empty names and malformed identifiers; preserved exact-match semantics and guaranteed response closure.
 - Added focused input, malformed-response and response-lifecycle regressions. Tests added but not executed in this connector-only session.
+
+
+## 2026-12-27 — Twitch live-stream response validation
+- Tightened stream lookup to require numeric broadcaster IDs, reject malformed Unicode stream identities and non-numeric category IDs, and accept only the Helix live-stream type.
+- Added focused input and response-shape regressions. Tests added but not executed in this connector-only session.
