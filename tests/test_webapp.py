@@ -6223,6 +6223,23 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         self.assertTrue(captured["status"].startswith("409 "), body.decode())
         self.assertFalse(json.loads(body)["replayed"])
 
+    def test_acknowledgement_with_disabled_journal_returns_service_unavailable(self):
+        headers = {"Content-Type": "application/json"}
+        service = Mock()
+        service.acknowledge_interrupted_invocations.side_effect = RuntimeError(
+            "Durable invocation journal is unavailable."
+        )
+        runtime = Mock()
+        runtime.native_action_service = service
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "RUNTIME", runtime):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({
+                    "operation": "acknowledge", "references": ["a" * 64],
+                }).encode())
+        self.assertTrue(captured["status"].startswith("503 "), body.decode())
+        self.assertFalse(json.loads(body)["replayed"])
+
     def test_list_forwards_stable_cursor_and_rejects_mixed_offset_parameters(self):
         headers = {"Content-Type": "application/json"}
         service = Mock()
