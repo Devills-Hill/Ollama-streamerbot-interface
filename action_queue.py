@@ -112,6 +112,20 @@ class ActionQueueScheduler:
             raise ValueError(f"{label} must be an integer between 1 and 100.")
 
     @staticmethod
+    def _validate_idempotency_key(value: Any) -> str:
+        """Validate an opaque key before it reaches in-memory or durable indexes."""
+        if (type(value) is not str or not 1 <= len(value) <= 256
+                or value != value.strip()
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+            raise ValueError("Queue idempotency key must be canonical, bounded text.")
+        try:
+            value.encode("utf-8", errors="strict")
+        except UnicodeEncodeError:
+            raise ValueError("Queue idempotency key must be valid UTF-8 text.") from None
+        return value
+
+    @staticmethod
     def _validate_queue_id(queue_id: str) -> str:
         if not isinstance(queue_id, str) or not queue_id or len(queue_id) > 64 or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in queue_id):
             raise ValueError("Queue id must contain 1-64 safe characters.")
@@ -203,8 +217,8 @@ class ActionQueueScheduler:
             raise ValueError("A trusted execution runner is required.")
         if not isinstance(block, bool) or not isinstance(allow_concurrent, bool):
             raise ValueError("Queue flags must be booleans.")
-        if idempotency_key is not None and (not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 256):
-            raise ValueError("Queue idempotency key must contain 1-256 characters.")
+        if idempotency_key is not None:
+            idempotency_key = self._validate_idempotency_key(idempotency_key)
         if timeout is None:
             numeric_timeout = None
         else:
