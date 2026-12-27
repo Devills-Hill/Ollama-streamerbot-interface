@@ -1,3 +1,7 @@
+## 2026-12-27 — Twitch moderation trigger dashboard editors
+- Added dashboard controls for native message moderation, message deletion, chat clearing and warning event filters, including status, user identity, message ID and text matching.
+- Added a focused dashboard source regression. Tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Validate Twitch chat moderation trigger filters
 - Added persisted, bounded filters for held/updated messages, message deletion, chat clearing and warning lifecycle events, including exact EventSub type selection and canonical Twitch user/message identifiers.
 - Added focused schema regressions for accepted filters and malformed/unsupported values. Tests were added but not executed in this remote-only session.
