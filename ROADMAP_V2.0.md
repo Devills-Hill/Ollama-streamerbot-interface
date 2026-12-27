@@ -1,3 +1,8 @@
+## 2026-12-27 — Add Core Text Split
+
+- Added `core.text.split` to split an invocation text variable into a bounded array, with a non-empty literal delimiter and configurable maximum of 1–256 parts. The final part preserves any unsplit remainder; serialized output is capped at 16 KiB.
+- Registered the action, added a dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
 ## 2026-12-27 — Add Native Core Text Editors
 
 - Added structured dashboard editors for Core Text Transform and Text Replace, including variable names, operation selection, literal search/replacement, and case/replace-all controls. Existing generic JSON editing remains available for other action types.
