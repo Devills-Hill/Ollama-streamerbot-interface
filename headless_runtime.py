@@ -227,6 +227,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_latest_follower_lookup=self.get_twitch_latest_follower,
             twitch_follow_age_lookup=self.get_twitch_follow_age,
             twitch_recent_followers_lookup=self.get_twitch_recent_followers,
+            twitch_recent_subscribers_lookup=self.get_twitch_recent_subscribers,
             twitch_shoutout_create=self._create_native_twitch_shoutout,
             twitch_raid_create=self._create_native_twitch_raid,
             twitch_raid_cancel=self._cancel_native_twitch_raid,
