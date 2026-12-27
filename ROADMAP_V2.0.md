@@ -6876,3 +6876,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-27 — Manual recovery of terminal optional contracts
 - Added a regression proving an operator-triggered, event-specific retry can reopen an authorization-blocked or exhausted optional EventSub contract while leaving other terminal contracts untouched. Tests added, not executed.
+
+
+## 2026-12-27 — Optional recovery attempt history accuracy
+- Corrected optional EventSub recovery history to use one-based attempt numbers consistently for successful, failed and authorization-blocked attempts. Added a focused regression for the first failed attempt. Tests added, not executed.
