@@ -6599,3 +6599,16 @@ class TwitchEventSubDiagnosticsEndpointTests(unittest.TestCase):
             self.assertEqual(payload["redemption_recovery"]["checkpoint_count"], 0)
         finally:
             webapp.RUNTIME = original
+
+
+    def test_actions_editor_exposes_paginated_native_twitch_recent_subscribers(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('value="twitch.channel.recent_subscribers"', html)
+        self.assertIn('step.type==="twitch.channel.recent_subscribers"', script)
+        self.assertIn('channel:read:subscriptions', script)
+        self.assertIn('first:pageSize', script)
+        self.assertIn('twitchRecentSubscribers', script)
+
