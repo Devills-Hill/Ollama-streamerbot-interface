@@ -786,3 +786,7 @@
 - Added a dashboard regression guard for the chat-color editor, named-color round trip and workflow palette entry.
 - Chat-color Actions now resolve the acting account from the connected, validated moderator OAuth session rather than requiring an event-supplied moderator ID; runtime checks reject malformed identities and missing scopes.
 - Added adapter-level tests proving chat-color calls use only the dedicated moderator client and fail closed when that authorization is absent.
+
+
+## 2026-12-27 — Fix independent Twitch moderator-scope authorization
+- Moderation Actions now validate their own required grant when resolving the dedicated moderator identity, instead of accidentally requiring the unrelated banned-users scope first. This unblocks shoutouts, chat deletion/clear, blocked terms, AutoMod, Shield Mode and chat-settings controls for least-privilege OAuth grants. Added focused regression tests for shoutout and chat-message scopes. Tests not executed.

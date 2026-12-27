@@ -879,5 +879,24 @@ class TwitchAnnouncementTransportTests(unittest.TestCase):
         self.session.post.assert_called_once()
 
 
+
+    def test_chat_message_scope_does_not_depend_on_banned_users_scope(self):
+        self.oauth.store.status.return_value.update(scopes=["moderator:manage:chat_messages"])
+        self.session.delete.return_value = FakeResponse(204)
+        result = self.make_client().delete_chat_message("987654")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.delete.call_args.kwargs["params"], {
+            "broadcaster_id": "1001", "moderator_id": "2002", "message_id": "987654",
+        })
+
+    def test_shoutout_scope_does_not_depend_on_banned_users_scope(self):
+        self.oauth.store.status.return_value.update(scopes=["moderator:manage:shoutouts"])
+        self.session.post.return_value = FakeResponse(204)
+        result = self.make_client().create_shoutout("3003")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.post.call_args.kwargs["params"], {
+            "from_broadcaster_id": "1001", "to_broadcaster_id": "3003", "moderator_id": "2002",
+        })
+
 if __name__ == "__main__":
     unittest.main()

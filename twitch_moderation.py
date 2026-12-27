@@ -170,7 +170,7 @@ class TwitchModerationClient:
         if not _valid_twitch_user_id(target_user_id):
             return DeliveryResult("twitch", "twitch", "rejected",
                                   detail="A numeric Twitch shoutout target ID is required.")
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure",
                                   detail="Dedicated moderator authorization or identity is unavailable.")
@@ -375,7 +375,7 @@ class TwitchModerationClient:
         scope = "moderator:manage:chat_messages"
         if not _valid_twitch_user_id(message_id):
             return DeliveryResult("twitch", "twitch", "rejected", detail="A numeric Twitch chat message ID is required.")
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
@@ -420,7 +420,7 @@ class TwitchModerationClient:
     def clear_chat(self) -> DeliveryResult:
         """Clear all visible channel chat messages with explicit moderator authorization."""
         scope = "moderator:manage:chat_messages"
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
@@ -644,7 +644,7 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term or term ID is invalid.")
         if operation not in ("add", "remove"):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term operation is invalid.")
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
@@ -719,7 +719,7 @@ class TwitchModerationClient:
                 or not isinstance(action, str) or action not in ("ALLOW", "DENY")):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Held message ID or AutoMod decision is invalid.")
         scope = "moderator:manage:automod"
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
@@ -774,7 +774,7 @@ class TwitchModerationClient:
         if (("overall_level" in settings and len(settings) != 1)
                 or ("overall_level" not in settings and set(settings) != category_fields)):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Set one overall level or provide every individual AutoMod category to avoid resetting omitted categories.")
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
@@ -833,7 +833,7 @@ class TwitchModerationClient:
         scope = "moderator:manage:shield_mode"
         if not isinstance(enabled, bool):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Shield Mode enabled must be a boolean.")
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
@@ -893,7 +893,7 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Slow mode enabled must be a boolean.")
         if isinstance(wait_time, bool) or not isinstance(wait_time, int) or not 3 <= wait_time <= 120:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Slow mode wait time must be between 3 and 120 seconds.")
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
@@ -989,7 +989,7 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Follower-only duration must be between 0 and 129600 minutes.")
         if mode == "non_moderator_delay" and (isinstance(duration, bool) or duration not in (2, 4, 6)):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Non-moderator chat delay must be 2, 4 or 6 seconds.")
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, "moderator:manage:chat_settings")
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
