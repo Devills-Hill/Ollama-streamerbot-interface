@@ -571,7 +571,7 @@ class TwitchShoutoutTransportTests(unittest.TestCase):
         self.session = Mock()
         self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
-    def test_shoutout_requires_scope_and_confirmed_no_content_response(self):
+    def test_shoutout_requires_empty_204_acknowledgement(self):
         response = FakeResponse(204)
         self.session.post.return_value = response
         result = self.client.create_shoutout("3003")
@@ -581,6 +581,11 @@ class TwitchShoutoutTransportTests(unittest.TestCase):
             "to_broadcaster_id": "3003",
             "moderator_id": "2002",
         })
+        self.assertTrue(response.closed)
+
+        response = FakeResponse(204, chunks=[b"unexpected"])
+        self.session.post.return_value = response
+        self.assertEqual(self.client.create_shoutout("3003").status, "unknown")
         self.assertTrue(response.closed)
 
     def test_shoutout_missing_scope_or_self_target_fails_before_transport(self):
@@ -951,7 +956,7 @@ class TwitchAnnouncementTransportTests(unittest.TestCase):
         self.session = Mock()
         self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
-    def test_announcement_requires_scope_and_confirmed_response(self):
+    def test_announcement_requires_empty_204_acknowledgement(self):
         response = FakeResponse(204)
         self.session.post.return_value = response
         result = self.client.send_announcement("Welcome!", "purple")
@@ -962,6 +967,11 @@ class TwitchAnnouncementTransportTests(unittest.TestCase):
         self.assertEqual(self.session.post.call_args.kwargs["json"], {
             "message": "Welcome!", "color": "purple",
         })
+        self.assertTrue(response.closed)
+
+        response = FakeResponse(204, chunks=[b"unexpected"])
+        self.session.post.return_value = response
+        self.assertEqual(self.client.send_announcement("Welcome!").status, "unknown")
         self.assertTrue(response.closed)
 
     def test_announcement_rejects_missing_scope_and_invalid_input(self):
