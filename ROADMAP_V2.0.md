@@ -1737,3 +1737,9 @@
 ## 2026-12-27 — Publish Twitch chat-notification action context
 - Native Action contexts for Twitch chat notifications now expose validated broadcaster/chatter identity, notice type, system message, message text and explicit anonymity state. Anonymous notices never receive fabricated chatter identity.
 - Added focused regressions for populated and anonymous notification payloads. Tests added, not executed.
+
+
+## 2026-12-27 — Enrich Twitch chat notification action context
+- Native notification actions now expose validated nested subscription tier, gift batch totals, gifter/recipient identity, resub month counts and message text, plus charity amount metadata when present.
+- Invalid IDs, tiers, counts and currency values are omitted; anonymous or unavailable identities are not fabricated.
+- Added focused regression coverage for valid community gift details and malformed/anonymous metadata. Tests added, not executed.
