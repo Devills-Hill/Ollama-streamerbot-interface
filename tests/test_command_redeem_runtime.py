@@ -321,5 +321,18 @@ class DispatchGateTests(unittest.TestCase):
 
 
 
+    def test_clock_failures_fail_closed_for_reserve_and_inspect(self):
+        def broken_clock():
+            raise RuntimeError("clock backend unavailable")
+
+        gate = DispatchGate(clock=broken_clock)
+        self.assertEqual(gate.reserve(profile(), {}), (False, "invalid_policy", None))
+        self.assertEqual(gate.inspect(profile(), {}), (False, "invalid_policy"))
+        self.assertEqual(gate.evaluate(profile(), {}), (False, "invalid_policy"))
+        self.assertEqual(gate.dispatch(profile(), {}, lambda _: True),
+                         (False, "invalid_policy", None))
+
+
+
 if __name__ == "__main__":
     unittest.main()
