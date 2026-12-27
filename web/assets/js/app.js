@@ -7424,6 +7424,11 @@ void initialiseDashboardAccess();
       const value=make("textarea");value.rows=3;value.value=JSON.stringify(step.config.value??null,null,2);value.setAttribute("aria-label","JSON value to set");
       row.append(make("label","Source object variable"),sourceName,make("label","Store updated object in"),targetName,make("label","Object path (dot-separated keys)"),path,make("label","Value (valid JSON)"),value);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value,path:path.value,value:JSON.parse(value.value)});
+     }else if(step.type==="core.json.object-keys"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON object variable");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"objectKeys";targetName.setAttribute("aria-label","Destination keys array variable");
+      row.append(make("label","Source object variable"),sourceName,make("label","Store keys in array variable"),targetName);
+      readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
      }else if(step.type==="core.json.get-path"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON variable");
       const path=make("input");path.maxLength=256;path.value=step.config.path||"";path.setAttribute("aria-label","Object path");
@@ -7978,6 +7983,7 @@ void initialiseDashboardAccess();
   "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
   "core.variables.get":{purpose:"Reads a variable from the current or inherited execution scope.",settings:"Variable name and destination variable name.",requirements:"Publishes found/value metadata as the step result; a missing value does not overwrite the destination."},
   "core.variables.copy":{purpose:"Copies a variable value into another execution variable.",settings:"Source variable name and target variable name.",requirements:"Reads current or inherited values and writes only to the current scope. Missing sources leave the target unchanged; publishes whether a value was copied."},
+  "core.json.object-keys":{purpose:"Lists the keys of a JSON object into a destination array variable.",settings:"Source object variable and destination array variable.",requirements:"Source must contain a JSON object. Key order follows the source object; output is limited to 16 KB."},
   "core.json.get-path":{purpose:"Reads a nested value from an object or array stored in an execution variable.",settings:"Source variable, dot-separated object keys/array indexes, and destination variable.",requirements:"Array indexes are zero-based. Missing paths do not overwrite the destination; publishes found/value metadata."},
   "core.json.delete-path":{purpose:"Removes a nested object property or array item from a copied JSON value.",settings:"Source object/array variable, destination variable and dot-separated path.",requirements:"The path must identify an existing key or zero-based array index. Source remains unchanged; publishes deletion metadata."},
   "core.json.set-path":{purpose:"Sets a value at a nested path in a JSON object and stores the updated copy in a destination variable.",settings:"Source object variable, destination variable, dot-separated object path and JSON value.",requirements:"Creates missing intermediate object keys; parent segments must be objects. Source remains unchanged; publishes update metadata."},
