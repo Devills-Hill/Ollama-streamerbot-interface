@@ -1,3 +1,6 @@
+## 2026-12-27 — Exercise trigger-driven redemption mutations end to end
+- Added focused executor regressions proving the reconciliation and direct redemption-update actions interpolate the canonical `rewardId` and `redemptionId` values supplied by Twitch redemption trigger context. Reconciliation remains exact-ID and status-agnostic; update acknowledgements must still match both identities. Tests added but not executed (no local checkout in this session).
+
 ## 2026-12-27 — Add exact redemption identity filters to Twitch triggers
 - Native Twitch reward-redemption and redemption-update triggers can now filter on the exact `redemption_id`, alongside existing reward, status, redeemer, cost and user-input filters. A configured exact ID fails closed when the EventSub event omits or mismatches that identity. Added the field to the trigger catalogue and focused router tests for match, mismatch and missing identity. Tests not executed (no local checkout in this session).
 
