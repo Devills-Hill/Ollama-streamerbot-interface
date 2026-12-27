@@ -2486,3 +2486,8 @@
 ## 2026-12-27 — Add nested event-field picker to action templates
 - Added an in-editor event-field helper to chat send/reply, log and file-write templates. It documents dotted paths and numeric array indexes, offers one-click insertion for common chat, Guest Star, Shared Chat and metadata fields, and retains cursor selection when inserting.
 - Added a dashboard contract regression for the picker and its insertion behavior. Test added, not executed.
+
+
+## 2026-12-27 — Make action template suggestions trigger-aware
+- Replaced the generic example list with suggestions derived from the action's enabled trigger types. Chat, Guest Star, Shared Chat, polls, predictions, Hype Train, goals, charity, channel updates and shoutouts now expose relevant nested paths, while canonical event metadata remains available for every trigger.
+- Disabled triggers do not contribute fields; actions without an enabled event trigger receive a clear empty-state explanation. Added a focused dashboard contract test. Test added, not executed.
