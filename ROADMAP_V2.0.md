@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch chat-clear EventSub
+- Added strict v1 normalization for full-chat clears and per-user message clears, using the existing `user:read:chat` authorization model and bot/chat user condition. Added the WebSocket subscription builder, runtime `ChatCleared` / `ChatMessagesCleared` envelopes, native Action trigger filters and catalogue entry. Subscription builder and normalization wiring are implemented; optional-session reconciliation/health integration and focused tests remain next.
+
 ## 2026-12-27 — Native Twitch Channel Warning EventSub
 - Added strict v1 normalization for warning sends and acknowledgements, moderator-scoped WebSocket subscription reconciliation/revocation recovery/health reporting, runtime warning envelopes, native Action trigger catalogue exposure, and optional moderator:read:warnings consent. Added focused normalization, subscription construction, Action routing, catalogue and optional OAuth scope tests; not executed.
 

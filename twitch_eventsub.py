@@ -837,6 +837,8 @@ UNBAN_REQUEST_EVENT_TYPES = {"channel.unban_request.create", "channel.unban_requ
 UNBAN_REQUEST_EVENT_VERSION = "1"
 WARNING_EVENT_TYPES = {"channel.warning.send", "channel.warning.acknowledge"}
 WARNING_EVENT_VERSION = "1"
+CHAT_CLEAR_EVENT_TYPES = {"channel.chat.clear", "channel.chat.clear_user_messages"}
+CHAT_CLEAR_EVENT_VERSION = "1"
 
 
 def normalize_chat_settings_update_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -906,6 +908,44 @@ def normalize_moderator_role_notification(frame: dict[str, Any], *, broadcaster_
 
 
 
+
+
+
+
+
+
+def normalize_chat_clear_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification" or event_type not in CHAT_CLEAR_EVENT_TYPES
+            or metadata.get("subscription_version") != CHAT_CLEAR_EVENT_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported chat-clear event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "chat-clear event")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub chat-clear notification is for a different broadcaster.")
+    data = {"broadcaster_user_id": broadcaster_user_id}
+    for key in ("broadcaster_user_login", "broadcaster_user_name"):
+        if not _safe_eventsub_text(event.get(key), maximum=256):
+            raise TwitchEventSubError("EventSub chat-clear broadcaster details are invalid.")
+        data[key] = event[key]
+    actor_id = None
+    if event_type == "channel.chat.clear_user_messages":
+        for key in ("target_user_id", "target_user_login", "target_user_name"):
+            valid = (_safe_twitch_user_id(event.get(key)) if key == "target_user_id"
+                     else _safe_eventsub_text(event.get(key), maximum=256))
+            if not valid:
+                raise TwitchEventSubError("EventSub cleared-user identity is invalid.")
+            data[key] = event[key]
+        actor_id = data["target_user_id"]
+    occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "chat clear")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id,
+        occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
 
@@ -2438,6 +2478,18 @@ class TwitchEventSubSubscriptionClient:
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
+    def subscribe_chat_clear(self, *, broadcaster_user_id: str, user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(user_id)
+                or not _safe_eventsub_text(session_id, maximum=256)):
+            raise ValueError("Verified Twitch broadcaster, chat user and session IDs are required.")
+        results = {}
+        for event_type in sorted(CHAT_CLEAR_EVENT_TYPES):
+            body = {"type": event_type, "version": CHAT_CLEAR_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": broadcaster_user_id.strip(), "user_id": user_id.strip()},
+                    "transport": {"method": "websocket", "session_id": session_id.strip()}}
+            results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
+        return results
+
     def subscribe_warnings(self, *, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
         if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(moderator_user_id) or not _safe_eventsub_text(session_id, maximum=256)):
             raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
@@ -3742,6 +3794,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_stream_marker_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in SHOUTOUT_EVENT_TYPES:
                 event = normalize_shoutout_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in CHAT_CLEAR_EVENT_TYPES:
+                event = normalize_chat_clear_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in WARNING_EVENT_TYPES:
                 event = normalize_warning_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in UNBAN_REQUEST_EVENT_TYPES:
