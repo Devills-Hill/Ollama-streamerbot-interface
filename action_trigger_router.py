@@ -335,7 +335,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"user_id", "user_login"}
         elif trigger.get("type") in {"channel.ban", "channel.unban"}:
             allowed = common_keys | {"user_id", "user_login", "moderator_user_id",
-                "moderator_user_login", "reason_contains", "is_permanent"}
+                "moderator_user_login", "reason_contains", "reason_not_contains",
+                "reason_equals", "reason_starts_with", "reason_ends_with", "is_permanent"}
         elif trigger.get("type") == "channel.ad_break.begin":
             allowed = common_keys | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic"}
         elif trigger.get("type", "").startswith("obs."):
@@ -762,12 +763,31 @@ class NativeActionTriggerRouter:
             if not _matches_twitch_identity_filter(
                     config, event, "moderator_user_id", "moderator_user_login"):
                 return False
-            if "reason_contains" in config:
-                reason = event.data.get("reason")
-                needle = config["reason_contains"]
-                if (not isinstance(needle, str) or not needle or len(needle) > 500
-                        or not isinstance(reason, str) or needle.casefold() not in reason.casefold()):
+            reason_filters = ("reason_contains", "reason_not_contains", "reason_equals",
+                              "reason_starts_with", "reason_ends_with")
+            for key in reason_filters:
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key] or len(config[key]) > 500):
                     return False
+            if any(key in config for key in reason_filters):
+                reason = event.data.get("reason")
+                if not isinstance(reason, str) or len(reason) > 500:
+                    return False
+                normalized_reason = reason.casefold()
+                for key in reason_filters:
+                    if key not in config:
+                        continue
+                    needle = config[key].casefold()
+                    if key == "reason_contains" and needle not in normalized_reason:
+                        return False
+                    if key == "reason_not_contains" and needle in normalized_reason:
+                        return False
+                    if key == "reason_equals" and normalized_reason != needle:
+                        return False
+                    if key == "reason_starts_with" and not normalized_reason.startswith(needle):
+                        return False
+                    if key == "reason_ends_with" and not normalized_reason.endswith(needle):
+                        return False
             if "is_permanent" in config:
                 permanent = event.data.get("is_permanent")
                 if type(permanent) is not bool or config["is_permanent"] is not permanent:
