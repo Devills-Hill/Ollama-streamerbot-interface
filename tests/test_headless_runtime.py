@@ -7032,6 +7032,21 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         self.assertIs(raised.exception.outcome_unknown, True)
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_helix_mutation_fence_rejects_unmapped_operation(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.broadcaster_user_id = "broadcaster-1"
+        adapter.broadcaster_oauth.store.status.return_value = {
+            "connected": True, "user_id": "broadcaster-1",
+            "scopes": ["channel:manage:broadcast"],
+        }
+        runtime.native_twitch_adapter = adapter
+        runtime._assert_native_twitch_mutation_session = Mock()
+        dispatch = Mock()
+        with self.assertRaises(PermissionError):
+            runtime._run_native_twitch_helix_mutation(adapter, "unmapped mutation", dispatch)
+        dispatch.assert_not_called()
+
     def test_native_twitch_helix_mutation_fence_returns_result_for_current_session(self):
         from types import SimpleNamespace
 
