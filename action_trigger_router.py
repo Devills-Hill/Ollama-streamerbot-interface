@@ -193,8 +193,9 @@ def _is_twitch_user_id(value: Any) -> bool:
 
 
 def _matches_twitch_identity_filter(config: Mapping[str, Any], event: NormalizedEvent,
-                                    id_key: str, login_key: str) -> bool:
-    """Validate Twitch identity filters and compare login names case-insensitively."""
+                                    id_key: str, login_key: str,
+                                    name_key: str | None = None) -> bool:
+    """Validate Twitch identity filters and compare login/display names case-insensitively."""
     if event.provider != "twitch":
         return False
     if id_key in config and (
@@ -206,6 +207,15 @@ def _matches_twitch_identity_filter(config: Mapping[str, Any], event: Normalized
             or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[login_key], flags=re.ASCII)
             or not isinstance(event.data.get(login_key), str)
             or event.data[login_key].casefold() != config[login_key].casefold()):
+        return False
+    if name_key is not None and name_key in config and (
+            not isinstance(config[name_key], str)
+            or not config[name_key].strip() or len(config[name_key]) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in config[name_key])
+            or not isinstance(event.data.get(name_key), str)
+            or not event.data[name_key].strip() or len(event.data[name_key]) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in event.data[name_key])
+            or event.data[name_key].casefold() != config[name_key].casefold()):
         return False
     return True
 
@@ -286,7 +296,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.chat.notification":
             allowed = common_keys | {"notice_type", "message_contains", "system_message_contains", "anonymous"}
         elif trigger.get("type") == "channel.chat.message_moderation":
-            allowed = common_keys | {"event_types", "status", "user_id", "user_login", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with"}
+            allowed = common_keys | {"event_types", "status", "user_id", "user_login", "user_name", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with"}
         elif trigger.get("type") == "channel.chat.message_delete":
             allowed = common_keys | {"target_user_id", "target_user_login", "message_id"}
         elif trigger.get("type") == "channel.chat.clear":
@@ -533,7 +543,7 @@ class NativeActionTriggerRouter:
                             or len(display_name) > 100
                             or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
                         return False
-            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login", "user_name"):
                 return False
             if "user_name" in config:
                 expected_name = config["user_name"]
