@@ -1,3 +1,7 @@
+- 2026-12-27 — Atomic Twitch redemption pending-delivery recovery
+- Added `commit_pending_delivery`: a recovery-safe operation that applies a staged creation/update, records its deduplication delivery ID, and removes the pending journal entry in one durable write. It preserves out-of-order timestamp protections, validates reward identity, and is idempotent on retries. This closes the crash window between state application and pending-journal acknowledgement. Added focused creation, stale-update and missing-delivery tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Redemption update delivery-ID parity
 - Closed the last validation gap: terminal EventSub update validation now uses the canonical printable-ASCII delivery-ID validator, matching creation events, persistence, pending journals and lookups. Added direct update-validation regression coverage.
 - Tests added but not executed.
