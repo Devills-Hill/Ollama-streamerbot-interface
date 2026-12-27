@@ -1,3 +1,7 @@
+## 2026-12-27 — Add Core Text Transform Native Action
+- Added `core.text.transform` for trim, lowercase, uppercase, title case, capitalization and reverse operations. It reads/writes invocation-scoped variables, enforces a 16 KiB UTF-8 limit, checks cancellation before mutation and leaves destinations unchanged on invalid inputs.
+- Registered the action in the definition allowlist and added focused engine regressions for all operations, invalid source/operation and cancellation. Tests added, not executed.
+
 - 2026-12-27 — Deterministic Core lookup outputs
 - Core Get Argument and Get Variable now clear their destination variable when the requested source is absent, preventing stale values from earlier steps being mistaken for current lookup results. Added focused engine-level regressions for both lookup operations.
 - Tests added but not executed.
