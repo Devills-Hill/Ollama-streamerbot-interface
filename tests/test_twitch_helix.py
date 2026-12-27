@@ -91,6 +91,8 @@ class TwitchHelixTests(unittest.TestCase):
             {"id": "bad\\ud800id"}, {"game_id": "not-numeric"}, {"type": "vod"},
             {"user_id": "999"}, {"id": "not-numeric"},
             {"user_login": "invalid login"}, {"user_login": "x" * 26},
+            {"game_id": "", "game_name": "Just Chatting"},
+            {"game_id": "509658", "game_name": ""},
         ):
             with self.subTest(changes=changes):
                 self.session.response = FakeResponse(payload={"data": [{**base, **changes}]})
@@ -111,6 +113,17 @@ class TwitchHelixTests(unittest.TestCase):
                 with self.assertRaises(TwitchHelixRequestError):
                     self.client.get_streams(user_ids=["123"])
                 self.assertTrue(self.session.response.closed)
+
+    def test_get_streams_accepts_both_category_fields_empty(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "user_id": "123", "id": "987654321", "started_at": "2026-12-27T00:00:00Z",
+            "viewer_count": 0, "user_login": "someuser", "user_name": "SomeUser",
+            "game_id": "", "game_name": "", "title": "", "language": "en",
+            "type": "live", "tags": [], "is_mature": False,
+        }]})
+        result = self.client.get_streams(user_ids=["123"])
+        self.assertEqual(result[0]["game_id"], "")
+        self.assertEqual(result[0]["game_name"], "")
 
     def test_get_streams_accepts_valid_live_stream_metadata(self):
         self.session.response = FakeResponse(payload={"data": [{
