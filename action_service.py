@@ -117,6 +117,7 @@ class NativeActionService:
         twitch_channel_branded_content_update: Callable[..., Any] | None = None,
         twitch_content_classification_labels_update: Callable[..., Any] | None = None,
         twitch_channel_category_update: Callable[..., Any] | None = None,
+        twitch_channel_language_update: Callable[..., Any] | None = None,
         twitch_channel_tags_update: Callable[..., Any] | None = None,
         twitch_clip_create: Callable[..., Any] | None = None,
         twitch_stream_marker_create: Callable[..., Any] | None = None,
@@ -217,6 +218,7 @@ class NativeActionService:
         self.twitch_content_classification_labels_update = twitch_content_classification_labels_update
         if twitch_channel_category_update is not None and not callable(twitch_channel_category_update): raise ValueError("Twitch channel category updater must be callable.")
         self.twitch_channel_category_update = twitch_channel_category_update
+        if twitch_channel_language_update is not None and not callable(twitch_channel_language_update): raise ValueError("Twitch channel language updater must be callable.")
         self.twitch_channel_language_update = twitch_channel_language_update
         if twitch_channel_tags_update is not None and not callable(twitch_channel_tags_update): raise ValueError('Twitch channel tags updater must be callable.')
         self.twitch_channel_tags_update = twitch_channel_tags_update
