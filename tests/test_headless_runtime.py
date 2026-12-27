@@ -7605,3 +7605,22 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
             self.assertIn("self.native_twitch_adapter is adapter", source)
         pinned_source = inspect.getsource(HeadlessChatbotRuntime._mutate_native_twitch_pinned_chat)
         self.assertGreaterEqual(pinned_source.count("_native_twitch_moderator_grant_is_current"), 3)
+
+    def test_native_twitch_mutations_bind_final_dispatch_to_active_provider(self):
+        import inspect
+        runtime_methods = (
+            "_create_native_twitch_shoutout",
+            "_delete_native_twitch_chat_message",
+            "_clear_native_twitch_chat",
+            "_mutate_native_twitch_pinned_chat",
+            "_send_native_twitch_chat_announcement",
+            "_set_native_twitch_slow_mode",
+            "_change_native_twitch_blocked_term",
+            "_set_native_twitch_automod_settings",
+            "_set_native_twitch_chat_mode",
+            "_set_native_twitch_chat_color",
+        )
+        for method_name in runtime_methods:
+            with self.subTest(method=method_name):
+                source = inspect.getsource(getattr(HeadlessChatbotRuntime, method_name))
+                self.assertIn("self.native_twitch_adapter is adapter", source)
