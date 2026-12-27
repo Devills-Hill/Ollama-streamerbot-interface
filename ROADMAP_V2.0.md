@@ -6697,3 +6697,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Twitch channel metadata validation
 - Tightened channel metadata parsing and the immutable channel-info model to reject control characters and unpaired Unicode surrogates in tags and classification-label IDs, matching the validation already applied to other Helix text fields.
 - Added parser and direct-model regression coverage. Tests added but not executed in this connector-only session.
+
+
+## 2026-12-27 — Twitch category lookup response validation
+- Hardened category-name lookup input and Helix response validation against control characters, unpaired Unicode surrogates, empty names and malformed identifiers; preserved exact-match semantics and guaranteed response closure.
+- Added focused input, malformed-response and response-lifecycle regressions. Tests added but not executed in this connector-only session.
