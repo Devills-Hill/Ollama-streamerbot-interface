@@ -276,3 +276,11 @@ def test_core_variable_absolute_is_available_in_dashboard_editor():
     assert '<option value="core.variables.absolute">Core · Absolute execution variable</option>' in html
     assert 'type==="core.variables.absolute")config={name:value||"counter"}' in app
     assert '"core.variables.absolute":{purpose:"Replaces a numeric execution variable with its absolute value."' in app
+
+
+def test_core_variable_power_is_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.power">Core · Power execution variable</option>' in html
+    assert 'type==="core.variables.power")config={name:value||"counter",amount:2}' in app
+    assert '"core.variables.power":{purpose:"Raises a numeric execution variable to a power."' in app
