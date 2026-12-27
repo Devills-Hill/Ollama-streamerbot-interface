@@ -1529,6 +1529,8 @@ def normalize_poll_notification(frame: dict[str, Any], *, broadcaster_user_id: s
             if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000000:
                 raise TwitchEventSubError("EventSub poll vote count is invalid.")
             item[field] = value
+        if item["channel_points_votes"] + item["bits_votes"] > item["votes"]:
+            raise TwitchEventSubError("EventSub poll paid vote counts exceed the total choice votes.")
         total += item["votes"]
         normalized.append(item)
     data = {"broadcaster_user_id": broadcaster_user_id, "id": poll_id, "title": title,

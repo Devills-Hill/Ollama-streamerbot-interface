@@ -334,3 +334,7 @@
 
 ## 2026-12-27 — Validate Twitch poll voting configuration consistency
 - Poll EventSub normalization now requires enabled voting methods to have a positive amount per vote and disabled methods to have zero. Added focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch poll vote count consistency
+- Poll choice paid-vote subtotals (Bits plus Channel Points) may no longer exceed total votes. Added an over-count and valid-boundary regression. Tests added, not executed.

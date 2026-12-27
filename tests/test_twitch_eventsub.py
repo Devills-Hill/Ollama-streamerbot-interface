@@ -5901,6 +5901,20 @@ class TwitchPollEventSubTests(unittest.TestCase):
             normalize_poll_notification(frame, broadcaster_user_id="123").data["channel_points_voting"]["is_enabled"]
         )
 
+    def test_poll_paid_vote_counts_cannot_exceed_choice_total(self):
+        from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
+        frame = self.poll_frame()
+        frame["payload"]["event"]["choices"][0]["votes"] = 3
+        frame["payload"]["event"]["choices"][0]["channel_points_votes"] = 2
+        frame["payload"]["event"]["choices"][0]["bits_votes"] = 2
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame, broadcaster_user_id="123")
+        frame["payload"]["event"]["choices"][0]["bits_votes"] = 1
+        self.assertEqual(
+            normalize_poll_notification(frame, broadcaster_user_id="123").data["choices"][0]["votes"],
+            3,
+        )
+
     def test_poll_end_requires_valid_winner_and_end_timestamp(self):
         from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
         frame=self.poll_frame("channel.poll.end")
