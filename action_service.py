@@ -750,7 +750,7 @@ class NativeActionService:
             safety_check = context.metadata.get("_native_action_safety_check")
             if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
                     or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
-                    or not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 256
+                    or not isinstance(message_id, str) or not message_id.isascii() or not 1 <= len(message_id) <= 256 or any(ord(char) < 33 or ord(char) == 127 for char in message_id)
                     or decision not in ("ALLOW", "DENY")
                     or not callable(safety_check) or not _safety_check_allows(safety_check)):
                 return StepExecutionOutcome("Held AutoMod message or runtime authorization is invalid.")
