@@ -1255,3 +1255,5 @@
 - AutoMod held-message decisions also reject non-ASCII, whitespace and control-character message IDs before dispatch, preventing malformed provider identifiers from reaching moderation operations.
 
 - Blocked-term deletion now requires a bounded ASCII decimal term ID (1–64 digits); term creation rejects ASCII control characters while retaining valid multi-word terms. Invalid inputs are rejected before provider dispatch.
+
+- The Twitch moderation transport now independently validates held AutoMod message IDs as bounded ASCII values and rejects whitespace/control characters before any network request; added adapter-level regression tests for invalid and valid IDs. Tests added but not executed.
