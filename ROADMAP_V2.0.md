@@ -1,3 +1,6 @@
+# 2026-12-27 — Add dashboard editor and palette for Twitch reward deletion
+- Added the Channel Points reward-delete sub-action to the dashboard palette, configuration editor, default configuration and contextual help, including its required broadcaster scope and ambiguous-outcome guidance.
+
 # 2026-12-27 — Wire native Twitch custom reward deletion Action
 - Exposed the new one-shot Helix deletion through validated Action definitions, the safety-interlocked executor and the active broadcaster runtime grant. Added focused definition/executor regressions; tests not executed.
 
