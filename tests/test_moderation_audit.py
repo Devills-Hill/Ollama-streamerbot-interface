@@ -29,6 +29,20 @@ class ModerationAuditStoreTests(unittest.TestCase):
             self.assertEqual(snapshot["retained"], 2)
             self.assertEqual([item["operation"] for item in snapshot["records"]], ["unban", "ban"])
 
+    def test_append_fails_closed_when_revision_is_exhausted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "audit.json"
+            original = {
+                "schema_version": 1, "revision": 2**63 - 1, "records": [],
+            }
+            path.write_text(json.dumps(original), encoding="utf-8")
+            path.chmod(0o600)
+            store = ModerationAuditStore(path)
+            with self.assertRaises(OSError):
+                store.append("ban", "user-1", "sent")
+            after = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(after, original)
+
     def test_rejects_invalid_operation_status_and_limits(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ModerationAuditStore(Path(directory) / "audit.json")
