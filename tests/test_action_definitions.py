@@ -1694,3 +1694,37 @@ class TwitchChannelTagsDefinitionTests(unittest.TestCase):
             }]
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
+
+
+class TwitchChatAnnouncementDefinitionTests(unittest.TestCase):
+    def test_announcement_accepts_message_and_supported_color(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "announcement", "type": "twitch.chat.announcement.send", "enabled": True,
+            "config": {"message": "Hello chat", "color": "purple"},
+        }]
+        normalized = validate_action_definition(item)
+        self.assertEqual(normalized["subactions"][0]["config"],
+                         {"message": "Hello chat", "color": "purple"})
+
+    def test_announcement_defaults_color_and_rejects_invalid_configuration(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "announcement", "type": "twitch.chat.announcement.send", "enabled": True,
+            "config": {"message": "Hello chat"},
+        }]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"]["color"], "primary")
+        for config in (
+            {"message": ""},
+            {"message": "x" * 501},
+            {"message": "bad\\nmessage"},
+            {"message": "hello", "color": "yellow"},
+            {"message": "hello", "extra": True},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "announcement", "type": "twitch.chat.announcement.send", "enabled": True,
+                "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)

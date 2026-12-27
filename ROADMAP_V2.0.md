@@ -512,3 +512,6 @@
 
 ## 2026-12-27 — Enable configured Twitch ad-break Action filters
 - Corrected the native Action trigger configuration allowlist so the already-implemented ad-break duration bounds and automatic/manual selector can reach their matching logic. Existing focused tests cover matching, mismatches and malformed ranges; tests remain unexecuted.
+
+## 2026-12-27 — Expose native Twitch chat announcements as a validated action
+- Registered the existing guarded announcement executor in the action-definition allowlist and added strict message/color schema validation. Added focused definition regressions; tests not executed.
