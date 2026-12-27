@@ -457,6 +457,43 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 ["eventsub-message-1", "eventsub-message-2"],
             )
 
+    def test_twitch_chat_command_dispatch_enforces_per_user_cooldown_and_rate_limit(self):
+        service = NativeDispatchService()
+        configured = valid_profile(
+            id="twitch:12345:command:hello",
+            display_name="?hello",
+            per_user_cooldown_seconds=60,
+            rate_limit_per_minute=2,
+        )
+        profiles = [configured]
+
+        def submit(delivery_id, actor_id):
+            return service.submit_twitch_chat_command_event(
+                delivery_id, "?hello", {
+                    "channel": "12345", "user_id": actor_id, "user": "Viewer",
+                    "roles": [],
+                }, profiles, command_prefix="?",
+            )
+
+        self.assertEqual(submit("twitch-message-1", "234567"), (True, "queued"))
+        reached = []
+        self.assertEqual(service.run_one(lambda envelope: reached.append(envelope) or True),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(submit("twitch-message-2", "234567"), (True, "queued"))
+        self.assertEqual(service.run_one(lambda envelope: reached.append(envelope) or True),
+                         (False, "per_user_cooldown"))
+        self.assertEqual(submit("twitch-message-3", "345678"), (True, "queued"))
+        self.assertEqual(service.run_one(lambda envelope: reached.append(envelope) or True),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(submit("twitch-message-4", "456789"), (True, "queued"))
+        self.assertEqual(service.run_one(lambda envelope: reached.append(envelope) or True),
+                         (False, "rate_limit"))
+        self.assertEqual(len(reached), 2)
+        self.assertEqual(
+            [item.context["provider_delivery_id"] for item in reached],
+            ["twitch-message-1", "twitch-message-3"],
+        )
+
     def test_native_twitch_chat_command_supports_configured_prefix(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="?hello")
