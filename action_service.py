@@ -3031,6 +3031,7 @@ class NativeActionService:
             context.variables.set("twitchChannelLanguageUpdated",True)
             values={"confirmed":True,"broadcaster_id":bid,"language":language}
             if isinstance(result,dict): values.update(result)
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values,has_result=True)
 
 
@@ -3058,6 +3059,7 @@ class NativeActionService:
             context.variables.set("twitchChannelTagsUpdated",True)
             values={"confirmed":True,"broadcaster_id":bid,"tags":tags}
             if isinstance(result,dict): values.update(result)
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values,has_result=True)
 
 
@@ -3086,6 +3088,7 @@ class NativeActionService:
             context.variables.set("twitchChannelCategoryUpdated",True)
             values={"confirmed":True,"broadcaster_id":bid}
             if isinstance(result,dict): values.update(result)
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values,has_result=True)
 
 
@@ -3114,6 +3117,7 @@ class NativeActionService:
             context.variables.set("twitchBrandedContentUpdated",True)
             values={"confirmed":True,"broadcaster_id":bid,"is_branded_content":enabled}
             if isinstance(result,dict): values.update(result)
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values,has_result=True)
 
         def twitch_channel_set_content_classification_labels(config, context, cancellation):
@@ -3192,6 +3196,7 @@ class NativeActionService:
             context.variables.set("twitchPollEnded", True)
             values = {"confirmed": True, "broadcaster_id": bid}
             if isinstance(result, dict): values.update(result)
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values, has_result=True)
 
 
@@ -3240,6 +3245,7 @@ class NativeActionService:
             context.variables.set("twitchPollCreated", True)
             values = {"confirmed": True, "broadcaster_id": bid}
             if isinstance(result, dict): values.update(result)
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values, has_result=True)
 
 
@@ -3284,6 +3290,7 @@ class NativeActionService:
             context.variables.set("twitchPredictionCreated", True)
             values = {"confirmed": True, "broadcaster_id": bid}
             if isinstance(result, dict): values.update(result)
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values, has_result=True)
 
         def twitch_prediction_end(config, context, cancellation):
@@ -3322,6 +3329,7 @@ class NativeActionService:
             context.variables.set("twitchPredictionEnded", True)
             values = {"confirmed": True, "broadcaster_id": bid}
             if isinstance(result, dict): values.update(result)
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values, has_result=True)
 
         def twitch_custom_rewards(config, context, cancellation):
@@ -3403,6 +3411,7 @@ class NativeActionService:
             context.variables.set("twitchCustomRewardDeleted", True)
             values = {"confirmed": True, "reward_id": reward_id.strip()}
             if isinstance(result, dict): values.update(result)
+            values.update({"confirmed":True,"reward_id":reward_id.strip(),"outcome_unknown":False})
             return StepExecutionOutcome(result=values, has_result=True)
 
         def twitch_custom_reward_create(config, context, cancellation):

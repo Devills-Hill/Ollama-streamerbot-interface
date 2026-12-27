@@ -3123,6 +3123,34 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 self.assertEqual(calls,[("123",True)])
             finally: service.shutdown()
 
+    def test_twitch_channel_language_result_cannot_override_confirmed_target(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_language_update=lambda bid, language: {
+                    "confirmed": False, "broadcaster_id": "999",
+                    "outcome_unknown": True, "language": "xx",
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.set_language")(
+                    {"language": "en"}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.result["confirmed"])
+                self.assertEqual(outcome.result["broadcaster_id"], "123")
+                self.assertEqual(outcome.result["language"], "en")
+                self.assertFalse(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchChannelLanguageUpdated").value)
+                self.assertFalse(context.variables.lookup("twitchChannelLanguageOutcomeUnknown").value)
+            finally:
+                service.shutdown()
+
     def test_twitch_channel_category_update_publishes_confirmation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:

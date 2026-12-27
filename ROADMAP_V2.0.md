@@ -899,3 +899,7 @@
 
 ## 2026-12-27 — Protect authoritative Twitch mutation results
 - Stream-marker and clip creation executors now treat transport response data as supplemental metadata only: it cannot overwrite confirmed status, validated broadcaster identity, or the known outcome state. Added a regression proving a contradictory transport payload cannot turn a confirmed marker creation into an unconfirmed/unknown result. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce confirmed status across Twitch mutation results
+- Extended authoritative result handling to channel language/tags/category/branded-content changes, poll/prediction lifecycle operations, and reward deletion. Transport response fields can no longer overwrite confirmed status, target broadcaster/reward identity, or the known outcome flag. Added a channel-language contradiction regression; tests added, not executed.
