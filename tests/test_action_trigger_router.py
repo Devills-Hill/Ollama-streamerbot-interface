@@ -5266,3 +5266,30 @@ class TwitchPredictionOutcomeTextRegressionTests(unittest.TestCase):
             data={"outcomes": [{"id": "outcome-1", "title": "Yes",
                 "channel_points": 1, "users": 1}]})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchCharityAmountPayloadRegressionTests(unittest.TestCase):
+    def test_charity_donation_requires_valid_amount(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+            data={"user_id": "123"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_charity_rejects_malformed_currency_without_filter(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+            data={"amount": {"value": 10, "currency": "usd"}})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_charity_rejects_oversized_target_amount(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.charity.start",
+            data={"current_amount": {"value": 10, "currency": "USD"},
+                "target_amount": {"value": 10_000_000_001, "currency": "USD"}})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_charity_accepts_valid_donation_amount(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+            data={"amount": {"value": 100, "currency": "USD"}})
+        self.assertTrue(matches_trigger(trigger, event))
