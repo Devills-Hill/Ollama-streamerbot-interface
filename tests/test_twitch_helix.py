@@ -882,6 +882,17 @@ class TwitchStreamScheduleTests(TwitchHelixTests):
         self.assertNotIn("private",result["segments"][0]);self.assertEqual(result["cursor"],"next")
         self.assertEqual(self.session.calls[0][0],"https://api.twitch.tv/helix/schedule");self.assertTrue(self.response.closed)
 
+    def test_schedule_uses_cursor_as_after_parameter(self):
+        self.response.payload={"data":{"broadcaster_id":"123","broadcaster_name":"SomeUser","segments":[]},"pagination":{"cursor":"next"}}
+        self.client.get_stream_schedule("123","token","opaque_cursor-123")
+        self.assertEqual(self.session.calls[0][1]["params"],[("broadcaster_id","123"),("after","opaque_cursor-123")])
+
+    def test_schedule_rejects_invalid_cursor_before_request(self):
+        for cursor in ("", "bad cursor", "x"*513, "line\\nbreak"):
+            with self.subTest(cursor=cursor):
+                with self.assertRaises(ValueError): self.client.get_stream_schedule("123","token",cursor)
+        self.assertEqual(self.session.calls,[])
+
     def test_schedule_rejects_bad_broadcaster_and_segment(self):
         for data in ({"broadcaster_id":"999","broadcaster_name":"Other","segments":[]},
                      {"broadcaster_id":"123","broadcaster_name":"SomeUser","segments":[{"id":"s","start_time":"bad","end_time":"2026-12-28T13:00:00Z","title":"x"}]}):

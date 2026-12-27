@@ -6960,9 +6960,10 @@ void initialiseDashboardAccess();
       readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),variable_name:output.value.trim()||"twitchGoals"});
      }else if(step.type==="twitch.channel.schedule"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional broadcaster ID";
+      const cursor=make("input");cursor.maxLength=512;cursor.value=step.config.cursor||"";cursor.placeholder="Optional next-page cursor";
       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchSchedule";
-      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Output variable prefix"),output,make("p","Reads upcoming segments and vacation state for the connected broadcaster. Requires channel:read:stream_schedule; schedule edits remain in Twitch Creator Dashboard."));
-      readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),variable_name:output.value.trim()||"twitchSchedule"});
+      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Pagination cursor (optional)"),cursor,make("label","Output variable prefix"),output,make("p","Reads one page of upcoming segments. Use the returned Cursor variable in the next action to fetch another page. Requires channel:read:stream_schedule."));
+      readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),...(cursor.value.trim()?{cursor:cursor.value.trim()}:{}),variable_name:output.value.trim()||"twitchSchedule"});
      }else if(["twitch.channel.info","twitch.channel.viewer_count","twitch.channel.subscriber_count","twitch.channel.follower_count","twitch.channel.latest_follower"].includes(step.type)){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.title="Enter a numeric Twitch broadcaster ID, or leave blank to use the event channel.";broadcaster.placeholder="Optional numeric broadcaster ID";
       const defaults={"twitch.channel.info":"twitchChannel","twitch.channel.viewer_count":"twitchViewer","twitch.channel.subscriber_count":"twitchSubscribers","twitch.channel.follower_count":"twitchFollowers","twitch.channel.latest_follower":"twitchLatestFollower"};

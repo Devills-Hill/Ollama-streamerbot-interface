@@ -2711,9 +2711,11 @@ class NativeActionService:
                 else:
                     found=context.arguments.lookup("broadcaster_id"); channel=context.arguments.lookup("channel_id");bid=found.value if found.found else channel.value if channel.found else None
                 if not isinstance(bid,str) or not bid.isdigit() or len(bid)>32: raise ValueError("A numeric broadcaster ID is required.")
-                schedule=self.twitch_stream_schedule_lookup(bid);segments=schedule.get("segments",[])
-                context.variables.set(base,schedule);context.variables.set(base+"Segments",segments);context.variables.set(base+"Count",len(segments));context.variables.set(base+"Found",bool(segments))
-                context.variables.set("twitchSchedule",schedule);context.variables.set("twitchScheduleSegments",segments);context.variables.set("twitchScheduleCount",len(segments))
+                cursor=config.get("cursor")
+                if cursor: cursor=interpolate_template(cursor,context.arguments,context.variables)
+                schedule=self.twitch_stream_schedule_lookup(bid,cursor);segments=schedule.get("segments",[])
+                context.variables.set(base,schedule);context.variables.set(base+"Segments",segments);context.variables.set(base+"Count",len(segments));context.variables.set(base+"Found",bool(segments));context.variables.set(base+"Cursor",schedule.get("cursor"))
+                context.variables.set("twitchSchedule",schedule);context.variables.set("twitchScheduleSegments",segments);context.variables.set("twitchScheduleCount",len(segments));context.variables.set("twitchScheduleCursor",schedule.get("cursor"))
                 return StepExecutionOutcome(result=schedule,has_result=True)
             except (PermissionError,ValueError,LookupError,OSError,RuntimeError,ConnectionError) as exc: return StepExecutionOutcome(str(exc) or "Twitch stream schedule lookup failed.")
 

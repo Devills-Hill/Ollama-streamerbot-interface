@@ -350,13 +350,17 @@ class TwitchHelixClient:
                           "current_amount": current, "target_amount": target, "created_at": created_at})
         return goals
 
-    def get_stream_schedule(self, broadcaster_id: str, access_token: str) -> dict[str, Any]:
+    def get_stream_schedule(self, broadcaster_id: str, access_token: str, cursor: str | None = None) -> dict[str, Any]:
         """Read a broadcaster schedule using channel:read:stream_schedule."""
         ids = self._values([broadcaster_id], "user ID")
         if re.fullmatch(r"[0-9]{1,32}", ids[0]) is None: raise ValueError("A numeric Twitch broadcaster ID is required.")
         if not isinstance(access_token, str) or not access_token.strip() or len(access_token) > 8192: raise ValueError("A valid broadcaster access token is required.")
+        if cursor is not None and (not isinstance(cursor, str) or not cursor or len(cursor) > 512 or any(ord(c) < 33 or ord(c) > 126 for c in cursor)):
+            raise ValueError("A valid Twitch schedule pagination cursor is required.")
+        params = [("broadcaster_id", ids[0])]
+        if cursor is not None: params.append(("after", cursor))
         try:
-            response = self._session.get("https://api.twitch.tv/helix/schedule", params=[("broadcaster_id", ids[0])],
+            response = self._session.get("https://api.twitch.tv/helix/schedule", params=params,
                 headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id}, timeout=_TIMEOUT, stream=True)
         except requests.RequestException: raise TwitchHelixTransientError("Twitch stream schedule lookup could not reach the API.") from None
         try:

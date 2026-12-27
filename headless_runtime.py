@@ -5155,7 +5155,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The active Twitch session changed before creator goals lookup.")
         return self._get_native_twitch_helix_client().get_creator_goals(broadcaster_id, token)
 
-    def get_twitch_stream_schedule(self, broadcaster_id: str) -> dict[str, Any]:
+    def get_twitch_stream_schedule(self, broadcaster_id: str, cursor: str | None = None) -> dict[str, Any]:
         """Read schedule for the active broadcaster and matching OAuth identity."""
         adapter=self.native_twitch_adapter
         if adapter is None or not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active native Twitch broadcaster session is unavailable.")
@@ -5167,7 +5167,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         token=oauth.get_valid_access_token()
         if not isinstance(token,str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
         if not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active Twitch session changed before stream schedule lookup.")
-        return self._get_native_twitch_helix_client().get_stream_schedule(broadcaster_id,token)
+        return self._get_native_twitch_helix_client().get_stream_schedule(broadcaster_id,token,cursor)
 
     def create_twitch_prediction(self, broadcaster_id: str, title: str, outcomes: list[str], prediction_window: int) -> dict[str, Any]:
         """Create a prediction using the active broadcaster's scoped grant."""
