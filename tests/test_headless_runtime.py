@@ -6026,6 +6026,26 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime.native_action_service.shutdown()
 
 
+    def test_native_twitch_chat_mode_runtime_checks_identity_and_safety(self):
+        from types import SimpleNamespace
+        from provider_contracts import DeliveryResult, ProviderIdentity
+        runtime = self.make_runtime()
+        update = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
+        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1",
+            _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "moderator-1"})),
+            set_chat_mode=update)
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.get = lambda identity: adapter
+        denied = runtime._set_native_twitch_chat_mode("channel-1", "spoofed", "follower", True, 10, lambda: True)
+        self.assertEqual(denied.status, "permanent_failure")
+        update.assert_not_called()
+        sent = runtime._set_native_twitch_chat_mode("channel-1", "moderator-1", "subscriber", True, 0, lambda: True)
+        self.assertEqual(sent.status, "sent")
+        update.assert_called_once_with("subscriber", True, 0)
+        runtime.native_action_service.shutdown()
+
+
     def test_native_twitch_announcement_runtime_checks_channel_moderator_and_safety(self):
         from types import SimpleNamespace
         from provider_contracts import DeliveryResult, ProviderIdentity
