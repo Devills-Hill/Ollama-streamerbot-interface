@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch Ban/Unban payload consistency
+- Enforce broadcaster/channel scope and required target identity for ban/unban events; validate optional moderator identity, display names, timestamps and exact boolean permanence values. Added five regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Ad Break payload validation
 - Require a bounded integer duration on every Twitch ad-break begin event; validate optional broadcaster/channel scope, requester/broadcaster identity strings and start timestamp. Added four regression tests.
 - Tests added but not executed.
