@@ -335,7 +335,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.stream_marker":
             allowed = common_keys | {"description_contains", "minimum_position_seconds", "maximum_position_seconds"}
         elif trigger.get("type") == "channel.charity":
-            allowed = common_keys | {"event_types", "currency", "minimum_amount", "user_id", "user_login"}
+            allowed = common_keys | {"event_types", "currency", "minimum_amount", "maximum_amount", "user_id", "user_login"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") == "channel.follow":
@@ -2175,14 +2175,20 @@ class NativeActionTriggerRouter:
                     or not isinstance(amount, Mapping)
                     or amount.get("currency") != config["currency"]):
                 return False
-            if "minimum_amount" in config:
-                minimum = config["minimum_amount"]
-                if (isinstance(minimum, bool) or not isinstance(minimum, int)
-                        or not 0 <= minimum <= 10_000_000_000
-                        or not isinstance(amount, Mapping) or isinstance(amount.get("value"), bool)
-                        or not isinstance(amount.get("value"), int)
-                        or not 0 <= amount["value"] <= 10_000_000_000
-                        or amount["value"] < minimum):
+            for key in ("minimum_amount", "maximum_amount"):
+                value = config.get(key)
+                if key in config and (isinstance(value, bool) or not isinstance(value, int)
+                        or not 0 <= value <= 10_000_000_000):
+                    return False
+            if ("minimum_amount" in config and "maximum_amount" in config
+                    and config["minimum_amount"] > config["maximum_amount"]):
+                return False
+            if "minimum_amount" in config or "maximum_amount" in config:
+                actual = amount.get("value") if isinstance(amount, Mapping) else None
+                if (isinstance(actual, bool) or not isinstance(actual, int)
+                        or not 0 <= actual <= 10_000_000_000
+                        or ("minimum_amount" in config and actual < config["minimum_amount"])
+                        or ("maximum_amount" in config and actual > config["maximum_amount"])):
                     return False
             if "user_id" in config or "user_login" in config:
                 if (kind != "donate" or event.provider != "twitch"
