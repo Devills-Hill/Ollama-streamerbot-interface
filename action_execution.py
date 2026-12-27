@@ -482,9 +482,13 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Source variable must contain a JSON object.")
         if not requested.found or not isinstance(requested.value, list):
             return StepExecutionOutcome("Keys variable must contain an array of property names.")
-        if any(not isinstance(key, str) for key in requested.value):
-            return StepExecutionOutcome("Keys array must contain only strings.")
-        selected = set(requested.value)
+        selected = set()
+        for key in requested.value:
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            if not isinstance(key, str):
+                return StepExecutionOutcome("Keys array must contain only strings.")
+            selected.add(key)
         picked = {}
         try:
             for key, value in source.value.items():
