@@ -1940,10 +1940,10 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
             "notice_type": "sub", "anonymous": False, "system_message_contains": "subscribed",
             "message_contains": "support"})
         self.assertEqual(len(router.route(event, [matching])), 1)
-        self.assertEqual(router.route(event, [action("wrong-type", "channel.chat.notification",
-            config={"notice_type": "raid"})]), [])
-        self.assertEqual(router.route(event, [action("wrong-text", "channel.chat.notification",
-            config={"message_contains": "unrelated"})]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("wrong-type", "channel.chat.notification", config={"notice_type": "raid"})]), [])
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("wrong-text", "channel.chat.notification", config={"message_contains": "unrelated"})]), [])
 
     def test_notice_trigger_rejects_malformed_filter_configuration(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
