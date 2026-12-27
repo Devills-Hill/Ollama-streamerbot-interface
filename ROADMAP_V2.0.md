@@ -1,3 +1,7 @@
+- 2026-12-27 — Redemption delivery lookup parity
+- Fixed the remaining delivery-ledger lookup path to use the same canonical printable-ASCII delivery-ID validator as writes, pending-journal keys and persisted history. Added direct lookup/clear tests including empty IDs and malformed tokens.
+- Tests added but not executed.
+
 - 2026-12-27 — Redemption delivery identity validation
 - Added bounded printable-ASCII validation for EventSub delivery IDs, applying it to creation/update validation, persisted delivery-ledger reads, pending-journal keys, and delivery lookups. This keeps the idempotency ledger and pending journal aligned with canonical redemption identity constraints. Added regression tests for Unicode, whitespace, controls and oversized delivery IDs.
 - Tests added but not executed.
