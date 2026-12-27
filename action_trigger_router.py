@@ -566,6 +566,39 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.chat.message_moderation":
             if event.provider != "twitch":
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id
+                    or not _is_twitch_user_id(event.data.get("user_id"))):
+                return False
+            for key in ("broadcaster_user_login", "user_login"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "user_name"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            message_payload = event.data.get("message")
+            if not isinstance(message_payload, Mapping):
+                return False
+            message_id = message_payload.get("id")
+            message_text = message_payload.get("text")
+            if (not isinstance(message_id, str) or not message_id or len(message_id) > 128
+                    or any(ord(char) < 33 or ord(char) == 127 for char in message_id)
+                    or not isinstance(message_text, str) or len(message_text) > 5000
+                    or "\\x00" in message_text):
+                return False
+            if "held_at" in event.data and (
+                    not isinstance(event.data["held_at"], str)
+                    or len(event.data["held_at"]) > 64
+                    or not re.fullmatch(
+                        r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z",
+                        event.data["held_at"], flags=re.ASCII)):
+                return False
             configured = config.get("event_types")
             event_type_aliases = {
                 "channel.chat.user_message_hold": {"hold", "channel.chat.user_message_hold"},
@@ -1250,6 +1283,38 @@ class NativeActionTriggerRouter:
                     return False
         if trigger.get("type") == "channel.suspicious_user":
             if event.provider != "twitch":
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id
+                    or not _is_twitch_user_id(event.data.get("user_id"))):
+                return False
+            for key in ("broadcaster_user_login", "user_login"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "user_name"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            if "low_trust_status" in event.data and event.data["low_trust_status"] not in {
+                    "active_monitoring", "restricted", "no_treatment"}:
+                return False
+            if "types" in event.data and (
+                    not isinstance(event.data["types"], list) or len(event.data["types"]) > 32
+                    or any(not isinstance(item, str) or not item or len(item) > 64
+                           or any(ord(char) < 32 or ord(char) == 127 for char in item)
+                           for item in event.data["types"])
+                    or len(set(event.data["types"])) != len(event.data["types"])):
+                return False
+            if "shared_ban_channel_ids" in event.data and (
+                    not isinstance(event.data["shared_ban_channel_ids"], list)
+                    or len(event.data["shared_ban_channel_ids"]) > 100
+                    or any(not _is_twitch_user_id(item)
+                           for item in event.data["shared_ban_channel_ids"])):
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
