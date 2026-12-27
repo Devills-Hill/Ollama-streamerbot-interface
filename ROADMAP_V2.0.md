@@ -1,3 +1,6 @@
+## 2026-12-27 — Preserve committed action history clears on audit failure
+- History clearing now returns the committed revision even when the secondary activity audit is unavailable, exposing `audit_recorded: false` rather than inviting a duplicate retry. Added endpoint regression; tests not executed.
+
 ## 2026-12-27 — Preserve committed pending cancellations on audit failure
 - Pending-action cancellation now reports its committed result even if the secondary activity audit fails, with `audit_recorded` indicating audit status. Dashboard surfaces the warning instead of presenting a successful cancellation as failed. Added endpoint regressions; tests not executed.
 
