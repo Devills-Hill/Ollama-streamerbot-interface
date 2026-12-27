@@ -1,3 +1,6 @@
+## 2026-12-27 — Reject malformed redemption status filters safely
+- The redemption status store now type-checks optional status filters before set membership, converting arrays/objects and other malformed values into the documented `ValueError` instead of leaking `TypeError` from the dashboard/runtime boundary. Added focused regression coverage. Tests not executed.
+
 ## 2026-12-27 — Normalize reward redemption identities
 - Reward redemption user ID/login filters now use the shared Twitch identity matcher, while display-name matching remains exact. Added mixed-case and malformed-identity regression coverage. Tests not executed.
 
