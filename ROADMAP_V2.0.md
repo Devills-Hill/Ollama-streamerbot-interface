@@ -638,3 +638,7 @@
 
 ## 2026-12-27 — Complete Twitch goal, charity and channel-update preview contracts
 - Added required goal identity/start timestamp, charity campaign identity and nested target-currency amount, plus the complete channel-update broadcaster/category/label shape. Synthetic match previews now reflect the normalized event payloads rather than abbreviated placeholders. Tests not executed.
+
+
+## 2026-12-27 — Cheer trigger preview filter parity
+- Cheer synthetic events now include a representative message and honor the configured `message_contains` filter, matching the normalized EventSub payload and allowing meaningful preview matches. Tests not executed.
