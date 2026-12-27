@@ -1715,3 +1715,5 @@
 - Added a runtime wrapper with viewer-lookup setting, active-session and final OAuth-scope checks, plus adapter/runtime regression coverage. Tests added, not executed.
 
 - Added the `twitch.channel.recent_subscribers` Native Action and dashboard editor configuration, including bounded pagination, tier/gift outputs, help text and a focused registration regression. Tests added, not executed.
+
+- Follow-up coverage exercises successful Native Action variable publication (including tier/gift metadata), invalid page-size rejection, and the dashboard editor contract. Tests added; execution remains pending.
