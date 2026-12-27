@@ -1091,6 +1091,14 @@ class TwitchBlockedTermIdentifierValidationTests(unittest.TestCase):
         self.assertEqual(result.status, "sent")
         self.assertEqual(self.session.post.call_args.kwargs["json"], {"text": "spam phrase"})
 
+    def test_add_rejects_unsafe_returned_term_identifiers_as_unknown(self):
+        for term_id in ("", "bad id", "bad\\nterm", "x" * 65, "消息"):
+            with self.subTest(term_id=repr(term_id)):
+                self.session.post.return_value = FakeResponse(200, {
+                    "data": [{"text": "spam phrase", "id": term_id}]
+                })
+                self.assertEqual(self.client.add_blocked_term("spam phrase").status, "unknown")
+
 
 class TwitchAutoModMessageIdentifierValidationTests(unittest.TestCase):
     def setUp(self):
