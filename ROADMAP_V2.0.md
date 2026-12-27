@@ -2202,3 +2202,5 @@
 - Warning reason and acknowledgement state are projected only when correctly typed; added lifecycle regression coverage. Tests added, not executed.
 
 - Twitch raid execution now revalidates the broadcaster's live `channel:manage:raids` grant at the final pre-dispatch boundary, preventing queued raids from using a revoked authorization; added a regression test for revocation between admission and dispatch.
+
+- Extended the final-boundary OAuth revalidation to raid cancellation; a broadcaster grant revoked or narrowed while queued now blocks cancellation dispatch as well.
