@@ -4933,7 +4933,7 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError("Group rename fields are invalid.")
                         group = MEMBERSHIP_GROUP_STORE.rename_group(payload["group_id"], payload["name"], payload["expected_revision"])
                         audit_recorded = _append_activity_audit_best_effort("membership_group_renamed", {"group_id": group["id"]})
-                        self.send_json(200, {"group": group, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"]})
+                        self.send_json(200, {"group": group, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"], "audit_recorded": audit_recorded})
                     elif self.path == "/api/v1/membership-groups/delete":
                         if set(payload) != {"group_id", "expected_revision"}:
                             raise ValueError("Group deletion fields are invalid.")
