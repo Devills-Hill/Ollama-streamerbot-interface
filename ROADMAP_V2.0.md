@@ -451,3 +451,7 @@
 
 ## 2026-12-27 — Add participant identity filters to native Twitch Subscription Actions
 - Subscription Actions now accept exact participant user ID and login filters. Matching requires Twitch provider identity and rejects malformed or absent identity data, including anonymous events. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-27 — Add source-login filtering to native Twitch Raid Actions
+- Raid Actions now support exact source broadcaster login matching alongside the existing source ID and viewer-count filters. Missing or malformed source-login values fail closed; focused regressions added, tests not executed.

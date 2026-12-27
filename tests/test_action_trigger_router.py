@@ -2182,3 +2182,35 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
         for config in ({"user_id": None}, {"user_login": []}, {"user_login": ""}):
             with self.subTest(config=config):
                 self.assertEqual(self.router.route(self.event, [action("malformed", "channel.subscription", config=config)]), [])
+
+
+class TwitchRaidSourceLoginFilterTests(unittest.TestCase):
+    def setUp(self):
+        self.router = NativeActionTriggerRouter()
+        self.event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="destination", account_id="destination", actor_id="source",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="raid-source-login",
+            data={"from_broadcaster_user_id": "source", "from_broadcaster_user_login": "raider", "viewers": 25},
+        )
+
+    def test_raid_source_login_filter_matches_exact_source(self):
+        self.assertEqual(len(self.router.route(self.event, [
+            action("raid-source", "channel.raid", config={"source_channel_login": "raider"}),
+        ])), 1)
+
+    def test_raid_source_login_filter_rejects_mismatch_and_missing_identity(self):
+        missing = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="destination", account_id="destination", actor_id="source",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="raid-no-login",
+            data={"from_broadcaster_user_id": "source", "viewers": 25},
+        )
+        for event, config in ((self.event, {"source_channel_login": "other"}), (missing, {"source_channel_login": "raider"})):
+            with self.subTest(config=config, delivery=event.delivery_id):
+                self.assertEqual(self.router.route(event, [action("no-match", "channel.raid", config=config)]), [])
+
+    def test_raid_source_login_filter_rejects_malformed_values(self):
+        for value in (None, [], "", "bad-login"):
+            with self.subTest(value=value):
+                self.assertEqual(self.router.route(self.event, [action("invalid", "channel.raid", config={"source_channel_login": value})]), [])
