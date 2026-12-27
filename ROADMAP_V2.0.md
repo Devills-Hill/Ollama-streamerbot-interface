@@ -1,3 +1,8 @@
+## 2026-12-27 — Add Core Text Length
+
+- Added `core.text.length` to count Unicode code points or UTF-8 bytes from a text variable and store the numeric result in an invocation variable. Input is bounded to 16 KiB and invalid configuration leaves the destination unchanged.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
 ## 2026-12-27 — Add Core Text Contains
 
 - Added `core.text.contains` to test literal text presence with optional case-sensitive matching, writing a boolean into an invocation variable. Source and search inputs are bounded and invalid requests preserve the prior destination.
