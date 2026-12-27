@@ -5137,6 +5137,29 @@ class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
         client._stop.set()
         self.assertFalse(client._session_is_ready("session-2"))
 
+    def test_connected_state_publication_is_atomic_with_session_generation(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-2"
+        client._session_generation = 2
+        client._session_ready = True
+        client.state = "subscribing"
+
+        published = client._set_state(
+            "connected", expected_session_id="session-2",
+            expected_session_generation=1,
+        )
+
+        self.assertFalse(published)
+        self.assertEqual(client.state, "subscribing")
+        self.assertTrue(client._set_state(
+            "connected", expected_session_id="session-2",
+            expected_session_generation=2,
+        ))
+        self.assertEqual(client.state, "connected")
+
     def test_retired_session_stops_initial_subscription_sequence(self):
         client = None
         class ReplacingReconciler:
