@@ -5719,3 +5719,61 @@ class TwitchRedemptionExactRecoveryLookupTests(unittest.TestCase):
                 self.assertEqual(calls, [])
             finally:
                 service.shutdown()
+
+
+class NativeTwitchRecentFollowersActionTests(unittest.TestCase):
+    def test_recent_followers_action_publishes_page_and_cursor_variables(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_recent_followers_lookup=lambda bid, **kwargs: (
+                    calls.append((bid, kwargs)) or {
+                        "followers": [{"user_id": "42", "login": "viewer",
+                                       "name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"}],
+                        "total": 18, "next_cursor": "next-page",
+                    }
+                ),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.recent_followers")(
+                    {"first": 5, "after": "cursor-in", "variable_name": "recent"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result["count"], 1)
+                self.assertEqual(outcome.result["nextCursor"], "next-page")
+                self.assertEqual(context.variables.lookup("recentCount").value, 1)
+                self.assertEqual(context.variables.lookup("recentNextCursor").value, "next-page")
+                self.assertEqual(calls, [("123", {"first": 5, "after": "cursor-in"})])
+            finally:
+                service.shutdown()
+
+    def test_recent_followers_action_rejects_bad_page_size_without_lookup(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_recent_followers_lookup=lambda *args, **kwargs: calls.append(args),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.recent_followers")(
+                    {"first": 101}, context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(calls, [])
+                self.assertFalse(context.variables.lookup("twitchRecentFollowersFound").value)
+            finally:
+                service.shutdown()
