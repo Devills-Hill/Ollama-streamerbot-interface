@@ -286,7 +286,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.chat.notification":
             allowed = common_keys | {"notice_type", "message_contains", "system_message_contains", "anonymous"}
         elif trigger.get("type") == "channel.chat.message_moderation":
-            allowed = common_keys | {"event_types", "status", "user_id", "user_login", "message_contains"}
+            allowed = common_keys | {"event_types", "status", "user_id", "user_login", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with"}
         elif trigger.get("type") == "channel.chat.message_delete":
             allowed = common_keys | {"target_user_id", "target_user_login", "message_id"}
         elif trigger.get("type") == "channel.chat.clear":
@@ -631,7 +631,8 @@ class NativeActionTriggerRouter:
             text_message = event.data.get("message")
             text = text_message.get("text") if isinstance(text_message, Mapping) else None
             if any(key in config for key in (
-                    "message_contains", "message_equals", "message_starts_with", "message_ends_with")):
+                    "message_contains", "message_not_contains", "message_equals",
+                    "message_starts_with", "message_ends_with")):
                 if not isinstance(text, str):
                     return False
                 folded_text = text.casefold()
@@ -644,6 +645,9 @@ class NativeActionTriggerRouter:
                     return False
                 if ("message_ends_with" in config
                         and not folded_text.endswith(config["message_ends_with"].casefold())):
+                    return False
+                if ("message_not_contains" in config
+                        and config["message_not_contains"].casefold() in folded_text):
                     return False
         if trigger.get("type") == "channel.chat.notification":
             if event.provider != "twitch":
