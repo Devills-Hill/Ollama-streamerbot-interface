@@ -3617,7 +3617,7 @@ class TwitchEventSubWebSocketClient:
             }
             retry_scheduler_metrics = dict(self._retry_scheduler_metrics)
             optional_subscription_registrations = tuple(
-                (name, tuple(specs))
+                (name, tuple(copy.deepcopy(specs)))
                 for name, (_, specs) in self._optional_subscription_specs.items()
             )
         subscription_inventory = {"desired": 1, "enabled": 0, "unavailable": 0, "unknown": 0}
@@ -3650,10 +3650,10 @@ class TwitchEventSubWebSocketClient:
         optional_blocked_count = 0
         optional_exhausted_count = 0
         optional_retry_details = {}
-        for family, registration in tuple(self._optional_subscription_specs.items()):
+        for family, specs in optional_subscription_registrations:
             family_state = optional_status.get(family, {})
             event_states = family_state.get("events", {}) if isinstance(family_state, dict) else {}
-            for spec in registration[1]:
+            for spec in specs:
                 event_type = spec.get("type")
                 event_state = event_states.get(event_type)
                 if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
