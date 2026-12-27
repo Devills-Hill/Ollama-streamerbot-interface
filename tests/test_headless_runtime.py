@@ -46,6 +46,40 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(call.kwargs["runtime_generation"], 3)
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_redemption_update_uses_status_only_router(self):
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.session_generation = 6
+        status_store = Mock()
+        runtime.native_twitch_adapter = Mock(_redemption_status_store=status_store)
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+            return_value=(True, "updated")
+        )
+        event = {
+            "source": "Twitch", "type": "RewardRedemptionUpdate",
+            "timestamp": "2026-12-28T12:05:00Z", "delivery_id": "delivery-update-1",
+            "data": {
+                "reward": {"id": "789", "title": "Test reward"},
+                "redemption": {"id": "redemption-1", "status": "fulfilled",
+                               "user_input": "hello", "redeemed_at": "2026-12-28T12:00:00Z"},
+                "user": {"userId": "123", "userLogin": "viewer", "userName": "Viewer"},
+                "meta": {"provider": "twitch", "platform": "twitch",
+                         "account_id": "456", "channel_id": "456"},
+            },
+        }
+
+        runtime._handle_event(event, 6)
+
+        call = runtime.command_redeem_dispatch.submit_normalized_twitch_event.call_args
+        normalized = call.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "channel.reward_redemption_update")
+        self.assertEqual(normalized.data["status"], "fulfilled")
+        self.assertIs(call.kwargs["status_store"], status_store)
+        self.assertEqual(call.kwargs["runtime_generation"], 6)
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_reward_event_uses_normalized_command_dispatch(self):
         from provider_contracts import NormalizedEvent
 
