@@ -77,6 +77,21 @@ class TwitchHelixTests(unittest.TestCase):
         self.session = FakeSession(self.response)
         self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
 
+    def test_user_lookup_rejects_invalid_login_and_id_before_token_access(self):
+        for kwargs in (
+            {"logins": ["bad login"]}, {"logins": ["x" * 26]},
+            {"logins": ["bad\\nlogin"]}, {"user_ids": ["not-numeric"]},
+            {"user_ids": ["١٢٣"]}, {"user_ids": ["1" * 33]},
+            {"user_ids": [123]},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    self.client.get_users(**kwargs)
+                with self.assertRaises(ValueError):
+                    self.client.get_user_profiles(**kwargs)
+        self.assertEqual(self.session.calls, [])
+        self.assertEqual(self.tokens.invalidated, 0)
+
     def test_create_prediction_posts_valid_payload_and_checks_acknowledgement(self):
         outcomes = [{"id": "outcome-1", "title": "Yes", "users": 0, "channel_points": 0},
                     {"id": "outcome-2", "title": "No", "users": 0, "channel_points": 0}]

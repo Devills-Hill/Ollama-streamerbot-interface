@@ -993,3 +993,7 @@
 
 ## 2026-12-27 — Tighten Twitch viewer and reward identity boundaries
 - Viewer-count requests now reject malformed broadcaster IDs before settings access. Custom reward discovery now accepts only bounded ASCII decimal Twitch IDs, rejecting Unicode digit lookalikes and unbounded values; regression fixtures and invalid-ID coverage updated. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch Helix user lookup selectors before token access
+- Both batch user identity and public-profile lookup now enforce Twitch login syntax (1–25 ASCII letters/digits/underscores) and numeric 1–32 digit user IDs before requesting an application token. Added direct-client regressions for malformed, Unicode-lookalike and oversized selectors. Tests added, not executed.
