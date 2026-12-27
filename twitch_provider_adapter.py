@@ -75,7 +75,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 raise ValueError("Normalized Twitch AutoMod hold details are incomplete.")
         else:
             status = data.get("status")
-            if status not in {"approved", "denied"}:
+            if type(status) is not str or status not in {"approved", "denied"}:
                 raise ValueError("Normalized Twitch AutoMod decision is invalid.")
         return {
             "timestamp": event.occurred_at, "source": "Twitch",
