@@ -1248,3 +1248,7 @@
 - Twitch shoutout action now explicitly loads and validates the runtime moderator ID (alongside broadcaster and target IDs) before dispatch; malformed/missing identities are rejected before the Helix adapter is called.
 
 - Native pinned-chat actions now enforce bounded decimal broadcaster/moderator identities and reject non-ASCII, whitespace/control-containing message IDs before invoking the Twitch adapter; this aligns action-layer validation with the Helix adapter contract.
+
+## 2026-12-27 — Harden native Twitch chat and moderation identities
+- Twitch announcement, slow-mode, blocked-term, AutoMod message/settings and chat-mode actions now require bounded ASCII decimal broadcaster and moderator IDs (1–32 digits) before dispatch, rejecting Unicode numerals and malformed identities consistently with other native Helix actions.
+- Runtime change committed; focused tests not run because no local repository checkout is available.
