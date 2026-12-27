@@ -495,9 +495,13 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     actor_id = data.get("user_id")
     if actor_id is not None and not _safe_twitch_user_id(actor_id):
         raise TwitchEventSubError("EventSub subscriber identity is invalid.")
-    gifter_id = data.get("gifter_user_id")
-    if gifter_id is not None and not _safe_twitch_user_id(gifter_id):
-        raise TwitchEventSubError("EventSub gifter identity is invalid.")
+    gifter_fields = ("gifter_user_id", "gifter_user_login", "gifter_user_name")
+    gifter_values = tuple(data.get(key) for key in gifter_fields)
+    if any(value is not None for value in gifter_values):
+        if (not _safe_twitch_user_id(gifter_values[0])
+                or not all(_safe_eventsub_text(value, maximum=256)
+                           for value in gifter_values[1:])):
+            raise TwitchEventSubError("EventSub gifter identity is incomplete or invalid.")
     occurred_at = _validated_eventsub_timestamp(
         metadata.get("message_timestamp"), "subscription",
     )

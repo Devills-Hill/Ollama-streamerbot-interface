@@ -374,3 +374,7 @@
 
 ## 2026-12-27 — Validate Twitch reward redemption lifecycle ordering
 - Reward status-update timestamps may no longer predate the original redemption timestamp; added reversed-order and equal-boundary regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce complete Twitch subscription gifter identity
+- Optional gifter identity is now treated as an all-or-nothing tuple; supplied gifter IDs, logins and display names must all be valid. Added incomplete-tuple and malformed-ID regression coverage. Tests added, not executed.
