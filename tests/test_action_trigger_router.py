@@ -3973,8 +3973,24 @@ class TwitchFollowTriggerFilterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.follow",
             channel_id="100", account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="follow-filter",
-            data={"user_id": "200", "user_login": "viewer", "user_name": "Viewer"},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer", "user_id": "200", "user_login": "viewer", "user_name": "Viewer"},
         )
+
+    def test_follow_broadcaster_identity_filters(self):
+        for config in ({"broadcaster_user_id": "100"},
+                       {"broadcaster_user_login": "STREAMER"},
+                       {"broadcaster_user_name": "streamer"}):
+            with self.subTest(config=config):
+                self.assertEqual(len(self.router.route(self.event, [
+                    action("broadcaster", "channel.follow", config=config),
+                ])), 1)
+        for config in ({"broadcaster_user_id": "101"},
+                       {"broadcaster_user_login": "other"},
+                       {"broadcaster_user_name": "Other"}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(self.event, [
+                    action("broadcaster-mismatch", "channel.follow", config=config),
+                ]), [])
 
     def test_follow_filters_match_follower_id_and_login(self):
         self.assertEqual(len(self.router.route(self.event, [
@@ -4013,8 +4029,24 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
             event_type="channel.subscription.message", channel_id="100",
             account_id="100", actor_id="200",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-identity",
-            data={"user_id": "200", "user_login": "subscriber", "tier": "1000", "is_gift": False},
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer", "user_id": "200", "user_login": "subscriber", "tier": "1000", "is_gift": False},
         )
+
+    def test_subscription_broadcaster_identity_filters(self):
+        for config in ({"broadcaster_user_id": "100"},
+                       {"broadcaster_user_login": "STREAMER"},
+                       {"broadcaster_user_name": "streamer"}):
+            with self.subTest(config=config):
+                self.assertEqual(len(self.router.route(self.event, [
+                    action("broadcaster", "channel.subscription", config=config),
+                ])), 1)
+        for config in ({"broadcaster_user_id": "101"},
+                       {"broadcaster_user_login": "other"},
+                       {"broadcaster_user_name": "Other"}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(self.event, [
+                    action("broadcaster-mismatch", "channel.subscription", config=config),
+                ]), [])
 
     def test_subscription_identity_filters_match(self):
         self.assertEqual(len(self.router.route(self.event, [
