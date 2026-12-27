@@ -588,3 +588,7 @@
 
 ## 2026-12-27 — Clear stale Channel Points reward-update outcome state
 - A confirmed reward update now explicitly clears a prior `twitchCustomRewardOutcomeUnknown` flag, preventing stale uncertainty from leaking into later Action steps after a successful retry/verification. Extended the focused executor regression; tests not executed.
+
+
+## 2026-12-27 — Clear stale Channel Points redemption-update outcome state
+- A confirmed fulfil/cancel now clears a prior `twitchRedemptionOutcomeUnknown` flag, matching reward updates and preventing stale uncertainty after a later confirmed result. Added a focused executor regression; tests not executed.

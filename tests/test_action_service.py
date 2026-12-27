@@ -3988,6 +3988,27 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_redemption_success_clears_previous_unknown_outcome(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemption_update=lambda *args: {"id": "redemption-1", "status": "FULFILLED"},
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                context.variables.set("twitchRedemptionOutcomeUnknown", True)
+                outcome = service.executors.get("twitch.channel_points.redemption.update")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                    context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertFalse(context.variables.lookup("twitchRedemptionOutcomeUnknown").value)
+                self.assertTrue(context.variables.lookup("twitchRedemptionUpdated").value)
+            finally:
+                service.shutdown()
+
     def test_reward_create_requires_safety_and_publishes_reward_id(self):
         from action_execution import ExecutionContext
         calls = []

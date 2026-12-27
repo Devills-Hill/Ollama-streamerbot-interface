@@ -3393,6 +3393,7 @@ class NativeActionService:
                     if unknown else (str(exc)[:300] or "Twitch rejected the redemption update."),
                     result={"confirmed": False, "outcome_unknown": unknown}, has_result=True,
                 )
+            context.variables.set("twitchRedemptionOutcomeUnknown", False)
             context.variables.set("twitchRedemptionUpdated", True)
             return StepExecutionOutcome(result={"confirmed": True, "status": status, "redemption": result}, has_result=True)
 
