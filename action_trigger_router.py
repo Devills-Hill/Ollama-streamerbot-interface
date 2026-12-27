@@ -1767,9 +1767,9 @@ class NativeActionTriggerRouter:
                         or (key in {"internal", "firstMessage"} and type(value) is bool)
                         or (key in {"role", "bits"} and type(value) is int and value >= 0)
                     })
-                    # Expose parsed command fields to Native Action templates
-                    # only when the message begins with the supported bang-command
-                    # grammar. Ordinary chat remains unchanged.
+                    # Expose parsed command fields only for matched command
+                    # triggers and valid punctuation-prefixed tokens. Ordinary
+                    # chat remains unchanged.
                     if "chat.command" in matched_trigger_types:
                         raw_text = event.data.get("text")
                         if isinstance(raw_text, str) and len(raw_text) <= 500:
