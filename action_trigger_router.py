@@ -1921,6 +1921,8 @@ class NativeActionTriggerRouter:
                         subscription_fields["isSubscribed"] = (
                             event.event_type != "channel.subscription.end"
                         )
+                        if event.event_type == "channel.subscription.end":
+                            subscription_fields["subscriptionEnded"] = True
                         months_subscribed = event.data.get("cumulative_months")
                         if type(months_subscribed) is int and months_subscribed >= 0:
                             subscription_fields["monthsSubscribed"] = months_subscribed
@@ -1949,6 +1951,30 @@ class NativeActionTriggerRouter:
                         if isinstance(message, Mapping) and isinstance(message.get("text"), str):
                             subscription_fields["message"] = message["text"]
                             subscription_fields["rawInput"] = message["text"]
+                            # Twitch emote offsets are zero-based, inclusive
+                            # positions into the original message text. Keep
+                            # only complete, bounded records for template use.
+                            emotes = message.get("emotes")
+                            if isinstance(emotes, list) and len(emotes) <= 100:
+                                safe_emotes = []
+                                for emote in emotes:
+                                    if not isinstance(emote, Mapping):
+                                        continue
+                                    emote_id = emote.get("id")
+                                    start = emote.get("begin")
+                                    end = emote.get("end")
+                                    if (
+                                        isinstance(emote_id, str)
+                                        and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", emote_id, flags=re.ASCII)
+                                        and type(start) is int and type(end) is int
+                                        and 0 <= start <= end < len(message["text"])
+                                    ):
+                                        safe_emotes.append({
+                                            "id": emote_id, "begin": start, "end": end,
+                                            "text": message["text"][start:end + 1],
+                                        })
+                                if safe_emotes:
+                                    subscription_fields["messageEmotes"] = safe_emotes
                     action_arguments.update(subscription_fields)
                 elif event.event_type == "channel.ad_break.begin":
                     # Ad-break EventSub identifies the broadcaster and may
