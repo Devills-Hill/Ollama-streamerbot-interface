@@ -159,6 +159,16 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(len(session.calls), 1)
         self.assertEqual(broadcaster.calls, 0)
 
+    def test_invalid_reply_parent_message_ids_are_rejected_before_network(self):
+        for parent_id in ("", "parent id", "parent\\nforged", "é" * 4, "x" * 257):
+            with self.subTest(parent_id=parent_id):
+                sender, session, _ = self.make_sender()
+                result = sender.send_chat(OutboundMessage(
+                    "twitch", "hello", reply_parent_message_id=parent_id,
+                ))
+                self.assertEqual(result.status, "rejected")
+                self.assertEqual(session.calls, [])
+
     def test_sends_reply_parent_message_id_to_twitch(self):
         sender, session, _ = self.make_sender()
         result = sender.send_chat(OutboundMessage(
