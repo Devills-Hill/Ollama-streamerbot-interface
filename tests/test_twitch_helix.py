@@ -144,6 +144,24 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(len(self.session.calls), 1)
         self.assertTrue(self.session.response.closed)
 
+    def test_update_channel_branded_content_uses_explicit_boolean_and_broadcaster_token(self):
+        for enabled in (True,False):
+            self.session.response=FakeResponse(status=204)
+            self.assertTrue(self.client.update_channel_branded_content("123",enabled,"broadcaster-token"))
+            method,url,call=self.session.calls[-1]
+            self.assertEqual((method,url),("PATCH","https://api.twitch.tv/helix/channels"))
+            self.assertEqual(call["json"],{"is_branded_content":enabled})
+            self.assertEqual(call["headers"]["Authorization"],"Bearer broadcaster-token")
+            self.assertFalse(call["allow_redirects"])
+            self.assertTrue(self.session.response.closed)
+
+    def test_update_channel_branded_content_conflict_and_server_failure(self):
+        self.session.response=FakeResponse(status=409)
+        with self.assertRaises(TwitchHelixRequestError): self.client.update_channel_branded_content("123",True,"token")
+        self.session.response=FakeResponse(status=503)
+        with self.assertRaises(TwitchHelixMutationUnknownError): self.client.update_channel_branded_content("123",True,"token")
+        self.assertEqual(len(self.session.calls),2)
+
     def test_update_channel_title_uses_broadcaster_token_and_closes_response(self):
         self.session.response = FakeResponse(status=204)
         self.assertTrue(self.client.update_channel_title("123", "A new title", "broadcaster-token"))
