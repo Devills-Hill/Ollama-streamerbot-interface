@@ -218,3 +218,9 @@ def test_reward_redemption_trigger_editor_round_trips_exact_redemption_id():
     assert '"reward_id","redemption_id","reward_title"' in app
     assert 'redemption_id:config.redemption_id||"sample-redemption"' in app
 
+def test_reward_redemption_identity_editor_uses_twitch_field_limits():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'field("Redeemer Twitch user ID (exact)","user_id","text","",32)' in app
+    assert 'field("Redeemer login (exact)","user_login","text","",25)' in app
+    assert 'field("Redeemer display name (exact)","user_name","text","",25)' in app
+
