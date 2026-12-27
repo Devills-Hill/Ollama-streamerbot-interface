@@ -1,3 +1,7 @@
+- 2026-12-27 — Harden Twitch stream and poll enum routing
+- Stream-online type and poll status fields now require strings before allowlist checks, preventing malformed payloads from escaping routing as `TypeError`. Added focused regressions for null, numeric, list and object values.
+- Tests added but not executed.
+
 - 2026-12-27 — Validate Twitch moderation event enum payload types
 - Unban-request status and suspicious-user trust-state routing now reject non-string values before allowlist membership. Malformed null, numeric, list and object payloads fail closed; focused regressions added.
 - Tests added but not executed.
