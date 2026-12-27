@@ -4350,3 +4350,49 @@ class TwitchChatColorActionTests(unittest.TestCase):
                 self.assertEqual(len(calls), 1)
             finally:
                 service.shutdown()
+
+
+class NativeActionPermanentModerationContextTests(unittest.TestCase):
+    def test_ban_and_unban_require_an_explicit_chat_command_context(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            def moderate(operation, user_id, reason, safety):
+                calls.append((operation, user_id, reason))
+                return DeliveryResult("twitch", "twitch", "sent")
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                moderation_action=moderate,
+            )
+            try:
+                cancellation = threading.Event()
+                for operation in ("moderation.ban", "moderation.unban"):
+                    executor = service.executors.get(operation)
+                    config = {"reason": "policy violation", "operator_confirmed": True} if operation.endswith(".ban") else {}
+                    for arguments in (
+                        {"actor_id": "123", "event_type": "channel.follow", "matched_trigger_types": ["follow"]},
+                        {"actor_id": "123", "event_type": "channel.chat.message", "matched_trigger_types": ["chat.message"]},
+                    ):
+                        outcome = executor(config, ExecutionContext(
+                            arguments=arguments,
+                            metadata={"_native_action_safety_check": lambda: True},
+                        ), cancellation)
+                        self.assertFalse(outcome.has_result)
+                self.assertEqual(calls, [])
+                for operation in ("moderation.ban", "moderation.unban"):
+                    config = {"reason": "policy violation", "operator_confirmed": True} if operation.endswith(".ban") else {}
+                    outcome = service.executors.get(operation)(
+                        config,
+                        ExecutionContext(
+                            arguments={"actor_id": "123", "event_type": "channel.chat.message",
+                                       "matched_trigger_types": ["chat.command"]},
+                            metadata={"_native_action_safety_check": lambda: True},
+                        ),
+                        cancellation,
+                    )
+                    self.assertTrue(outcome.has_result)
+                self.assertEqual([call[0] for call in calls], ["ban", "unban"])
+            finally:
+                service.shutdown()

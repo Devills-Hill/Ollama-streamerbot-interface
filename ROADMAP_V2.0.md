@@ -1,4 +1,4 @@
-## 2026-12-27 — Correct Twitch chat-color scope authorization
+## 2026-12-27 — Require explicit command context for permanent moderation\n- Permanent ban and unban Actions now fail closed unless invoked by a matched Twitch chat-command event. This prevents unrelated triggers such as follows, timers or reward redemptions from causing irreversible or account-restoration side effects. Added focused executor regressions; tests not executed.\n\n## 2026-12-27 — Correct Twitch chat-color scope authorization
 - Chat-color updates now validate the connected moderator identity and the exact `user:manage:chat_color` grant in one scope-aware check, rather than accidentally requiring the unrelated banned-users permission as well. Existing focused tests cover a color-only grant; tests added earlier remain unexecuted.
 
 ## 2026-12-27 — Add native Twitch chat-color transport

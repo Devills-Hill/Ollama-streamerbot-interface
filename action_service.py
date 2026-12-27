@@ -363,12 +363,13 @@ class NativeActionService:
             actor_id = arguments.get("actor_id")
             reason = config.get("reason", "")
             safety_check = context.metadata.get("_native_action_safety_check")
+            # Permanent moderation must be an explicit chat-command action.
+            # In particular, unban must not be reachable from an arbitrary event
+            # (for example a follow, reward redemption, or timer trigger).
             command_context_valid = (
-                operation != "ban" or (
-                    arguments.get("event_type") == "channel.chat.message"
-                    and arguments.get("matched_trigger_types") == ["chat.command"]
-                )
-            )
+                arguments.get("event_type") == "channel.chat.message"
+                and arguments.get("matched_trigger_types") == ["chat.command"]
+            ) if operation in {"ban", "unban"} else True
             if (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256
                     or not isinstance(reason, str) or not command_context_valid
                     or not callable(safety_check) or not _safety_check_allows(safety_check)):
