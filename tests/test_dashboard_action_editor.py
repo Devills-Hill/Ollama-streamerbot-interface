@@ -111,6 +111,14 @@ def test_chat_action_editor_exposes_sender_identity_and_safe_fallback():
     assert 'allow_sender_fallback:fallback.checked' in app
     assert 'bot:sender.value==="true"' in app
 
+
+def test_chat_send_editor_only_advertises_the_native_twitch_transport():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '[[ "twitch","Twitch (native runtime)"]]' in app
+    assert 'Platform (currently supported)' in app
+    assert '["youtube","YouTube"]' not in app
+    assert '["kick","Kick"]' not in app
+
 def test_twitch_reward_redemption_editor_exposes_redeemer_identity_filters_and_preview_data():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'field("Redeemer Twitch user ID (exact)","user_id")' in app
