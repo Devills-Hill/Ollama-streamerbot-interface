@@ -6624,3 +6624,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core JSON object property lookup
 - Added `core.json.object-has-key` to test exact property-key presence and store a boolean result. Missing keys store false; empty keys are supported, and the source object is unchanged.
 - Integrated runtime registration, persisted definitions, dashboard editor/help and picker, with focused runtime, definition and UI contract regressions. Tests added but not executed in this connector-only session.
+
+## 2026-12-27 — Core JSON object merge
+- Added `core.json.object-merge` to create a shallow merged object from base and overlay inputs; overlay values win for duplicate keys, insertion order is retained, and both sources remain unchanged.
+- Includes strict configuration/type validation, cancellation polling, JSON validation and a 16 KB output bound. Integrated persisted definitions, dashboard editor/help and picker with focused runtime, definition and UI contract regressions; tests added but not executed.
