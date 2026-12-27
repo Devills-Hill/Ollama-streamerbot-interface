@@ -3283,6 +3283,26 @@ class Handler(BaseHTTPRequestHandler):
                 hardware=hardware,
             )
             self.send_json(200, result)
+        elif self.path == "/api/v1/twitch/eventsub/diagnostics":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            if runtime is None:
+                self.send_json(200, {
+                    "available": False, "reason": "runtime_not_active",
+                    "redemption_recovery": {
+                        "checkpoint_count": 0, "interrupted_count": 0,
+                        "resumed_count": 0, "rewards": [],
+                    },
+                })
+            else:
+                reader = getattr(runtime, "native_twitch_eventsub_diagnostics", None)
+                if not callable(reader):
+                    self.send_json(503, {"available": False, "reason": "diagnostics_unavailable"})
+                else:
+                    try:
+                        self.send_json(200, reader())
+                    except Exception:
+                        self.send_json(503, {"available": False, "reason": "diagnostics_unavailable"})
         elif self.path == "/api/v1/backups/schedule":
             try:
                 self.send_json(200, {"schedule": read_backup_schedule(DATA_DIR)})
