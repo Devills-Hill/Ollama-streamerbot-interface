@@ -1,3 +1,7 @@
+- 2026-12-27 — Add native Twitch Guest Star EventSub support
+- Added moderator-scoped subscriptions for Guest Star session begin/update/end and guest updates, bounded identity/state normalization, runtime dispatch, trigger routing and a dashboard catalogue definition. Optional-family recovery and health reporting include Guest Star.
+- Tests not executed.
+
 ## 2026-12-27 — Add Core Text Pad
 
 - Added `core.text.pad` to pad an invocation-scoped text variable on the left or right to a requested character width using one Unicode pad character. Width, source and encoded output are bounded; cancellation and validation happen before destination mutation. Registered the native action type, exposed it in the dashboard palette with a structured editor, and added focused executor/UI contract tests. Tests have not been executed.
