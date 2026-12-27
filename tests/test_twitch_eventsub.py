@@ -548,6 +548,41 @@ class TwitchEventSubTests(unittest.TestCase):
             ("replacement-session", 30),
         )
 
+    def test_retired_old_socket_notification_is_rejected_during_welcome_handoff(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: 100.0, sleeper=lambda _delay: None,
+        )
+        with client._status_lock:
+            client._session_id = "old-session"
+            client._session_generation = 3
+        received = []
+        client.on_event = lambda event: received.append(event) or True
+        replacement_reads = iter([None, {
+            "metadata": {"message_type": "session_welcome"},
+            "payload": {"session": {
+                "id": "new-session", "keepalive_timeout_seconds": 30,
+            }},
+        }])
+        def read(sock):
+            if sock is replacement_socket:
+                value = next(replacement_reads)
+                if value is None:
+                    with client._status_lock:
+                        client._session_id = "new-session"
+                        client._session_generation = 4
+                return value
+            return self.frame()
+        replacement_socket = object()
+        client._read_json = read
+        self.assertEqual(
+            client._welcome(replacement_socket, old_socket=object()),
+            ("new-session", 30),
+        )
+        self.assertEqual(received, [])
+        self.assertEqual(client._notification_admitted, 0)
+
     def test_old_session_notification_does_not_refresh_replacement_keepalive(self):
         clock = {"now": 250.0}
         received = []
