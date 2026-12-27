@@ -4768,6 +4768,48 @@ class TwitchBanEventSubContractTests(unittest.TestCase):
                     "transport": {"method": "websocket", "session_id": "session-1"},
                 })
 
+    def _frame(self, event_type, event):
+        return {
+            "metadata": {"message_id": "delivery-1", "message_type": "notification",
+                         "subscription_type": event_type, "subscription_version": "1",
+                         "message_timestamp": "2026-12-27T01:00:00Z"},
+            "payload": {"event": event},
+        }
+
+    def _identity(self):
+        return {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Mod",
+            "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+        }
+
+    def test_ban_payload_validates_permanence_and_banned_timestamp(self):
+        event = {**self._identity(), "reason": "", "is_permanent": False,
+                 "ends_at": "2026-12-27T01:05:00Z",
+                 "banned_at": "2026-12-27T01:00:00Z"}
+        normalized = normalize_ban_notification(
+            self._frame("channel.ban", event), broadcaster_user_id="100")
+        self.assertEqual(normalized.data["banned_at"], event["banned_at"])
+        self.assertEqual(normalized.data["ends_at"], event["ends_at"])
+        for invalid in (
+            {**event, "is_permanent": True},
+            {**event, "ends_at": None},
+            {**event, "banned_at": "not-a-time"},
+        ):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(Exception):
+                    normalize_ban_notification(
+                        self._frame("channel.ban", invalid), broadcaster_user_id="100")
+
+    def test_unban_does_not_invent_ban_reason_or_permanence(self):
+        normalized = normalize_ban_notification(
+            self._frame("channel.unban", self._identity()), broadcaster_user_id="100")
+        self.assertIsNone(normalized.data["reason"])
+        self.assertIsNone(normalized.data["is_permanent"])
+        self.assertIsNone(normalized.data["ends_at"])
+        self.assertIsNone(normalized.data["banned_at"])
+
     def test_ban_subscription_rejects_invalid_broadcaster_or_session(self):
         for broadcaster, session in (("", "session-1"), ("channel-1", ""),
                                      ("１２３", "session-1"), ("channel-1", "bad\\n-session")):
