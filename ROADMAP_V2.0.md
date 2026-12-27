@@ -1,3 +1,7 @@
+- 2026-12-27 — Redemption update delivery-ID parity
+- Closed the last validation gap: terminal EventSub update validation now uses the canonical printable-ASCII delivery-ID validator, matching creation events, persistence, pending journals and lookups. Added direct update-validation regression coverage.
+- Tests added but not executed.
+
 - 2026-12-27 — Redemption delivery lookup parity
 - Fixed the remaining delivery-ledger lookup path to use the same canonical printable-ASCII delivery-ID validator as writes, pending-journal keys and persisted history. Added direct lookup/clear tests including empty IDs and malformed tokens.
 - Tests added but not executed.
