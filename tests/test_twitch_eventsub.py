@@ -5009,6 +5009,22 @@ class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
 
 
 class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
+    def test_session_readiness_requires_current_session_and_completed_reconciliation(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-2"
+        client._session_generation = 2
+        client._session_ready = True
+        self.assertTrue(client._session_is_ready("session-2"))
+        self.assertFalse(client._session_is_ready("session-1"))
+        client._session_ready = False
+        self.assertFalse(client._session_is_ready("session-2"))
+        client._session_ready = True
+        client._stop.set()
+        self.assertFalse(client._session_is_ready("session-2"))
+
     def test_retired_session_stops_initial_subscription_sequence(self):
         client = None
         class ReplacingReconciler:
