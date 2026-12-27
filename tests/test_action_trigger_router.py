@@ -4918,3 +4918,23 @@ class TwitchGoalAmountBoundsRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
             data={"current_amount": 1, "target_amount": 10_000_000_001})
         self.assertFalse(matches_trigger(trigger, event))
+
+
+class TwitchCharityPayloadBoundsRegressionTests(unittest.TestCase):
+    def test_charity_rejects_oversized_amount_without_amount_filter(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+            data={"amount": {"value": 10_000_000_001, "currency": "USD"}})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_charity_rejects_malformed_currency_without_currency_filter(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+            data={"amount": {"value": 10, "currency": "usd"}})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_charity_accepts_valid_amount_without_amount_filter(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
+            data={"amount": {"value": 10, "currency": "USD"}})
+        self.assertTrue(matches_trigger(trigger, event))
