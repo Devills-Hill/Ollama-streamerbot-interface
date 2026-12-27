@@ -848,6 +848,9 @@ def settings_inventory() -> list[dict]:
         "obs_websocket_port": 4455,
     }
     descriptions = {
+        "provider_mode": "Select the compatibility provider or native Twitch integration.",
+        "twitch_broadcaster_user_id": "Numeric Twitch broadcaster account ID used by native Twitch subscriptions.",
+        "twitch_command_prefix": "Punctuation prefix used to recognize native Twitch chat commands.",
         "bot_login": "Twitch bot account login used for chat identity; this is not the account password.",
         "obs_websocket_host": "OBS WebSocket host reachable from the LocalCast AI backend container. Leave blank to use Streamer.bot lifecycle events only.",
         "obs_websocket_port": "OBS WebSocket v5 server port; the OBS default is 4455.",
@@ -939,6 +942,9 @@ def settings_inventory() -> list[dict]:
             value = default_value
             is_set = False
         setting_categories = {
+            "provider_mode": "Twitch integration",
+            "twitch_broadcaster_user_id": "Twitch integration",
+            "twitch_command_prefix": "Twitch integration",
             "bot_login": "Streamer.bot connection",
             "stream_url": "Streamer.bot connection",
             "obs_websocket_host": "OBS connection",
@@ -997,7 +1003,7 @@ def settings_inventory() -> list[dict]:
             "label": {
                 "bot_login": "Twitch bot account login", "obs_websocket_host": "OBS WebSocket host", "obs_websocket_port": "OBS WebSocket port", "stream_url": "Streamer.bot WebSocket URL",
                 "stream_events_json": "Streamer.bot event subscriptions", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "event_reaction_cooldowns_json": "Per-event reaction cooldowns",
-                "send_platform": "Chat output platform", "chat_output_enabled": "Public chat output", "inference_timeout": "Inference request timeout", "model": "Preferred model", "custom_instructions": "Additional character guidance",
+                "send_platform": "Chat output platform", "provider_mode": "Twitch provider mode", "twitch_broadcaster_user_id": "Twitch broadcaster user ID", "twitch_command_prefix": "Twitch chat-command prefix", "chat_output_enabled": "Public chat output", "inference_timeout": "Inference request timeout", "model": "Preferred model", "custom_instructions": "Additional character guidance",
                 "personality_state": "Character mood", "personality_preset": "Personality preset", "personality_intensity": "Personality intensity", "trait_curiosity": "Curiosity", "trait_humour": "Humour", "trait_enthusiasm": "Enthusiasm", "trait_sarcasm": "Playful sarcasm", "trait_friendliness": "Friendliness", "trait_eccentricity": "Quirkiness",
                 "response_length": "Response length", "humour_level": "Overall humour level", "temperature": "Sampling temperature", "top_p": "Top-P sampling threshold", "top_k": "Top-K candidate limit", "repeat_penalty": "Repetition penalty", "num_ctx": "Model suitability context target", "num_predict": "Maximum generated tokens", "context_messages": "Conversation context messages", "max_pending_replies": "Pending reply queue limit",
                 "deduplicate_events": "Duplicate event filtering", "event_dedup_window_seconds": "Event deduplication window", "stream_memory_enabled": "Temporary stream-topic memory", "stream_memory_max_topics": "Temporary topic limit", "event_reactions_enabled": "Event reaction permission", "offline_mode": "Offline test mode",
