@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch command delivery identity regression
+- Added durable-dispatch coverage proving repeated EventSub message IDs are suppressed while identical command text with distinct message IDs remains two independent user actions. This guards against both duplicate execution and over-broad text-based deduplication. Tests added, not executed (no local checkout).
+
 ## 2026-12-27 — Twitch settings inventory completeness
 - Added explicit descriptions, labels and category metadata for native provider mode, broadcaster ID and chat-command prefix so the Advanced settings inventory presents these settings consistently with their dedicated Connections editor.
 
