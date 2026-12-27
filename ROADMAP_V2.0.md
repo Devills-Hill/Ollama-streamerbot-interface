@@ -1,3 +1,7 @@
+## 2026-12-27 — Twitch profile cache identity coherence
+- Profile refreshes now invalidate stale cache aliases when a broadcaster changes login or a login resolves to a different account. This prevents old login keys from returning a profile whose identity no longer matches the requested login.
+- Added focused regressions for renamed and reassigned login aliases. Tests added but not executed.
+
 ## 2026-12-27 — Native Twitch action picker coverage
 - Exposed the existing broadcaster title, branded-content, classification-label, category, clip, and stream-marker actions in the dashboard's action-type selector. Their editors and runtime handlers already existed; this closes the dashboard discoverability gap.
 - Added a UI contract regression covering all six picker entries and matching help metadata. Tests added but not executed.
