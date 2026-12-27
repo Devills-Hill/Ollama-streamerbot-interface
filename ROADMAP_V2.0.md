@@ -1,3 +1,7 @@
+## 2026-12-28 — Fail closed when the dispatch clock is unavailable
+
+- Native command/redeem reservation and inspection now convert clock-provider exceptions into the stable `invalid_policy` rejection. This prevents a broken injected clock from escaping provider callbacks or terminating worker dispatch. Added reserve/inspect/evaluate/dispatch regression coverage; tests not executed.
+
 ## 2026-12-28 — Reject oversized dispatch timestamps safely
 
 - Centralized finite timestamp validation for the native command/redeem gate. Oversized integer timestamps now fail closed as `invalid_policy` rather than leaking `OverflowError` from numeric conversion. Added reserve/inspect/evaluate/dispatch regression coverage; tests not executed.
