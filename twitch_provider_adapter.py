@@ -750,6 +750,7 @@ class NativeTwitchProviderAdapter:
             platform="twitch",
             account_id=self.broadcaster_user_id,
         )
+        self._recover_pending_redemption_deliveries()
 
     @property
     def identity(self) -> ProviderIdentity:
@@ -760,6 +761,9 @@ class NativeTwitchProviderAdapter:
         reward = data.get("reward")
         if not isinstance(reward, dict):
             raise ValueError("Twitch redemption event is missing its reward identity.")
+        kind = ("creation" if event.event_type == "channel.reward_redemption"
+                else "update")
+        timestamp = event.occurred_at or ""
         common = {
             "broadcaster_id": self.broadcaster_user_id,
             "redemption_id": data.get("redemption_id"),
@@ -767,14 +771,38 @@ class NativeTwitchProviderAdapter:
             "status": data.get("status"),
             "delivery_id": event.delivery_id,
         }
-        if event.event_type == "channel.reward_redemption":
-            self._redemption_status_store.record_creation(
-                **common, created_at=event.occurred_at or "",
-            )
+        self._redemption_status_store.stage_pending_delivery(
+            kind=kind, broadcaster_id=common["broadcaster_id"],
+            redemption_id=common["redemption_id"], reward_id=common["reward_id"],
+            status=common["status"], delivery_id=event.delivery_id,
+            updated_at=timestamp,
+        )
+        if kind == "creation":
+            self._redemption_status_store.record_creation(**common, created_at=timestamp)
         else:
-            self._redemption_status_store.apply_update(
-                **common, updated_at=event.occurred_at or "",
-            )
+            self._redemption_status_store.apply_update(**common, updated_at=timestamp)
+        self._redemption_status_store.clear_pending_delivery(event.delivery_id)
+
+    def _recover_pending_redemption_deliveries(self) -> int:
+        """Finish durable status writes left incomplete by a previous process."""
+        recovered = 0
+        for delivery_id, pending in self._redemption_status_store.pending_deliveries().items():
+            common = {
+                "broadcaster_id": pending["broadcaster_id"],
+                "redemption_id": pending["redemption_id"],
+                "reward_id": pending["reward_id"],
+                "status": pending["status"],
+                "delivery_id": delivery_id,
+            }
+            if pending["kind"] == "creation":
+                self._redemption_status_store.record_creation(
+                    **common, created_at=pending["updated_at"])
+            else:
+                self._redemption_status_store.apply_update(
+                    **common, updated_at=pending["updated_at"])
+            self._redemption_status_store.clear_pending_delivery(delivery_id)
+            recovered += 1
+        return recovered
 
     def _receive_normalized_event(self, event: NormalizedEvent) -> None:
         """Admit verified events and recover persistence without duplicate enqueue."""
@@ -792,6 +820,11 @@ class NativeTwitchProviderAdapter:
                     # never let a retry with a reused ID change its meaning.
                     self._persist_redemption_delivery(pending)
                     self._pending_redemption_deliveries.pop(event.delivery_id, None)
+                    return
+                if event.delivery_id in self._redemption_status_store.pending_deliveries():
+                    # Already admitted by an earlier process; only finish the
+                    # durable status commit, never enqueue the retry twice.
+                    self._recover_pending_redemption_deliveries()
                     return
                 if self._redemption_status_store.has_delivery(event.delivery_id):
                     return
