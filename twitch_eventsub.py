@@ -3135,7 +3135,7 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             states = [self.optional_subscription_status.get(name, {}).get("status")
-                      for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks")]
+                      for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")]
             if states and all(state == "enabled" for state in states):
                 self.broadcaster_subscriptions_status = "enabled"
                 self.broadcaster_subscriptions_error = ""
@@ -3145,7 +3145,7 @@ class TwitchEventSubWebSocketClient:
                     else "unavailable"
                 )
                 failures = [self.optional_subscription_status[name]["reason"]
-                            for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks")
+                            for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")
                             if self.optional_subscription_status.get(name, {}).get("status") != "enabled"]
                 self.broadcaster_subscriptions_error = failures[0] if failures else "Unavailable"
                 result["broadcaster_subscriptions"] = {
