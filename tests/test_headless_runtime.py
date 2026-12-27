@@ -4551,6 +4551,24 @@ class HeadlessRuntimeTests(unittest.TestCase):
             finally:
                 runtime.native_action_service.shutdown()
 
+    def test_custom_reward_redemption_lookup_rejects_invalid_page_arguments(self):
+        runtime = self.make_runtime()
+        runtime.native_twitch_adapter = Mock()
+        try:
+            for kwargs in (
+                {"first": 0}, {"first": 51}, {"first": True},
+                {"status": "PENDING"}, {"after": "bad cursor\n"},
+                {"reward_id": ""},
+            ):
+                with self.subTest(kwargs=kwargs):
+                    with self.assertRaises(ValueError):
+                        runtime.list_twitch_custom_reward_redemptions(
+                            "12345", "reward-1", **kwargs,
+                        )
+            runtime.native_twitch_adapter.list_custom_reward_redemptions_page.assert_not_called()
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_follow_age_requires_current_broadcaster_follower_scope(self):
         from types import SimpleNamespace
 
