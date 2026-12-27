@@ -1,3 +1,6 @@
+## 2026-12-27 — Preserve process-control exceptions in membership lookups
+- Membership condition resolver failures still fail closed for ordinary operational exceptions, but `KeyboardInterrupt` and `SystemExit` are no longer swallowed by a broad `BaseException` handler. Added a KeyboardInterrupt propagation regression; tests not executed.
+
 ## 2026-12-27 — Close membership condition operator fail-open path
 - Membership-group conditions now accept only `is_member` and `is_not_member` at execution time, regardless of editor/UI validation. This prevents `exists`/`not_exists` from converting a failed membership resolver lookup into a successful condition. Added regressions for resolver failure and unsupported operators; tests not executed.
 
