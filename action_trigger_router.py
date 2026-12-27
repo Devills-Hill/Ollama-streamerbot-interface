@@ -317,7 +317,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.shared_chat":
             allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "participant_user_id", "participant_user_login", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
-            allowed = common_keys | {"event_types", "minimum_viewers", "maximum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "to_broadcaster_user_id", "to_broadcaster_user_login", "moderator_user_id", "moderator_user_login"}
+            allowed = common_keys | {"event_types", "minimum_viewers", "maximum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name", "to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login"}
         elif trigger.get("type") == "channel.hype_train":
@@ -1928,6 +1928,20 @@ class NativeActionTriggerRouter:
                     ("moderator_user_id", "moderator_user_login")):
                 if not _matches_twitch_identity_filter(config, event, id_key, login_key):
                     return False
+            for config_key, event_key in (
+                    ("from_broadcaster_user_name", "from_broadcaster_user_name"),
+                    ("to_broadcaster_user_name", "to_broadcaster_user_name")):
+                if config_key in config:
+                    expected_name = config[config_key]
+                    actual_name = event.data.get(event_key)
+                    if (not isinstance(expected_name, str) or not expected_name.strip()
+                            or len(expected_name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in expected_name)
+                            or not isinstance(actual_name, str) or not actual_name.strip()
+                            or len(actual_name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
+                            or expected_name.casefold() != actual_name.casefold()):
+                        return False
         if trigger.get("type") == "channel.update":
             if event.provider != "twitch" or event.event_type != "channel.update":
                 return False
