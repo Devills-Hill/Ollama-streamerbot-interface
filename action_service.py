@@ -2952,7 +2952,7 @@ class NativeActionService:
                 values = {"subscribers": subscribers, "count": len(subscribers),
                           "total": page["total"], "nextCursor": next_cursor or ""}
                 context.variables.set(base, values)
-                context.variables.set(base + "Followers", subscribers)
+                context.variables.set(base + "Subscribers", subscribers)
                 context.variables.set(base + "Count", len(subscribers))
                 context.variables.set(base + "Total", page["total"])
                 context.variables.set(base + "NextCursor", next_cursor or "")
