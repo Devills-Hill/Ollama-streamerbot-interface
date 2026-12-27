@@ -4024,3 +4024,52 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         self.assertEqual(args["totalSubsGifted"], 12)
         self.assertFalse(args["anonymous"])
         self.assertNotIn("gifter", args)
+
+
+class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
+    def test_resub_message_exposes_only_validated_emote_ranges(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.message", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="resub-emotes-1",
+            data={
+                "broadcaster_user_id": "100", "user_id": "200",
+                "tier": "1000", "cumulative_months": 6, "streak_months": 3,
+                "duration_months": 1,
+                "message": {"text": "Hi Kappa!", "emotes": [
+                    {"id": "25", "begin": 3, "end": 7},
+                    {"id": "bad/id", "begin": 3, "end": 7},
+                    {"id": "26", "begin": -1, "end": 1},
+                    {"id": "27", "begin": 4, "end": 99},
+                ]},
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("resub", "channel.subscription")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["message"], "Hi Kappa!")
+        self.assertEqual(args["messageEmotes"], [
+            {"id": "25", "begin": 3, "end": 7, "text": "Kappa"}
+        ])
+        self.assertEqual(args["monthStreak"], 3)
+        self.assertEqual(args["cumulative"], 6)
+
+    def test_subscription_end_explicitly_exposes_ended_state(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.end", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="sub-end-vars-1",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "tier": "3000", "is_gift": False},
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("sub-end", "channel.subscription")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertFalse(args["isSubscribed"])
+        self.assertTrue(args["subscriptionEnded"])
+        self.assertEqual(args["subscriptionTier"], 3000)
+        self.assertEqual(args["subscriptionEventType"], "channel.subscription.end")
