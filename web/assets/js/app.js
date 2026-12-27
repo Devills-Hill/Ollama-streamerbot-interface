@@ -8183,6 +8183,13 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const maxParts=make("input");maxParts.type="number";maxParts.min="1";maxParts.max="256";maxParts.step="1";maxParts.value=String(step.config.max_parts??256);maxParts.setAttribute("aria-label","Maximum number of parts");
       row.append(make("label","Source variable"),source,make("label","Destination variable (array)"),target,make("label","Delimiter"),delimiter,make("label","Maximum parts (1–256)"),maxParts);
       readStepConfig=()=>{if(!maxParts.value.trim())throw new Error("Enter a maximum part count.");return {source_name:source.value.trim(),target_name:target.value.trim(),delimiter:delimiter.value,max_parts:Number(maxParts.value)}};
+     }else if(step.type==="core.text.ends-with"){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"matched";target.setAttribute("aria-label","Destination boolean variable");
+      const suffix=make("input");suffix.maxLength=4096;suffix.value=step.config.suffix??"";suffix.setAttribute("aria-label","Text suffix");
+      const caseSensitive=make("input");caseSensitive.type="checkbox";caseSensitive.checked=step.config.case_sensitive!==false;caseSensitive.setAttribute("aria-label","Case-sensitive suffix matching");
+      row.append(make("label","Source variable"),source,make("label","Destination boolean variable"),target,make("label","Suffix to check"),suffix,make("label","Case-sensitive"),caseSensitive);
+      readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),suffix:suffix.value,case_sensitive:caseSensitive.checked});
      }else if(step.type==="core.text.starts-with"){
       const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
       const target=make("input");target.maxLength=64;target.value=step.config.target_name||"matched";target.setAttribute("aria-label","Destination boolean variable");
