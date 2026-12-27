@@ -2412,8 +2412,20 @@ class NativeActionTriggerRouter:
                         if isinstance(status, str) and status in {"approved", "denied", "invalid"}:
                             moderation_context["automodStatus"] = status
                         message_id = event.data.get("message_id")
-                        if isinstance(message_id, str) and 0 < len(message_id) <= 128:
+                        if isinstance(message_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", message_id, flags=re.ASCII):
                             moderation_context["messageId"] = message_id
+                        message = event.data.get("message")
+                        if isinstance(message, Mapping):
+                            message_text = message.get("text")
+                            if isinstance(message_text, str) and len(message_text) <= 5000 and not any(ord(ch) == 0 for ch in message_text):
+                                moderation_context["automodMessageText"] = message_text
+                                moderation_context["message"] = message_text
+                                moderation_context["rawInput"] = message_text
+                        held_at = event.data.get("held_at")
+                        if isinstance(held_at, str) and len(held_at) <= 64 and re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}T[^\\s]{1,40}", held_at, flags=re.ASCII):
+                            moderation_context["automodHeldAt"] = held_at
+                        if status in {"approved", "denied", "invalid"}:
+                            moderation_context["automodDecision"] = status
                     if event.event_type == "channel.suspicious_user.update":
                         status = event.data.get("low_trust_status")
                         if isinstance(status, str) and status in {"none", "low_trust", "restricted"}:
