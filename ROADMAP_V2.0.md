@@ -1732,3 +1732,8 @@
 ## 2026-12-27 — Enrich Twitch resubscription and end-event variables
 - Resubscription-message triggers now expose bounded, validated Twitch emote ranges (ID, inclusive offsets and matched text) without passing through malformed entries. Subscription-end triggers explicitly expose `subscriptionEnded=True` alongside `isSubscribed=False`.
 - Added focused router regressions for valid/invalid emote ranges and end-state variables. Tests added, not executed.
+
+
+## 2026-12-27 — Publish Twitch chat-notification action context
+- Native Action contexts for Twitch chat notifications now expose validated broadcaster/chatter identity, notice type, system message, message text and explicit anonymity state. Anonymous notices never receive fabricated chatter identity.
+- Added focused regressions for populated and anonymous notification payloads. Tests added, not executed.
