@@ -360,6 +360,58 @@ class TwitchModerationClient:
         finally:
             _close_response(response)
 
+    def set_chat_mode(self, mode: str, enabled: bool, duration: int = 0) -> DeliveryResult:
+        """Toggle follower-only or subscriber-only mode with moderator authorization."""
+        fields = {"follower": "follower_mode", "subscriber": "subscriber_mode"}
+        if mode not in fields or not isinstance(enabled, bool):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Chat mode or enabled flag is invalid.")
+        if mode == "follower" and (isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 129600):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Follower-only duration must be between 0 and 129600 minutes.")
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(scopes, list) or "moderator:manage:chat_settings" not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Moderator chat-settings permission is not granted.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        payload = {fields[mode]: enabled}
+        if mode == "follower" and enabled:
+            payload["follower_mode_duration"] = duration
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
+            response = self.session.patch(
+                "https://api.twitch.tv/helix/chat/settings",
+                params={"broadcaster_id": self.broadcaster_user_id, "moderator_id": moderator_id},
+                headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+                json=payload, timeout=_TIMEOUT, stream=True,
+            )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Chat mode update outcome is unknown; automatic retry is unsafe.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Chat mode update request outcome is unknown; automatic retry is unsafe.")
+        try:
+            if response.status_code == 204:
+                return DeliveryResult("twitch", "twitch", "sent", detail=f"Twitch confirmed {mode}-only mode update.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator chat-settings authorization.")
+            if response.status_code in (400, 404):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the chat mode settings.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch chat-settings rate limit was reached.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="Chat mode update outcome is unknown; automatic retry is unsafe.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the chat mode update.")
+        finally:
+            _close_response(response)
+
     def ban_user(self, user_id: str, reason: str = "") -> DeliveryResult:
         return self._permanent_ban_operation("ban", user_id, reason)
 
