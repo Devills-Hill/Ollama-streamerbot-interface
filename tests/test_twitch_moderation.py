@@ -823,6 +823,25 @@ class TwitchPinnedChatTransportTests(unittest.TestCase):
         self.session.get.return_value = FakeResponse(200, {"data": [{"message_id": "x", "broadcaster_id": "other"}]})
         self.assertEqual(self.client.get_pinned_chat_message().status, "permanent_failure")
 
+    def test_get_pinned_message_rejects_malformed_message_ids_and_closes_response(self):
+        self.oauth.store.status.return_value["scopes"] = ["moderator:read:chat_messages"]
+        for message_id in ("", " leading", "trailing ", "line\\nbreak", "nul\\x00", "café", "x" * 257):
+            response = FakeResponse(200, {"data": [{
+                "message_id": message_id, "broadcaster_id": "1001",
+            }]})
+            self.session.get.return_value = response
+            result = self.client.get_pinned_chat_message()
+            self.assertEqual(result.status, "permanent_failure", repr(message_id))
+            self.assertTrue(response.closed, repr(message_id))
+
+        response = FakeResponse(200, {"data": [{
+            "message_id": "A1-_9", "broadcaster_id": "1001",
+        }]})
+        self.session.get.return_value = response
+        result = self.client.get_pinned_chat_message()
+        self.assertEqual(result["message_id"], "A1-_9")
+        self.assertTrue(response.closed)
+
     def test_pin_update_and_unpin_use_helix_contract(self):
         for method, operation, duration in (
             ("put", self.client.pin_chat_message, 300),
