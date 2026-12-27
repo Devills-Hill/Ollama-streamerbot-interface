@@ -1,3 +1,7 @@
+- 2026-12-27 — Enforce AutoMod trigger identity and decision scope
+- Native AutoMod trigger matching now independently verifies the broadcaster/channel binding and viewer/actor identity, and rejects unknown decision states even when no optional filters are configured. Added regressions for cross-channel, mismatched-viewer and invalid-decision events.
+- Tests added but not executed.
+
 - 2026-12-27 — Route native AutoMod notifications into runtime Actions
 - Added runtime-envelope mappings for held AutoMod messages and moderator approval/denial decisions. Events expose the viewer, moderator, broadcaster, message metadata, moderation level/category or decision status, and delivery metadata for downstream triggers.
 - Added focused mapping tests for both event variants and malformed payload rejection; tests not executed.
