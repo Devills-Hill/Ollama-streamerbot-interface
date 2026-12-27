@@ -1100,3 +1100,7 @@
 
 ## 2026-12-27 — Close remaining cheer and ad-break provider gaps
 - Added unconditional Twitch provider checks for channel cheer and ad-break begin trigger matching. These routes no longer accept a non-Twitch envelope merely because no optional Twitch identity filter was configured. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Enforce Twitch provider for channel metadata events
+- Channel update, stream online/offline, and stream marker triggers now require Twitch provider identity even when no optional filters are set. Added focused cross-provider regression coverage; execution pending.

@@ -1597,6 +1597,23 @@ class TwitchAdBreakAndCheerProviderBoundaryTests(unittest.TestCase):
         self.assertEqual(router.route(event, [action("reject",
             "channel.cheer")]), [])
 
+
+class TwitchChannelMetadataProviderBoundaryTests(unittest.TestCase):
+    def test_channel_update_stream_state_and_marker_reject_other_providers(self):
+        router = NativeActionTriggerRouter()
+        event_types = (
+            "channel.update", "stream.online", "stream.offline",
+            "channel.stream_marker",
+        )
+        for event_type in event_types:
+            event = NormalizedEvent(provider="other", platform="other",
+                event_type=event_type, channel_id="100", account_id="100",
+                actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id="metadata-provider-boundary-" + event_type.replace(".", "-"),
+                data={})
+            with self.subTest(event_type=event_type):
+                self.assertEqual(router.route(event, [action("reject", event_type)]), [])
+
 if __name__ == "__main__":
     unittest.main()
 

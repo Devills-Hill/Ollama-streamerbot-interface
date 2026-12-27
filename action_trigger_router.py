@@ -1126,6 +1126,8 @@ class NativeActionTriggerRouter:
                 if not _matches_twitch_identity_filter(config, event, id_key, login_key):
                     return False
         if trigger.get("type") == "channel.update":
+            if event.provider != "twitch":
+                return False
             for key in ("category_id", "category_name", "language"):
                 if key in config and (not isinstance(config[key], str) or event.data.get(key) != config[key]):
                     return False
@@ -1162,6 +1164,8 @@ class NativeActionTriggerRouter:
                         or not set(required).issubset(labels)):
                     return False
         if trigger.get("type") in {"stream.online", "stream.offline"}:
+            if event.provider != "twitch":
+                return False
             if "stream_id" in config and event.data.get("stream_id") != config["stream_id"]:
                 return False
             if "stream_type" in config and (
@@ -1169,6 +1173,8 @@ class NativeActionTriggerRouter:
                     or event.data.get("stream_type") != config["stream_type"]):
                 return False
         if trigger.get("type") == "channel.stream_marker":
+            if event.provider != "twitch":
+                return False
             description = event.data.get("description")
             position = event.data.get("position_seconds")
             if "description_contains" in config and (
