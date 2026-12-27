@@ -1736,6 +1736,32 @@ class TwitchPredictionTriggerTests(unittest.TestCase):
         self.assertEqual(router.route(event,[action("prediction-low","channel.prediction",config={"minimum_users":6})]),[])
 
 
+
+    def test_prediction_winning_outcome_filter_rejects_malformed_values(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.prediction.end", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:06:00Z", delivery_id="prediction-winning-id",
+            data={"winning_outcome_id": "blue"})
+        for malformed in (None, "", 42, [], "x" * 257, "bad\\nvalue"):
+            with self.subTest(winning_outcome_id=malformed):
+                trigger = action("bad-winning-id", "channel.prediction",
+                    config={"winning_outcome_id": malformed})
+                self.assertEqual(router.route(event, [trigger]), [])
+        matching = action("matching-winning-id", "channel.prediction",
+            config={"winning_outcome_id": "blue"})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+
+    def test_prediction_winning_outcome_filter_only_matches_end(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.prediction.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:06:00Z", delivery_id="prediction-not-end",
+            data={"winning_outcome_id": "blue"})
+        trigger = action("winning-on-progress", "channel.prediction",
+            config={"winning_outcome_id": "blue"})
+        self.assertEqual(NativeActionTriggerRouter().route(event, [trigger]), [])
+
+
 class TwitchGoalTriggerTests(unittest.TestCase):
     def test_goal_progress_percentage_and_type_filters(self):
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.goal.progress",

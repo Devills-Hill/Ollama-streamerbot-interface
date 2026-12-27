@@ -475,3 +475,7 @@
 
 ## 2026-12-27 — Harden native Twitch Poll and Prediction event-type filters
 - Poll and Prediction Actions now use the shared strict unique-string option validator, rejecting malformed, duplicate, unsupported, oversized, and non-list event-type selections consistently with other Twitch lifecycle triggers. Added focused validation regressions; tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch Prediction winning-outcome Action filters
+- Prediction Actions now validate configured winning outcome IDs as non-empty, bounded, control-character-safe strings and require an authoritative string outcome ID on end events. Malformed filters and non-end events fail closed. Added focused regression tests; tests added, not executed.

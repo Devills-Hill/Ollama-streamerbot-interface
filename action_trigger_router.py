@@ -1058,8 +1058,14 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(kinds, {"begin", "progress", "lock", "end"})
                     or kind not in kinds):
                 return False
-            if "winning_outcome_id" in config and (kind != "end" or event.data.get("winning_outcome_id") != config["winning_outcome_id"]):
-                return False
+            if "winning_outcome_id" in config:
+                winning_id = config["winning_outcome_id"]
+                if (kind != "end" or not isinstance(winning_id, str) or not winning_id
+                        or len(winning_id) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in winning_id)
+                        or not isinstance(event.data.get("winning_outcome_id"), str)
+                        or event.data.get("winning_outcome_id") != winning_id):
+                    return False
             for key, field in (("minimum_points", "channel_points"), ("minimum_users", "users")):
                 if key in config:
                     minimum = config[key]
