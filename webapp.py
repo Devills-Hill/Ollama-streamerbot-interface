@@ -6639,7 +6639,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(400, {"error": "Use operation=list with optional page/page_size or cursor, or operation=acknowledge with references."})
                         return
                 except ValueError as exc:
-                    self.send_json(400, {"error": str(exc), "replayed": False})
+                    status = 409 if "changed while browsing" in str(exc) else 400
+                    self.send_json(status, {"error": str(exc), "replayed": False})
                     return
                 except OSError:
                     self.send_json(503, {"error": "Invocation review could not be durably saved; no work was replayed."})
