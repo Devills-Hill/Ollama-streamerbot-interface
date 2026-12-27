@@ -113,7 +113,14 @@ class DurableDispatchDedupeStore:
                 result[key] = item
             return result
 
-        value = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+        try:
+            value = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+            # The persistence file is an untrusted recovery boundary. Invalid
+            # UTF-8, malformed JSON, and adversarial nesting all represent the
+            # same fail-closed condition; do not leak parser implementation
+            # exceptions into claim/release callers.
+            raise ValueError("Durable deduplication store is invalid.") from exc
         records = value.get("fingerprints") if isinstance(value, dict) else None
         if (not isinstance(value, dict)
                 or isinstance(value.get("schema_version"), bool)
