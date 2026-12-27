@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate Native Action command tokens in the editor
+- The dashboard now validates the command-token grammar before saving, enforces 1–25 unique aliases, and reports actionable errors for malformed prefixes, names, and duplicates. Added a focused editor contract test; tests added, not executed.
+
 ## 2026-12-27 — Align Native Action command validation with custom prefixes
 - Updated the action-definition schema validator to accept the same bounded punctuation-prefix grammar as runtime command matching, including aliases and the full 128-character editor limit. Added focused validation coverage for valid and invalid prefixes; tests added, not executed.
 
