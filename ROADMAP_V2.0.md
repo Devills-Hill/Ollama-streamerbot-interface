@@ -6782,3 +6782,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Corrected `channel.ban` / `channel.unban` subscription conditions to broadcaster-only and added the required `channel:moderate` broadcaster OAuth scope, matching Twitch's documented authorization contract. Added subscription-shape regressions; tests not executed.
 
 - Added offline runtime replay coverage for native `channel.ban` and `channel.unban` trigger dispatch through the real intake queue and Native Action scheduler. Tests added but not executed.
+
+- Fixed a stale moderator-ID argument in session subscription-spec construction that would otherwise raise during moderation-family setup after the broadcaster-only contract change. Added session-wiring regression coverage to verify both moderation subscriptions are registered and reported enabled. Tests added, not executed.
