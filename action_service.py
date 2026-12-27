@@ -1670,17 +1670,20 @@ class NativeActionService:
                         or args.get("platform") != "twitch"
                         or args.get("event_type") != "channel.chat.message"
                         or not isinstance(args.get("channel_id"), str)
-                        or not args.get("channel_id").strip()
+                        or not re.fullmatch(r"[0-9]{1,32}", args.get("channel_id"), flags=re.ASCII)
                         or not isinstance(event, Mapping)):
                     return StepExecutionOutcome("The triggering event is not a verified Twitch chat message.")
                 broadcaster_id = event.get("broadcaster_user_id")
                 if (not isinstance(broadcaster_id, str)
-                        or not broadcaster_id.strip()
+                        or not re.fullmatch(r"[0-9]{1,32}", broadcaster_id, flags=re.ASCII)
                         or broadcaster_id != args.get("channel_id")):
                     return StepExecutionOutcome("The triggering chat message has no verified matching channel identity.")
                 reply_parent_message_id = event.get("message_id")
                 if (not isinstance(reply_parent_message_id, str)
-                        or not reply_parent_message_id.strip() or len(reply_parent_message_id) > 256):
+                        or not reply_parent_message_id
+                        or len(reply_parent_message_id) > 256
+                        or not reply_parent_message_id.isascii()
+                        or any(ord(char) < 33 or ord(char) > 126 for char in reply_parent_message_id)):
                     return StepExecutionOutcome("The triggering chat message has no verified reply identity.")
             try:
                 message = interpolate_template(template, context.arguments, context.variables)
