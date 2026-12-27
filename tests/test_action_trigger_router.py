@@ -5530,3 +5530,32 @@ class TwitchFollowRewardIdentityPayloadRegressionTests(unittest.TestCase):
     def test_redemption_accepts_valid_scoped_payload(self):
         trigger = {"type": "channel.reward_redemption", "config": {}}
         self.assertTrue(matches_trigger(trigger, self._redemption()))
+
+
+class TwitchAdBreakPayloadValidationRegressionTests(unittest.TestCase):
+    def _event(self, data=None, channel_id="100"):
+        payload = {"duration_seconds": 60, "is_automatic": True,
+            "broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "started_at": "2026-12-27T12:00:00Z"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+            channel_id=channel_id, data=payload)
+
+    def test_ad_break_requires_duration(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        event = self._event()
+        event.data.pop("duration_seconds")
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_ad_break_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_ad_break_rejects_malformed_started_at(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"started_at": "later"})))
+
+    def test_ad_break_accepts_valid_payload(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {"minimum_duration_seconds": 30}}
+        self.assertTrue(matches_trigger(trigger, self._event()))
