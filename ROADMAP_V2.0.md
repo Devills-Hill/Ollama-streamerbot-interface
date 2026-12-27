@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize deeply nested recovery audit records
+- Recovery audit-chain parsing now converts JSON recursion failures into the integrity error used for corrupt records. Added a focused regression; tests not executed.
+
 ## 2026-12-27 — Normalize deeply nested recovery checkpoint JSON failures
 - Recovery anchor and checkpoint-history readers now translate parser recursion failures into the documented integrity error. Added focused regressions for both stores; tests not executed.
 
