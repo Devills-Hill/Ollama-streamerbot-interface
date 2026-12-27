@@ -2454,6 +2454,42 @@ class NativeActionTriggerRouter:
                         key: value for key, value in moderation_context.items()
                         if value is not None
                     })
+                if event.provider == "twitch" and event.event_type in {
+                    "channel.moderator.add", "channel.moderator.remove",
+                    "channel.vip.add", "channel.vip.remove",
+                }:
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    user_id = event.data.get("user_id")
+                    scope_valid = (
+                        _is_twitch_user_id(broadcaster_id)
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                        and _is_twitch_user_id(user_id)
+                    )
+                    membership = "moderator" if ".moderator." in event.event_type else "vip"
+                    operation = event.event_type.rsplit(".", 1)[-1]
+                    fields = {
+                        "broadcastUserId": broadcaster_id if scope_valid else None,
+                        "broadcastUser": event.data.get("broadcaster_user_name") if scope_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if scope_valid else None,
+                        "userId": user_id if scope_valid else None,
+                        "userType": "twitch" if scope_valid else None,
+                        "membershipType": membership,
+                        "membershipAction": operation,
+                        "isModerator": (operation == "add") if scope_valid and membership == "moderator" else None,
+                        "isVip": (operation == "add") if scope_valid and membership == "vip" else None,
+                    }
+                    login = event.data.get("user_login")
+                    name = event.data.get("user_name")
+                    if scope_valid:
+                        if isinstance(login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", login, flags=re.ASCII):
+                            fields["userName"] = login
+                        if isinstance(name, str) and 0 < len(name) <= 100:
+                            fields["user"] = name
+                    action_arguments.update({
+                        key: value for key, value in fields.items()
+                        if value is not None
+                    })
                 if event.event_type in {"quote.added", "quote.shown"}:
                     quote = event.data.get("quote")
                     if not isinstance(quote, Mapping):
