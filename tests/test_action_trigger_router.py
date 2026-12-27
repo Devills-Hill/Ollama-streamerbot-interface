@@ -4824,3 +4824,17 @@ class TwitchShoutoutViewerBoundsRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
             data={"viewer_count": 10_000_001})
         self.assertFalse(matches_trigger(trigger, event))
+
+
+class TwitchSharedChatParticipantBoundsRegressionTests(unittest.TestCase):
+    def test_shared_chat_rejects_out_of_range_configured_minimum(self):
+        trigger = {"type": "channel.shared_chat", "config": {"minimum_participants": 10_000_001}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+            data={"participants": [{}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_shared_chat_requires_participant_list_when_threshold_configured(self):
+        trigger = {"type": "channel.shared_chat", "config": {"minimum_participants": 1}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+            data={})
+        self.assertFalse(matches_trigger(trigger, event))
