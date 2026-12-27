@@ -1490,12 +1490,12 @@ class NativeTwitchProviderAdapter:
 
     def disconnect(self) -> None:
         self._stop_redemption_reconciliation()
+        if self._websocket is not None and not self._websocket.stop():
+            # Keep the lifecycle reporter attached while shutdown is incomplete;
+            # ProviderRegistry may retry disconnect after the worker exits.
+            raise RuntimeError("The Twitch EventSub worker did not stop cleanly.")
         reporter = self._lifecycle_reporter
         self._lifecycle_reporter = None
-        if self._websocket is not None and not self._websocket.stop():
-            # ProviderRegistry must retain this adapter when a worker has not
-            # exited, so shutdown can be diagnosed and retried.
-            raise RuntimeError("The Twitch EventSub worker did not stop cleanly.")
         if reporter is not None:
             reporter(ProviderLifecycleState.REGISTERED)
 
