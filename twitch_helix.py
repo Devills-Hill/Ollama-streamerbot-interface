@@ -404,6 +404,37 @@ class TwitchHelixClient:
             raise TwitchHelixMutationUnknownError("Twitch accepted a clip request but returned an invalid clip identity; check your Clips dashboard.")
         return {"clip_id":clip_id,"edit_url":edit_url,"broadcaster_id":ids[0]}
 
+
+    def create_stream_marker(self,broadcaster_id: str,access_token: str,description: str="")->dict[str,Any]:
+        """Create one stream marker; never retry a potentially accepted request."""
+        ids=self._values([broadcaster_id],"user ID")
+        if len(ids)!=1 or re.fullmatch(r"[0-9]{1,32}",ids[0]) is None: raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if not isinstance(access_token,str) or not access_token or len(access_token)>8192 or any(ord(c)<33 or ord(c)==127 for c in access_token): raise ValueError("A valid broadcaster access token is required.")
+        if not isinstance(description,str) or len(description)>140 or any(ord(c)<32 or ord(c)==127 for c in description): raise ValueError("Marker description must be at most 140 characters without control characters.")
+        payload={"user_id":ids[0]}
+        if description: payload["description"]=description
+        try:
+            response=self._session.post("https://api.twitch.tv/helix/streams/markers",json=payload,headers={"Authorization":f"Bearer {access_token}","Client-Id":self._client_id},timeout=_TIMEOUT,stream=True,allow_redirects=False)
+        except requests.RequestException: raise TwitchHelixMutationUnknownError("Twitch may have created the stream marker; inspect VOD markers before retrying.") from None
+        try:
+            status=response.status_code
+            if status==401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status==403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
+            if status==429: raise TwitchHelixRateLimitError("Twitch marker creation is rate limited; no automatic retry was made.")
+            if status>=500: raise TwitchHelixMutationUnknownError("Twitch may have created the stream marker; inspect VOD markers before retrying.")
+            if status!=200: raise TwitchHelixRequestError("Twitch rejected stream marker creation.")
+            try: data=read_bounded_json(response,max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError,TypeError): raise TwitchHelixMutationUnknownError("Twitch may have created the marker but its acknowledgement was unreadable; inspect VOD markers before retrying.") from None
+        except requests.RequestException: raise TwitchHelixMutationUnknownError("Twitch may have created the stream marker; inspect VOD markers before retrying.") from None
+        finally: response.close()
+        records=data.get("data") if isinstance(data,dict) else None
+        if not isinstance(records,list) or len(records)!=1 or not isinstance(records[0],dict):
+            raise TwitchHelixMutationUnknownError("Twitch may have created the marker but returned no usable identity; inspect VOD markers before retrying.")
+        item=records[0]; marker_id=item.get("id"); created=item.get("created_at"); position=item.get("position_seconds"); user_id=item.get("user_id")
+        if not isinstance(marker_id,str) or not marker_id or len(marker_id)>128 or user_id!=ids[0] or not isinstance(created,str) or len(created)>64 or isinstance(position,bool) or not isinstance(position,int) or position<0:
+            raise TwitchHelixMutationUnknownError("Twitch may have created the marker but returned invalid marker metadata; inspect VOD markers before retrying.")
+        return {"marker_id":marker_id,"created_at":created,"position_seconds":position,"user_id":ids[0],"description":description}
+
     def update_channel_category(self,broadcaster_id: str,game_id: str,access_token: str)->bool:
         """Submit one category mutation; ambiguous outcomes are never retried."""
         ids=self._values([broadcaster_id],"user ID")
