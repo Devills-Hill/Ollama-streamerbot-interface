@@ -5956,3 +5956,31 @@ class TwitchShoutoutEventSubTests(unittest.TestCase):
         self.assertEqual(event.actor_id,"456")
         frame["payload"]["event"]["viewer_count"]=True
         with self.assertRaises(TwitchEventSubError): normalize_shoutout_notification(frame,broadcaster_user_id="123")
+
+
+class TwitchSharedChatEventSubTests(unittest.TestCase):
+    def test_shared_chat_begin_validates_host_and_participants(self):
+        from twitch_eventsub import normalize_shared_chat_notification
+        frame={"metadata":{"message_id":"shared-begin-1","message_type":"notification",
+            "message_timestamp":"2026-12-27T00:00:00Z","subscription_type":"channel.shared_chat.begin",
+            "subscription_version":"1"},"payload":{"event":{"session_id":"session-1",
+            "broadcaster_user_id":"123","broadcaster_user_login":"streamer","broadcaster_user_name":"Streamer",
+            "host_broadcaster_user_id":"456","host_broadcaster_user_login":"host","host_broadcaster_user_name":"Host",
+            "participants":[{"broadcaster_user_id":"123","broadcaster_user_login":"streamer","broadcaster_user_name":"Streamer"},
+                            {"broadcaster_user_id":"456","broadcaster_user_login":"host","broadcaster_user_name":"Host"}]}}}
+        event=normalize_shared_chat_notification(frame,broadcaster_user_id="123")
+        self.assertEqual(event.event_type,"channel.shared_chat.begin")
+        self.assertEqual(len(event.data["participants"]),2)
+        self.assertEqual(event.data["host_broadcaster_user_id"],"456")
+
+    def test_shared_chat_end_does_not_require_participants_and_rejects_mismatch(self):
+        from twitch_eventsub import normalize_shared_chat_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"shared-end-1","message_type":"notification",
+            "message_timestamp":"2026-12-27T00:00:00Z","subscription_type":"channel.shared_chat.end",
+            "subscription_version":"1"},"payload":{"event":{"session_id":"session-1",
+            "broadcaster_user_id":"123","broadcaster_user_login":"streamer","broadcaster_user_name":"Streamer",
+            "host_broadcaster_user_id":"456","host_broadcaster_user_login":"host","host_broadcaster_user_name":"Host"}}}
+        event=normalize_shared_chat_notification(frame,broadcaster_user_id="123")
+        self.assertNotIn("participants",event.data)
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shared_chat_notification(frame,broadcaster_user_id="999")
