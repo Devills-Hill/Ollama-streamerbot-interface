@@ -1709,3 +1709,14 @@ class TwitchGoalTriggerTests(unittest.TestCase):
         self.assertEqual(len(router.route(event,[action("goal","channel.goal",config={
             "event_types":["progress"],"goal_type":"follower","minimum_progress_percent":70})])),1)
         self.assertEqual(router.route(event,[action("goal-low","channel.goal",config={"minimum_progress_percent":80})]),[])
+
+
+class TwitchCharityTriggerTests(unittest.TestCase):
+    def test_charity_donation_currency_and_amount_filters(self):
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.charity_campaign.donate",
+            channel_id="123",actor_id="456",occurred_at="2026-12-27T00:30:00Z",
+            delivery_id="charity-route",data={"amount":{"value":2500,"decimal_places":2,"currency":"USD"}})
+        router=NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event,[action("charity","channel.charity",config={
+            "event_types":["donate"],"currency":"USD","minimum_amount":2000})])),1)
+        self.assertEqual(router.route(event,[action("charity-low","channel.charity",config={"minimum_amount":3000})]),[])
