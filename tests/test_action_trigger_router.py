@@ -5223,3 +5223,46 @@ class TwitchPollChoicePayloadRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
             data={"choices": [{"id": "choice-1", "title": "Choice", "votes": 1}]})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchGoalPayloadRegressionTests(unittest.TestCase):
+    def test_goal_rejects_oversized_current_amount_without_filter(self):
+        trigger = {"type": "channel.goal", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+            data={"current_amount": 10_000_000_001, "target_amount": 100})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_goal_rejects_zero_target_amount(self):
+        trigger = {"type": "channel.goal", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+            data={"current_amount": 10, "target_amount": 0})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_goal_accepts_valid_unfiltered_amounts(self):
+        trigger = {"type": "channel.goal", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+            data={"current_amount": 10, "target_amount": 100})
+        self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchPredictionOutcomeTextRegressionTests(unittest.TestCase):
+    def test_prediction_rejects_oversized_outcome_title(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+            data={"outcomes": [{"id": "outcome-1", "title": "x" * 101,
+                "channel_points": 1, "users": 1}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_prediction_rejects_control_character_in_outcome_id(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+            data={"outcomes": [{"id": "bad\nid", "title": "Yes",
+                "channel_points": 1, "users": 1}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_prediction_accepts_valid_unfiltered_outcome(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+            data={"outcomes": [{"id": "outcome-1", "title": "Yes",
+                "channel_points": 1, "users": 1}]})
+        self.assertTrue(matches_trigger(trigger, event))
