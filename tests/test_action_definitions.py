@@ -871,6 +871,32 @@ class ActionDefinitionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     _validate_trigger_config("chat.message", {"user_id": value})
 
+    def test_chat_command_trigger_validates_aliases_roles_and_argument_filters(self):
+        from action_definitions import _validate_trigger_config
+        normalized = _validate_trigger_config("chat.command", {
+            "commands": ["!hello", "!hi"], "required_roles": ["moderator"],
+            "excluded_roles": ["subscriber"], "arguments_contains": "please",
+            "minimum_arguments": 1, "maximum_arguments": 3,
+            "argument_index": 0, "argument_equals": "please",
+        })
+        self.assertEqual(normalized["commands"], ["!hello", "!hi"])
+        invalid_configs = (
+            {"command": "!hello", "commands": ["!hi"]},
+            {"commands": ["!hello", "!HELLO"]},
+            {"commands": ["hello"]},
+            {"command": "!hello", "required_roles": ["owner"]},
+            {"command": "!hello", "excluded_roles": ["vip", "vip"]},
+            {"command": "!hello", "minimum_arguments": 4, "maximum_arguments": 2},
+            {"command": "!hello", "argument_index": 0},
+            {"command": "!hello", "argument_equals": "x"},
+            {"command": "!hello", "minimum_arguments": True},
+            {"command": "!hello", "arguments_contains": ""},
+        )
+        for config in invalid_configs:
+            with self.subTest(config=config):
+                with self.assertRaises(ValueError):
+                    _validate_trigger_config("chat.command", config)
+
 if __name__ == "__main__":
     unittest.main()
 

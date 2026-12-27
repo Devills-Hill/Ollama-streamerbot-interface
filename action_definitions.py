@@ -1204,15 +1204,57 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
     if trigger_type == "chat.command":
-        allowed = common | {"command", "case_sensitive"}
+        allowed = common | {"command", "commands", "case_sensitive", "required_roles",
+                            "excluded_roles", "arguments_contains", "arguments_equals",
+                            "arguments_starts_with", "arguments_ends_with",
+                            "minimum_arguments", "maximum_arguments", "argument_index",
+                            "argument_equals"}
         if set(config) - allowed:
             raise ValueError("Chat command trigger contains unsupported fields.")
-        config["command"] = _bounded_text(config.get("command"), "Trigger command", 64)
-        if not config["command"].startswith("!") or any(ch.isspace() for ch in config["command"]):
-            raise ValueError("Chat command must be a single command token beginning with !.")
+        if ("command" in config) == ("commands" in config):
+            raise ValueError("Chat command trigger requires exactly one command or commands list.")
+        if "command" in config:
+            config["command"] = _bounded_text(config["command"], "Trigger command", 121)
+            commands = [config["command"]]
+        else:
+            commands = config["commands"]
+            if (not isinstance(commands, list) or not commands or len(commands) > 25
+                    or any(not isinstance(item, str)
+                           or not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", item)
+                           for item in commands)
+                    or len({item.casefold() for item in commands}) != len(commands)):
+                raise ValueError("Chat command commands must be 1–25 unique valid command tokens.")
+            config["commands"] = commands
+        if any(not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", item) for item in commands):
+            raise ValueError("Chat command must be a single valid command token beginning with !.")
         if "case_sensitive" in config and not isinstance(config["case_sensitive"], bool):
             raise ValueError("Chat command case_sensitive must be a boolean.")
         config.setdefault("case_sensitive", False)
+        supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+        for key in ("required_roles", "excluded_roles"):
+            if key in config:
+                roles = config[key]
+                if (not isinstance(roles, list) or not roles or len(roles) > len(supported_roles)
+                        or any(not isinstance(role, str) or role not in supported_roles for role in roles)
+                        or len(set(roles)) != len(roles)):
+                    raise ValueError(f"Chat command {key} must contain unique supported roles.")
+        for key in ("arguments_contains", "arguments_equals",
+                    "arguments_starts_with", "arguments_ends_with"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", 500)
+        for key in ("minimum_arguments", "maximum_arguments", "argument_index"):
+            if key in config:
+                value = config[key]
+                limit = 99 if key == "argument_index" else 100
+                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= limit:
+                    raise ValueError(f"Chat command {key} must be an integer between 0 and {limit}.")
+        if ("minimum_arguments" in config and "maximum_arguments" in config
+                and config["minimum_arguments"] > config["maximum_arguments"]):
+            raise ValueError("Chat command minimum_arguments cannot exceed maximum_arguments.")
+        if ("argument_index" in config) != ("argument_equals" in config):
+            raise ValueError("Chat command argument_index and argument_equals must be configured together.")
+        if "argument_equals" in config:
+            config["argument_equals"] = _bounded_text(config["argument_equals"], "Trigger argument_equals", 256)
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
