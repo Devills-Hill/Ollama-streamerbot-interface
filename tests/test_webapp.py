@@ -6223,6 +6223,32 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         self.assertTrue(captured["status"].startswith("409 "), body.decode())
         self.assertFalse(json.loads(body)["replayed"])
 
+    def test_acknowledgement_remains_successful_when_activity_audit_fails(self):
+        headers = {"Content-Type": "application/json"}
+        service = Mock()
+        service.acknowledge_interrupted_invocations.return_value = {
+            "acknowledged_count": 1, "revision": 6,
+            "replayed": False, "state_changed": True,
+        }
+        runtime = Mock()
+        runtime.native_action_service = service
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
+             patch.object(webapp, "RUNTIME", runtime), \\
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+             patch.object(webapp.LOG, "exception") as log_exception:
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({
+                    "operation": "acknowledge", "references": ["a" * 64],
+                }).encode())
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        result = json.loads(body)
+        self.assertEqual(result["acknowledged_count"], 1)
+        self.assertFalse(result["audit_recorded"])
+        self.assertFalse(result["replayed"])
+        service.acknowledge_interrupted_invocations.assert_called_once_with(["a" * 64])
+        log_exception.assert_called_once()
+
     def test_acknowledgement_with_disabled_journal_returns_service_unavailable(self):
         headers = {"Content-Type": "application/json"}
         service = Mock()
