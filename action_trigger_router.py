@@ -280,7 +280,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
             allowed = common_keys | {"category", "level", "status", "message_contains", "message_equals", "message_starts_with", "message_ends_with", "message_not_contains"}
         elif trigger.get("type") == "channel.subscription":
-            allowed = common_keys | {"tier", "is_gift", "event_types", "user_id", "user_login"}
+            allowed = common_keys | {"tier", "is_gift", "event_types", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "target_channel_id", "target_channel_login"}
         elif trigger.get("type") == "channel.chat.notification":
@@ -2590,6 +2590,17 @@ class NativeActionTriggerRouter:
             if "user_id" in config or "user_login" in config:
                 if event.provider != "twitch" or not _matches_twitch_identity_filter(
                         config, event, "user_id", "user_login"):
+                    return False
+            if "user_name" in config:
+                expected_name = config["user_name"]
+                actual_name = event.data.get("user_name")
+                if (not isinstance(expected_name, str) or not expected_name.strip()
+                        or len(expected_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in expected_name)
+                        or not isinstance(actual_name, str) or not actual_name.strip()
+                        or len(actual_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
+                        or expected_name.casefold() != actual_name.casefold()):
                     return False
         if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             if event.provider != "twitch":
