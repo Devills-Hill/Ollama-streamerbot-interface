@@ -1,3 +1,6 @@
+## 2026-12-27 — Report incomplete Twitch overflow-history scans
+- Provider recovery now distinguishes complete scans from partial scans. It reports when managed rewards exceed the configured reward limit, when a five-page redemption cursor remains, or when reward/cursor metadata is malformed. Results include reward/page coverage and structured partial reasons. The API returns HTTP 206 for partial recovery and audits scan coverage; the dashboard explains incomplete results instead of presenting them as complete. Added adapter and UI contract tests. Tests added, not executed.
+
 ## 2026-12-27 — Preserve actual status in status-agnostic Twitch redemption history results
 - Helix redemption page normalization now returns each record's authoritative status instead of echoing the optional query filter (`None` when querying all statuses). Added a regression assertion for a fulfilled record returned by a status-agnostic query. Tests added, not executed.
 
