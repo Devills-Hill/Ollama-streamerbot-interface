@@ -4356,6 +4356,30 @@ class TwitchEventSubMissingDeliveryIdentityTests(unittest.TestCase):
 
 
 class TwitchEventSubTimestampFormatTests(unittest.TestCase):
+    def test_ad_break_rejects_space_separated_started_at(self):
+        frame = {"metadata": {"message_type": "notification",
+                              "subscription_type": "channel.ad_break.begin",
+                              "subscription_version": "1", "message_id": "delivery:ad"},
+                 "payload": {"event": {"broadcaster_user_id": "123",
+                                       "duration_seconds": 30, "is_automatic": False,
+                                       "started_at": "2026-12-24 12:00:00+00:00"}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_ad_break_begin_notification(frame, broadcaster_user_id="123")
+
+    def test_raid_rejects_space_separated_message_timestamp(self):
+        frame = {"metadata": {"message_type": "notification", "subscription_type": "channel.raid",
+                              "subscription_version": "1", "message_id": "delivery:raid",
+                              "message_timestamp": "2026-12-24 12:00:00+00:00"},
+                 "payload": {"event": {"from_broadcaster_user_id": "456",
+                                       "from_broadcaster_user_login": "source",
+                                       "from_broadcaster_user_name": "Source",
+                                       "to_broadcaster_user_id": "123",
+                                       "to_broadcaster_user_login": "target",
+                                       "to_broadcaster_user_name": "Target", "viewers": 1}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_raid_notification(frame, broadcaster_user_id="123")
+
+class TwitchEventSubTimestampFormatTests(unittest.TestCase):
     def test_shared_timestamp_validator_rejects_space_separator(self):
         from twitch_eventsub import _validated_eventsub_timestamp
         with self.assertRaises(TwitchEventSubError):

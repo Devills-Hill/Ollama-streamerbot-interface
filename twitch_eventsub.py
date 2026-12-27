@@ -282,19 +282,9 @@ def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
     automatic = event.get("is_automatic")
     started_at = event.get("started_at")
     if (isinstance(duration, bool) or not isinstance(duration, int)
-            or not 0 <= duration <= 86400
-            or not isinstance(automatic, bool)
-            or not isinstance(started_at, str) or not started_at.strip() or len(started_at) > 80
-            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in started_at)):
+            or not 0 <= duration <= 86400 or not isinstance(automatic, bool)):
         raise TwitchEventSubError("EventSub ad-break details are invalid.")
-    # Twitch documents started_at as the start of this ad break. Validate it
-    # before publishing it as occurred_at; a non-empty string is not enough.
-    try:
-        parsed_started_at = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
-    except ValueError:
-        raise TwitchEventSubError("EventSub ad-break start timestamp is invalid.") from None
-    if parsed_started_at.tzinfo is None or parsed_started_at.utcoffset() is None:
-        raise TwitchEventSubError("EventSub ad-break start timestamp must include a timezone.")
+    started_at = _validated_eventsub_timestamp(started_at, "ad-break started_at")
     data = {
         "broadcaster_user_id": broadcaster_user_id,
         "duration_seconds": duration,
@@ -679,15 +669,7 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     if isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0 or viewers > 10000000:
         raise TwitchEventSubError("EventSub raid viewer count is invalid.")
     occurred_at = metadata.get("message_timestamp")
-    if (not isinstance(occurred_at, str) or not occurred_at.strip() or len(occurred_at) > 80
-            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in occurred_at)):
-        raise TwitchEventSubError("EventSub raid timestamp is invalid.")
-    try:
-        parsed_occurred_at = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
-    except ValueError:
-        raise TwitchEventSubError("EventSub raid timestamp is invalid.") from None
-    if parsed_occurred_at.tzinfo is None or parsed_occurred_at.utcoffset() is None:
-        raise TwitchEventSubError("EventSub raid timestamp must include a timezone.")
+    occurred_at = _validated_eventsub_timestamp(occurred_at, "raid message_timestamp")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=RAID_EVENT_TYPE,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=source_values[0],

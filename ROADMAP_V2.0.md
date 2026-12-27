@@ -1,3 +1,6 @@
+## 2026-12-27 — Unify remaining Twitch EventSub timestamp boundaries
+- Ad-break start and raid message timestamps now use the shared RFC3339 validator, including strict date-time separator, timezone and control-character checks. Added focused malformed timestamp regressions. Tests added, not executed.
+
 ## 2026-12-27 — Enforce RFC3339 date-time separator across EventSub timestamps
 - The shared EventSub timestamp validator now rejects ISO-like timestamps with a space separator while retaining lowercase `t` support. This closes malformed-time acceptance across normalizers using the shared boundary. Added focused format and compatibility tests. Tests added, not executed.
 
