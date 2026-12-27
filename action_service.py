@@ -414,15 +414,18 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch shoutout is unavailable or execution was cancelled.")
             arguments = context.arguments.snapshot()
             broadcaster_id = arguments.get("broadcaster_id")
+            moderator_id = arguments.get("moderator_id")
             target_user_id = config.get("user_id")
             safety_check = context.metadata.get("_native_action_safety_check")
-            if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
-                    or len(broadcaster_id) > 256
-                    or not isinstance(target_user_id, str) or not target_user_id.strip()
-                    or len(target_user_id) > 32 or not target_user_id.isascii()
-                    or not target_user_id.isdecimal() or target_user_id == broadcaster_id
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii()
+                    or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                    or not isinstance(moderator_id, str) or not moderator_id.isascii()
+                    or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
+                    or not isinstance(target_user_id, str) or not target_user_id.isascii()
+                    or not target_user_id.isdecimal() or not 1 <= len(target_user_id) <= 32
+                    or target_user_id == broadcaster_id
                     or not callable(safety_check) or not _safety_check_allows(safety_check)):
-                return StepExecutionOutcome("Shoutout target or runtime authorization is unavailable.")
+                return StepExecutionOutcome("Shoutout target or runtime moderator authorization is unavailable.")
             final_safety_check = execution_safety_check(context, cancellation, safety_check)
             try:
                 if not final_safety_check():
