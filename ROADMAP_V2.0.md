@@ -1,3 +1,6 @@
+## 2026-12-27 — Guard membership group revision exhaustion
+- Membership mutations and full-document imports now fail closed before changing persisted state when the optimistic revision reaches its supported maximum. Added regressions verifying both paths leave the original bytes untouched; tests not executed.
+
 ## 2026-12-27 — Reject unhashable journal lifecycle statuses
 - Queue admission now type-checks the durable lifecycle status before set membership validation. Array/object status values therefore degrade the journal cleanly instead of leaking `TypeError` while leaving admission enabled. Added focused malformed-status regressions; tests not executed.
 
