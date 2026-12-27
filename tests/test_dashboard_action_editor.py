@@ -82,4 +82,4 @@ def test_twitch_eventsub_dashboard_exposes_required_retry_blocked_and_exhausted_
 
 def test_membership_group_backup_export_uses_valid_escaped_newline():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
-    assert 'JSON.stringify(documentData,null,2)+"\\\\n"' in app
+    assert 'JSON.stringify(documentData,null,2)+"\\n"' in app
