@@ -19,6 +19,11 @@ function renderDispatchHealth(snapshot){
  const blocked=profiles.reduce((total,item)=>total+(Number.isSafeInteger(item?.output_blocked)&&item.output_blocked>=0?item.output_blocked:0),0);
  const warnings=[];
  if(worker!=="running")warnings.push("workers "+worker);
+ const queueDepth=Number.isSafeInteger(snapshot.queue_depth)&&snapshot.queue_depth>=0?snapshot.queue_depth:null;
+ if(worker==="stopped"&&queueDepth!==null&&queueDepth>0)
+  warnings.push("workers stopped with "+queueDepth+" pending event(s); restart dispatch workers to resume processing");
+ else if(worker==="stopping"&&queueDepth!==null&&queueDepth>0)
+  warnings.push(queueDepth+" event(s) waiting for workers to finish draining");
  if(health!=="healthy")warnings.push("worker health "+health);
  if(history!=="enabled")warnings.push("history "+history);
  if(dedupe!=="healthy")warnings.push("dedupe "+dedupe);
