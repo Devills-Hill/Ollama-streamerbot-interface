@@ -12,6 +12,16 @@ from collections import deque
 from typing import Any, Callable
 
 
+def _finite_timestamp(value: Any) -> bool:
+    """Reject booleans, non-numbers, non-finite values and oversized integers."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 class DispatchGate:
     """In-process profile/user cooldown and per-minute burst gate."""
 
@@ -101,8 +111,7 @@ class DispatchGate:
         timestamp = self._clock() if now is None else now
         cooldown = profile.get("cooldown_seconds", 0)
         limit = profile.get("rate_limit_per_minute", 1)
-        if (isinstance(timestamp, bool) or not isinstance(timestamp, (int, float))
-                or not math.isfinite(timestamp)
+        if (not _finite_timestamp(timestamp)
                 or isinstance(cooldown, bool) or not isinstance(cooldown, int) or cooldown < 0
                 or isinstance(per_user, bool) or not isinstance(per_user, int) or per_user < 0
                 or isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 120):
@@ -191,8 +200,7 @@ class DispatchGate:
         cooldown = profile.get("cooldown_seconds", 0)
         per_user = profile.get("per_user_cooldown_seconds", 0)
         limit = profile.get("rate_limit_per_minute", 1)
-        if (isinstance(timestamp, bool) or not isinstance(timestamp, (int, float))
-                or not math.isfinite(timestamp)
+        if (not _finite_timestamp(timestamp)
                 or isinstance(cooldown, bool) or not isinstance(cooldown, int) or cooldown < 0
                 or isinstance(per_user, bool) or not isinstance(per_user, int) or per_user < 0
                 or isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 120):
