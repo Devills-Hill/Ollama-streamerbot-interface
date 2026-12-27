@@ -4848,6 +4848,35 @@ class TwitchWarningFilterRegressionTests(unittest.TestCase):
         self.assertFalse(router._matches({"type": "channel.warning",
             "enabled": True, "config": {"reason_contains": "harassment"}}, missing_reason))
 
+    def test_warning_message_supports_complete_text_filter_set(self):
+        router = NativeActionTriggerRouter()
+        event = self._event(message="Please follow the chat rules")
+        for key, value in (
+            ("message_contains", "FOLLOW"),
+            ("message_not_contains", "spam"),
+            ("message_equals", "Please follow the chat rules"),
+            ("message_starts_with", "PLEASE"),
+            ("message_ends_with", "RULES"),
+        ):
+            with self.subTest(key=key):
+                self.assertTrue(router._matches({"type": "channel.warning",
+                    "enabled": True, "config": {key: value}}, event))
+        for key, value in (
+            ("message_contains", "spam"),
+            ("message_not_contains", "FOLLOW"),
+            ("message_equals", "different"),
+            ("message_starts_with", "different"),
+            ("message_ends_with", "different"),
+            ("message_equals", ""),
+            ("message_contains", "x" * 501),
+        ):
+            with self.subTest(key=key, value=value):
+                self.assertFalse(router._matches({"type": "channel.warning",
+                    "enabled": True, "config": {key: value}}, event))
+        missing_message = self._event(message=None)
+        self.assertFalse(router._matches({"type": "channel.warning",
+            "enabled": True, "config": {"message_contains": "please"}}, missing_message))
+
     def test_warning_message_filter_accepts_nested_message_text(self):
         router = NativeActionTriggerRouter()
         event = self._event()
