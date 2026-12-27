@@ -2409,7 +2409,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return self._run_native_twitch_adapter_mutation(
                 adapter, "pinned-message update",
                 lambda: adapter.pin_chat_message(message_id, duration_seconds),
-                pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:chat_messages"),
+                pre_dispatch_check=lambda: self.native_twitch_adapter is adapter and final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:chat_messages"),
             )
         if operation == "update":
             return self._run_native_twitch_adapter_mutation(
