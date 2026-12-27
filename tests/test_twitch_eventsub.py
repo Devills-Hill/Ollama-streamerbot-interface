@@ -5556,6 +5556,29 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
         # The reader must carry the generation it captured into the final
         # admission boundary; a pre-dispatch check alone is not sufficient.
         self.assertEqual(dispatched, [])
+    def test_serve_passes_captured_generation_into_frame_admission(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "session-live"
+            client._session_generation = 8
+        client._keepalive_timeout = 60
+        observed = []
+
+        def admit(frame, **kwargs):
+            observed.append(kwargs)
+            client._stop.set()
+
+        client._handle_frame = admit
+        client._read_json = lambda _sock: {"metadata": {"message_type": "session_keepalive"}}
+        client._serve(object())
+        self.assertEqual(observed, [{
+            "expected_session_id": "session-live",
+            "expected_session_generation": 8,
+        }])
+
     def test_retired_generation_is_rejected_at_notification_admission(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
