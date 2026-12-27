@@ -15,7 +15,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Mapping
 
 SCHEMA_VERSION = 1
 MAX_STORE_BYTES = 64 * 1024 * 1024
@@ -374,7 +374,7 @@ class PointsStore:
         if amount < 0: raise ValueError("Award amount cannot be negative.")
         return self._change(definition_id, platform, user_id, amount, operation_id=operation_id, reason=reason)
 
-    def award_with_multipliers(self, definition_id, platform, user_id, amount, *, operation_id=None, reason="") -> int:
+    def award_with_multipliers(self, definition_id, platform, user_id, amount, *, group_names=None, operation_id=None, reason="") -> int:
         """Award points using the user's multiplier and every matching points group multiplier.
 
         Multipliers are evaluated and the resulting ledger mutation is committed
@@ -388,6 +388,10 @@ class PointsStore:
         if amount < 0:
             raise ValueError("Award amount cannot be negative.")
         reason = self._text(reason, "Reason", 512) if reason else ""
+        if group_names is not None:
+            if not isinstance(group_names, list) or len(group_names) > MAX_GROUPS:
+                raise ValueError("Membership group names are invalid.")
+            group_names = list(dict.fromkeys(self._text(name, "Group", 128) for name in group_names))
         op_id = self._text(operation_id, "Operation ID", 128) if operation_id is not None else ""
         balance_key = self._balance_key(definition_id, platform, user_id)
         multiplier_key = self._multiplier_key(definition_id, platform, user_id)
@@ -399,15 +403,20 @@ class PointsStore:
             if op_id and op_id in d["operation_ids"]:
                 return d["balances"].get(balance_key, definition["starting_balance"]), False
             multiplier = float(d["user_multipliers"].get(multiplier_key, 1.0))
-            platform_key = platform.casefold()
-            for membership_key, members in d["memberships"].items():
-                try:
-                    member_platform, group_name = json.loads(membership_key)
-                except (TypeError, ValueError):
-                    continue
-                if member_platform != platform_key or user_id not in members:
-                    continue
-                group_key = json.dumps([definition_id, group_name], separators=(",", ":"))
+            if group_names is None:
+                platform_key = platform.casefold()
+                resolved_groups = []
+                for membership_key, members in d["memberships"].items():
+                    try:
+                        member_platform, group_name = json.loads(membership_key)
+                    except (TypeError, ValueError):
+                        continue
+                    if member_platform == platform_key and user_id in members:
+                        resolved_groups.append(group_name)
+            else:
+                resolved_groups = group_names
+            for group_name in resolved_groups:
+                group_key = json.dumps([definition_id, group_name.casefold()], separators=(",", ":"))
                 multiplier *= float(d["group_multipliers"].get(group_key, 1.0))
                 if not math.isfinite(multiplier):
                     raise ValueError("Combined points multiplier is outside the supported range.")
@@ -446,7 +455,7 @@ class PointsStore:
         return self._change(definition_id, platform, user_id, self._amount(delta, "Update amount"),
                             operation_id=operation_id, reason=reason)
 
-    def award_many(self, definition_id, members, amount, *, operation_id=None, reason="native bulk points award") -> int:
+    def award_many(self, definition_id, members, amount, *, group_names_by_member: Mapping | None = None, operation_id=None, reason="native bulk points award") -> int:
         """Atomically award one bounded batch of distinct platform/user identities."""
         definition_id = self._text(definition_id, "Definition ID", 64)
         amount = self._amount(amount, "Award amount")
@@ -465,6 +474,17 @@ class PointsStore:
             if key not in seen:
                 seen.add(key)
                 normalized.append((key, platform, user_id))
+        if group_names_by_member is not None:
+            if not isinstance(group_names_by_member, Mapping) or len(group_names_by_member) > 1000:
+                raise ValueError("Bulk membership multiplier map is invalid.")
+            normalized_group_names = {}
+            for identity, names in group_names_by_member.items():
+                if not isinstance(identity, (tuple, list)) or len(identity) != 2 or not isinstance(names, list) or len(names) > MAX_GROUPS:
+                    raise ValueError("Bulk membership multiplier entry is invalid.")
+                normalized_identity = (self._text(identity[0], "Platform", 48).casefold(), self._text(identity[1], "User ID", 256))
+                normalized_group_names[normalized_identity] = list(dict.fromkeys(self._text(name, "Group", 128) for name in names))
+        else:
+            normalized_group_names = None
         batch_id = self._text(operation_id, "Operation ID", 128) if operation_id is not None else f"bulk-award:{uuid.uuid4().hex}"
         def op(d):
             definition = d["definitions"].get(definition_id)
@@ -481,15 +501,20 @@ class PointsStore:
                 old = d["balances"].get(key, definition["starting_balance"])
                 multiplier_key = self._multiplier_key(definition_id, platform, user_id)
                 multiplier = float(d["user_multipliers"].get(multiplier_key, 1.0))
-                platform_key = platform.casefold()
-                for membership_key, group_members in d["memberships"].items():
-                    try:
-                        member_platform, group_name = json.loads(membership_key)
-                    except (TypeError, ValueError):
-                        continue
-                    if member_platform != platform_key or user_id not in group_members:
-                        continue
-                    group_key = json.dumps([definition_id, group_name], separators=(",", ":"))
+                if normalized_group_names is None:
+                    platform_key = platform.casefold()
+                    resolved_groups = []
+                    for membership_key, group_members in d["memberships"].items():
+                        try:
+                            member_platform, group_name = json.loads(membership_key)
+                        except (TypeError, ValueError):
+                            continue
+                        if member_platform == platform_key and user_id in group_members:
+                            resolved_groups.append(group_name)
+                else:
+                    resolved_groups = normalized_group_names.get((platform.casefold(), user_id), [])
+                for group_name in resolved_groups:
+                    group_key = json.dumps([definition_id, group_name.casefold()], separators=(",", ":"))
                     multiplier *= float(d["group_multipliers"].get(group_key, 1.0))
                     if not math.isfinite(multiplier):
                         raise ValueError("Combined points multiplier is outside the supported range.")
