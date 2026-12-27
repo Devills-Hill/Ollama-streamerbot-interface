@@ -6510,8 +6510,15 @@ class Handler(BaseHTTPRequestHandler):
                 if not cancelled:
                     self.send_json(409, {"cancelled": False, "error": "Job is no longer pending or running."})
                     return
-                append_audit_event("native_action_pending_cancelled")
-                self.send_json(200, {"cancelled": True})
+                try:
+                    append_audit_event("native_action_pending_cancelled")
+                    audit_recorded = True
+                except Exception:
+                    # Cancellation is already committed by the scheduler. Do not
+                    # turn a secondary audit outage into an apparent failed cancel.
+                    LOG.exception("Pending action cancellation committed but its activity audit failed.")
+                    audit_recorded = False
+                self.send_json(200, {"cancelled": True, "audit_recorded": audit_recorded})
                 return
             if self.path == "/api/v1/actions/history/clear":
                 if not isinstance(payload, dict) or set(payload) != {"expected_revision"}:
