@@ -500,6 +500,37 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "length": len(updated), "removed_duplicates": len(source.value) - len(updated),
             "unique": True}, has_result=True)
 
+    def array_contains(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "value", "target_name"}:
+            return StepExecutionOutcome("Array Contains configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        try:
+            source = context.variables.lookup(source_name)
+            if not source.found or not isinstance(source.value, list):
+                return StepExecutionOutcome("Source variable must contain an array.")
+            expected = json.dumps(config["value"], ensure_ascii=False, allow_nan=False,
+                                  separators=(",", ":"), sort_keys=True)
+            found = False
+            for item in source.value:
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                candidate = json.dumps(item, ensure_ascii=False, allow_nan=False,
+                                       separators=(",", ":"), sort_keys=True)
+                if candidate == expected:
+                    found = True
+                    break
+            context.variables.set(target_name, found)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Array contains unsupported JSON values.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "found": found, "contains": True}, has_result=True)
+
     def filter_array(config: Mapping[str, Any], context: ExecutionContext,
                       cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -812,6 +843,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.array-reverse", reverse_array)
     registry.register("core.json.array-sort", sort_array)
     registry.register("core.json.array-filter", filter_array)
+    registry.register("core.json.array-contains", array_contains)
     registry.register("core.json.array-unique", unique_array)
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
