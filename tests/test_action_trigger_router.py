@@ -5293,3 +5293,30 @@ class TwitchCharityAmountPayloadRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
             data={"amount": {"value": 100, "currency": "USD"}})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchRaidPayloadValidationRegressionTests(unittest.TestCase):
+    def test_raid_rejects_missing_viewer_count_without_filter(self):
+        trigger = {"type": "channel.raid", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.raid",
+            data={"source_channel_id": "source-1", "target_channel_id": "target-1"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_raid_rejects_boolean_viewer_count_without_filter(self):
+        trigger = {"type": "channel.raid", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.raid",
+            data={"viewers": True})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_raid_rejects_malformed_source_login(self):
+        trigger = {"type": "channel.raid", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.raid",
+            data={"viewers": 5, "source_channel_login": "invalid login"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_raid_accepts_valid_unfiltered_payload(self):
+        trigger = {"type": "channel.raid", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.raid",
+            data={"viewers": 5, "source_channel_login": "source",
+                "target_channel_login": "target"})
+        self.assertTrue(matches_trigger(trigger, event))
