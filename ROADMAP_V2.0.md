@@ -1,3 +1,6 @@
+## 2026-12-27 — Verify Twitch viewer identity through Native Action dispatch
+- Added a service-level integration regression that routes a normalized Twitch follow event, captures the submitted execution context, and confirms the default membership resolver receives the canonical account-scoped viewer identity. The test verifies the persisted group match after trigger routing and queue submission context construction; tests not executed.
+
 ## 2026-12-27 — Enforce canonical viewer identity in membership conditions
 - The default Native Actions membership resolver now validates bounded, control-free identity dimensions and verifies the canonical JSON identity key matches provider, platform, account and actor IDs. This prevents a caller-supplied key from disagreeing with the dimensions used for membership lookup. Added tampered-key, mismatched-actor, control-character and oversized-ID regressions; tests not executed.
 
