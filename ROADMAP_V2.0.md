@@ -6682,3 +6682,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Twitch follow-age persisted-config validation hardening
 - Hardened `twitch.channel.follow_age` target-source validation to reject non-string JSON values with the normal `ValueError` contract instead of leaking an unhandled `TypeError` for arrays or objects.
 - Added regression coverage for arrays, objects, numeric, boolean and null values, while retaining a valid variable-source case. Tests added but not executed in this connector-only session.
+
+ 
+## 2026-12-27 — Persisted sub-action type validation hardening
+- Hardened native action definition validation so malformed non-string sub-action types (including arrays and objects) produce the documented `ValueError` instead of leaking an unhandled `TypeError` during allowlist membership checks.
+- Added regression coverage for null, numeric, boolean, array and object values, plus a valid action-type case. Tests added but not executed in this connector-only session.
