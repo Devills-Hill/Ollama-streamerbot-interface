@@ -3054,6 +3054,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"revision": document["revision"], "actions": document["actions"]})
             except (OSError, ValueError):
                 self.send_json(500, {"error": "Native action definitions could not be loaded safely."})
+        elif self.path == "/api/v1/membership-groups":
+            try:
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                service = runtime.native_action_service if runtime is not None else None
+                if service is None:
+                    self.send_json(503, {"error": "Membership groups are unavailable until the native action runtime is initialized."})
+                    return
+                snapshot = service.membership_group_store.snapshot()
+                groups = [{
+                    "id": group_id, "name": group["name"],
+                    "member_count": len(group["members"]),
+                    "members": [{
+                        "provider": member["provider"], "platform": member["platform"],
+                        "account_id": member["account_id"], "user_id": member["user_id"],
+                        "login": member.get("login"), "display_name": member.get("display_name"),
+                    } for member in group["members"].values()],
+                } for group_id, group in sorted(snapshot["groups"].items())]
+                self.send_json(200, {"revision": snapshot["revision"], "groups": groups})
+            except (OSError, ValueError, KeyError, TypeError):
+                self.send_json(503, {"error": "Membership groups could not be loaded safely."})
         elif self.path == "/api/v1/actions/file-watchers/outbox/export":
             try:
                 with RUNTIME_LOCK:
@@ -6929,6 +6950,50 @@ class Handler(BaseHTTPRequestHandler):
                     "watcher_id_hash": hashlib.sha256(payload["watcher_id"].encode("utf-8")).hexdigest()[:16],
                     "references_confirmed": bool(references and payload.get("confirm_references", False))})
                 self.send_json(200, {"deleted": True, **stored})
+                return
+            if self.path == "/api/v1/membership-groups":
+                if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+                    raise ValueError("Membership group request requires an action.")
+                action = payload["action"]
+                required = {
+                    "create": {"action", "name", "expected_revision"},
+                    "rename": {"action", "group_id", "name", "expected_revision"},
+                    "delete": {"action", "group_id", "expected_revision"},
+                    "clear": {"action", "group_id", "expected_revision"},
+                }
+                if action not in required or set(payload) != required[action]:
+                    raise ValueError("Unsupported membership group action or request shape.")
+                if type(payload["expected_revision"]) is not int or payload["expected_revision"] < 0:
+                    raise ValueError("Membership group revision is invalid.")
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                service = runtime.native_action_service if runtime is not None else None
+                if service is None:
+                    self.send_json(503, {"error": "Membership groups are unavailable until the native action runtime is initialized."})
+                    return
+                store = service.membership_group_store
+                try:
+                    if action == "create":
+                        result = store.create_group(payload["name"], expected_revision=payload["expected_revision"])
+                    elif action == "rename":
+                        result = store.rename_group(payload["group_id"], payload["name"], expected_revision=payload["expected_revision"])
+                    elif action == "delete":
+                        result = {"deleted": store.delete_group(payload["group_id"], expected_revision=payload["expected_revision"])}
+                    else:
+                        result = {"removed_count": store.clear_members(payload["group_id"], expected_revision=payload["expected_revision"])}
+                except ValueError as exc:
+                    if "revision conflict" in str(exc):
+                        self.send_json(409, {"error": "Membership groups changed in another session. Refresh before applying this change.", "conflict": True})
+                        return
+                    raise
+                except KeyError:
+                    self.send_json(404, {"error": "Membership group was not found."})
+                    return
+                append_audit_event("membership_group_" + action, {
+                    "group_id_hash": hashlib.sha256(str(payload.get("group_id", result.get("id", ""))).encode("utf-8")).hexdigest()[:16],
+                })
+                snapshot = store.snapshot()
+                self.send_json(200, {"saved": True, "revision": snapshot["revision"], "result": result})
                 return
             if self.path == "/api/v1/actions/definitions/save":
                 if not isinstance(payload, dict) or set(payload) != {"action", "expected_revision"}:
