@@ -517,6 +517,43 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._receive_normalized_event(event)
             self.assertEqual(len(attempts), 2)
 
+    def test_false_runtime_admission_does_not_consume_redemption_delivery(self):
+        with tempfile.TemporaryDirectory() as root:
+            attempts = []
+            def reject_once(event):
+                attempts.append(event)
+                return len(attempts) > 1
+            adapter = self.make_adapter(root, callback=reject_once, broadcaster_user_id="123")
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-false-retry",
+                data={"redemption_id": "redemption-false-retry", "status": "unfulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
+                adapter._receive_normalized_event(event)
+            self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-false-retry"))
+            self.assertFalse(adapter._redemption_status_store.has_delivery("eventsub-false-retry"))
+            self.assertNotIn("eventsub-false-retry", adapter._pending_redemption_deliveries)
+            adapter._receive_normalized_event(event)
+            self.assertEqual(len(attempts), 2)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-false-retry")["status"], "unfulfilled")
+
+    def test_false_runtime_admission_rejects_non_redemption_event(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, callback=lambda event: False, broadcaster_user_id="123")
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                channel_id="123", account_id="123", actor_id="456",
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-follow-retry",
+                data={"broadcaster_user_id": "123", "user_id": "456"},
+            )
+            with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
+                adapter._receive_normalized_event(event)
+
     def test_pending_redemption_journal_recovers_after_adapter_restart(self):
         with tempfile.TemporaryDirectory() as root:
             first_received = []
