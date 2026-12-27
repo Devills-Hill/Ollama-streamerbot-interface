@@ -735,7 +735,19 @@ def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user
         top = event.get("top_predictors", [])
         if not isinstance(top, list) or len(top) > 10:
             raise TwitchEventSubError("EventSub prediction top predictors are invalid.")
-        data["top_predictors"] = top
+        clean_top = []
+        for predictor in top:
+            predictor = _object(predictor, "top predictor")
+            user_id, login, name = predictor.get("user_id"), predictor.get("user_login"), predictor.get("user_name")
+            used, won = predictor.get("channel_points_used"), predictor.get("channel_points_won")
+            if (not _safe_twitch_user_id(user_id) or not _safe_eventsub_text(login, maximum=64)
+                    or not _safe_eventsub_text(name, maximum=128)
+                    or isinstance(used, bool) or not isinstance(used, int) or not 0 <= used <= 1000000000000
+                    or isinstance(won, bool) or not isinstance(won, int) or not 0 <= won <= 1000000000000):
+                raise TwitchEventSubError("EventSub prediction top predictor is invalid.")
+            clean_top.append({"user_id": user_id, "user_login": login, "user_name": name,
+                              "channel_points_used": used, "channel_points_won": won})
+        data["top_predictors"] = clean_top
     occurred_at = data.get("ended_at", data.get("locked_at", data["started_at"]))
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
