@@ -850,3 +850,7 @@
 
 ## 2026-12-27 — Normalize optional retry attempt increments
 - Optional recovery now normalizes the stored attempt counter before incrementing it, preventing malformed persisted/in-memory retry metadata from raising during recovery bookkeeping. Existing safe bounds are preserved.
+
+
+## 2026-12-27 — Guard optional retry exhaustion checks
+- Optional recovery now normalizes attempt counters before checking exhaustion, avoiding type errors from malformed retry state before the scheduler can claim or defer work.

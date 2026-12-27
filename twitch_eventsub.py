@@ -5142,7 +5142,7 @@ class TwitchEventSubWebSocketClient:
                     })
                     if retry.get("status") == "running":
                         continue
-                    if retry.get("attempts", 0) >= max_attempts:
+                    if self._safe_retry_attempts(retry, max_attempts) >= max_attempts:
                         retry["status"] = "exhausted"
                         continue
                     if (retry.get("status") in {"manual_pending", "scheduled"}
