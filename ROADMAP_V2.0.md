@@ -1,3 +1,8 @@
+## 2026-12-27 — Complete Twitch AutoMod message filtering
+
+- AutoMod hold/update triggers now enforce exact, prefix, suffix, contains and not-contains message filters consistently; any configured text filter requires a valid message body. Matching is case-insensitive and filter inputs remain bounded.
+- Expanded focused regressions for all five filter modes and negative matches. Tests added, not executed.
+
 ## 2026-12-27 — Extend Twitch AutoMod message filters
 
 - Native AutoMod hold/decision triggers now support case-insensitive exact-message, prefix and suffix filters alongside contains matching. Text filters are bounded and fail closed for missing or malformed message text.
