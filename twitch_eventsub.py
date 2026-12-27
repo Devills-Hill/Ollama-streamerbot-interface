@@ -1433,15 +1433,18 @@ class TwitchEventSubSubscriptionClient:
 
     def subscribe_reward_redemptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
         """Subscribe to both new redemptions and subsequent status updates."""
+        if (not _safe_twitch_user_id(broadcaster_user_id)
+                or not _safe_eventsub_text(session_id, maximum=256)):
+            raise ValueError("Verified Twitch broadcaster and session IDs are required.")
         result = {}
         for event_type in (REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE):
             body = {
                 "type": event_type, "version": "1",
-                "condition": {"broadcaster_user_id": broadcaster_user_id},
-                "transport": {"method": "websocket", "session_id": session_id},
+                "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
+                "transport": {"method": "websocket", "session_id": session_id.strip()},
             }
             result[event_type] = self._create_subscription(
-                body, expected_type=event_type, session_id=session_id,
+                body, expected_type=event_type, session_id=session_id.strip(),
             )
         return result[REWARD_REDEMPTION_TYPE]
 
