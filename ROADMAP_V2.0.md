@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch stream markers
+- Added `twitch.stream_marker.create` with matching broadcaster `channel:manage:broadcast` authorization, optional bounded description, validated Helix acknowledgement/marker metadata, dashboard editor, strict persisted config, and explicit unknown-outcome protection. Marker creation is never automatically retried. Focused regression tests added; not executed.
+
 ## 2026-12-27 — Native Twitch clip creation
 - Added `twitch.clip.create` with matching broadcaster `clips:edit` authorization, optional short delay, validated Helix 202 acknowledgement and clip identity, dashboard editor, strict persisted config, and explicit unknown-outcome protection. Clip creation is never automatically retried. Focused regression tests added; not executed.
 
