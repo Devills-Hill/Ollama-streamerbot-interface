@@ -6115,7 +6115,7 @@ class TwitchModeratorVipShieldPayloadRegressionTests(unittest.TestCase):
         if data:
             payload.update(data)
         return NormalizedEvent(provider="twitch", event_type=f"channel.shield_mode.{suffix}",
-            channel_id=channel_id, data=payload)
+            channel_id=channel_id, actor_id=payload.get("moderator_user_id"), data=payload)
 
     def test_moderator_requires_broadcaster_channel_scope(self):
         trigger = {"type": "channel.moderator", "config": {}}
