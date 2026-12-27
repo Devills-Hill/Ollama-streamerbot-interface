@@ -2707,3 +2707,4 @@
 ## 2026-12-28 — Safe Commands & Redeems history export
 - Hardened dispatch-history CSV export against spreadsheet formula injection. Provider-derived and persisted text fields are now neutralized before CSV quoting, matching the Twitch redemption export safety boundary.
 - Added a focused dashboard contract test for formula neutralization and CSV quoting.
+\n## 2026-12-28 — Honor native Twitch runtime admission results\n- The Twitch provider adapter now treats an explicit `False` callback result as rejected admission instead of acknowledging the EventSub delivery. Redemption events release their pending reservation and remain retryable; other normalized events also propagate rejection. Legacy callbacks returning `None` remain compatible. Added focused retry and non-redemption regressions. Tests added, not executed.\n
