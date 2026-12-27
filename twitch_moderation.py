@@ -213,6 +213,56 @@ class TwitchModerationClient:
             _close_response(response)
 
 
+
+    def send_announcement(self, message: str, color: str = "primary") -> DeliveryResult:
+        """Publish a moderator announcement to the active Twitch channel."""
+        scope = "moderator:manage:announcements"
+        if not isinstance(message, str) or not message.strip() or len(message) > 500:
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Announcement text must contain 1–500 characters.")
+        if color not in {"primary", "blue", "green", "orange", "purple"}:
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Announcement color is invalid.")
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(scopes, list) or scope not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Moderator announcement permission is not granted.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
+            response = self.session.post(
+                "https://api.twitch.tv/helix/chat/announcements",
+                params={"broadcaster_id": self.broadcaster_user_id, "moderator_id": moderator_id},
+                headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+                json={"message": message.strip(), "color": color}, timeout=_TIMEOUT, stream=True,
+            )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Announcement outcome is unknown; automatic retry is unsafe.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Announcement request outcome is unknown; automatic retry is unsafe.")
+        try:
+            if response.status_code == 204:
+                return DeliveryResult("twitch", "twitch", "sent", detail="Announcement confirmed by Twitch.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator announcement authorization.")
+            if response.status_code in (400, 404):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the announcement request.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch announcement rate limit was reached.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="Announcement outcome is unknown; automatic retry is unsafe.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the announcement request.")
+        finally:
+            _close_response(response)
+
     def delete_chat_message(self, message_id: str) -> DeliveryResult:
         """Delete one explicitly identified chat message using moderator OAuth."""
         scope = "moderator:manage:chat_messages"
