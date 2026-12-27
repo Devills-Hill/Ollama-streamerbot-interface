@@ -4279,6 +4279,42 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             "RuntimeError",
         )
 
+    def test_successful_optional_recovery_history_keeps_prior_attempt_count(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 50.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 6
+        client._optional_subscription_specs = {
+            "channel_follows": (
+                object(),
+                [{"type": "channel.follow", "version": "2", "condition": {}}],
+            ),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "Transient",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "Transient"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 3, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def recover(name, callback, result, **kwargs):
+            result[name] = {"channel.follow": {"status": "enabled"}}
+
+        client._subscribe_optional = recover
+        client._retry_unavailable_optional_subscriptions()
+
+        history = client.diagnostics()["optional_recovery_history"]
+        self.assertEqual(history[-1]["result"], "recovered")
+        self.assertEqual(history[-1]["attempt"], 4)
+
     def test_optional_recovery_history_uses_one_based_attempt_numbers(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
