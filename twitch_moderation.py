@@ -394,6 +394,54 @@ class TwitchModerationClient:
         finally:
             _close_response(response)
 
+    def manage_automod_message(self, message_id: str, action: str) -> DeliveryResult:
+        """Approve or deny a held AutoMod message using the moderator grant."""
+        if (not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 256
+                or not isinstance(action, str) or action not in ("ALLOW", "DENY")):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Held message ID or AutoMod decision is invalid.")
+        scope = "moderator:manage:automod"
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(scopes, list) or scope not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Moderator AutoMod message permission is not granted.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
+            response = self.session.post(
+                "https://api.twitch.tv/helix/moderation/automod/message",
+                headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+                json={"user_id": moderator_id, "msg_id": message_id, "action": action},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod decision outcome is unknown; automatic retry is unsafe.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod decision request outcome is unknown; automatic retry is unsafe.")
+        try:
+            if response.status_code == 204:
+                return DeliveryResult("twitch", "twitch", "sent", detail=f"AutoMod message {action.lower()} confirmed by Twitch.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator AutoMod authorization.")
+            if response.status_code in (400, 404):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the AutoMod decision; the message may have expired or already been reviewed.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch AutoMod decision rate limit was reached.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod decision outcome is unknown; automatic retry is unsafe.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the AutoMod decision.")
+        finally:
+            _close_response(response)
+
     def set_automod_settings(self, settings: dict) -> DeliveryResult:
         """Update Twitch AutoMod settings using the dedicated moderator grant."""
         scope = "moderator:manage:automod_settings"
