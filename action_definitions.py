@@ -240,7 +240,11 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             message = config.get("message")
             if not isinstance(message, str) or not message.strip() or len(message) > 500:
                 raise ValueError("Chat reply requires a non-empty message of at most 500 characters.")
-            if set(config) - {"message"}:
+            bot = config.get("bot", True)
+            if not isinstance(bot, bool):
+                raise ValueError("Chat sender selection must be a boolean.")
+            config["bot"] = bot
+            if set(config) - {"message", "bot"}:
                 raise ValueError("Chat reply contains unsupported configuration fields.")
         if kind == "moderation.ban":
             reason = config.get("reason", "")
@@ -270,7 +274,11 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Chat send platform is unsupported.")
             if platform.casefold() == "twitch" and len(message) > 500:
                 raise ValueError("Twitch chat messages cannot exceed 500 characters.")
-            if set(config) - {"message", "platform"}:
+            bot = config.get("bot", True)
+            if not isinstance(bot, bool):
+                raise ValueError("Chat sender selection must be a boolean.")
+            config["bot"] = bot
+            if set(config) - {"message", "platform", "bot"}:
                 raise ValueError("Chat send contains unsupported configuration fields.")
         if kind in {"queue.pause", "queue.resume", "queue.clear"}:
             queue_id = config.get("queue_id", "default")

@@ -642,10 +642,13 @@ class ActionDefinitionTests(unittest.TestCase):
             {"message": "hello", "platform": ["twitch"]},
             {"message": "hello", "platform": "discord"},
             {"message": "hello", "unknown": True},
+            {"message": "hello", "bot": "false"},
         ):
             action["subactions"][0]["config"] = config
             with self.assertRaises(ValueError):
                 validate_action_definition(action)
+        action["subactions"][0]["config"] = {"message": "hello", "bot": False}
+        self.assertFalse(validate_action_definition(action)["subactions"][0]["config"]["bot"])
 
     def test_chat_reply_requires_bounded_message_and_no_untrusted_target(self):
         action = sample_action()
@@ -655,7 +658,8 @@ class ActionDefinitionTests(unittest.TestCase):
         }]
         self.assertEqual(validate_action_definition(action)["subactions"][0]["type"], "chat.reply")
         for config in ({"message": ""}, {"message": "x" * 501},
-                       {"message": "hello", "reply_parent_message_id": "forged"}):
+                       {"message": "hello", "reply_parent_message_id": "forged"},
+                       {"message": "hello", "bot": 0}):
             action["subactions"][0]["config"] = config
             with self.assertRaises(ValueError):
                 validate_action_definition(action)

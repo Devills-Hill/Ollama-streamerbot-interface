@@ -1038,7 +1038,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             broadcaster_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-broadcaster-user-token.json",
                 required_scopes=REQUIRED_BROADCASTER_SCOPES,
-                authorization_scopes=REQUIRED_BROADCASTER_SCOPES | frozenset({"channel:manage:raids"}),
+                authorization_scopes=REQUIRED_BROADCASTER_SCOPES | frozenset({"channel:manage:raids", "user:write:chat"}),
             ),
             moderation_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-moderation-user-token.json",

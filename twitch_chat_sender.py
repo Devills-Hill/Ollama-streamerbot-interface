@@ -22,14 +22,17 @@ class TwitchChatSendError(RuntimeError):
 class TwitchChatSender:
     """Transport-only Helix sender; runtime policy gates remain authoritative."""
 
-    def __init__(self, client_id: str, token_provider: Any, broadcaster_user_id: str, *, session=None):
+    def __init__(self, client_id: str, token_provider: Any, broadcaster_user_id: str, *, broadcaster_token_provider: Any | None = None, session=None):
         values = (client_id, broadcaster_user_id)
         if any(not isinstance(value, str) or not value.strip() or len(value) > 256 for value in values):
             raise ValueError("A valid Twitch client ID and broadcaster ID are required.")
         if not callable(getattr(token_provider, "get_valid_access_token", None)):
             raise ValueError("A Twitch user-token provider is required.")
         self.client_id = client_id.strip()
+        if (broadcaster_token_provider is not None and not callable(getattr(broadcaster_token_provider, "get_valid_access_token", None))):
+            raise ValueError("A Twitch broadcaster user-token provider is required.")
         self.token_provider = token_provider
+        self.broadcaster_token_provider = broadcaster_token_provider
         self.broadcaster_user_id = broadcaster_user_id.strip()
         self.session = session or requests.Session()
 
@@ -42,55 +45,43 @@ class TwitchChatSender:
         if len(message.message) > _MAX_MESSAGE_LENGTH:
             return DeliveryResult("twitch", "twitch", "rejected",
                                   detail="Twitch chat message exceeds the platform limit.")
+        # Account selection is explicit; never silently substitute identities.
+        token_provider = self.token_provider if message.bot else self.broadcaster_token_provider
+        account_label = "bot" if message.bot else "broadcaster"
+        if token_provider is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"The Twitch {account_label} account is not connected for chat sending.")
         try:
-            status = self.token_provider.store.status()
+            status = token_provider.store.status()
             if not isinstance(status, dict):
-                return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                      detail="Twitch bot authorization metadata is unavailable.")
-            bot_user_id = status.get("user_id")
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"Twitch {account_label} authorization metadata is unavailable.")
+            sender_user_id = status.get("user_id")
             scopes = status.get("scopes")
-            if (status.get("connected") is not True
-                    or not isinstance(bot_user_id, str)
-                    or not bot_user_id.strip()
-                    or len(bot_user_id) > 256):
-                return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                      detail="The Twitch bot account is not connected.")
-            # Do not let malformed metadata (for example a string containing
-            # the scope name) satisfy the permission check.
-            if (not isinstance(scopes, (list, tuple))
-                    or any(not isinstance(scope, str) for scope in scopes)
+            expected_user_id = None if message.bot else self.broadcaster_user_id
+            if (status.get("connected") is not True or not isinstance(sender_user_id, str)
+                    or not sender_user_id.strip() or len(sender_user_id) > 256
+                    or (expected_user_id is not None and sender_user_id != expected_user_id)):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"The selected Twitch {account_label} account is not connected or does not match the channel.")
+            if (not isinstance(scopes, (list, tuple)) or any(not isinstance(scope, str) for scope in scopes)
                     or "user:write:chat" not in scopes):
-                return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                      detail="The Twitch bot account lacks chat-send permission.")
-            token = self.token_provider.get_valid_access_token()
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"The selected Twitch {account_label} account lacks chat-send permission.")
+            token = token_provider.get_valid_access_token()
             if not isinstance(token, str) or not token.strip():
-                return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                      detail="Twitch bot authorization returned an unusable access token.")
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"Twitch {account_label} authorization returned an unusable access token.")
         except TwitchUserOAuthTransientError:
-            # No chat request has been sent yet, so retrying token acquisition is safe.
-            return DeliveryResult("twitch", "twitch", "retryable_failure",
-                                  detail="Twitch bot authorization is temporarily unavailable.")
+            return DeliveryResult("twitch", "twitch", "retryable_failure", detail=f"Twitch {account_label} authorization is temporarily unavailable.")
         except TwitchUserOAuthError:
-            return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                  detail="Twitch bot authorization is unavailable.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"Twitch {account_label} authorization is unavailable.")
         except (OSError, ValueError):
-            # Local token-store read/validation failures happen before HTTP;
-            # surface a safe terminal result instead of leaking storage errors.
-            return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                  detail="Twitch bot authorization storage is unavailable or invalid.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"Twitch {account_label} authorization storage is unavailable or invalid.")
         except Exception:
-            # Unexpected provider/store failures are also contained at this
-            # pre-send boundary. No chat request has been attempted, and
-            # internal exception details must never escape into delivery logs.
-            return DeliveryResult("twitch", "twitch", "permanent_failure",
-                                  detail="Twitch bot authorization could not be validated.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"Twitch {account_label} authorization could not be validated.")
         try:
             response = self.session.post(
                 SEND_CHAT_URL,
                 headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
                 json={
                     "broadcaster_id": self.broadcaster_user_id,
-                    "sender_id": bot_user_id,
+                    "sender_id": sender_user_id,
                     "message": message.message,
                     **({"reply_parent_message_id": message.reply_parent_message_id}
                        if message.reply_parent_message_id is not None else {}),

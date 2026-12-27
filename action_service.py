@@ -1596,8 +1596,11 @@ class NativeActionService:
                 message = interpolate_template(template, context.arguments, context.variables)
                 if platform.casefold() == "twitch" and len(message) > 500:
                     return StepExecutionOutcome("Interpolated Twitch chat message exceeds 500 characters.")
+                bot = config.get("bot", True)
+                if not isinstance(bot, bool):
+                    return StepExecutionOutcome("Chat sender selection is invalid.")
                 outbound = OutboundMessage(
-                    platform=platform, message=message, bot=True, internal=False,
+                    platform=platform, message=message, bot=bot, internal=False,
                     reply_parent_message_id=reply_parent_message_id,
                 )
             except (TypeError, ValueError):

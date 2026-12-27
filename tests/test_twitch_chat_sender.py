@@ -91,6 +91,32 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(result.status, "sent")
         self.assertEqual(result.delivery_id, "msg-1")
 
+    def test_explicit_broadcaster_sender_uses_broadcaster_token_and_identity(self):
+        broadcaster = FakeTokens()
+        broadcaster.store.status.return_value = {
+            "connected": True, "user_id": "channel-1", "scopes": ["user:write:chat"],
+        }
+        broadcaster.get_valid_access_token.return_value = "broadcaster-token"
+        session = FakeSession()
+        sender = TwitchChatSender("client-1", FakeTokens(), "channel-1",
+                                  broadcaster_token_provider=broadcaster, session=session)
+        result = sender.send_chat(OutboundMessage("twitch", "hello as channel", bot=False))
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(session.calls[0][1]["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertEqual(session.calls[0][1]["json"]["sender_id"], "channel-1")
+
+    def test_broadcaster_sender_fails_closed_when_identity_does_not_match_channel(self):
+        broadcaster = FakeTokens()
+        broadcaster.store.status.return_value = {
+            "connected": True, "user_id": "other-channel", "scopes": ["user:write:chat"],
+        }
+        session = FakeSession()
+        sender = TwitchChatSender("client-1", FakeTokens(), "channel-1",
+                                  broadcaster_token_provider=broadcaster, session=session)
+        result = sender.send_chat(OutboundMessage("twitch", "must not send", bot=False))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertEqual(session.calls, [])
+
     def test_sends_reply_parent_message_id_to_twitch(self):
         sender, session, _ = self.make_sender()
         result = sender.send_chat(OutboundMessage(

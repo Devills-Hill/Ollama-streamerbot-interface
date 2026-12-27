@@ -1,3 +1,6 @@
+## 2026-12-27 — Add explicit Twitch chat sender identity selection
+- Native chat.send and chat.reply Actions now expose an explicit bot-versus-broadcaster account selector. The Helix sender uses the selected account's own OAuth token and sender ID, verifies the broadcaster identity for channel sends, and fails closed if that account or its user:write:chat permission is unavailable. No implicit account fallback is performed. Focused sender and definition regressions were added; tests not executed.
+
 ## 2026-12-27 — Complete native Twitch chat moderation and pinned-message lifecycle wiring
 - Native Actions now expose dedicated chat clear, announcement, pinned-message read, pin, unpin and duration-update operations through the Twitch adapter/runtime. Authorization is bound to the connected moderator and chat-message scopes; mutating transport ambiguity is preserved to prevent blind retries. Focused transport, definition, executor and dashboard coverage has been added in the implementation series; tests have not been executed. Remaining chat parity work is explicit authorized sender-account selection and provider/channel-bound reply context.
 
