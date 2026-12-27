@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch redemption pagination hardening
+- Native redemption lookup now validates opaque Helix pagination cursors as bounded printable ASCII on both input and provider response. Invalid cursors fail before provider calls or before cursor data is exposed to subsequent workflow steps. Added regression coverage for empty, whitespace/control, non-ASCII and oversized cursors.
+- Tests added but not executed.
+
 - Dashboard regression cleanup — removed stale YouTube/Kick option assertions from the Twitch-only native chat editor test; explicitly asserts those unsupported options are absent.
 - Tests adjusted but not executed.
 
