@@ -83,6 +83,7 @@ class Settings:
     native_twitch_viewer_lookup_enabled: bool = False
     provider_mode: str = "compatibility"
     twitch_broadcaster_user_id: str = ""
+    twitch_command_prefix: str = "!"
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
     event_response_events_json: str = "{}"
     event_reaction_cooldowns_json: str = "{}"
@@ -184,6 +185,10 @@ class Settings:
             for field, choices in enum_fields.items():
                 if getattr(candidate, field) not in choices:
                     setattr(candidate, field, getattr(defaults, field))
+            if (not 1 <= len(candidate.twitch_command_prefix) <= 8
+                    or any(not 33 <= ord(char) <= 126 or char.isalnum()
+                           for char in candidate.twitch_command_prefix)):
+                candidate.twitch_command_prefix = defaults.twitch_command_prefix
             if (len(candidate.twitch_broadcaster_user_id) > 256
                     or any(ord(char) < 32 for char in candidate.twitch_broadcaster_user_id)):
                 candidate.twitch_broadcaster_user_id = ""
