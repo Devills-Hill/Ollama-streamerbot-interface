@@ -315,3 +315,13 @@ def test_core_variable_minimum_and_maximum_are_available_in_dashboard_editor():
     assert 'step.type==="core.variables.minimum"||step.type==="core.variables.maximum"' in app
     assert '"core.variables.minimum":{purpose:"Stores the smaller of an execution variable and a comparison value."' in app
     assert '"core.variables.maximum":{purpose:"Stores the larger of an execution variable and a comparison value."' in app
+
+
+def test_core_variable_random_is_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.random">Core · Random execution variable</option>' in html
+    assert 'type==="core.variables.random")config={name:value||"roll",minimum:1,maximum:100,integer:true}' in app
+    assert 'step.type==="core.variables.random"' in app
+    assert 'Whole-number result' in app
+    assert '"core.variables.random":{purpose:"Generates a random number and stores it in an execution variable."' in app
