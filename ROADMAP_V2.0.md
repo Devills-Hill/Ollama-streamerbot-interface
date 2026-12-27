@@ -927,3 +927,7 @@
 
 ## 2026-12-27 — Add direct regression coverage for Twitch mutation fencing
 - Added focused tests for successful adapter-backed mutation dispatch, rejection before dispatch when a session is stale, and explicit unknown-outcome handling when the session is replaced in flight. Tests added; execution pending.
+
+
+## 2026-12-27 — Unify Channel Points Helix mutation session fencing
+- Routed reward create/update/delete and redemption updates through the shared Helix mutation interlock. Pre-dispatch checks now also verify adapter identity, and in-flight session replacement consistently produces the explicit unknown-outcome error. Existing mutation regression tests cover the affected operations; execution pending.

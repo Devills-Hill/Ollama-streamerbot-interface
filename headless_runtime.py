@@ -5451,40 +5451,30 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self, broadcaster_id: str, reward_id: str, updates: Mapping[str, Any],
     ) -> dict[str, Any]:
         adapter, token = self._get_twitch_redemption_management_context(broadcaster_id)
-        if not self._active_provider_adapter_is_current(adapter):
-            raise PermissionError("The active Twitch session changed before reward update.")
-        result = self._get_native_twitch_helix_client().update_custom_reward(
-            broadcaster_id, reward_id, token, updates,
+        return self._run_native_twitch_helix_mutation(
+            adapter, "reward update",
+            lambda: self._get_native_twitch_helix_client().update_custom_reward(
+                broadcaster_id, reward_id, token, updates,
+            ),
         )
-        if not self._active_provider_adapter_is_current(adapter):
-            error = RuntimeError("Twitch reward update acknowledgement belongs to a replaced session.")
-            error.outcome_unknown = True
-            raise error
-        return result
 
     def delete_twitch_custom_reward(self, broadcaster_id: str, reward_id: str) -> dict[str, str]:
         adapter, token = self._get_twitch_redemption_management_context(broadcaster_id)
-        if not self._active_provider_adapter_is_current(adapter):
-            raise PermissionError("The active Twitch session changed before reward deletion.")
-        result = self._get_native_twitch_helix_client().delete_custom_reward(
-            broadcaster_id, reward_id, token,
+        return self._run_native_twitch_helix_mutation(
+            adapter, "reward deletion",
+            lambda: self._get_native_twitch_helix_client().delete_custom_reward(
+                broadcaster_id, reward_id, token,
+            ),
         )
-        if not self._active_provider_adapter_is_current(adapter):
-            error = RuntimeError("Twitch reward deletion acknowledgement belongs to a replaced session.")
-            error.outcome_unknown = True
-            raise error
-        return result
 
     def create_twitch_custom_reward(self, broadcaster_id: str, reward: Mapping[str, Any]) -> dict[str, Any]:
         adapter, token = self._get_twitch_redemption_management_context(broadcaster_id)
-        if not self._active_provider_adapter_is_current(adapter):
-            raise PermissionError("The active Twitch session changed before reward creation.")
-        result = self._get_native_twitch_helix_client().create_custom_reward(broadcaster_id, token, reward)
-        if not self._active_provider_adapter_is_current(adapter):
-            error = RuntimeError("Twitch reward creation acknowledgement belongs to a replaced session.")
-            error.outcome_unknown = True
-            raise error
-        return result
+        return self._run_native_twitch_helix_mutation(
+            adapter, "reward creation",
+            lambda: self._get_native_twitch_helix_client().create_custom_reward(
+                broadcaster_id, token, reward,
+            ),
+        )
 
     def list_twitch_custom_reward_redemptions(
         self, broadcaster_id: str, reward_id: str, *, status: str = "UNFULFILLED",
@@ -5510,16 +5500,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self, broadcaster_id: str, reward_id: str, redemption_id: str, status: str,
     ) -> dict[str, str]:
         adapter, token = self._get_twitch_redemption_management_context(broadcaster_id)
-        if not self._active_provider_adapter_is_current(adapter):
-            raise PermissionError("The active Twitch session changed before redemption update.")
-        result = self._get_native_twitch_helix_client().update_custom_reward_redemption(
-            broadcaster_id, reward_id, redemption_id, status, token,
+        return self._run_native_twitch_helix_mutation(
+            adapter, "redemption update",
+            lambda: self._get_native_twitch_helix_client().update_custom_reward_redemption(
+                broadcaster_id, reward_id, redemption_id, status, token,
+            ),
         )
-        if not self._active_provider_adapter_is_current(adapter):
-            error = RuntimeError("Twitch redemption update acknowledgement belongs to a replaced session.")
-            error.outcome_unknown = True
-            raise error
-        return result
 
     def get_twitch_stream_schedule(self, broadcaster_id: str, cursor: str | None = None) -> dict[str, Any]:
         """Read schedule for the active broadcaster and matching OAuth identity."""
@@ -5539,6 +5525,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self, adapter: Any, operation: str, dispatch: Callable[[], Any],
     ) -> Any:
         """Fence adapter-backed mutations against provider replacement in flight."""
+        self._assert_native_twitch_mutation_session(adapter, operation)
+        result = dispatch()
+        self._assert_native_twitch_mutation_session(adapter, operation, after_request=True)
+        return result
+
+    def _run_native_twitch_helix_mutation(
+        self, adapter: Any, operation: str, dispatch: Callable[[], Any],
+    ) -> Any:
+        """Fence a Helix mutation against broadcaster-session replacement."""
         self._assert_native_twitch_mutation_session(adapter, operation)
         result = dispatch()
         self._assert_native_twitch_mutation_session(adapter, operation, after_request=True)
