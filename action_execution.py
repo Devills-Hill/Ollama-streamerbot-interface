@@ -398,6 +398,31 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "count": count, "size": count}, has_result=True)
 
+    def object_has_key(config: Mapping[str, Any], context: ExecutionContext,
+                       cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "key", "target_name"}:
+            return StepExecutionOutcome("Object Has Key configuration is invalid.")
+        source_name, key, target_name = config.get("source_name"), config.get("key"), config.get("target_name")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if not isinstance(key, str) or len(key) > 256:
+            return StepExecutionOutcome("Object key must be a string of at most 256 characters.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, Mapping):
+            return StepExecutionOutcome("Source variable must contain a JSON object.")
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        found = key in source.value
+        try:
+            context.variables.set(target_name, found)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Object key result could not be stored.")
+        return StepExecutionOutcome(result={"source_name": source_name, "key": key,
+            "target_name": target_name, "found": found}, has_result=True)
+
     def get_object_path(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -980,6 +1005,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.copy", copy_variable)
     registry.register("core.json.object-keys", get_object_keys)
     registry.register("core.json.object-size", get_object_size)
+    registry.register("core.json.object-has-key", object_has_key)
     registry.register("core.json.object-values", get_object_values)
     registry.register("core.json.get-path", get_object_path)
     registry.register("core.json.set-path", set_object_path)
