@@ -5962,3 +5962,63 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
     def test_hype_train_accepts_valid_scoped_progress(self):
         trigger = {"type": "channel.hype_train", "config": {"minimum_level": 2}}
         self.assertTrue(matches_trigger(trigger, self._event()))
+
+
+class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
+    def _event(self, trigger_type, suffix, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100"}
+        if trigger_type == "channel.poll":
+            payload.update({"status": "ACTIVE", "total_votes": 10,
+                "choices": [{"id": "choice-1", "title": "Yes", "votes": 10}]})
+        elif trigger_type == "channel.prediction":
+            payload.update({"outcomes": [{"id": "outcome-1", "title": "Yes",
+                "channel_points": 100, "users": 2}]})
+        else:
+            payload.update({"type": "follower", "current_amount": 10, "target_amount": 100})
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=f"{trigger_type}.{suffix}",
+            channel_id=channel_id, data=payload)
+
+    def test_poll_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event("channel.poll", "begin"), channel_id="999"))
+
+    def test_poll_rejects_unknown_event_name(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        event = self._event("channel.poll", "begin")
+        event.event_type = "channel.poll.unknown"
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_poll_accepts_valid_progress(self):
+        trigger = {"type": "channel.poll", "config": {"status": "ACTIVE"}}
+        self.assertTrue(matches_trigger(trigger, self._event("channel.poll", "progress")))
+
+    def test_prediction_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        self.assertFalse(matches_trigger(trigger,
+            self._event("channel.prediction", "begin"), channel_id="999"))
+
+    def test_prediction_rejects_unknown_event_name(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        event = self._event("channel.prediction", "begin")
+        event.event_type = "channel.prediction.unknown"
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_prediction_accepts_valid_lock(self):
+        trigger = {"type": "channel.prediction", "config": {"event_types": ["lock"]}}
+        self.assertTrue(matches_trigger(trigger, self._event("channel.prediction", "lock")))
+
+    def test_goal_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.goal", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event("channel.goal", "begin"), channel_id="999"))
+
+    def test_goal_rejects_unknown_event_name(self):
+        trigger = {"type": "channel.goal", "config": {}}
+        event = self._event("channel.goal", "begin")
+        event.event_type = "channel.goal.unknown"
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_goal_accepts_valid_progress(self):
+        trigger = {"type": "channel.goal", "config": {"minimum_amount": 5}}
+        self.assertTrue(matches_trigger(trigger, self._event("channel.goal", "progress")))
