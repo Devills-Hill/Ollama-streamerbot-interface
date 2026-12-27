@@ -321,11 +321,20 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                                   "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SHOUTOUT_EVENT_TYPES:
         data = dict(event.data)
+        common_identity = ("broadcaster_user_login", "broadcaster_user_name")
+        participant_identity = (
+            ("to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name",
+             "moderator_user_id", "moderator_user_login", "moderator_user_name")
+            if event.event_type == "channel.shoutout.create"
+            else ("from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name")
+        )
         if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in (*common_identity, *participant_identity))
                 or isinstance(data.get("viewer_count"), bool)
                 or not isinstance(data.get("viewer_count"), int)
                 or data["viewer_count"] < 0):
-            raise ValueError("Normalized Twitch shoutout event is incomplete.")
+            raise ValueError("Normalized Twitch shoutout event has incomplete identity or viewer count.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "Shoutout", "delivery_id": event.delivery_id,
                 "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
                          "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id}}}

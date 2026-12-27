@@ -87,7 +87,18 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
             event_type="channel.shoutout.create", channel_id="channel-1",
             account_id="channel-1", occurred_at="2026-12-27T05:00:00Z",
             delivery_id="shoutout-delivery-1",
-            data={"broadcaster_user_id": "channel-1", "viewer_count": viewer_count},
+            data={
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "to_broadcaster_user_id": "target-1",
+                "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target",
+                "moderator_user_id": "mod-1",
+                "moderator_user_login": "moderator",
+                "moderator_user_name": "Moderator",
+                "viewer_count": viewer_count,
+            },
         )
 
     def test_shoutout_maps_nonnegative_viewer_count(self):
@@ -102,6 +113,13 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
     def test_shoutout_rejects_boolean_viewer_count(self):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(self.make_event(True))
+
+    def test_shoutout_rejects_missing_target_or_moderator_identity(self):
+        for key in ("to_broadcaster_user_id", "moderator_user_login"):
+            event = self.make_event()
+            event.data.pop(key)
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(event)
 
 
 class NativeTwitchStreamMarkerMappingTests(unittest.TestCase):
