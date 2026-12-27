@@ -1,4 +1,4 @@
-## 2026-12-27 — Add Twitch cheer display-name filter
+## 2026-12-28 — Harden command/redeem profile API input types\n\n- ProfileStore get, enable/disable and delete operations now type-check profile kind and state before set membership. Malformed list/dict values return the documented ValueError instead of leaking TypeError through API handlers. Added focused regression coverage; tests not executed.\n\n## 2026-12-27 — Add Twitch cheer display-name filter
 
 - Native cheer triggers now support exact, case-insensitive cheerer display-name matching. Missing/malformed event names and invalid configured names fail closed. Added focused regression coverage; tests not executed.
 
