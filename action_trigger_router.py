@@ -278,7 +278,7 @@ class NativeActionTriggerRouter:
                                      "user.global.variable.updated"}:
             allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
         elif trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
-            allowed = common_keys | {"category", "level", "status", "message_contains"}
+            allowed = common_keys | {"category", "level", "status", "message_contains", "message_equals", "message_starts_with", "message_ends_with"}
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"tier", "is_gift", "event_types", "user_id", "user_login"}
         elif trigger.get("type") == "channel.raid":
@@ -628,11 +628,22 @@ class NativeActionTriggerRouter:
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
-            if "message_contains" in config:
-                message = event.data.get("message")
-                text = message.get("text") if isinstance(message, Mapping) else None
-                if (not isinstance(config["message_contains"], str) or not config["message_contains"]
-                        or not isinstance(text, str) or config["message_contains"].casefold() not in text.casefold()):
+            text_message = event.data.get("message")
+            text = text_message.get("text") if isinstance(text_message, Mapping) else None
+            if any(key in config for key in (
+                    "message_contains", "message_equals", "message_starts_with", "message_ends_with")):
+                if not isinstance(text, str):
+                    return False
+                folded_text = text.casefold()
+                if "message_contains" in config and config["message_contains"].casefold() not in folded_text:
+                    return False
+                if "message_equals" in config and folded_text != config["message_equals"].casefold():
+                    return False
+                if ("message_starts_with" in config
+                        and not folded_text.startswith(config["message_starts_with"].casefold())):
+                    return False
+                if ("message_ends_with" in config
+                        and not folded_text.endswith(config["message_ends_with"].casefold())):
                     return False
         if trigger.get("type") == "channel.chat.notification":
             if event.provider != "twitch":
@@ -673,6 +684,10 @@ class NativeActionTriggerRouter:
                 return False
             for key in ("category", "status"):
                 if key in config and (not isinstance(config[key], str) or not config[key] or len(config[key]) > 128):
+                    return False
+            for key in ("message_contains", "message_equals", "message_starts_with", "message_ends_with"):
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key] or len(config[key]) > 500):
                     return False
             if "level" in config and (type(config["level"]) is not int or not 0 <= config["level"] <= 4):
                 return False
