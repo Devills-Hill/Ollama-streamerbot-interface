@@ -64,6 +64,43 @@ class PointsStoreValidationTests(unittest.TestCase):
             self.assertEqual(store.get_balance("points", "twitch", "viewer-1"), 60)
             self.assertEqual(store.get_balance("points", "twitch", "viewer-2"), 5)
 
+    def test_native_membership_group_names_override_legacy_points_membership(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = PointsStore(Path(directory) / "points.json")
+            store.define("points", "Points", "Points", 0)
+            store.set_group_members("twitch", "legacy", ["viewer-1"])
+            store.set_group_multiplier("points", "legacy", 100)
+            store.set_group_multiplier("points", "vip", 3)
+
+            self.assertEqual(
+                store.award_with_multipliers(
+                    "points", "twitch", "viewer-1", 10, group_names=["vip"],
+                ),
+                30,
+            )
+
+    def test_bulk_award_accepts_application_membership_group_names(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = PointsStore(Path(directory) / "points.json")
+            store.define("points", "Points", "Points", 0)
+            store.set_group_multiplier("points", "vip", 4)
+
+            self.assertEqual(store.award_many(
+                "points", [("twitch", "viewer-1"), ("twitch", "viewer-2")], 5,
+                group_names_by_member={
+                    ("twitch", "viewer-1"): ["vip"],
+                    ("twitch", "viewer-2"): [],
+                },
+            ), 2)
+            self.assertEqual(store.get_balance("points", "twitch", "viewer-1"), 20)
+            self.assertEqual(store.get_balance("points", "twitch", "viewer-2"), 5)
+
     def test_unhashable_membership_record_is_rejected_as_invalid_store(self):
         document = PointsStore._empty()
         document["definitions"]["points"] = {
