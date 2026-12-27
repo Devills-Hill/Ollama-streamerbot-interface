@@ -5290,3 +5290,32 @@ class TwitchRedemptionUpdateTransportOutcomeTests(unittest.TestCase):
                 self.assertFalse(context.variables.lookup("twitchRedemptionUpdated").value)
             finally:
                 service.shutdown()
+
+
+class TwitchRedemptionUpdateTimeoutTests(unittest.TestCase):
+    def test_timeout_is_reported_as_unknown_without_retry(self):
+        from action_execution import ExecutionContext
+        calls = []
+        def update(*args):
+            calls.append(args)
+            raise TimeoutError("response timed out")
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemption_update=update,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.update")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchRedemptionOutcomeUnknown").value)
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()
