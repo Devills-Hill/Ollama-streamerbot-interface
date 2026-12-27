@@ -981,10 +981,19 @@ class NativeActionTriggerRouter:
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
-            if "message_contains" in config and (kind != "create" or not isinstance(event.data.get("text"), str) or config["message_contains"].casefold() not in event.data["text"].casefold()):
-                return False
-            if "resolution_contains" in config and (kind != "resolve" or not isinstance(event.data.get("resolution_text"), str) or config["resolution_contains"].casefold() not in event.data["resolution_text"].casefold()):
-                return False
+            if "message_contains" in config:
+                needle, message = config["message_contains"], event.data.get("text")
+                if (kind != "create" or not isinstance(needle, str) or not needle
+                        or len(needle) > 500 or not isinstance(message, str)
+                        or needle.casefold() not in message.casefold()):
+                    return False
+            if "resolution_contains" in config:
+                needle = config["resolution_contains"]
+                resolution = event.data.get("resolution_text")
+                if (kind != "resolve" or not isinstance(needle, str) or not needle
+                        or len(needle) > 500 or not isinstance(resolution, str)
+                        or needle.casefold() not in resolution.casefold()):
+                    return False
         if trigger.get("type") == "channel.suspicious_user":
             if event.provider != "twitch":
                 return False
@@ -1003,11 +1012,17 @@ class NativeActionTriggerRouter:
                 return False
             if "message_contains" in config:
                 message = event.data.get("message")
-                if not isinstance(message, dict) or not isinstance(message.get("text"), str) or config["message_contains"].casefold() not in message["text"].casefold():
+                needle = config["message_contains"]
+                if (not isinstance(needle, str) or not needle or len(needle) > 500
+                        or not isinstance(message, Mapping) or not isinstance(message.get("text"), str)
+                        or needle.casefold() not in message["text"].casefold()):
                     return False
             if "classification" in config:
+                classification = config["classification"]
                 classifications = event.data.get("types")
-                if not isinstance(classifications, list) or config["classification"] not in classifications:
+                if (not isinstance(classification, str) or not classification
+                        or len(classification) > 64 or not isinstance(classifications, list)
+                        or classification not in classifications):
                     return False
         if trigger.get("type") in {"channel.moderator", "channel.vip", "channel.shield_mode"}:
             if event.provider != "twitch":

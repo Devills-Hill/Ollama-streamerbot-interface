@@ -1507,6 +1507,33 @@ class SubscriptionEventTypeConfigurationValidationTests(unittest.TestCase):
                 "channel.subscription.end", "channel.subscription.gift"
             ]})])), 1)
 
+
+class TwitchModerationTextFilterValidationTests(unittest.TestCase):
+    def test_unban_request_text_filters_reject_malformed_values_without_crashing(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.unban_request.create", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="unban-text-filter", data={"text": "Please review my case"})
+        for key in ("message_contains", "resolution_contains"):
+            for invalid in (None, 42, "", "x" * 501):
+                with self.subTest(key=key, invalid=repr(invalid)):
+                    self.assertEqual(router.route(event, [action("invalid",
+                        "channel.unban_request", config={key: invalid})]), [])
+
+    def test_suspicious_user_text_and_classification_filters_reject_malformed_values(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.message", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="suspicious-text-filter", data={
+                "message": {"text": "suspicious message"}, "types": ["spam"]})
+        for key in ("message_contains", "classification"):
+            for invalid in (None, 42, "", "x" * 501):
+                with self.subTest(key=key, invalid=repr(invalid)):
+                    self.assertEqual(router.route(event, [action("invalid",
+                        "channel.suspicious_user", config={key: invalid})]), [])
+
 if __name__ == "__main__":
     unittest.main()
 

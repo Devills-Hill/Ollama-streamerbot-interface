@@ -1084,3 +1084,7 @@
 
 ## 2026-12-27 — Validate subscription subtype filters
 - Twitch subscription trigger event-type filters now validate as a non-empty, unique list of supported subscription subtypes before matching. Malformed strings, empty lists, duplicates, and unsupported values fail closed. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Harden Twitch moderation text filters
+- Unban-request message/resolution and suspicious-user message/classification filters now validate configured values and lengths before matching. Malformed configuration fails closed instead of raising attribute/type errors. Added focused regression tests; execution pending.
