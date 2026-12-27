@@ -446,7 +446,8 @@ class NativeDispatchService:
 
     def submit_normalized_twitch_event(self, event: Any, profiles: Any, *,
                                         status_store: Any = None,
-                                        command_prefix: str = "!") -> tuple[bool, str]:
+                                        command_prefix: str = "!",
+                                        runtime_generation: int | None = None) -> tuple[bool, str]:
         """Route normalized Twitch chat/reward events into native dispatch.
 
         Chat/status use the EventSub delivery ID; reward execution is
@@ -472,6 +473,7 @@ class NativeDispatchService:
                 "channel": channel_id, "user_id": data.get("user_id"),
                 "user": data.get("user_name", data.get("user", "")),
                 "roles": data.get("roles", []),
+                "runtime_generation": runtime_generation,
             }
             return self.submit_twitch_chat_command_event(
                 delivery_id, data.get("message"), context, profiles,
@@ -493,6 +495,7 @@ class NativeDispatchService:
                 "user": data.get("user_name", ""),
                 "input": data.get("user_input", ""),
                 "redeemed_at": data.get("redeemed_at", ""),
+                "runtime_generation": runtime_generation,
             }
             if event_type == "channel.reward_redemption":
                 return self.submit_twitch_reward_event(delivery_id, reward, context, profiles)
