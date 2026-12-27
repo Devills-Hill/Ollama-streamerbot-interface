@@ -5,6 +5,12 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_twitch_channel_title_update_is_selectable_and_documented(self):
+        self.assertIn('value="twitch.channel.set_title"', self.index_html)
+        self.assertIn('"twitch.channel.set_title":{purpose:', self.app_js)
+        self.assertIn("channel:manage:broadcast", self.app_js)
+        self.assertIn("twitchChannelTitleOutcomeUnknown", self.app_js)
+
     def test_membership_group_management_actions_have_editor_forms_and_help(self):
         for action_type in (
             "membership.group.list", "membership.group.create",
