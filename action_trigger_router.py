@@ -1372,6 +1372,19 @@ class NativeActionTriggerRouter:
                 if (isinstance(total_votes, bool) or not isinstance(total_votes, int)
                         or total_votes < 0):
                     return False
+            if "choices" in event.data:
+                event_choices = event.data["choices"]
+                if not isinstance(event_choices, list):
+                    return False
+                for event_choice in event_choices:
+                    if not isinstance(event_choice, Mapping):
+                        return False
+                    if "votes" in event_choice:
+                        choice_votes = event_choice["votes"]
+                        if (isinstance(choice_votes, bool)
+                                or not isinstance(choice_votes, int)
+                                or choice_votes < 0):
+                            return False
             if "minimum_votes" in config:
                 minimum, total = config["minimum_votes"], event.data.get("total_votes")
                 if (isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0

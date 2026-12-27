@@ -1897,6 +1897,47 @@ class TwitchPredictionOptionalPayloadValidationTests(unittest.TestCase):
                 self.assertEqual(len(router.route(event, [action("match",
                     "channel.prediction")])), 1)
 
+
+class TwitchPollOptionalChoicePayloadValidationTests(unittest.TestCase):
+    def test_present_choice_vote_counters_are_validated_without_filters(self):
+        router = NativeActionTriggerRouter()
+        invalid_values = (-1, True, 1.5, "2", [], {})
+        for index, value in enumerate(invalid_values):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.poll.progress", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"poll-invalid-choice-votes-{index}",
+                data={"choices": [{"id": "choice-1", "votes": value}]})
+            with self.subTest(votes=repr(value)):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.poll")]), [])
+
+    def test_present_choices_must_be_a_list_of_objects(self):
+        router = NativeActionTriggerRouter()
+        for index, choices in enumerate(({}, "invalid", [None], ["choice"])):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.poll.progress", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"poll-invalid-choices-{index}", data={"choices": choices})
+            with self.subTest(choices=repr(choices)):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.poll")]), [])
+
+    def test_zero_and_omitted_choice_votes_remain_valid(self):
+        router = NativeActionTriggerRouter()
+        for index, data in enumerate((
+            {"choices": [{"id": "choice-1", "votes": 0}]},
+            {"choices": [{"id": "choice-1"}]},
+            {},
+        )):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.poll.begin", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"poll-valid-choice-votes-{index}", data=data)
+            with self.subTest(data=data):
+                self.assertEqual(len(router.route(event, [action("match",
+                    "channel.poll")])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 

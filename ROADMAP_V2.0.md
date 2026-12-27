@@ -1144,3 +1144,7 @@
 
 ## 2026-12-27 — Validate optional Twitch prediction payload counters
 - Prediction outcomes are now validated whenever supplied, independent of configured thresholds: the collection must be a list of objects and any present point/user counters must be nonnegative integers (booleans excluded). Missing optional counters and zero remain valid. Added malformed-shape and counter regression tests; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch poll choice payloads
+- Poll choices are now structurally validated whenever supplied, independent of configured choice filters. The collection must be a list of objects and present vote counters must be nonnegative integers (booleans excluded); omitted choices and optional vote counts remain supported. Added focused malformed-payload regression tests; execution pending.
