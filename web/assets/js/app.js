@@ -1792,6 +1792,7 @@ function renderNativeTwitchEventSub(runtime){
   "Notifications rejected: "+notificationCount("rejected"),
   "Pending delivery retries: "+notificationCount("pending_admissions")+" / "+notificationCount("pending_admission_limit"),
   "Unretained deliveries require provider redelivery: "+notificationCount("pending_admission_overflow"),
+  "Unretained deliveries by subscription: "+Object.entries(notificationMetrics.pending_admission_overflow_by_type||{}).map(([type,count])=>type+"="+(Number.isSafeInteger(count)&&count>=0?count:0)).join(", "),
   "Pending delivery overflow (not retained): "+notificationCount("pending_admission_overflow"),
   "Retry callbacks per socket turn: "+notificationCount("pending_admission_batch_size"),
   "Notification callback errors: "+notificationCount("callback_errors"),
