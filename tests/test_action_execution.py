@@ -450,6 +450,37 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_filter_keeps_exact_json_matches(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [{"kind": "a"}, {"kind": "b"}, {"kind": "a"}]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("filter", "core.json.array-filter", {
+                "source_name": "items", "target_name": "filtered",
+                "match_value": {"kind": "a"}, "keep_matches": True,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("items").value, [{"kind": "a"}, {"kind": "b"}, {"kind": "a"}])
+        self.assertEqual(context.lookup("filtered").value, [{"kind": "a"}, {"kind": "a"}])
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "filtered",
+            "keep_matches": True, "length": 2, "filtered": True,
+        })
+
+    def test_core_json_array_filter_excludes_exact_matches(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [1, 2, 1]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("filter", "core.json.array-filter", {
+                "source_name": "items", "target_name": "filtered",
+                "match_value": 1, "keep_matches": False,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("filtered").value, [2])
+
     def test_core_json_array_sort_orders_numbers_and_preserves_source(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
