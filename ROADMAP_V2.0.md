@@ -2300,3 +2300,7 @@
 ## 2026-12-27 — Harden worker readiness diagnostics
 - Worker readiness validation now checks health and lifecycle status are strings before set membership. Malformed JSON arrays/objects now return the standard metrics-unavailable warning instead of raising `TypeError` while rendering service health.
 - Added regression coverage for malformed health and worker-status values. Tests added, not executed.
+
+## 2026-12-27 — Support worker-initiated graceful shutdown
+- `stop_workers()` now skips joining the calling consumer thread when invoked from a dispatch handler. It signals the normal drain, returns `False` while that consumer is still active, and allows a later external call to finalize lifecycle cleanup instead of raising Python's self-join `RuntimeError`.
+- Added a regression test that requests shutdown from inside a handler and verifies the worker exits and shutdown can subsequently be finalized. Test added, not executed.
