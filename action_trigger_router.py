@@ -301,7 +301,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.stream_marker":
             allowed = common_keys | {"description_contains", "minimum_position_seconds"}
         elif trigger.get("type") == "channel.charity":
-            allowed = common_keys | {"event_types", "currency", "minimum_amount"}
+            allowed = common_keys | {"event_types", "currency", "minimum_amount", "user_id", "user_login"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") == "channel.follow":
@@ -1019,6 +1019,16 @@ class NativeActionTriggerRouter:
                         or not isinstance(amount, Mapping) or isinstance(amount.get("value"), bool)
                         or not isinstance(amount.get("value"), int) or amount["value"] < minimum):
                     return False
+            if "user_id" in config or "user_login" in config:
+                if kind != "donate":
+                    return False
+                for key in ("user_id", "user_login"):
+                    if key in config and (
+                            not isinstance(config[key], str) or not config[key]
+                            or len(config[key]) > 256
+                            or any(ord(char) < 32 or ord(char) == 127 for char in config[key])
+                            or event.data.get(key) != config[key]):
+                        return False
         if trigger.get("type") == "channel.goal":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")

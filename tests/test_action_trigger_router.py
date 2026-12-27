@@ -1785,6 +1785,37 @@ class TwitchCharityTriggerTests(unittest.TestCase):
             "event_types":["donate"],"currency":"USD","minimum_amount":2000})])),1)
         self.assertEqual(router.route(event,[action("charity-low","channel.charity",config={"minimum_amount":3000})]),[])
 
+
+    def test_charity_donation_matches_donor_identity(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity_campaign.donate", channel_id="123",
+            actor_id="456", occurred_at="2026-12-27T00:30:00Z",
+            delivery_id="charity-donor",
+            data={"user_id": "456", "user_login": "generousviewer",
+                  "amount": {"value": 2500, "decimal_places": 2, "currency": "USD"}})
+        router = NativeActionTriggerRouter()
+        matching = action("donor", "channel.charity", config={
+            "event_types": ["donate"], "user_id": "456", "user_login": "generousviewer"})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        rejected = [
+            action("wrong-id", "channel.charity", config={"user_id": "457"}),
+            action("wrong-login", "channel.charity", config={"user_login": "anotherviewer"}),
+            action("empty-login", "channel.charity", config={"user_login": ""}),
+            action("malformed-id", "channel.charity", config={"user_id": ["456"]}),
+        ]
+        self.assertEqual(router.route(event, rejected), [])
+
+    def test_charity_donor_filters_only_match_donation_events(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity_campaign.progress", channel_id="123",
+            actor_id=None, occurred_at="2026-12-27T00:30:00Z",
+            delivery_id="charity-progress-no-donor", data={"current_amount": {
+                "value": 2500, "decimal_places": 2, "currency": "USD"}})
+        router = NativeActionTriggerRouter()
+        trigger = action("donor-progress", "channel.charity",
+            config={"user_id": "456"})
+        self.assertEqual(router.route(event, [trigger]), [])
+
  
 class TwitchStreamMarkerTriggerTests(unittest.TestCase):
     def test_stream_marker_description_and_position_filters(self):

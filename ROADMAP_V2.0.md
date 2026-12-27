@@ -467,3 +467,7 @@
 
 ## 2026-12-27 — Add moderator identity filters to native Twitch Shoutout Actions
 - Shoutout create Actions can now match the initiating moderator by exact user ID and login. Filters are bounded, control-character-safe, and fail closed for absent or mismatched identities; receive events cannot satisfy moderator filters. Added focused regression coverage; tests added, not executed.
+
+
+## 2026-12-27 — Add donor identity filters to native Twitch Charity Actions
+- Charity donation Actions now support exact donor user ID and login filters. Identity filters only match donation events and fail closed for malformed, missing, or mismatched values. Added focused donor-match, mismatch, malformed-input, and non-donation regressions; tests added, not executed.
