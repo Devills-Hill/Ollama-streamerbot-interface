@@ -29,12 +29,12 @@ def _checkpoint_fixture(sequence=2):
     return {**unsigned, "checkpoint_id": checkpoint_id}
 
 
+class TwitchModeratorOAuthLeastPrivilegeTests(unittest.TestCase):
     def test_moderation_oauth_uses_action_scoped_partial_grants(self):
-        from webapp import TWITCH_MODERATION_OAUTH
-        self.assertEqual(TWITCH_MODERATION_OAUTH.required_scopes, frozenset())
-        self.assertIn("moderator:manage:banned_users", TWITCH_MODERATION_OAUTH.authorization_scopes)
-        self.assertIn("moderator:manage:shoutouts", TWITCH_MODERATION_OAUTH.authorization_scopes)
-        self.assertIn("moderator:manage:chat_messages", TWITCH_MODERATION_OAUTH.authorization_scopes)
+        self.assertEqual(webapp.TWITCH_MODERATION_OAUTH.required_scopes, frozenset())
+        self.assertIn("moderator:manage:banned_users", webapp.TWITCH_MODERATION_OAUTH.authorization_scopes)
+        self.assertIn("moderator:manage:shoutouts", webapp.TWITCH_MODERATION_OAUTH.authorization_scopes)
+        self.assertIn("moderator:manage:chat_messages", webapp.TWITCH_MODERATION_OAUTH.authorization_scopes)
 
 class NativeTwitchProviderSettingsTests(unittest.TestCase):
     def test_native_provider_settings_require_numeric_broadcaster_identity(self):
