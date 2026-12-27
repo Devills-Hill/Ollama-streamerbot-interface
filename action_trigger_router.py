@@ -345,7 +345,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.stream_marker":
             allowed = common_keys | {"description_contains", "minimum_position_seconds", "maximum_position_seconds", "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.charity":
-            allowed = common_keys | {"event_types", "currency", "minimum_amount", "maximum_amount", "user_id", "user_login", "user_name"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "event_types", "currency", "minimum_amount", "maximum_amount", "user_id", "user_login", "user_name"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") == "channel.follow":
@@ -2236,6 +2236,10 @@ class NativeActionTriggerRouter:
             if (not _is_twitch_user_id(broadcaster_id)
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
                 return False
             for key in ("broadcaster_user_name", "charity_name"):
                 value = event.data.get(key)
