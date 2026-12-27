@@ -475,6 +475,61 @@ class TwitchHelixClient:
             raise TwitchHelixRequestError("Twitch rejected the branded-content disclosure update.")
         finally: response.close()
 
+
+    def update_channel_content_classification_labels(
+        self, broadcaster_id: str, labels: dict[str, bool], access_token: str
+    ) -> bool:
+        """Set explicit Twitch content-classification label states in one mutation."""
+        ids = self._values([broadcaster_id], "user ID")
+        if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        allowed = {
+            "DrugsIntoxication", "SexualThemes", "ViolentGraphic",
+            "Gambling", "MatureGame", "Profanity",
+        }
+        if not isinstance(labels, dict) or not labels or len(labels) > len(allowed):
+            raise ValueError("At least one supported content-classification label state is required.")
+        if any(key not in allowed or type(value) is not bool for key, value in labels.items()):
+            raise ValueError("Content-classification labels must use supported IDs and boolean states.")
+        if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) == 127 for char in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
+        payload = {"content_classification_labels": [
+            {"id": key, "is_enabled": value} for key, value in labels.items()
+        ]}
+        try:
+            response = self._session.patch(
+                CHANNELS_URL, params=[("broadcaster_id", ids[0])], json=payload,
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False,
+            )
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError(
+                "Twitch may have changed content-classification labels; verify channel state before retrying."
+            ) from None
+        try:
+            status = response.status_code
+            if status == 204:
+                return True
+            if status == 401:
+                raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError(
+                    "The broadcaster grant lacks channel:manage:broadcast."
+                )
+            if status == 429:
+                raise TwitchHelixRateLimitError(
+                    "Twitch content-classification update is rate limited; no automatic retry was made."
+                )
+            if status >= 500:
+                raise TwitchHelixMutationUnknownError(
+                    "Twitch may have changed content-classification labels; verify channel state before retrying."
+                )
+            raise TwitchHelixRequestError("Twitch rejected the content-classification label update.")
+        finally:
+            response.close()
+
+
     def update_channel_title(self, broadcaster_id: str, title: str, access_token: str) -> bool:
         """Set a broadcaster title once; transport/5xx failures are explicitly ambiguous."""
         ids = self._values([broadcaster_id], "user ID")
