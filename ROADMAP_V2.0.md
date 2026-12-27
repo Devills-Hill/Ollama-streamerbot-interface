@@ -1,3 +1,7 @@
+## 2026-12-27 — Native Twitch action picker coverage
+- Exposed the existing broadcaster title, branded-content, classification-label, category, clip, and stream-marker actions in the dashboard's action-type selector. Their editors and runtime handlers already existed; this closes the dashboard discoverability gap.
+- Added a UI contract regression covering all six picker entries and matching help metadata. Tests added but not executed.
+
 ## 2026-12-27 — Twitch content-classification label readback compatibility
 - Channel information now normalizes Helix ContentClassificationLabel objects into stable label IDs while retaining compatibility with string-form payloads. This makes the existing `twitch.channel.info` Native Action usable to verify remote label state after an ambiguous update, without retrying the mutation.
 - Added focused regressions for object normalization, duplicate IDs, malformed metadata, and response closure. Tests added but not executed.
