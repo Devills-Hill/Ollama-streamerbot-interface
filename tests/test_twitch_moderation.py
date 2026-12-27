@@ -78,6 +78,32 @@ class TwitchModerationClientTests(unittest.TestCase):
         self.session.post.side_effect = requests.Timeout()
         self.assertEqual(self.make_client().create_raid("3003").status, "unknown")
 
+    def test_cancel_raid_uses_broadcaster_identity_and_scope(self):
+        self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
+        self.session.delete.return_value = FakeResponse(204)
+        result = self.make_client().cancel_raid()
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.delete.call_args.args[0], "https://api.twitch.tv/helix/raids")
+        self.assertEqual(self.session.delete.call_args.kwargs["params"], {"broadcaster_id": "1001"})
+        self.assertTrue(self.session.delete.return_value.closed)
+
+    def test_cancel_raid_rejects_wrong_identity_scope_and_missing_pending_raid(self):
+        self.oauth.store.status.return_value.update(user_id="2002", scopes=["channel:manage:raids"])
+        self.assertEqual(self.make_client().cancel_raid().status, "permanent_failure")
+        self.oauth.store.status.return_value.update(user_id="1001", scopes=[])
+        self.assertEqual(self.make_client().cancel_raid().status, "permanent_failure")
+        self.session.delete.assert_not_called()
+        self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
+        self.session.delete.return_value = FakeResponse(404)
+        self.assertEqual(self.make_client().cancel_raid().status, "rejected")
+
+    def test_cancel_raid_preserves_ambiguous_transport_outcomes(self):
+        import requests
+        self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
+        self.session.delete.side_effect = requests.Timeout()
+        self.assertEqual(self.make_client().cancel_raid().status, "unknown")
+
+
     def test_timeout_requires_matching_success_acknowledgement(self):
         self.session.post.return_value = FakeResponse(200, {"data": [{
             "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"

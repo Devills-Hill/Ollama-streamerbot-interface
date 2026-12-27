@@ -3485,6 +3485,26 @@ class TwitchRaidActionTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_raid_cancel_action_requires_broadcaster_and_safety_and_returns_result(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_raid_cancel=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"))
+            try:
+                executor = service.executors.get("twitch.raid.cancel")
+                context = ExecutionContext(arguments={"broadcaster_id": "1001"}, metadata={"_native_action_safety_check": lambda: True})
+                outcome = executor({}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(calls[0][0], "1001")
+                self.assertTrue(calls[0][1]())
+                unsafe = ExecutionContext(arguments={"broadcaster_id": "1001"}, metadata={"_native_action_safety_check": lambda: False})
+                self.assertFalse(executor({}, unsafe, threading.Event()).has_result)
+                self.assertEqual(len(calls), 1)
+            finally: service.shutdown()
+
+
     def test_raid_action_rejects_self_target_cancelled_or_unsafe_execution(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
