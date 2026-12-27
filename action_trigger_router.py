@@ -26,6 +26,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.reward_redemption": {"channel.reward_redemption"},
     "channel.reward_redemption_update": {"channel.reward_redemption_update"},
     "channel.ad_break.begin": {"channel.ad_break.begin"},
+    "channel.ban": {"channel.ban"},
+    "channel.unban": {"channel.unban"},
     "quote.added": {"quote.added"},
     "quote.shown": {"quote.shown"},
     "custom.event": {"custom.event"},
