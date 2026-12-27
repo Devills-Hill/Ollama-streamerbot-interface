@@ -6183,3 +6183,41 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         self.assertEqual(sent.status, "sent")
         send.assert_called_once_with("Hello", "primary")
         runtime.native_action_service.shutdown()
+
+
+    def test_native_twitch_stream_schedule_runtime_forwards_cursor_and_enforces_scope(self):
+        from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
+
+        runtime = self.make_runtime()
+        oauth = SimpleNamespace(
+            store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:read:stream_schedule"],
+            }),
+            get_valid_access_token=lambda: "broadcaster-token",
+        )
+        adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        helix = SimpleNamespace(get_stream_schedule=Mock(return_value={
+            "segments": [{"id": "segment-1"}], "cursor": "next",
+        }))
+        runtime._get_native_twitch_helix_client = lambda: helix
+
+        result = runtime.get_twitch_stream_schedule("channel-1", "opaque-cursor")
+        self.assertEqual(result["cursor"], "next")
+        helix.get_stream_schedule.assert_called_once_with(
+            "channel-1", "broadcaster-token", "opaque-cursor",
+        )
+
+        oauth.store.status = lambda: {
+            "connected": True, "user_id": "channel-1", "scopes": [],
+        }
+        with self.assertRaises(PermissionError):
+            runtime.get_twitch_stream_schedule("channel-1", "opaque-cursor")
+        self.assertEqual(helix.get_stream_schedule.call_count, 1)
+        runtime.native_action_service.shutdown()
