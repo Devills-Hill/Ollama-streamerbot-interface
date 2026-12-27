@@ -1,3 +1,6 @@
+# 2026-12-27 — Harden EventSub retry diagnostics against malformed metadata
+- Optional and required retry diagnostics now safely normalize invalid attempt counters and retry deadlines (including non-finite floats), so a malformed scheduler record cannot break the dashboard health snapshot. Added a focused regression. Tests added, not executed.
+
 # 2026-12-27 — Snapshot EventSub diagnostics registry atomically
 - Diagnostics now snapshots the optional subscription registry under the status lock and uses that immutable snapshot for both inventory and retry calculations. This avoids concurrent registry replacement/mutation during dashboard health reads. Added a lock-ownership regression. Tests added, not executed.
 

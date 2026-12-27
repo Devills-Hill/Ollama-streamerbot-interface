@@ -3663,11 +3663,15 @@ class TwitchEventSubWebSocketClient:
                 retry_status = retry.get("status", "scheduled")
                 if retry_status not in {"scheduled", "manual_pending", "running", "exhausted", "blocked", "stopped"}:
                     retry_status = "scheduled"
+                try:
+                    retry_attempts = int(retry.get("attempts", 0))
+                except (TypeError, ValueError, OverflowError):
+                    retry_attempts = 0
                 retry_detail = {
                     "family": family,
                     "event_type": event_type,
                     "status": retry_status,
-                    "attempts": max(0, min(5, int(retry.get("attempts", 0)))),
+                    "attempts": max(0, min(5, retry_attempts)),
                 }
                 if retry_status == "blocked":
                     optional_blocked_count += 1
@@ -3675,7 +3679,13 @@ class TwitchEventSubWebSocketClient:
                     optional_exhausted_count += 1
                 if retry_status in {"scheduled", "manual_pending", "running"}:
                     optional_retry_queued += 1
-                    retry_in = max(0.0, float(retry.get("next_retry_at", now)) - now)
+                    try:
+                        retry_deadline = float(retry.get("next_retry_at", now))
+                    except (TypeError, ValueError, OverflowError):
+                        retry_deadline = now
+                    if not math.isfinite(retry_deadline):
+                        retry_deadline = now
+                    retry_in = max(0.0, retry_deadline - now)
                     optional_retry_deadlines.append(retry_in)
                     retry_detail["next_retry_in"] = round(retry_in, 2)
                 optional_retry_details[f"{family}:{event_type}"] = retry_detail
@@ -3683,10 +3693,16 @@ class TwitchEventSubWebSocketClient:
             required_subscription_status.get("status") == "unavailable"
             and required_chat_retry_state.get("status") in {"manual_pending", "scheduled"}
         )
-        required_retry_in = (
-            max(0.0, float(required_chat_retry_state.get("next_retry_at", now)) - now)
-            if required_retry_queued else None
-        )
+        if required_retry_queued:
+            try:
+                required_retry_deadline = float(required_chat_retry_state.get("next_retry_at", now))
+            except (TypeError, ValueError, OverflowError):
+                required_retry_deadline = now
+            if not math.isfinite(required_retry_deadline):
+                required_retry_deadline = now
+            required_retry_in = max(0.0, required_retry_deadline - now)
+        else:
+            required_retry_in = None
         notification_metrics = self._notification_diagnostics_snapshot()
         if close_failures:
             shutdown_detail = "socket_close_failed"

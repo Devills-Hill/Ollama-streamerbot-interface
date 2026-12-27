@@ -3769,6 +3769,33 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         self.assertNotIn("next_retry_in", retry)
         self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
 
+    def test_retry_diagnostics_tolerate_malformed_retry_metadata(self):
+        client = self.make_client()
+        client._session_id = "session-1"
+        client._optional_subscription_specs = {
+            "stream_lifecycle": (None, [{"type": "stream.online"}])
+        }
+        client.optional_subscription_status = {
+            "stream_lifecycle": {
+                "status": "partial",
+                "events": {"stream.online": {"status": "unavailable"}},
+            }
+        }
+        client._optional_retry_state[("stream_lifecycle", "stream.online")] = {
+            "status": "scheduled", "attempts": "not-a-number",
+            "next_retry_at": float("nan"),
+        }
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_retry_state = {
+            "status": "scheduled", "next_retry_at": "invalid",
+        }
+
+        diagnostic = client.diagnostics()
+        retry = diagnostic["optional_subscription_retry_details"]["stream_lifecycle:stream.online"]
+        self.assertEqual(retry["attempts"], 0)
+        self.assertEqual(retry["next_retry_in"], 0.0)
+        self.assertEqual(diagnostic["retry_scheduler"]["required_next_retry_in"], 0.0)
+
     def test_concurrent_history_persistence_is_serialized(self):
         import json
         import tempfile
