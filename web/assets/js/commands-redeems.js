@@ -577,7 +577,13 @@ async function loadHistory(profileId,offset=0){
    if(exportToken!==historyLoadToken)return;
    const records=Array.isArray(exported.records)?exported.records:[];
    const columns=["occurred_at","outcome","event_fingerprint"];
-   const cell=value=>{const text=String(value??"");return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;};
+   // History values may originate from provider events or persisted profiles.
+   // Neutralize spreadsheet formulas before CSV quoting, just like redemption exports.
+   const cell=value=>{
+    let text=String(value??"");
+    if(["=","+","@","-"].includes(text.trimStart()[0]))text="'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+   };
    const csv="\uFEFF"+[columns,...records.map(record=>columns.map(key=>record[key]??""))].map(row=>row.map(cell).join(",")).join("\r\n");
    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
    const link=document.createElement("a");link.href=url;link.download="commands-redeems-history-"+new Date().toISOString().replace(/[:.]/g,"-")+".csv";
