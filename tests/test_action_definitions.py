@@ -103,6 +103,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "payload", "target_name": "updated", "path": "user.name", "value": "Alice"}},
             {"id": "array-append", "type": "core.json.array-append", "enabled": True,
              "config": {"source_name": "items", "target_name": "updated", "value": "new"}},
+            {"id": "array-unique", "type": "core.json.array-unique", "enabled": True,
+             "config": {"source_name": "items", "target_name": "uniqueItems"}},
             {"id": "array-filter", "type": "core.json.array-filter", "enabled": True,
              "config": {"source_name": "items", "target_name": "filtered", "match_value": "x", "keep_matches": True}},
             {"id": "array-sort", "type": "core.json.array-sort", "enabled": True,
