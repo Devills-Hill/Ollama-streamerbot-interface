@@ -5568,16 +5568,15 @@ class TwitchEventSubWebSocketClient:
             if (isinstance(subscription_type, str) and 1 <= len(subscription_type) <= 128
                     and subscription_type.isascii()
                     and all(33 <= ord(char) <= 126 for char in subscription_type)):
+                bucket = subscription_type
+                if (bucket not in self._notification_pending_admission_overflow_by_type
+                        and (bucket == "__other__" or len(
+                            self._notification_pending_admission_overflow_by_type) >= 31)):
+                    bucket = "__other__"
                 self._notification_pending_admission_overflow_first_seen_by_type.setdefault(
-                    subscription_type, int(time.time()))
-                if subscription_type in self._notification_pending_admission_overflow_by_type:
-                    self._notification_pending_admission_overflow_by_type[subscription_type] += 1
-                elif subscription_type != "__other__" and len(
-                        self._notification_pending_admission_overflow_by_type) < 31:
-                    self._notification_pending_admission_overflow_by_type[subscription_type] = 1
-                else:
-                    self._notification_pending_admission_overflow_by_type["__other__"] = (
-                        self._notification_pending_admission_overflow_by_type.get("__other__", 0) + 1)
+                    bucket, int(time.time()))
+                self._notification_pending_admission_overflow_by_type[bucket] = (
+                    self._notification_pending_admission_overflow_by_type.get(bucket, 0) + 1)
         return stored
 
     def retry_pending_notification_admissions(self):
