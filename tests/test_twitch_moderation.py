@@ -665,6 +665,10 @@ class TwitchChatClearTransportTests(unittest.TestCase):
         self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
         self.assertEqual(self.client.clear_chat().status, "permanent_failure")
         self.session.delete.assert_not_called()
+        self.oauth.store.status.return_value["scopes"] = ["moderator:manage:chat_messages"]
+        self.session.delete.return_value = FakeResponse(204)
+        self.assertEqual(self.client.clear_chat().status, "sent")
+        self.session.delete.assert_called_once()
 
     def test_clear_chat_timeout_and_server_error_are_unknown_without_retry(self):
         import requests
@@ -713,7 +717,6 @@ class TwitchPinnedChatTransportTests(unittest.TestCase):
     def test_pin_duration_and_message_id_are_validated_before_transport(self):
         for duration in (True, 29, 1801, "300"):
             self.assertEqual(self.client.pin_chat_message("msg-abc", duration).status, "rejected")
-        self.assertEqual(self.client.pin_chat_message("msg-abc", 30).status, "sent") if self.session.put.return_value else None
         self.session.reset_mock()
         self.assertEqual(self.client.pin_chat_message("bad\nmessage").status, "rejected")
         self.session.put.assert_not_called()
@@ -722,6 +725,10 @@ class TwitchPinnedChatTransportTests(unittest.TestCase):
         self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
         self.assertEqual(self.client.pin_chat_message("msg-abc").status, "permanent_failure")
         self.session.put.assert_not_called()
+        self.oauth.store.status.return_value["scopes"] = ["moderator:manage:chat_messages"]
+        self.session.put.return_value = FakeResponse(204)
+        self.assertEqual(self.client.pin_chat_message("msg-abc").status, "sent")
+        self.session.put.reset_mock()
         self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE, "moderator:manage:chat_messages"]
         import requests
         self.session.put.side_effect = requests.Timeout()

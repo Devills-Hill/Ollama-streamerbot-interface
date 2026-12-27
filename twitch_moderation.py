@@ -36,6 +36,21 @@ def _authorized_moderator_id(oauth_client) -> str | None:
         return None
     return moderator_id
 
+def _authorized_moderator_id_for_scope(oauth_client, required_scope: str) -> str | None:
+    """Return the connected moderator identity for the requested dedicated grant."""
+    try:
+        status = oauth_client.store.status()
+    except Exception:
+        return None
+    if not isinstance(status, dict):
+        return None
+    scopes = status.get("scopes")
+    moderator_id = status.get("user_id")
+    if (status.get("connected") is not True or not isinstance(scopes, list)
+            or required_scope not in scopes or not _valid_twitch_user_id(moderator_id)):
+        return None
+    return moderator_id
+
 
 def _moderation_access_token(oauth_client) -> str | None:
     """Acquire a usable token before issuing any moderation side effect."""
@@ -311,7 +326,7 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Announcement text must contain 1–500 characters.")
         if color not in {"primary", "blue", "green", "orange", "purple"}:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Announcement color is invalid.")
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
@@ -471,7 +486,7 @@ class TwitchModerationClient:
             or not 30 <= duration_seconds <= 1800
         ):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Pinned-message duration must be between 30 and 1800 seconds.")
-        moderator_id = _authorized_moderator_id(self.oauth)
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, "moderator:manage:chat_messages")
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
