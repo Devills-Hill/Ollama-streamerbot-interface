@@ -1604,6 +1604,36 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
             raise ValueError("Chat clear target_user_login must be a Twitch login.")
         return config
+    if trigger_type == "channel.unban_request":
+        allowed = common | {
+            "event_types", "user_id", "user_login", "message_contains",
+            "resolution_contains", "moderator_user_id", "moderator_user_login",
+        }
+        if set(config) - allowed:
+            raise ValueError("Unban-request trigger contains unsupported fields.")
+        supported = {"channel.unban_request.create", "channel.unban_request.resolve"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Unban-request event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500), ("resolution_contains", 500),
+                             ("moderator_user_id", 32), ("moderator_user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("user_id", "moderator_user_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Unban-request {key} must be a Twitch numeric ID.")
+        for key in ("user_login", "moderator_user_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Unban-request {key} must be a Twitch login.")
+        if "moderator_user_id" in config or "moderator_user_login" in config:
+            if "event_types" in config and "channel.unban_request.resolve" not in config["event_types"]:
+                raise ValueError("Unban-request moderator filters require the resolve event.")
+        return config
     if trigger_type == "channel.warning":
         allowed = common | {"event_types", "user_id", "user_login", "message_contains", "reason_contains"}
         if set(config) - allowed:
