@@ -15,6 +15,21 @@ from usage_analytics import read_analytics
 
 
 class HeadlessRuntimeTests(unittest.TestCase):
+    def test_native_twitch_helix_mutation_blocks_revoked_grant_before_dispatch(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.broadcaster_user_id = "broadcaster-1"
+        adapter.broadcaster_oauth.store.status.return_value = {
+            "connected": False, "user_id": "broadcaster-1",
+            "scopes": ["channel:manage:broadcast"],
+        }
+        runtime.native_twitch_adapter = adapter
+        runtime._assert_native_twitch_mutation_session = Mock()
+        dispatch = Mock(return_value={"ok": True})
+        with self.assertRaises(PermissionError):
+            runtime._run_native_twitch_helix_mutation(adapter, "channel title update", dispatch)
+        dispatch.assert_not_called()
+
     def test_native_twitch_broadcaster_grant_is_revalidated(self):
         adapter = Mock()
         adapter.broadcaster_user_id = "broadcaster-1"
