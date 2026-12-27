@@ -709,6 +709,39 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "event_type": event.event_type, "delivery_id": event.delivery_id,
                 "channel_id": event.channel_id, "account_id": event.account_id}},
         }
+    if event.event_type in {
+            "channel.shared_chat.begin", "channel.shared_chat.update",
+            "channel.shared_chat.end"}:
+        data = dict(event.data)
+        if not isinstance(data.get("session_id"), str) or not data["session_id"].strip() or len(data["session_id"]) > 256:
+            raise ValueError("Normalized Twitch Shared Chat session identity is invalid.")
+        for prefix in ("broadcaster", "host_broadcaster"):
+            user_id = data.get(f"{prefix}_user_id")
+            login = data.get(f"{prefix}_user_login")
+            name = data.get(f"{prefix}_user_name")
+            if (not isinstance(user_id, str) or not user_id.isascii()
+                    or not user_id.isdigit() or len(user_id) > 64
+                    or not isinstance(login, str) or not login or len(login) > 256
+                    or not isinstance(name, str) or not name or len(name) > 256):
+                raise ValueError("Normalized Twitch Shared Chat channel identity is invalid.")
+        participants = data.get("participants")
+        if event.event_type in {"channel.shared_chat.begin", "channel.shared_chat.update"}:
+            if not isinstance(participants, list) or not 1 <= len(participants) <= 100:
+                raise ValueError("Normalized Twitch Shared Chat participants are invalid.")
+        elif participants is not None and (not isinstance(participants, list) or len(participants) > 100):
+            raise ValueError("Normalized Twitch Shared Chat participants are invalid.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch",
+            "type": {
+                "channel.shared_chat.begin": "SharedChatSessionStarted",
+                "channel.shared_chat.update": "SharedChatParticipantsUpdated",
+                "channel.shared_chat.end": "SharedChatSessionEnded",
+            }[event.event_type],
+            "delivery_id": event.delivery_id,
+            "data": {**data, "meta": {"provider": "twitch", "platform": "twitch",
+                "event_type": event.event_type, "delivery_id": event.delivery_id,
+                "channel_id": event.channel_id, "account_id": event.account_id}},
+        }
     if event.event_type in STREAM_EVENT_TYPES:
         expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
         if event.data.get("broadcaster_user_id") != event.channel_id:
