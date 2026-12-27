@@ -5609,6 +5609,58 @@ class TwitchRedemptionUpdateTimeoutTests(unittest.TestCase):
                 service.shutdown()
 
 
+class TwitchRedemptionLookupCursorValidationTests(unittest.TestCase):
+    def _execute(self, *, after=None, next_cursor=None):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: {
+                    "redemptions": [], "next_cursor": next_cursor,
+                },
+            )
+            try:
+                config = {"reward_id": "reward-1"}
+                if after is not None:
+                    config["after"] = after
+                return service.executors.get("twitch.channel_points.redemptions.get")(
+                    config, ExecutionContext(arguments={"broadcaster_id": "123"}),
+                    threading.Event(),
+                )
+            finally:
+                service.shutdown()
+
+    def test_rejects_malformed_input_cursor_before_provider_call(self):
+        for cursor in ("bad cursor", "bad\\nvalue", "é", "x" * 513):
+            with self.subTest(cursor=cursor):
+                called = []
+                from action_execution import ExecutionContext
+                with tempfile.TemporaryDirectory() as directory:
+                    service = NativeActionService(
+                        ActionDefinitionStore(Path(directory) / "actions.json"),
+                        ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                        twitch_redemptions_lookup=lambda *args, **kwargs: called.append(True) or {
+                            "redemptions": [], "next_cursor": None,
+                        },
+                    )
+                    try:
+                        outcome = service.executors.get("twitch.channel_points.redemptions.get")(
+                            {"reward_id": "reward-1", "after": cursor},
+                            ExecutionContext(arguments={"broadcaster_id": "123"}), threading.Event(),
+                        )
+                        self.assertFalse(outcome.has_result)
+                        self.assertEqual(called, [])
+                    finally:
+                        service.shutdown()
+
+    def test_rejects_malformed_provider_next_cursor(self):
+        for cursor in ("", "bad cursor", "bad\\nvalue", "é", "x" * 513):
+            with self.subTest(cursor=cursor):
+                outcome = self._execute(next_cursor=cursor)
+                self.assertFalse(outcome.has_result)
+
+
 class TwitchRedemptionExactRecoveryLookupTests(unittest.TestCase):
     def test_lookup_can_target_one_redemption_for_reconciliation(self):
         from action_execution import ExecutionContext
