@@ -16,7 +16,7 @@ from twitch_eventsub import (
     normalize_chat_notification, normalize_stream_lifecycle_notification,
     normalize_follow_notification, build_follow_subscription, normalize_ban_notification, build_ban_subscription,\n    build_automod_message_subscription, normalize_automod_message_notification,
     build_ad_break_begin_subscription, normalize_ad_break_begin_notification,
-    normalize_raid_notification, build_raid_subscription,
+    normalize_raid_notification, build_raid_subscription, normalize_cheer_notification,
     build_stream_lifecycle_subscription, parse_eventsub_frame,
     TwitchEventSubWebSocketClient, _ReconnectRequested,
 )
@@ -645,6 +645,28 @@ class TwitchEventSubTests(unittest.TestCase):
                 "viewers": 42,
             }},
         }
+
+    def test_cheer_notification_validates_anonymous_and_named_cheers(self):
+        frame = {
+            "metadata": {"message_id": "cheer-1", "message_type": "notification",
+                         "subscription_type": "channel.cheer", "subscription_version": "1",
+                         "message_timestamp": "2026-12-27T12:05:00Z"},
+            "payload": {"event": {"broadcaster_user_id": "123", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "is_anonymous": False, "user_id": "456",
+                "user_login": "viewer", "user_name": "Viewer", "message": "great stream", "bits": 250}},
+        }
+        event = normalize_cheer_notification(frame, broadcaster_user_id="123")
+        self.assertEqual(event.event_type, "channel.cheer")
+        self.assertEqual(event.actor_id, "456")
+        self.assertEqual(event.data["bits"], 250)
+        frame["payload"]["event"].update({"is_anonymous": True, "user_id": None,
+                                           "user_login": None, "user_name": None})
+        anonymous = normalize_cheer_notification(frame, broadcaster_user_id="123")
+        self.assertIsNone(anonymous.actor_id)
+        self.assertIsNone(anonymous.data["user_id"])
+        frame["payload"]["event"]["bits"] = True
+        with self.assertRaises(TwitchEventSubError):
+            normalize_cheer_notification(frame, broadcaster_user_id="123")
 
     def test_raid_subscription_and_notification_validation(self):
         body = build_raid_subscription(broadcaster_user_id="channel-1", session_id="session-1")
