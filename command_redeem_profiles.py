@@ -590,7 +590,7 @@ class ProfileStore:
 
     def set_enabled(self, kind: Any, profile_id: Any, state: Any, expected_revision: Any) -> dict[str, Any]:
         """Atomically enable, disable or toggle one stable provider-scoped profile."""
-        if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+        if type(kind) is not str or kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
             raise ValueError("A valid profile kind and identity are required.")
         if type(state) is not str or state not in {"Enabled", "Disabled", "Toggle"}:
             raise ValueError("Profile state must be Enabled, Disabled or Toggle.")
@@ -673,7 +673,7 @@ class ProfileStore:
             return document
 
     def delete(self, kind: Any, profile_id: Any, expected_revision: Any) -> dict[str, Any]:
-        if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+        if type(kind) is not str or kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
             raise ValueError("A valid profile kind and identity are required.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
