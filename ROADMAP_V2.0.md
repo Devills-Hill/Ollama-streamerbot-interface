@@ -2296,3 +2296,7 @@
 
 ## 2026-12-27 — Surface stalled dispatch queues in Commands & Redeems
 - The dashboard dispatch-health panel now distinguishes a stopped worker pool with pending events from ordinary worker downtime and gives a direct restart instruction. During graceful shutdown, queued events are described as waiting for workers to finish draining rather than being misreported as abandoned.
+
+## 2026-12-27 — Harden worker readiness diagnostics
+- Worker readiness validation now checks health and lifecycle status are strings before set membership. Malformed JSON arrays/objects now return the standard metrics-unavailable warning instead of raising `TypeError` while rendering service health.
+- Added regression coverage for malformed health and worker-status values. Tests added, not executed.
