@@ -1038,9 +1038,36 @@ function renderProviderCapabilities(runtime){
 
 ");
 }
+async function retryNativeEventSubDeliveries(){
+ const button=$("twitch-eventsub-retry-deliveries"),status=$("twitch-eventsub-retry-status");
+ if(!button||button.disabled)return;
+ button.disabled=true;const previous=button.textContent;button.textContent="Retrying retained…";
+ if(status)status.textContent="Retrying one bounded batch of retained notifications…";
+ try{
+  const result=await api("/api/v1/twitch/eventsub/retry-deliveries",{method:"POST",body:"{}"});
+  const retry=result&&result.retry;
+  if(!retry||typeof retry.retried!=="number"||typeof retry.pending!=="number")throw new Error("The server returned an invalid recovery result.");
+  if(status)status.textContent="Retried "+retry.retried+" retained notification(s); "+retry.pending+" remain queued.";
+ }catch(error){if(status)status.textContent="Retained delivery retry failed: "+error.message}
+ finally{button.textContent=previous;try{await refreshRuntime()}catch(error){if(status)status.textContent+=" State refresh failed: "+error.message}}
+}
+async function recoverNativeEventSubOverflow(){
+ const button=$("twitch-eventsub-recover-overflow"),status=$("twitch-eventsub-retry-status");
+ if(!button||button.disabled)return;
+ button.disabled=true;const previous=button.textContent;button.textContent="Checking Twitch history…";
+ if(status)status.textContent="Looking for still-unfulfilled reward redemptions in Twitch history…";
+ try{
+  const result=await api("/api/v1/twitch/eventsub/recover-overflowed-redemptions",{method:"POST",body:"{}"});
+  const recovery=result&&result.recovery;
+  if(!recovery||typeof recovery.checked!=="number"||typeof recovery.recovered!=="number")throw new Error("The server returned an invalid recovery result.");
+  if(status)status.textContent="Checked "+recovery.checked+" unfulfilled redemption(s); recovered "+recovery.recovered+". This scan cannot replay other EventSub event types.";
+ }catch(error){if(status)status.textContent="Twitch history recovery failed: "+error.message}
+ finally{button.textContent=previous;try{await refreshRuntime()}catch(error){if(status)status.textContent+=" State refresh failed: "+error.message}}
+}
 function renderNativeTwitchEventSub(runtime){
  const state=$("twitch-eventsub-state"),root=$("twitch-eventsub-subscriptions"),diagnostics=$("twitch-eventsub-diagnostics"),retryAll=$("twitch-eventsub-retry-all"),updated=$("twitch-eventsub-updated"),requiredBadge=$("twitch-eventsub-required-chat"),retryRequired=$("twitch-eventsub-retry-required"),recoverySummary=$("twitch-eventsub-recovery-summary");
  const retryDeliveries=$("twitch-eventsub-retry-deliveries");
+ const recoverOverflow=$("twitch-eventsub-recover-overflow");
  if(updated)updated.textContent="Last runtime snapshot received "+new Date().toLocaleTimeString()+" · updates arrive over the live runtime event stream.";
  if(!state||!root||!diagnostics)return;
  const data=runtime&&runtime.native_twitch_eventsub;
@@ -1054,6 +1081,7 @@ function renderNativeTwitchEventSub(runtime){
  const healthRetry=Number.isFinite(Number(health.retry_in))&&Number(health.retry_in)>=0?" · retry in "+Number(health.retry_in).toFixed(1)+"s":"";
  const notificationMetrics=data.notifications&&typeof data.notifications==="object"?data.notifications:{};
  const notificationCount=key=>Number.isSafeInteger(notificationMetrics[key])&&notificationMetrics[key]>=0?notificationMetrics[key]:0;
+ if(recoverOverflow)recoverOverflow.disabled=Number(notificationMetrics.pending_admission_overflow_by_type?.["channel.channel_points_custom_reward_redemption.add"]||0)<1;
  if(retryDeliveries)retryDeliveries.disabled=notificationCount("pending_admissions")<1;
  const notificationAdmitted=notificationCount("admitted"),notificationDuplicates=notificationCount("duplicates_suppressed");
  state.textContent=(data.state||"unknown")+" · "+healthStatus+" · "+(data.worker_alive?"worker active":"worker inactive")+" · notifications "+notificationAdmitted+" · duplicates "+notificationDuplicates;
@@ -10207,6 +10235,7 @@ $("twitch-broadcaster-oauth-refresh")?.addEventListener("click",refreshTwitchBro
  $("twitch-eventsub-retry-all")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null));
  $("twitch-eventsub-retry-required")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null,true));
  $("twitch-eventsub-retry-deliveries")?.addEventListener("click",retryNativeEventSubDeliveries);
+ $("twitch-eventsub-recover-overflow")?.addEventListener("click",recoverNativeEventSubOverflow);
  $("twitch-eventsub-subscriptions")?.addEventListener("click",event=>{const button=event.target.closest("[data-eventsub-retry]");if(!button)return;void scheduleNativeEventSubRetry(button.dataset.family||null,button.dataset.eventsubRetry==="event"?button.dataset.eventType||null:null)});
  
 $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwitchBroadcasterOAuth);
