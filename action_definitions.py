@@ -29,7 +29,7 @@ _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
 _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
-    "channel.follow", "channel.subscription", "channel.raid", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "twitch.automod.message.hold", "twitch.automod.message.update",
+    "channel.follow", "channel.subscription", "channel.raid", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "channel.stream_marker", "twitch.automod.message.hold", "twitch.automod.message.update",
     "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "channel.ban", "channel.unban", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed", "manual",
     "obs.connected", "obs.disconnected", "obs.streaming.started", "obs.streaming.stopped", "obs.recording.started", "obs.recording.stopped", "obs.scene.changed", "obs.event", "obs.vendor_event",
 }
