@@ -6918,3 +6918,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Twitch chat subscription Unicode boundary
 - Hardened both native chat EventSub subscription builders to reject unpaired Unicode surrogates in broadcaster, bot and session identifiers before constructing provider requests.
 - Added a focused regression across both builders and all three identity fields. Tests added, not executed.
+
+
+## 2026-12-27 — Optional EventSub shutdown publication fence
+- Prevented optional subscription setup/recovery from registering or publishing capability and retry state after shutdown has been requested, including a stop racing with a successful provider reconciliation.
+- Added a deterministic regression for shutdown during reconciliation. Tests added, not executed.
