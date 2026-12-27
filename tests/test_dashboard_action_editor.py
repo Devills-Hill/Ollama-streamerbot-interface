@@ -83,3 +83,13 @@ def test_twitch_eventsub_dashboard_exposes_required_retry_blocked_and_exhausted_
 def test_membership_group_backup_export_uses_valid_escaped_newline():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'JSON.stringify(documentData,null,2)+"\\n"' in app
+
+
+def test_twitch_raid_action_is_available_and_has_explicit_target_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="twitch.raid.create">Start Twitch raid</option>' in html
+    assert 'else if(step.type==="twitch.raid.create")' in app
+    assert 'readStepConfig=()=>({user_id:target.value.trim()})' in app
+    assert 'moderator:manage:raids' in app
+    assert 'ambiguous outcomes must be checked on Twitch before any manual retry.' in app
