@@ -1,3 +1,6 @@
+## 2026-12-27 — Carry command resource identity through native dispatch
+- Extended command dispatch regression coverage to verify the documented Streamer.bot command resource ID survives catalog resolution and reaches the native handler context as `command_resource_id`, while the provider delivery ID remains separately tracked. Also covered events where the optional resource ID is absent. Tests added, not executed.
+
 ## 2026-12-27 — Expose Streamer.bot command resource identity to handlers
 - Added `command_resource_id` to the typed Command.Triggered context using the documented event `id`. The name makes clear this identifies the configured command resource, not a delivery ID; dispatch deduplication remains independent. Added a focused context assertion. Test added, not executed.
 
