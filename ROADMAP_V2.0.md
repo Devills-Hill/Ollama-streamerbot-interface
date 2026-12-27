@@ -1219,3 +1219,8 @@
 
 ## 2026-12-27 — Require explicit Helix acknowledgement for channel-title updates
 - Channel-title mutation now requires the adapter's explicit `True` acknowledgement (matching Helix HTTP 204). Missing, false, or malformed post-dispatch results are reported as outcome-unknown and are not marked successful. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-27 — Require explicit Helix acknowledgement for channel metadata mutations
+- Channel language, tags, category and branded-content actions now require the native transport's explicit `True` acknowledgement (Helix HTTP 204 contract). Missing, false or malformed post-dispatch results are reported as outcome-unknown and never marked successful.
+- Added regression coverage for all four actions and updated successful callback fixtures. Tests added, not executed.
