@@ -1,3 +1,7 @@
+- 2026-12-27 — Goal amount bounds parity
+- Enforced the 10-billion ceiling for configured goal amount thresholds and incoming current/target amounts, including percentage-progress evaluation. Added regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Prediction numeric and collection bounds
 - Aligned runtime outcome counters and all outcome thresholds with the 10-billion schema ceiling, and bounded outcome arrays to 100 entries. Added focused regression tests.
 - Tests added but not executed.
