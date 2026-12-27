@@ -523,7 +523,8 @@ class NativeActionService:
                     or not isinstance(moderator_id, str) or not moderator_id.strip()
                     or not isinstance(settings, Mapping) or not settings or set(settings) - fields
                     or any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 4 for v in settings.values())
-                    or ("overall_level" in settings and len(settings) != 1)):
+                    or (("overall_level" in settings and len(settings) != 1)
+                        or ("overall_level" not in settings and set(settings) != fields - {"overall_level"})):
                 return StepExecutionOutcome("AutoMod settings or runtime authorization are invalid.")
             safety_check = context.metadata.get("_native_action_safety_check")
             if not callable(safety_check) or not _safety_check_allows(safety_check):
