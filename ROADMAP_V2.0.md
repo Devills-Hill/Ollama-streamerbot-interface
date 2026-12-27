@@ -1,3 +1,6 @@
+# 2026-12-27 — Fix reward deletion transport test harness
+- Added DELETE support to the shared Helix fake session so the new reward deletion transport tests can exercise the request path; expanded coverage for 401/403/429/404 response classification and response cleanup. Tests added, not executed.
+
 # 2026-12-27 — Add dashboard workflow for paginated Twitch redemptions
 - Added the native redemption-list Action to the dashboard palette and editor with status, page-size, cursor and output-prefix controls, plus contextual help and quick-add defaults. Added dashboard contract coverage for redemption lookup and reward deletion; tests not executed.
 
