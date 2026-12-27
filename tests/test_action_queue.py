@@ -18,7 +18,8 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         self.scheduler.shutdown(wait=True)
 
     def test_idempotency_keys_reject_noncanonical_or_unencodable_text(self):
-        for key in ("", " leading", "trailing ", "line\\nbreak", "nul\\x00", "bad\\ud800", "x" * 257, 123, ["key"]):
+        for key in ("", " leading", "trailing ", "line" + chr(10) + "break",
+                    "nul" + chr(0), "bad" + chr(0xD800), "x" * 257, 123, ["key"]):
             with self.subTest(key=repr(key)):
                 with self.assertRaises(ValueError):
                     self.scheduler.submit("invalid-key", lambda _cancel: None,
