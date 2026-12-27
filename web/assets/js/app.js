@@ -7002,10 +7002,17 @@ void initialiseDashboardAccess();
        const title=make("input");title.maxLength=45;title.value=step.config.reward?.title||"";title.placeholder="Reward title";
        const cost=make("input");cost.type="number";cost.min="1";cost.max="1000000000";cost.step="1";cost.value=step.config.reward?.cost||100;
        const prompt=make("textarea");prompt.maxLength=200;prompt.rows=2;prompt.value=step.config.reward?.prompt||"";
+       const advanced=make("textarea");advanced.rows=5;advanced.maxLength=4000;
+       const optional={...(step.config.reward||{})};delete optional.title;delete optional.cost;delete optional.prompt;
+       advanced.value=Object.keys(optional).length?JSON.stringify(optional,null,2):"{}";
+       advanced.placeholder='{"background_color":"#9147FF","is_enabled":true,"is_user_input_required":false}';
        const variable=make("input");variable.maxLength=64;variable.value=step.config.variable_name||"twitchCustomReward";
-       row.append(make("label","Reward title"),title,make("label","Point cost"),cost,make("label","Viewer prompt"),prompt,make("label","Output variable prefix"),variable,
-        make("p","Creates a reward for the active broadcaster. Requires channel:manage:redemptions; verify Twitch before retrying an ambiguous result."));
-       readStepConfig=()=>({reward:{title:title.value.trim(),cost:Number(cost.value),...(prompt.value?{prompt:prompt.value}:{})},variable_name:variable.value.trim()||"twitchCustomReward"});
+       row.append(make("label","Reward title"),title,make("label","Point cost"),cost,make("label","Viewer prompt"),prompt,
+        make("label","Advanced reward options (JSON object)"),advanced,make("label","Output variable prefix"),variable,
+        make("p","Advanced fields support background_color, enable/input flags and per-stream/user limits or cooldown. Requires channel:manage:redemptions. Verify Twitch before retrying an ambiguous result."));
+       readStepConfig=()=>{let options;try{options=JSON.parse(advanced.value||"{}")}catch(error){advanced.setCustomValidity("Enter a valid JSON object.");throw error}
+        if(!options||Array.isArray(options)||typeof options!=="object"){advanced.setCustomValidity("Advanced options must be a JSON object.");throw new Error("Invalid reward options")}
+        advanced.setCustomValidity("");return {reward:{...options,title:title.value.trim(),cost:Number(cost.value),...(prompt.value?{prompt:prompt.value}:{})},variable_name:variable.value.trim()||"twitchCustomReward"}};
       }else if(step.type==="twitch.channel_points.reward.update"){
       const reward=make("input");reward.maxLength=128;reward.value=step.config.reward_id||"";reward.placeholder="Twitch custom reward ID";
       const updates=make("textarea");updates.rows=8;updates.maxLength=8000;updates.value=JSON.stringify(step.config.updates||{cost:100},null,2);updates.placeholder='{"cost":250,"is_enabled":true}';
