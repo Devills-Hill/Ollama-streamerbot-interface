@@ -5021,6 +5021,41 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[-1]["reason"], "TwitchEventSubAuthenticationError")
         self.assertEqual(history[-1]["event_type"], "channel.unban")
 
+
+    def test_optional_authorization_failure_updates_every_broadcaster_family(self):
+        from twitch_eventsub import BROADCASTER_EVENTSUB_HEALTH_FAMILIES
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "chat_clears": (object(), [{"type": "channel.chat.clear", "version": "1"}]),
+        }
+        client.optional_subscription_status = {
+            family: {"status": "enabled", "reason": "", "events": {}}
+            for family in BROADCASTER_EVENTSUB_HEALTH_FAMILIES
+        }
+        client.optional_subscription_status["chat_clears"]["events"] = {
+            "channel.chat.clear": {"status": "unavailable", "reason": "old"},
+        }
+        client._optional_retry_state[("chat_clears", "channel.chat.clear")] = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        def reject_authorization(*args, **kwargs):
+            raise TwitchEventSubAuthenticationError("sensitive provider detail")
+
+        client._subscribe_optional = reject_authorization
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(client.optional_subscription_status["chat_clears"]["status"], "unavailable")
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+        self.assertEqual(client.broadcaster_subscriptions_error, "TwitchEventSubAuthenticationError")
+
     def test_stale_optional_recovery_result_cannot_mutate_replacement_session(self):
         entered = threading.Event()
         release = threading.Event()

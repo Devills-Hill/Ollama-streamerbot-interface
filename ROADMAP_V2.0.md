@@ -1,3 +1,6 @@
+# 2026-12-27 — Keep EventSub authorization-failure health in sync
+- Reused the canonical broadcaster family inventory in the terminal authorization-failure path; this prevents families such as chat clears and chat-message moderation from being omitted when a recovery attempt is blocked. Added a focused aggregate-health regression. Tests added, not executed.
+
 ## 2026-12-27 — Unify EventSub aggregate-health family inventory
 - Centralized the broadcaster EventSub family inventory and reused it for initial health publication, revocation updates and in-session recovery. This closes inconsistent status calculations where some optional families were omitted depending on the lifecycle path. Added a focused health-publication regression. Tests added, not executed.
 

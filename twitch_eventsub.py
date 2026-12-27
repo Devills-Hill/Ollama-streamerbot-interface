@@ -5238,9 +5238,7 @@ class TwitchEventSubWebSocketClient:
                             "status": family_status, "reason": type(exc).__name__,
                             "events": events,
                         }
-                        broadcaster_families = (
-                            "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "warnings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
-                        )
+                        broadcaster_families = BROADCASTER_EVENTSUB_HEALTH_FAMILIES
                         if name in broadcaster_families:
                             broadcaster_states = [
                                 self.optional_subscription_status.get(family_name, {}).get("status")
