@@ -42,6 +42,8 @@ RAID_EVENT_TYPE = "channel.raid"
 RAID_EVENT_VERSION = "1"
 CHEER_EVENT_TYPE = "channel.cheer"
 CHEER_EVENT_VERSION = "1"
+HYPE_TRAIN_EVENT_TYPES = {"channel.hype_train.begin", "channel.hype_train.progress", "channel.hype_train.end"}
+HYPE_TRAIN_EVENT_VERSION = "1"
 
 AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
 AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
@@ -633,6 +635,50 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
             "viewers": viewers,
         },
     )
+
+
+
+def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if metadata.get("message_type") != "notification" or event_type not in HYPE_TRAIN_EVENT_TYPES or metadata.get("subscription_version") != HYPE_TRAIN_EVENT_VERSION:
+        raise TwitchEventSubError("EventSub notification is not a supported Hype Train event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "Hype Train event")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub Hype Train notification is for a different broadcaster.")
+    train_id, level = event.get("id"), event.get("level")
+    if not _safe_eventsub_text(train_id, maximum=256) or isinstance(level, bool) or not isinstance(level, int) or not 1 <= level <= 100:
+        raise TwitchEventSubError("Hype Train identity or level is invalid.")
+    data = {"broadcaster_user_id": broadcaster_user_id, "id": train_id, "level": level}
+    for key in ("total", "progress", "goal"):
+        value = event.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000000:
+            raise TwitchEventSubError("Hype Train progress value is invalid.")
+        data[key] = value
+    started_at = _validated_eventsub_timestamp(event.get("started_at"), "Hype Train start")
+    data["started_at"] = started_at
+    for key in ("expires_at", "ended_at"):
+        if event.get(key) is not None:
+            data[key] = _validated_eventsub_timestamp(event[key], f"Hype Train {key}")
+    contributions = event.get("top_contributions", [])
+    if not isinstance(contributions, list) or len(contributions) > 20:
+        raise TwitchEventSubError("Hype Train contributions are invalid.")
+    clean = []
+    for item in contributions:
+        item = _object(item, "Hype Train contribution")
+        user_id, kind, total = item.get("user_id"), item.get("type"), item.get("total")
+        if (not _safe_twitch_user_id(user_id) or kind not in {"bits", "subscription", "other"}
+                or isinstance(total, bool) or not isinstance(total, int) or not 0 <= total <= 100000000):
+            raise TwitchEventSubError("Hype Train contribution is invalid.")
+        clean.append({"user_id": user_id, "type": kind, "total": total})
+    data["top_contributions"] = clean
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
+        occurred_at=started_at, delivery_id=delivery_id, data=data)
 
 
 def normalize_cheer_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -1672,6 +1718,13 @@ class TwitchEventSubSubscriptionClient:
                 body, expected_type=event_type, session_id=session_id.strip(),
             )
         return result[REWARD_REDEMPTION_TYPE]
+
+    def subscribe_hype_train(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        results = {}
+        for event_type in sorted(HYPE_TRAIN_EVENT_TYPES):
+            body = {"type": event_type, "version": HYPE_TRAIN_EVENT_VERSION, "condition": {"broadcaster_user_id": broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}}
+            results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
+        return results
 
     def subscribe_cheers(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
         body = {"type": CHEER_EVENT_TYPE, "version": CHEER_EVENT_VERSION,
@@ -2830,6 +2883,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_raid_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == CHEER_EVENT_TYPE:
                 event = normalize_cheer_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in HYPE_TRAIN_EVENT_TYPES:
+                event = normalize_hype_train_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
                 event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == REWARD_REDEMPTION_TYPE:
@@ -3373,6 +3428,14 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             self._subscribe_optional(
+                "hype_train", getattr(self.broadcaster_subscription_client, "subscribe_hype_train", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": kind, "version": HYPE_TRAIN_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(HYPE_TRAIN_EVENT_TYPES)],
+                expected_session_generation=session_generation, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
                 "ad_breaks",
                 getattr(self.broadcaster_subscription_client, "subscribe_ad_break_begin", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
@@ -3400,7 +3463,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
