@@ -6349,3 +6349,42 @@ class TwitchStreamAndPollEnumTypeRegressionTests(unittest.TestCase):
                 self.assertEqual(NativeActionTriggerRouter().route(event, [
                     action("poll", "channel.poll"),
                 ]), [])
+
+
+    def test_guest_star_trigger_matches_moderator_scoped_event_and_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.guest_star_guest.update",
+            channel_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-star-1",
+            data={"broadcaster_user_id": "100", "session_id": "session-1",
+                  "guest_user_id": "200", "state": "ready", "slot_id": "slot-1"},
+        )
+        trigger = {"type": "channel.guest_star", "enabled": True, "config": {
+            "event_types": ["guest.update"], "session_id": "session-1",
+            "guest_user_id": "200", "state": "ready",
+        }}
+        self.assertTrue(router._matches(trigger, event))
+        trigger["config"]["state"] = "live"
+        self.assertFalse(router._matches(trigger, event))
+
+    def test_guest_star_trigger_rejects_foreign_provider_and_cross_channel(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="other", platform="other",
+            event_type="channel.guest_star_session.begin",
+            channel_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-star-2",
+            data={"broadcaster_user_id": "100", "session_id": "session-1"},
+        )
+        trigger = {"type": "channel.guest_star", "enabled": True, "config": {}}
+        self.assertFalse(router._matches(trigger, event))
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.guest_star_session.begin",
+            channel_id="999", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-star-3",
+            data={"broadcaster_user_id": "100", "session_id": "session-1"},
+        )
+        self.assertFalse(router._matches(trigger, event))
