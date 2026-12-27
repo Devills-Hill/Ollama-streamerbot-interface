@@ -1579,7 +1579,12 @@ class NativeActionTriggerRouter:
                     or event.channel_id != broadcaster_id):
                 return False
             identity_id_key = "moderator_user_id" if is_shield else "user_id"
-            if not _is_twitch_user_id(event.data.get(identity_id_key)):
+            identity_id = event.data.get(identity_id_key)
+            if not _is_twitch_user_id(identity_id):
+                return False
+            # Shield-mode events are moderator-initiated. Bind the normalized
+            # actor identity to the EventSub moderator to prevent spoofed actors.
+            if is_shield and event.actor_id != identity_id:
                 return False
             identity_login_keys = (
                 ("moderator_user_login",) if is_shield else ("user_login",)
