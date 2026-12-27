@@ -3678,7 +3678,8 @@ class NativeActionService:
             if (not isinstance(result, dict) or result.get("confirmed") is not True
                     or result.get("redemption_id") != redemption_id.strip()
                     or result.get("reward_id") != reward_id.strip()
-                    or (result.get("state_current") is not False and result.get("status") != status)):
+                    or result.get("state_current") is False
+                    or result.get("status") != status):
                 context.variables.set("twitchRedemptionOutcomeUnknown", True)
                 return StepExecutionOutcome(
                     "Twitch redemption update acknowledgement did not match the requested redemption; verify Twitch before retrying.",
