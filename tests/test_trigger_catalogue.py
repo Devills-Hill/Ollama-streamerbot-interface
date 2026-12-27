@@ -59,3 +59,33 @@ class GuestStarCatalogueDescriptionTests(unittest.TestCase):
         guest_star = next(item for item in entries if item["type"] == "channel.guest_star")
         self.assertIn("settings updates", guest_star["description"])
         self.assertNotIn("session begin, update, end", guest_star["description"])
+
+
+class TriggerCatalogueTemplateFieldCoverageTests(unittest.TestCase):
+    def test_template_fields_are_top_level_for_dashboard_consumption(self):
+        for trigger in TRIGGER_CATALOGUE:
+            if "template_fields" in trigger:
+                self.assertIsInstance(trigger["template_fields"], list)
+                self.assertNotIn("template_fields", next(
+                    (field for field in trigger.get("fields", []) if field.get("key") == "platform"), {}
+                ))
+
+    def test_moderation_rewards_lifecycle_and_runtime_triggers_publish_fields(self):
+        by_type = {trigger["type"]: trigger for trigger in TRIGGER_CATALOGUE}
+        expected = (
+            "twitch.automod.message.hold", "twitch.automod.message.update",
+            "channel.stream_marker", "channel.cheer", "channel.raid",
+            "channel.chat.notification", "channel.chat.message_moderation",
+            "channel.reward_redemption", "channel.reward_redemption_update",
+            "channel.ad_break.begin", "stream.online", "stream.offline",
+            "quote.shown", "quote.added", "global.variable.changed",
+            "global.variable.created", "global.variable.updated",
+            "global.variable.deleted", "user.global.variable.updated",
+            "obs.connected", "obs.disconnected", "obs.event",
+            "timer.interval", "file.tail", "file.folder.changed",
+            "file.folder.created", "file.folder.deleted", "file.folder.renamed",
+            "custom.event",
+        )
+        for trigger_type in expected:
+            with self.subTest(trigger_type=trigger_type):
+                self.assertTrue(by_type[trigger_type]["template_fields"])
