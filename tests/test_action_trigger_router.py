@@ -1686,6 +1686,42 @@ class TwitchGoalTypeFilterValidationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [action("match",
             "channel.goal", config={"goal_type": "follower"})])), 1)
 
+
+class TwitchPollPredictionCounterValidationTests(unittest.TestCase):
+    def test_poll_rejects_negative_total_and_choice_vote_counts(self):
+        router = NativeActionTriggerRouter()
+        base = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.poll.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="poll-negative-counter",
+            data={"status": "ACTIVE", "total_votes": -1,
+                  "choices": [{"id": "choice-1", "title": "Yes", "votes": 3}]})
+        self.assertEqual(router.route(base, [action("reject-total",
+            "channel.poll", config={"minimum_votes": 0})]), [])
+        negative_choice = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.poll.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="poll-negative-choice",
+            data={"status": "ACTIVE", "total_votes": 3,
+                  "choices": [{"id": "choice-1", "title": "Yes", "votes": -1}]})
+        self.assertEqual(router.route(negative_choice, [action("reject-choice",
+            "channel.poll", config={"minimum_choice_votes": 0})]), [])
+
+    def test_prediction_rejects_negative_outcome_counters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.prediction.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="prediction-negative-counter",
+            data={"outcomes": [
+                {"id": "outcome-1", "title": "Yes", "channel_points": 100, "users": 2},
+                {"id": "outcome-2", "title": "No", "channel_points": -1, "users": 1},
+            ]})
+        self.assertEqual(router.route(event, [action("reject",
+            "channel.prediction", config={"minimum_points": 0})]), [])
+        self.assertEqual(router.route(event, [action("reject-outcome",
+            "channel.prediction", config={"minimum_outcome_users": 0})]), [])
+
 if __name__ == "__main__":
     unittest.main()
 

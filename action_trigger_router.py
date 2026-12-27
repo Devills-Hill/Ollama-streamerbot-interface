@@ -1282,7 +1282,7 @@ class NativeActionTriggerRouter:
                     minimum = config[key]
                     totals = [item.get(field) for item in event.data.get("outcomes", []) if isinstance(item, Mapping)]
                     if (isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0
-                            or not totals or any(isinstance(v, bool) or not isinstance(v, int) for v in totals)
+                            or not totals or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in totals)
                             or max(totals) < minimum):
                         return False
             outcome_filters = {"outcome_id", "outcome_title_contains",
@@ -1319,10 +1319,10 @@ class NativeActionTriggerRouter:
                              and title_contains.casefold() in outcome["title"].casefold())
                         and ("minimum_outcome_points" not in config
                              or isinstance(points, int) and not isinstance(points, bool)
-                             and points >= minimum_points)
+                             and points >= 0 and points >= minimum_points)
                         and ("minimum_outcome_users" not in config
                              or isinstance(users, int) and not isinstance(users, bool)
-                             and users >= minimum_users)
+                             and users >= 0 and users >= minimum_users)
                     )
                 if not any(outcome_matches(outcome) for outcome in outcomes):
                     return False
@@ -1339,7 +1339,9 @@ class NativeActionTriggerRouter:
                 return False
             if "minimum_votes" in config:
                 minimum, total = config["minimum_votes"], event.data.get("total_votes")
-                if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0 or isinstance(total, bool) or not isinstance(total, int) or total < minimum:
+                if (isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0
+                        or isinstance(total, bool) or not isinstance(total, int)
+                        or total < 0 or total < minimum):
                     return False
             choice_filters = {"choice_id", "choice_title_contains", "minimum_choice_votes"} & set(config)
             if choice_filters:
@@ -1372,7 +1374,7 @@ class NativeActionTriggerRouter:
                              and title_contains.casefold() in choice["title"].casefold())
                         and ("minimum_choice_votes" not in config
                              or isinstance(votes, int) and not isinstance(votes, bool)
-                             and votes >= minimum_choice_votes)
+                             and votes >= 0 and votes >= minimum_choice_votes)
                     )
                 if not any(choice_matches(choice) for choice in choices):
                     return False

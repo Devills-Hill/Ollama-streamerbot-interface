@@ -1116,3 +1116,7 @@
 
 ## 2026-12-27 — Bound Twitch goal-type filters
 - Twitch goal trigger type filters now reject empty, overlong, and control-character values before matching. Event values must also be strings. Added focused malformed and valid-value regression tests; execution pending.
+
+
+## 2026-12-27 — Reject invalid poll and prediction counters
+- Poll aggregate votes and per-choice vote counts, plus prediction aggregate/per-outcome point and user counts, now reject negative event values even when configured thresholds are zero. Added regression tests for negative counters; execution pending.
