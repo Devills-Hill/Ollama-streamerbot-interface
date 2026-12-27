@@ -2772,6 +2772,21 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         self.assertNotIn("obsEvent.late_valid", arguments)
         self.assertNotIn("late_valid", arguments["obsEventData"])
 
+    def test_automod_decision_rejects_non_string_and_unhashable_status(self):
+        router = NativeActionTriggerRouter()
+        trigger = action("automod-decision", "twitch.automod.message.update")
+        for index, status in enumerate((None, 1, [], {}, ["approved"], {"value": "denied"})):
+            with self.subTest(status=status):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="automod.message.update", channel_id="100",
+                    actor_id="200", occurred_at=None,
+                    delivery_id=f"automod-invalid-status-{index}",
+                    data={"broadcaster_user_id": "100", "user_id": "200",
+                          "status": status, "message": {"text": "held"}},
+                )
+                self.assertEqual(router.route(event, [trigger]), [])
+
 
 class TwitchAutoModTriggerTests(unittest.TestCase):
     def test_automod_hold_and_decision_triggers_match_native_event_contract(self):
