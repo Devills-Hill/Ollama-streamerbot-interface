@@ -1697,3 +1697,8 @@
 ## 2026-12-27 — Add paginated native Twitch recent-follower reads
 - Added a bounded, broadcaster-authorized recent-follower page API (1–100 records) with opaque cursor validation, minimized identity output, strict record/total validation, duplicate rejection and response cleanup.
 - Exposed the read through the headless runtime behind the viewer-lookup setting and a pre-dispatch broadcaster-scope/session check. Added adapter and runtime authorization/input regressions; tests not executed.
+
+
+## 2026-12-27 — Expose recent followers to Native Actions
+- Registered `twitch.channel.recent_followers` with bounded page-size/cursor inputs, strict result checks, and workflow variables for follower records, count, total and next cursor.
+- Wired the runtime-authorized read callback and added focused executor success/input regressions. Tests not executed.
