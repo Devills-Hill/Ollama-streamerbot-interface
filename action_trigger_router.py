@@ -308,7 +308,7 @@ class NativeActionTriggerRouter:
                 "message_contains", "message_not_contains", "message_equals",
                 "message_starts_with", "message_ends_with", "resolution_contains",
                 "resolution_not_contains", "resolution_equals", "resolution_starts_with",
-                "resolution_ends_with", "moderator_user_id", "moderator_user_login"}
+                "resolution_ends_with", "moderator_user_id", "moderator_user_login", "moderator_user_name"}
         elif trigger.get("type") == "channel.suspicious_user":
             allowed = common_keys | {"event_types", "low_trust_status", "user_id", "user_login",
                 "message_contains", "message_not_contains", "message_equals",
@@ -1549,10 +1549,10 @@ class NativeActionTriggerRouter:
                             return False
                         if key.endswith("_ends_with") and not normalized_value.endswith(needle):
                             return False
-            moderator_filter_keys = ("moderator_user_id", "moderator_user_login")
+            moderator_filter_keys = ("moderator_user_id", "moderator_user_login", "moderator_user_name")
             if any(key in config for key in moderator_filter_keys):
                 if kind != "resolve" or not _matches_twitch_identity_filter(
-                        config, event, "moderator_user_id", "moderator_user_login"):
+                        config, event, "moderator_user_id", "moderator_user_login", "moderator_user_name"):
                     return False
         if trigger.get("type") == "channel.suspicious_user":
             if event.provider != "twitch":
