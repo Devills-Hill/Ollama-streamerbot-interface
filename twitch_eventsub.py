@@ -2967,6 +2967,15 @@ class TwitchEventSubWebSocketClient:
             else:
                 self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
 
+    def _session_matches(self, session_id, session_generation):
+        """Check session ownership and shutdown state under the status lock."""
+        with self._status_lock:
+            return (
+                session_id == self._session_id
+                and session_generation == self._session_generation
+                and not self._stop.is_set()
+            )
+
     def _subscribe(self, session_id):
         # Publish the new generation and reset all session-scoped observations
         # as one transaction. Retry APIs and diagnostics use this same lock,
@@ -3016,6 +3025,8 @@ class TwitchEventSubWebSocketClient:
                 )
             else:
                 reconciliation = reconcile([desired_chat], session_id=session_id)
+            if not self._session_matches(session_id, session_generation):
+                return {}
             if reconciliation.get("missing"):
                 raise TwitchEventSubError(
                     "The required Twitch chat subscription remains missing after reconciliation."
@@ -3037,7 +3048,7 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id,
                 bot_user_id=self.bot_user_id, session_id=session_id,
             )
-        if self._stop.is_set():
+        if not self._session_matches(session_id, session_generation):
             return result
         self._subscribe_optional(
             "chat_notifications", None, result,
@@ -3114,7 +3125,7 @@ class TwitchEventSubWebSocketClient:
                 desired_specs=[reward_spec, reward_update_spec],
                 expected_session_generation=session_generation, **common,
             )
-            if self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
                 return result
             self._subscribe_optional(
                 "channel_subscriptions",
