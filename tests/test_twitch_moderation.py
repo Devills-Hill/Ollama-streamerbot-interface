@@ -46,6 +46,33 @@ class TwitchModerationClientTests(unittest.TestCase):
         return TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
 
+    def test_set_chat_color_uses_connected_user_scope_and_put(self):
+        self.oauth.store.status.return_value.update(scopes=["user:manage:chat_color"])
+        self.session.put.return_value = FakeResponse(204)
+        result = self.make_client().set_chat_color("blue_violet")
+        self.assertEqual(result.status, "sent")
+        args, kwargs = self.session.put.call_args
+        self.assertEqual(args[0], "https://api.twitch.tv/helix/chat/color")
+        self.assertEqual(kwargs["params"], {"user_id": "2002", "color": "blue_violet"})
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer access-token")
+        self.assertFalse(kwargs["allow_redirects"])
+        self.assertTrue(self.session.put.return_value.closed)
+
+    def test_set_chat_color_fails_closed_for_scope_and_invalid_color(self):
+        client = self.make_client()
+        self.assertEqual(client.set_chat_color("not-a-twitch-color").status, "rejected")
+        self.assertEqual(self.session.put.call_count, 0)
+        self.oauth.store.status.return_value.update(scopes=[])
+        self.assertEqual(client.set_chat_color("blue").status, "permanent_failure")
+        self.assertEqual(self.session.put.call_count, 0)
+
+    def test_set_chat_color_marks_server_failure_as_unknown(self):
+        self.oauth.store.status.return_value.update(scopes=["user:manage:chat_color"])
+        self.session.put.return_value = FakeResponse(500)
+        result = self.make_client().set_chat_color("green")
+        self.assertEqual(result.status, "unknown")
+        self.assertTrue(self.session.put.return_value.closed)
+
     def test_create_raid_uses_broadcaster_scope_and_target(self):
         self.oauth.store.status.return_value.update(
             user_id="1001", scopes=["channel:manage:raids"],

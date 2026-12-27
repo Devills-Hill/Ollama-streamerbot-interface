@@ -936,6 +936,57 @@ class TwitchModerationClient:
         finally:
             _close_response(response)
 
+    def set_chat_color(self, color: str) -> DeliveryResult:
+        """Set the connected moderator account's own Twitch chat name color."""
+        named_colors = {
+            "blue", "blue_violet", "cadet_blue", "chocolate", "coral",
+            "dodger_blue", "firebrick", "golden_rod", "green", "hot_pink",
+            "orange_red", "red", "sea_green", "spring_green", "yellow_green",
+        }
+        if not isinstance(color, str) or color not in named_colors:
+            return DeliveryResult("twitch", "twitch", "rejected", detail="A supported Twitch named chat color is required.")
+        user_id = _authorized_moderator_id(self.oauth)
+        if user_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch user authorization or identity is unavailable.")
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(scopes, list) or "user:manage:chat_color" not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch user chat-color permission is not granted.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch user access token is unavailable.")
+            response = self.session.put(
+                "https://api.twitch.tv/helix/chat/color",
+                params={"user_id": user_id, "color": color},
+                headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False,
+            )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Chat color update outcome is unknown; automatic retry is unsafe.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Chat color update request outcome is unknown; automatic retry is unsafe.")
+        try:
+            if response.status_code == 204:
+                return DeliveryResult("twitch", "twitch", "sent", detail="Twitch confirmed the chat color update.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected chat-color authorization.")
+            if response.status_code in (400, 404):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the chat color.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch chat-color rate limit was reached.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="Chat color update outcome is unknown; automatic retry is unsafe.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the chat color update.")
+        finally:
+            _close_response(response)
+
     def set_chat_mode(self, mode: str, enabled: bool, duration: int = 0) -> DeliveryResult:
         """Toggle follower-only or subscriber-only mode with moderator authorization."""
         fields = {"follower": "follower_mode", "subscriber": "subscriber_mode", "emote": "emote_mode", "unique_chat": "unique_chat_mode", "non_moderator_delay": "non_moderator_chat_delay"}

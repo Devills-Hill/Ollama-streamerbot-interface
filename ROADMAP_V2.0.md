@@ -1,3 +1,6 @@
+## 2026-12-27 — Add native Twitch chat-color transport
+- Added a guarded moderation-client operation for the connected Twitch user’s own chat color, requiring the dedicated `user:manage:chat_color` grant and an allowlisted Twitch color. Transport failures and server errors are reported as unknown rather than retried; focused transport tests added but not executed.
+
 ## 2026-12-27 — Cover Twitch channel metadata editor round trips
 - Added focused dashboard regression checks for broadcast-language serialization, newline-delimited channel tags, and preservation of explicit disabled content-classification labels. Existing channel metadata editors now have regression coverage alongside the poll/prediction editor checks.
 
