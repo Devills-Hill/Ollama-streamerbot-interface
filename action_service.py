@@ -3331,6 +3331,7 @@ class NativeActionService:
                     if unknown else (str(exc)[:300] or "Twitch rejected the custom reward update."),
                     result={"confirmed": False, "outcome_unknown": unknown}, has_result=True,
                 )
+            context.variables.set("twitchCustomRewardOutcomeUnknown", False)
             context.variables.set("twitchCustomRewardUpdated", True)
             return StepExecutionOutcome(result={"confirmed": True, "reward": result}, has_result=True)
 

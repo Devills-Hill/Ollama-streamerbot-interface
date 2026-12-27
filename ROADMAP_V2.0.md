@@ -584,3 +584,7 @@
 
 ## 2026-12-27 — Channel Points Actions in dashboard
 - Added the three native Channel Points actions to the workflow palette, contextual help and dedicated editors. Reward edits accept a JSON object and validate its shape before save; redemption status is constrained to Fulfilled/Canceled.
+
+
+## 2026-12-27 — Clear stale Channel Points reward-update outcome state
+- A confirmed reward update now explicitly clears a prior `twitchCustomRewardOutcomeUnknown` flag, preventing stale uncertainty from leaking into later Action steps after a successful retry/verification. Extended the focused executor regression; tests not executed.

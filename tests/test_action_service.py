@@ -3951,10 +3951,12 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
                 self.assertEqual(calls, [])
                 allowed = ExecutionContext(arguments={"broadcaster_id": "123"},
                     metadata={"_native_action_safety_check": lambda: True})
+                allowed.variables.set("twitchCustomRewardOutcomeUnknown", True)
                 outcome = executor({"reward_id": "reward-1", "updates": {"cost": 250}},
                     allowed, threading.Event())
                 self.assertTrue(outcome.has_result)
                 self.assertTrue(allowed.variables.lookup("twitchCustomRewardUpdated").value)
+                self.assertFalse(allowed.variables.lookup("twitchCustomRewardOutcomeUnknown").value)
                 self.assertEqual(calls, [("123", "reward-1", {"cost": 250})])
             finally:
                 service.shutdown()
