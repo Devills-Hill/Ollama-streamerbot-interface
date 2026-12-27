@@ -5115,7 +5115,9 @@ class TwitchSubscriptionIdentityAndCounterRegressionTests(unittest.TestCase):
     def test_subscription_accepts_anonymous_gift_without_actor_identity(self):
         trigger = {"type": "channel.subscription", "config": {}}
         event = self._event({
-            "user_id": None, "user_login": None, "user_name": None,
             "is_gift": True, "is_anonymous": True, "total": 3,
         }, event_type="channel.subscription.gift")
-        self.assertFalse(matches_trigger(trigger, event))
+        event.data.pop("user_id")
+        event.data.pop("user_login")
+        event.data.pop("user_name")
+        self.assertTrue(matches_trigger(trigger, event))
