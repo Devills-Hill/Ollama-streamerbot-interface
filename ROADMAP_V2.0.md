@@ -6908,3 +6908,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Optional recovery preserves complete session contract registry
 - Fixed partial optional recovery registration: retrying only due/unavailable event types now merges those contract updates into the active family's registry instead of replacing it. Healthy sibling contracts remain available for future revocation/manual recovery scheduling.
 - Added a focused regression for recovering one event while retaining its healthy sibling. Tests added, not executed.
+
+
+## 2026-12-27 — Optional recovery attempt history remains monotonic on success
+- Captured retry attempt state before subscription reconciliation so successful contract publication cannot erase the attempt count before the recovery history record is written.
+- Added regression coverage for recovery succeeding after three prior attempts. Tests added, not executed.
