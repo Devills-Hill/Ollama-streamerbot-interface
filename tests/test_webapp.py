@@ -6228,6 +6228,39 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         self.assertIn('result.audit_recorded===false', script)
         self.assertIn('activity audit unavailable; operator review is still saved.', script)
 
+    def test_pending_cancel_remains_successful_when_activity_audit_fails(self):
+        headers = {"Content-Type": "application/json"}
+        service = Mock()
+        service.cancel.return_value = True
+        runtime = Mock()
+        runtime.native_action_service = service
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
+             patch.object(webapp, "RUNTIME", runtime), \\
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+             patch.object(webapp.LOG, "exception") as log_exception:
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/pending/cancel", method="POST",
+                headers=headers, body=json.dumps({"job_id": "job-123"}).encode())
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        self.assertEqual(json.loads(body), {"cancelled": True, "audit_recorded": False})
+        service.cancel.assert_called_once_with("job-123")
+        log_exception.assert_called_once()
+
+    def test_pending_cancel_reports_activity_audit_success(self):
+        headers = {"Content-Type": "application/json"}
+        service = Mock()
+        service.cancel.return_value = True
+        runtime = Mock()
+        runtime.native_action_service = service
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
+             patch.object(webapp, "RUNTIME", runtime), \\
+             patch.object(webapp, "append_audit_event"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/pending/cancel", method="POST",
+                headers=headers, body=json.dumps({"job_id": "job-123"}).encode())
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        self.assertEqual(json.loads(body), {"cancelled": True, "audit_recorded": True})
+
     def test_acknowledgement_remains_successful_when_activity_audit_fails(self):
         headers = {"Content-Type": "application/json"}
         service = Mock()
