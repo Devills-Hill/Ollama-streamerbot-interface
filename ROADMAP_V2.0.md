@@ -2527,3 +2527,9 @@
 ## 2026-12-27 — Add interactive sample event template tester
 - Added a tester beside the sample payload preview for chat/log/file templates. It resolves bounded dotted paths and numeric array indexes against the selected illustrative event payload and event metadata, formats scalar values like the runtime, and reports unknown or unsupported paths without silently substituting empty values.
 - Test output distinguishes complete sample results from incomplete previews and labels results as illustrative. Added dashboard contract regression. Test added, not executed.
+
+
+## 2026-12-27 — Validate event template paths before saving action definitions
+- Added client-side validation for `${event.*}` and `${event_meta.*}` references in action sub-actions against the union of template fields from that action's enabled trigger catalogue entries. Parent paths remain valid when they contain known nested fields; disabled or unrelated triggers cannot authorize a field.
+- Single-action Save and Save All now stop before issuing write requests when a referenced event path is unknown, with actionable errors identifying the invalid paths. Other runtime variable namespaces remain unaffected.
+- Added dashboard contract regressions for trigger-aware validation and Save All preflight. Tests added, not executed.
