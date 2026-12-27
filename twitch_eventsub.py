@@ -2986,11 +2986,13 @@ class TwitchEventSubWebSocketClient:
             else:
                 self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
 
-    def _session_is_ready(self, session_id):
-        """Confirm the requested session owns a fully reconciled runtime."""
+    def _session_is_ready(self, session_id, expected_generation=None):
+        """Confirm this exact session generation owns a reconciled runtime."""
         with self._status_lock:
             return (
                 session_id == self._session_id
+                and (expected_generation is None
+                     or expected_generation == self._session_generation)
                 and self._session_ready
                 and not self._stop.is_set()
             )
@@ -3763,10 +3765,12 @@ class TwitchEventSubWebSocketClient:
                 # subscription reconciliation before the socket is advertised.
                 self._set_state("subscribing")
                 self._keepalive_timeout = timeout
+                with self._status_lock:
+                    expected_generation = self._session_generation + 1
                 self._subscribe(session_id)
                 if self._stop.is_set():
                     break
-                if not self._session_is_ready(session_id):
+                if not self._session_is_ready(session_id, expected_generation):
                     raise TwitchEventSubTransientError(
                         "EventSub session did not reach readiness after reconciliation."
                     )
@@ -3796,10 +3800,12 @@ class TwitchEventSubWebSocketClient:
                     # session before retiring the old socket so transferred
                     # subscriptions are verified and any missing contracts
                     # are restored without blindly duplicating successful ones.
+                    with self._status_lock:
+                        expected_generation = self._session_generation + 1
                     self._subscribe(new_id)
                     if self._stop.is_set():
                         break
-                    if not self._session_is_ready(new_id):
+                    if not self._session_is_ready(new_id, expected_generation):
                         raise TwitchEventSubTransientError(
                             "EventSub handoff session did not reach readiness after reconciliation."
                         )
