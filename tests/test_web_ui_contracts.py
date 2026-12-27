@@ -9,6 +9,10 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('value="core.text.transform"', self.html)
         self.assertIn("Core · Transform text variable", self.html)
 
+    def test_core_text_replace_is_available_in_native_action_palette(self):
+        self.assertIn('value="core.text.replace"', self.index_html)
+        self.assertIn("Core · Replace text in variable", self.index_html)
+
     def test_native_twitch_channel_mutations_and_media_actions_are_selectable(self):
         for action_type in (
             "twitch.channel.set_title", "twitch.channel.set_branded_content",
