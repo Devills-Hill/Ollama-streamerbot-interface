@@ -116,7 +116,7 @@ class TwitchRedemptionStatusStore:
         try:
             fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
-            return {"schema_version": 2, "revision": 0, "redemptions": {}, "deliveries": [], "pending": {}}
+            return {"schema_version": 3, "revision": 0, "redemptions": {}, "deliveries": [], "pending": {}, "reconcile_pending": None}
         except OSError:
             raise ValueError("Redemption status state file is unsafe.") from None
         try:
@@ -141,8 +141,12 @@ class TwitchRedemptionStatusStore:
         if data["schema_version"] == 1 and set(data) == {
                 "schema_version", "revision", "redemptions", "deliveries"}:
             data = {**data, "schema_version": 2, "pending": {}}
-        if (set(data) != {"schema_version", "revision", "redemptions", "deliveries", "pending"}
-                or data["schema_version"] != 2
+        if data["schema_version"] == 2 and set(data) == {
+                "schema_version", "revision", "redemptions", "deliveries", "pending"}:
+            data = {**data, "schema_version": 3, "reconcile_pending": None}
+        if (set(data) != {"schema_version", "revision", "redemptions", "deliveries",
+                          "pending", "reconcile_pending"}
+                or data["schema_version"] != 3
                 or type(data.get("revision")) is not int or data["revision"] < 0
                 or type(data.get("redemptions")) is not dict
                 or type(data.get("deliveries")) is not list
@@ -165,6 +169,15 @@ class TwitchRedemptionStatusStore:
         if (any(not self._identity(item) for item in data["deliveries"])
                 or len(set(data["deliveries"])) != len(data["deliveries"])):
             raise ValueError("Redemption delivery history is invalid.")
+        checkpoint = data["reconcile_pending"]
+        if checkpoint is not None:
+            if (type(checkpoint) is not dict or set(checkpoint) != {"reward_id", "redemption_ids"}
+                    or not self._numeric_identity(checkpoint.get("reward_id"))
+                    or type(checkpoint.get("redemption_ids")) is not list
+                    or not 1 <= len(checkpoint["redemption_ids"]) <= 50
+                    or any(not self._identity(item) for item in checkpoint["redemption_ids"])
+                    or len(set(checkpoint["redemption_ids"])) != len(checkpoint["redemption_ids"])):
+                raise ValueError("Redemption reconciliation checkpoint is invalid.")
         for delivery_id, pending in data["pending"].items():
             if (not self._identity(delivery_id) or type(pending) is not dict
                     or set(pending) != {"kind", "broadcaster_id", "redemption_id",
@@ -213,6 +226,38 @@ class TwitchRedemptionStatusStore:
             except OSError:
                 pass
             raise
+
+    def reconciliation_checkpoint(self) -> dict | None:
+        with self._guard():
+            checkpoint = self._read()["reconcile_pending"]
+            return ({"reward_id": checkpoint["reward_id"],
+                     "redemption_ids": list(checkpoint["redemption_ids"])}
+                    if checkpoint is not None else None)
+
+    def save_reconciliation_checkpoint(self, *, reward_id: str,
+                                       redemption_ids: list[str]) -> None:
+        if (not self._numeric_identity(reward_id) or type(redemption_ids) is not list
+                or not 1 <= len(redemption_ids) <= 50
+                or any(not self._identity(item) for item in redemption_ids)
+                or len(set(redemption_ids)) != len(redemption_ids)):
+            raise ValueError("Redemption reconciliation checkpoint is invalid.")
+        checkpoint = {"reward_id": reward_id, "redemption_ids": list(redemption_ids)}
+        with self._guard():
+            data = self._read()
+            if data["reconcile_pending"] != checkpoint:
+                data["reconcile_pending"] = checkpoint
+                data["revision"] += 1
+                self._write(data)
+
+    def clear_reconciliation_checkpoint(self) -> bool:
+        with self._guard():
+            data = self._read()
+            if data["reconcile_pending"] is None:
+                return False
+            data["reconcile_pending"] = None
+            data["revision"] += 1
+            self._write(data)
+            return True
 
     def stage_pending_delivery(self, *, kind: str, broadcaster_id: str,
                                redemption_id: str, reward_id: str, status: str,
