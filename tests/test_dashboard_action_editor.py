@@ -246,3 +246,14 @@ def test_core_variable_multiply_is_available_in_dashboard_editor():
     assert 'step.type==="core.variables.multiply"?"Multiply by":"Increment by"' in app
     assert '"core.variables.multiply":{purpose:"Multiplies a numeric execution variable."' in app
     assert 'type==="core.variables.multiply")config={name:value||"counter",amount:1}' in app
+
+
+def test_core_variable_divide_is_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.divide">Core · Divide execution variable</option>' in html
+    assert 'step.type==="core.variables.divide"' in app
+    assert 'step.type==="core.variables.divide"?"Division amount":"Increment amount"' in app
+    assert 'step.type==="core.variables.divide"?"Divide by":"Increment by"' in app
+    assert '"core.variables.divide":{purpose:"Divides a numeric execution variable."' in app
+    assert 'type==="core.variables.divide")config={name:value||"counter",amount:1}' in app
