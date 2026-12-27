@@ -5927,6 +5927,14 @@ class TwitchChannelUpdateEventSubTests(unittest.TestCase):
 
 
 class TwitchCharityEventSubTests(unittest.TestCase):
+    def test_charity_rejects_non_string_subscription_type(self):
+        from twitch_eventsub import normalize_charity_notification, TwitchEventSubError
+        frame=self.campaign_frame()
+        for invalid in ([], {}, 7):
+            frame["metadata"]["subscription_type"]=invalid
+            with self.assertRaises(TwitchEventSubError):
+                normalize_charity_notification(frame,broadcaster_user_id="123")
+
     def campaign_frame(self, event_type="channel.charity_campaign.progress"):
         event={"broadcaster_user_id":"123","id":"campaign-1","charity_name":"Good Cause",
             "charity_description":"Help out","charity_logo":"https://example.test/logo.png",

@@ -287,3 +287,6 @@
 
 
 ## 2026-12-27 — Validate native Twitch suspicious-user payloads\n- Runtime mapping now enforces complete broadcaster/affected-user identity, moderator identity for status updates, allowed low-trust statuses, and message identity for suspicious-user messages. Added focused positive and malformed-payload regressions. Tests added, not executed.\n
+
+## 2026-12-27 — Harden Twitch EventSub subscription type parsing
+- Charity campaign, Creator Goal and Prediction notification normalizers now reject non-string subscription types before set membership, returning the protocol error consistently instead of leaking Python `TypeError`. Added malformed-type charity regression coverage. Tests added, not executed.

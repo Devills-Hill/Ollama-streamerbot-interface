@@ -1311,7 +1311,8 @@ def normalize_charity_notification(frame: dict[str, Any], *, broadcaster_user_id
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in CHARITY_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str)
+            or event_type not in CHARITY_EVENT_TYPES
             or metadata.get("subscription_version") != CHARITY_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported charity event.")
     delivery_id = metadata.get("message_id")
@@ -1369,7 +1370,8 @@ def normalize_goal_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in GOAL_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str)
+            or event_type not in GOAL_EVENT_TYPES
             or metadata.get("subscription_version") != GOAL_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported goal event.")
     delivery_id = metadata.get("message_id")
@@ -1403,7 +1405,8 @@ def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in PREDICTION_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str)
+            or event_type not in PREDICTION_EVENT_TYPES
             or metadata.get("subscription_version") != PREDICTION_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported prediction event.")
     delivery_id = metadata.get("message_id")
