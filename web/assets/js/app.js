@@ -6798,6 +6798,34 @@ void initialiseDashboardAccess();
     const numberField=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max="10000000";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
     numberField("Minimum viewers (optional)","minimum_viewers");numberField("Maximum viewers (optional)","maximum_viewers");
     readConfig=()=>{const result={};["platform","channel_id","source_channel_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});["minimum_viewers","maximum_viewers"].forEach(key=>{if(draft[key]!==undefined&&draft[key]!=="")result[key]=draft[key]});return result};
+   }else if(trigger.type==="channel.chat_settings"){
+    const draft={...trigger.config};
+    const booleanKeys=["emote_mode","follower_mode","slow_mode","subscriber_mode","unique_chat_mode","non_moderator_chat_delay"];
+    const labels={emote_mode:"Emote-only mode",follower_mode:"Follower-only mode",slow_mode:"Slow mode",subscriber_mode:"Subscriber-only mode",unique_chat_mode:"Unique-chat mode",non_moderator_chat_delay:"Non-moderator chat delay"};
+    for(const key of booleanKeys){
+     const wrap=make("label",labels[key]);const select=make("select");
+     [["","Any"],["true","Enabled"],["false","Disabled"]].forEach(([value,label])=>select.append(new Option(label,value)));
+     select.value=typeof draft[key]==="boolean"?String(draft[key]):"";
+     select.addEventListener("change",()=>{draft[key]=select.value===""?undefined:select.value==="true"});
+     wrap.append(select);row.append(wrap);
+    }
+    const numberKeys=["follower_mode_duration_minutes","slow_mode_wait_time_seconds","non_moderator_chat_delay_duration_seconds"];
+    const numberLabels={follower_mode_duration_minutes:"Follower mode minimum minutes",slow_mode_wait_time_seconds:"Slow-mode wait seconds",non_moderator_chat_delay_duration_seconds:"Non-moderator delay seconds"};
+    for(const key of numberKeys){
+     const wrap=make("label",numberLabels[key]);const input=make("input");input.type="number";input.min="0";input.max="86400";input.step="1";
+     input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});
+     wrap.append(input);row.append(wrap);
+    }
+    row.append(make("p","Matches only Twitch chat-settings update events. Leave a setting at Any to ignore it; durations are exact whole-number matches."));
+    readConfig=()=>{
+     const result={};
+     for(const key of booleanKeys)if(typeof draft[key]==="boolean")result[key]=draft[key];
+     for(const key of numberKeys)if(draft[key]!==undefined&&draft[key]!==""){
+      if(!Number.isSafeInteger(draft[key])||draft[key]<0||draft[key]>86400)throw new Error(numberLabels[key]+" must be a whole number from 0 to 86400.");
+      result[key]=draft[key];
+     }
+     return result;
+    };
    }else if(trigger.type==="channel.subscription"){
     const draft={...trigger.config};
     const field=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=key==="tier"?4:256;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
