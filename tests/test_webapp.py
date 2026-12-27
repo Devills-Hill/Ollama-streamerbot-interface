@@ -6228,6 +6228,11 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         self.assertIn('result.audit_recorded===false', script)
         self.assertIn('activity audit unavailable; operator review is still saved.', script)
 
+    def test_history_clear_ui_discloses_activity_audit_failure(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('result.audit_recorded===false&&historyStatus', script)
+        self.assertIn('History cleared; activity audit unavailable.', script)
+
     def test_history_clear_remains_successful_when_activity_audit_fails(self):
         headers = {"Content-Type": "application/json"}
         history = Mock()
