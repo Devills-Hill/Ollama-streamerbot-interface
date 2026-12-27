@@ -37,3 +37,11 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn(r'tags:tags.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)', source)
         self.assertIn('}else if(step.type==="twitch.channel.set_content_classification_labels"){', source)
         self.assertIn('if(Object.prototype.hasOwnProperty.call(labels,id)||value==="true")selected[id]=value==="true";', source)
+
+    def test_commands_redeems_load_ignores_stale_refresh_responses(self):
+        source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        load = source[source.index("async function load(forceRewardRefresh=false)"):source.index("async function loadMigrationInventory")]
+        self.assertIn("const currentLoad=++pageLoadToken;", load)
+        self.assertIn("if(currentLoad!==pageLoadToken)return;", load)
+        self.assertIn("if(currentLoad===pageLoadToken)status(", load)
+        self.assertIn('if(currentLoad===pageLoadToken)status("Could not load profiles:', load)
