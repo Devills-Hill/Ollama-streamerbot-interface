@@ -1180,6 +1180,8 @@ class NativeActionTriggerRouter:
             if "description_contains" in config and (
                     not isinstance(description, str)
                     or not isinstance(config["description_contains"], str)
+                    or not config["description_contains"]
+                    or len(config["description_contains"]) > 500
                     or config["description_contains"].casefold() not in description.casefold()):
                 return False
             for key in ("minimum_position_seconds", "maximum_position_seconds"):

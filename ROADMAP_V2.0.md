@@ -1104,3 +1104,7 @@
 
 ## 2026-12-27 — Enforce Twitch provider for channel metadata events
 - Channel update, stream online/offline, and stream marker triggers now require Twitch provider identity even when no optional filters are set. Added focused cross-provider regression coverage; execution pending.
+
+
+## 2026-12-27 — Bound stream-marker description filters
+- Stream-marker description substring filters now reject empty and over-500-character values before case-insensitive matching, keeping the configuration bound consistent with other text filters. Added malformed-value and matching regression coverage; execution pending.
