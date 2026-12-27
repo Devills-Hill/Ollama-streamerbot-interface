@@ -1294,8 +1294,10 @@ class NativeActionTriggerRouter:
                 value = event.data.get(key)
                 if value is not None and (not isinstance(value, str) or len(value) > 5000 or "\\x00" in value):
                     return False
-            if "status" in event.data and event.data["status"] not in {
-                    "pending", "approved", "denied", "canceled"}:
+            if "status" in event.data and (
+                    not isinstance(event.data["status"], str)
+                    or event.data["status"] not in {
+                        "pending", "approved", "denied", "canceled"}):
                 return False
             for key in ("created_at", "resolved_at"):
                 value = event.data.get(key)
@@ -1356,8 +1358,10 @@ class NativeActionTriggerRouter:
                 if value is not None and (not isinstance(value, str) or not value.strip()
                         or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
                     return False
-            if "low_trust_status" in event.data and event.data["low_trust_status"] not in {
-                    "active_monitoring", "restricted", "no_treatment"}:
+            if "low_trust_status" in event.data and (
+                    not isinstance(event.data["low_trust_status"], str)
+                    or event.data["low_trust_status"] not in {
+                        "active_monitoring", "restricted", "no_treatment"}):
                 return False
             if "types" in event.data and (
                     not isinstance(event.data["types"], list) or len(event.data["types"]) > 32
