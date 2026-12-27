@@ -9,11 +9,12 @@ class NativeTriggerCatalogueTests(unittest.TestCase):
     def test_catalogue_is_categorized_searchable_and_reports_runtime_status(self):
         items = get_trigger_catalogue()
         by_type = {item["type"]: item for item in items}
-        self.assertEqual(len(items), 49)
+        self.assertEqual(len(items), 50)
         self.assertEqual(by_type["channel.shared_chat"]["status"], "supported")
         self.assertEqual(by_type["channel.chat_settings"]["status"], "supported")
         self.assertEqual(by_type["channel.moderator"]["status"], "supported")
         self.assertEqual(by_type["channel.vip"]["status"], "supported")
+        self.assertEqual(by_type["channel.shield_mode"]["status"], "supported")
         self.assertEqual(by_type["channel.shoutout"]["status"], "supported_with_moderator_scope")
         self.assertEqual(by_type["channel.update"]["status"], "supported")
         self.assertEqual(by_type["channel.stream_marker"]["status"], "supported_with_provider_scope")
