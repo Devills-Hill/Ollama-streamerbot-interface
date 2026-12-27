@@ -149,6 +149,33 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(result[0]["stream_id"], "987654321")
         self.assertEqual(result[0]["game_id"], "509658")
 
+    def test_create_poll_posts_broadcaster_payload_and_validates_acknowledgement(self):
+        self.session.response = FakeResponse(status=200, payload={"data": [{
+            "id": "poll-123", "broadcaster_id": "123", "title": "Choose",
+            "choices": [{"title": "A"}, {"title": "B"}], "status": "ACTIVE"}]})
+        result = self.client.create_poll("123", "Choose", ["A", "B"], 90, "broadcaster-token")
+        self.assertEqual(result["poll_id"], "poll-123")
+        method, url, call = self.session.calls[0]
+        self.assertEqual((method, url), ("POST", "https://api.twitch.tv/helix/polls"))
+        self.assertEqual(call["json"], {"broadcaster_id": "123", "title": "Choose",
+            "choices": [{"title": "A"}, {"title": "B"}], "duration": 90})
+        self.assertEqual(call["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertFalse(call["allow_redirects"])
+        self.assertTrue(self.session.response.closed)
+
+    def test_create_poll_rejects_bad_input_and_marks_ambiguous_server_failure(self):
+        for args in (("bad", "x", ["A", "B"], 60), ("123", "x", ["A"], 60),
+                     ("123", "x", ["A", "A"], 60), ("123", "x", ["A", "B"], 14)):
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError): self.client.create_poll(*args, "token")
+        self.assertEqual(self.session.calls, [])
+        self.session.response = FakeResponse(status=503)
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.create_poll("123", "Choose", ["A", "B"], 60, "token")
+        self.assertEqual(len(self.session.calls), 1)
+        self.assertTrue(self.session.response.closed)
+
+
     def test_create_stream_marker_validates_acknowledgement_and_never_retries(self):
         self.session.response=FakeResponse(status=200,payload={"data":[{"id":"marker123","created_at":"2026-12-27T00:00:00Z","position_seconds":42,"description":"Milestone"}]})
         result=self.client.create_stream_marker("123","broadcaster-token","Milestone")

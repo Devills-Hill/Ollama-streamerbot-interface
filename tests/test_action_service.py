@@ -3258,6 +3258,30 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 service.shutdown()
 
 
+class TwitchPollCreationActionTests(unittest.TestCase):
+    def test_poll_create_publishes_confirmation_and_honors_safety(self):
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_poll_create=lambda *args: calls.append(args) or {"poll_id": "poll-123"})
+            try:
+                executor = service.executors.get("twitch.poll.create")
+                context = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = executor({"title": "Choose", "choices": ["A", "B"], "duration_seconds": 60},
+                    context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result["poll_id"], "poll-123")
+                self.assertEqual(calls, [("123", "Choose", ["A", "B"], 60)])
+                unsafe = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                self.assertFalse(executor({"title": "Choose", "choices": ["A", "B"]},
+                    unsafe, threading.Event()).has_result)
+                self.assertEqual(len(calls), 1)
+            finally: service.shutdown()
+
+
 class TwitchChatDeletionActionTests(unittest.TestCase):
     def test_chat_deletion_requires_runtime_identity_and_rechecks_safety(self):
         from action_execution import ExecutionContext
