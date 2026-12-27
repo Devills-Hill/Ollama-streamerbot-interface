@@ -2064,6 +2064,30 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
             self.assertEqual(context.lookup("result").value, "keep")
 
+    def test_core_text_slice_extracts_character_range(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "Aé🙂Z"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("slice", "core.text.slice", {
+                "source_name": "source", "target_name": "part", "start": 1, "end": 3,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("part").value, "é🙂")
+
+    def test_core_text_slice_rejects_reversed_range_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "hello", "part": "keep"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("slice", "core.text.slice", {
+                "source_name": "source", "target_name": "part", "start": 4, "end": 2,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("part").value, "keep")
+
     def test_core_text_length_counts_characters_and_utf8_bytes(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
