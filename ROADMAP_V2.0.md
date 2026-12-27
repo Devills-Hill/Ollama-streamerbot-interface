@@ -1722,3 +1722,8 @@
 ## 2026-12-27 — Target subscription workflows by viewer identity
 - Subscription Native Action triggers now support exact Twitch user ID and login filters in addition to tier, gift status and event subtype. The definition schema validates numeric IDs and Twitch login syntax; the dashboard editor exposes both fields for subscriber/gifter targeting.
 - Added focused schema and editor regression tests. Tests added, not executed.
+
+
+## 2026-12-27 — Subscription and gift action variables
+- Expanded the subscription trigger execution context with normalized subtype, gift status, numeric subscription tier, and validated separate gifter identity when supplied by Twitch. Gift-batch events retain gifter-as-actor semantics and expose gift counts/anonymous status without inventing a recipient.
+- Added focused router regressions for gifted subscribe and gift-batch variable publication. Tests added, not executed.
