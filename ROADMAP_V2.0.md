@@ -1,3 +1,6 @@
+## 2026-12-27 — Match redemption editor identity limits
+- Dashboard redeemer identity inputs now cap Twitch user IDs at 32 characters and login/display names at 25, matching server-side validation. Added editor regression coverage. Tests added, not executed.
+
 ## 2026-12-27 — Enforce Twitch redemption redeemer identity
 - Reward redemption triggers now apply the same canonical decimal user-ID and Twitch-login validation used by other native triggers. Persisted login/display-name bounds now match Twitch's 25-character identity fields, with regression cases for malformed and mismatched identities. Tests added, not executed.
 
