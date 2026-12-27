@@ -1713,6 +1713,47 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
         self.assertEqual(router.route(event, [action("hype-invalid", "channel.hype_train", config={"minimum_level":True})]), [])
 
 
+
+    def test_hype_train_contribution_filters_match_same_contribution(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.hype_train.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-contribution-filters",
+            data={"level": 3, "total": 900, "top_contributions": [
+                {"user_id": "viewer-a", "type": "bits", "total": 250},
+                {"user_id": "viewer-b", "type": "subscription", "total": 600},
+            ]})
+        router = NativeActionTriggerRouter()
+        matching = action("sub-contribution", "channel.hype_train", config={
+            "contribution_user_id": "viewer-b", "contribution_type": "subscription",
+            "minimum_contribution_total": 500})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        mismatched = [
+            action("split-contribution", "channel.hype_train", config={
+                "contribution_user_id": "viewer-a", "contribution_type": "subscription"}),
+            action("wrong-user", "channel.hype_train", config={"contribution_user_id": "viewer-c"}),
+            action("below-minimum", "channel.hype_train", config={"minimum_contribution_total": 700}),
+        ]
+        self.assertEqual(router.route(event, mismatched), [])
+
+    def test_hype_train_contribution_filters_reject_malformed_or_missing_data(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.hype_train.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-contribution-invalid",
+            data={"top_contributions": [{"user_id": "viewer", "type": "bits", "total": 250}]})
+        router = NativeActionTriggerRouter()
+        for config in ({"contribution_user_id": ""}, {"contribution_type": "gift"},
+                       {"minimum_contribution_total": True}, {"minimum_contribution_total": -1}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("invalid-contribution", "channel.hype_train", config=config)]), [])
+        missing = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.hype_train.end", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-contribution-missing", data={})
+        self.assertEqual(router.route(missing, [
+            action("needs-contributions", "channel.hype_train",
+                config={"contribution_type": "bits"})
+        ]), [])
+
+
 class TwitchPollTriggerTests(unittest.TestCase):
     def test_poll_lifecycle_vote_and_status_filters(self):
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.poll.end",

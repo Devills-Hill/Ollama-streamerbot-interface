@@ -487,3 +487,7 @@
 
 ## 2026-12-27 — Add per-outcome filters to native Twitch Prediction Actions
 - Prediction Actions can now match outcome ID/title and require minimum points/users on that same outcome. Added bounded text and non-negative integer validation plus regression coverage for split-outcome mismatches and malformed filters. Tests added, not executed.
+
+
+## 2026-12-27 — Add contribution-aware Twitch Hype Train Actions
+- Hype Train Actions can now match a top contributor by user ID, contribution kind, and minimum contribution total. All configured conditions must match one contribution; malformed filters or absent contribution data fail closed. Added focused regression tests; tests added, not executed.

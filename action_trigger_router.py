@@ -287,7 +287,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains"}
         elif trigger.get("type") == "channel.hype_train":
-            allowed = common_keys | {"event_types", "minimum_level", "minimum_total"}
+            allowed = common_keys | {"event_types", "minimum_level", "minimum_total", "contribution_user_id", "contribution_type", "minimum_contribution_total"}
         elif trigger.get("type") == "channel.poll":
             allowed = common_keys | {"event_types", "minimum_votes", "status", "choice_id", "choice_title_contains", "minimum_choice_votes"}
         elif trigger.get("type") == "channel.prediction":
@@ -832,6 +832,38 @@ class NativeActionTriggerRouter:
             if "minimum_total" in config:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
+                    return False
+            contribution_filters = {"contribution_user_id", "contribution_type",
+                                    "minimum_contribution_total"} & set(config)
+            if contribution_filters:
+                contributions = event.data.get("top_contributions")
+                if not isinstance(contributions, list) or not contributions:
+                    return False
+                user_id = config.get("contribution_user_id")
+                contribution_type = config.get("contribution_type")
+                minimum_contribution = config.get("minimum_contribution_total")
+                if "contribution_user_id" in config and (
+                        not isinstance(user_id, str) or not user_id or len(user_id) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in user_id)):
+                    return False
+                if "contribution_type" in config and contribution_type not in {"bits", "subscription", "other"}:
+                    return False
+                if "minimum_contribution_total" in config and (
+                        isinstance(minimum_contribution, bool)
+                        or not isinstance(minimum_contribution, int) or minimum_contribution < 0):
+                    return False
+                def contribution_matches(item):
+                    if not isinstance(item, Mapping):
+                        return False
+                    total = item.get("total")
+                    return (
+                        ("contribution_user_id" not in config or item.get("user_id") == user_id)
+                        and ("contribution_type" not in config or item.get("type") == contribution_type)
+                        and ("minimum_contribution_total" not in config
+                             or isinstance(total, int) and not isinstance(total, bool)
+                             and total >= minimum_contribution)
+                    )
+                if not any(contribution_matches(item) for item in contributions):
                     return False
         if trigger.get("type") == "channel.unban_request":
             if event.provider != "twitch":
