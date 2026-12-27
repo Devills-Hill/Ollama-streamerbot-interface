@@ -6644,3 +6644,14 @@ class NativeChatModerationTriggerEditorTests(unittest.TestCase):
                       "target_user_login", "message_id", "event_types"):
             self.assertIn('"' + field + '"', script)
         self.assertIn("Native Twitch moderation EventSub filters", script)
+
+ 
+class NativeUnbanRequestTriggerEditorTests(unittest.TestCase):
+    def test_unban_request_editor_exposes_appeal_and_moderator_filters(self):
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('"channel.unban_request"].includes(trigger.type)', script)
+        for field in ("resolution_contains", "moderator_user_id", "moderator_user_login"):
+            self.assertIn('"' + field + '"', script)
+        self.assertIn("Resolving moderator ID (optional)", script)
+        self.assertIn("Resolving moderator login (optional)", script)
