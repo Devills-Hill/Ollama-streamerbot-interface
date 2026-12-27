@@ -236,6 +236,36 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                          "channel_id": event.channel_id, "account_id": event.account_id, "event_type": event.event_type},
             },
         }
+    if event.event_type in {"automod.message.hold", "automod.message.update"}:
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch AutoMod event has an invalid broadcaster identity.")
+        required = ("moderator_user_id", "moderator_user_login", "moderator_user_name",
+                    "user_id", "user_login", "user_name", "message_id")
+        if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
+            raise ValueError("Normalized Twitch AutoMod event has incomplete participant identity.")
+        message = data.get("message")
+        if not isinstance(message, dict) or not isinstance(message.get("text"), str):
+            raise ValueError("Normalized Twitch AutoMod event has an invalid message body.")
+        if event.event_type == "automod.message.hold":
+            if (not isinstance(data.get("held_at"), str)
+                    or isinstance(data.get("level"), bool)
+                    or not isinstance(data.get("level"), int)
+                    or not isinstance(data.get("category"), str)):
+                raise ValueError("Normalized Twitch AutoMod hold is incomplete.")
+        elif data.get("status") not in {"approved", "denied"}:
+            raise ValueError("Normalized Twitch AutoMod decision is invalid.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch",
+            "type": "AutoModMessageHold" if event.event_type.endswith(".hold") else "AutoModMessageUpdate",
+            "delivery_id": event.delivery_id,
+            "data": {"automod": data,
+                "user": {"userId": data["user_id"], "userLogin": data["user_login"], "userName": data["user_name"]},
+                "moderator": {"userId": data["moderator_user_id"], "userLogin": data["moderator_user_login"], "userName": data["moderator_user_name"]},
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "account_id": event.account_id,
+                         "event_type": event.event_type}},
+        }
     if event.event_type in STREAM_EVENT_TYPES:
         expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
         if event.data.get("broadcaster_user_id") != event.channel_id:
