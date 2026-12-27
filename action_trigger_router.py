@@ -315,9 +315,9 @@ class NativeActionTriggerRouter:
                 "message_starts_with", "message_ends_with", "classification",
                 "classifications_any", "classifications_all", "classifications_none"}
         elif trigger.get("type") == "channel.shield_mode":
-            allowed = common_keys | {"event_types", "moderator_user_id", "moderator_user_login"}
+            allowed = common_keys | {"event_types", "moderator_user_id", "moderator_user_login", "moderator_user_name"}
         elif trigger.get("type") in {"channel.moderator", "channel.vip"}:
-            allowed = common_keys | {"event_types", "user_id", "user_login"}
+            allowed = common_keys | {"event_types", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.chat_settings":
             allowed = common_keys | {"emote_mode", "follower_mode", "follower_mode_duration_minutes",
                 "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode", "unique_chat_mode",
@@ -1671,12 +1671,12 @@ class NativeActionTriggerRouter:
                 return False
             if event_types is not None and event.event_type.rsplit(".", 1)[-1] not in event_types:
                 return False
-            id_key, login_key = (
-                ("moderator_user_id", "moderator_user_login")
+            id_key, login_key, name_key = (
+                ("moderator_user_id", "moderator_user_login", "moderator_user_name")
                 if trigger.get("type") == "channel.shield_mode"
-                else ("user_id", "user_login")
+                else ("user_id", "user_login", "user_name")
             )
-            if not _matches_twitch_identity_filter(config, event, id_key, login_key):
+            if not _matches_twitch_identity_filter(config, event, id_key, login_key, name_key):
                 return False
         if trigger.get("type") == "channel.chat_settings":
             if event.provider != "twitch" or event.event_type != "channel.chat_settings.update":
