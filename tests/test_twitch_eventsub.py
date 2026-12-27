@@ -6096,6 +6096,16 @@ class TwitchCharityEventSubTests(unittest.TestCase):
         return {"metadata":{"message_id":"charity-delivery","message_type":"notification",
                 "subscription_type":event_type,"subscription_version":"1"},"payload":{"event":event}}
 
+    def test_campaign_stop_cannot_precede_start(self):
+        from twitch_eventsub import normalize_charity_notification, TwitchEventSubError
+        frame = self.campaign_frame("channel.charity_campaign.stop")
+        frame["payload"]["event"]["stopped_at"] = "2026-12-26T23:59:00Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_charity_notification(frame, broadcaster_user_id="123")
+        frame["payload"]["event"]["stopped_at"] = "2026-12-27T00:01:00Z"
+        event = normalize_charity_notification(frame, broadcaster_user_id="123")
+        self.assertEqual(event.data["stopped_at"], "2026-12-27T00:01:00Z")
+
     def test_campaign_rejects_malformed_optional_urls(self):
         from twitch_eventsub import normalize_charity_notification
         for field, invalid in (("charity_logo", []), ("charity_website", "http://example.test"),
