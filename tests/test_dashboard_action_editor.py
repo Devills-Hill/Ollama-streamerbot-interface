@@ -268,3 +268,11 @@ def test_core_variable_modulo_is_available_in_dashboard_editor():
     assert 'step.type==="core.variables.modulo"?"Modulo by":"Increment by"' in app
     assert '"core.variables.modulo":{purpose:"Stores the remainder after dividing a numeric execution variable."' in app
     assert 'type==="core.variables.modulo")config={name:value||"counter",amount:1}' in app
+
+
+def test_core_variable_absolute_is_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.absolute">Core · Absolute execution variable</option>' in html
+    assert 'type==="core.variables.absolute")config={name:value||"counter"}' in app
+    assert '"core.variables.absolute":{purpose:"Replaces a numeric execution variable with its absolute value."' in app
