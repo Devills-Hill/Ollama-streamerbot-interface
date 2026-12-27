@@ -1575,6 +1575,8 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.shoutout":
             if event.provider != "twitch":
                 return False
+            if event.event_type not in {"channel.shoutout.create", "channel.shoutout.receive"}:
+                return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
@@ -1589,6 +1591,9 @@ class NativeActionTriggerRouter:
             if (not _is_twitch_user_id(broadcaster_id)
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
+                return False
+            directional_id = "to_broadcaster_user_id" if kind == "create" else "from_broadcaster_user_id"
+            if not _is_twitch_user_id(event.data.get(directional_id)):
                 return False
             for id_key, login_key in (
                     ("broadcaster_user_id", "broadcaster_user_login"),
@@ -1783,9 +1788,33 @@ class NativeActionTriggerRouter:
                         and position > config["maximum_position_seconds"]):
                     return False
         if trigger.get("type") == "channel.charity":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type not in {
+                    "channel.charity_campaign.start", "channel.charity_campaign.progress",
+                    "channel.charity_campaign.stop", "channel.charity_campaign.donate"}:
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for key in ("broadcaster_user_name", "charity_name"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 200 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            if kind == "donate":
+                if not _is_twitch_user_id(event.data.get("user_id")):
+                    return False
+                for key in ("user_login",):
+                    value = event.data.get(key)
+                    if value is not None and (not isinstance(value, str)
+                            or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                        return False
+                value = event.data.get("user_name")
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
             kinds = config.get("event_types")
             if kinds is not None and (
                 not _valid_unique_string_options(kinds, {"start", "progress", "stop", "donate"})
@@ -1802,6 +1831,14 @@ class NativeActionTriggerRouter:
                     or not isinstance(amount.get("currency"), str)
                     or not re.fullmatch(r"[A-Z]{3}", amount["currency"], flags=re.ASCII)):
                 return False
+            if kind == "donate" and "current_amount" in event.data:
+                current_amount = event.data["current_amount"]
+                if (not isinstance(current_amount, Mapping)
+                        or isinstance(current_amount.get("value"), bool)
+                        or not isinstance(current_amount.get("value"), int)
+                        or not 0 <= current_amount["value"] <= 10_000_000_000
+                        or current_amount.get("currency") != amount.get("currency")):
+                    return False
             for optional_amount_key in (("current_amount", "target_amount") if kind == "donate"
                                          else ("target_amount",)):
                 if optional_amount_key in event.data:
