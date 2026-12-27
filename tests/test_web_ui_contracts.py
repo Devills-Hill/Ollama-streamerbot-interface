@@ -1015,3 +1015,19 @@ if __name__ == "__main__":
         self.assertIn('non-sample or non-scalar value', self.app_js)
         self.assertIn('testOutput.dataset.status="success"', self.app_js)
         self.assertIn('testOutput.dataset.status="warning"', self.app_js)
+
+
+    def test_action_save_validates_event_template_paths_against_enabled_triggers(self):
+        self.assertIn("const validateActionTemplateReferences=action=>", self.app_js)
+        self.assertIn('filter(trigger=>trigger&&trigger.enabled!==false)', self.app_js)
+        self.assertIn('knownEventPaths.add(field[0])', self.app_js)
+        self.assertIn('knownMetadataPaths.add(field[0])', self.app_js)
+        self.assertIn('validateActionTemplateReferences(a)', self.app_js)
+        self.assertIn('Action not saved. Unknown event template field(s)', self.app_js)
+
+    def test_save_all_blocks_invalid_event_template_references_before_writing(self):
+        self.assertIn('const invalidDrafts=drafts.map(action=>({action,paths:validateActionTemplateReferences(action)}))', self.app_js)
+        self.assertIn('Save All blocked by unknown event template fields', self.app_js)
+        validation = self.app_js.index('const invalidDrafts=drafts.map(action=>({action,paths:validateActionTemplateReferences(action)}))')
+        first_write = self.app_js.index('await api("/api/v1/actions/definitions/save"', validation)
+        self.assertLess(validation, first_write)
