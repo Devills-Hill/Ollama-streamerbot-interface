@@ -4458,7 +4458,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "channelwarningacknowledged": ({"acknowledge"}, "channel.warning"),
                 "chatmessagescleared": ({"clear_user_messages"}, "channel.chat.clear"),
                 "chatcleared": ({"clear"}, "channel.chat.clear"),
-                "chatmessagedeleted": ({None}, "channel.chat.message_delete"),
+                "chatmessagedeleted": ({"delete"}, "channel.chat.message_delete"),
                 "streammarker": ({None}, "channel.stream_marker"),
                 "channelupdate": ({None}, "channel.update"),
                 "chatsettings": ({None}, "channel.chat_settings.update"),

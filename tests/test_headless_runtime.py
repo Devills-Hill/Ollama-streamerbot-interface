@@ -1186,7 +1186,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("ChannelWarningAcknowledged", "acknowledge", "channel.warning.acknowledge", "warning-1", "user_id"),
             ("ChatMessagesCleared", "clear_user_messages", "channel.chat.clear_user_messages", "clear-1", "user_id"),
             ("ChatCleared", "clear", "channel.chat.clear", "clear-1", "broadcaster_user_id"),
-            ("ChatMessageDeleted", None, "channel.chat.message_delete", "message-1", "message_id"),
+            ("ChatMessageDeleted", "delete", "channel.chat.message_delete", "message-1", "message_id"),
             ("ChatSettings", None, "channel.chat_settings.update", "settings-1", "broadcaster_user_id"),
         ]
         for runtime_type, event_kind, expected_type, item_id, payload_key in cases:
