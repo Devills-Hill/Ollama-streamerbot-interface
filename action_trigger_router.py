@@ -543,7 +543,7 @@ class NativeActionTriggerRouter:
                             or len(display_name) > 100
                             or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
                         return False
-            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login", "user_name"):
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
             if "user_name" in config:
                 expected_name = config["user_name"]
@@ -666,7 +666,7 @@ class NativeActionTriggerRouter:
                     or config["status"] not in {"approved", "denied", "invalid"}
                     or event.data.get("status") != config["status"]):
                 return False
-            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login", "user_name"):
                 return False
             text_message = event.data.get("message")
             text = text_message.get("text") if isinstance(text_message, Mapping) else None
