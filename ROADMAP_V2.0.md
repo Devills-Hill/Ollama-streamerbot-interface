@@ -1,3 +1,8 @@
+## 2026-12-27 — Expand Twitch chat moderation trigger filters
+
+- Native `channel.chat.message_moderation` triggers now support exact, prefix, suffix and negative-contains matching alongside existing contains matching. All filters are case-insensitive, composable and require a valid message body.
+- Added focused regression coverage for matching and rejection cases. Tests added, not executed.
+
 ## 2026-12-27 — Complete Twitch AutoMod message filtering
 
 - AutoMod hold/update triggers now enforce exact, prefix, suffix, contains and not-contains message filters consistently; any configured text filter requires a valid message body. Matching is case-insensitive and filter inputs remain bounded.
