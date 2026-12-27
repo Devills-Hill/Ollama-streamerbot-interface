@@ -6839,7 +6839,7 @@ void initialiseDashboardAccess();
    }else if(trigger.type==="chat.message"||trigger.type==="chat.command"){
     const draft={...trigger.config};
     const field=(label,key,placeholder="")=>{
-     const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=key==="command"?64:500;
+     const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=key==="command"?128:500;
      input.value=draft[key]===undefined?"":String(draft[key]);if(placeholder)input.placeholder=placeholder;
      input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);
     };
@@ -6857,7 +6857,7 @@ void initialiseDashboardAccess();
      rolePicker("Required viewer roles","required_roles");rolePicker("Excluded viewer roles","excluded_roles");
      const first=make("input");first.type="checkbox";first.checked=draft.first_message===true;const firstLabel=make("label","First message only ");firstLabel.prepend(first);row.append(firstLabel);first.addEventListener("change",()=>{draft.first_message=first.checked});
     }else{
-     field("Command token (for example !hello)","command");
+     field("Command token (for example !hello or ?hello)","command");
      const aliasesWrap=make("label","Command aliases (comma-separated)");const aliasesInput=make("input");aliasesInput.type="text";aliasesInput.maxLength=500;aliasesInput.value=Array.isArray(draft.commands)?draft.commands.join(", "):"";aliasesInput.addEventListener("input",()=>{draft.commands=aliasesInput.value.split(",").map(value=>value.trim()).filter(Boolean)});aliasesWrap.append(aliasesInput);row.append(aliasesWrap);
      for(const [label,key] of [["Twitch user ID","user_id"],["Twitch login","user_login"],["Twitch display name","user_name"]])field(label,key);
      const roleChoices=["broadcaster","moderator","vip","subscriber","founder"];
