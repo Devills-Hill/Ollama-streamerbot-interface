@@ -542,6 +542,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-false-retry")["status"], "unfulfilled")
 
+    def test_false_runtime_admission_does_not_persist_redemption_status_update(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(
+                root, callback=lambda event: False, broadcaster_user_id="123",
+            )
+            adapter._redemption_status_store.record_creation(
+                broadcaster_id="123", redemption_id="status-retry",
+                reward_id="456", status="unfulfilled", delivery_id="prior-create",
+            )
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption_update",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-26T12:01:00Z", delivery_id="eventsub-status-retry",
+                data={"redemption_id": "status-retry", "status": "fulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
+                adapter._receive_normalized_event(event)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "status-retry")["status"], "unfulfilled")
+            self.assertFalse(adapter._redemption_status_store.has_delivery("eventsub-status-retry"))
+            self.assertNotIn("eventsub-status-retry", adapter._pending_redemption_deliveries)
+
     def test_false_runtime_admission_rejects_non_redemption_event(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, callback=lambda event: False, broadcaster_user_id="123")
