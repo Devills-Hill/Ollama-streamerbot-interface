@@ -45,6 +45,37 @@ class TwitchModerationClientTests(unittest.TestCase):
     def make_client(self):
         return TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
+
+    def test_create_raid_uses_moderator_scope_and_target(self):
+        self.oauth.store.status.return_value["scopes"] = ["moderator:manage:raids"]
+        self.session.post.return_value = FakeResponse(200, {"data": [{
+            "created_at": "2026-12-27T12:00:00Z", "is_mature": False
+        }]})
+        result = self.make_client().create_raid("3003")
+        self.assertEqual(result.status, "sent")
+        args, kwargs = self.session.post.call_args
+        self.assertEqual(args[0], "https://api.twitch.tv/helix/raids")
+        self.assertEqual(kwargs["params"], {
+            "from_broadcaster_id": "1001", "to_broadcaster_id": "3003",
+            "moderator_id": "2002",
+        })
+        self.assertTrue(kwargs["stream"])
+        self.assertTrue(self.session.post.return_value.closed)
+
+    def test_create_raid_fails_closed_for_missing_scope_or_invalid_target(self):
+        self.oauth.store.status.return_value["scopes"] = []
+        self.assertEqual(self.make_client().create_raid("3003").status, "permanent_failure")
+        self.assertEqual(self.make_client().create_raid("not-an-id").status, "rejected")
+        self.session.post.assert_not_called()
+
+    def test_create_raid_rejects_self_raid_and_preserves_ambiguous_outcome(self):
+        self.oauth.store.status.return_value["scopes"] = ["moderator:manage:raids"]
+        self.assertEqual(self.make_client().create_raid("1001").status, "rejected")
+        self.session.post.assert_not_called()
+        import requests
+        self.session.post.side_effect = requests.Timeout()
+        self.assertEqual(self.make_client().create_raid("3003").status, "unknown")
+
     def test_timeout_requires_matching_success_acknowledgement(self):
         self.session.post.return_value = FakeResponse(200, {"data": [{
             "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"

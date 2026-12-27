@@ -219,6 +219,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_latest_follower_lookup=self.get_twitch_latest_follower,
             twitch_follow_age_lookup=self.get_twitch_follow_age,
             twitch_shoutout_create=self._create_native_twitch_shoutout,
+            twitch_raid_create=self._create_native_twitch_raid,
             twitch_chat_message_delete=self._delete_native_twitch_chat_message,
             twitch_chat_announcement_send=self._send_native_twitch_chat_announcement,
             twitch_chat_slow_mode_update=self._set_native_twitch_slow_mode,
@@ -1032,6 +1033,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 authorization_scopes=frozenset({
                     "moderator:manage:banned_users", "moderator:read:moderators",
                     "moderator:manage:shoutouts",
+                    "moderator:manage:raids",
                     "moderator:manage:chat_messages",
                     "moderator:manage:announcements",
                     "moderator:manage:chat_settings",
@@ -2111,6 +2113,41 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 detail="Native Twitch session changed before shoutout dispatch.",
             )
         return adapter.create_shoutout(target_user_id)
+
+
+
+    def _create_native_twitch_raid(
+        self, broadcaster_id: str, moderator_id: str, target_user_id: str,
+        final_safety_check: Callable[[], bool],
+    ) -> DeliveryResult:
+        """Start a raid only for the active channel and connected moderator."""
+        adapter = self.native_twitch_adapter
+        if adapter is None or adapter is not self.provider_registry.get(adapter.identity):
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Native Twitch provider is no longer the active session.")
+        if broadcaster_id != adapter.broadcaster_user_id:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Raid broadcaster does not match the active Twitch channel.")
+        try:
+            oauth = adapter._moderation_oauth
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            status = None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != moderator_id):
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Raid moderator does not match the connected moderator authorization.")
+        try:
+            if final_safety_check() is not True or emergency_stop_active(self.data_dir):
+                return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                      detail="Native action safety interlock rejected the raid.")
+        except BaseException:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Native action safety interlock could not be verified.")
+        if self.native_twitch_adapter is not adapter:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Native Twitch session changed before raid dispatch.")
+        return adapter.create_raid(target_user_id)
 
 
     def _delete_native_twitch_chat_message(
