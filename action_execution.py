@@ -614,8 +614,6 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                     return StepExecutionOutcome("Every parent path segment must be an object or array.")
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution was cancelled.")
-            if cancellation.is_set():
-                return StepExecutionOutcome("Execution was cancelled.")
             leaf = parts[-1]
             if isinstance(current, dict):
                 current[leaf] = config["value"]
