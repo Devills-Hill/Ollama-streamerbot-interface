@@ -6375,4 +6375,4 @@ class TwitchChatMessageModerationEventSubTests(unittest.TestCase):
             normalize_chat_message_moderation_notification(frame, broadcaster_user_id="100", bot_user_id="200")
         frame = self._frame("channel.chat.user_message_update", "expired")
         with self.assertRaises(TwitchEventSubError):
-            normalize_chat_message_moderation_notification(frame, broadcaster_user_id="100")
+            normalize_chat_message_moderation_notification(frame, broadcaster_user_id="100", bot_user_id="200")
