@@ -1,3 +1,6 @@
+## 2026-12-27 — Twitch ad-break runtime replay coverage
+- Extended the deterministic HeadlessRuntime replay fixture matrix to include the normalized `channel.ad_break.begin` event and its Native Action trigger, checking admission, handling and job completion alongside existing Twitch event families. Tests added but not executed; no live EventSub acceptance implied.
+
 ## 2026-12-27 — Membership backup export syntax fix
 - Fixed the membership-group backup download's newline serialization so the dashboard script remains valid JavaScript and exports newline-terminated JSON; added a focused source-contract regression. Test not executed.
 
