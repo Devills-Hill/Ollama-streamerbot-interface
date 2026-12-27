@@ -1,3 +1,6 @@
+## 2026-12-27 — Restore prediction textarea line breaks
+- Corrected the prediction editor's array-to-textarea join to use actual newline characters and extended the regression assertion. Multi-line outcomes now round-trip in both directions.
+
 ## 2026-12-27 — Fix Twitch poll and prediction multiline editors
 - Corrected choice/outcome parsing to split on actual newline characters; the prior escaped regex matched literal backslash sequences, causing pasted multi-line choices to be treated as one entry. Added focused dashboard-source regression tests.
 
