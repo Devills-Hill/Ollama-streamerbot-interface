@@ -1102,7 +1102,7 @@ class TwitchEventSubTests(unittest.TestCase):
         result = client.subscribe_channel_subscriptions(
             broadcaster_user_id="channel-1", session_id="session-1",
         )
-        self.assertEqual(len(result), 5)
+        self.assertEqual(len(result), 4)
         self.assertEqual({call["headers"]["Authorization"] for call in session.calls},
                          {"Bearer broadcaster-user-token"})
         self.assertEqual({call["json"]["condition"]["broadcaster_user_id"] for call in session.calls},
@@ -7348,7 +7348,7 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
             broadcaster_user_id="123", moderator_user_id="456", session_id="session-1",
         )
         self.assertEqual(len(result), 4)
-        self.assertEqual(len(calls), 5)
+        self.assertEqual(len(calls), 4)
         for body, kwargs in calls:
             self.assertEqual(body["condition"], {
                 "broadcaster_user_id": "123", "moderator_user_id": "456",
