@@ -1,3 +1,6 @@
+## 2026-12-27 — Connect membership conditions to persisted groups
+- Native Action membership conditions now receive an application-owned default resolver backed by `MembershipGroupStore`. It requires the complete verified `actor_identity` contract and scopes membership checks by provider, platform, broadcaster/account and immutable actor ID. Explicitly injected resolvers remain supported. Added identity-scope and fail-closed regressions; tests not executed.
+
 ## 2026-12-27 — Complete membership mutation audit responses
 - Membership rename responses now include the same `audit_recorded` outcome as create, delete, member updates, clear and import. Added a rename endpoint regression for audit failure; tests not executed.
 
