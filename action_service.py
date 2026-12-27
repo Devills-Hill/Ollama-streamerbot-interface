@@ -110,6 +110,7 @@ class NativeActionService:
         twitch_channel_title_update: Callable[..., Any] | None = None,
         twitch_channel_category_update: Callable[..., Any] | None = None,
         twitch_clip_create: Callable[..., Any] | None = None,
+        twitch_stream_marker_create: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -183,6 +184,8 @@ class NativeActionService:
         self.twitch_channel_category_update = twitch_channel_category_update
         if twitch_clip_create is not None and not callable(twitch_clip_create): raise ValueError("Twitch clip creator must be callable.")
         self.twitch_clip_create = twitch_clip_create
+        if twitch_stream_marker_create is not None and not callable(twitch_stream_marker_create): raise ValueError("Twitch stream marker creator must be callable.")
+        self.twitch_stream_marker_create = twitch_stream_marker_create
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -2310,6 +2313,33 @@ class NativeActionService:
 
 
 
+
+        def twitch_stream_marker_create(config,context,cancellation):
+            context.variables.set("twitchStreamMarkerCreated",False)
+            context.variables.set("twitchStreamMarkerOutcomeUnknown",False)
+            if cancellation.is_set() or not callable(self.twitch_stream_marker_create): return StepExecutionOutcome("Native Twitch stream marker creation is unavailable.")
+            safety=context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context,cancellation,safety)(): return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch stream marker creation.")
+            try:
+                bid=config.get("broadcaster_id")
+                if bid: bid=interpolate_template(bid,context.arguments,context.variables)
+                else:
+                    b=context.arguments.lookup("broadcaster_id"); c=context.arguments.lookup("channel_id"); bid=b.value if b.found else c.value if c.found else None
+                if not isinstance(bid,str) or not bid.isdigit() or len(bid)>32: raise ValueError("A configured Twitch broadcaster ID is required.")
+                description=interpolate_template(config.get("description",""),context.arguments,context.variables)
+                result=self.twitch_stream_marker_create(bid,description)
+            except PermissionError: return StepExecutionOutcome("The broadcaster account is missing channel:manage:broadcast.")
+            except ValueError as exc: return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown=getattr(exc,"outcome_unknown",False) is True
+                context.variables.set("twitchStreamMarkerOutcomeUnknown",unknown)
+                if unknown: return StepExecutionOutcome("Stream marker outcome unknown. Inspect VOD markers before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
+                return StepExecutionOutcome("Twitch rejected stream marker creation.")
+            context.variables.set("twitchStreamMarkerCreated",True)
+            values={"confirmed":True,"broadcaster_id":bid}
+            if isinstance(result,dict): values.update(result)
+            return StepExecutionOutcome(result=values,has_result=True)
+
         def twitch_clip_create(config,context,cancellation):
             context.variables.set("twitchClipCreated",False)
             context.variables.set("twitchClipOutcomeUnknown",False)
@@ -2465,6 +2495,7 @@ class NativeActionService:
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.channel.set_category", twitch_channel_set_category),
             ("twitch.clip.create", twitch_clip_create),
+            ("twitch.stream_marker.create", twitch_stream_marker_create),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
