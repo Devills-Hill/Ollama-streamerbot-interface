@@ -278,6 +278,12 @@ class TwitchPermanentBanTransportTests(unittest.TestCase):
         self.assertIn("user_id=3003", self.session.delete.call_args.args[0])
         self.assertIn("moderator_id=2002", self.session.delete.call_args.args[0])
 
+    def test_unban_204_with_unexpected_body_is_unknown_and_closed(self):
+        response = FakeResponse(204, chunks=[b"unexpected"])
+        self.session.delete.return_value = response
+        self.assertEqual(self.client.unban_user("3003").status, "unknown")
+        self.assertTrue(response.closed)
+
     def test_unban_unexpected_success_body_is_not_accepted(self):
         self.session.delete.return_value = FakeResponse(200, {"data": []})
         self.assertEqual(self.client.unban_user("3003").status, "permanent_failure")
