@@ -5724,6 +5724,57 @@ $("profile-import").onclick=async()=>{
  if(!loaded){announceStatus("profiles-status","The server confirmed profile import (ID "+importedId+"), but its saved contents could not be reloaded. Refresh the list and load the profile manually; it has not been applied to current settings.");return}
  announceStatus("profiles-status","Profile JSON imported and saved. It has not been applied to current settings.");
 };
+// Application-owned viewer membership group dashboard.
+(()=>{
+ const root=$("membership-group-list"),status=$("membership-group-status"),name=$("membership-group-name");
+ if(!root||!status||!name)return;
+ let revision=null,busy=false;
+ const setBusy=value=>{busy=value;$("membership-group-create").disabled=value;$("membership-group-refresh").disabled=value;name.disabled=value;root.querySelectorAll("button").forEach(button=>button.disabled=value)};
+ const announce=message=>{status.textContent=message};
+ async function refresh(){
+  if(busy)return false;setBusy(true);announce("Loading membership groups…");
+  try{
+   const data=await api("/api/v1/membership-groups");
+   if(!data||!Number.isInteger(data.revision)||!Array.isArray(data.groups))throw new Error("Invalid membership group response.");
+   revision=data.revision;const fragment=document.createDocumentFragment();
+   if(!data.groups.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No viewer groups yet.";fragment.appendChild(empty)}
+   data.groups.forEach(group=>{
+    const card=document.createElement("article");card.className="card";card.style.margin="10px 0";
+    const heading=document.createElement("h3");heading.textContent=group.name+" · "+group.member_count+" members";card.appendChild(heading);
+    const members=document.createElement("ul");
+    (group.members||[]).slice(0,200).forEach(member=>{const item=document.createElement("li");item.textContent=[member.display_name||member.login||member.user_id,member.platform,member.user_id].filter(Boolean).join(" · ");members.appendChild(item)});
+    if(group.member_count>200){const item=document.createElement("li");item.textContent="Showing first 200 of "+group.member_count+" members.";members.appendChild(item)}
+    card.appendChild(members);
+    const controls=document.createElement("div");controls.className="row";controls.style.flexWrap="wrap";
+    const add=(label,action,danger=false)=>{const button=document.createElement("button");button.type="button";button.className=danger?"danger":"secondary";button.textContent=label;button.addEventListener("click",()=>mutate(action,group));controls.appendChild(button)};
+    add("Rename","rename");add("Clear members","clear",true);add("Delete group","delete",true);card.appendChild(controls);fragment.appendChild(card);
+   });
+   root.replaceChildren(fragment);announce(data.groups.length+" membership groups loaded · revision "+revision+".");return true;
+  }catch(error){announce("Could not load membership groups: "+error.message);return false}
+  finally{setBusy(false)}
+ }
+ async function mutate(action,group){
+  if(busy||revision===null)return;
+  let payload={action,group_id:group.id,expected_revision:revision};
+  if(action==="rename"){const next=window.prompt("New group name",group.name);if(next===null)return;payload.name=next}
+  if(action==="delete"&&!window.confirm("Delete "+group.name+" and all of its memberships?"))return;
+  if(action==="clear"&&!window.confirm("Remove every member from "+group.name+"?"))return;
+  setBusy(true);announce("Saving membership group change…");
+  try{const result=await api("/api/v1/membership-groups",{method:"POST",body:JSON.stringify(payload)});if(!result||!Number.isInteger(result.revision))throw new Error("The server did not confirm the saved revision.");revision=result.revision;await refresh()}
+  catch(error){announce("Membership group change failed: "+error.message+(error.status===409?" Refresh the list and review the current state.":""))}
+  finally{setBusy(false)}
+ }
+ $("membership-group-create").addEventListener("click",async()=>{
+  const value=name.value.trim();if(!value||busy||revision===null)return;
+  setBusy(true);announce("Creating membership group…");
+  try{const result=await api("/api/v1/membership-groups",{method:"POST",body:JSON.stringify({action:"create",name:value,expected_revision:revision})});if(!result||!Number.isInteger(result.revision))throw new Error("The server did not confirm the saved revision.");name.value="";revision=result.revision;await refresh()}
+  catch(error){announce("Group creation failed: "+error.message+(error.status===409?" Refresh the list and retry.":""))}
+  finally{setBusy(false)}
+ });
+ $("membership-group-refresh").addEventListener("click",refresh);
+ refresh();
+})();
+
 let capabilityInventoryBusy=false;
 function renderCapabilityInventoryState(){const busy=capabilityInventoryBusy;$('capabilities-refresh').disabled=busy;$('capabilities-check').disabled=busy;$('system-capability-manager')?.setAttribute('aria-busy',String(busy))}
 async function refreshCapabilities({afterCheck=false}={}){
