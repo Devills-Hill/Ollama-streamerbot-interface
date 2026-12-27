@@ -8566,7 +8566,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   if(!window.confirm("Clear all retained native action execution history? This cannot be undone."))return;
   try{
    const result=await api("/api/v1/actions/history/clear",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expected_revision:historyRevision})});
-   historyRevision=result.revision;await refreshActionHistory();
+   historyRevision=result.revision;await refreshActionHistory();if(result.audit_recorded===false&&historyStatus)historyStatus.textContent="History cleared; activity audit unavailable.";
   }catch(error){if(historyStatus)historyStatus.textContent="History was not cleared: "+error.message}
  });
  document.querySelector('[data-workspace-panel-link="actions-history"]')?.addEventListener("click",()=>void refreshActionHistory());
