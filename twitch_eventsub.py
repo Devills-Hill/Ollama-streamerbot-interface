@@ -1354,9 +1354,25 @@ def normalize_charity_notification(frame: dict[str, Any], *, broadcaster_user_id
         description = event.get("charity_description", "")
         if not isinstance(description, str) or len(description) > 2000:
             raise TwitchEventSubError("EventSub charity description is invalid.")
+        optional_urls = {}
+        for field in ("charity_logo", "charity_website"):
+            url = event.get(field)
+            if url is not None:
+                if (not _safe_eventsub_text(url, maximum=2048)
+                        or not url.startswith("https://")):
+                    raise TwitchEventSubError("EventSub charity URL is invalid.")
+                try:
+                    parts = urlsplit(url)
+                    port = parts.port
+                except (TypeError, ValueError):
+                    raise TwitchEventSubError("EventSub charity URL is invalid.") from None
+                if (not parts.hostname or parts.username is not None or parts.password is not None
+                        or parts.fragment or port not in (None, 443)):
+                    raise TwitchEventSubError("EventSub charity URL is invalid.")
+            optional_urls[field] = url
         data = {"broadcaster_user_id": broadcaster_user_id, "id": campaign_id,
                 "charity_name": charity_name, "charity_description": description,
-                "charity_logo": event.get("charity_logo"), "charity_website": event.get("charity_website"),
+                **optional_urls,
                 "target_amount": amount(event.get("charity_target_amount"), "charity target amount")}
         if event_type != "channel.charity_campaign.start":
             data["current_amount"] = amount(event.get("current_amount"), "charity current amount")

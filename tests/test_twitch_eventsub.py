@@ -5965,6 +5965,17 @@ class TwitchCharityEventSubTests(unittest.TestCase):
         return {"metadata":{"message_id":"charity-delivery","message_type":"notification",
                 "subscription_type":event_type,"subscription_version":"1"},"payload":{"event":event}}
 
+    def test_campaign_rejects_malformed_optional_urls(self):
+        from twitch_eventsub import normalize_charity_notification
+        for field, invalid in (("charity_logo", []), ("charity_website", "http://example.test"),
+                               ("charity_website", "https://user:pass@example.test"),
+                               ("charity_logo", "https://example.test/path#fragment")):
+            frame = self.campaign_frame()
+            frame["payload"]["event"][field] = invalid
+            with self.subTest(field=field, invalid=invalid):
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_charity_notification(frame, broadcaster_user_id="123")
+
     def test_campaign_progress_normalizes_currency_amounts(self):
         from twitch_eventsub import normalize_charity_notification
         event=normalize_charity_notification(self.campaign_frame(),broadcaster_user_id="123")

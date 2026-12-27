@@ -310,3 +310,7 @@
 
 ## 2026-12-27 — Harden Twitch AutoMod decision status
 - AutoMod decision status is now type-checked before enum membership, containing malformed JSON arrays/objects as `TwitchEventSubError`. Added a focused regression test. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch charity campaign URLs
+- Charity campaign logo and website fields now accept null or bounded HTTPS URLs only, rejecting malformed types, credentials, fragments and non-default ports before native events reach runtime consumers. Added focused malformed-URL regressions; tests added, not executed.
