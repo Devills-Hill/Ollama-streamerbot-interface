@@ -394,6 +394,71 @@ class TwitchModerationClient:
         finally:
             _close_response(response)
 
+    def set_automod_settings(self, settings: dict) -> DeliveryResult:
+        """Update Twitch AutoMod settings using the dedicated moderator grant."""
+        scope = "moderator:manage:automod_settings"
+        fields = {"overall_level", "disability", "aggression", "sexuality_sex_or_gender",
+                  "misogyny", "bullying", "swearing", "race_ethnicity_or_religion", "sex_based_terms"}
+        if not isinstance(settings, dict) or not settings or set(settings) - fields:
+            return DeliveryResult("twitch", "twitch", "rejected", detail="AutoMod settings must contain supported setting fields.")
+        if any(isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 4 for value in settings.values()):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="AutoMod levels must be integers from 0 through 4.")
+        if "overall_level" in settings and len(settings) != 1:
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Overall AutoMod level cannot be combined with individual category levels.")
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(scopes, list) or scope not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Moderator AutoMod settings permission is not granted.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
+            response = self.session.put(
+                "https://api.twitch.tv/helix/moderation/automod/settings",
+                params={"broadcaster_id": self.broadcaster_user_id, "moderator_id": moderator_id},
+                headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+                json=settings, timeout=_TIMEOUT, stream=True,
+            )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod settings outcome is unknown; automatic retry is unsafe.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod settings request outcome is unknown; automatic retry is unsafe.")
+        try:
+            if response.status_code == 200:
+                try:
+                    payload = json.loads(_read_bounded_acknowledgement(response))
+                    records = payload.get("data") if isinstance(payload, dict) else None
+                    if not (isinstance(records, list) and len(records) == 1 and isinstance(records[0], dict)
+                            and records[0].get("broadcaster_id") == self.broadcaster_user_id
+                            and records[0].get("moderator_id") == moderator_id
+                            and all(records[0].get(key) == value for key, value in settings.items())):
+                        raise ValueError("ack")
+                except (ValueError, TypeError, json.JSONDecodeError):
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod settings acknowledgement could not be verified.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod settings acknowledgement stream was interrupted.")
+                return DeliveryResult("twitch", "twitch", "sent", detail="AutoMod settings confirmed by Twitch.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator AutoMod authorization.")
+            if response.status_code in (400, 404):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the AutoMod settings request.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch AutoMod settings rate limit was reached.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod settings outcome is unknown; automatic retry is unsafe.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the AutoMod settings request.")
+        finally:
+            _close_response(response)
+
     def set_shield_mode(self, enabled: bool) -> DeliveryResult:
         """Activate or deactivate Twitch Shield Mode with the moderator grant."""
         scope = "moderator:manage:shield_mode"
