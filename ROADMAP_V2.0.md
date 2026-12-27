@@ -1,3 +1,7 @@
+- 2026-12-27 — Shared Chat participant bounds parity
+- Aligned runtime minimum-participant validation with the schema's 1–10-million range and require a bounded participant list when that filter is active. Added regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Shoutout viewer bounds parity
 - Enforced the persisted schema's 10-million viewer ceiling for both configured shoutout thresholds and incoming EventSub viewer counts; added runtime regression tests.
 - Tests added but not executed.
