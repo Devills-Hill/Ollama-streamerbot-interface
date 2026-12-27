@@ -479,7 +479,7 @@ class NativeActionTriggerRouter:
                     and event.data.get("is_automatic") is not config["is_automatic"]):
                 return False
         if trigger.get("type") == "channel.cheer":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type != "channel.cheer":
                 return False
             for key in ("minimum_bits", "maximum_bits"):
                 value = config.get(key)
@@ -502,9 +502,10 @@ class NativeActionTriggerRouter:
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
                 return False
-            for id_key in ("user_id",):
-                if id_key in event.data and event.data[id_key] is not None and not _is_twitch_user_id(event.data[id_key]):
-                    return False
+            if "user_id" in event.data and event.data["user_id"] is not None and not _is_twitch_user_id(event.data["user_id"]):
+                return False
+            if "is_anonymous" in event.data and type(event.data["is_anonymous"]) is not bool:
+                return False
             for login_key in ("broadcaster_user_login", "user_login"):
                 if login_key in event.data and event.data[login_key] is not None and (
                         not isinstance(event.data[login_key], str)
@@ -1135,8 +1136,19 @@ class NativeActionTriggerRouter:
                 if index >= argument_count or argument_tokens[index].casefold() != config["argument_equals"].casefold():
                     return False
         if trigger.get("type") == "channel.raid":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type != "channel.raid":
                 return False
+            source_id = event.data.get("source_channel_id")
+            target_id = event.data.get("target_channel_id")
+            if (not _is_twitch_user_id(source_id) or not _is_twitch_user_id(target_id)
+                    or source_id == target_id or not isinstance(event.channel_id, str)
+                    or event.channel_id not in {source_id, target_id}):
+                return False
+            for key in ("source_channel_name", "target_channel_name"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
             viewers = event.data.get("viewers")
             if (isinstance(viewers, bool) or not isinstance(viewers, int)
                     or not 0 <= viewers <= 10_000_000):
