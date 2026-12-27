@@ -173,7 +173,7 @@ def test_twitch_channel_points_reward_and_redemption_management_editors_are_disc
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     contracts = {
         "twitch.channel_points.rewards.get": ('step.type==="twitch.channel_points.rewards.get"', 'step.config.manageable_only===true'),
-        "twitch.channel_points.reward.create": ('step.type==="twitch.channel_points.reward.create"', 'advanced.setCustomValidity(""),'),
+        "twitch.channel_points.reward.create": ('step.type==="twitch.channel_points.reward.create"', 'advanced.setCustomValidity("");return {reward:'),
         "twitch.channel_points.reward.update": ('step.type==="twitch.channel_points.reward.update"', 'updates.setCustomValidity("")'),
         "twitch.channel_points.redemption.update": ('step.type==="twitch.channel_points.redemption.update"', 'status.value}),'),
     }
