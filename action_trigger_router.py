@@ -1173,7 +1173,10 @@ class NativeActionTriggerRouter:
                 return False
             if "minimum_viewers" in config:
                 minimum, viewers = config["minimum_viewers"], event.data.get("viewer_count")
-                if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0 or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < minimum:
+                if (isinstance(minimum, bool) or not isinstance(minimum, int)
+                        or not 0 <= minimum <= 10_000_000
+                        or isinstance(viewers, bool) or not isinstance(viewers, int)
+                        or not 0 <= viewers <= 10_000_000 or viewers < minimum):
                     return False
             for id_key, login_key in (
                     ("from_broadcaster_user_id", "from_broadcaster_user_login"),
