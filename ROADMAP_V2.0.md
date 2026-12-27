@@ -2659,3 +2659,7 @@
 - Added broadcaster ID/login/display-name and suspicious-user ID/login/display-name filters to native Twitch suspicious-user triggers. Strict allowlist and shared fail-closed matcher now cover both identities, including case-insensitive login/display-name matching. Added focused regression tests; not executed.
 - Added broadcaster and affected-viewer identity filters to native Twitch AutoMod hold/update triggers (ID, login, display name). Extended strict allowlist and reused the fail-closed matcher; added focused regression coverage for hold event matching and rejection. Tests not executed.
 - Added native Twitch warning broadcaster, warned-user and acknowledging-moderator identity filters (ID/login/display name). Moderator filters are scoped to acknowledgement events; strict allowlist and shared fail-closed matcher enforce the filters. Added match/mismatch and send-event scope tests; not executed.
+
+## 2026-12-28 — Atomic native-action Save All
+- Replaced sequential per-action Save All writes with one revision-checked bulk endpoint. The store validates every draft and duplicate ID before a single atomic persistence operation; stale revisions and invalid drafts leave the entire saved collection untouched.
+- Dashboard Save All now submits one request, advances one store revision, reconciles edits made while the request is in flight, and reports a clear all-or-nothing failure. Added store and API/dashboard contract regressions. Tests added, not executed.
