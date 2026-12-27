@@ -4178,3 +4178,14 @@ class NativeTwitchRecentSubscribersAdapterTests(unittest.TestCase):
                 get.assert_not_called()
 
 
+
+    def test_recent_subscribers_rejects_malformed_records(self):
+        payload = {"total": 1, "data": [
+            {"user_id": "123", "user_login": "viewer", "user_name": "Bad\\nName",
+             "tier": "1000", "is_gift": False}], "pagination": {}}
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \\
+                 patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+                with self.assertRaises(RuntimeError):
+                    adapter.get_recent_subscribers("channel-1")
