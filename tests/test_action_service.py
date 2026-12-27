@@ -3031,6 +3031,93 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
                 service.shutdown()
 
 
+    def test_twitch_redemption_reconcile_is_idempotent_when_already_terminal(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            updates = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: {"redemptions": [{
+                    "id": "redemption-1", "reward_id": "reward-1", "status": "FULFILLED",
+                }], "next_cursor": None},
+                twitch_redemption_update=lambda *args: updates.append(args),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.reconcile")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["confirmed"])
+                self.assertFalse(outcome.result["changed"])
+                self.assertEqual(updates, [])
+                self.assertTrue(context.lookup("twitchRedemptionReconciled").value)
+            finally:
+                service.shutdown()
+
+    def test_twitch_redemption_reconcile_updates_only_verified_unfulfilled_record(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            updates = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: {"redemptions": [{
+                    "id": "redemption-1", "reward_id": "reward-1", "status": "UNFULFILLED",
+                }], "next_cursor": None},
+                twitch_redemption_update=lambda *args: updates.append(args) or {
+                    "confirmed": True, "redemption_id": "redemption-1",
+                    "reward_id": "reward-1", "status": "FULFILLED", "state_current": True,
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.reconcile")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["confirmed"])
+                self.assertTrue(outcome.result["changed"])
+                self.assertEqual(updates, [("123", "reward-1", "redemption-1", "FULFILLED")])
+            finally:
+                service.shutdown()
+
+    def test_twitch_redemption_reconcile_rejects_mismatched_identity_without_mutation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            updates = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: {"redemptions": [{
+                    "id": "other-redemption", "reward_id": "reward-1", "status": "UNFULFILLED",
+                }], "next_cursor": None},
+                twitch_redemption_update=lambda *args: updates.append(args),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.reconcile")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                    context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(updates, [])
+            finally:
+                service.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
 
