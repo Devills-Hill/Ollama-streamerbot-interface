@@ -1,3 +1,7 @@
+## 2026-12-27 — Membership group dashboard API
+- Added a dashboard read endpoint exposing bounded group/member identity records and revision-checked create, rename, delete and clear operations.
+- Added WSGI regression coverage for listing, creation, rename and stale-revision conflicts. Tests have not been executed in this session.
+
 ## 2026-12-27 — Complete membership group store/runtime contract
 - Implemented the group rename, delete and clear operations already consumed by Native Actions, plus mapping-compatible member add/remove/contains calls used by the action service and points integration.
 - Added focused lifecycle and compatibility regression coverage. Tests were not executed in this remote-only editing session.
