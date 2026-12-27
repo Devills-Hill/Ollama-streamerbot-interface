@@ -5627,3 +5627,39 @@ class TwitchChatDeleteClearPayloadValidationRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.chat.clear",
             channel_id="100", data={"broadcaster_user_id": "100"})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchWarningPayloadValidationRegressionTests(unittest.TestCase):
+    def _event(self, event_type="channel.warning.send", data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "target", "user_name": "Target", "moderator_user_id": "300",
+            "moderator_user_login": "moderator", "moderator_user_name": "Moderator",
+            "message": "Please follow the rules", "reason": "Rule violation",
+            "sent_at": "2026-12-27T12:00:00Z"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=event_type,
+            channel_id=channel_id, data=payload)
+
+    def test_warning_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.warning", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_warning_requires_target_user_id(self):
+        trigger = {"type": "channel.warning", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"user_id": None})))
+
+    def test_warning_rejects_malformed_optional_timestamp(self):
+        trigger = {"type": "channel.warning", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"sent_at": "soon"})))
+
+    def test_warning_rejects_oversized_message(self):
+        trigger = {"type": "channel.warning", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"message": "x" * 5001})))
+
+    def test_warning_accepts_valid_acknowledgement(self):
+        trigger = {"type": "channel.warning", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._event(
+            event_type="channel.warning.acknowledge",
+            data={"acknowledged_at": "2026-12-27T12:00:00Z"})))
