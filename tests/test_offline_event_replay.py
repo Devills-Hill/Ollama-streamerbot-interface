@@ -127,6 +127,16 @@ def runtime_native_event_fixtures():
             },
         },
         {
+            "provider": "twitch", "platform": "twitch", "event_type": "channel.reward_redemption_update",
+            "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "reward-update-1",
+            "data": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer",
+                "reward": {"id": "reward-1", "title": "Highlight", "cost": 100},
+                "user_input": "", "status": "fulfilled",
+            },
+        },
+        {
             "provider": "twitch", "platform": "twitch", "event_type": "stream.online",
             "channel_id": "channel-1", "delivery_id": "online-1",
             "data": {
@@ -250,7 +260,7 @@ class OfflineEventReplayTests(unittest.TestCase):
         events = runtime_native_event_fixtures()
         trigger_types = [
             "chat.message", "channel.follow", "channel.raid", "channel.ad_break.begin",
-            "channel.subscription", "channel.reward_redemption", "stream.online",
+            "channel.subscription", "channel.reward_redemption", "channel.reward_redemption_update", "stream.online",
         ]
         definitions = [runtime_action_for_trigger(kind) for kind in trigger_types]
         result = execute_runtime_event_fixture(fixture(events), definitions)
@@ -261,7 +271,7 @@ class OfflineEventReplayTests(unittest.TestCase):
         expected_action_ids = {
             "runtime-chat-message", "runtime-channel-follow", "runtime-channel-raid",
             "runtime-channel-ad_break-begin", "runtime-channel-subscription", "runtime-channel-reward_redemption",
-            "runtime-stream-online",
+            "runtime-channel-reward_redemption_update", "runtime-stream-online",
         }
         self.assertEqual({job["action_id"] for job in result["jobs"]}, expected_action_ids)
         self.assertEqual(
