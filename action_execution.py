@@ -1351,6 +1351,45 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                          cancellation: threading.Event) -> StepExecutionOutcome | None:
         return minmax_variable(config, context, cancellation, choose_minimum=False)
 
+    def random_variable(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) - {"name", "minimum", "maximum", "integer"} or not {"name", "minimum", "maximum"}.issubset(config):
+            return StepExecutionOutcome("Random Variable configuration is invalid.")
+        name = config.get("name")
+        minimum = config.get("minimum")
+        maximum = config.get("maximum")
+        integer = config.get("integer", False)
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if type(integer) is not bool:
+            return StepExecutionOutcome("Random result mode must be boolean.")
+        for label, bound in (("Minimum", minimum), ("Maximum", maximum)):
+            if isinstance(bound, bool) or not isinstance(bound, (int, float)):
+                return StepExecutionOutcome(f"{label} bound must be numeric.")
+            if isinstance(bound, float) and not math.isfinite(bound):
+                return StepExecutionOutcome(f"{label} bound must be finite.")
+        try:
+            if minimum > maximum:
+                return StepExecutionOutcome("Minimum bound cannot exceed maximum bound.")
+            if integer:
+                if type(minimum) is not int or type(maximum) is not int:
+                    return StepExecutionOutcome("Integer mode requires integer bounds.")
+                if minimum.bit_length() > 65536 or maximum.bit_length() > 65536:
+                    return StepExecutionOutcome("Integer bounds exceed the supported size.")
+                result = random.randint(minimum, maximum)
+            else:
+                result = random.uniform(minimum, maximum)
+                if not math.isfinite(result):
+                    return StepExecutionOutcome("Random result must be finite.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Variable random operation is invalid.")
+        return StepExecutionOutcome(result={"name": name, "value": result}, has_result=True)
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1440,6 +1479,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.clamp", clamp_variable)
     registry.register("core.variables.minimum", minimum_variable)
     registry.register("core.variables.maximum", maximum_variable)
+    registry.register("core.variables.random", random_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
