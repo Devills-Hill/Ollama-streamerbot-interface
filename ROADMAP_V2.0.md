@@ -1,3 +1,7 @@
+## 2026-12-28 — Reject oversized dispatch timestamps safely
+
+- Centralized finite timestamp validation for the native command/redeem gate. Oversized integer timestamps now fail closed as `invalid_policy` rather than leaking `OverflowError` from numeric conversion. Added reserve/inspect/evaluate/dispatch regression coverage; tests not executed.
+
 ## 2026-12-28 — Isolate command/redeem callback context
 
 - Permission resolvers and dispatch handlers now receive shallow context copies. Callback mutation can no longer rewrite the caller's top-level event fields or change which user identity is charged to per-user cooldown. Added resolver/handler mutation regression tests; tests not executed.
