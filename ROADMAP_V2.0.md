@@ -1,3 +1,6 @@
+- ## 2026-12-27 — Native Twitch emote-only and unique-chat modes
+- Added moderator-scoped Helix emote-only and unique-chat settings using the existing chat-settings transport, generic guarded action executor and runtime identity/safety controls. Added focused transport and action regression coverage (not executed).
+
 ## 2026-12-27 — Native Twitch follower/subscriber chat modes
 - Added moderator-scoped Helix follower-only and subscriber-only settings, including optional follower duration, adapter/action registration and runtime identity/safety/emergency-stop checks. Added focused transport, action and runtime regression tests (not executed).
 
