@@ -5852,6 +5852,12 @@ class TwitchPollEventSubTests(unittest.TestCase):
 
 
 class TwitchPredictionEventSubTests(unittest.TestCase):
+    def test_prediction_rejects_non_string_outcome_color(self):
+        from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"prediction-color","message_type":"notification","subscription_type":"channel.prediction.begin","subscription_version":"1"},"payload":{"event":{"broadcaster_user_id":"123","id":"prediction-1","title":"Next?","outcomes":[{"id":"one","title":"One","color":[],"users":0,"channel_points":0},{"id":"two","title":"Two","color":"PINK","users":0,"channel_points":0}],"started_at":"2026-12-27T00:00:00Z","locks_at":"2026-12-27T01:00:00Z"}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_prediction_notification(frame,broadcaster_user_id="123")
+
     def prediction_frame(self, event_type="channel.prediction.progress"):
         return {"metadata":{"message_id":"prediction-delivery","message_type":"notification",
                 "subscription_type":event_type,"subscription_version":"1"},

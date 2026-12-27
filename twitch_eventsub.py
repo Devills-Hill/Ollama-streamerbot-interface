@@ -1427,7 +1427,8 @@ def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user
         outcome = _object(outcome, "prediction outcome")
         oid, name, color = outcome.get("id"), outcome.get("title"), outcome.get("color")
         if (not _safe_eventsub_text(oid, maximum=256) or oid in outcome_ids
-                or not _safe_eventsub_text(name, maximum=100) or color not in {"BLUE", "PINK"}):
+                or not _safe_eventsub_text(name, maximum=100) or not isinstance(color, str)
+                or color not in {"BLUE", "PINK"}):
             raise TwitchEventSubError("EventSub prediction outcome identity is invalid.")
         outcome_ids.add(oid)
         users, points = outcome.get("users"), outcome.get("channel_points")

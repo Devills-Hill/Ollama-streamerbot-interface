@@ -302,3 +302,7 @@
 
 ## 2026-12-27 — Harden Twitch EventSub subscription builders
 - AutoMod, Ban/Unban and chat-message moderation subscription builders now reject non-string event types with their documented `ValueError` rather than leaking `TypeError` from dictionary/set membership. Added a malformed-input builder regression test. Tests added, not executed.
+
+
+## 2026-12-27 — Harden Twitch Prediction outcome validation
+- Prediction outcome colors are now type-checked before enum membership, ensuring malformed array/object payloads produce `TwitchEventSubError` instead of leaking `TypeError`. Added a focused malformed-color regression test. Tests added, not executed.
