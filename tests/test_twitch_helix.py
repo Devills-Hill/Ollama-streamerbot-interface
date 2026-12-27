@@ -74,7 +74,7 @@ class TwitchHelixTests(unittest.TestCase):
         self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
 
     def test_create_stream_marker_validates_acknowledgement_and_never_retries(self):
-        self.session.response=FakeResponse(status=200,payload={"data":[{"id":"marker123","created_at":"2026-12-27T00:00:00Z","position_seconds":42,"user_id":"123"}]})
+        self.session.response=FakeResponse(status=200,payload={"data":[{"id":"marker123","created_at":"2026-12-27T00:00:00Z","position_seconds":42,"description":"Milestone"}]})
         result=self.client.create_stream_marker("123","broadcaster-token","Milestone")
         self.assertEqual(result["marker_id"],"marker123")
         self.assertEqual(result["position_seconds"],42)
