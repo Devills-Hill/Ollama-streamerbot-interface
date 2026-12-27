@@ -5432,6 +5432,35 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             ),
         )
 
+    def get_twitch_recent_subscribers(
+        self, broadcaster_id: str, *, first: int = 20, after: str | None = None,
+    ) -> dict[str, Any]:
+        """Read a bounded page of subscriber identities with the broadcaster's own grant."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None):
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if type(first) is not int or not 1 <= first <= 100:
+            raise ValueError("Subscriber page size must be an integer from 1 to 100.")
+        if after is not None and (
+            not isinstance(after, str) or not 1 <= len(after) <= 512
+            or any(ord(char) < 33 or ord(char) > 126 for char in after)
+        ):
+            raise ValueError("A valid Twitch pagination cursor is required.")
+        if self.settings_provider().get("native_twitch_viewer_lookup_enabled") is not True:
+            raise PermissionError("Native Twitch viewer lookup is disabled.")
+        adapter = self.native_twitch_adapter
+        if adapter is None:
+            raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter):
+            raise ConnectionError("The native Twitch provider changed during recent-subscriber lookup; retry the request.")
+        return self._run_native_twitch_helix_read(
+            adapter, "recent-subscriber lookup",
+            lambda: adapter.get_recent_subscribers(broadcaster_id, first=first, after=after),
+            pre_dispatch_check=lambda: self._native_twitch_broadcaster_grant_is_current(
+                adapter, broadcaster_id, "channel:read:subscriptions",
+            ),
+        )
+
     def get_twitch_follow_age(self, broadcaster_id: str, target: str) -> dict[str, Any]:
         """Resolve a target identity and query its follow relationship with the broadcaster grant."""
         settings = self.settings_provider()
