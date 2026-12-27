@@ -1,3 +1,6 @@
+## 2026-12-27 — Complete membership mutation audit responses
+- Membership rename responses now include the same `audit_recorded` outcome as create, delete, member updates, clear and import. Added a rename endpoint regression for audit failure; tests not executed.
+
 ## 2026-12-27 — Surface membership activity audit warnings
 - Membership workspace mutation, creation and backup-restore flows now preserve the explicit success state while displaying a warning when the secondary activity audit failed. Added a dashboard regression; tests not executed.
 
