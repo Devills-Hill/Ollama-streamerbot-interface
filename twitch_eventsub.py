@@ -1602,6 +1602,7 @@ class TwitchEventSubWebSocketClient:
         # Retain the desired optional contracts so a live session can repair
         # only unavailable event types without rebuilding the WebSocket.
         self._optional_subscription_specs = {}
+        self._optional_retry_family_cursor = ""
         self._optional_retry_state = {}
         self._optional_retry_wakeup = threading.Event()
         self.required_subscription_status = {"status": "enabled", "reason": ""}
@@ -2976,6 +2977,7 @@ class TwitchEventSubWebSocketClient:
             # required-chat failure must not leave stale capabilities advertised.
             self.optional_subscription_status = {}
             self._optional_retry_state = {}
+            self._optional_retry_family_cursor = ""
             self.required_subscription_status = {"status": "enabled", "reason": ""}
             self._required_chat_spec = None
             self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
@@ -3295,6 +3297,12 @@ class TwitchEventSubWebSocketClient:
                 (name, client, copy.deepcopy(specs))
                 for name, (client, specs) in self._optional_subscription_specs.items()
             )
+            cursor = self._optional_retry_family_cursor
+            if registrations and cursor:
+                names = [item[0] for item in registrations]
+                if cursor in names:
+                    start = (names.index(cursor) + 1) % len(registrations)
+                    registrations = registrations[start:] + registrations[:start]
         now = self._clock()
         max_attempts = 5
         processed_families = 0
@@ -3542,6 +3550,10 @@ class TwitchEventSubWebSocketClient:
             ):
                 self._persist_connection_history()
             processed_families += 1
+            with self._status_lock:
+                if (session_id == self._session_id
+                        and session_generation == self._session_generation):
+                    self._optional_retry_family_cursor = name
             if processed_families >= max(1, int(max_families)):
                 return
 
