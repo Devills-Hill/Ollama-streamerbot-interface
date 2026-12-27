@@ -445,7 +445,6 @@ class TwitchSlowModeTransportTests(unittest.TestCase):
         self.assertEqual(call.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002"})
         self.assertEqual(call.kwargs["json"], {"is_active": True})
         self.assertTrue(response.closed)
-        self.assertEqual(self.client.set_shield_mode(False).status, "unknown") if False else None
 
     def test_shield_mode_rejects_missing_scope_and_unverified_acknowledgement(self):
         self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
