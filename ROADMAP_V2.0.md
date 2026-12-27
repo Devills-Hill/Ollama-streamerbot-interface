@@ -2356,3 +2356,7 @@
 ## 2026-12-27 — Add Core Variable Percentage Actions
 - Added `core.variables.increase-percentage` and `core.variables.decrease-percentage` to update existing finite numeric variables by a percentage of their current value. Percentages are bounded from 0 to 1,000,000; values above 100% decrease are supported and may cross zero. Missing variables, booleans, invalid amounts and non-finite results fail without mutation.
 - Registered both actions in the supported catalogue and added dashboard palette entries, shared percentage editor, client validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Percentage Of
+- Added `core.variables.percentage-of` to calculate a bounded percentage of either a configured finite numeric reference or a finite numeric execution variable, storing the result in a destination variable. Exactly one reference source is required; missing variables, booleans, invalid percentages and non-finite results fail without mutation.
+- Registered the action in the supported catalogue and added dashboard palette, reference-source selector, numeric/variable editors, validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
