@@ -1,3 +1,7 @@
+- 2026-12-27 — Deterministic Core lookup outputs
+- Core Get Argument and Get Variable now clear their destination variable when the requested source is absent, preventing stale values from earlier steps being mistaken for current lookup results. Added focused engine-level regressions for both lookup operations.
+- Tests added but not executed.
+
 - 2026-12-27 — Verify application-owned Core executor wiring
 - Clarified the execution-engine contract: the engine remains inert by default, while NativeActionService explicitly registers reviewed invocation-local Core primitives alongside guarded provider executors.
 - Added an integration regression proving a default service can execute a Core argument mutation through its actual engine and registry. Tests added but not executed.
