@@ -3627,7 +3627,7 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except (OSError, ValueError):
                 self.send_json(503, {"error": "Legacy profile migration inventory is unavailable."})
-        elif self.path.startswith("/api/v1/commands-redeems/history"):
+        elif request_target.path == "/api/v1/commands-redeems/history":
             try:
                 query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
                 if set(query) - {"profile_id", "limit", "offset", "outcome"} or any(len(v) != 1 for v in query.values()):
