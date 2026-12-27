@@ -2733,7 +2733,8 @@ class NativeTwitchProviderAdapter:
         and the separately authorized moderator grant for moderator checks.
         Any missing grant, malformed response or API failure fails closed.
         """
-        if (permission not in {"subscriber", "vip", "moderator", "broadcaster"}
+        if (not isinstance(permission, str)
+                or permission not in {"subscriber", "vip", "moderator", "broadcaster"}
                 or not isinstance(user_id, str) or not user_id.isdigit()
                 or len(user_id) > 32):
             return False
