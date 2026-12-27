@@ -718,7 +718,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(ids, ["redemption-1"])
             self.assertEqual(len(ids), len(set(ids)))
 
-    def test_reconciliation_counts_other_statuses_as_filter_misses_not_missing_records(self):
+    def test_reconciliation_counts_ids_absent_from_helix_response(self):
         import json
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
@@ -740,7 +740,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             with patch("twitch_provider_adapter.requests.get", return_value=response):
                 result = adapter.reconcile_reward_redemptions()
             self.assertEqual(result["not_in_status_filter"], 1)
-            # Retained only as a deprecated compatibility alias.
+            # Retained as a compatibility alias for absent IDs.
             self.assertEqual(result["missing"], 1)
             self.assertEqual(result["checked"], 0)
             self.assertEqual(adapter._redemption_status_store.get(
