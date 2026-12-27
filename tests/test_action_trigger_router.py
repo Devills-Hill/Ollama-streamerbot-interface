@@ -5719,3 +5719,39 @@ class TwitchAutoModSuspiciousUserPayloadValidationRegressionTests(unittest.TestC
     def test_suspicious_user_accepts_valid_payload(self):
         trigger = {"type": "channel.suspicious_user", "config": {"classification": "manually_added"}}
         self.assertTrue(matches_trigger(trigger, self._suspicious()))
+
+
+class TwitchUnbanRequestPayloadValidationRegressionTests(unittest.TestCase):
+    def _event(self, event_type="channel.unban_request.create", data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "appealer", "user_name": "Appealer", "text": "Please unban me",
+            "status": "pending", "created_at": "2026-12-27T12:00:00Z"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=event_type,
+            channel_id=channel_id, data=payload)
+
+    def test_unban_request_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.unban_request", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_unban_request_requires_appeal_user_id(self):
+        trigger = {"type": "channel.unban_request", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"user_id": None})))
+
+    def test_unban_request_rejects_unknown_status(self):
+        trigger = {"type": "channel.unban_request", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"status": "unknown"})))
+
+    def test_unban_request_rejects_oversized_appeal_text(self):
+        trigger = {"type": "channel.unban_request", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"text": "x" * 5001})))
+
+    def test_unban_request_accepts_valid_resolution(self):
+        trigger = {"type": "channel.unban_request", "config": {"event_types": ["resolve"]}}
+        event = self._event("channel.unban_request.resolve", {
+            "status": "approved", "moderator_user_id": "300",
+            "moderator_user_login": "moderator", "resolution_text": "Approved",
+            "resolved_at": "2026-12-27T12:01:00Z"})
+        self.assertTrue(matches_trigger(trigger, event))
