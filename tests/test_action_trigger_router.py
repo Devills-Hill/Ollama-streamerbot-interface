@@ -4779,3 +4779,13 @@ class TwitchUnbanRequestModeratorFilterTests(unittest.TestCase):
             data={"user_id": "300", "user_login": "viewer"})
         self.assertEqual(NativeActionTriggerRouter().route(event, [action("unban",
             "channel.unban_request", config={"moderator_user_id": "400"})]), [])
+
+
+class StreamOfflineFilterRegressionTests(unittest.TestCase):
+    def test_offline_stream_id_filter_fails_closed(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
+            channel_id="channel-1", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="offline-no-id-filter", data={"broadcaster_user_id":"channel-1"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(router.route(event,[action("offline-id","stream.offline",
+            config={"stream_id":"stream-9"})]), [])
