@@ -690,7 +690,11 @@ class NativeActionsEditorTests(unittest.TestCase):
         self.assertIn("verified message ID from the triggering Twitch chat event", script)
         self.assertIn("Chat message template", script)
         self.assertIn("Message (supports ${variable} interpolation)", script)
-        self.assertIn('["twitch","Twitch"]', script)
+        self.assertIn('[["twitch","Twitch (native runtime)"]]', script)
+        self.assertIn('message.maxLength=500', script)
+        self.assertIn('step.config.bot===false?"false":"true"', script)
+        self.assertIn('step.config.allow_sender_fallback===true', script)
+        self.assertIn("Allow fallback to the other account only when this account is disconnected or lacks chat permission", script)
         self.assertIn('["youtube","YouTube"]', script)
         self.assertIn('["kick","Kick"]', script)
 
