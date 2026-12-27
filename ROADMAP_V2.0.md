@@ -2233,3 +2233,7 @@
 
 ## 2026-12-27 — Bound deep JSON array comparisons
 - Core Array Contains, Index Of, Count and Unique now convert excessive JSON nesting into their normal bounded action failure instead of allowing Python recursion errors to escape execution. Added an engine regression for deeply nested array contents. Test added, not executed.
+
+
+## 2026-12-27 — Complete deep-nesting handling for array actions
+- Extended recursion-error handling across the JSON array operation family, including filter, sorting, slicing, concatenation and item mutation. Added engine coverage for deeply nested filter/contains inputs. Tests added, not executed.
