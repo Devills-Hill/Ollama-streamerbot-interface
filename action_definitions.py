@@ -1195,11 +1195,11 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if "message_contains" in config:
                 raise ValueError("Chat message trigger cannot define both contains and message_contains.")
             config["message_contains"] = config.pop("contains")
-        allowed = common | {"message_contains"}
+        allowed = common | {"message_contains", "user_id", "user_login", "user_name"}
         if set(config) - allowed:
             raise ValueError("Chat message trigger contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
-                             ("message_contains", 500)):
+                             ("message_contains", 500), ("user_id", 32), ("user_login", 25), ("user_name", 25)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config

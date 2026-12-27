@@ -49,6 +49,23 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 trigger = {"type": trigger_type, "enabled": True, "config": {}}
                 self.assertFalse(router._matches(trigger, event))
 
+    def test_chat_message_trigger_matches_exact_viewer_identity(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="12345",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="viewer-filter",
+            data={"text": "hello", "user_id": "12345", "user_login": "viewer",
+                  "user_name": "Viewer"},
+        )
+        self.assertTrue(router._matches({"type": "chat.message", "enabled": True,
+            "config": {"user_id": "12345", "user_login": "viewer", "user_name": "Viewer"}}, event))
+        for config in ({"user_id": "54321"}, {"user_login": "other"},
+                       {"user_name": "Other"}, {"user_id": ["12345"]}):
+            with self.subTest(config=config):
+                self.assertFalse(router._matches({"type": "chat.message",
+                    "enabled": True, "config": config}, event))
+
     def test_generic_chat_message_trigger_remains_provider_neutral(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(

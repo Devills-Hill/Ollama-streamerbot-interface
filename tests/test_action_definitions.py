@@ -860,6 +860,17 @@ class ActionDefinitionTests(unittest.TestCase):
                 ActionDefinitionStore(path).snapshot()
 
 
+    def test_chat_message_trigger_accepts_bounded_viewer_identity_filters(self):
+        from action_definitions import _validate_trigger_config
+        config = _validate_trigger_config("chat.message", {
+            "user_id": "12345", "user_login": "viewer", "user_name": "Viewer"
+        })
+        self.assertEqual(config["user_login"], "viewer")
+        for value in ("", "x" * 33, ["12345"]):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    _validate_trigger_config("chat.message", {"user_id": value})
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -244,7 +244,7 @@ class NativeActionTriggerRouter:
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
         if trigger.get("type") == "chat.message":
-            allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words"}
+            allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {"command", "commands", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "arguments_equals", "arguments_starts_with", "arguments_ends_with", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals"}
         elif trigger.get("type") == "custom.event":
@@ -736,6 +736,14 @@ class NativeActionTriggerRouter:
                     if key == "excluded_roles" and set(selected_roles).intersection(actual_roles):
                         return False
         if trigger.get("type") == "chat.message":
+            for key, limit in (("user_id", 32), ("user_login", 25), ("user_name", 25)):
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key]
+                        or len(config[key]) > limit
+                        or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
+                    return False
+                if key in config and event.data.get(key) != config[key]:
+                    return False
             for key, limit in (("minimum_length", 4096), ("maximum_length", 4096),
                                ("minimum_words", 2048), ("maximum_words", 2048)):
                 value = config.get(key)
