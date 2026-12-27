@@ -4461,7 +4461,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "chatmessagedeleted": ({None}, "channel.chat.message_delete"),
                 "streammarker": ({None}, "channel.stream_marker"),
                 "channelupdate": ({None}, "channel.update"),
-                "chatsettings": ({None}, "channel.chat_settings"),
+                "chatsettings": ({None}, "channel.chat_settings.update"),
             }
             event_key = event_type.casefold()
             suffix = data.get("event_type")
