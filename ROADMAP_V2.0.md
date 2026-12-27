@@ -1,3 +1,7 @@
+- 2026-12-27 — Native Twitch event trigger schemas
+- Added persisted filter validation for Hype Train, polls, predictions, goals and charity events, including provider event-kind selection, numeric thresholds, user identity and bounded text fields.
+- Added accepted/rejected configuration regressions. Tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Validate Twitch chat-settings trigger filters
 - Added persisted schema validation for all six chat-mode flags and their corresponding bounded duration filters, matching the runtime trigger contract.
 - Added focused regression coverage for valid modes/durations and malformed values. Tests have not been executed in this remote-only session.
