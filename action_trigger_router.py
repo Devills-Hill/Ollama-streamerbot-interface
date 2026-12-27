@@ -470,6 +470,27 @@ class NativeActionTriggerRouter:
                     or ("maximum_bits" in config and bits > config["maximum_bits"])
                     or ("message_contains" in config and config["message_contains"].casefold() not in message.casefold())):
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for id_key in ("user_id",):
+                if id_key in event.data and event.data[id_key] is not None and not _is_twitch_user_id(event.data[id_key]):
+                    return False
+            for login_key in ("broadcaster_user_login", "user_login"):
+                if login_key in event.data and event.data[login_key] is not None and (
+                        not isinstance(event.data[login_key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
+                                            event.data[login_key], flags=re.ASCII)):
+                    return False
+            for name_key in ("broadcaster_user_name", "user_name"):
+                if name_key in event.data and event.data[name_key] is not None:
+                    display_name = event.data[name_key]
+                    if (not isinstance(display_name, str) or not display_name.strip()
+                            or len(display_name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
+                        return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
         if trigger.get("type") == "channel.follow":
