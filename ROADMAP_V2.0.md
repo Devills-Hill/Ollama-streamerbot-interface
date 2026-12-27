@@ -1749,3 +1749,8 @@
 - Native shoutout create/receive actions now publish broadcaster, target, moderator, viewer-count and stream-start fields where the corresponding EventSub payload supplies them.
 - Identity fields are scoped to the normalized broadcaster channel; create and receive retain their distinct direction semantics.
 - Added focused action-context regressions for create, receive and mismatched-channel payloads. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch raid action context
+- Raid source/destination identity labels now require valid Twitch login/name shapes and matching destination channel scope; viewer counts are bounded exact integers.
+- Added regression coverage for valid raid context and malformed viewer counts. Tests added, not executed.
