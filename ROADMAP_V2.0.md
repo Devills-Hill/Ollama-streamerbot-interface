@@ -1709,3 +1709,7 @@
 - Added save-time page-size/cursor validation and guidance for the required viewer-lookup setting and broadcaster scope. Added a focused dashboard wiring regression; test not executed.
 
 - Added the sub-action Help and requirements entry describing output variables, pagination handoff and broadcaster OAuth prerequisites.
+
+## 2026-12-27 — Native Twitch paginated subscriber identity reads
+- Added a bounded, cursor-based recent-subscriber Helix read using the matching broadcaster's channel:read:subscriptions grant. Records are minimized to user ID, login, display name, tier and gift status; pagination and identities are validated.
+- Added a runtime wrapper with viewer-lookup setting, active-session and final OAuth-scope checks, plus adapter/runtime regression coverage. Tests added, not executed.
