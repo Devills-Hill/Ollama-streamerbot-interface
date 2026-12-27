@@ -330,3 +330,7 @@
 
 ## 2026-12-27 — Enforce Twitch Hype Train progress bounds
 - Hype Train progress notifications now reject progress values above the current level goal, with a boundary regression test. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch poll voting configuration consistency
+- Poll EventSub normalization now requires enabled voting methods to have a positive amount per vote and disabled methods to have zero. Added focused regression coverage. Tests added, not executed.

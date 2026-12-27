@@ -5886,6 +5886,21 @@ class TwitchPollEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["total_votes"],6)
         self.assertEqual(event.data["choices"][0]["id"],"a")
 
+    def test_poll_voting_amount_must_match_enabled_state(self):
+        from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
+        frame = self.poll_frame()
+        frame["payload"]["event"]["bits_voting"] = {"is_enabled": False, "amount_per_vote": 10}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame, broadcaster_user_id="123")
+        frame = self.poll_frame()
+        frame["payload"]["event"]["channel_points_voting"] = {"is_enabled": True, "amount_per_vote": 0}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame, broadcaster_user_id="123")
+        frame["payload"]["event"]["channel_points_voting"]["amount_per_vote"] = 10
+        self.assertTrue(
+            normalize_poll_notification(frame, broadcaster_user_id="123").data["channel_points_voting"]["is_enabled"]
+        )
+
     def test_poll_end_requires_valid_winner_and_end_timestamp(self):
         from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
         frame=self.poll_frame("channel.poll.end")

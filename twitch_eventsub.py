@@ -1536,7 +1536,9 @@ def normalize_poll_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     for field in ("bits_voting", "channel_points_voting"):
         voting = _object(event.get(field), field)
         enabled, amount = voting.get("is_enabled"), voting.get("amount_per_vote")
-        if not isinstance(enabled, bool) or isinstance(amount, bool) or not isinstance(amount, int) or not 0 <= amount <= 1000000:
+        if (not isinstance(enabled, bool) or isinstance(amount, bool)
+                or not isinstance(amount, int) or not 0 <= amount <= 1000000
+                or (enabled and amount < 1) or (not enabled and amount != 0)):
             raise TwitchEventSubError("EventSub poll voting configuration is invalid.")
         data[field] = {"is_enabled": enabled, "amount_per_vote": amount}
     for field in ("started_at", "ends_at"):
