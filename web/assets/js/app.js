@@ -7154,6 +7154,18 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        readStepConfig=()=>({enabled:enabled.checked});
       }
       row.append(make("p",step.type==="twitch.shield_mode.set"?"Enables or disables Twitch Shield Mode. Requires moderator:manage:shield_mode and a verified broadcaster/moderator identity.":"Changes channel chat access mode. Requires moderator:manage:chat_settings and a verified broadcaster/moderator identity."));
+     }else if(["twitch.chat.emote_mode.set","twitch.chat.unique_chat_mode.set","twitch.chat.non_moderator_delay.set"].includes(step.type)){
+      const enabled=make("input");enabled.type="checkbox";enabled.checked=step.config.enabled===true;
+      const label=make("label",step.type==="twitch.chat.emote_mode.set"?"Enable emote-only mode":step.type==="twitch.chat.unique_chat_mode.set"?"Enable unique-chat mode":"Enable non-moderator chat delay");label.prepend(enabled);
+      row.append(label);
+      if(step.type==="twitch.chat.non_moderator_delay.set"){
+       const duration=make("select");for(const value of [2,4,6]){const option=make("option",value+" seconds");option.value=String(value);duration.append(option);}duration.value=String(step.config.duration??2);
+       row.append(make("label","Delay duration"),duration);
+       readStepConfig=()=>({enabled:enabled.checked,duration:Number(duration.value)});
+      }else{
+       readStepConfig=()=>({enabled:enabled.checked});
+      }
+      row.append(make("p","Updates Twitch chat mode for the active channel. Requires moderator:manage:chat_settings and a verified broadcaster/moderator identity. The runtime rechecks authorization and safety before applying the change."));
      }else if(step.type==="twitch.chat.slow_mode.set"){
       const enabled=make("input");enabled.type="checkbox";enabled.checked=step.config.enabled===true;
       const wait=make("input");wait.type="number";wait.min="3";wait.max="120";wait.step="1";wait.value=step.config.wait_time??30;

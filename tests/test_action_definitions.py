@@ -2082,3 +2082,44 @@ class TwitchChatAccessModeDefinitionTests(unittest.TestCase):
             }]
             with self.subTest(kind=kind, config=config), self.assertRaises(ValueError):
                 validate_action_definition(item)
+
+
+class TwitchChatAdditionalModeDefinitionTests(unittest.TestCase):
+    def test_emote_and_unique_chat_modes_accept_boolean_state(self):
+        for kind in ("twitch.chat.emote_mode.set", "twitch.chat.unique_chat_mode.set"):
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "mode", "type": kind, "enabled": True, "config": {"enabled": True},
+            }]
+            self.assertEqual(
+                validate_action_definition(item)["subactions"][0]["config"], {"enabled": True},
+            )
+
+    def test_non_moderator_delay_accepts_supported_durations(self):
+        for duration in (2, 4, 6):
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "delay", "type": "twitch.chat.non_moderator_delay.set", "enabled": True,
+                "config": {"enabled": True, "duration": duration},
+            }]
+            self.assertEqual(
+                validate_action_definition(item)["subactions"][0]["config"],
+                {"enabled": True, "duration": duration},
+            )
+
+    def test_additional_chat_modes_reject_invalid_configuration(self):
+        cases = [
+            ("twitch.chat.emote_mode.set", {"enabled": True, "duration": 2}),
+            ("twitch.chat.unique_chat_mode.set", {"enabled": "true"}),
+            ("twitch.chat.non_moderator_delay.set", {"enabled": True, "duration": 3}),
+            ("twitch.chat.non_moderator_delay.set", {"enabled": True, "duration": True}),
+            ("twitch.chat.non_moderator_delay.set", {"enabled": 1, "duration": 2}),
+            ("twitch.chat.non_moderator_delay.set", {"enabled": True, "duration": 4, "extra": 1}),
+        ]
+        for kind, config in cases:
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "mode", "type": kind, "enabled": True, "config": config,
+            }]
+            with self.subTest(kind=kind, config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)

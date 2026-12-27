@@ -1,3 +1,6 @@
+## 2026-12-27 — Expose Twitch emote, unique-chat and non-moderator delay Actions
+- Added dedicated editors and palette entries for emote-only mode, unique-chat mode and non-moderator delay. Persisted configuration validates boolean mode states and Twitch-supported delay durations (2/4/6 seconds), then routes through existing guarded native executors. Added focused validation tests; not executed.
+
 ## 2026-12-27 — Expose Twitch follower, subscriber and Shield Mode Actions
 - Added validated workflow palette entries and dedicated editors for follower-only mode (including its duration), subscriber-only mode and Shield Mode. Registered the existing native executors in the persisted-definition allowlist, and corrected the earlier message-delete/slow-mode registrations so their existing validators can now be reached. Focused validation tests added; tests not executed.
 
