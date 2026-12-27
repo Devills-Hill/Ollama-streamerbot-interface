@@ -2098,6 +2098,78 @@ class NativeActionTriggerRouter:
                     })
                     if type(anonymous) is bool:
                         action_arguments["isAnonymous"] = anonymous
+
+                    # EventSub notice-specific metadata is optional and varies
+                    # by notice type. Publish only bounded, correctly typed
+                    # fields; recipient identity is never inferred for batches.
+                    notice_type = event.data.get("notice_type")
+                    notice = event.data.get("notice")
+                    if isinstance(notice, Mapping):
+                        notice_fields = {}
+                        tier = notice.get("sub_tier")
+                        if type(tier) is str and tier in {"1000", "2000", "3000"}:
+                            notice_fields["subscriptionTier"] = tier
+                            notice_fields["tier"] = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}[tier]
+                        for source, target in (
+                            ("is_gift", "isGift"),
+                            ("gifter_is_anonymous", "gifterIsAnonymous"),
+                            ("cumulative_months", "cumulativeMonths"),
+                            ("streak_months", "streakMonths"),
+                            ("duration_months", "durationMonths"),
+                            ("total", "totalGifts"),
+                            ("cumulative_total", "cumulativeTotalGifts"),
+                            ("viewer_count", "viewers"),
+                        ):
+                            value = notice.get(source)
+                            if target.endswith("Anonymous") or target == "isGift":
+                                if type(value) is bool:
+                                    notice_fields[target] = value
+                            elif type(value) is int and 0 <= value <= 2_147_483_647:
+                                notice_fields[target] = value
+                        recipient_id = notice.get("recipient_user_id")
+                        recipient_login = notice.get("recipient_user_login")
+                        recipient_name = notice.get("recipient_user_name")
+                        if _is_twitch_user_id(recipient_id) and broadcaster_valid:
+                            notice_fields.update({
+                                "recipientId": recipient_id,
+                                "recipientName": recipient_name if isinstance(recipient_name, str) and 0 < len(recipient_name) <= 100 else None,
+                                "recipientLogin": recipient_login if isinstance(recipient_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", recipient_login, flags=re.ASCII) else None,
+                            })
+                        gifter_id = notice.get("gifter_user_id")
+                        if _is_twitch_user_id(gifter_id) and broadcaster_valid:
+                            gifter_login = notice.get("gifter_user_login")
+                            gifter_name = notice.get("gifter_user_name")
+                            notice_fields.update({
+                                "gifterId": gifter_id,
+                                "gifter": gifter_name if isinstance(gifter_name, str) and 0 < len(gifter_name) <= 100 else None,
+                                "gifterName": gifter_login if isinstance(gifter_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", gifter_login, flags=re.ASCII) else None,
+                            })
+                        notice_message = notice.get("message")
+                        if isinstance(notice_message, Mapping):
+                            text = notice_message.get("text")
+                            if isinstance(text, str) and len(text) <= 5000:
+                                notice_fields["message"] = text
+                                notice_fields["rawInput"] = text
+                        charity_amount = notice.get("charity_amount")
+                        if isinstance(charity_amount, Mapping):
+                            amount = charity_amount.get("value")
+                            decimals = charity_amount.get("decimal_places")
+                            currency = charity_amount.get("currency")
+                            if (type(amount) is int and 0 <= amount <= 2_147_483_647
+                                    and type(decimals) is int and 0 <= decimals <= 6
+                                    and isinstance(currency, str) and re.fullmatch(r"[A-Z]{3}", currency, flags=re.ASCII)):
+                                notice_fields.update({
+                                    "charityAmount": amount,
+                                    "charityAmountDecimalPlaces": decimals,
+                                    "charityCurrency": currency,
+                                })
+                        charity_name = notice.get("charity_name")
+                        if isinstance(charity_name, str) and 0 < len(charity_name) <= 200:
+                            notice_fields["charityName"] = charity_name
+                        action_arguments.update({
+                            key: value for key, value in notice_fields.items()
+                            if value is not None
+                        })
                 elif event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
                     # Reward-redemption pages declare TwitchBroadcaster and
                     # TwitchUser common identity plus reward-specific fields.
