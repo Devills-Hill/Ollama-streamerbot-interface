@@ -633,7 +633,7 @@ async function load(forceRewardRefresh=false){
   $("commands-redeems-discovery-status").dataset.discoveryText=discoveryText;
   $("commands-redeems-discovery-status").textContent=discoveryText;
   startRedemptionStatusPolling();
-  initNativeRewardEditor();
+  const exportButton=$("commands-redeems-export-profiles"),importButton=$("commands-redeems-import-profiles"),importFile=$("commands-redeems-import-file");\n if(exportButton)exportButton.onclick=exportProfileBackup;\n if(importButton&&importFile){importButton.onclick=()=>importFile.click();importFile.onchange=()=>{const file=importFile.files?.[0];importFile.value="";if(file)importProfileBackup(file);};}\n initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
   renderDispatchHealth(dispatchHealth);renderRedemptionReconciliationHealth(data.redemption_reconciliation);renderList();await loadMigrationInventory();
   if(currentLoad===pageLoadToken)status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
@@ -868,6 +868,40 @@ async function preview(){
    "\n\nSimulated random values: "+JSON.stringify(data.simulated_random_values)+
    "\nNothing was sent; preview does not reserve cooldown or rate-limit capacity.";
  }catch(error){if(currentPreview===previewLoadToken&&currentSelection===selectionToken)$("commands-redeems-preview-result").textContent="Preview failed: "+error.message}
+}
+function exportProfileBackup(){
+ const payload={format:"streamerbot-ai.commands-redeems",schema_version:1,exported_at:new Date().toISOString(),profiles:profiles.map(profile=>({...profile,enabled:false}))};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="commands-redeems-profile-backup.json";link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ status("Exported "+payload.profiles.length+" disabled profile draft(s). The backup does not include Twitch rewards or secrets.");
+}
+async function importProfileBackup(file){
+ if(busy||!file)return;
+ if(file.size>2*1024*1024){status("Profile backup exceeds the 2 MB import limit.");return;}
+ let payload;
+ try{payload=JSON.parse(await file.text());}catch(_){status("Import failed: the selected file is not valid JSON.");return;}
+ if(!payload||payload.format!=="streamerbot-ai.commands-redeems"||payload.schema_version!==1||!Array.isArray(payload.profiles)||payload.profiles.length>500){
+  status("Import failed: unsupported backup format or profile count (maximum 500).");return;
+ }
+ const drafts=payload.profiles;
+ if(!drafts.length){status("The backup contains no profiles.");return;}
+ const allowedKinds=new Set(["command","redeem"]);
+ const invalid=drafts.find(profile=>!profile||typeof profile!=="object"||!allowedKinds.has(profile.kind)||typeof profile.id!=="string"||!profile.id||profile.id.length>200||typeof profile.display_name!=="string"||profile.display_name.length>160);
+ if(invalid){status("Import failed: every profile must have a supported kind, identity and display name.");return;}
+ if(!confirm("Import "+drafts.length+" profile(s) as disabled drafts? Existing profiles with matching identities will be replaced. No Twitch rewards or Streamer.bot commands will be changed."))return;
+ busy=true;const button=$("commands-redeems-import-profiles");if(button)button.disabled=true;
+ let imported=0;
+ try{
+  for(const source of drafts){
+   const profile={...source,enabled:false};
+   const result=await api("/api/v1/commands-redeems/profile/save",{method:"POST",body:JSON.stringify({profile,expected_revision:revision})});
+   revision=result.revision;profiles=result.profiles||profiles;imported++;
+  }
+  renderList();status("Imported "+imported+" disabled profile draft(s). Review each profile before enabling it.");
+ }catch(error){status("Imported "+imported+" of "+drafts.length+" draft(s); remaining profiles were not imported. Refresh before retrying. "+error.message);}
+ finally{busy=false;if(button)button.disabled=false;}
 }
 function init(){
  if(!$("commands-redeems-workspace")||typeof api!=="function")return;

@@ -1,4 +1,4 @@
-## 2026-12-27 — Export complete Twitch redemption queues
+## 2026-12-27 — Add portable Commands & Redeems profile backups\n- Added JSON export for saved response profiles and bounded JSON import as disabled drafts, with schema/identity checks, explicit replacement confirmation and revision-aware saves. Import never changes native Twitch rewards or Streamer.bot commands. Added focused dashboard regression coverage; tests not executed.\n\n## 2026-12-27 — Export complete Twitch redemption queues
 - Added cursor-based CSV export for all redemptions in the selected status, with duplicate-ID suppression, cursor-loop detection, stale-selection protection, and a 100-page safety ceiling.
 - Added focused regression coverage. Tests not executed.
 

@@ -65,3 +65,16 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('seen.has(item.id)', source)
         self.assertIn('if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;', source)
         self.assertIn('Pagination safety limit reached', source)
+
+    def test_commands_redeems_profile_backup_imports_only_disabled_drafts(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        palette = (root / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('format:"streamerbot-ai.commands-redeems"', source)
+        self.assertIn('profile=>({...profile,enabled:false})', source)
+        self.assertIn('payload.profiles.length>500', source)
+        self.assertIn('file.size>2*1024*1024', source)
+        self.assertIn('expected_revision:revision', source[source.index("async function importProfileBackup"):source.index("function init()")])
+        self.assertIn('enabled:false', source[source.index("async function importProfileBackup"):source.index("function init()")])
+        self.assertIn('commands-redeems-export-profiles', palette)
+        self.assertIn('commands-redeems-import-file', palette)
