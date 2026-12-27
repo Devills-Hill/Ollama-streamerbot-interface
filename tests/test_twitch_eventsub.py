@@ -7387,3 +7387,26 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
             client.subscribe_guest_star(
                 broadcaster_user_id="123", moderator_user_id="bad-id", session_id="session-1",
             )
+
+
+class GuestStarRevocationTests(unittest.TestCase):
+    def test_guest_star_revocation_degrades_only_guest_star_family(self):
+        self.client.optional_subscription_status = {
+            "guest_star": {"status": "enabled", "reason": "", "events": {}},
+            "shared_chat": {"status": "enabled", "reason": "", "events": {}},
+        }
+        frame = {
+            "metadata": {"message_id": "revoke-guest-star-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.guest_star_settings.update",
+                "status": "authorization_revoked",
+            }},
+        }
+        self.client._handle_frame(frame)
+        status = self.client.optional_subscription_status
+        self.assertEqual(status["guest_star"]["status"], "unavailable")
+        self.assertEqual(status["guest_star"]["events"]["channel.guest_star_settings.update"], {
+            "status": "unavailable", "reason": "subscription_revoked",
+        })
+        self.assertEqual(status["shared_chat"]["status"], "enabled")
+        self.assertEqual(self.client.state, "connected")
