@@ -4561,7 +4561,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         adapter = SimpleNamespace(
             broadcaster_user_id="broadcaster-1",
             broadcaster_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: dict(status))),
-            get_follow_info=lambda broadcaster_id, user_id: calls.append((broadcaster_id, user_id)),
+            get_follow_info=lambda broadcaster_id, user_id: (
+                calls.append((broadcaster_id, user_id)) or {"followed_at": "2026-01-01T00:00:00Z"}
+            ),
         )
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
