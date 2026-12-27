@@ -661,6 +661,37 @@ class NativeActionTriggerRouter:
         if trigger.get("type") in {"channel.ban", "channel.unban"}:
             if event.provider != "twitch" or event.event_type != trigger.get("type"):
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            if not _is_twitch_user_id(event.data.get("user_id")):
+                return False
+            for key in ("moderator_user_id",):
+                if key in event.data and event.data[key] is not None and not _is_twitch_user_id(event.data[key]):
+                    return False
+            for key in ("broadcaster_user_login", "user_login", "moderator_user_login"):
+                if key in event.data and event.data[key] is not None and (
+                        not isinstance(event.data[key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "user_name", "moderator_user_name"):
+                if key in event.data and event.data[key] is not None:
+                    name = event.data[key]
+                    if (not isinstance(name, str) or not name.strip() or len(name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in name)):
+                        return False
+            for timestamp_key in ("banned_at", "ends_at"):
+                if timestamp_key in event.data and event.data[timestamp_key] is not None and (
+                        not isinstance(event.data[timestamp_key], str)
+                        or len(event.data[timestamp_key]) > 64
+                        or not re.fullmatch(
+                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                            event.data[timestamp_key], flags=re.ASCII)):
+                    return False
+            if "is_permanent" in event.data and type(event.data["is_permanent"]) is not bool:
+                return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
             if not _matches_twitch_identity_filter(
