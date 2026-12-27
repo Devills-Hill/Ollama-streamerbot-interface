@@ -6798,6 +6798,42 @@ void initialiseDashboardAccess();
     const numberField=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max="10000000";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
     numberField("Minimum viewers (optional)","minimum_viewers");numberField("Maximum viewers (optional)","maximum_viewers");
     readConfig=()=>{const result={};["platform","channel_id","source_channel_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});["minimum_viewers","maximum_viewers"].forEach(key=>{if(draft[key]!==undefined&&draft[key]!=="")result[key]=draft[key]});return result};
+   }else if(["channel.chat.message_moderation","channel.chat.message_delete","channel.chat.clear","channel.warning"].includes(trigger.type)){
+    const draft={...trigger.config};
+    const textField=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    const eventOptions={
+     "channel.chat.message_moderation":[["channel.chat.user_message_hold","Message held"],["channel.chat.user_message_update","Message decision updated"]],
+     "channel.chat.clear":[["channel.chat.clear","Entire chat cleared"],["channel.chat.clear_user_messages","User messages cleared"]],
+     "channel.warning":[["channel.warning.send","Warning sent"],["channel.warning.acknowledge","Warning acknowledged"]]
+    };
+    if(eventOptions[trigger.type]){
+     const wrap=make("label","Event types (optional; empty means all)");const select=make("select");select.multiple=true;select.size=2;
+     eventOptions[trigger.type].forEach(([value,label])=>{const option=make("option",label);option.value=value;option.selected=Array.isArray(draft.event_types)&&draft.event_types.includes(value);select.append(option)});
+     select.addEventListener("change",()=>{draft.event_types=Array.from(select.selectedOptions,option=>option.value)});wrap.append(select);row.append(wrap);
+    }
+    if(trigger.type==="channel.chat.message_moderation"){
+     const wrap=make("label","Moderation status (optional)");const select=make("select");
+     [["","Any status"],["approved","Approved"],["denied","Denied"],["invalid","Invalid"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;select.append(option)});
+     select.value=draft.status||"";select.addEventListener("change",()=>{draft.status=select.value||undefined});wrap.append(select);row.append(wrap);
+     textField("User ID (optional)","user_id",32);textField("User login (optional)","user_login",25);textField("Message contains (optional)","message_contains",500);
+    }else if(trigger.type==="channel.chat.message_delete"){
+     textField("Target user ID (optional)","target_user_id",32);textField("Target user login (optional)","target_user_login",25);textField("Message ID (optional)","message_id",128);
+    }else if(trigger.type==="channel.chat.clear"){
+     textField("Target user ID (optional)","target_user_id",32);textField("Target user login (optional)","target_user_login",25);
+    }else{
+     textField("Warned user ID (optional)","user_id",32);textField("Warned user login (optional)","user_login",25);textField("Message contains (optional)","message_contains",500);textField("Warning reason contains (optional)","reason_contains",500);
+    }
+    row.append(make("p","Native Twitch moderation EventSub filters. Leave fields empty to match any value; identity filters use Twitch user IDs or logins."));
+    readConfig=()=>{
+     const result={};
+     if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...draft.event_types];
+     const keys=trigger.type==="channel.chat.message_moderation"?["status","user_id","user_login","message_contains"]:
+      trigger.type==="channel.chat.message_delete"?["target_user_id","target_user_login","message_id"]:
+      trigger.type==="channel.chat.clear"?["target_user_id","target_user_login"]:
+      ["user_id","user_login","message_contains","reason_contains"];
+     for(const key of keys)if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();
+     return result;
+    };
    }else if(trigger.type==="channel.chat_settings"){
     const draft={...trigger.config};
     const booleanKeys=["emote_mode","follower_mode","slow_mode","subscriber_mode","unique_chat_mode","non_moderator_chat_delay"];
