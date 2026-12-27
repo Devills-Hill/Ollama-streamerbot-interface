@@ -2721,3 +2721,9 @@
 
 - Restrict Twitch-provided reconnect URLs to printable ASCII before URL parsing and socket creation. This rejects Unicode whitespace and confusable path/host characters that can be interpreted inconsistently by URL and WebSocket libraries while retaining valid opaque Twitch query tokens.
 - Added focused regressions for Unicode whitespace and full-width path characters. Tests added, not executed.
+
+
+## 2026-12-28 — Complete Twitch subscription revocation coverage
+
+- Added chat-clear, chat-message-delete and warning contracts to the EventSub revocation allowlist. These event types were already mapped to optional health families, but were silently discarded before classification, leaving dashboard subscription health stale after Twitch revoked them.
+- Added regression coverage asserting each revocation updates its optional family and does not degrade required chat status. Tests added, not executed.
