@@ -733,6 +733,8 @@ class TwitchHelixClient:
                 raise TwitchHelixRequestError("Twitch stream lookup returned invalid broadcaster metadata.")
             if normalized["game_id"] and re.fullmatch(r"[0-9]{1,32}", normalized["game_id"]) is None:
                 raise TwitchHelixRequestError("Twitch stream lookup returned invalid category metadata.")
+            if bool(normalized["game_id"]) != bool(normalized["game_name"]):
+                raise TwitchHelixRequestError("Twitch stream lookup returned inconsistent category metadata.")
             if normalized["type"] not in {"live", ""}:
                 raise TwitchHelixRequestError("Twitch stream lookup returned an unsupported stream type.")
             tags = item.get("tags", [])
