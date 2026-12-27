@@ -5755,3 +5755,55 @@ class TwitchUnbanRequestPayloadValidationRegressionTests(unittest.TestCase):
             "moderator_user_login": "moderator", "resolution_text": "Approved",
             "resolved_at": "2026-12-27T12:01:00Z"})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchModeratorVipShieldPayloadRegressionTests(unittest.TestCase):
+    def _membership(self, trigger_type="channel.moderator", suffix="add", data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "member", "user_name": "Member",
+            "created_at": "2026-12-27T12:00:00Z"}
+        if data:
+            payload.update(data)
+        event = NormalizedEvent(provider="twitch",
+            event_type=f"{trigger_type}.{suffix}", channel_id=channel_id, data=payload)
+        return event
+
+    def _shield(self, suffix="begin", data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "moderator_user_id": "300",
+            "moderator_user_login": "moderator", "moderator_user_name": "Moderator",
+            "started_at": "2026-12-27T12:00:00Z"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=f"channel.shield_mode.{suffix}",
+            channel_id=channel_id, data=payload)
+
+    def test_moderator_requires_broadcaster_channel_scope(self):
+        trigger = {"type": "channel.moderator", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._membership(channel_id="999")))
+
+    def test_moderator_requires_target_user_identity(self):
+        trigger = {"type": "channel.moderator", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._membership(data={"user_id": None})))
+
+    def test_vip_rejects_malformed_created_at(self):
+        trigger = {"type": "channel.vip", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._membership("channel.vip", data={"created_at": "today"})))
+
+    def test_moderator_accepts_valid_remove_event(self):
+        trigger = {"type": "channel.moderator", "config": {"event_types": ["remove"]}}
+        self.assertTrue(matches_trigger(trigger, self._membership(suffix="remove")))
+
+    def test_shield_mode_requires_moderator_identity(self):
+        trigger = {"type": "channel.shield_mode", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._shield(data={"moderator_user_id": None})))
+
+    def test_shield_mode_rejects_invalid_timestamp(self):
+        trigger = {"type": "channel.shield_mode", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._shield(data={"started_at": "now"})))
+
+    def test_shield_mode_accepts_valid_end_event(self):
+        trigger = {"type": "channel.shield_mode", "config": {"event_types": ["end"]}}
+        self.assertTrue(matches_trigger(trigger, self._shield("end", {
+            "started_at": "2026-12-27T12:00:00Z", "ended_at": "2026-12-27T12:10:00Z"})))
