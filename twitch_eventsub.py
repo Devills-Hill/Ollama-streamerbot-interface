@@ -4264,28 +4264,11 @@ class TwitchEventSubWebSocketClient:
                     # the event for a later queue-capacity window; unlike an
                     # exception, this result guarantees no downstream side effect.
                     self._notification_rejected += 1
-                    stored = False
-                    if delivery_key is not None and isinstance(event, dict):
-                        try:
-                            event_size = len(json.dumps(
-                                event, separators=(",", ":"), allow_nan=False).encode("utf-8"))
-                        except (TypeError, ValueError):
-                            event_size = 16385
-                        if event_size <= 4096:
-                            pending_bytes = sum(
-                                len(json.dumps(item[0], separators=(",", ":")).encode("utf-8"))
-                                for item in self._notification_pending_admissions.values()
-                            )
-                            if (len(self._notification_pending_admissions) < self._notification_pending_admission_limit
-                                    and pending_bytes + event_size <= 32768):
-                                self._notification_pending_admissions[delivery_key] = (
-                                    event, delivery_fingerprint)
-                                self._notification_pending_admissions.move_to_end(delivery_key)
-                                stored = True
-                    if not stored:
-                        # Never evict an older durable delivery to make room
-                        # for a newer one. Surface the loss explicitly.
-                        self._notification_pending_admission_overflow += 1
+                    # Preserve FIFO ownership: a full retry queue must not
+                    # discard an older delivery that is already waiting.
+                    self._store_pending_notification_admission(
+                        delivery_key, event, delivery_fingerprint,
+                    )
                     self._persist_connection_history()
                     return
                 self._notification_admitted += 1
@@ -5526,6 +5509,30 @@ class TwitchEventSubWebSocketClient:
                 and retry.get("status") in {"manual_pending", "scheduled"}
                 and self._retry_deadline_reached(now, retry, 0.0)
             )
+
+    def _store_pending_notification_admission(self, delivery_key, event, fingerprint):
+        """Store a retry only when it fits; never evict older unadmitted work."""
+        stored = False
+        if delivery_key is not None and isinstance(event, dict):
+            try:
+                event_size = len(json.dumps(
+                    event, separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            except (TypeError, ValueError):
+                event_size = 16385
+            if event_size <= 4096:
+                pending_bytes = sum(
+                    len(json.dumps(item[0], separators=(",", ":")).encode("utf-8"))
+                    for item in self._notification_pending_admissions.values()
+                )
+                if (len(self._notification_pending_admissions) < self._notification_pending_admission_limit
+                        and pending_bytes + event_size <= 32768):
+                    self._notification_pending_admissions[delivery_key] = (
+                        event, fingerprint)
+                    self._notification_pending_admissions.move_to_end(delivery_key)
+                    stored = True
+        if not stored:
+            self._notification_pending_admission_overflow += 1
+        return stored
 
     def _retry_pending_notification_admissions(self, *, session_id, session_generation):
         """Retry explicitly rejected deliveries while preserving provider order."""
