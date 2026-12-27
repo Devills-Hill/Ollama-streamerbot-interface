@@ -1928,6 +1928,7 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
         for config in (
             {"reward_id": ""},
             {"reward_id": "reward-1", "status": "PENDING"},
+            {"reward_id": "reward-1", "status": ["FULFILLED"]},
             {"reward_id": "reward-1", "first": 0},
             {"reward_id": "reward-1", "first": True},
             {"reward_id": "reward-1", "after": ""},

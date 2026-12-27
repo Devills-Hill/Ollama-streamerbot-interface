@@ -412,7 +412,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             variable_name = config.get("variable_name", "twitchRedemptions")
             if (not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
                     or any(ord(ch) < 33 or ord(ch) > 126 for ch in reward_id)
-                    or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
+                    or not isinstance(status, str) or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
                     or type(first) is not int or not 1 <= first <= 50
                     or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
                         or any(ord(ch) < 33 or ord(ch) > 126 for ch in after)))

@@ -4029,7 +4029,7 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
     def test_redemption_lookup_publishes_page_and_cursor(self):
         from action_execution import ExecutionContext
         calls = []
-        page = {"redemptions": [{"id": "redemption-1"}], "cursor": "next-page"}
+        page = {"redemptions": [{"id": "redemption-1"}], "next_cursor": "next-page"}
         with tempfile.TemporaryDirectory() as directory:
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
