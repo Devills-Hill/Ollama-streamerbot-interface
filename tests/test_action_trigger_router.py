@@ -3555,6 +3555,42 @@ class TwitchShieldModeActionTriggerTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
 
 
+class TwitchSuspiciousUserBroadcasterAndDisplayNameFilterTests(unittest.TestCase):
+    def test_broadcaster_and_suspicious_user_display_name_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.message", channel_id="100",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="suspicious-identities",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer Display",
+                  "low_trust_status": "active_monitoring", "message": "Hello chat",
+                  "types": ["manually_added"]})
+        router = NativeActionTriggerRouter()
+        for config in (
+            {"broadcaster_user_id": "100"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+            {"user_id": "200"},
+            {"user_login": "VIEWER"},
+            {"user_name": "viewer display"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [action("identity-match",
+                    "channel.suspicious_user", config=config)])), 1)
+        for config in (
+            {"broadcaster_user_id": "101"},
+            {"broadcaster_user_login": "other"},
+            {"broadcaster_user_name": "Other"},
+            {"user_id": "201"},
+            {"user_login": "other"},
+            {"user_name": "Other Viewer"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("identity-miss",
+                    "channel.suspicious_user", config=config)]), [])
+
+
 class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
     def test_suspicious_user_trigger_filters_message_and_status(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
