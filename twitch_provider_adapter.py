@@ -2115,6 +2115,9 @@ class NativeTwitchProviderAdapter:
                 raise ConnectionError("Twitch redemption record is malformed.")
             redemption_id = item.get("id")
             reward = item.get("reward")
+            reward_title = reward.get("title") if isinstance(reward, dict) else None
+            reward_prompt = reward.get("prompt") if isinstance(reward, dict) else None
+            reward_cost = reward.get("cost") if isinstance(reward, dict) else None
             # Helix redemption records expose these identity fields at
             # the top level (unlike the nested EventSub payload shape).
             user_id = item.get("user_id")
@@ -2138,6 +2141,10 @@ class NativeTwitchProviderAdapter:
                     or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                     or redemption_id in seen or not isinstance(reward, dict)
                     or reward.get("id") != reward_id
+                    or not isinstance(reward_title, str) or not reward_title.strip() or len(reward_title) > 256
+                    or not isinstance(reward_prompt, str) or len(reward_prompt) > 1000
+                    or isinstance(reward_cost, bool) or not isinstance(reward_cost, int)
+                    or not 1 <= reward_cost <= 1_000_000_000
                     or not isinstance(user_id, str) or not user_id.isdigit() or len(user_id) > 64
                     or not isinstance(user_name, str) or len(user_name) > 80
                     or not isinstance(user_login, str) or len(user_login) > 80
@@ -2151,6 +2158,8 @@ class NativeTwitchProviderAdapter:
             seen.add(redemption_id)
             result.append({
                 "id": redemption_id, "reward_id": reward_id,
+                "reward_title": reward_title, "reward_prompt": reward_prompt,
+                "reward_cost": reward_cost,
                 "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
                 "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id),
                 "user_id": user_id,
@@ -2243,9 +2252,9 @@ class NativeTwitchProviderAdapter:
                         "status": "unfulfilled",
                         "redeemed_at": redemption["redeemed_at"],
                         "reward": {
-                            "id": reward_id, "title": reward["title"],
-                            "prompt": reward.get("prompt", ""),
-                            "cost": reward["cost"],
+                            "id": reward_id, "title": redemption["reward_title"],
+                            "prompt": redemption["reward_prompt"],
+                            "cost": redemption["reward_cost"],
                         },
                         "recovered_from": "twitch_helix_redemption_history",
                     },
