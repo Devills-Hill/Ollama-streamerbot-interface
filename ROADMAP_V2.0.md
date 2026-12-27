@@ -72,3 +72,6 @@
 
 ## 2026-12-27 — AutoMod dashboard event guidance
 - Added explicit dashboard descriptions and safe reaction guidance for Twitch AutoMod hold and moderator decision events. Guidance treats held message text as untrusted and prevents public repetition; decision reactions remain neutral and use only the supplied outcome.
+
+## 2026-12-27 — AutoMod dashboard guidance regression coverage
+- Added executable Node.js tests for hold and moderator-decision descriptions/reaction guidance, asserting untrusted held-content handling, no public quoting, and neutral decision language. Tests added; execution pending.
