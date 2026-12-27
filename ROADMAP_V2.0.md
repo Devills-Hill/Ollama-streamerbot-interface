@@ -1,3 +1,7 @@
+- 2026-12-27 — Reward Redemption payload validation
+- Enforce canonical add/update event names, broadcaster/channel scope, viewer identity, reward definition, redemption ID, bounded cost/input and supported status values. Added six regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Channel Update payload scope validation
 - Require the canonical Twitch channel-update event and matching broadcaster/channel identity; validate supplied broadcaster login and display name before channel metadata filters. Added four regression tests.
 - Tests added but not executed.
