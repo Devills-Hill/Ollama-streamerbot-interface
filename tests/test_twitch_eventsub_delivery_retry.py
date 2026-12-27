@@ -99,6 +99,35 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertEqual(client._notification_admitted, 1)
         self.assertEqual(attempts, [event, event])
 
+    def test_redemption_recovery_cursor_is_validated_bounded_and_persisted(self):
+        import threading
+        client = object.__new__(TwitchEventSubWebSocketClient)
+        client._status_lock = threading.RLock()
+        client._redemption_recovery_progress = {}
+        client._persist_connection_history = Mock()
+
+        self.assertTrue(client.set_redemption_recovery_progress("123", {
+            "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 200,
+        }))
+        self.assertEqual(client._redemption_recovery_progress["123"], {
+            "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 200,
+        })
+        client._persist_connection_history.assert_called_once()
+
+        self.assertFalse(client.set_redemption_recovery_progress("123", {
+            "cursor": "bad cursor", "first_seen": 100, "last_seen": 200,
+        }))
+        self.assertFalse(client.set_redemption_recovery_progress("not-numeric", {
+            "cursor": "cursor", "first_seen": 100, "last_seen": 200,
+        }))
+        for index in range(2, 22):
+            client._redemption_recovery_progress[str(index)] = {
+                "cursor": "cursor", "first_seen": 100, "last_seen": 200,
+            }
+        self.assertFalse(client.set_redemption_recovery_progress("999", {
+            "cursor": "cursor", "first_seen": 100, "last_seen": 200,
+        }))
+
     def test_overflow_is_counted_by_subscription_type(self):
         client = self.make_client(Mock(return_value=False))
         client._notification_pending_admission_limit = 0
