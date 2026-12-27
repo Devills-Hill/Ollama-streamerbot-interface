@@ -2205,3 +2205,4 @@
 
 - Extended the final-boundary OAuth revalidation to raid cancellation; a broadcaster grant revoked or narrowed while queued now blocks cancellation dispatch as well.
 - Native Twitch chat clearing and pinned-message pin/update/unpin now revalidate the active moderator identity, required live OAuth scope and provider session at the final dispatch boundary; added focused regression coverage. Tests added, not executed.
+- Bound native Twitch moderation mutation dispatches to the same active provider instance at the final pre-dispatch check, across shoutouts, chat deletion/clearing, pinned messages, announcements, chat settings, blocked terms, AutoMod and chat color; added focused regression coverage. Tests added, not executed.
