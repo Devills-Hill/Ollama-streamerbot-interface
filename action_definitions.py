@@ -1563,6 +1563,19 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
             config["event_types"] = list(event_types)
         return config
+    if trigger_type == "channel.chat.notification":
+        allowed = common | {"notice_type", "message_contains", "system_message_contains", "anonymous"}
+        if set(config) - allowed:
+            raise ValueError("Chat notification trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256),
+                             ("notice_type", 64), ("message_contains", 500),
+                             ("system_message_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Chat notification {key}", maximum)
+        if "anonymous" in config and type(config["anonymous"]) is not bool:
+            raise ValueError("Chat notification anonymous filter must be a boolean.")
+        return config
     if trigger_type == "channel.chat.message_moderation":
         allowed = common | {"event_types", "status", "user_id", "user_login", "message_contains"}
         if set(config) - allowed:
