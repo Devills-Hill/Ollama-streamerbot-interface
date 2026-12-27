@@ -2009,6 +2009,33 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("result").found)
 
+    def test_core_text_split_respects_part_limit_and_preserves_remainder(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "one,two,three,four"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("split", "core.text.split", {
+                "source_name": "source", "target_name": "parts",
+                "delimiter": ",", "max_parts": 3,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("parts").value, ["one", "two", "three,four"])
+
+    def test_core_text_split_rejects_empty_delimiter_and_invalid_part_limit(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "one,two", "parts": ["keep"]})
+        for delimiter, max_parts in (("", 2), (",", 0), (",", True)):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("split", "core.text.split", {
+                    "source_name": "source", "target_name": "parts",
+                    "delimiter": delimiter, "max_parts": max_parts,
+                }),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+            self.assertEqual(context.lookup("parts").value, ["keep"])
+
     def test_core_text_replace_supports_case_modes_and_single_or_all_replacement(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
