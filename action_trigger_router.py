@@ -972,12 +972,18 @@ class NativeActionTriggerRouter:
                     if not isinstance(item, Mapping):
                         return False
                     total = item.get("total")
+                    item_user_id = item.get("user_id")
+                    item_type = item.get("type")
+                    if (not _is_twitch_user_id(item_user_id)
+                            or item_type not in {"bits", "subscription", "other"}
+                            or isinstance(total, bool) or not isinstance(total, int)
+                            or total < 0):
+                        return False
                     return (
-                        ("contribution_user_id" not in config or item.get("user_id") == user_id)
-                        and ("contribution_type" not in config or item.get("type") == contribution_type)
+                        ("contribution_user_id" not in config or item_user_id == user_id)
+                        and ("contribution_type" not in config or item_type == contribution_type)
                         and ("minimum_contribution_total" not in config
-                             or isinstance(total, int) and not isinstance(total, bool)
-                             and total >= 0 and total >= minimum_contribution)
+                             or total >= minimum_contribution)
                     )
                 if not any(contribution_matches(item) for item in contributions):
                     return False

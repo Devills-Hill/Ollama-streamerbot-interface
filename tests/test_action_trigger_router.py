@@ -1782,6 +1782,38 @@ class TwitchHypeTrainEventCounterValidationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [action("match",
             "channel.hype_train")])), 1)
 
+
+class TwitchHypeTrainContributionPayloadValidationTests(unittest.TestCase):
+    def test_contribution_filters_reject_malformed_event_contribution_records(self):
+        router = NativeActionTriggerRouter()
+        invalid_records = (
+            {"user_id": "not-numeric", "type": "bits", "total": 10},
+            {"user_id": "200", "type": [], "total": 10},
+            {"user_id": "200", "type": "bits", "total": -1},
+            {"user_id": "200", "type": "bits", "total": True},
+            {"user_id": "200", "type": "bits"},
+        )
+        for index, contribution in enumerate(invalid_records):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.hype_train.progress", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"hype-train-malformed-record-{index}",
+                data={"top_contributions": [contribution]})
+            with self.subTest(contribution=contribution):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.hype_train", config={"contribution_user_id": "200"})]), [])
+
+    def test_valid_contribution_record_matches_identity_filter(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.hype_train.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="hype-train-valid-record",
+            data={"top_contributions": [
+                {"user_id": "200", "type": "bits", "total": 10}]})
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.hype_train", config={"contribution_user_id": "200"})])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 

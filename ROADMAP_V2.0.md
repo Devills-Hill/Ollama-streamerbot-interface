@@ -1128,3 +1128,7 @@
 
 ## 2026-12-27 — Validate present Hype Train event counters
 - Hype Train level and total fields, when present, must be nonnegative integers; booleans, fractional values, strings, and negative counters now fail closed even without threshold filters. Missing optional fields remain valid for event variants that do not supply them. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Validate Hype Train contribution payload records
+- When contribution filters are used, each candidate record must now contain a valid numeric Twitch user ID, a supported contribution type, and a nonnegative integer total. Malformed or incomplete contribution records cannot satisfy identity-only filters. Added payload validation regression tests; execution pending.
