@@ -49,6 +49,10 @@ class TwitchHelixRequestError(TwitchHelixError):
     pass
 
 
+class TwitchHelixMutationUnknownError(TwitchHelixTransientError):
+    """A mutation was submitted but its final remote outcome is unknown."""
+
+
 
 
 @dataclass(frozen=True)
@@ -336,6 +340,50 @@ class TwitchHelixClient:
             )
         except (KeyError, TypeError, ValueError):
             raise TwitchHelixRequestError("Twitch channel lookup returned an invalid record.") from None
+
+    def update_channel_title(self, broadcaster_id: str, title: str, access_token: str) -> bool:
+        """Set a broadcaster title once; transport/5xx failures are explicitly ambiguous."""
+        ids = self._values([broadcaster_id], "user ID")
+        if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if (not isinstance(title, str) or not title.strip() or len(title) > 140
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in title)):
+            raise ValueError("A channel title must contain 1-140 printable characters.")
+        if (not isinstance(access_token, str) or not access_token
+                or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) == 127 for char in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response = self._session.patch(
+                CHANNELS_URL, params=[("broadcaster_id", ids[0])],
+                json={"title": title.strip()},
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError(
+                "Twitch may have applied the channel title change; verify the channel before retrying."
+            ) from None
+        try:
+            status = response.status_code
+            if status == 204:
+                return True
+            if status == 401:
+                raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError(
+                    "The broadcaster grant lacks channel:manage:broadcast."
+                )
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch channel update is rate limited; no automatic retry was made.")
+            if status >= 500:
+                raise TwitchHelixMutationUnknownError(
+                    "Twitch may have applied the channel title change; verify the channel before retrying."
+                )
+            raise TwitchHelixRequestError("Twitch rejected the channel title update.")
+        finally:
+            response.close()
 
     def get_streams(self, *, user_ids: Iterable[str]) -> list[dict[str, Any]]:
         """Return the current live streams for the requested broadcaster IDs."""
