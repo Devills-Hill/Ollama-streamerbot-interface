@@ -1,7 +1,8 @@
-"""Bounded native action execution contracts and inert sequential engine.
+"""Bounded native action execution contracts and sequential execution engine.
 
-No built-in executor is registered: public side effects remain impossible until
-an explicitly reviewed executor is supplied by the application runtime.
+The engine itself has no implicit executors and fails closed for unknown step
+types. The application service explicitly registers reviewed invocation-local
+Core operations and separately guarded provider executors.
 """
 from __future__ import annotations
 
