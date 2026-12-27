@@ -1976,14 +1976,35 @@ class NativeActionTriggerRouter:
                             and isinstance(event.channel_id, str)
                             and event.channel_id == broadcaster_id
                         )
+                        reward_id = reward.get("id")
+                        redemption_id = event.data.get("redemption_id")
+                        redemption_status = event.data.get("status")
+                        reward_cost = reward.get("cost")
+                        user_input = event.data.get("user_input")
+                        # Publish stable snake_case event fields alongside the
+                        # Streamer.bot-compatible names so templates and native
+                        # actions can consume one consistent redemption context.
                         reward_identity = {
-                            "rewardId": reward.get("id"),
+                            "rewardId": reward_id,
+                            "reward_id": reward_id,
+                            "twitchRewardId": reward_id,
                             "rewardName": reward.get("title"),
                             "rewardPrompt": reward.get("prompt"),
-                            "rewardCost": reward.get("cost"),
-                            "redemptionId": event.data.get("redemption_id"),
-                            "rewardStatus": event.data.get("status"),
-                            "rawInput": event.data.get("user_input"),
+                            "rewardCost": reward_cost,
+                            "redemptionId": redemption_id,
+                            "redemption_id": redemption_id,
+                            "twitchRedemptionId": redemption_id,
+                            "rewardStatus": redemption_status,
+                            "redemptionStatus": redemption_status,
+                            "redemption_status": redemption_status,
+                            "twitchRedemptionStatus": redemption_status,
+                            "redemptionCost": reward_cost,
+                            "redemption_cost": reward_cost,
+                            "twitchRedemptionCost": reward_cost,
+                            "userInput": user_input,
+                            "user_input": user_input,
+                            "twitchRedemptionUserInput": user_input,
+                            "rawInput": user_input,
                             "broadcastUser": event.data.get("broadcaster_user_name") if identity_valid else None,
                             "broadcastUserName": event.data.get("broadcaster_user_login") if identity_valid else None,
                             "broadcastUserId": broadcaster_id if identity_valid else None,
