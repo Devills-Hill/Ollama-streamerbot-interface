@@ -4972,3 +4972,23 @@ class TwitchStreamMarkerPayloadBoundsRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
             data={"description": "Chapter", "position_seconds": 86400})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchCheerPayloadBoundsRegressionTests(unittest.TestCase):
+    def test_cheer_rejects_oversized_bits_without_threshold_filter(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.cheer",
+            data={"bits": 10_000_001, "message": "cheer"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_cheer_rejects_oversized_message_without_text_filter(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.cheer",
+            data={"bits": 10, "message": "x" * 5001})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_cheer_accepts_valid_unfiltered_payload(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.cheer",
+            data={"bits": 10, "message": "cheer"})
+        self.assertTrue(matches_trigger(trigger, event))
