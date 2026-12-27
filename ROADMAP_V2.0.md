@@ -1,3 +1,6 @@
+## 2026-12-27 — Expose parsed command data to Native Action templates
+- Native Twitch chat-command triggers now receive the matched bang command, command name, remaining argument string and argument count in their execution context. Ordinary chat events do not gain synthetic command fields. Added focused router regression coverage; tests added, not executed.
+
 ## 2026-12-27 — Align Native Action chat editor with active transport
 - The chat-send editor now advertises only Twitch, the platform the active native runtime can currently deliver to. It no longer offers YouTube/Kick choices that would fail at the runtime boundary. Existing saved definitions remain schema-compatible; no stored user configuration is rewritten. Added a dashboard editor contract test; not executed.
 
