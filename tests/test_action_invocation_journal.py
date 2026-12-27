@@ -3028,6 +3028,35 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
             self.assertNotIn("acknowledged_at", raw["records"][0])
             self.assertEqual({item["status"] for item in raw["records"]}, {"interrupted"})
 
+    def test_record_fails_closed_when_revision_is_exhausted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal, path = self._journal_with_interrupted(directory)
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw["revision"] = 2**63 - 1
+            before = json.loads(json.dumps(raw))
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            journal = ActionInvocationJournal(path)
+            with self.assertRaises(OSError):
+                journal.record("new-job", "new-action", "default", "pending")
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), before)
+
+    def test_recovery_fails_closed_when_revision_is_exhausted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal, path = self._journal_with_interrupted(directory)
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw["records"][0]["status"] = "pending"
+            raw["revision"] = 2**63 - 1
+            before = json.loads(json.dumps(raw))
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            journal = ActionInvocationJournal(path)
+            with self.assertRaises(OSError):
+                journal.recover_interrupted()
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), before)
+
     def test_job_id_acknowledgement_revision_exhaustion_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             journal, path = self._journal_with_interrupted(directory)
