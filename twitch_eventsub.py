@@ -528,6 +528,11 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
     updated_at = _validated_eventsub_timestamp(
         metadata.get("message_timestamp"), "reward redemption update",
     )
+    # A status transition cannot predate creation of its redemption.
+    redeemed_at = datetime.fromisoformat(event.occurred_at.replace("Z", "+00:00"))
+    transition_at = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+    if transition_at < redeemed_at:
+        raise TwitchEventSubError("EventSub reward redemption update predates redemption.")
     return NormalizedEvent(
         provider=event.provider, platform=event.platform,
         event_type="channel.reward_redemption_update",

@@ -6679,3 +6679,43 @@ class TwitchChatMessageModerationEventSubTests(unittest.TestCase):
         frame = self._frame("channel.chat.user_message_update", "expired")
         with self.assertRaises(TwitchEventSubError):
             normalize_chat_message_moderation_notification(frame, broadcaster_user_id="100", bot_user_id="200")
+
+
+class TwitchRewardRedemptionLifecycleOrderingTests(unittest.TestCase):
+    def _frame(self, updated_at):
+        return {
+            "metadata": {
+                "message_id": "redeem-update-order",
+                "message_type": "notification",
+                "subscription_type": "channel.channel_points_custom_reward_redemption.update",
+                "subscription_version": "1",
+                "message_timestamp": updated_at,
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "user_id": "viewer-1", "user_login": "viewer",
+                "user_name": "Viewer", "id": "redemption-1",
+                "status": "fulfilled", "user_input": "",
+                "redeemed_at": "2026-12-26T12:00:00Z",
+                "reward": {"id": "reward-1", "title": "Hydrate",
+                           "prompt": "", "cost": 100},
+            }},
+        }
+
+    def test_update_timestamp_cannot_predate_redemption(self):
+        from twitch_eventsub import normalize_reward_redemption_update_notification
+        with self.assertRaises(TwitchEventSubError):
+            normalize_reward_redemption_update_notification(
+                self._frame("2026-12-26T11:59:59Z"),
+                broadcaster_user_id="channel-1",
+            )
+
+    def test_update_timestamp_equal_to_redemption_is_valid(self):
+        from twitch_eventsub import normalize_reward_redemption_update_notification
+        event = normalize_reward_redemption_update_notification(
+            self._frame("2026-12-26T12:00:00Z"),
+            broadcaster_user_id="channel-1",
+        )
+        self.assertEqual(event.occurred_at, "2026-12-26T12:00:00Z")

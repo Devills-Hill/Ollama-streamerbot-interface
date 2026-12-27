@@ -370,3 +370,7 @@
 
 ## 2026-12-27 — Enforce anonymous Twitch gifted-sub identity consistency
 - Anonymous gifted-sub notifications now require all gifter identity fields to be absent/null; named gifter IDs are validated as Twitch user IDs. Added partial-identity regression cases. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch reward redemption lifecycle ordering
+- Reward status-update timestamps may no longer predate the original redemption timestamp; added reversed-order and equal-boundary regression coverage. Tests added, not executed.
