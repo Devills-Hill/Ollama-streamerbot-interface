@@ -4107,6 +4107,33 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_condition_resolver_uses_default_store_and_verified_actor_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                group = service.membership_group_store.create_group("Regulars")
+                service.membership_group_store.add_member(group["id"], {
+                    "provider": "twitch", "platform": "twitch",
+                    "account_id": "broadcaster-1", "user_id": "viewer-7",
+                })
+                identity = {
+                    "provider": "twitch", "platform": "twitch",
+                    "account_id": "broadcaster-1", "actor_id": "viewer-7",
+                    "key": "twitch:twitch:broadcaster-1:viewer-7",
+                }
+                self.assertTrue(service.membership_group_resolver(group["id"], {"actor_identity": identity}))
+                other_account = {**identity, "account_id": "broadcaster-2"}
+                self.assertFalse(service.membership_group_resolver(group["id"], {"actor_identity": other_account}))
+                other_user = {**identity, "actor_id": "viewer-8"}
+                self.assertFalse(service.membership_group_resolver(group["id"], {"actor_identity": other_user}))
+                with self.assertRaisesRegex(ValueError, "verified viewer identity"):
+                    service.membership_group_resolver(group["id"], {"actor_id": "viewer-7"})
+            finally:
+                service.shutdown()
+
     def test_contains_rejects_unverified_identity(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
