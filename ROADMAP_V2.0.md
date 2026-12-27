@@ -6938,3 +6938,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — EventSub session readiness gate
 - Consolidated fresh/reconnect-URL subscription startup and require the current session to be fully reconciled before advertising it as connected. Inline reconnect handoff now applies the same readiness gate before retiring the old socket.
 - Added focused readiness-state regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Stale optional recovery authentication isolation
+- Optional recovery now checks session-generation ownership before interpreting a late authentication failure. A retired session can no longer terminate the active worker or publish blocked/stopped state into its replacement.
+- Added a deterministic regression that swaps session ownership while reconciliation is in flight and then returns an authentication error. Tests added, not executed in this connector-only session.
