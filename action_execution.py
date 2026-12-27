@@ -1390,6 +1390,51 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable random operation is invalid.")
         return StepExecutionOutcome(result={"name": name, "value": result}, has_result=True)
 
+    def percentage_variable(config: Mapping[str, Any], context: ExecutionContext,
+                            cancellation: threading.Event, *, increase: bool) -> StepExecutionOutcome | None:
+        operation = "Increase" if increase else "Decrease"
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "amount"}:
+            return StepExecutionOutcome(f"{operation} Percentage configuration is invalid.")
+        name = config.get("name")
+        amount = config.get("amount")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+            return StepExecutionOutcome("Percentage amount must be numeric.")
+        if isinstance(amount, float) and not math.isfinite(amount):
+            return StepExecutionOutcome("Percentage amount must be finite.")
+        if amount < 0 or amount > 1000000:
+            return StepExecutionOutcome("Percentage amount must be between 0 and 1,000,000.")
+        try:
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            value = current.value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(value, float) and not math.isfinite(value):
+                return StepExecutionOutcome("Variable value must be finite.")
+            factor = 1 + amount / 100 if increase else 1 - amount / 100
+            result = value * factor
+            if isinstance(result, float) and not math.isfinite(result):
+                return StepExecutionOutcome("Percentage result must be finite.")
+            if isinstance(result, int) and result.bit_length() > 1048576:
+                return StepExecutionOutcome("Percentage result exceeds the supported size.")
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Variable percentage operation is invalid.")
+        return None
+
+    def increase_percentage_variable(config: Mapping[str, Any], context: ExecutionContext,
+                                     cancellation: threading.Event) -> StepExecutionOutcome | None:
+        return percentage_variable(config, context, cancellation, increase=True)
+
+    def decrease_percentage_variable(config: Mapping[str, Any], context: ExecutionContext,
+                                     cancellation: threading.Event) -> StepExecutionOutcome | None:
+        return percentage_variable(config, context, cancellation, increase=False)
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1480,6 +1525,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.minimum", minimum_variable)
     registry.register("core.variables.maximum", maximum_variable)
     registry.register("core.variables.random", random_variable)
+    registry.register("core.variables.increase-percentage", increase_percentage_variable)
+    registry.register("core.variables.decrease-percentage", decrease_percentage_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
