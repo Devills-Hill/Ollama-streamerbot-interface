@@ -4644,3 +4644,37 @@ class NativeActionPermanentModerationContextTests(unittest.TestCase):
                             self.assertFalse(context.variables.lookup(name).value)
             finally:
                 service.shutdown()
+
+
+    def test_reward_create_malformed_acknowledgement_is_unknown_without_retry(self):
+        from action_execution import ExecutionContext
+        calls = []
+        malformed_ids = ("", "１２３", "x" * 65, "reward-id")
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_custom_reward_create=lambda *args: (
+                    calls.append(args) or {"id": malformed_ids[len(calls) - 1]}
+                ),
+            )
+            try:
+                executor = service.executors.get("twitch.channel_points.reward.create")
+                for _ in malformed_ids:
+                    context = ExecutionContext(
+                        arguments={"broadcaster_id": "123"},
+                        metadata={"_native_action_safety_check": lambda: True},
+                    )
+                    outcome = executor(
+                        {"reward": {"title": "Bonus", "cost": 100}},
+                        context, threading.Event(),
+                    )
+                    self.assertTrue(outcome.has_result)
+                    self.assertTrue(outcome.result["outcome_unknown"])
+                    self.assertTrue(
+                        context.variables.lookup("twitchCustomRewardCreateOutcomeUnknown").value
+                    )
+                    self.assertFalse(context.variables.lookup("twitchCustomRewardCreated").value)
+                self.assertEqual(len(calls), len(malformed_ids))
+            finally:
+                service.shutdown()
