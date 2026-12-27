@@ -209,6 +209,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_channel_info_lookup=self.get_twitch_channel_info,
             twitch_channel_title_update=self.set_twitch_channel_title,
             twitch_poll_create=self.create_twitch_poll,
+            twitch_poll_end=self.end_twitch_poll,
             twitch_channel_branded_content_update=self.set_twitch_channel_branded_content,
             twitch_content_classification_labels_update=self.set_twitch_content_classification_labels,
             twitch_channel_category_update=self.set_twitch_channel_category,
@@ -5082,6 +5083,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return {"is_following": False, "user_id": profile.user_id,
                     "login": profile.login, "name": profile.display_name, "followed_at": None}
         return {"is_following": True, **relationship}
+
+
+    def end_twitch_poll(self, broadcaster_id: str, poll_id: str) -> dict[str, Any]:
+        """Terminate a poll only through the current broadcaster's scoped session."""
+        adapter = self.native_twitch_adapter
+        if adapter is None or not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active native Twitch broadcaster session is unavailable.")
+        oauth = getattr(adapter, "broadcaster_oauth", None)
+        try: status = oauth.store.status() if oauth is not None else None
+        except Exception: status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id or broadcaster_id != adapter.broadcaster_user_id
+                or not isinstance(scopes, list) or "channel:manage:polls" not in scopes):
+            raise PermissionError("The matching broadcaster grant lacks channel:manage:polls.")
+        token = oauth.get_valid_access_token()
+        if not isinstance(token, str) or not token.strip():
+            raise PermissionError("The broadcaster access token is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active Twitch session changed before poll termination.")
+        return self._get_native_twitch_helix_client().end_poll(broadcaster_id, poll_id, token)
 
 
     def create_twitch_poll(self, broadcaster_id: str, title: str, choices: list[str], duration_seconds: int) -> dict[str, Any]:

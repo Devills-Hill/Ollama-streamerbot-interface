@@ -109,6 +109,7 @@ class NativeActionService:
         twitch_follow_age_lookup: Callable[..., Any] | None = None,
         twitch_channel_title_update: Callable[..., Any] | None = None,
         twitch_poll_create: Callable[..., Any] | None = None,
+        twitch_poll_end: Callable[..., Any] | None = None,
         twitch_channel_branded_content_update: Callable[..., Any] | None = None,
         twitch_content_classification_labels_update: Callable[..., Any] | None = None,
         twitch_channel_category_update: Callable[..., Any] | None = None,
@@ -195,6 +196,8 @@ class NativeActionService:
         self.twitch_channel_title_update = twitch_channel_title_update
         if twitch_poll_create is not None and not callable(twitch_poll_create): raise ValueError("Twitch poll creator must be callable.")
         self.twitch_poll_create = twitch_poll_create
+        if twitch_poll_end is not None and not callable(twitch_poll_end): raise ValueError("Twitch poll terminator must be callable.")
+        self.twitch_poll_end = twitch_poll_end
         if twitch_channel_branded_content_update is not None and not callable(twitch_channel_branded_content_update): raise ValueError("Twitch branded-content updater must be callable.")
         self.twitch_channel_branded_content_update = twitch_channel_branded_content_update
         if twitch_content_classification_labels_update is not None and not callable(twitch_content_classification_labels_update): raise ValueError("Twitch content-classification updater must be callable.")
@@ -2854,6 +2857,44 @@ class NativeActionService:
                 values.update(result)
             return StepExecutionOutcome(result=values, has_result=True)
 
+        def twitch_poll_end(config, context, cancellation):
+            """Terminate one active poll with broadcaster identity and safety checks."""
+            context.variables.set("twitchPollEnded", False)
+            context.variables.set("twitchPollEndOutcomeUnknown", False)
+            if cancellation.is_set() or not callable(self.twitch_poll_end):
+                return StepExecutionOutcome("Native Twitch poll termination is unavailable.")
+            safety = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch poll termination.")
+            try:
+                b = context.arguments.lookup("broadcaster_id")
+                ch = context.arguments.lookup("channel_id")
+                bid = b.value if b.found else ch.value if ch.found else None
+                poll_id = interpolate_template(config.get("poll_id", ""), context.arguments, context.variables)
+                if not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal() or not 1 <= len(bid) <= 32:
+                    raise ValueError("A valid active Twitch broadcaster ID is required.")
+                if not isinstance(poll_id, str) or not poll_id.strip() or len(poll_id.strip()) > 128:
+                    raise ValueError("A valid Twitch poll ID is required.")
+                if not execution_safety_check(context, cancellation, safety)():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit Twitch poll termination.")
+                result = self.twitch_poll_end(bid, poll_id.strip())
+            except PermissionError:
+                return StepExecutionOutcome("The broadcaster account is missing channel:manage:polls.")
+            except ValueError as exc:
+                return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown = getattr(exc, "outcome_unknown", False) is True
+                context.variables.set("twitchPollEndOutcomeUnknown", unknown)
+                if unknown:
+                    return StepExecutionOutcome("Poll termination outcome is unknown. Check Twitch before retrying.",
+                        result={"confirmed": False, "outcome_unknown": True}, has_result=True)
+                return StepExecutionOutcome("Twitch rejected poll termination.")
+            context.variables.set("twitchPollEnded", True)
+            values = {"confirmed": True, "broadcaster_id": bid}
+            if isinstance(result, dict): values.update(result)
+            return StepExecutionOutcome(result=values, has_result=True)
+
+
         def twitch_poll_create(config, context, cancellation):
             """Create a Twitch poll once, preserving ambiguous outcomes."""
             context.variables.set("twitchPollCreated", False)
@@ -3004,6 +3045,7 @@ class NativeActionService:
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.poll.create", twitch_poll_create),
+            ("twitch.poll.end", twitch_poll_end),
             ("twitch.channel.set_branded_content", twitch_channel_set_branded_content),
             ("twitch.channel.set_content_classification_labels", twitch_channel_set_content_classification_labels),
             ("twitch.channel.set_category", twitch_channel_set_category),
