@@ -6953,3 +6953,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Atomic EventSub connected-state publication
 - Fenced fresh-session and reconnect-handoff `connected` transitions against the exact session ID and generation inside the state-publication lock. A replacement generation can no longer slip between readiness validation and the connected status update.
 - Added focused regression coverage for stale-generation rejection and current-generation publication. Tests added, not executed.
+
+
+## 2026-12-27 — EventSub socket reader session ownership fence
+- Bound each `_serve` loop to the session ID and generation that owns its socket. A generation change while the socket read is blocked now terminates the retired reader before it dispatches the decoded frame or runs recovery scheduling against replacement-session state.
+- Added a deterministic regression that swaps session ownership during a read and verifies the frame is discarded. Test added, not executed.
