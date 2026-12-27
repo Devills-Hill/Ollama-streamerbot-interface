@@ -1880,8 +1880,36 @@ class NativeActionTriggerRouter:
                     subscription_fields: dict[str, Any] = {}
                     tier = event.data.get("tier")
                     tier_labels = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}
+                    subscription_subtype = event.event_type
+                    if subscription_subtype == "channel.subscription":
+                        candidate_subtype = event.data.get("event_type")
+                        if isinstance(candidate_subtype, str):
+                            subscription_subtype = candidate_subtype
+                    if subscription_subtype in {
+                        "channel.subscribe", "channel.subscription.gift",
+                        "channel.subscription.message", "channel.subscription.end",
+                    }:
+                        subscription_fields["subscriptionEventType"] = subscription_subtype
+                        subscription_fields["isGift"] = subscription_subtype == "channel.subscription.gift"
                     if isinstance(tier, str) and tier in tier_labels:
                         subscription_fields["tier"] = tier_labels[tier]
+                        subscription_fields["subscriptionTier"] = int(tier)
+                    # A standard subscribe notification can identify the
+                    # gifter separately from the recipient. Gift-batch events
+                    # identify the gifter as the primary event actor instead.
+                    supplied_is_gift = event.data.get("is_gift")
+                    if type(supplied_is_gift) is bool:
+                        subscription_fields["isGift"] = supplied_is_gift
+                    gifter_id = event.data.get("gifter_user_id")
+                    gifter_login = event.data.get("gifter_user_login")
+                    gifter_name = event.data.get("gifter_user_name")
+                    if _is_twitch_user_id(gifter_id) and broadcaster_valid:
+                        subscription_fields["gifterId"] = gifter_id
+                        if isinstance(gifter_login, str) and re.fullmatch(
+                                r"[A-Za-z0-9_]{1,25}", gifter_login, flags=re.ASCII):
+                            subscription_fields["gifterName"] = gifter_login
+                        if isinstance(gifter_name, str) and gifter_name.strip() and len(gifter_name) <= 100:
+                            subscription_fields["gifter"] = gifter_name
                     # The subscriber is the event actor for subscribe,
                     # resubscription-message and subscription-end records.
                     # Gift notifications identify the gifter, not a recipient,
@@ -1890,7 +1918,6 @@ class NativeActionTriggerRouter:
                         "channel.subscribe", "channel.subscription.message",
                         "channel.subscription.end",
                     } and isinstance(tier, str) and tier in tier_labels:
-                        subscription_fields["subscriptionTier"] = int(tier)
                         subscription_fields["isSubscribed"] = (
                             event.event_type != "channel.subscription.end"
                         )
