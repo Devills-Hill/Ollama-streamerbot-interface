@@ -481,6 +481,12 @@ class TwitchChatModeTransportTests(unittest.TestCase):
         self.assertEqual(self.session.patch.call_args.kwargs["json"], {"follower_mode": False})
         self.assertEqual(self.client.set_chat_mode("subscriber", True).status, "sent")
         self.assertEqual(self.session.patch.call_args.kwargs["json"], {"subscriber_mode": True})
+        self.assertEqual(self.client.set_chat_mode("emote", True).status, "sent")
+        self.assertEqual(self.session.patch.call_args.kwargs["json"], {"emote_mode": True})
+        self.assertEqual(self.client.set_chat_mode("unique_chat", True).status, "sent")
+        self.assertEqual(self.session.patch.call_args.kwargs["json"], {"unique_chat_mode": True})
+        self.assertEqual(self.client.set_chat_mode("emote", False).status, "sent")
+        self.assertEqual(self.session.patch.call_args.kwargs["json"], {"emote_mode": False})
 
     def test_chat_modes_validate_scope_and_duration(self):
         self.assertEqual(self.client.set_chat_mode("unknown", True).status, "rejected")
