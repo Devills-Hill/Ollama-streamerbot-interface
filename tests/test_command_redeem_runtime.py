@@ -32,6 +32,47 @@ class DispatchGateTests(unittest.TestCase):
         gate = DispatchGate(max_profiles=1, max_users=1, clock=lambda: 1.0)
         self.assertTrue(gate.evaluate(profile(), {}, now=1)[0])
 
+
+    def test_dispatch_commits_only_after_handler_succeeds(self):
+        gate = DispatchGate()
+        p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
+        calls = []
+        ok, reason, result = gate.dispatch(
+            p, {"user_id": "alice"}, lambda context: calls.append(context["user_id"]) or "sent",
+            now=100,
+        )
+        self.assertEqual((ok, reason, result), (True, "dispatched", "sent"))
+        self.assertEqual(calls, ["alice"])
+        self.assertEqual(gate.inspect(p, {"user_id": "alice"}, now=101),
+                         (False, "cooldown"))
+
+    def test_dispatch_failure_releases_reservation_and_preserves_budget(self):
+        gate = DispatchGate()
+        p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
+
+        def broken(_):
+            raise RuntimeError("provider details must not escape")
+
+        self.assertEqual(gate.dispatch(p, {}, broken, now=100),
+                         (False, "handler_failed", None))
+        self.assertEqual(gate.dispatch(p, {}, lambda _: "recovered", now=101),
+                         (True, "dispatched", "recovered"))
+
+    def test_dispatch_rejects_non_callable_handler_without_reserving(self):
+        gate = DispatchGate()
+        p = profile()
+        self.assertEqual(gate.dispatch(p, {}, None, now=1),
+                         (False, "invalid_handler", None))
+        self.assertEqual(gate.evaluate(p, {}, now=1), (True, "accepted"))
+
+    def test_dispatch_returns_gate_rejection_without_invoking_handler(self):
+        gate = DispatchGate()
+        p = profile(enabled=False)
+        invoked = []
+        self.assertEqual(gate.dispatch(p, {}, lambda _: invoked.append(True), now=1),
+                         (False, "disabled", None))
+        self.assertEqual(invoked, [])
+
     def test_disabled_and_observe_only_are_silent(self):
         gate = DispatchGate()
         self.assertEqual(gate.evaluate(profile(enabled=False), {})[1], "disabled")
