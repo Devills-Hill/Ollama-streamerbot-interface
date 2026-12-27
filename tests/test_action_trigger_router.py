@@ -2148,3 +2148,37 @@ class TwitchFollowTriggerFilterTests(unittest.TestCase):
         for config in ({"user_id": None}, {"user_login": []}, {"user_id": ""}):
             with self.subTest(config=config):
                 self.assertEqual(self.router.route(self.event, [action("bad-filter", "channel.follow", config=config)]), [])
+
+
+class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
+    def setUp(self):
+        self.router = NativeActionTriggerRouter()
+        self.event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.message", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-identity",
+            data={"user_id": "200", "user_login": "subscriber", "tier": "1000", "is_gift": False},
+        )
+
+    def test_subscription_identity_filters_match(self):
+        self.assertEqual(len(self.router.route(self.event, [
+            action("subscriber", "channel.subscription", config={"user_id": "200", "user_login": "subscriber"}),
+        ])), 1)
+
+    def test_subscription_identity_filters_reject_mismatch(self):
+        for config in ({"user_id": "201"}, {"user_login": "gifter"}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(self.event, [action("wrong-user", "channel.subscription", config=config)]), [])
+
+    def test_subscription_identity_filters_fail_closed_for_anonymous_or_malformed_identity(self):
+        anonymous = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.gift",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="anonymous-gift",
+            data={"is_gift": True, "tier": "1000"},
+        )
+        self.assertEqual(self.router.route(anonymous, [action("identified-only", "channel.subscription", config={"user_id": "200"})]), [])
+        for config in ({"user_id": None}, {"user_login": []}, {"user_login": ""}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(self.event, [action("malformed", "channel.subscription", config=config)]), [])

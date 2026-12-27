@@ -256,7 +256,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
             allowed = common_keys | {"category", "level", "status", "message_contains"}
         elif trigger.get("type") == "channel.subscription":
-            allowed = common_keys | {"tier", "is_gift", "event_types"}
+            allowed = common_keys | {"tier", "is_gift", "event_types", "user_id", "user_login"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
         elif trigger.get("type") == "channel.chat.notification":
@@ -1061,6 +1061,16 @@ class NativeActionTriggerRouter:
                 return False
             if "is_gift" in config and is_gift is not config["is_gift"]:
                 return False
+            if "user_id" in config or "user_login" in config:
+                if event.provider != "twitch":
+                    return False
+                for key in ("user_id", "user_login"):
+                    if key in config:
+                        expected = config[key]
+                        if (not isinstance(expected, str) or not expected
+                                or len(expected) > 256
+                                or event.data.get(key) != expected):
+                            return False
         if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             reward = event.data.get("reward")
             if not isinstance(reward, Mapping):

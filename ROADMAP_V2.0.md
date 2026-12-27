@@ -447,3 +447,7 @@
 
 ## 2026-12-27 — Add follower identity filters to native Twitch Follow Actions
 - Native Follow trigger configuration now supports exact follower user ID and login filters, with fail-closed validation and matching against normalized EventSub identity. Added match, mismatch, and malformed-filter regressions; tests not executed.
+
+
+## 2026-12-27 — Add participant identity filters to native Twitch Subscription Actions
+- Subscription Actions now accept exact participant user ID and login filters. Matching requires Twitch provider identity and rejects malformed or absent identity data, including anonymous events. Added focused regression coverage; tests not executed.
