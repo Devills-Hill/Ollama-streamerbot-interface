@@ -430,10 +430,10 @@ class TwitchHelixClient:
         records=data.get("data") if isinstance(data,dict) else None
         if not isinstance(records,list) or len(records)!=1 or not isinstance(records[0],dict):
             raise TwitchHelixMutationUnknownError("Twitch may have created the marker but returned no usable identity; inspect VOD markers before retrying.")
-        item=records[0]; marker_id=item.get("id"); created=item.get("created_at"); position=item.get("position_seconds"); user_id=item.get("user_id")
-        if not isinstance(marker_id,str) or not marker_id or len(marker_id)>128 or user_id!=ids[0] or not isinstance(created,str) or len(created)>64 or isinstance(position,bool) or not isinstance(position,int) or position<0:
+        item=records[0]; marker_id=item.get("id"); created=item.get("created_at"); position=item.get("position_seconds"); returned_description=item.get("description")
+        if not isinstance(marker_id,str) or not marker_id or len(marker_id)>128 or not isinstance(created,str) or len(created)>64 or isinstance(position,bool) or not isinstance(position,int) or position<0 or not isinstance(returned_description,str) or len(returned_description)>140:
             raise TwitchHelixMutationUnknownError("Twitch may have created the marker but returned invalid marker metadata; inspect VOD markers before retrying.")
-        return {"marker_id":marker_id,"created_at":created,"position_seconds":position,"user_id":ids[0],"description":description}
+        return {"marker_id":marker_id,"created_at":created,"position_seconds":position,"user_id":ids[0],"description":returned_description}
 
     def update_channel_category(self,broadcaster_id: str,game_id: str,access_token: str)->bool:
         """Submit one category mutation; ambiguous outcomes are never retried."""
