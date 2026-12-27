@@ -78,6 +78,48 @@ class DispatchGateTests(unittest.TestCase):
         self.assertTrue(gate.release(token))
         self.assertTrue(gate.evaluate(p, {}, now=101)[0])
 
+    def test_concurrent_reservations_admit_only_one_event_per_profile(self):
+        import threading
+
+        gate = DispatchGate()
+        p = profile(rate_limit_per_minute=120)
+        barrier = threading.Barrier(16)
+        results = []
+        result_lock = threading.Lock()
+
+        def submit(index):
+            barrier.wait(timeout=2)
+            result = gate.reserve(p, {"user_id": str(index)}, now=50)
+            with result_lock:
+                results.append(result)
+
+        workers = [threading.Thread(target=submit, args=(index,)) for index in range(16)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=3)
+        self.assertTrue(all(not worker.is_alive() for worker in workers))
+        accepted = [result for result in results if result[0]]
+        rejected = [result for result in results if not result[0]]
+        self.assertEqual(len(accepted), 1)
+        self.assertEqual(len(rejected), 15)
+        self.assertTrue(all(result[1] == "in_flight" for result in rejected))
+        self.assertTrue(gate.commit(accepted[0][2]))
+        self.assertEqual(gate.evaluate(p, {}, now=51), (True, "accepted"))
+
+    def test_release_restores_prior_committed_cooldown_and_rate_history(self):
+        gate = DispatchGate()
+        p = profile(cooldown_seconds=10, rate_limit_per_minute=3)
+        self.assertEqual(gate.evaluate(p, {}, now=10), (True, "accepted"))
+        accepted, reason, token = gate.reserve(p, {}, now=15)
+        self.assertTrue(accepted)
+        self.assertEqual(reason, "reserved")
+        self.assertEqual(gate.evaluate(p, {}, now=16)[1], "in_flight")
+        self.assertTrue(gate.release(token))
+        self.assertFalse(gate.release(token))
+        self.assertEqual(gate.evaluate(p, {}, now=16)[1], "cooldown")
+        self.assertEqual(gate.evaluate(p, {}, now=20), (True, "accepted"))
+
     def test_commit_keeps_cooldown_and_rate_limit_consumed(self):
         gate = DispatchGate()
         p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
