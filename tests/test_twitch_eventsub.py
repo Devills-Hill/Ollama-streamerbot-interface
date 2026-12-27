@@ -4279,6 +4279,55 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             "RuntimeError",
         )
 
+    def test_optional_recovery_recomputes_broadcaster_aggregate_health(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        moderation_specs = [
+            {"type": "channel.ban", "version": "1", "condition": {"broadcaster_user_id": "channel-1"}},
+            {"type": "channel.unban", "version": "1", "condition": {"broadcaster_user_id": "channel-1"}},
+        ]
+        client._optional_subscription_specs = {
+            "reward_redemptions": (object(), [{"type": "reward", "version": "1"}]),
+            "channel_subscriptions": (object(), [{"type": "subscription", "version": "1"}]),
+            "ad_breaks": (object(), [{"type": "ad_break", "version": "1"}]),
+            "moderation": (object(), moderation_specs),
+        }
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "enabled", "reason": "", "events": {}},
+            "channel_subscriptions": {"status": "enabled", "reason": "", "events": {}},
+            "ad_breaks": {"status": "enabled", "reason": "", "events": {}},
+            "moderation": {
+                "status": "partial", "reason": "subscription_user_removed",
+                "events": {
+                    "channel.ban": {"status": "enabled"},
+                    "channel.unban": {"status": "unavailable", "reason": "subscription_user_removed"},
+                },
+            },
+        }
+        client.broadcaster_subscriptions_status = "partial"
+        client.broadcaster_subscriptions_error = "subscription_user_removed"
+        key = ("moderation", "channel.unban")
+        client._optional_retry_state[key] = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        def recover(name, callback, result, **kwargs):
+            result[name] = {"channel.unban": {"status": "enabled"}}
+
+        client._subscribe_optional = recover
+        client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(client.optional_subscription_status["moderation"]["status"], "enabled")
+        self.assertEqual(client.broadcaster_subscriptions_status, "enabled")
+        self.assertEqual(client.broadcaster_subscriptions_error, "")
+        self.assertNotIn(key, client._optional_retry_state)
+        self.assertEqual(client.diagnostics()["optional_recovery_history"][-1]["result"], "recovered")
+
     def test_stale_optional_recovery_result_cannot_mutate_replacement_session(self):
         entered = threading.Event()
         release = threading.Event()
