@@ -489,10 +489,16 @@ class NativeActionTriggerRouter:
                     or config["status"] not in {"approved", "denied", "invalid"}
                     or event.data.get("status") != config["status"]):
                 return False
-            for key in ("user_id", "user_login"):
-                if key in config and (not isinstance(config[key], str) or not config[key]
-                        or config[key] != event.data.get(key)):
-                    return False
+            if "user_id" in config and (
+                    not _is_twitch_user_id(config["user_id"])
+                    or event.data.get("user_id") != config["user_id"]):
+                return False
+            if "user_login" in config and (
+                    not isinstance(config["user_login"], str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII)
+                    or not isinstance(event.data.get("user_login"), str)
+                    or event.data["user_login"].casefold() != config["user_login"].casefold()):
+                return False
             if "message_contains" in config:
                 message = event.data.get("message")
                 text = message.get("text") if isinstance(message, Mapping) else None

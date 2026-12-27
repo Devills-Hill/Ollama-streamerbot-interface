@@ -2468,6 +2468,24 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
             action("approved", "channel.chat.message_moderation", config={"status": "approved"})]), [])
 
 
+    def test_identity_filters_validate_ids_and_match_logins_case_insensitively(self):
+        held = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z", delivery_id="held-identity-case",
+            data={"user_id": "200", "user_login": "SomeViewer",
+                  "message": {"text": "held"}})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(held, [action("mixed-case",
+            "channel.chat.message_moderation",
+            config={"user_id": "200", "user_login": "someviewer"})])), 1)
+        for config in ({"user_id": "２00"}, {"user_id": "200x"},
+                       {"user_login": "invalid login"}, {"user_login": "x" * 26},
+                       {"user_login": "someoneelse"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(held, [action("reject-identity",
+                    "channel.chat.message_moderation", config=config)]), [])
+
+
 class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
     def test_subscription_tier_filter_rejects_malformed_values_without_crashing(self):
         router = NativeActionTriggerRouter()
