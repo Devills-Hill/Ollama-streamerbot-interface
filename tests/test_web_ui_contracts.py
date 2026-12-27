@@ -949,3 +949,13 @@ if __name__ == "__main__":
         self.assertIn("Insert event fields (nested paths supported)", self.app_js)
         self.assertIn('target.setRangeText(token,start,end,"end")', self.app_js)
         self.assertIn("Available fields depend on the trigger.", self.app_js)
+
+
+    def test_event_template_picker_filters_fields_by_enabled_action_triggers(self):
+        self.assertIn('const triggerTypes=[...new Set((selected()?.triggers||[]).filter(item=>item.enabled!==false).map(item=>item.type))]', self.app_js)
+        self.assertIn('{match:/guest_star/,label:"Guest Star"', self.app_js)
+        self.assertIn('{match:/shared_chat/,label:"Shared Chat"', self.app_js)
+        self.assertIn('{match:/poll/,label:"Poll"', self.app_js)
+        self.assertIn('{match:/prediction/,label:"Prediction"', self.app_js)
+        self.assertIn('if(!groups.length)details.append', self.app_js)
+        self.assertIn('event_meta.channel_id', self.app_js)
