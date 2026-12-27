@@ -326,5 +326,31 @@ class BackupManagerTests(unittest.TestCase):
             self.assertEqual(anchor.read_text(encoding="utf-8"), '{"sequence":17,"head":"trusted"}')
 
 
+    def test_backup_restore_round_trips_viewer_membership_groups(self):
+        from membership_groups import MembershipGroupStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            groups_path = root / "membership-groups.json"
+            store = MembershipGroupStore(groups_path)
+            store.create_group("Regulars", group_id="regulars")
+            identity = {
+                "provider": "twitch", "platform": "twitch",
+                "account_id": "broadcaster-1", "user_id": "viewer-42",
+                "login": "viewer", "display_name": "Viewer",
+            }
+            store.add_member("regulars", identity)
+
+            snapshot = create_backup(root)
+            store.remove_member("regulars", identity)
+            self.assertFalse(store.contains("regulars", identity))
+
+            restored = restore_backup(root, snapshot["filename"])
+            self.assertTrue(restored["restored"])
+            recovered = MembershipGroupStore(groups_path)
+            self.assertTrue(recovered.contains("regulars", identity))
+            self.assertEqual(recovered.list_groups()[0]["member_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
