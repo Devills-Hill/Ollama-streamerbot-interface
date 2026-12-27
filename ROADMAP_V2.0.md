@@ -1,3 +1,6 @@
+## 2026-12-27 — Align headless broadcaster OAuth with dashboard grants
+- Headless native Twitch now requests the shared complete broadcaster scope set, including optional poll, prediction, broadcast, ads and charity capabilities, rather than only core scopes and raid management. Preserved the additional chat-write grant used by the runtime. Added focused grant-set regression; tests added, not executed.
+
 ## 2026-12-27 — Request the Twitch pinned-message read permission
 - Added `moderator:read:chat_messages` to the shared moderator OAuth scope set after auditing the Helix pinned-message read operation. Users can now authorize read-only pin inspection without relying on the write permission; focused scope regression updated. Tests added, not executed.
 

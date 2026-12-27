@@ -15,6 +15,14 @@ from usage_analytics import read_analytics
 
 
 class HeadlessRuntimeTests(unittest.TestCase):
+    def test_native_twitch_broadcaster_grant_requests_dashboard_optional_scopes(self):
+        from twitch_user_oauth import REQUESTED_BROADCASTER_SCOPES
+        self.assertIn("channel:manage:polls", REQUESTED_BROADCASTER_SCOPES)
+        self.assertIn("channel:manage:predictions", REQUESTED_BROADCASTER_SCOPES)
+        self.assertIn("channel:manage:broadcast", REQUESTED_BROADCASTER_SCOPES)
+        self.assertIn("channel:read:ads", REQUESTED_BROADCASTER_SCOPES)
+        self.assertIn("channel:read:charity", REQUESTED_BROADCASTER_SCOPES)
+
     def make_runtime(self):
         return HeadlessChatbotRuntime(
             settings_provider=lambda: {

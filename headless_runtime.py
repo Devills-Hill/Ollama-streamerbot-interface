@@ -102,7 +102,7 @@ from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twit
 from provider_registry import ProviderRegistry
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage, ProviderLifecycleState
 from twitch_credentials import read_twitch_credentials
-from twitch_user_oauth import REQUESTED_MODERATOR_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchUserOAuthClient
+from twitch_user_oauth import REQUESTED_BROADCASTER_SCOPES, REQUESTED_MODERATOR_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchUserOAuthClient
 from twitch_app_token import TwitchAppTokenProvider
 from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import EventRollStore, ProfileStore, render_template
@@ -1043,7 +1043,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             broadcaster_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-broadcaster-user-token.json",
                 required_scopes=REQUIRED_BROADCASTER_SCOPES,
-                authorization_scopes=REQUIRED_BROADCASTER_SCOPES | frozenset({"channel:manage:raids", "user:write:chat"}),
+                authorization_scopes=REQUESTED_BROADCASTER_SCOPES | frozenset({"user:write:chat"}),
             ),
             moderation_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-moderation-user-token.json",
