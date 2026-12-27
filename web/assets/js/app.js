@@ -6798,7 +6798,7 @@ void initialiseDashboardAccess();
     const numberField=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max="10000000";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
     numberField("Minimum viewers (optional)","minimum_viewers");numberField("Maximum viewers (optional)","maximum_viewers");
     readConfig=()=>{const result={};["platform","channel_id","source_channel_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});["minimum_viewers","maximum_viewers"].forEach(key=>{if(draft[key]!==undefined&&draft[key]!=="")result[key]=draft[key]});return result};
-   }else if(["channel.chat.message_moderation","channel.chat.message_delete","channel.chat.clear","channel.warning"].includes(trigger.type)){
+   }else if(["channel.chat.message_moderation","channel.chat.message_delete","channel.chat.clear","channel.warning","channel.unban_request"].includes(trigger.type)){
     const draft={...trigger.config};
     const textField=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
     const eventOptions={
@@ -6820,6 +6820,10 @@ void initialiseDashboardAccess();
      textField("Target user ID (optional)","target_user_id",32);textField("Target user login (optional)","target_user_login",25);textField("Message ID (optional)","message_id",128);
     }else if(trigger.type==="channel.chat.clear"){
      textField("Target user ID (optional)","target_user_id",32);textField("Target user login (optional)","target_user_login",25);
+    }else if(trigger.type==="channel.unban_request"){
+     textField("Appeal user ID (optional)","user_id",32);textField("Appeal user login (optional)","user_login",25);
+     textField("Appeal text contains (optional)","message_contains",500);textField("Resolution text contains (optional)","resolution_contains",500);
+     textField("Resolving moderator ID (optional)","moderator_user_id",32);textField("Resolving moderator login (optional)","moderator_user_login",25);
     }else{
      textField("Warned user ID (optional)","user_id",32);textField("Warned user login (optional)","user_login",25);textField("Message contains (optional)","message_contains",500);textField("Warning reason contains (optional)","reason_contains",500);
     }
@@ -6830,6 +6834,7 @@ void initialiseDashboardAccess();
      const keys=trigger.type==="channel.chat.message_moderation"?["status","user_id","user_login","message_contains"]:
       trigger.type==="channel.chat.message_delete"?["target_user_id","target_user_login","message_id"]:
       trigger.type==="channel.chat.clear"?["target_user_id","target_user_login"]:
+      trigger.type==="channel.unban_request"?["user_id","user_login","message_contains","resolution_contains","moderator_user_id","moderator_user_login"]:
       ["user_id","user_login","message_contains","reason_contains"];
      for(const key of keys)if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();
      return result;
