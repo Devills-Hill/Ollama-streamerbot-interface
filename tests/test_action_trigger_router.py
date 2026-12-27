@@ -5593,3 +5593,37 @@ class TwitchBanUnbanPayloadValidationRegressionTests(unittest.TestCase):
     def test_unban_accepts_valid_scoped_payload(self):
         trigger = {"type": "channel.unban", "config": {}}
         self.assertTrue(matches_trigger(trigger, self._event("channel.unban")))
+
+
+class TwitchChatDeleteClearPayloadValidationRegressionTests(unittest.TestCase):
+    def test_message_delete_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.chat.message_delete", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.chat.message_delete",
+            channel_id="999", data={"broadcaster_user_id": "100", "target_user_id": "200",
+                "message_id": "msg-1"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_message_delete_requires_message_id(self):
+        trigger = {"type": "channel.chat.message_delete", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.chat.message_delete",
+            channel_id="100", data={"broadcaster_user_id": "100", "target_user_id": "200"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_message_delete_rejects_invalid_target_id(self):
+        trigger = {"type": "channel.chat.message_delete", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.chat.message_delete",
+            channel_id="100", data={"broadcaster_user_id": "100", "target_user_id": "bad",
+                "message_id": "msg-1"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_chat_clear_requires_target_for_user_clear(self):
+        trigger = {"type": "channel.chat.clear", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.chat.clear_user_messages",
+            channel_id="100", data={"broadcaster_user_id": "100"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_chat_clear_accepts_channel_clear_without_target(self):
+        trigger = {"type": "channel.chat.clear", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.chat.clear",
+            channel_id="100", data={"broadcaster_user_id": "100"})
+        self.assertTrue(matches_trigger(trigger, event))
