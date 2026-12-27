@@ -5874,3 +5874,61 @@ class TwitchSharedChatPayloadScopeRegressionTests(unittest.TestCase):
     def test_shared_chat_accepts_valid_begin_payload(self):
         trigger = {"type": "channel.shared_chat", "config": {"minimum_participants": 1}}
         self.assertTrue(matches_trigger(trigger, self._event()))
+
+
+class TwitchShoutoutCharityPayloadScopeRegressionTests(unittest.TestCase):
+    def _shoutout(self, kind="create", data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "to_broadcaster_user_id": "200",
+            "to_broadcaster_user_login": "target", "to_broadcaster_user_name": "Target",
+            "from_broadcaster_user_id": "300", "from_broadcaster_user_login": "source",
+            "from_broadcaster_user_name": "Source", "moderator_user_id": "400",
+            "moderator_user_login": "moderator", "moderator_user_name": "Moderator",
+            "viewer_count": 50, "started_at": "2026-12-27T12:00:00Z"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=f"channel.shoutout.{kind}",
+            channel_id=channel_id, data=payload)
+
+    def test_shoutout_create_requires_target(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._shoutout(data={"to_broadcaster_user_id": None})))
+
+    def test_shoutout_receive_requires_source(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._shoutout("receive", {
+            "from_broadcaster_user_id": None})))
+
+    def test_shoutout_rejects_unknown_event_name(self):
+        trigger = {"type": "channel.shoutout", "config": {}}
+        event = self._shoutout()
+        event.event_type = "channel.shoutout.other"
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def _charity(self, kind="donate", data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_name": "Streamer",
+            "charity_name": "Good Cause", "user_id": "200", "user_login": "donor",
+            "user_name": "Donor", "amount": {"value": 500, "currency": "USD"},
+            "current_amount": {"value": 1500, "currency": "USD"},
+            "target_amount": {"value": 5000, "currency": "USD"}}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=f"channel.charity_campaign.{kind}",
+            channel_id=channel_id, data=payload)
+
+    def test_charity_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._charity(), channel_id="999"))
+
+    def test_charity_donation_requires_user_identity(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._charity(data={"user_id": None})))
+
+    def test_charity_rejects_currency_mismatch_between_amounts(self):
+        trigger = {"type": "channel.charity", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._charity(data={
+            "current_amount": {"value": 1500, "currency": "EUR"}})))
+
+    def test_charity_accepts_valid_donation(self):
+        trigger = {"type": "channel.charity", "config": {"minimum_amount": 100}}
+        self.assertTrue(matches_trigger(trigger, self._charity()))
