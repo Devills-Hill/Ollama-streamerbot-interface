@@ -7853,6 +7853,12 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label",step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"?"Multiply amount":step.type==="core.variables.divide"?"Division amount":step.type==="core.variables.modulo"?"Modulo divisor":"Increment amount");
       row.append(make("label","Variable name"),variableName,make("label",step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"?"Multiply by":step.type==="core.variables.divide"?"Divide by":step.type==="core.variables.modulo"?"Modulo by":"Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(step.type==="core.variables.increase-percentage"||step.type==="core.variables.decrease-percentage"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
+      const amount=make("input");amount.type="number";amount.step="any";amount.min="0";amount.max="1000000";amount.value=String(step.config.amount??10);amount.setAttribute("aria-label","Percentage amount");
+      const label=step.type==="core.variables.increase-percentage"?"Increase by percent":"Decrease by percent";
+      row.append(make("label","Variable name"),variableName,make("label",label),amount);
+      readStepConfig=()=>{if(!amount.value.trim()||!Number.isFinite(Number(amount.value))||Number(amount.value)<0||Number(amount.value)>1000000)throw new Error("Enter a percentage from 0 to 1,000,000.");return {name:variableName.value,amount:Number(amount.value)}};
      }else if(step.type==="core.variables.random"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"roll";variableName.setAttribute("aria-label","Variable name");
       const minimum=make("input");minimum.type="number";minimum.step="any";minimum.value=String(step.config.minimum??1);minimum.setAttribute("aria-label","Minimum value");
@@ -8629,6 +8635,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "core.variables.minimum":{purpose:"Stores the smaller of an execution variable and a comparison value.",settings:"Variable name and numeric comparison value.",requirements:"Invocation-local only; variable must exist and both operands must be finite numbers. Boolean values are rejected."},
   "core.variables.maximum":{purpose:"Stores the larger of an execution variable and a comparison value.",settings:"Variable name and numeric comparison value.",requirements:"Invocation-local only; variable must exist and both operands must be finite numbers. Boolean values are rejected."},
   "core.variables.random":{purpose:"Generates a random number and stores it in an execution variable.",settings:"Variable name, inclusive minimum/maximum bounds and optional whole-number mode.",requirements:"Bounds must be finite and ordered. Whole-number mode requires integer bounds and returns an inclusive integer; fractional mode returns a finite float."},
+  "core.variables.increase-percentage":{purpose:"Increases an execution variable by a percentage of its current value.",settings:"Variable name and percentage from 0 to 1,000,000.",requirements:"Variable must exist and contain a finite numeric value. Boolean values and non-finite results are rejected."},
+  "core.variables.decrease-percentage":{purpose:"Decreases an execution variable by a percentage of its current value.",settings:"Variable name and percentage from 0 to 1,000,000.",requirements:"Variable must exist and contain a finite numeric value. Percentages above 100 are allowed and can change the sign; boolean values and non-finite results are rejected."},
   "core.variables.delete":{purpose:"Deletes the current execution-scope variable.",settings:"Variable name.",requirements:"Only the current scope is changed; inherited parent values become visible again."},
   "core.variables.clear":{purpose:"Clears all variables created in the current execution scope.",settings:"No configuration.",requirements:"Inherited parent variables remain intact and become visible again. Publishes the number of local variables removed."},
   "core.arguments.set-argument":{purpose:"Sets an argument for this action invocation.",settings:"Argument name and JSON value.",requirements:"Only the current argument frame is changed."},
@@ -8679,6 +8687,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="core.variables.clamp")config={name:value||"counter",minimum:0,maximum:100};
   else if(type==="core.variables.minimum"||type==="core.variables.maximum")config={name:value||"counter",amount:0};
   else if(type==="core.variables.random")config={name:value||"roll",minimum:1,maximum:100,integer:true};
+  else if(type==="core.variables.increase-percentage"||type==="core.variables.decrease-percentage")config={name:value||"counter",amount:10};
   else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
