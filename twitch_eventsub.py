@@ -1889,17 +1889,26 @@ class TwitchEventSubWebSocketClient:
             return "transport"
         return "state_change"
 
-    def _set_state(self, state, detail=""):
+    def _set_state(self, state, detail="", *, expected_session_id=None,
+                   expected_session_generation=None):
         # Serialize state decisions and notifications so an older callback
         # cannot be delivered after a newer shutdown status.
         with self._status_lock:
+            # Connected publication is fenced in the same critical section as
+            # session ownership. A readiness check followed by a separate
+            # state update would leave a window for a replacement generation.
+            if (expected_session_id is not None
+                    and (expected_session_id != self._session_id
+                         or expected_session_generation != self._session_generation
+                         or not self._session_ready)):
+                return False
             with self._state_lock:
                 # stop() sets the event while holding this same state lock.
                 # Checking here makes the shutdown boundary atomic with state
                 # publication, rather than relying on a racy pre-lock check.
                 if self._stop.is_set() and state not in {
                         "stopping", "stopped", "authorization_revoked", "authorization_error"}:
-                    return
+                    return False
                 previous_state = self._state
                 self._state = state
                 if state != previous_state:
@@ -1920,6 +1929,7 @@ class TwitchEventSubWebSocketClient:
                 # Status observers are optional integrations and must never
                 # terminate the transport worker or corrupt lifecycle cleanup.
                 pass
+        return True
 
     def _request_stop(self):
         """Publish the shutdown request atomically with lifecycle state updates."""
@@ -3775,7 +3785,12 @@ class TwitchEventSubWebSocketClient:
                         "EventSub session did not reach readiness after reconciliation."
                     )
                 backoff = 1.0
-                self._set_state("connected")
+                if not self._set_state(
+                        "connected", expected_session_id=session_id,
+                        expected_session_generation=expected_generation):
+                    raise TwitchEventSubTransientError(
+                        "EventSub session ownership changed before connected publication."
+                    )
                 next_url = EVENTSUB_URL
                 self._serve(candidate)
             except _ReconnectRequested as reconnect:
@@ -3821,7 +3836,12 @@ class TwitchEventSubWebSocketClient:
                     self._retire_socket(old)
                     with self._status_lock:
                         self._last_handoff_error = ""
-                    self._set_state("connected")
+                    if not self._set_state(
+                            "connected", expected_session_id=new_id,
+                            expected_session_generation=expected_generation):
+                        raise TwitchEventSubTransientError(
+                            "EventSub handoff ownership changed before connected publication."
+                        )
                     backoff = 1.0
                     next_url = EVENTSUB_URL
                     self._serve(candidate)
