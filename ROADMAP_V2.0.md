@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch Follow identity payload validation
+- Require valid broadcaster and follower IDs, channel/broadcaster identity agreement, valid Twitch logins, and bounded display names before routing follow triggers. Added four identity regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Reward redemption cost validation correction
 - Corrected runtime redemption validation so incoming reward costs and configured minimum/maximum thresholds enforce the same 10-million ceiling even when no cost filter is present. Added upper-bound and rejection regression tests.
 - Tests added but not executed.
