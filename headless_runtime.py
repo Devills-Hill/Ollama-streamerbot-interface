@@ -5652,9 +5652,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
         helix=self._get_native_twitch_helix_client()
         game_id=game if game.isdigit() else helix.resolve_game_id(game)["game_id"]
-        self._assert_native_twitch_mutation_session(adapter, "channel category update")
-        helix.update_channel_category(broadcaster_id,game_id,oauth.get_valid_access_token())
-        self._assert_native_twitch_mutation_session(adapter, "channel category update", after_request=True)
+        self._run_native_twitch_helix_mutation(
+            adapter,
+            "channel category update",
+            lambda: helix.update_channel_category(
+                broadcaster_id, game_id, oauth.get_valid_access_token()
+            ),
+        )
         return {"game_id":game_id}
 
 
