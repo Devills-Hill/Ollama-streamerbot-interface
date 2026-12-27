@@ -4668,3 +4668,25 @@ class TwitchModerationLifecycleContextTests(unittest.TestCase):
                     self.assertEqual(args["warningReason"], "Please follow chat rules")
                 if event_type == "channel.warning.acknowledge":
                     self.assertTrue(args["warningAcknowledged"])
+
+class TwitchModerationCanonicalEventFilterTests(unittest.TestCase):
+    def test_dashboard_event_type_values_match_native_moderation_events(self):
+        cases = (
+            ("channel.chat.message_moderation", "channel.chat.user_message_hold",
+             {"event_types": ["channel.chat.user_message_hold"]},
+             {"user_id": "200", "message": {"text": "held"}}),
+            ("channel.chat.clear", "channel.chat.clear_user_messages",
+             {"event_types": ["channel.chat.clear_user_messages"], "target_user_id": "200"},
+             {"target_user_id": "200"}),
+            ("channel.warning", "channel.warning.acknowledge",
+             {"event_types": ["channel.warning.acknowledge"], "user_id": "200"},
+             {"user_id": "200"}),
+        )
+        for trigger_type, event_type, config, data in cases:
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type=event_type, channel_id="100", account_id="100",
+                actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id="canonical-" + trigger_type, data=data)
+            with self.subTest(trigger_type=trigger_type):
+                self.assertEqual(len(NativeActionTriggerRouter().route(
+                    event, [action("canonical", trigger_type, config=config)])), 1)
