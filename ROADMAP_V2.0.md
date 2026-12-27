@@ -1,3 +1,8 @@
+## 2026-12-27 — Make redemption recovery diagnostics lock-safe and actionable
+- Snapshot durable redemption recovery checkpoints under their owning status lock rather than the unrelated notification-admission lock.
+- Expose total checkpoint and resumed-checkpoint counts alongside interrupted count for API/dashboard consumers.
+- Extended focused restart/resume regression assertions; tests added but not executed.
+
 ## 2026-12-27 — Surface interrupted Twitch redemption recovery checkpoints
 - Durable per-reward redemption cursors loaded during process startup are now marked as interrupted until the next successful checkpoint write. EventSub diagnostics expose a bounded interrupted-checkpoint count and per-reward marker without exposing cursor payloads. Added restart and checkpoint-advance regression tests. Tests added, not executed.
 
