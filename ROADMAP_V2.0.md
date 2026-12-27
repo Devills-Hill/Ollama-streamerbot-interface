@@ -431,3 +431,7 @@
 
 ## 2026-12-27 — Add Twitch EventSub reconnect URL security regressions
 - Added focused coverage for the reconnect URL allowlist: only Twitch's secure EventSub WebSocket endpoint is accepted, with the expected reconnect query permitted and hostile hosts, credentials, ports, paths, fragments, malformed ports, backslash authorities, non-string and oversized values rejected. Existing validator retained. Tests added, not executed.
+
+ 
+## 2026-12-27 — Enforce Twitch provider isolation for native Action triggers
+- Twitch EventSub-specific Action trigger types now fail closed when presented with normalized events from another provider, while provider-neutral chat and custom triggers remain unchanged. Added focused cross-provider routing regressions. Tests added, not executed.

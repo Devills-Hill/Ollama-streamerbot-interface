@@ -222,6 +222,24 @@ class NativeActionTriggerRouter:
         trigger_type = trigger.get("type")
         if not isinstance(trigger_type, str) or trigger_type not in accepted:
             return False
+        # These trigger contracts are sourced from Twitch EventSub and must
+        # never match a similarly named event emitted by another provider.
+        twitch_native_triggers = {
+            "channel.follow", "channel.subscription", "channel.raid",
+            "channel.chat.notification", "channel.chat.message_moderation",
+            "channel.chat.message_delete", "channel.chat.clear",
+            "channel.warning", "channel.unban_request", "channel.suspicious_user",
+            "channel.moderator", "channel.vip", "channel.shield_mode",
+            "channel.chat_settings", "channel.shared_chat", "channel.shoutout",
+            "channel.cheer", "channel.hype_train", "channel.poll",
+            "channel.prediction", "channel.goal", "channel.charity",
+            "channel.update", "channel.stream_marker", "channel.ad_break.begin",
+            "channel.reward_redemption", "channel.reward_redemption_update",
+            "channel.ban", "channel.unban", "twitch.automod.message.hold",
+            "twitch.automod.message.update",
+        }
+        if trigger_type in twitch_native_triggers and event.provider != "twitch":
+            return False
         config = trigger.get("config", {})
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}

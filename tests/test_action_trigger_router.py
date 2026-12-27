@@ -25,6 +25,42 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             data={"text": text},
         )
 
+    def test_twitch_native_triggers_reject_events_from_other_providers(self):
+        router = NativeActionTriggerRouter()
+        twitch_only = (
+            ("channel.raid", "channel.raid"),
+            ("channel.cheer", "channel.cheer"),
+            ("channel.poll", "channel.poll.begin"),
+            ("channel.chat.notification", "channel.chat.notification"),
+            ("channel.chat_settings", "channel.chat_settings.update"),
+            ("channel.shared_chat", "channel.shared_chat.begin"),
+            ("channel.reward_redemption", "channel.reward_redemption"),
+        )
+        for trigger_type, event_type in twitch_only:
+            with self.subTest(trigger_type=trigger_type):
+                event = NormalizedEvent(
+                    provider="other", platform="other", event_type=event_type,
+                    channel_id="channel-1", actor_id="actor-1",
+                    occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id=f"foreign-{trigger_type}",
+                    data={"text": "hello", "viewers": 10, "bits": 100,
+                          "message": "cheer", "reward": {"id": "r1", "title": "Reward", "cost": 10}},
+                )
+                trigger = {"type": trigger_type, "enabled": True, "config": {}}
+                self.assertFalse(router._matches(trigger, event))
+
+    def test_generic_chat_message_trigger_remains_provider_neutral(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="other", platform="other", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="actor-1",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="foreign-chat",
+            data={"text": "hello"},
+        )
+        self.assertTrue(router._matches(
+            {"type": "chat.message", "enabled": True, "config": {}}, event
+        ))
+
     def test_routed_action_context_excludes_sensitive_metadata_recursively(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
