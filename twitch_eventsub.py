@@ -3467,7 +3467,8 @@ class TwitchEventSubWebSocketClient:
                 "raids" if revoked_type == RAID_EVENT_TYPE else
                 "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
                 "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
-                "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else\n                "moderation" if revoked_type in BAN_EVENT_TYPES | AUTOMOD_MESSAGE_EVENT_TYPES else
+                "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else
+                "moderation" if revoked_type in BAN_EVENT_TYPES | AUTOMOD_MESSAGE_EVENT_TYPES else
                 "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else
                 "shared_chat" if revoked_type in SHARED_CHAT_EVENT_TYPES else
                 "shoutouts" if revoked_type in SHOUTOUT_EVENT_TYPES else
@@ -4354,7 +4355,7 @@ class TwitchEventSubWebSocketClient:
                             "events": events,
                         }
                         broadcaster_families = (
-                            "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation",
+                            "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
                         )
                         if name in broadcaster_families:
                             broadcaster_states = [
@@ -4471,7 +4472,7 @@ class TwitchEventSubWebSocketClient:
                 # without reconnecting. Keep the aggregate health and error in
                 # sync with the per-family state just as initial setup does.
                 broadcaster_families = (
-                    "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation",
+                    "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
                 )
                 if name in broadcaster_families:
                     broadcaster_states = [
