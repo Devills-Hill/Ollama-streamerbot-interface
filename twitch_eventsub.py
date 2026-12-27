@@ -52,6 +52,8 @@ GOAL_EVENT_TYPES = {"channel.goal.begin", "channel.goal.progress", "channel.goal
 GOAL_EVENT_VERSION = "1"
 CHARITY_EVENT_TYPES = {"channel.charity_campaign.start", "channel.charity_campaign.progress", "channel.charity_campaign.stop", "channel.charity_campaign.donate"}
 CHARITY_EVENT_VERSION = "1"
+CHANNEL_UPDATE_TYPE = "channel.update"
+CHANNEL_UPDATE_VERSION = "2"
 
 AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
 AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
@@ -690,6 +692,39 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
         occurred_at=started_at, delivery_id=delivery_id, data=data)
+
+
+def normalize_channel_update_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if (metadata.get("message_type") != "notification"
+            or metadata.get("subscription_type") != CHANNEL_UPDATE_TYPE
+            or metadata.get("subscription_version") != CHANNEL_UPDATE_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a channel update.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "channel update")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub channel update is for a different broadcaster.")
+    data = {"broadcaster_user_id": broadcaster_user_id}
+    for key, maximum in (("broadcaster_user_login", 64), ("broadcaster_user_name", 128),
+                         ("title", 500), ("language", 32), ("category_id", 64),
+                         ("category_name", 256)):
+        value = event.get(key)
+        if not isinstance(value, str) or len(value) > maximum or any(
+                ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
+            raise TwitchEventSubError("EventSub channel update details are invalid.")
+        data[key] = value
+    labels = event.get("content_classification_labels")
+    if (not isinstance(labels, list) or len(labels) > 100
+            or any(not _safe_eventsub_text(label, maximum=128) for label in labels)):
+        raise TwitchEventSubError("EventSub channel update labels are invalid.")
+    data["content_classification_labels"] = list(labels)
+    occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "channel update")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=CHANNEL_UPDATE_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
+        occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
 def normalize_charity_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -1952,6 +1987,12 @@ class TwitchEventSubSubscriptionClient:
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
+    def subscribe_channel_update(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
+        body = {"type": CHANNEL_UPDATE_TYPE, "version": CHANNEL_UPDATE_VERSION,
+                "condition": {"broadcaster_user_id": broadcaster_user_id},
+                "transport": {"method": "websocket", "session_id": session_id}}
+        return self._create_subscription(body, expected_type=CHANNEL_UPDATE_TYPE, session_id=session_id)
+
     def subscribe_charity(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
         results = {}
         for event_type in sorted(CHARITY_EVENT_TYPES):
@@ -3151,6 +3192,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_prediction_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in GOAL_EVENT_TYPES:
                 event = normalize_goal_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type == CHANNEL_UPDATE_TYPE:
+                event = normalize_channel_update_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in CHARITY_EVENT_TYPES:
                 event = normalize_charity_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
@@ -3302,7 +3345,7 @@ class TwitchEventSubWebSocketClient:
                 if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
-                        for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")
+                        for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation")
                     ]
                     self.broadcaster_subscriptions_status = (
                         "enabled" if all(item == "enabled" for item in broadcaster_states)
@@ -3731,6 +3774,16 @@ class TwitchEventSubWebSocketClient:
                 "charity", getattr(self.broadcaster_subscription_client, "subscribe_charity", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[{"type": kind, "version": CHARITY_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(CHARITY_EVENT_TYPES)],
+                expected_session_generation=session_generation, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
+                "channel_updates", getattr(self.broadcaster_subscription_client, "subscribe_channel_update", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": CHANNEL_UPDATE_TYPE, "version": CHANNEL_UPDATE_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}],
                 expected_session_generation=session_generation, **common,
             )
             if self._stop.is_set():
