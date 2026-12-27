@@ -114,7 +114,8 @@ class TwitchModerationClient:
         if (isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int)
                 or not 1 <= duration_seconds <= 1_209_600):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Timeout duration is outside the supported range.")
-        if not isinstance(reason, str) or len(reason) > 500:
+        if (not isinstance(reason, str) or len(reason) > 500
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in reason)):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Timeout reason is invalid.")
         moderator_id = _authorized_moderator_id(self.oauth)
         if moderator_id is None:
