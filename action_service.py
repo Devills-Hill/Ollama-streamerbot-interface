@@ -3028,11 +3028,11 @@ class NativeActionService:
                 context.variables.set("twitchChannelLanguageOutcomeUnknown",unknown)
                 if unknown: return StepExecutionOutcome("Channel language outcome unknown. Verify Twitch before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
                 return StepExecutionOutcome("Twitch rejected the channel language update.")
+            if result is not True:
+                context.variables.set("twitchChannelLanguageOutcomeUnknown",True)
+                return StepExecutionOutcome("Channel language outcome unknown. Verify Twitch before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
             context.variables.set("twitchChannelLanguageUpdated",True)
-            values={"confirmed":True,"broadcaster_id":bid,"language":language}
-            if isinstance(result,dict): values.update(result)
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
-            return StepExecutionOutcome(result=values,has_result=True)
+            return StepExecutionOutcome(result={"confirmed":True,"broadcaster_id":bid,"language":language,"outcome_unknown":False},has_result=True)
 
 
         def twitch_channel_set_tags(config,context,cancellation):
@@ -3056,11 +3056,11 @@ class NativeActionService:
                 context.variables.set("twitchChannelTagsOutcomeUnknown",unknown)
                 if unknown: return StepExecutionOutcome("Channel tag outcome unknown. Verify Twitch before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
                 return StepExecutionOutcome("Twitch rejected the channel tag update.")
+            if result is not True:
+                context.variables.set("twitchChannelTagsOutcomeUnknown",True)
+                return StepExecutionOutcome("Channel tag outcome unknown. Verify Twitch before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
             context.variables.set("twitchChannelTagsUpdated",True)
-            values={"confirmed":True,"broadcaster_id":bid,"tags":tags}
-            if isinstance(result,dict): values.update(result)
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
-            return StepExecutionOutcome(result=values,has_result=True)
+            return StepExecutionOutcome(result={"confirmed":True,"broadcaster_id":bid,"tags":tags,"outcome_unknown":False},has_result=True)
 
 
         def twitch_channel_set_category(config,context,cancellation):
@@ -3085,11 +3085,11 @@ class NativeActionService:
                 context.variables.set("twitchChannelCategoryOutcomeUnknown",unknown)
                 if unknown: return StepExecutionOutcome("Category outcome unknown. Verify Twitch before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
                 return StepExecutionOutcome("Twitch rejected the channel category update.")
+            if result is not True:
+                context.variables.set("twitchChannelCategoryOutcomeUnknown",True)
+                return StepExecutionOutcome("Category outcome unknown. Verify Twitch before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
             context.variables.set("twitchChannelCategoryUpdated",True)
-            values={"confirmed":True,"broadcaster_id":bid}
-            if isinstance(result,dict): values.update(result)
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
-            return StepExecutionOutcome(result=values,has_result=True)
+            return StepExecutionOutcome(result={"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False},has_result=True)
 
 
         def twitch_channel_set_branded_content(config,context,cancellation):
@@ -3114,11 +3114,11 @@ class NativeActionService:
                 context.variables.set("twitchBrandedContentOutcomeUnknown",unknown)
                 if unknown: return StepExecutionOutcome("Branded-content update outcome unknown. Read the channel state before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
                 return StepExecutionOutcome("Twitch rejected the branded-content update.")
+            if result is not True:
+                context.variables.set("twitchBrandedContentOutcomeUnknown",True)
+                return StepExecutionOutcome("Branded-content update outcome unknown. Read the channel state before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
             context.variables.set("twitchBrandedContentUpdated",True)
-            values={"confirmed":True,"broadcaster_id":bid,"is_branded_content":enabled}
-            if isinstance(result,dict): values.update(result)
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
-            return StepExecutionOutcome(result=values,has_result=True)
+            return StepExecutionOutcome(result={"confirmed":True,"broadcaster_id":bid,"is_branded_content":enabled,"outcome_unknown":False},has_result=True)
 
         def twitch_channel_set_content_classification_labels(config, context, cancellation):
             context.variables.set("twitchContentClassificationLabelsUpdated", False)
