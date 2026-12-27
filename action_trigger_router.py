@@ -1007,10 +1007,22 @@ class NativeActionTriggerRouter:
                 if (isinstance(total, bool) or not isinstance(total, int)
                         or not 0 <= total <= 10_000_000_000 or total < config["minimum_total"]):
                     return False
+            contributions = event.data.get("top_contributions")
+            if "top_contributions" in event.data:
+                if (not isinstance(contributions, list) or len(contributions) > 1000
+                        or any(not isinstance(item, Mapping)
+                               or not isinstance(item.get("type"), str)
+                               or item.get("type") not in {"bits", "subscription", "other"}
+                               or isinstance(item.get("total"), bool)
+                               or not isinstance(item.get("total"), int)
+                               or not 0 <= item["total"] <= 10_000_000_000
+                               or (item.get("user_id") is not None
+                                   and not _is_twitch_user_id(item.get("user_id")))
+                               for item in contributions)):
+                    return False
             contribution_filters = {"contribution_user_id", "contribution_type",
                                     "minimum_contribution_total"} & set(config)
             if contribution_filters:
-                contributions = event.data.get("top_contributions")
                 if not isinstance(contributions, list) or not contributions or len(contributions) > 1000:
                     return False
                 user_id = config.get("contribution_user_id")
