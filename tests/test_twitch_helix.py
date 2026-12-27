@@ -258,6 +258,19 @@ class TwitchHelixTests(unittest.TestCase):
         with self.assertRaises(TwitchHelixMutationUnknownError): self.client.update_channel_branded_content("123",True,"token")
         self.assertEqual(len(self.session.calls),2)
 
+    def test_get_channel_info_rejects_partial_or_malformed_category_metadata(self):
+        base = {"broadcaster_id": "123", "broadcaster_name": "SomeUser"}
+        for metadata in (
+            {"game_id": "509658"},
+            {"game_name": "Just Chatting"},
+            {"game_id": "not-numeric", "game_name": "Just Chatting"},
+        ):
+            with self.subTest(metadata=metadata):
+                self.session.response = FakeResponse(payload={"data": [{**base, **metadata}]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_channel_info("123")
+                self.assertTrue(self.session.response.closed)
+
     def test_get_channel_info_normalizes_helix_classification_label_objects_for_readback(self):
         self.session.response = FakeResponse(payload={"data": [{
             "broadcaster_id": "123", "broadcaster_name": "SomeUser",
