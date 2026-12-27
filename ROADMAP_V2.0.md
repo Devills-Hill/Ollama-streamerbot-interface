@@ -1,3 +1,7 @@
+## 2026-12-28 — Add transactional command/redeem handler dispatch
+
+- Added DispatchGate.dispatch() to reserve capacity, execute handlers outside the lock, commit cooldown/rate accounting only on success, and release reservations on handler exceptions. Provider exception details are not leaked. Added focused success, rollback, invalid-handler and rejection tests; tests not executed.
+
 ## 2026-12-28 — Validate command/redeem dispatch gate capacity
 
 - DispatchGate now validates its clock callback and bounds profile/user state capacities at construction, preventing invalid or unbounded retention settings. Added constructor regression tests; tests not executed.
