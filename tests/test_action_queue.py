@@ -628,6 +628,35 @@ class ActiveActionLookupTests(unittest.TestCase):
 
 
 
+    def test_idempotency_lookup_failure_degrades_and_blocks_admission(self):
+        class LookupFailureJournal:
+            def __init__(self):
+                self.lookup_calls = 0
+                self.record_calls = 0
+            def find_by_idempotency_key(self, key):
+                self.lookup_calls += 1
+                raise OSError("durable dedupe lookup failed")
+            def record(self, job_id, action_id, queue_id, status, **kwargs):
+                self.record_calls += 1
+
+        journal = LookupFailureJournal()
+        scheduler = ActionQueueScheduler(invocation_journal=journal)
+        try:
+            with self.assertRaisesRegex(OSError, "dedupe lookup failed"):
+                scheduler.submit(
+                    "first", lambda cancel: None,
+                    idempotency_key="event-lookup-failure",
+                )
+            self.assertEqual(journal.lookup_calls, 1)
+            self.assertEqual(journal.record_calls, 0)
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+            with self.assertRaisesRegex(OSError, "journal is degraded"):
+                scheduler.submit("second", lambda cancel: None)
+            self.assertEqual(journal.lookup_calls, 1)
+            self.assertEqual(journal.record_calls, 0)
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
+
     def test_terminal_journal_failure_blocks_subsequent_admissions(self):
         class TerminalWriteFailureJournal:
             def record(self, job_id, action_id, queue_id, status):
