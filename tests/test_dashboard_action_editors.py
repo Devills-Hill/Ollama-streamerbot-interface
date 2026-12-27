@@ -61,6 +61,7 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('do{', source[source.index('const exportAll=document.createElement("button")'):source.index('const selected=new Set()', source.index('const exportAll=document.createElement("button")'))])
         self.assertIn('cursors.has(next)', source)
         self.assertIn('pages<100', source)
+        self.assertIn('let next=null,pages=0', source)
         self.assertIn('seen.has(item.id)', source)
         self.assertIn('if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;', source)
         self.assertIn('Pagination safety limit reached', source)

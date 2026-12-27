@@ -414,7 +414,7 @@ async function loadRedemptions(rewardId, requestedCursor){
   exportAll.onclick=async()=>{
    if(busy||loadToken!==redemptionLoadToken)return;
    exportAll.disabled=true;exportPage.disabled=true;
-   const all=[],seen=new Set(),cursors=new Set();let next=cursor||null,pages=0;
+   const all=[],seen=new Set(),cursors=new Set();let next=null,pages=0;
    try{
     do{
      if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;
