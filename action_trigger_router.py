@@ -556,18 +556,69 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.subscription" and "is_gift" in config and (
                 not isinstance(config["is_gift"], bool)):
             return False
-        if trigger.get("type") == "channel.subscription" and "event_types" in config:
+        if trigger.get("type") == "channel.subscription":
             supported_event_types = {
                 "channel.subscribe", "channel.subscription.gift",
                 "channel.subscription.message", "channel.subscription.end",
             }
-            configured_event_types = config["event_types"]
-            if (not isinstance(configured_event_types, list) or not configured_event_types
-                    or len(configured_event_types) > len(supported_event_types)
-                    or any(not isinstance(item, str) or item not in supported_event_types
-                           for item in configured_event_types)
-                    or len(set(configured_event_types)) != len(configured_event_types)):
+            if event.provider != "twitch" or event.event_type not in supported_event_types:
                 return False
+            configured_event_types = config.get("event_types")
+            if configured_event_types is not None:
+                if (not isinstance(configured_event_types, list) or not configured_event_types
+                        or len(configured_event_types) > len(supported_event_types)
+                        or any(not isinstance(item, str) or item not in supported_event_types
+                               for item in configured_event_types)
+                        or len(set(configured_event_types)) != len(configured_event_types)
+                        or event.event_type not in configured_event_types):
+                    return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for key in ("broadcaster_user_login",):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name",):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            is_anonymous = event.data.get("is_anonymous", False)
+            if type(is_anonymous) is not bool:
+                return False
+            actor_id = event.data.get("user_id")
+            if actor_id is None:
+                if event.event_type != "channel.subscription.gift" or not is_anonymous:
+                    return False
+            elif not _is_twitch_user_id(actor_id):
+                return False
+            for key in ("user_login",):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            user_name = event.data.get("user_name")
+            if user_name is not None and (not isinstance(user_name, str) or not user_name.strip()
+                    or len(user_name) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in user_name)):
+                return False
+            tier = event.data.get("tier")
+            if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
+                return False
+            if "is_gift" in event.data and type(event.data["is_gift"]) is not bool:
+                return False
+            for key in ("cumulative_months", "streak_months", "duration_months", "total"):
+                if key in event.data and (type(event.data[key]) is not int
+                        or not 0 <= event.data[key] <= 10_000_000):
+                    return False
+            message = event.data.get("message")
+            if message is not None:
+                if (not isinstance(message, Mapping) or not isinstance(message.get("text"), str)
+                        or len(message["text"]) > 5000 or "\\x00" in message["text"]):
+                    return False
         if trigger.get("type") == "channel.chat.message_moderation":
             if event.provider != "twitch":
                 return False
@@ -674,7 +725,7 @@ class NativeActionTriggerRouter:
                     or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
                     or not isinstance(reward_title, str) or not reward_title.strip() or len(reward_title) > 100
                     or type(reward_cost) is not int or not 0 <= reward_cost <= 10_000_000
-                    or status not in {"unfulfilled", "fulfilled", "canceled"}
+                    or not isinstance(status, str) or status not in {"unfulfilled", "fulfilled", "canceled"}
                     or not isinstance(user_input, str) or len(user_input) > 500):
                 return False
             for key in ("user_login",):
