@@ -2507,3 +2507,8 @@
 ## 2026-12-27 — Align template suggestions with the actual action event context
 - Corrected Twitch template paths to resolve from `event.*`, matching the trigger router's execution argument shape (the normalized EventSub `data` object is already the event root). Catalogue snapshots now deep-copy template-field pairs so callers cannot mutate shared schema constants.
 - Added regressions for path roots, detached schema snapshots and the catalogue API response. Tests added, not executed.
+
+
+## 2026-12-27 — Add searchable event-field preview to action templates
+- Replaced the long insert-button list with a searchable live field preview showing each field's group, human-readable description and exact nested path. Filtering matches path, description and trigger group; insertion retains the existing selection-aware template behavior and accessible button labels.
+- Added a dashboard contract regression. Test added, not executed.
