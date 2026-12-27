@@ -58,6 +58,45 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise ValueError("Only normalized Twitch events are supported.")
     if event.account_id is not None and event.account_id != event.channel_id:
         raise ValueError("Normalized Twitch event account does not match its broadcaster channel.")
+    if event.event_type in {"automod.message.hold", "automod.message.update"}:
+        data = event.data
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or not isinstance(data.get("message"), dict)
+                or not isinstance(data["message"].get("text"), str)
+                or not isinstance(data.get("user_id"), str)
+                or not isinstance(data.get("moderator_user_id"), str)):
+            raise ValueError("Normalized Twitch AutoMod event is incomplete.")
+        held = event.event_type == "automod.message.hold"
+        if held:
+            level, category, held_at = data.get("level"), data.get("category"), data.get("held_at")
+            if (isinstance(level, bool) or not isinstance(level, int)
+                    or not 0 <= level <= 100 or not isinstance(category, str)
+                    or not category.strip() or not isinstance(held_at, str) or not held_at.strip()):
+                raise ValueError("Normalized Twitch AutoMod hold details are incomplete.")
+        else:
+            status = data.get("status")
+            if status not in {"approved", "denied"}:
+                raise ValueError("Normalized Twitch AutoMod decision is invalid.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch",
+            "type": "AutoModMessageHeld" if held else "AutoModMessageModerationUpdated",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "user": {"userId": data["user_id"], "userLogin": data.get("user_login"),
+                         "userName": data.get("user_name")},
+                "moderator": {"userId": data["moderator_user_id"],
+                              "userLogin": data.get("moderator_user_login"),
+                              "userName": data.get("moderator_user_name")},
+                "broadcaster": {"userId": event.channel_id,
+                                "userLogin": data.get("broadcaster_user_login"),
+                                "userName": data.get("broadcaster_user_name")},
+                "messageId": data.get("message_id"), "message": data["message"],
+                "level": data.get("level"), "category": data.get("category"),
+                "heldAt": data.get("held_at"), "status": data.get("status"),
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "account_id": event.account_id},
+            },
+        }
     if event.event_type in {"channel.chat.user_message_hold", "channel.chat.user_message_update"}:
         data = event.data
         if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("message"), dict):
