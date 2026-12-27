@@ -33,7 +33,7 @@ VALIDATE_URL = "https://id.twitch.tv/oauth2/validate"
 REQUIRED_CHAT_SCOPES = frozenset({"user:read:chat", "user:write:chat", "moderator:read:followers"})
 REQUIRED_BROADCASTER_SCOPES = frozenset({
     "channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips",
-    "channel:manage:redemptions", "moderator:read:followers",
+    "channel:manage:redemptions", "moderator:read:followers", "channel:moderate",
 })
 OPTIONAL_BROADCASTER_SCOPES = frozenset({"channel:read:ads", "channel:manage:broadcast", "clips:edit"})
 REQUESTED_BROADCASTER_SCOPES = REQUIRED_BROADCASTER_SCOPES | OPTIONAL_BROADCASTER_SCOPES
