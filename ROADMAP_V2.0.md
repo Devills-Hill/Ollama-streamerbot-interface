@@ -1,3 +1,8 @@
+## 2026-12-27 — Add Core Text Slice
+
+- Added `core.text.slice` to extract a character-indexed range from an invocation text variable. Start/end are validated as bounded non-negative integers, the end is exclusive, and invalid ranges preserve the destination.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
 ## 2026-12-27 — Add Core Text Length
 
 - Added `core.text.length` to count Unicode code points or UTF-8 bytes from a text variable and store the numeric result in an invocation variable. Input is bounded to 16 KiB and invalid configuration leaves the destination unchanged.
