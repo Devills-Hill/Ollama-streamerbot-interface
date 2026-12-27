@@ -2611,3 +2611,26 @@ class TwitchAdBreakActionFilterTests(unittest.TestCase):
         trigger = action("ad-break-duration", "channel.ad_break.begin",
                          config={"minimum_duration_seconds": 1})
         self.assertEqual(NativeActionTriggerRouter().route(event, [trigger]), [])
+
+
+class TwitchStreamMarkerPositionRangeTests(unittest.TestCase):
+    def test_stream_marker_position_range(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.stream_marker",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="marker-range",
+            data={"description": "Highlight", "position_seconds": 300},
+        )
+        router = NativeActionTriggerRouter()
+        match = action("marker-range", "channel.stream_marker", config={
+            "minimum_position_seconds": 240, "maximum_position_seconds": 360})
+        self.assertEqual(len(router.route(event, [match])), 1)
+        for config in (
+            {"minimum_position_seconds": 301},
+            {"maximum_position_seconds": 299},
+            {"minimum_position_seconds": 400, "maximum_position_seconds": 200},
+            {"maximum_position_seconds": True},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("marker-reject",
+                    "channel.stream_marker", config=config)]), [])

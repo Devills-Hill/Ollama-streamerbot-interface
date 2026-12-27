@@ -1,3 +1,6 @@
+## 2026-12-27 — Add Twitch Stream Marker position range filters
+- Stream Marker Actions now support a maximum position alongside the existing minimum, enabling bounded position windows. Bounds are limited to valid stream offsets, cross-validated, and missing/malformed event positions fail closed when configured. Added focused regression coverage; tests not executed.
+
 ## 2026-12-27 — Add Twitch Ad Break Action filters
 - Native Ad Break Actions now support minimum/maximum duration and automatic-versus-manual filtering. Duration bounds are validated and missing duration data fails closed when a duration filter is configured. Added focused routing regressions; tests not executed.
 

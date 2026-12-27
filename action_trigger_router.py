@@ -299,7 +299,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") in {"stream.online", "stream.offline"}:
             allowed = common_keys | {"stream_id", "stream_type"}
         elif trigger.get("type") == "channel.stream_marker":
-            allowed = common_keys | {"description_contains", "minimum_position_seconds"}
+            allowed = common_keys | {"description_contains", "minimum_position_seconds", "maximum_position_seconds"}
         elif trigger.get("type") == "channel.charity":
             allowed = common_keys | {"event_types", "currency", "minimum_amount", "user_id", "user_login"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
@@ -1093,12 +1093,23 @@ class NativeActionTriggerRouter:
                     or not isinstance(config["description_contains"], str)
                     or config["description_contains"].casefold() not in description.casefold()):
                 return False
-            if "minimum_position_seconds" in config and (
-                    isinstance(position, bool) or not isinstance(position, int)
-                    or isinstance(config["minimum_position_seconds"], bool)
-                    or not isinstance(config["minimum_position_seconds"], int)
-                    or position < config["minimum_position_seconds"]):
+            for key in ("minimum_position_seconds", "maximum_position_seconds"):
+                if key in config and (
+                        isinstance(config[key], bool) or not isinstance(config[key], int)
+                        or not 0 <= config[key] <= 86400):
+                    return False
+            if ("minimum_position_seconds" in config and "maximum_position_seconds" in config
+                    and config["minimum_position_seconds"] > config["maximum_position_seconds"]):
                 return False
+            if "minimum_position_seconds" in config or "maximum_position_seconds" in config:
+                if isinstance(position, bool) or not isinstance(position, int) or not 0 <= position <= 86400:
+                    return False
+                if ("minimum_position_seconds" in config
+                        and position < config["minimum_position_seconds"]):
+                    return False
+                if ("maximum_position_seconds" in config
+                        and position > config["maximum_position_seconds"]):
+                    return False
         if trigger.get("type") == "channel.charity":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
