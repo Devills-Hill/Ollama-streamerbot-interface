@@ -530,7 +530,26 @@ async function loadHistory(profileId,offset=0){
   try{const result=await api("/api/v1/commands-redeems/history/delete",{method:"POST",body:JSON.stringify({expected_revision:historyRevision})});historyRevision=result.revision;status("Deleted all "+result.removed+" retained history record(s).");await loadHistory(profileId,0);}
   catch(error){status("History was not deleted. Refresh and retry if appropriate. "+error.message);clearAll.disabled=false;}
   finally{busy=false;}
- };controls.append(clearAll);panel.append(controls);
+ };controls.append(clearAll);
+ const exportCsv=document.createElement("button");exportCsv.type="button";exportCsv.className="secondary";exportCsv.textContent="Export matching history (CSV)";
+ exportCsv.title="Export all retained records matching this profile and outcome filter.";
+ exportCsv.onclick=async()=>{
+  if(busy)return;const exportToken=historyLoadToken;exportCsv.disabled=true;
+  try{
+   const exportQuery=new URLSearchParams({profile_id:profileId,limit:"2000",offset:"0"});if(historyOutcome)exportQuery.set("outcome",historyOutcome);
+   const exported=await api("/api/v1/commands-redeems/history?"+exportQuery.toString());
+   if(exportToken!==historyLoadToken)return;
+   const records=Array.isArray(exported.records)?exported.records:[];
+   const columns=["occurred_at","outcome","event_fingerprint"];
+   const cell=value=>{const text=String(value??"");return /[",\\r\\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;};
+   const csv="\\uFEFF"+[columns,...records.map(record=>columns.map(key=>record[key]??""))].map(row=>row.map(cell).join(",")).join("\\r\\n");
+   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+   const link=document.createElement("a");link.href=url;link.download="commands-redeems-history-"+new Date().toISOString().replace(/[:.]/g,"-")+".csv";
+   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   status("Exported "+records.length+" of "+(Number.isSafeInteger(exported.matching)?exported.matching:records.length)+" matching history record(s).");
+  }catch(error){if(exportToken===historyLoadToken)status("History export failed: "+error.message);}
+  finally{exportCsv.disabled=false;}
+ };controls.append(exportCsv);panel.append(controls);
  const list=document.createElement("ol");
  try{
   const query=new URLSearchParams({profile_id:profileId,limit:"20",offset:String(offset)});if(historyOutcome)query.set("outcome",historyOutcome);

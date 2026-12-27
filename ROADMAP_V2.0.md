@@ -1,3 +1,7 @@
+## 2026-12-27 — Export filtered Commands & Redeems dispatch history
+- Added a one-click CSV export for all retained history matching the selected profile and outcome filter, with proper CSV quoting, UTF-8 BOM, and stale-selection protection.
+- Added a focused dashboard regression test. Tests not executed.
+
 ## 2026-12-27 — Revalidate broadcaster grants for native Twitch reads
 - Extended the shared Helix read fence with a fail-closed final OAuth check and applied it to creator goals, custom rewards/redemptions, stream schedules, subscriber totals, and follower lookups.
 - Added runtime-boundary validation for creator-goal and stream-schedule reads plus poll create/terminate requests, preventing malformed IDs/cursors from reaching OAuth/session work. Focused regression tests added; not executed.

@@ -45,3 +45,12 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn("if(currentLoad!==pageLoadToken)return;", load)
         self.assertIn("if(currentLoad===pageLoadToken)status(", load)
         self.assertIn('if(currentLoad===pageLoadToken)status("Could not load profiles:', load)
+
+    def test_commands_redeems_history_exports_filtered_csv(self):
+        source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('textContent="Export matching history (CSV)"', source)
+        self.assertIn('exportQuery.set("outcome",historyOutcome)', source)
+        self.assertIn('limit:"2000"', source)
+        self.assertIn('new Blob([csv],{type:"text/csv;charset=utf-8"})', source)
+        self.assertIn('text.replace(/"/g,\'""\')', source)
+        self.assertIn('if(exportToken!==historyLoadToken)return;', source)
