@@ -904,7 +904,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 if all(isinstance(item, str) for item in values):
                     pass
                 elif all(isinstance(item, (int, float)) and not isinstance(item, bool)
-                         and math.isfinite(item) for item in values):
+                         and (not isinstance(item, float) or math.isfinite(item))
+                         for item in values):
                     pass
                 else:
                     return StepExecutionOutcome("Array sorting supports homogeneous strings or finite numbers only.")
