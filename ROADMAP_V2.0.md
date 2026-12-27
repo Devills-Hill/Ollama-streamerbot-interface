@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch redemption mutation identity validation
+- Tightened both direct redemption updates and reconciliation: broadcaster IDs are bounded numeric Twitch IDs; reward and redemption IDs must be bounded printable ASCII tokens without whitespace or control characters. Invalid identifiers are rejected before any Helix mutation or exact-state lookup. Added regression coverage for malformed IDs and oversized broadcaster IDs.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch redemption reconciliation response integrity
 - Exact-ID reconciliation now requires a single terminal-state-valid redemption record and rejects any unexpected pagination cursor. Malformed or ambiguous lookup responses cannot trigger fulfilment/cancellation mutations. Added regression coverage for unknown statuses and unexpected extra-page cursors.
 - Tests added but not executed.
