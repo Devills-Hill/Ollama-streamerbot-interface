@@ -7438,3 +7438,53 @@ class GuestStarRevocationTests(unittest.TestCase):
         })
         self.assertEqual(status["shared_chat"]["status"], "enabled")
         self.assertEqual(self.client.state, "connected")
+
+
+class TwitchEventSubRetiringSessionRevocationTests(unittest.TestCase):
+    def test_retiring_socket_revocation_cannot_mutate_replacement_session(self):
+        from twitch_eventsub import TwitchEventSubWebSocketClient, FOLLOW_EVENT_TYPE
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        client._session_id = "replacement-session"
+        client._session_generation = 8
+        client._session_ready = True
+        client.optional_subscription_status = {
+            "follows": {"status": "enabled", "reason": "", "events": {
+                FOLLOW_EVENT_TYPE: {"status": "enabled", "reason": ""},
+            }},
+        }
+        frame = {
+            "metadata": {"message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "authorization_revoked",
+            }},
+        }
+        client._handle_frame(
+            frame, expected_session_id="retiring-session",
+            expected_session_generation=7,
+        )
+        self.assertEqual(client.state, "stopped")
+        self.assertEqual(client._session_id, "replacement-session")
+        self.assertEqual(client.optional_subscription_status["follows"]["events"][FOLLOW_EVENT_TYPE]["status"], "enabled")
+        self.assertEqual(client.diagnostics()["subscription_revocations"], [])
+        self.assertFalse(client._stop.is_set())
+
+    def test_current_session_authorization_revocation_still_stops_worker(self):
+        from twitch_eventsub import TwitchEventSubWebSocketClient, FOLLOW_EVENT_TYPE
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        client._session_id = "active-session"
+        client._session_generation = 3
+        client._session_ready = True
+        client._handle_frame({
+            "metadata": {"message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "authorization_revoked",
+            }},
+        }, expected_session_id="active-session", expected_session_generation=3)
+        self.assertTrue(client._stop.is_set())
+        self.assertEqual(client.state, "authorization_revoked")
