@@ -3593,12 +3593,14 @@ class NativeActionService:
             bid = args.get("broadcaster_id") or args.get("channel_id")
             reward_id = interpolate_template(config.get("reward_id", ""), context.arguments, context.variables)
             after = interpolate_template(config["after"], context.arguments, context.variables) if config.get("after") is not None else None
-            status = config.get("status", "UNFULFILLED")
+            redemption_id = config.get("redemption_id")
+            # Exact reconciliation must include terminal states by default.
+            status = config.get("status", None if redemption_id is not None else "UNFULFILLED")
             first = config.get("first", 50)
             base = config.get("variable_name", "twitchRedemptions")
             if (not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal()
                     or not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
-                    or status not in ("UNFULFILLED", "FULFILLED", "CANCELED")
+                    or (status is not None and status not in ("UNFULFILLED", "FULFILLED", "CANCELED"))
                     or type(first) is not int or not 1 <= first <= 50
                     or (after is not None and (not isinstance(after, str) or not after or len(after) > 512))
                     or not isinstance(base, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", base)
@@ -3615,11 +3617,10 @@ class NativeActionService:
                 return StepExecutionOutcome("Redemption lookup was cancelled.")
             try:
                 lookup_options = {"status": status, "first": first, "after": after}
-                # Supplying redemption_id switches the Helix lookup to an
-                # exact identity query, making it suitable for reconciling an
-                # update whose PATCH acknowledgement was lost.
-                if config.get("redemption_id") is not None:
-                    lookup_options["redemption_id"] = config["redemption_id"].strip()
+                # Exact identity reconciliation omits the status filter unless
+                # the workflow explicitly supplies one.
+                if redemption_id is not None:
+                    lookup_options["redemption_id"] = redemption_id.strip()
                 page = self.twitch_redemptions_lookup(
                     bid, reward_id.strip(), **lookup_options,
                 )
