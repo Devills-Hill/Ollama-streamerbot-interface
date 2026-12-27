@@ -210,3 +210,6 @@
 
 ## 2026-12-27 — Broaden native Twitch actor identity aliases
 - Extended generic EventSub Action dispatch to recognize additional Twitch adapter identity aliases (target/banned user, requestor, and nested target/gifter/subscriber identities) while retaining the existing trusted envelope boundary. Tests not executed.
+
+## 2026-12-27 — Correct Twitch lifecycle actor regression fixtures
+- Fixed the native EventSub dispatch matrix to populate scalar actor-ID fields with realistic IDs instead of empty arrays, and model both Shield Mode edges with nested moderator identities. This makes actor assertions meaningful against adapter-shaped payloads. Tests not executed.

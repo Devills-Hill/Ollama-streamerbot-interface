@@ -1203,7 +1203,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "title": "Will it happen?",
                     **(
                         {"moderator": {"userId": "moderator-1"}}
-                        if runtime_type == "ShieldModeBegin" else {payload_key: []}
+                        if runtime_type in {"ShieldModeBegin", "ShieldModeEnd"}
+                        else {payload_key: item_id if payload_key in {
+                            "user_id", "moderator_user_id", "requester_user_id",
+                        } else []}
                     ),
                     **({"event_type": event_kind} if event_kind is not None else {}),
                     "meta": {"provider": "twitch", "channel_id": "channel-1",
