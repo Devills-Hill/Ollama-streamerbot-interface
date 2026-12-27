@@ -5121,3 +5121,30 @@ class TwitchSubscriptionIdentityAndCounterRegressionTests(unittest.TestCase):
         event.data.pop("user_login")
         event.data.pop("user_name")
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchChannelUpdatePayloadBoundsRegressionTests(unittest.TestCase):
+    def test_channel_update_rejects_oversized_title_without_filter(self):
+        trigger = {"type": "channel.update", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.update",
+            data={"title": "x" * 141})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_channel_update_rejects_malformed_category_id(self):
+        trigger = {"type": "channel.update", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.update",
+            data={"category_id": "not-numeric"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_channel_update_rejects_duplicate_content_labels(self):
+        trigger = {"type": "channel.update", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.update",
+            data={"content_classification_labels": ["Gambling", "Gambling"]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_channel_update_accepts_valid_unfiltered_metadata(self):
+        trigger = {"type": "channel.update", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.update",
+            data={"title": "A stream", "category_id": "123", "category_name": "Games",
+                "language": "en", "content_classification_labels": ["Gambling"]})
+        self.assertTrue(matches_trigger(trigger, event))
