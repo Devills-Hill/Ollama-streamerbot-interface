@@ -864,6 +864,19 @@ class TwitchHelixClient:
             return
         expires_at = self._profile_cache_clock() + lifetime
         with self._profile_cache_lock:
+            if profile is not None:
+                # A profile can be renamed or an old login can be reassigned.
+                # Remove aliases that conflict with its stable ID or current login.
+                conflicting = {
+                    cache_key for cache_key, (_, cached_profile) in self._profile_cache.items()
+                    if cached_profile is not None and (
+                        cached_profile.user_id == profile.user_id
+                        or cached_profile.login.casefold() == profile.login.casefold()
+                    )
+                }
+                conflicting.add("login:" + profile.login.casefold())
+                for cache_key in conflicting:
+                    self._profile_cache.pop(cache_key, None)
             for key in keys:
                 self._profile_cache[key] = (expires_at, profile)
                 self._profile_cache.move_to_end(key)
