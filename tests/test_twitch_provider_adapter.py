@@ -2910,3 +2910,42 @@ class NativeTwitchChatClearIdentityValidationTests(unittest.TestCase):
             with self.subTest(event_type=event_type, overrides=overrides):
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(self._event(event_type, **overrides))
+
+
+class NativeTwitchWarningIdentityValidationTests(unittest.TestCase):
+    def _event(self, event_type, **overrides):
+        data = {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "200",
+                "user_login": "viewer", "user_name": "Viewer"}
+        if event_type == "channel.warning.send":
+            data.update({"moderator_user_id": "300", "moderator_user_login": "mod",
+                         "moderator_user_name": "Moderator", "reason": "Be respectful"})
+        data.update(overrides)
+        return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100", occurred_at="2026-12-27T07:00:00Z",
+            delivery_id="warning-event", data=data)
+
+    def test_warning_send_maps_complete_participants_and_reason(self):
+        mapped = normalized_twitch_event_to_runtime(self._event("channel.warning.send"))
+        self.assertEqual(mapped["type"], "ChannelWarningSent")
+        self.assertEqual(mapped["data"]["moderator_user_id"], "300")
+        self.assertEqual(mapped["data"]["reason"], "Be respectful")
+
+    def test_warning_acknowledgement_maps_complete_broadcaster_and_target(self):
+        mapped = normalized_twitch_event_to_runtime(self._event("channel.warning.acknowledge"))
+        self.assertEqual(mapped["type"], "ChannelWarningAcknowledged")
+        self.assertEqual(mapped["data"]["user_id"], "200")
+
+    def test_warning_events_reject_incomplete_required_identity_or_details(self):
+        cases = [
+            ("channel.warning.send", {"broadcaster_user_login": ""}),
+            ("channel.warning.send", {"user_login": ""}),
+            ("channel.warning.send", {"moderator_user_id": ""}),
+            ("channel.warning.send", {"moderator_user_name": ""}),
+            ("channel.warning.send", {"reason": None}),
+            ("channel.warning.acknowledge", {"user_name": ""}),
+        ]
+        for event_type, overrides in cases:
+            with self.subTest(event_type=event_type, overrides=overrides):
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(self._event(event_type, **overrides))

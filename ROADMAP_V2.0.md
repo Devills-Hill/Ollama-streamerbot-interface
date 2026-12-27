@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate native Twitch warning event identities
+- Runtime mapping now requires complete broadcaster and target identity for warning events, moderator identity and warning details for sends, and adds focused positive/malformed payload regressions. Tests added, not executed.
+
 ## 2026-12-27 — Validate native Twitch chat-clear identities
 - Runtime mapping now requires complete broadcaster identity for chat-clear events and complete target-user identity for per-user clears; added positive and malformed-payload regressions. Tests added, not executed.
 

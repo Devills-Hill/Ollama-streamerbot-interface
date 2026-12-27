@@ -237,9 +237,17 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in WARNING_EVENT_TYPES:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("user_id"), str):
-            raise ValueError("Normalized Twitch warning event is incomplete.")
         is_send = event.event_type == "channel.warning.send"
+        required = ("broadcaster_user_login", "broadcaster_user_name",
+                    "user_id", "user_login", "user_name")
+        if is_send:
+            required += ("moderator_user_id", "moderator_user_login", "moderator_user_name")
+            if (data.get("reason") is None and data.get("chat_rules_cited") is None):
+                raise ValueError("Normalized Twitch warning-send event has no warning details.")
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in required)):
+            raise ValueError("Normalized Twitch warning event has incomplete broadcaster, target or moderator identity.")
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChannelWarningSent" if is_send else "ChannelWarningAcknowledged", "delivery_id": event.delivery_id,
             "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
