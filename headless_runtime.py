@@ -217,6 +217,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_channel_branded_content_update=self.set_twitch_channel_branded_content,
             twitch_content_classification_labels_update=self.set_twitch_content_classification_labels,
             twitch_channel_category_update=self.set_twitch_channel_category,
+            twitch_channel_tags_update=self.set_twitch_channel_tags,
             twitch_stream_marker_create=self.create_twitch_stream_marker,
             twitch_clip_create=self.create_twitch_clip,
             twitch_viewer_count_lookup=self.get_twitch_channel_viewer_count,
@@ -5264,6 +5265,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         game_id=game if game.isdigit() else helix.resolve_game_id(game)["game_id"]
         helix.update_channel_category(broadcaster_id,game_id,oauth.get_valid_access_token())
         return {"game_id":game_id}
+
+
+    def set_twitch_channel_tags(self, broadcaster_id: str, tags: list[str]) -> bool:
+        """Replace channel tags only for the connected matching broadcaster."""
+        adapter = self.native_twitch_adapter
+        oauth = getattr(adapter, "broadcaster_oauth", None) if adapter is not None else None
+        if oauth is None:
+            raise PermissionError("A connected broadcaster account is required.")
+        status = oauth.store.status()
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id
+                or not isinstance(scopes, list) or "channel:manage:broadcast" not in scopes):
+            raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
+        return self._get_native_twitch_helix_client().update_channel_tags(
+            broadcaster_id, tags, oauth.get_valid_access_token()
+        )
 
 
     def create_twitch_clip(self,broadcaster_id: str,has_delay: bool=False)->dict[str,str]:

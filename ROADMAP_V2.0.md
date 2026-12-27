@@ -177,3 +177,6 @@
 
 ## 2026-12-27 — Twitch channel tag mutation transport
 - Added broadcaster-authorized Helix channel tag replacement with strict list, uniqueness and per-tag bounds; confirmed 204 handling and explicit ambiguous-outcome classification to prevent blind retries. Focused transport validation and failure tests added; not executed. Native Action/runtime/dashboard exposure remains next.
+
+## 2026-12-27 — Native Twitch channel tag Action/runtime
+- Exposed tag replacement through the connected broadcaster runtime with exact identity and `channel:manage:broadcast` checks; added guarded Action execution, strict persisted-config validation, and a dashboard editor. Transport tests added; Action/runtime regression coverage and execution remain pending.

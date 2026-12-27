@@ -7015,6 +7015,12 @@ void initialiseDashboardAccess();
       const delay=make("input");delay.type="checkbox";delay.checked=step.config.has_delay===true;
       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Add short delay"),delay,make("p","Creates one clip from the broadcaster's current live stream. Requires the matching broadcaster grant with clips:edit. A timeout or unreadable acknowledgement may still have created a clip; check Twitch Clips before retrying."));
       readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),has_delay:delay.checked});
+     }else if(step.type==="twitch.channel.set_tags"){
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional broadcaster ID";
+      const tags=make("textarea");tags.rows=4;tags.value=Array.isArray(step.config.tags)?step.config.tags.join("\n"):"";
+      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Channel tags (one per line, up to 10)"),tags,
+       make("p","Replaces the broadcaster's current Twitch tags. Each tag must be 1–25 characters. Requires the matching broadcaster's channel:manage:broadcast grant. If the result is ambiguous, verify the channel in Twitch before retrying."));
+      readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),tags:tags.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});
      }else if(step.type==="twitch.channel.set_category"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional broadcaster ID";
       const game=make("input");game.maxLength=100;game.value=step.config.game||"";game.placeholder="Exact Twitch category name or canonical game ID";
