@@ -486,6 +486,7 @@ class NativeActionService:
                         or isinstance(duration, bool) or not isinstance(duration, int)
                         or (mode == "follower" and not 0 <= duration <= 129600)
                         or (mode == "non_moderator_delay" and duration not in (2, 4, 6))
+                        or (mode == "shield_mode" and duration != 0)
                         or not callable(safety_check) or not _safety_check_allows(safety_check)):
                     return StepExecutionOutcome("Chat mode settings or runtime authorization are invalid.")
                 final_safety_check = execution_safety_check(context, cancellation, safety_check)
@@ -2779,6 +2780,7 @@ class NativeActionService:
             ("twitch.chat.emote_mode.set", twitch_emote_mode),
             ("twitch.chat.unique_chat_mode.set", twitch_unique_chat_mode),
             ("twitch.chat.non_moderator_delay.set", twitch_non_moderator_delay),
+            ("twitch.shield_mode.set", twitch_chat_mode("shield_mode")),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
