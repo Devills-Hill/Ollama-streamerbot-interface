@@ -1269,3 +1269,6 @@
 - Hardened pin, update-pin and unpin HTTP 204 acknowledgements: only empty bounded responses confirm the mutation; unexpected or interrupted response streams remain `unknown` to prevent unsafe retries.
 - Hardened blocked-term removal HTTP 204 handling: only an empty bounded acknowledgement confirms deletion; unexpected or interrupted response bodies return `unknown` to prevent unsafe retries.
 - Hardened AutoMod approve/deny HTTP 204 acknowledgements: only an empty bounded response confirms the decision; unexpected or interrupted response streams remain `unknown` to avoid unsafe repeated moderation actions.
+
+
+- Hardened slow-mode, chat-color and chat-mode HTTP 204 acknowledgements: only empty bounded response streams confirm settings mutations; unexpected or interrupted response bodies remain outcome-unknown to prevent false success and unsafe retries. Added focused transport regression coverage. Tests added, not executed.
