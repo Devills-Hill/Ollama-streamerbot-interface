@@ -74,6 +74,12 @@ class RecoveryAuditStoreTests(unittest.TestCase):
             self.store.append("native_action_invocation_journal_restored", {"replayed": True})
         self.assertFalse(self.path.exists())
 
+    def test_deeply_nested_audit_record_is_reported_as_integrity_error(self):
+        self.path.write_bytes(b'["' + b'[' * 2000 + b'0' + b']' * 2000 + b'"]\\n')
+        self.path.chmod(0o600)
+        with self.assertRaises(audit.RecoveryAuditIntegrityError):
+            self.store.snapshot()
+
     def test_oversized_file_is_rejected(self):
         self.path.write_bytes(b"x" * (audit.MAX_BYTES + 1))
         self.path.chmod(0o600)
