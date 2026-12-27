@@ -694,7 +694,6 @@ class NativeTwitchProviderAdapter:
             raise ValueError("Redemption reconciliation interval must be 30 to 86400 seconds.")
         self._redemption_reconcile_interval = redemption_reconcile_interval
         self._redemption_reconcile_cursor = 0
-        self._redemption_reconcile_status_cursor = 0
         self._redemption_reconcile_item_cursors: dict[str, int] = {}
         self._redemption_reconcile_stop = threading.Event()
         self._redemption_reconcile_thread = None
@@ -1445,11 +1444,6 @@ class NativeTwitchProviderAdapter:
             else:
                 grouped = {}
                 self._redemption_reconcile_item_cursors.clear()
-            query_statuses = ("FULFILLED", "CANCELED", "UNFULFILLED")
-            query_status = query_statuses[
-                self._redemption_reconcile_status_cursor % len(query_statuses)
-            ]
-            self._redemption_reconcile_status_cursor += 1
         result = {
             "checked": 0, "reconciled": 0, "refreshed": 0, "unchanged": 0,
             "stale_ignored": 0, "unordered": 0,
@@ -1461,7 +1455,6 @@ class NativeTwitchProviderAdapter:
             params = [
                 ("broadcaster_id", self.broadcaster_user_id),
                 ("reward_id", reward_id),
-                ("status", query_status),
             ]
             params.extend(("id", redemption_id) for redemption_id in batch)
             # Timestamp the observation before issuing the request. If an
@@ -1511,7 +1504,7 @@ class NativeTwitchProviderAdapter:
                 if (redemption_id not in batch or redemption_id in found
                         or not isinstance(reward, dict) or reward.get("id") != reward_id
                         or not isinstance(status, str)
-                        or status != query_status):
+                        or status.lower() not in {"unfulfilled", "fulfilled", "canceled"}):
                     raise RuntimeError("Twitch returned mismatched redemption identity or status.")
                 found.add(redemption_id)
                 applied = self._redemption_status_store.reconcile_status(
@@ -1530,11 +1523,11 @@ class NativeTwitchProviderAdapter:
                     result["stale_ignored"] += 1
                 elif applied == "unordered":
                     result["unordered"] += 1
-            not_in_filter = len(set(batch) - found)
-            result["not_in_status_filter"] += not_in_filter
-            # Deprecated compatibility alias: absence under one rotating status
-            # filter is not evidence that Twitch has deleted the redemption.
-            result["missing"] += not_in_filter
+            not_found = len(set(batch) - found)
+            # Known IDs are queried without a status filter, so absence means
+            # Helix did not return the redemption at all.
+            result["not_in_status_filter"] += not_found
+            result["missing"] += not_found
         return result
 
     def _broadcaster_grant_with_scope(self, required_scopes: set[str]) -> dict | None:
