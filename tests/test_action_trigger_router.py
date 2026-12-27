@@ -3406,6 +3406,40 @@ class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
             config={"event_types": ["update"], "message_contains": "anything"})]), [])
 
 
+    def test_suspicious_user_classification_set_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.update", channel_id="100",
+            account_id="100", actor_id="300", occurred_at="2026-12-27T06:02:00Z",
+            delivery_id="suspicious-classification-set-filters",
+            data={"user_id": "300", "low_trust_status": "restricted",
+                  "types": ["manually_added", "shared_ban"]})
+        for key, values in (
+            ("classifications_any", ["shared_ban", "unknown"]),
+            ("classifications_all", ["manually_added", "shared_ban"]),
+            ("classifications_none", ["newly_seen"]),
+        ):
+            with self.subTest(key=key):
+                self.assertEqual(len(router.route(event, [action(
+                    "match", "channel.suspicious_user",
+                    config={"event_types": ["update"], key: values})])), 1)
+        for key, values in (
+            ("classifications_any", ["unknown"]),
+            ("classifications_all", ["manually_added", "unknown"]),
+            ("classifications_none", ["shared_ban"]),
+        ):
+            with self.subTest(key=key):
+                self.assertEqual(router.route(event, [action(
+                    "mismatch", "channel.suspicious_user",
+                    config={"event_types": ["update"], key: values})]), [])
+        for invalid in (None, [], ["bad value"], ["duplicate", "duplicate"],
+                        ["x"] * 33, [1]):
+            with self.subTest(invalid=repr(invalid)):
+                self.assertEqual(router.route(event, [action(
+                    "invalid", "channel.suspicious_user",
+                    config={"event_types": ["update"], "classifications_any": invalid})]), [])
+
+
 class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
     def test_unban_request_filters_create_and_resolution(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
