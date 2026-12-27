@@ -18,6 +18,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('value="core.text.slice"', self.index_html)
         self.assertIn('value="core.text.starts-with"', self.index_html)
         self.assertIn('value="core.text.ends-with"', self.index_html)
+        self.assertIn('value="core.text.pad"', self.index_html)
         self.assertIn("Core · Replace text in variable", self.index_html)
 
     def test_core_text_actions_have_structured_dashboard_editors(self):
@@ -26,7 +27,7 @@ class WebUIContractTests(unittest.TestCase):
             "Find literal text", "Replacement text", "Replace all matches",
             "Case-sensitive matching", "Maximum parts (1–256)", "Destination array variable", "Source array variable",
             "Join delimiter", "Skip empty items", "Destination boolean variable",
-            "Text to find", "Destination number variable", "Length unit", "End character index (exclusive)", "Prefix to check", "Case-sensitive prefix matching", "Suffix to check", "Case-sensitive suffix matching",
+            "Text to find", "Destination number variable", "Length unit", "End character index (exclusive)", "Prefix to check", "Case-sensitive prefix matching", "Suffix to check", "Case-sensitive suffix matching", "Target text width (0–4096)", "Padding side", "Single padding character",
         ):
             self.assertIn(label, self.app_js)
 
