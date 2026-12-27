@@ -1049,6 +1049,19 @@ class NativeTwitchProviderAdapter:
             "scheduled": 0, "reason": "recovery_unavailable",
         }
 
+    def retry_pending_eventsub_deliveries(self) -> dict[str, object]:
+        """Retry one bounded batch of locally retained EventSub notifications."""
+        websocket = self._websocket
+        if websocket is None or websocket.state != "connected":
+            return {"retried": 0, "pending": 0, "reason": "session_not_active"}
+        retry = getattr(websocket, "retry_pending_notification_admissions", None)
+        if not callable(retry):
+            return {"retried": 0, "pending": 0, "reason": "recovery_unavailable"}
+        result = retry()
+        return result if isinstance(result, dict) else {
+            "retried": 0, "pending": 0, "reason": "recovery_unavailable",
+        }
+
     def set_lifecycle_reporter(self, reporter: Callable[[ProviderLifecycleState], bool]) -> None:
         """Capture the registry reporter for the next provider lifecycle operation."""
         if not callable(reporter):
