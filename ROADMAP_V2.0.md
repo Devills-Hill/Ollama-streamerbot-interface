@@ -223,3 +223,6 @@
 
 ## 2026-12-27 — Cover moderator actor semantics across Twitch moderation decisions
 - Extended native lifecycle dispatch regression fixtures to distinguish the moderator from the affected user for warning send/acknowledgement and unban-request resolution. Tests added, not executed.
+
+## 2026-12-27 — Preserve moderator actor on suspicious-user status updates
+- Native `SuspiciousUserUpdate` Action dispatch now prefers `moderator_user_id` over the affected suspicious user's `user_id`, matching the moderator-initiated status-change semantics while keeping the target in event data. Expanded the runtime dispatch matrix regression. Tests added, not executed.

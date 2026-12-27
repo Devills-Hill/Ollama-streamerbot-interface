@@ -4806,7 +4806,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             moderator_is_actor = (
                 event_type.casefold() in {
                     "channelwarningsent", "channelwarningacknowledged",
-                    "unbanrequestresolved",
+                    "unbanrequestresolved", "suspicioususerupdate",
                 }
             )
             flat_actor_keys = (
