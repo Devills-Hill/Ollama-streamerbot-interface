@@ -2684,6 +2684,10 @@
 - Added broadcaster and affected-viewer identity filters to native Twitch AutoMod hold/update triggers (ID, login, display name). Extended strict allowlist and reused the fail-closed matcher; added focused regression coverage for hold event matching and rejection. Tests not executed.
 - Added native Twitch warning broadcaster, warned-user and acknowledging-moderator identity filters (ID/login/display name). Moderator filters are scoped to acknowledgement events; strict allowlist and shared fail-closed matcher enforce the filters. Added match/mismatch and send-event scope tests; not executed.
 
+## 2026-12-28 — Route normalized Twitch events into native dispatch
+- Added a normalized-event handoff for Twitch chat commands, reward redemptions and redemption status transitions. It revalidates broadcaster/account identity, preserves EventSub delivery identity for chat/status, and retains redemption-ID deduplication for reward execution. Unsupported and malformed events fail closed; status transitions update storage without entering the action queue.
+- Added focused router coverage for chat dispatch, redemption deduplication, status-only synchronization, broadcaster mismatch and malformed/unsupported events. Tests added, not executed.
+
 ## 2026-12-28 — Atomic native-action Save All
 - Replaced sequential per-action Save All writes with one revision-checked bulk endpoint. The store validates every draft and duplicate ID before a single atomic persistence operation; stale revisions and invalid drafts leave the entire saved collection untouched.
 - Dashboard Save All now submits one request, advances one store revision, reconciles edits made while the request is in flight, and reports revision conflicts separately from uncertain storage failures (prompting a refresh before retry). Added store and API/dashboard contract regressions. Tests added, not executed.
