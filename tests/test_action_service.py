@@ -3478,8 +3478,8 @@ class TwitchRaidActionTests(unittest.TestCase):
                     {"user_id": "3003"}, context, threading.Event(),
                 )
                 self.assertTrue(outcome.has_result)
-                self.assertEqual(calls[0][:3], ("1001", "2002", "3003"))
-                self.assertTrue(calls[0][3]())
+                self.assertEqual(calls[0][:2], ("1001", "3003"))
+                self.assertTrue(calls[0][2]())
                 self.assertEqual(outcome.result["operation"], "raid")
                 self.assertEqual(outcome.result["targetUserId"], "3003")
             finally:

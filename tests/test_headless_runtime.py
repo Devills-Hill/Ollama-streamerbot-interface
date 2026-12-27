@@ -979,9 +979,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         adapter = SimpleNamespace(
             identity=SimpleNamespace(provider="twitch", platform="twitch", account_id="channel-1"),
             broadcaster_user_id="channel-1",
-            _moderation_oauth=SimpleNamespace(
+            broadcaster_oauth=SimpleNamespace(
                 store=SimpleNamespace(status=lambda: {
-                    "connected": True, "user_id": "moderator-1",
+                    "connected": True, "user_id": "channel-1", "scopes": ["channel:manage:raids"],
                 }),
             ),
             create_raid=Mock(return_value=DeliveryResult("twitch", "twitch", "sent")),
