@@ -2064,6 +2064,32 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
             self.assertEqual(context.lookup("result").value, "keep")
 
+    def test_core_text_contains_supports_case_sensitive_and_insensitive_search(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "Hello STREAMER Bot"})
+        base = {"source_name": "source", "target_name": "found", "search": "streamer"}
+        for case_sensitive, expected in ((False, True), (True, False)):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("contains", "core.text.contains",
+                     {**base, "case_sensitive": case_sensitive}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+            self.assertIs(context.lookup("found").value, expected)
+
+    def test_core_text_contains_rejects_empty_search_and_preserves_destination(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "hello", "found": "keep"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("contains", "core.text.contains", {
+                "source_name": "source", "target_name": "found",
+                "search": "", "case_sensitive": True,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("found").value, "keep")
+
     def test_core_text_join_joins_text_items_and_can_skip_empty_items(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
