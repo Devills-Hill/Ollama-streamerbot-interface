@@ -504,6 +504,42 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(refreshed.user_id, "456")
         self.assertEqual(len(self.session.calls), 2)
 
+    def test_profile_cache_clear_fences_inflight_profile_lookup(self):
+        import threading
+
+        started = threading.Event()
+        release = threading.Event()
+
+        class BlockingSession(FakeSession):
+            def get(inner_self, *args, **kwargs):
+                started.set()
+                if not release.wait(2):
+                    raise AssertionError("test response was not released")
+                return super(BlockingSession, inner_self).get(*args, **kwargs)
+
+        session = BlockingSession()
+        session.response = FakeResponse(payload={"data": [{
+            "id": "123", "login": "someuser", "display_name": "Some User",
+        }]})
+        client = TwitchHelixClient(
+            "client-id", self.tokens, session=session, profile_cache_ttl=30,
+        )
+        result = []
+        worker = threading.Thread(
+            target=lambda: result.append(client.get_user_profile(login="someuser"))
+        )
+        worker.start()
+        self.assertTrue(started.wait(2))
+        client.clear_user_profile_cache()
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(result[0].user_id, "123")
+
+        session.response = FakeResponse(payload={"data": []})
+        self.assertIsNone(client.get_user_profile(login="someuser"))
+        self.assertEqual(len(session.calls), 2)
+
     def test_profile_cache_expires(self):
         now = [0.0]
         client = TwitchHelixClient(
