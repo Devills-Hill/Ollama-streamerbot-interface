@@ -6602,3 +6602,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core JSON array append
 - Added `core.json.array-append` to append a JSON-compatible value into a new destination array while leaving the source array untouched. The action validates source/destination names, array type and JSON value, and publishes resulting length.
 - Added cancellation handling, persisted-definition support, dashboard picker/form/help and focused runtime/UI/definition regressions. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Core JSON array index lookup
+- Added `core.json.array-index-of` to return the first zero-based position of an exact JSON value, or -1 when absent. Matching uses structural JSON equality, observes cancellation, validates exact configuration and leaves the source array unchanged.
+- Integrated the executor, persisted definition allowlist, dashboard editor/help and picker, with focused runtime, definition and UI contract regressions. Tests not executed in this connector-only session.
