@@ -639,10 +639,23 @@ class NativeActionTriggerRouter:
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
-            needle = config.get("message_contains", config.get("reason_contains"))
-            if needle is not None:
+            if "message_contains" in config:
+                needle = config["message_contains"]
+                message = event.data.get("message")
+                if isinstance(message, Mapping):
+                    message = message.get("text")
+                if message is None:
+                    message = event.data.get("message_text", event.data.get("text"))
+                if (not isinstance(needle, str) or not needle or len(needle) > 500
+                        or not isinstance(message, str)
+                        or needle.casefold() not in message.casefold()):
+                    return False
+            if "reason_contains" in config:
+                needle = config["reason_contains"]
                 reason = event.data.get("reason")
-                if not isinstance(needle, str) or not needle or len(needle) > 500 or not isinstance(reason, str) or needle.casefold() not in reason.casefold():
+                if (not isinstance(needle, str) or not needle or len(needle) > 500
+                        or not isinstance(reason, str)
+                        or needle.casefold() not in reason.casefold()):
                     return False
         checks = {
             "platform": event.platform,
