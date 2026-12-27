@@ -13,6 +13,7 @@ from typing import Any, Mapping
 
 MAX_CONTEXT_ENTRIES = 256
 MAX_CONTEXT_DEPTH = 8
+MAX_VARIABLE_SCOPE_DEPTH = 12
 MAX_CONTEXT_BYTES = 32_768
 MAX_VARIABLE_NAME = 64
 MAX_INTERPOLATION_LENGTH = 16_384
@@ -138,8 +139,17 @@ class ExecutionVariableScope:
         *,
         parent: "ExecutionVariableScope | None" = None,
     ) -> None:
+        if parent is not None and not isinstance(parent, ExecutionVariableScope):
+            raise ValueError("Variable scope parent must be an execution variable scope.")
+        depth = 1
+        ancestor = parent
+        while ancestor is not None:
+            depth += 1
+            if depth > MAX_VARIABLE_SCOPE_DEPTH:
+                raise ValueError("Variable scope exceeds the maximum parent depth.")
+            ancestor = ancestor.parent
         self.parent = parent
-        self._values = _bounded_mapping(initial or {}, "Variables")
+        self._values = _bounded_mapping(initial if initial is not None else {}, "Variables")
 
     def lookup(self, name: str) -> VariableLookup:
         if not isinstance(name, str):
