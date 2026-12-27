@@ -1163,8 +1163,23 @@ class NativeActionTriggerRouter:
             if "maximum_viewers" in config and viewers > config["maximum_viewers"]:
                 return False
         if trigger.get("type") == "channel.hype_train":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type not in {
+                    "channel.hype_train.begin", "channel.hype_train.progress",
+                    "channel.hype_train.end"}:
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for key in ("started_at", "expires_at", "cooldown_end_time"):
+                value = event.data.get(key)
+                if value is not None and (
+                        not isinstance(value, str) or len(value) > 64
+                        or not re.fullmatch(
+                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                            value, flags=re.ASCII)):
+                    return False
             event_kind = event.event_type.rsplit(".", 1)[-1]
             event_types = config.get("event_types")
             if event_types is not None and (
