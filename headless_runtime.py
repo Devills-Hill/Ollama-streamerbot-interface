@@ -100,7 +100,7 @@ from streamerbot_connection import StreamerBotConnection
 from streamerbot_provider_adapter import StreamerBotProviderAdapter
 from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
 from provider_registry import ProviderRegistry
-from provider_contracts import NormalizedEvent, OutboundMessage, ProviderLifecycleState
+from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage, ProviderLifecycleState
 from twitch_credentials import read_twitch_credentials
 from twitch_user_oauth import REQUIRED_BROADCASTER_SCOPES, TwitchUserOAuthClient
 from twitch_app_token import TwitchAppTokenProvider
