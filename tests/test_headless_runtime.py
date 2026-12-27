@@ -7535,3 +7535,38 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["reason"], "diagnostics_unavailable")
         self.assertNotIn("private diagnostic detail", str(result))
         runtime.native_action_service.shutdown()
+
+
+    def test_recent_subscribers_requires_current_broadcaster_scope_and_bounds_page(self):
+        from types import SimpleNamespace
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
+        calls = []
+        status = {"connected": True, "user_id": "broadcaster-1", "scopes": []}
+        adapter = SimpleNamespace(
+            broadcaster_user_id="broadcaster-1",
+            broadcaster_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: dict(status))),
+            get_recent_subscribers=lambda broadcaster_id, **kwargs: (
+                calls.append((broadcaster_id, kwargs)) or {
+                    "subscribers": [], "total": 0, "next_cursor": None,
+                }),
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        try:
+            with self.assertRaises(PermissionError):
+                runtime.get_twitch_recent_subscribers("broadcaster-1")
+            self.assertEqual(calls, [])
+            status["scopes"] = ["channel:read:subscriptions"]
+            result = runtime.get_twitch_recent_subscribers(
+                "broadcaster-1", first=25, after="opaque-cursor")
+            self.assertEqual(result["total"], 0)
+            self.assertEqual(calls, [("broadcaster-1", {"first": 25, "after": "opaque-cursor"})])
+            for kwargs in ({"first": True}, {"first": 0}, {"first": 101},
+                           {"after": "bad cursor"}):
+                with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                    runtime.get_twitch_recent_subscribers("broadcaster-1", **kwargs)
+        finally:
+            runtime.native_action_service.shutdown()
+
+
