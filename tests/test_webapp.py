@@ -1071,6 +1071,28 @@ class WebSettingsTests(unittest.TestCase):
         self.assertEqual(merged["personality_state"], "angry")
         self.assertEqual(merged["personality_intensity"], 88)
 
+    def test_twitch_command_prefix_setting_is_persistable_strict_and_classified(self):
+        for prefix in ("!", "?", "!!", "$"):
+            merged = webapp.validate_settings({"twitch_command_prefix": prefix}, current_settings={})
+            self.assertEqual(merged["twitch_command_prefix"], prefix)
+        for prefix in ("", "abcdefgh!", "help", "!", "a?", "a b", "é", "\\n"):
+            with self.subTest(prefix=prefix):
+                with self.assertRaises(ValueError):
+                    webapp.validate_settings({"twitch_command_prefix": prefix}, current_settings={})
+        inventory = {item["key"]: item for item in webapp.settings_inventory()}
+        self.assertEqual(inventory["twitch_command_prefix"]["apply_mode"], "next_event")
+        self.assertIn("saved punctuation prefix", inventory["twitch_command_prefix"]["apply_description"])
+
+    def test_twitch_command_prefix_dashboard_loads_and_saves_with_connection_editor(self):
+        root = Path(__file__).resolve().parents[1] / "web"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="twitch-command-prefix"', html)
+        self.assertIn('maxlength="8"', html)
+        self.assertIn('settings.twitch_command_prefix||"!"', app_js)
+        self.assertIn('twitch_command_prefix:$("twitch-command-prefix").value.trim()', app_js)
+        self.assertIn('twitch_command_prefix:"next_event"', app_js)
+
     def test_native_twitch_viewer_lookup_setting_is_persistable_and_strictly_boolean(self):
         merged = webapp.validate_settings({"native_twitch_viewer_lookup_enabled": True}, current_settings={})
         self.assertIs(merged["native_twitch_viewer_lookup_enabled"], True)
