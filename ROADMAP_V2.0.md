@@ -895,3 +895,7 @@
 
 ## 2026-12-27 — Guard optional retry exhaustion checks
 - Optional recovery now normalizes attempt counters before checking exhaustion, avoiding type errors from malformed retry state before the scheduler can claim or defer work.
+
+
+## 2026-12-27 — Protect authoritative Twitch mutation results
+- Stream-marker and clip creation executors now treat transport response data as supplemental metadata only: it cannot overwrite confirmed status, validated broadcaster identity, or the known outcome state. Added a regression proving a contradictory transport payload cannot turn a confirmed marker creation into an unconfirmed/unknown result. Tests added, not executed.

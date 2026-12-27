@@ -2973,8 +2973,11 @@ class NativeActionService:
                 if unknown: return StepExecutionOutcome("Stream marker outcome unknown. Inspect VOD markers before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
                 return StepExecutionOutcome("Twitch rejected stream marker creation.")
             context.variables.set("twitchStreamMarkerCreated",True)
-            values={"confirmed":True,"broadcaster_id":bid}
+            values={}
             if isinstance(result,dict): values.update(result)
+            # Transport metadata may enrich the result, but cannot contradict
+            # the executor's confirmed mutation or its validated target.
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values,has_result=True)
 
         def twitch_clip_create(config,context,cancellation):
@@ -2998,8 +3001,10 @@ class NativeActionService:
                 if unknown: return StepExecutionOutcome("Clip creation outcome unknown. Check Twitch Clips before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
                 return StepExecutionOutcome("Twitch rejected clip creation.")
             context.variables.set("twitchClipCreated",True)
-            values={"confirmed":True,"broadcaster_id":bid}
+            values={}
             if isinstance(result,dict): values.update(result)
+            # Keep authoritative execution state outside transport control.
+            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
             return StepExecutionOutcome(result=values,has_result=True)
 
         def twitch_channel_set_language(config,context,cancellation):

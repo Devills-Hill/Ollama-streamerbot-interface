@@ -3082,6 +3082,33 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 self.assertEqual(calls,[("123","Milestone")])
             finally: service.shutdown()
 
+    def test_twitch_stream_marker_transport_cannot_override_confirmation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_stream_marker_create=lambda bid, description: {
+                    "confirmed": False, "broadcaster_id": "999",
+                    "outcome_unknown": True, "marker_id": "marker123",
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.stream_marker.create")(
+                    {"description": "Milestone"}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.result["confirmed"])
+                self.assertEqual(outcome.result["broadcaster_id"], "123")
+                self.assertFalse(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchStreamMarkerCreated").value)
+                self.assertFalse(context.variables.lookup("twitchStreamMarkerOutcomeUnknown").value)
+            finally:
+                service.shutdown()
+
     def test_twitch_clip_create_publishes_confirmation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
