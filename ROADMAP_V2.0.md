@@ -1,3 +1,6 @@
+## 2026-12-27 — Attribute EventSub retry overflow by subscription type
+- Connection-history schema v6 persists a bounded per-subscription overflow counter map (maximum 32 keys), validates it on load, and restores it across restarts. When a delivery cannot be retained, its EventSub subscription type is counted, with excess distinct types grouped under `__other__`. Dashboard diagnostics now identify which event families experienced unretained delivery pressure. Added focused bounded-map and attribution tests. Tests added, not executed.
+
 ## 2026-12-27 — Operator-triggered retry for retained EventSub deliveries
 - Added a bounded manual recovery path for notifications already retained in the durable EventSub retry queue. The dashboard enables a dedicated control only when retained work exists; the endpoint accepts no caller-supplied event data, retries one batch of up to eight, and audits the result. Runtime and provider adapter enforce active-session ownership. Unretained overflow remains explicitly reported and requires Twitch/provider redelivery; this control does not claim to recover payloads that were never retained. Added dashboard contract coverage. Tests added, not executed.
 
