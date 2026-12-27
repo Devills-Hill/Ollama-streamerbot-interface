@@ -2717,6 +2717,38 @@ class ActionDefinitionStore:
             return {"revision": document["revision"], "group": name, "state": state,
                     "changed": changed, "action_count": len(actions)}
 
+    def save_many(self, definitions: Any, expected_revision: Any) -> dict[str, Any]:
+        """Validate and persist a set of action drafts in one revision-checked write."""
+        if not isinstance(definitions, list) or len(definitions) > MAX_ACTIONS:
+            raise ValueError("Action definitions must be a list of at most 2000 items.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        normalized = [validate_action_definition(item) for item in definitions]
+        identifiers = [item["id"].casefold() for item in normalized]
+        if len(set(identifiers)) != len(identifiers):
+            raise ValueError("Action definitions contain duplicate IDs.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            actions = document["actions"]
+            positions = {item["id"].casefold(): index for index, item in enumerate(actions)}
+            additions = [item for item in normalized if item["id"].casefold() not in positions]
+            if len(actions) + len(additions) > MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            for item in normalized:
+                key = item["id"].casefold()
+                index = positions.get(key)
+                if index is None:
+                    positions[key] = len(actions)
+                    actions.append(item)
+                else:
+                    actions[index] = item
+            if normalized:
+                document["revision"] += 1
+                self._write(document)
+            return document
+
     def save(self, definition: Any, expected_revision: Any) -> dict[str, Any]:
         normalized = validate_action_definition(definition)
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
