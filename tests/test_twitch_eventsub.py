@@ -5767,3 +5767,29 @@ class TwitchPollEventSubTests(unittest.TestCase):
         frame["payload"]["event"]["winning_vote_id"]="missing"
         with self.assertRaises(TwitchEventSubError):
             normalize_poll_notification(frame,broadcaster_user_id="123")
+
+
+class TwitchPredictionEventSubTests(unittest.TestCase):
+    def prediction_frame(self, event_type="channel.prediction.progress"):
+        return {"metadata":{"message_id":"prediction-delivery","message_type":"notification",
+                "subscription_type":event_type,"subscription_version":"1"},
+            "payload":{"event":{"broadcaster_user_id":"123","id":"prediction-1","title":"Winner?",
+                "started_at":"2026-12-27T00:00:00Z","locks_at":"2026-12-27T00:05:00Z",
+                "outcomes":[{"id":"blue","title":"Blue","color":"BLUE","users":5,"channel_points":120},
+                            {"id":"pink","title":"Pink","color":"PINK","users":3,"channel_points":60}]}}}
+
+    def test_prediction_progress_normalizes_outcomes(self):
+        from twitch_eventsub import normalize_prediction_notification
+        event=normalize_prediction_notification(self.prediction_frame(),broadcaster_user_id="123")
+        self.assertEqual(event.event_type,"channel.prediction.progress")
+        self.assertEqual(event.data["outcomes"][0]["channel_points"],120)
+
+    def test_prediction_end_validates_winner_and_lock_time(self):
+        from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
+        frame=self.prediction_frame("channel.prediction.end")
+        frame["payload"]["event"].update({"locked_at":"2026-12-27T00:05:00Z",
+            "ended_at":"2026-12-27T00:06:00Z","winning_outcome_id":"blue"})
+        self.assertEqual(normalize_prediction_notification(frame,broadcaster_user_id="123").data["winning_outcome_id"],"blue")
+        frame["payload"]["event"]["winning_outcome_id"]="unknown"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_prediction_notification(frame,broadcaster_user_id="123")
