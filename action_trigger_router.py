@@ -1766,8 +1766,10 @@ class NativeActionTriggerRouter:
                         not isinstance(event.data["stream_id"], str)
                         or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", event.data["stream_id"], flags=re.ASCII)):
                     return False
-                if "stream_type" in event.data and event.data["stream_type"] not in {
-                        "live", "playlist", "watch_party", "premiere", "rerun"}:
+                if "stream_type" in event.data and (
+                        not isinstance(event.data["stream_type"], str)
+                        or event.data["stream_type"] not in {
+                            "live", "playlist", "watch_party", "premiere", "rerun"}):
                     return False
                 if "started_at" in event.data and (
                         not isinstance(event.data["started_at"], str)
@@ -2114,7 +2116,9 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(kinds, {"begin", "progress", "end"})
                     or kind not in kinds):
                 return False
-            if "status" in event.data and event.data["status"] not in {"ACTIVE", "COMPLETED", "ARCHIVED"}:
+            if "status" in event.data and (
+                    not isinstance(event.data["status"], str)
+                    or event.data["status"] not in {"ACTIVE", "COMPLETED", "ARCHIVED"}):
                 return False
             if "status" in config and (not isinstance(config["status"], str) or config["status"] not in {"ACTIVE","COMPLETED","ARCHIVED"} or event.data.get("status") != config["status"]):
                 return False
