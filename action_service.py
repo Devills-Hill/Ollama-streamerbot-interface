@@ -108,6 +108,7 @@ class NativeActionService:
         twitch_latest_follower_lookup: Callable[..., Any] | None = None,
         twitch_follow_age_lookup: Callable[..., Any] | None = None,
         twitch_channel_title_update: Callable[..., Any] | None = None,
+        twitch_channel_category_update: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -177,6 +178,8 @@ class NativeActionService:
         if twitch_channel_title_update is not None and not callable(twitch_channel_title_update):
             raise ValueError("Twitch channel title updater must be callable.")
         self.twitch_channel_title_update = twitch_channel_title_update
+        if twitch_channel_category_update is not None and not callable(twitch_channel_category_update): raise ValueError("Twitch channel category updater must be callable.")
+        self.twitch_channel_category_update = twitch_channel_category_update
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -2302,6 +2305,34 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch channel information could not be resolved.")
             return StepExecutionOutcome(result=values, has_result=True)
 
+
+        def twitch_channel_set_category(config,context,cancellation):
+            context.variables.set("twitchChannelCategoryUpdated",False)
+            context.variables.set("twitchChannelCategoryOutcomeUnknown",False)
+            if cancellation.is_set() or not callable(self.twitch_channel_category_update): return StepExecutionOutcome("Native Twitch channel category update is unavailable.")
+            safety=context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context,cancellation,safety)(): return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch channel updates.")
+            try:
+                bid=config.get("broadcaster_id")
+                if bid: bid=interpolate_template(bid,context.arguments,context.variables)
+                else:
+                    b=context.arguments.lookup("broadcaster_id"); c=context.arguments.lookup("channel_id"); bid=b.value if b.found else c.value if c.found else None
+                game=interpolate_template(config.get("game",""),context.arguments,context.variables)
+                if not isinstance(bid,str) or not bid.isdigit() or len(bid)>32: raise ValueError("A configured Twitch broadcaster ID is required.")
+                if not isinstance(game,str) or not game.strip() or len(game)>100: raise ValueError("A Twitch category name or canonical game ID is required.")
+                result=self.twitch_channel_category_update(bid,game.strip())
+            except PermissionError: return StepExecutionOutcome("The broadcaster account is missing channel:manage:broadcast.")
+            except (LookupError,ValueError) as exc: return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown=getattr(exc,"outcome_unknown",False) is True
+                context.variables.set("twitchChannelCategoryOutcomeUnknown",unknown)
+                if unknown: return StepExecutionOutcome("Category outcome unknown. Verify Twitch before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
+                return StepExecutionOutcome("Twitch rejected the channel category update.")
+            context.variables.set("twitchChannelCategoryUpdated",True)
+            values={"confirmed":True,"broadcaster_id":bid}
+            if isinstance(result,dict): values.update(result)
+            return StepExecutionOutcome(result=values,has_result=True)
+
         def twitch_channel_set_title(config, context, cancellation):
             """Update the authenticated broadcaster title without retrying ambiguous writes."""
             context.variables.set("twitchChannelTitleUpdated", False)
@@ -2403,6 +2434,7 @@ class NativeActionService:
             ("twitch.user.profile", twitch_user_profile),
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.set_title", twitch_channel_set_title),
+            ("twitch.channel.set_category", twitch_channel_set_category),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
