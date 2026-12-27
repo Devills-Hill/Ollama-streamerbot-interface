@@ -688,6 +688,7 @@ class TwitchHelixClient:
             raise TwitchHelixRequestError("Twitch stream lookup returned too many records.")
         streams = []
         seen_user_ids = set()
+        seen_stream_ids = set()
         for item in payload["data"]:
             if not isinstance(item, dict):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
@@ -710,6 +711,7 @@ class TwitchHelixClient:
                     or user_id in seen_user_ids
                     or not isinstance(stream_id, str)
                     or re.fullmatch(r"[0-9]{1,32}", stream_id) is None
+                    or stream_id in seen_stream_ids
                     or not timestamp_valid
                     or type(viewer_count) is not int or not 0 <= viewer_count <= 100_000_000):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
@@ -747,6 +749,7 @@ class TwitchHelixClient:
                     or type(is_mature) is not bool):
                 raise TwitchHelixRequestError("Twitch stream lookup returned invalid metadata.")
             seen_user_ids.add(user_id)
+            seen_stream_ids.add(stream_id)
             streams.append({
                 "user_id": user_id, "stream_id": stream_id,
                 "started_at": started_at, "viewer_count": viewer_count,
