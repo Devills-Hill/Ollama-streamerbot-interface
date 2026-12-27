@@ -242,3 +242,7 @@
 
 ## 2026-12-27 — Preserve nested moderator/requester identity aliases
 - Expanded native EventSub actor extraction to recognize nested moderator-user, requestor-user, requester-user and actor identity objects. Added a regression proving suspicious-user status updates retain the moderator as actor while preserving the affected user separately. Test added; execution pending.
+
+
+## 2026-12-27 — Validate complete Twitch role-event participant identity
+- Native VIP and moderator add/remove events now reject missing or blank participant login/display-name fields instead of dispatching partially identified actors; added positive and negative adapter mapping regressions. Tests added, not executed.

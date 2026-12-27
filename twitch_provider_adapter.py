@@ -266,7 +266,9 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                         "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in VIP_EVENT_TYPES:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("user_id"), str):
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in ("user_id", "user_login", "user_name"))):
             raise ValueError("Normalized Twitch VIP role event has an invalid participant identity.")
         added = event.event_type == "channel.vip.add"
         return {"timestamp": event.occurred_at, "source": "Twitch",
@@ -280,7 +282,9 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                         "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in MODERATOR_ROLE_EVENT_TYPES:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("user_id"), str):
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in ("user_id", "user_login", "user_name"))):
             raise ValueError("Normalized Twitch moderator role event has an invalid participant identity.")
         added = event.event_type == "channel.moderator.add"
         return {"timestamp": event.occurred_at, "source": "Twitch",
