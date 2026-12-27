@@ -114,11 +114,27 @@ class TwitchRedemptionStatusStore:
 
     def _read(self):
         try:
-            raw = self.path.read_text(encoding="utf-8")
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
             return {"schema_version": 1, "revision": 0, "redemptions": {}, "deliveries": []}
-        if len(raw.encode("utf-8")) > 2 * 1024 * 1024:
-            raise ValueError("Redemption status state is oversized.")
+        except OSError:
+            raise ValueError("Redemption status state file is unsafe.") from None
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Redemption status state file is unsafe.")
+            if os.name == "posix" and (
+                    info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077):
+                raise ValueError("Redemption status state permissions are unsafe.")
+            with os.fdopen(fd, "rb") as stream:
+                fd = -1
+                encoded = stream.read(2 * 1024 * 1024 + 1)
+            if len(encoded) > 2 * 1024 * 1024:
+                raise ValueError("Redemption status state is oversized.")
+            raw = encoded.decode("utf-8")
+        finally:
+            if fd >= 0:
+                os.close(fd)
         data = json.loads(raw)
         if (type(data) is not dict or set(data) != {
                 "schema_version", "revision", "redemptions", "deliveries"}
