@@ -2945,6 +2945,68 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
         })
         self.assertFalse(NativeActionService._offline_safe_definition(definition_value))
 
+    def test_twitch_redemption_points_spend_is_idempotent_across_replays(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                service.points_store.define("credits", "Credits", "Credits", 100)
+                executor = service.executors.get("points.spend")
+                def redemption_context():
+                    return ExecutionContext(
+                        arguments={
+                            "provider": "twitch",
+                            "platform": "twitch",
+                            "account_id": "123456",
+                            "actor_id": "viewer-1",
+                            "redemption_id": "redemption-abc",
+                        },
+                        metadata={"_native_action_safety_check": lambda: True},
+                    )
+                config = {"definition_id": "credits", "amount": "30"}
+                first = executor(config, redemption_context(), threading.Event())
+                replay = executor(config, redemption_context(), threading.Event())
+                self.assertTrue(first.has_result)
+                self.assertTrue(replay.has_result)
+                self.assertEqual(first.result["balance"], 70)
+                self.assertEqual(replay.result["balance"], 70)
+                self.assertEqual(service.points_store.get_balance("credits", "twitch", "viewer-1"), 70)
+                ledger = service.points_store.snapshot()["ledger"]
+                self.assertEqual(len(ledger), 1)
+                self.assertTrue(ledger[0]["operation_id"].startswith("twitch-redemption:"))
+            finally:
+                service.shutdown()
+
+    def test_twitch_redemption_spend_rejects_missing_broadcaster_identity(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                service.points_store.define("credits", "Credits", "Credits", 100)
+                context = ExecutionContext(
+                    arguments={
+                        "provider": "twitch", "platform": "twitch",
+                        "actor_id": "viewer-1", "redemption_id": "redemption-abc",
+                    },
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("points.spend")(
+                    {"definition_id": "credits", "amount": "30"},
+                    context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(service.points_store.get_balance("credits", "twitch", "viewer-1"), 100)
+                self.assertEqual(service.points_store.snapshot()["ledger"], [])
+            finally:
+                service.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
 
