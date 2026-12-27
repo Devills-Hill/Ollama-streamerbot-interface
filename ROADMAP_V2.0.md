@@ -1,3 +1,6 @@
+## 2026-12-27 — Guard moderation audit revision exhaustion
+- Moderation audit append now fails closed before changing retained records when its monotonic revision reaches the supported maximum. Added a regression proving the persisted document remains unchanged; tests not executed.
+
 ## 2026-12-27 — Guard action history revision exhaustion
 - Native action execution history append and clear now fail closed before mutation when the monotonic revision reaches its supported maximum. Added regressions verifying records and revision remain unchanged; tests not executed.
 
