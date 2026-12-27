@@ -466,9 +466,10 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
             "gifter_is_sub_tenure", "gifter_user_id", "gifter_user_login", "gifter_user_name",
         },
     }
-    for other_type, fields in event_fields.items():
-        if other_type != event_type and any(field in event for field in fields):
-            raise TwitchEventSubError("EventSub subscription fields do not match the lifecycle event.")
+    all_event_fields = set().union(*event_fields.values())
+    if any(field in event and field not in event_fields[event_type]
+           for field in all_event_fields):
+        raise TwitchEventSubError("EventSub subscription fields do not match the lifecycle event.")
 
     # Validate the distinct EventSub schemas instead of accepting a partially
     # populated envelope as a real subscription lifecycle event.
