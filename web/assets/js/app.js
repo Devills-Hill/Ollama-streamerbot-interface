@@ -8176,7 +8176,15 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       operation.value=step.config.operation||"trim";
       row.append(make("label","Source variable"),source,make("label","Destination variable"),target,make("label","Operation"),operation);
       readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),operation:operation.value});
+     }else if(step.type==="core.text.split"){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"parts";target.setAttribute("aria-label","Destination array variable");
+      const delimiter=make("input");delimiter.maxLength=4096;delimiter.value=step.config.delimiter??",";delimiter.setAttribute("aria-label","Split delimiter");
+      const maxParts=make("input");maxParts.type="number";maxParts.min="1";maxParts.max="256";maxParts.step="1";maxParts.value=String(step.config.max_parts??256);maxParts.setAttribute("aria-label","Maximum number of parts");
+      row.append(make("label","Source variable"),source,make("label","Destination variable (array)"),target,make("label","Delimiter"),delimiter,make("label","Maximum parts (1–256)"),maxParts);
+      readStepConfig=()=>{if(!maxParts.value.trim())throw new Error("Enter a maximum part count.");return {source_name:source.value.trim(),target_name:target.value.trim(),delimiter:delimiter.value,max_parts:Number(maxParts.value)}};
      }else if(step.type==="core.text.replace"){
+
       const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
       const target=make("input");target.maxLength=64;target.value=step.config.target_name||"output";target.setAttribute("aria-label","Destination text variable");
       const search=make("textarea");search.rows=2;search.maxLength=4096;search.value=step.config.search??"";search.setAttribute("aria-label","Literal text to find");
