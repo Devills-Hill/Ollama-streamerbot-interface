@@ -2324,3 +2324,7 @@
 ## 2026-12-27 — Add Core Variable Divide and dashboard editor
 - Added `core.variables.divide` with a numeric divisor defaulting to 1, scoped variable lookup, and guarded division. Zero (including negative zero), boolean operands, non-numeric existing values, and arithmetic failures return a failed action without replacing the prior variable value.
 - Registered the action in the supported catalogue, exposed it in the dashboard palette/editor with division-specific labels and help, and added engine/UI regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Modulo and dashboard editor
+- Added `core.variables.modulo` with a numeric divisor defaulting to 1, scoped variable lookup, finite-float validation, and explicit zero-divisor protection. It supports arbitrary-precision integer operands and preserves the prior value on invalid operands or arithmetic failures.
+- Registered the action in the supported catalogue, exposed it in the dashboard palette/editor with modulo-specific labels and help, and added engine/UI regression coverage. Tests added, not executed.
