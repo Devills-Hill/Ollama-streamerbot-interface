@@ -102,12 +102,12 @@ class NativeActionService:
         random_source_factory: Callable[[], Any] | None = None,
         twitch_user_profile_lookup: Callable[..., Any] | None = None,
         twitch_channel_info_lookup: Callable[..., Any] | None = None,
-        twitch_channel_title_update: Callable[..., Any] | None = None,
         twitch_viewer_count_lookup: Callable[..., Any] | None = None,
         twitch_subscriber_count_lookup: Callable[..., Any] | None = None,
         twitch_follower_count_lookup: Callable[..., Any] | None = None,
         twitch_latest_follower_lookup: Callable[..., Any] | None = None,
         twitch_follow_age_lookup: Callable[..., Any] | None = None,
+        twitch_channel_title_update: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
