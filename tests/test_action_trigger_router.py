@@ -5932,3 +5932,33 @@ class TwitchShoutoutCharityPayloadScopeRegressionTests(unittest.TestCase):
     def test_charity_accepts_valid_donation(self):
         trigger = {"type": "channel.charity", "config": {"minimum_amount": 100}}
         self.assertTrue(matches_trigger(trigger, self._charity()))
+
+
+class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
+    def _event(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "level": 2, "total": 1500,
+            "started_at": "2026-12-27T12:00:00Z", "expires_at": "2026-12-27T12:05:00Z",
+            "cooldown_end_time": "2026-12-27T12:10:00Z",
+            "top_contributions": [{"user_id": "200", "type": "bits", "total": 500}]}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            channel_id=channel_id, data=payload)
+
+    def test_hype_train_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.hype_train", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_hype_train_rejects_unknown_lifecycle_event(self):
+        trigger = {"type": "channel.hype_train", "config": {}}
+        event = self._event()
+        event.event_type = "channel.hype_train.unknown"
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_hype_train_rejects_malformed_expiry_timestamp(self):
+        trigger = {"type": "channel.hype_train", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"expires_at": "later"})))
+
+    def test_hype_train_accepts_valid_scoped_progress(self):
+        trigger = {"type": "channel.hype_train", "config": {"minimum_level": 2}}
+        self.assertTrue(matches_trigger(trigger, self._event()))
