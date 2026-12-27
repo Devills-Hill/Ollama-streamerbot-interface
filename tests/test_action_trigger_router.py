@@ -6124,3 +6124,33 @@ class TwitchCheerRaidPayloadRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.raid", "config": {}}
         self.assertTrue(matches_trigger(trigger, self._raid()))
         self.assertTrue(matches_trigger(trigger, self._raid(channel_id="200")))
+
+
+class TwitchChannelUpdateScopeRegressionTests(unittest.TestCase):
+    def _event(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "title": "Current title",
+            "category_id": "42", "category_name": "Game", "language": "en",
+            "content_classification_labels": []}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.update",
+            channel_id=channel_id, data=payload)
+
+    def test_channel_update_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.update", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_channel_update_requires_broadcaster_id(self):
+        trigger = {"type": "channel.update", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"broadcaster_user_id": None})))
+
+    def test_channel_update_rejects_wrong_event_name(self):
+        trigger = {"type": "channel.update", "config": {}}
+        event = self._event()
+        event.event_type = "channel.update.other"
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_channel_update_accepts_valid_scoped_update(self):
+        trigger = {"type": "channel.update", "config": {"title_contains": "current"}}
+        self.assertTrue(matches_trigger(trigger, self._event()))
