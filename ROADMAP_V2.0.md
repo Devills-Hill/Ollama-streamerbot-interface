@@ -1,3 +1,7 @@
+## 2026-12-27 — Required chat recovery shutdown publish fence
+- Re-check the stop signal under the status lock immediately before publishing a successful required-chat recovery. A shutdown arriving after provider reconciliation can no longer briefly publish a recovered contract or append misleading recovery history.
+- Added a deterministic regression for stop arriving between reconciliation and state publication; tests not executed in this connector-only session.
+
 
 - Synchronized Twitch EventSub scheduler run/alternation metrics with the status lock so dashboard snapshots cannot race unsynchronized counter updates.
 - Hardened manual Twitch EventSub recovery wakeups: scheduling and worker consumption now share the status lock, preventing a concurrent retry request from being lost during `Event.clear()`.
