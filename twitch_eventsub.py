@@ -532,6 +532,8 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
         normalized_frame, broadcaster_user_id=broadcaster_user_id,
         allow_status_updates=True,
     )
+    if event.data.get("status") not in {"fulfilled", "canceled"}:
+        raise TwitchEventSubError("Reward redemption update must carry a terminal status.")
     updated_at = _validated_eventsub_timestamp(
         metadata.get("message_timestamp"), "reward redemption update",
     )

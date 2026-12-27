@@ -386,3 +386,7 @@
 
 ## 2026-12-27 — Enforce positive Twitch custom reward cost
 - Reward redemption normalization now rejects zero-cost and negative-cost reward definitions while retaining the documented positive integer range. Added boundary and malformed numeric regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Tighten Twitch redemption update lifecycle
+- Redemption update notifications now require a terminal status (fulfilled or canceled); unfulfilled/unknown states remain valid only for creation notifications. Added regression coverage. Tests added, not executed.

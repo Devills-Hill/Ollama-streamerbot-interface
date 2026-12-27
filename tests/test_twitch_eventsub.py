@@ -974,6 +974,33 @@ class TwitchEventSubTests(unittest.TestCase):
                 frame, broadcaster_user_id="other",
             )
 
+    def test_reward_redemption_update_rejects_non_terminal_status(self):
+        from twitch_eventsub import (
+            REWARD_REDEMPTION_UPDATE_TYPE,
+            normalize_reward_redemption_update_notification,
+        )
+        frame = {
+            "metadata": {"message_id": "update-delivery-2", "message_type": "notification",
+                         "subscription_type": REWARD_REDEMPTION_UPDATE_TYPE,
+                         "subscription_version": "1",
+                         "message_timestamp": "2026-12-24T12:16:00Z"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
+                "status": "fulfilled", "user_input": "",
+                "redeemed_at": "2026-12-24T12:15:00Z",
+                "reward": {"id": "reward-1", "title": "Reward", "prompt": "", "cost": 10},
+            }},
+        }
+        for status in ("unfulfilled", None, "pending"):
+            invalid = json.loads(json.dumps(frame))
+            invalid["payload"]["event"]["status"] = status
+            with self.subTest(status=status), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_update_notification(
+                    invalid, broadcaster_user_id="channel-1",
+                )
+
     def test_broadcaster_subscription_client_uses_its_own_user_token(self):
         class TokenProvider:
             def get_valid_access_token(self): return "broadcaster-user-token"
