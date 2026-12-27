@@ -423,6 +423,47 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "key": key,
             "target_name": target_name, "found": found}, has_result=True)
 
+    def merge_objects(config: Mapping[str, Any], context: ExecutionContext,
+                      cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "overlay_name", "target_name"}:
+            return StepExecutionOutcome("Merge Objects configuration is invalid.")
+        source_name, overlay_name, target_name = (
+            config.get("source_name"), config.get("overlay_name"), config.get("target_name")
+        )
+        for label, name in (("Source", source_name), ("Overlay", overlay_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        source = context.variables.lookup(source_name)
+        overlay = context.variables.lookup(overlay_name)
+        if not source.found or not isinstance(source.value, Mapping):
+            return StepExecutionOutcome("Source variable must contain a JSON object.")
+        if not overlay.found or not isinstance(overlay.value, Mapping):
+            return StepExecutionOutcome("Overlay variable must contain a JSON object.")
+        merged = {}
+        try:
+            for key, value in source.value.items():
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                if not isinstance(key, str):
+                    return StepExecutionOutcome("Source object contains a non-string key.")
+                merged[key] = value
+            for key, value in overlay.value.items():
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                if not isinstance(key, str):
+                    return StepExecutionOutcome("Overlay object contains a non-string key.")
+                merged[key] = value
+            encoded = json.dumps(merged, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Merged object exceeds the supported size.")
+            context.variables.set(target_name, merged)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return StepExecutionOutcome("Source objects are not valid bounded JSON.")
+        return StepExecutionOutcome(result={"source_name": source_name, "overlay_name": overlay_name,
+            "target_name": target_name, "merged": True, "count": len(merged)}, has_result=True)
+
     def get_object_path(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1006,6 +1047,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.object-keys", get_object_keys)
     registry.register("core.json.object-size", get_object_size)
     registry.register("core.json.object-has-key", object_has_key)
+    registry.register("core.json.object-merge", merge_objects)
     registry.register("core.json.object-values", get_object_values)
     registry.register("core.json.get-path", get_object_path)
     registry.register("core.json.set-path", set_object_path)
