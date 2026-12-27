@@ -2639,3 +2639,4 @@
 ## 2026-12-27 — Add maximum Hype Train thresholds
 - Native Twitch Hype Train triggers now support inclusive `maximum_level` and `maximum_total` filters alongside their minimum thresholds.
 - Added validation for numeric bounds and reversed ranges, plus regression tests for boundary matches and rejected events/configurations. Tests added, not executed.
+- Native chat-message moderation triggers now support exact Twitch target display-name matching alongside user ID/login filters. Matching is case-insensitive; missing, malformed, empty and mismatched names fail closed. Added focused regression coverage. Tests added, not executed.
