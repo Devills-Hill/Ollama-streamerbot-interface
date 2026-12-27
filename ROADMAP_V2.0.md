@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch shoutout runtime wiring
+- Connected the guarded shoutout action to the application-owned action service. Runtime dispatch now verifies the active adapter, broadcaster identity, dedicated moderator identity, and final safety interlock before delegating to Helix; added focused wiring regression coverage.
+
 ## 2026-12-27 — Twitch shoutout Helix transport
 - Added a dedicated moderator-token Helix shoutout operation requiring `moderator:manage:shoutouts`, explicit target validation and a confirmed HTTP 204 acknowledgement. Ambiguous transport/server outcomes are marked unknown to prevent duplicate automatic sends; exposed through the native Twitch provider adapter.
 
