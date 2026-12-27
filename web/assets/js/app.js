@@ -10105,7 +10105,10 @@ Install this validated journal and require an application restart?"))return;
 async function refreshTwitchModerationOAuthStatus(){
  const status=$("twitch-moderation-oauth-status");if(!status)return;
  try{const result=await api("/api/v1/twitch/oauth/moderation/status",{feedback:false});
-  status.textContent=result.connected?"Connected as "+result.login+". "+(result.missing_required_scopes?.length?"Missing: "+result.missing_required_scopes.join(", "):"Timeout permission granted; Twitch will verify moderator membership."):(result.configured?"Application credentials ready; separate moderator authorization required.":"Configure Twitch application credentials first.");
+  const missing=Array.isArray(result.missing_authorization_scopes)?result.missing_authorization_scopes.filter(scope=>typeof scope==="string"):[];
+  const requiredMissing=Array.isArray(result.missing_required_scopes)?result.missing_required_scopes.filter(scope=>typeof scope==="string"):[];
+  const grantDetail=missing.length?" · Not granted (those actions stay unavailable): "+missing.join(", "):" · All requested moderator permissions granted.";
+  status.textContent=result.connected?"Connected as "+result.login+"."+grantDetail+(requiredMissing.length?" · Missing mandatory: "+requiredMissing.join(", "):""):(result.configured?"Application credentials ready; separate moderator authorization required.":"Configure Twitch application credentials first.");
   $("twitch-moderation-oauth-connect").disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length));
   $("twitch-moderation-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load moderation authorization: "+error.message}

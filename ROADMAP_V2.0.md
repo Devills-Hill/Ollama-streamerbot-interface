@@ -798,3 +798,6 @@
 ### Twitch least-privilege grant visibility
 - Moderator OAuth status now reports requested-but-ungranted scopes separately from mandatory scopes, so a partially authorized moderator connection remains usable while missing action capabilities are diagnosable.
 - Added focused regression coverage for partial moderator grants.
+
+### Moderator grant visibility
+- The Twitch settings dashboard now lists requested moderator OAuth permissions that were not granted, distinguishing them from mandatory connection requirements and explaining that affected actions remain unavailable.
