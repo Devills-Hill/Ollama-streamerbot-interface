@@ -5807,3 +5807,40 @@ class TwitchModeratorVipShieldPayloadRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.shield_mode", "config": {"event_types": ["end"]}}
         self.assertTrue(matches_trigger(trigger, self._shield("end", {
             "started_at": "2026-12-27T12:00:00Z", "ended_at": "2026-12-27T12:10:00Z"})))
+
+
+class TwitchChatSettingsPayloadValidationRegressionTests(unittest.TestCase):
+    def _event(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "moderator_user_id": "300",
+            "moderator_user_login": "moderator", "moderator_user_name": "Moderator",
+            "emote_mode": False, "follower_mode": True, "follower_mode_duration_minutes": 10,
+            "slow_mode": False, "slow_mode_wait_time_seconds": 0,
+            "subscriber_mode": False, "unique_chat_mode": False,
+            "non_moderator_chat_delay": False, "non_moderator_chat_delay_duration_seconds": 0}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.chat_settings.update",
+            channel_id=channel_id, data=payload)
+
+    def test_chat_settings_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.chat_settings", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_chat_settings_rejects_non_boolean_mode_payload(self):
+        trigger = {"type": "channel.chat_settings", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"slow_mode": 1})))
+
+    def test_chat_settings_rejects_out_of_range_duration(self):
+        trigger = {"type": "channel.chat_settings", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"slow_mode_wait_time_seconds": 86401})))
+
+    def test_chat_settings_rejects_wrong_event_type(self):
+        trigger = {"type": "channel.chat_settings", "config": {}}
+        event = self._event()
+        event.event_type = "channel.chat_settings.unknown"
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_chat_settings_accepts_valid_update(self):
+        trigger = {"type": "channel.chat_settings", "config": {"follower_mode": True}}
+        self.assertTrue(matches_trigger(trigger, self._event()))
