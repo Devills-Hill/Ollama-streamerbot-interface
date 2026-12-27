@@ -409,7 +409,36 @@ async function loadRedemptions(rewardId, requestedCursor){
   };
   const refreshed=document.createElement("span");refreshed.className="muted";refreshed.setAttribute("aria-live","polite");
   refreshed.textContent="Updated "+new Date(redemptionLastListAt).toLocaleTimeString();
-  filterWrap.append(refresh,exportPage,refreshed);panel.append(filterWrap);
+  const exportAll=document.createElement("button");exportAll.type="button";exportAll.className="secondary";exportAll.textContent="Export all results (CSV)";
+  exportAll.title="Fetch every page of the selected redemption status from Twitch and export one CSV.";
+  exportAll.onclick=async()=>{
+   if(busy||loadToken!==redemptionLoadToken)return;
+   exportAll.disabled=true;exportPage.disabled=true;
+   const all=[],seen=new Set(),cursors=new Set();let next=cursor||null,pages=0;
+   try{
+    do{
+     if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;
+     const request={action:"list",reward_id:rewardId,status:redemptionStatus,first:50};if(next)request.after=next;
+     const page=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify(request)});
+     if(!page||!Array.isArray(page.redemptions)||(page.next_cursor!==null&&page.next_cursor!==undefined&&(typeof page.next_cursor!=="string"||!page.next_cursor||page.next_cursor.length>512)))throw new Error("Twitch returned an invalid redemption page.");
+     page.redemptions.forEach(item=>{if(item&&typeof item.id==="string"&&!seen.has(item.id)){seen.add(item.id);all.push(item);}});
+     pages++;next=page.next_cursor||null;
+     if(next&&cursors.has(next))throw new Error("Twitch repeated a pagination cursor; export stopped to avoid a loop.");
+     if(next)cursors.add(next);
+     exportAll.textContent="Fetching page "+(pages+1)+"…";
+    }while(next&&pages<100);
+    if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;
+    const columns=["reward_id","redemption_id","status","user_name","user_login","user_input","redeemed_at"];
+    const cell=value=>{let text=String(value??"");if(["=","+","@","-"].includes(text.trimStart()[0]))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
+    const csv="\\uFEFF"+[columns,...all.map(item=>[rewardId,item.id,redemptionStatus,item.user_name,item.user_login,item.user_input,item.redeemed_at])].map(row=>row.map(cell).join(",")).join("\\r\\n");
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download="twitch-redemptions-"+rewardId.replace(/[^a-zA-Z0-9_-]/g,"_")+"-"+redemptionStatus.toLowerCase()+"-all.csv";
+    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status("Exported "+all.length+" unique redemption(s) across "+pages+" page(s)."+(next?" Pagination safety limit reached; additional pages may remain.":""));
+   }catch(error){if(loadToken===redemptionLoadToken)status("Full redemption export stopped: "+error.message);}
+   finally{if(loadToken===redemptionLoadToken){exportAll.disabled=false;exportPage.disabled=false;exportAll.textContent="Export all results (CSV)";}}
+  };
+  filterWrap.append(refresh,exportPage,exportAll,refreshed);panel.append(filterWrap);
   const selected=new Set();
   const toolbar=document.createElement("div");toolbar.className="grid";toolbar.style.margin="8px 0";
   const searchWrap=document.createElement("label");searchWrap.textContent="Search this page ";

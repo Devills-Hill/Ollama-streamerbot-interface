@@ -54,3 +54,13 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('new Blob([csv],{type:"text/csv;charset=utf-8"})', source)
         self.assertIn('text.replace(/"/g,\'""\')', source)
         self.assertIn('if(exportToken!==historyLoadToken)return;', source)
+
+    def test_twitch_redemption_export_walks_all_cursor_pages_safely(self):
+        source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('textContent="Export all results (CSV)"', source)
+        self.assertIn('do{', source[source.index('const exportAll=document.createElement("button")'):source.index('const selected=new Set()', source.index('const exportAll=document.createElement("button")'))])
+        self.assertIn('cursors.has(next)', source)
+        self.assertIn('pages<100', source)
+        self.assertIn('seen.has(item.id)', source)
+        self.assertIn('if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;', source)
+        self.assertIn('Pagination safety limit reached', source)

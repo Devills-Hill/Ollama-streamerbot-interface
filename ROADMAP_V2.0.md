@@ -1,3 +1,7 @@
+## 2026-12-27 — Export complete Twitch redemption queues
+- Added cursor-based CSV export for all redemptions in the selected status, with duplicate-ID suppression, cursor-loop detection, stale-selection protection, and a 100-page safety ceiling.
+- Added focused regression coverage. Tests not executed.
+
 ## 2026-12-27 — Export filtered Commands & Redeems dispatch history
 - Added a one-click CSV export for all retained history matching the selected profile and outcome filter, with proper CSV quoting, UTF-8 BOM, and stale-selection protection.
 - Added a focused dashboard regression test. Tests not executed.
