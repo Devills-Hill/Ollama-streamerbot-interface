@@ -893,9 +893,16 @@ async function importProfileBackup(file){
  }
  const drafts=payload.profiles;
  if(!drafts.length){status("The backup contains no profiles.");return;}
- const allowedKinds=new Set(["command","redeem"]);
- const invalid=drafts.find(profile=>!profile||typeof profile!=="object"||!allowedKinds.has(profile.kind)||typeof profile.id!=="string"||!profile.id||profile.id.length>200||typeof profile.display_name!=="string"||profile.display_name.length>160);
- if(invalid){status("Import failed: every profile must have a supported kind, identity and display name.");return;}
+ const allowedKinds=new Set(["command","redeem"]),identities=new Set();
+ const invalid=drafts.find(profile=>{
+  if(!profile||typeof profile!=="object"||Array.isArray(profile)||!allowedKinds.has(profile.kind)
+      ||typeof profile.id!=="string"||!profile.id.trim()||profile.id!==profile.id.trim()||profile.id.length>200
+      ||typeof profile.display_name!=="string"||!profile.display_name.trim()||profile.display_name.length>160)return true;
+  const identity=profile.kind+":"+profile.id.toLowerCase();
+  if(identities.has(identity))return true;
+  identities.add(identity);return false;
+ });
+ if(invalid){status("Import failed: profiles must have supported kinds, non-empty trimmed identities, display names and no duplicate identities.");return;}
  if(!confirm("Import "+drafts.length+" profile(s) as disabled drafts? Existing profiles with matching identities will be replaced. No Twitch rewards or Streamer.bot commands will be changed."))return;
  busy=true;const button=$("commands-redeems-import-profiles");if(button)button.disabled=true;
  try{
