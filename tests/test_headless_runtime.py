@@ -6901,6 +6901,26 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         dispatch.assert_called_once_with()
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_adapter_mutation_fence_rejects_safety_callback_errors(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace()
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        dispatch = Mock()
+        safety_check = Mock(side_effect=RuntimeError("safety state unavailable"))
+
+        with self.assertRaises(PermissionError):
+            runtime._run_native_twitch_adapter_mutation(
+                adapter, "moderation update", dispatch,
+                pre_dispatch_check=safety_check,
+            )
+
+        safety_check.assert_called_once_with()
+        dispatch.assert_not_called()
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_adapter_mutation_fence_rechecks_safety_immediately_before_dispatch(self):
         from types import SimpleNamespace
 
