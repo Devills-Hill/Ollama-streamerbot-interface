@@ -1,4 +1,4 @@
-# 2026-12-27 — Detect Twitch session replacement after Channel Points mutations
+## 2026-12-27 — Cover Twitch reward mutation session replacement outcomes\n- Added regression coverage for reward create, update and delete acknowledgements arriving after the active broadcaster session changes. Each operation is asserted to report an unknown outcome and invoke Helix exactly once. Tests added, not executed.\n\n# 2026-12-27 — Detect Twitch session replacement after Channel Points mutations
 - Reward create/update/delete and redemption updates now revalidate the active adapter after Helix returns. If the session changed in flight, the runtime raises an explicitly unknown outcome rather than publishing stale-session confirmation; added a focused redemption-update regression. Tests added, not executed.
 
 # 2026-12-27 — Bound Channel Points redemption page responses

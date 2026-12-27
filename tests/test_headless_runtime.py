@@ -6807,3 +6807,53 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             runtime.create_twitch_custom_reward("channel-1", {"title": "Bonus", "cost": 100})
         self.assertEqual(helix.create_custom_reward.call_count, 1)
         runtime.native_action_service.shutdown()
+
+
+    def test_native_twitch_reward_mutations_mark_session_switch_as_unknown(self):
+        from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
+
+        operations = (
+            ("create_twitch_custom_reward", "create_custom_reward",
+             ("channel-1", {"title": "Bonus", "cost": 100}),
+             ("channel-1", "broadcaster-token", {"title": "Bonus", "cost": 100})),
+            ("update_twitch_custom_reward", "update_custom_reward",
+             ("channel-1", "reward-1", {"title": "Updated"}),
+             ("channel-1", "reward-1", "broadcaster-token", {"title": "Updated"})),
+            ("delete_twitch_custom_reward", "delete_custom_reward",
+             ("channel-1", "reward-1"),
+             ("channel-1", "reward-1", "broadcaster-token")),
+        )
+        for runtime_method, helix_method, runtime_args, helix_args in operations:
+            with self.subTest(operation=runtime_method):
+                runtime = self.make_runtime()
+                oauth = SimpleNamespace(
+                    store=SimpleNamespace(status=lambda: {
+                        "connected": True, "user_id": "channel-1",
+                        "scopes": ["channel:manage:redemptions"],
+                    }),
+                    get_valid_access_token=lambda: "broadcaster-token",
+                )
+                adapter = SimpleNamespace(
+                    identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+                    broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+                )
+                runtime.native_twitch_adapter = adapter
+                state = {"active": True}
+
+                def mutate(*args):
+                    state["active"] = False
+                    return {"id": "reward-1", "deleted": "true"}
+
+                callback = Mock(side_effect=mutate)
+                runtime._active_provider_adapter_is_current = (
+                    lambda candidate: state["active"] and candidate is adapter
+                )
+                runtime._get_native_twitch_helix_client = lambda: SimpleNamespace(
+                    **{helix_method: callback}
+                )
+                with self.assertRaises(RuntimeError) as raised:
+                    getattr(runtime, runtime_method)(*runtime_args)
+                self.assertIs(raised.exception.outcome_unknown, True)
+                callback.assert_called_once_with(*helix_args)
+                runtime.native_action_service.shutdown()
