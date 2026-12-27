@@ -1265,17 +1265,19 @@ class TwitchEventSubTests(unittest.TestCase):
 
     def test_stream_lifecycle_notification_normalizes_delivery_and_channel(self):
         for event_type in ("stream.online", "stream.offline"):
+            event_data = {
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "broadcaster",
+                "broadcaster_user_name": "Broadcaster",
+                "id": "stream-1",
+            }
+            if event_type == "stream.online":
+                event_data.update({"type": "live", "started_at": "2026-12-23T11:59:00Z"})
             frame = {
                 "metadata": {"message_id": "stream-delivery", "message_type": "notification",
-                             "subscription_type": event_type,
+                             "subscription_type": event_type, "subscription_version": "1",
                              "message_timestamp": "2026-12-23T12:00:00Z"},
-                "payload": {"event": {
-                    "broadcaster_user_id": "channel-1",
-                    "broadcaster_user_login": "broadcaster",
-                    "broadcaster_user_name": "Broadcaster",
-                    "id": "stream-1",
-                    "started_at": "2026-12-23T11:59:00Z",
-                }},
+                "payload": {"event": event_data},
             }
             event = normalize_stream_lifecycle_notification(
                 frame, broadcaster_user_id="channel-1",
@@ -1283,7 +1285,29 @@ class TwitchEventSubTests(unittest.TestCase):
             self.assertEqual(event.event_type, event_type)
             self.assertEqual(event.delivery_id, "stream-delivery")
             self.assertEqual(event.channel_id, "channel-1")
+            self.assertEqual(event.data["stream_id"], "stream-1")
+            if event_type == "stream.offline":
+                self.assertNotIn("started_at", event.data)
+                self.assertEqual(event.occurred_at, "2026-12-23T12:00:00Z")
+            else:
+                self.assertEqual(event.data["stream_type"], "live")
         frame["payload"]["event"]["broadcaster_user_id"] = "other"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
+
+    def test_stream_offline_does_not_require_online_only_fields(self):
+        frame = {
+            "metadata": {"message_id": "offline-delivery", "message_type": "notification",
+                         "subscription_type": "stream.offline", "subscription_version": "1",
+                         "message_timestamp": "2026-12-23T12:00:00Z"},
+            "payload": {"event": {"id": "stream-1", "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "broadcaster", "broadcaster_user_name": "Broadcaster"}},
+        }
+        event = normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "stream.offline")
+        self.assertNotIn("stream_type", event.data)
+        self.assertNotIn("started_at", event.data)
+        frame["metadata"].pop("message_timestamp")
         with self.assertRaises(TwitchEventSubError):
             normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
 
