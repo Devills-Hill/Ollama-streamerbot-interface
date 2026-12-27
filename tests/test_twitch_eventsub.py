@@ -4518,6 +4518,60 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(client.required_subscription_status["status"], "unavailable")
 
 
+    def test_manual_optional_retry_reopens_only_selected_blocked_or_exhausted_contract(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 789.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 7
+        client._session_ready = True
+        client._thread = object()
+        client._optional_subscription_specs = {
+            "moderation": (object(), [
+                {"type": "channel.ban", "version": "1"},
+                {"type": "channel.unban", "version": "1"},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "moderation": {
+                "status": "unavailable",
+                "events": {
+                    "channel.ban": {"status": "unavailable"},
+                    "channel.unban": {"status": "unavailable"},
+                },
+            },
+        }
+        client._optional_retry_state = {
+            ("moderation", "channel.ban"): {
+                "attempts": 5, "next_retry_at": 0.0, "status": "exhausted",
+            },
+            ("moderation", "channel.unban"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "blocked",
+            },
+        }
+
+        result = client.retry_optional_subscriptions(
+            family="moderation", event_type="channel.ban",
+        )
+
+        self.assertEqual(result["scheduled"], 1)
+        self.assertEqual(result["event_types"], ["channel.ban"])
+        self.assertEqual(
+            client._optional_retry_state[("moderation", "channel.ban")],
+            {"attempts": 0, "next_retry_at": 789.0, "status": "manual_pending"},
+        )
+        self.assertEqual(
+            client._optional_retry_state[("moderation", "channel.unban")]["status"],
+            "blocked",
+        )
+        self.assertEqual(
+            client._optional_retry_state[("moderation", "channel.unban")]["attempts"],
+            0,
+        )
+
+
 class TwitchEventSubSessionPublicationTests(unittest.TestCase):
     def test_manual_required_chat_retry_can_recover_blocked_authorization_state(self):
         client = TwitchEventSubWebSocketClient(
