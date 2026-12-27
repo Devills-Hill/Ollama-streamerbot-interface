@@ -49,6 +49,12 @@ class TwitchRedemptionStatusStore:
                 and all(33 <= ord(ch) <= 126 for ch in value))
 
     @staticmethod
+    def _redemption_delivery_identity(value: Any) -> bool:
+        return (type(value) is str and 1 <= len(value) <= 256
+                and value.isascii()
+                and all(33 <= ord(ch) <= 126 for ch in value))
+
+    @staticmethod
     def _numeric_identity(value: Any) -> bool:
         """Require canonical ASCII decimal Twitch account/reward identifiers."""
         return type(value) is str and re.fullmatch(r"[0-9]{1,64}", value) is not None
@@ -183,7 +189,7 @@ class TwitchRedemptionStatusStore:
                     or record["status"] not in _STATUSES
                     or not self._valid_timestamp(record.get("updated_at"))):
                 raise ValueError("Redemption status record is invalid.")
-        if (any(not self._identity(item) for item in data["deliveries"])
+        if (any(not self._redemption_delivery_identity(item) for item in data["deliveries"])
                 or len(set(data["deliveries"])) != len(data["deliveries"])):
             raise ValueError("Redemption delivery history is invalid.")
         last_reward_id = data["reconcile_last_reward_id"]
@@ -203,7 +209,7 @@ class TwitchRedemptionStatusStore:
                     or len(set(checkpoint["redemption_ids"])) != len(checkpoint["redemption_ids"])):
                 raise ValueError("Redemption reconciliation checkpoint is invalid.")
         for delivery_id, pending in data["pending"].items():
-            if (not self._identity(delivery_id) or type(pending) is not dict
+            if (not self._redemption_delivery_identity(delivery_id) or type(pending) is not dict
                     or set(pending) != {"kind", "broadcaster_id", "redemption_id",
                                         "reward_id", "status", "updated_at"}
                     or type(pending.get("kind")) is not str
@@ -343,7 +349,7 @@ class TwitchRedemptionStatusStore:
             return {key: dict(value) for key, value in self._read()["pending"].items()}
 
     def clear_pending_delivery(self, delivery_id: str) -> bool:
-        if not self._identity(delivery_id):
+        if not self._redemption_delivery_identity(delivery_id):
             raise ValueError("A canonical delivery identity is required.")
         with self._guard():
             data = self._read()
@@ -359,9 +365,11 @@ class TwitchRedemptionStatusStore:
                           reward_id: str, status: str, delivery_id: str,
                           created_at: str = "") -> None:
         """Validate a creation notification before any runtime side effect."""
-        for value in (broadcaster_id, reward_id, delivery_id):
+        for value in (broadcaster_id, reward_id):
             if not cls._identity(value):
                 raise ValueError("A canonical provider identity is required.")
+        if not cls._redemption_delivery_identity(delivery_id):
+            raise ValueError("A canonical redemption delivery identity is required.")
         if not cls._redemption_identity(redemption_id):
             raise ValueError("A canonical Twitch redemption identity is required.")
         if (not cls._numeric_identity(broadcaster_id) or not cls._numeric_identity(reward_id)
