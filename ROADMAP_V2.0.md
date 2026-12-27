@@ -6607,3 +6607,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core JSON array index lookup
 - Added `core.json.array-index-of` to return the first zero-based position of an exact JSON value, or -1 when absent. Matching uses structural JSON equality, observes cancellation, validates exact configuration and leaves the source array unchanged.
 - Integrated the executor, persisted definition allowlist, dashboard editor/help and picker, with focused runtime, definition and UI contract regressions. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Core JSON object key listing
+- Added `core.json.object-keys` to copy a JSON object's keys into an invocation array, preserving source iteration order. Includes strict config/type checks, cancellation, a 16 KB output bound and structured key/count results.
+- Integrated runtime registration, persisted definitions, dashboard editor/help and picker, with focused runtime, definition and UI contract regressions. Tests not executed in this connector-only session.
