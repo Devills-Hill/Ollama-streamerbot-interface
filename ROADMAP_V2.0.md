@@ -1,3 +1,6 @@
+## 2026-12-27 — Membership backup export syntax fix
+- Fixed the membership-group backup download's newline serialization so the dashboard script remains valid JavaScript and exports newline-terminated JSON; added a focused source-contract regression. Test not executed.
+
 ## 2026-12-27 — Twitch channel identity and label validation
 - Tightened the normalized channel-info contract to require canonical numeric broadcaster IDs and a non-empty broadcaster display name; classification-label names now reject unpaired Unicode surrogates consistently with other Helix text fields.
 - Added focused dataclass and malformed-response regressions. Tests added but not executed.
