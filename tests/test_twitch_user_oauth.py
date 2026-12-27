@@ -71,7 +71,7 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         required = frozenset({
             "moderator:manage:banned_users", "moderator:read:moderators",
         })
-        requested = required | {"moderator:manage:shoutouts", "moderator:manage:chat_messages"}
+        requested = required | {"moderator:manage:shoutouts", "moderator:manage:chat_messages", "moderator:manage:chat_settings"}
         client = TwitchUserOAuthClient(
             self.root, required_scopes=required, authorization_scopes=frozenset(requested),
         )
@@ -81,6 +81,7 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         )
         scopes = set(parse_qs(urlsplit(url).query)["scope"][0].split())
         self.assertIn("moderator:manage:shoutouts", scopes)
+        self.assertIn("moderator:manage:chat_settings", scopes)
         status = client.store.status()
         self.assertEqual(status["missing_required_scopes"], sorted(required))
         self.assertNotIn("moderator:manage:shoutouts", status["missing_required_scopes"])
