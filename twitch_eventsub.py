@@ -3413,6 +3413,7 @@ class TwitchEventSubWebSocketClient:
                             self.broadcaster_subscriptions_error = next(
                                 (reason for reason in failures if reason), ""
                             )
+                self._persist_connection_history()
                 raise
             except TwitchEventSubShutdownError:
                 # Shutdown is terminal for this worker. Release its claims
