@@ -1764,22 +1764,21 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Execution was cancelled.")
         try:
             if case_sensitive:
+                match_count = source.value.count(search)
                 value = source.value.replace(search, replacement, -1 if replace_all else 1)
             else:
                 pattern = re.compile(re.escape(search), re.IGNORECASE)
+                match_count = len(pattern.findall(source.value))
                 value = pattern.sub(lambda _match: replacement, source.value,
                                     count=0 if replace_all else 1)
+            replacements_made = match_count if replace_all else min(match_count, 1)
             if len(value.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Replaced text exceeds the supported size.")
             context.variables.set(target_name, value)
         except (TypeError, ValueError, UnicodeError, re.error):
             return StepExecutionOutcome("Text Replace could not update the destination.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
-            "replacements": (len(re.findall(re.escape(search), source.value, re.IGNORECASE))
-                             if not case_sensitive else source.value.count(search))
-                             if replace_all else int((search.casefold() in source.value.casefold())
-                             if not case_sensitive else search in source.value)},
-            has_result=True)
+            "replacements": replacements_made}, has_result=True)
 
     registry.register("core.text.transform", transform_text)
     registry.register("core.text.replace", replace_text)
