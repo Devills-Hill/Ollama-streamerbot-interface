@@ -1229,3 +1229,8 @@
 ## 2026-12-27 — Require explicit Helix acknowledgement for content-classification updates
 - Content-classification label mutations now require the transport's explicit `True` acknowledgement, matching the Helix HTTP 204 contract. Missing or malformed post-dispatch results are reported as outcome-unknown; arbitrary callback dictionaries can no longer manufacture success.
 - Added regression coverage for malformed acknowledgements and aligned success fixtures. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch clip and stream-marker creation identities
+- Clip creation now requires a valid clip ID and a broadcaster ID matching the requested channel; stream-marker creation requires a usable marker ID and matching returned user ID. Malformed or mismatched post-dispatch acknowledgements are marked outcome-unknown to prevent unsafe duplicate retries.
+- Added regression coverage for missing, malformed and mismatched identities; successful fixtures now reflect Helix response contracts. Tests added, not executed.
