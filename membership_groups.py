@@ -6,7 +6,7 @@ SCHEMA=1; MAX_GROUPS=500; MAX_MEMBERS=100000; MAX_BYTES=32*1024*1024
 ID=re.compile(r"^[A-Za-z0-9_-]{1,64}$"); _LOCKS={}; _GUARD=threading.Lock()
 def _text(v,label,n,optional=False):
  if optional and v is None:return None
- if not isinstance(v,str) or not v.strip() or len(v)>n or any(ord(c)<32 or ord(c)==127 for c in v):raise ValueError(f"Invalid {label}.")
+ if not isinstance(v,str) or not v.strip() or len(v)>n or any(ord(c)<32 or 0x7f<=ord(c)<=0x9f or 0xd800<=ord(c)<=0xdfff for c in v):raise ValueError(f"Invalid {label}.")
  return v.strip()
 def validate_member(v):
  if not isinstance(v,dict) or set(v)-{"provider","platform","account_id","user_id","login","display_name"}:raise ValueError("Invalid member.")
