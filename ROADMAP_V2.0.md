@@ -1,3 +1,6 @@
+## 2026-12-27 — Tighten Twitch Shared Chat participant identity consistency
+- EventSub normalization now requires broadcaster and host participant records to match their authoritative top-level login/display-name identities, preventing conflicting participant aliases. Added focused spoofed-login and spoofed-display-name regressions; tests added, not executed.
+
 ## 2026-12-27 — Validate native Twitch Shared Chat runtime payloads
 - Runtime mapping now enforces complete broadcaster/host/session identity and validates participant snapshots for begin/update events, including uniqueness and broadcaster/host membership. Added focused valid, malformed and end-event regressions; tests added, not executed.
 

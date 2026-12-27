@@ -815,6 +815,12 @@ def normalize_shared_chat_notification(frame: dict[str, Any], *, broadcaster_use
                                "broadcaster_user_name": name})
         if broadcaster_user_id not in seen or data["host_broadcaster_user_id"] not in seen:
             raise TwitchEventSubError("EventSub shared chat participants omit the broadcaster or host.")
+        participant_by_id = {participant["broadcaster_user_id"]: participant for participant in normalized}
+        for prefix in ("broadcaster", "host_broadcaster"):
+            participant = participant_by_id[data[f"{prefix}_user_id"]]
+            if (participant["broadcaster_user_login"] != data[f"{prefix}_user_login"]
+                    or participant["broadcaster_user_name"] != data[f"{prefix}_user_name"]):
+                raise TwitchEventSubError("EventSub shared chat participant details conflict with channel identity.")
         data["participants"] = normalized
     occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "shared chat event")
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
