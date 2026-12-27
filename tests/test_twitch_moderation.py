@@ -462,6 +462,35 @@ class TwitchSlowModeTransportTests(unittest.TestCase):
         self.session.patch.assert_called_once()
 
 
+class TwitchChatModeTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {"connected": True, "user_id": "2002",
+            "scopes": [MODERATION_SCOPE, "moderator:manage:chat_settings"]}
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_follower_and_subscriber_modes_patch_expected_settings(self):
+        self.session.patch.return_value = FakeResponse(204)
+        self.assertEqual(self.client.set_chat_mode("follower", True, 60).status, "sent")
+        self.assertEqual(self.session.patch.call_args.kwargs["json"], {"follower_mode": True, "follower_mode_duration": 60})
+        self.assertEqual(self.client.set_chat_mode("follower", False).status, "sent")
+        self.assertEqual(self.session.patch.call_args.kwargs["json"], {"follower_mode": False})
+        self.assertEqual(self.client.set_chat_mode("subscriber", True).status, "sent")
+        self.assertEqual(self.session.patch.call_args.kwargs["json"], {"subscriber_mode": True})
+
+    def test_chat_modes_validate_scope_and_duration(self):
+        self.assertEqual(self.client.set_chat_mode("unknown", True).status, "rejected")
+        self.assertEqual(self.client.set_chat_mode("follower", True, -1).status, "rejected")
+        self.assertEqual(self.client.set_chat_mode("follower", True, 129601).status, "rejected")
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
+        self.assertEqual(self.client.set_chat_mode("subscriber", True).status, "permanent_failure")
+        self.session.patch.assert_not_called()
+
+
 class TwitchAnnouncementTransportTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
