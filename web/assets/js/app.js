@@ -7142,6 +7142,10 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        row.append(make("label","Output variable prefix"),output,make("p",step.type==="twitch.chat.unpin"?"Unpins the specified message.":"Pins the message or updates the current pin duration. Requires moderator:manage:chat_messages. A timeout is ambiguous; read the current pinned message before retrying."));
        readStepConfig=()=>({message_id:messageId.value.trim(),...(step.type==="twitch.chat.unpin"?{}:{duration_seconds:duration.value.trim()?Number(duration.value):null}),variable_name:output.value.trim()||"twitchPinnedMessage"});
       }
+     }else if(step.type==="twitch.chat.message.delete"){
+      const messageId=make("input");messageId.maxLength=32;messageId.inputMode="numeric";messageId.value=step.config.message_id||"";messageId.placeholder="Twitch chat message ID";
+      row.append(make("label","Twitch chat message ID (numeric)"),messageId,make("p","Deletes one specific message from the active broadcaster's chat. Requires moderator:manage:chat_messages and a verified broadcaster/moderator identity. A timeout is ambiguous; check the message before retrying."));
+      readStepConfig=()=>({message_id:messageId.value.trim()});
      }else if(step.type==="twitch.chat.clear"){
       const confirmed=make("input");confirmed.type="checkbox";confirmed.checked=step.config.confirm===true;
       const label=make("label","I explicitly authorize clearing the broadcaster's entire chat");label.prepend(confirmed);

@@ -1986,3 +1986,27 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
                                       "enabled": True, "config": config}]
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
+
+
+class TwitchChatMessageDeleteDefinitionTests(unittest.TestCase):
+    def test_chat_message_delete_accepts_only_numeric_message_id(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "delete-message", "type": "twitch.chat.message.delete", "enabled": True,
+            "config": {"message_id": "123456789"},
+        }]
+        self.assertEqual(
+            validate_action_definition(item)["subactions"][0]["config"],
+            {"message_id": "123456789"},
+        )
+
+    def test_chat_message_delete_rejects_missing_non_numeric_and_extra_fields(self):
+        for config in ({}, {"message_id": "abc"}, {"message_id": "12 34"},
+                       {"message_id": "1" * 33}, {"message_id": "123", "reason": "x"}):
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "delete-message", "type": "twitch.chat.message.delete", "enabled": True,
+                "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)

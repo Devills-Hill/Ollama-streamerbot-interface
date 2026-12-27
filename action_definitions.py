@@ -589,6 +589,14 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Twitch shoutout accepts only a target user ID.")
             config["user_id"] = user_id
 
+        if kind == "twitch.chat.message.delete":
+            message_id = _bounded_text(config.get("message_id"), "Twitch chat message ID", 32)
+            if re.fullmatch(r"[0-9]{1,32}", message_id) is None:
+                raise ValueError("Twitch chat message ID must contain 1-32 ASCII digits.")
+            if set(config) != {"message_id"}:
+                raise ValueError("Twitch chat deletion accepts only a message ID.")
+            config["message_id"] = message_id
+
         if kind == "twitch.chat.clear":
             if config.get("confirm") is not True or set(config) != {"confirm"}:
                 raise ValueError("Twitch chat clearing requires confirm=true and no other configuration fields.")
