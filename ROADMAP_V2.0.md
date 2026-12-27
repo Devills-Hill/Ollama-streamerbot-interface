@@ -6925,6 +6925,11 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added a deterministic regression for shutdown during reconciliation. Tests added, not executed.
 
 
+## 2026-12-27 — Transport authentication/shutdown precedence
+- Applied the shutdown-over-authentication rule at both fresh-session and reconnect-handoff worker boundaries. Late authorization failures no longer overwrite an intentional shutdown with a false terminal authorization state.
+- Added a worker-level regression covering authentication failure after stop; tests not executed in this connector-only session.
+
+
 ## 2026-12-27 — Optional recovery shutdown/authentication race
 - Ensured an authentication error returned by an in-flight optional subscription adapter cannot override an already-requested runtime shutdown as `authorization_error`. Claimed contracts are released as stopped instead of being marked blocked.
 - Added a focused regression; tests not executed in this connector-only session.
