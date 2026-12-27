@@ -1,3 +1,7 @@
+- 2026-12-27 — Validate Twitch moderation event enum payload types
+- Unban-request status and suspicious-user trust-state routing now reject non-string values before allowlist membership. Malformed null, numeric, list and object payloads fail closed; focused regressions added.
+- Tests added but not executed.
+
 - 2026-12-27 — Harden AutoMod decision trigger status validation
 - Native Action routing now type-checks AutoMod decision status before enum membership. Malformed null, numeric, list and object states fail closed instead of raising `TypeError`; added focused routing regressions.
 - Tests added but not executed.
