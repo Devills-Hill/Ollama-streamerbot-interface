@@ -1,3 +1,7 @@
+- 2026-12-27 — Follow and Reward Redemption payload validation
+- Validate optional follow timestamps and enforce broadcaster/channel scope for reward redemption events. Validate supplied broadcaster/redeemer identities, display names and redemption timestamps. Added six regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Stream Marker identity payload validation
 - Validate supplied marker IDs, creation timestamps and marker-author Twitch identity fields independently of configured position/description filters. Added four regression tests.
 - Tests added but not executed.
