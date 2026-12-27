@@ -1449,6 +1449,8 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         if "stream_id" in config and not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", config["stream_id"], flags=re.ASCII):
             raise ValueError("Stream lifecycle stream_id is invalid.")
+        if trigger_type == "stream.offline" and "stream_id" in config:
+            raise ValueError("Stream-offline events do not include a stream ID filter.")
         if "stream_type" in config and config["stream_type"] not in {"live", "playlist", "watch_party", "premiere", "rerun"}:
             raise ValueError("Stream lifecycle stream_type is unsupported.")
         return config
