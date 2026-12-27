@@ -1483,7 +1483,8 @@ class NativeTwitchProviderAdapter:
         # Only unresolved redemptions need reconciliation; terminal states
         # are immutable for this recovery path and should not consume API quota.
         tracked = self._redemption_status_store.tracked(status="unfulfilled")
-        if not tracked:
+        checkpoint = self._redemption_status_store.reconciliation_checkpoint()
+        if not tracked and checkpoint is None:
             with self._redemption_reconcile_lock:
                 self._redemption_reconcile_item_cursors.clear()
             return {
@@ -1495,41 +1496,39 @@ class NativeTwitchProviderAdapter:
             {"channel:read:redemptions", "channel:manage:redemptions"},
             "The broadcaster grant lacks redemption-read authorization.",
         )
-        # Bound each scheduled pass to one API-sized work unit so shutdown and
-        # subsequent passes remain responsive even with a large local history.
-        grouped = {}
-        for item in tracked:
-            grouped.setdefault(item["reward_id"], []).append(item["redemption_id"])
-        # One Helix request per pass. Rotate both reward IDs and bounded
-        # batches within each reward so neither large catalog nor single
-        # high-volume reward can starve older records.
-        reward_ids = sorted(grouped)
-        # Manual API calls and the background worker can reconcile at the
-        # same time. Keep all round-robin cursor reads/writes atomic so both
-        # callers cannot reserve the same slice from a reward.
-        with self._redemption_reconcile_lock:
-            active_reward_ids = set(reward_ids)
-            # Reward catalogs can churn indefinitely. Retain item cursors only
-            # for rewards that still have unresolved local records.
-            for stale_reward_id in set(self._redemption_reconcile_item_cursors) - active_reward_ids:
-                self._redemption_reconcile_item_cursors.pop(stale_reward_id, None)
-            if reward_ids:
-                reward_id = reward_ids[self._redemption_reconcile_cursor % len(reward_ids)]
-                self._redemption_reconcile_cursor += 1
-                redemption_ids = sorted(grouped[reward_id])
-                offset = self._redemption_reconcile_item_cursors.get(reward_id, 0) % len(redemption_ids)
-                # Never repeat IDs to fill a batch smaller than the requested
-                # limit: Helix expects each redemption ID only once per request.
-                batch_count = min(batch_size, len(redemption_ids))
-                batch = [
-                    redemption_ids[(offset + index) % len(redemption_ids)]
-                    for index in range(batch_count)
-                ]
-                self._redemption_reconcile_item_cursors[reward_id] = (offset + len(batch)) % len(redemption_ids)
-                grouped = {reward_id: batch}
-            else:
-                grouped = {}
-                self._redemption_reconcile_item_cursors.clear()
+        # Resume an interrupted batch before reserving new round-robin work.
+        if checkpoint is not None:
+            grouped = {checkpoint["reward_id"]: checkpoint["redemption_ids"]}
+        else:
+            grouped = {}
+            for item in tracked:
+                grouped.setdefault(item["reward_id"], []).append(item["redemption_id"])
+            reward_ids = sorted(grouped)
+            with self._redemption_reconcile_lock:
+                active_reward_ids = set(reward_ids)
+                for stale_reward_id in set(self._redemption_reconcile_item_cursors) - active_reward_ids:
+                    self._redemption_reconcile_item_cursors.pop(stale_reward_id, None)
+                if reward_ids:
+                    reward_id = reward_ids[self._redemption_reconcile_cursor % len(reward_ids)]
+                    self._redemption_reconcile_cursor += 1
+                    redemption_ids = sorted(grouped[reward_id])
+                    offset = self._redemption_reconcile_item_cursors.get(reward_id, 0) % len(redemption_ids)
+                    batch_count = min(batch_size, len(redemption_ids))
+                    batch = [
+                        redemption_ids[(offset + index) % len(redemption_ids)]
+                        for index in range(batch_count)
+                    ]
+                    self._redemption_reconcile_item_cursors[reward_id] = (
+                        offset + len(batch)) % len(redemption_ids)
+                    grouped = {reward_id: batch}
+                else:
+                    grouped = {}
+                    self._redemption_reconcile_item_cursors.clear()
+            if grouped:
+                selected_reward_id, selected_ids = next(iter(grouped.items()))
+                self._redemption_status_store.save_reconciliation_checkpoint(
+                    reward_id=selected_reward_id, redemption_ids=selected_ids,
+                )
         result = {
             "checked": 0, "reconciled": 0, "refreshed": 0, "unchanged": 0,
             "stale_ignored": 0, "unordered": 0,
@@ -1613,6 +1612,7 @@ class NativeTwitchProviderAdapter:
             # Helix did not return the redemption at all.
             result["not_in_status_filter"] += not_found
             result["missing"] += not_found
+        self._redemption_status_store.clear_reconciliation_checkpoint()
         return result
 
     def _broadcaster_grant_with_scope(self, required_scopes: set[str]) -> dict | None:
