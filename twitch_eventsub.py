@@ -3441,6 +3441,23 @@ class TwitchEventSubWebSocketClient:
                 if not isinstance(repaired, dict):
                     repaired = {}
             except TwitchEventSubAuthenticationError as exc:
+                # A concurrent user shutdown takes precedence over an auth
+                # failure returned by an adapter that was already in flight.
+                # Do not let the outer worker turn an intentional stop into a
+                # misleading authorization_error terminal state.
+                if self._stop.is_set():
+                    with self._status_lock:
+                        if (session_id == self._session_id
+                                and session_generation == self._session_generation):
+                            for spec in due:
+                                key = (name, spec["type"])
+                                retry = self._optional_retry_state.get(key, {})
+                                self._optional_retry_state[key] = {
+                                    **retry, "status": "stopped", "next_retry_at": 0.0,
+                                }
+                    raise TwitchEventSubShutdownError(
+                        "EventSub optional subscription recovery stopped."
+                    ) from exc
                 # Authorization failure is terminal for the current worker.
                 # Release every claimed event as blocked instead of swallowing
                 # the error into ordinary transient retry bookkeeping.
