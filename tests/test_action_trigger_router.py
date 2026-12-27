@@ -184,14 +184,18 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(arguments["arguments"], "play Daft Punk")
         self.assertEqual(arguments["argumentCount"], 3)
 
-        ordinary_chat = self.event(text="hello there", delivery_id="ordinary-chat")
-        ordinary_matches = router.route(ordinary_chat, [
+        bang_message_without_command_trigger = self.event(
+            text="!song play Daft Punk", delivery_id="ordinary-bang-chat",
+        )
+        ordinary_matches = router.route(bang_message_without_command_trigger, [
             action("ordinary-chat", "chat.message"),
         ])
         self.assertEqual(len(ordinary_matches), 1)
         ordinary_arguments = ordinary_matches[0][1].arguments.snapshot()
         self.assertNotIn("command", ordinary_arguments)
+        self.assertNotIn("commandName", ordinary_arguments)
         self.assertNotIn("arguments", ordinary_arguments)
+        self.assertNotIn("argumentCount", ordinary_arguments)
 
     def test_chat_command_argument_count_and_position_filters(self):
         router = NativeActionTriggerRouter()
