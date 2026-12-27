@@ -1586,25 +1586,31 @@ class NativeTwitchProviderAdapter:
             finally:
                 response.close()
             records = payload.get("data") if isinstance(payload, dict) else None
-            if not isinstance(records, list) or len(records) > batch_size:
+            if not isinstance(records, list) or len(records) > len(batch):
                 raise RuntimeError("Twitch redemption reconciliation response is invalid.")
+            # Validate the complete Helix page before mutating any local state.
+            # The checkpoint remains intact if even the final record is malformed.
             found = set()
+            validated_records = []
             for item in records:
                 if not isinstance(item, dict):
                     raise RuntimeError("Twitch returned an invalid redemption record.")
                 redemption_id = item.get("id")
                 reward = item.get("reward")
                 status = item.get("status")
-                if (redemption_id not in batch or redemption_id in found
+                if (not isinstance(redemption_id, str) or not redemption_id
+                        or redemption_id not in batch or redemption_id in found
                         or not isinstance(reward, dict) or reward.get("id") != reward_id
                         or not isinstance(status, str)
                         or status.lower() not in {"unfulfilled", "fulfilled", "canceled"}):
                     raise RuntimeError("Twitch returned mismatched redemption identity or status.")
                 found.add(redemption_id)
+                validated_records.append((redemption_id, status.lower()))
+            for redemption_id, status in validated_records:
                 applied = self._redemption_status_store.reconcile_status(
                     broadcaster_id=self.broadcaster_user_id,
                     redemption_id=redemption_id, reward_id=reward_id,
-                    status=status.lower(), updated_at=observed_at,
+                    status=status, updated_at=observed_at,
                 )
                 result["checked"] += 1
                 if applied == "reconciled":
