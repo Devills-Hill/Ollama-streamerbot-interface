@@ -1621,8 +1621,17 @@ class ActionExecutionEngine:
                         lookup = context.arguments.lookup(name)
                     else:
                         lookup = VariableLookup(False)
+                    membership_operator_invalid = (
+                        source == "membership_group"
+                        and operator not in {"is_member", "is_not_member"}
+                    )
                     if operator in {"exists", "not_exists"}:
                         lookup = VariableLookup(True, lookup.found)
+                    # Membership lookups have a closed operator set. In particular,
+                    # exists/not_exists must not turn a failed resolver lookup into
+                    # a successful boolean comparison.
+                    if membership_operator_invalid:
+                        lookup = VariableLookup(False)
                     if not lookup.found:
                         outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition value is missing or invalid."
                     else:
