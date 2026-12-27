@@ -7632,6 +7632,46 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        payloadSelect.addEventListener("change",renderPayload);
        payloadDetails.append(make("label","Trigger"),payloadSelect,payloadOutput,
         make("p","This is generated from the selected trigger's catalogue fields. Values are illustrative and are not captured from a live Twitch event."));
+       const tester=make("details");tester.className="event-template-tester";
+       tester.append(make("summary","Test a template with sample event data"));
+       const testInput=make("textarea");testInput.rows=3;testInput.value=target.value||"";testInput.setAttribute("aria-label","Template to test against sample event data");
+       const runTest=make("button","Test template");runTest.type="button";runTest.className="secondary";
+       const testOutput=make("pre");testOutput.className="event-template-test-result";testOutput.setAttribute("aria-live","polite");
+       const resolveSamplePath=(root,path)=>{
+        const parts=path.split(".");
+        if(parts.length>8||parts.some(part=>!part||["__proto__","prototype","constructor"].includes(part)))return {found:false};
+        let value=root;
+        for(const part of parts){
+         if(Array.isArray(value)&&/^(0|[1-9]\\d{0,5})$/.test(part))value=value[Number(part)];
+         else if(value&&typeof value==="object"&&Object.prototype.hasOwnProperty.call(value,part))value=value[part];
+         else return {found:false};
+        }
+        return {found:true,value};
+       };
+       runTest.addEventListener("click",()=>{
+        const entry=catalogueEntries.find(item=>item.type===payloadSelect.value)||catalogueEntries[0];
+        const event=buildSamplePayload(entry);event.meta={event_type:entry.type};
+        const eventMeta={delivery_id:"sample-delivery-id",channel_id:"123456789"};
+        const missing=[],unsupported=[];
+        const output=testInput.value.replace(/\\$\\{([A-Za-z_][A-Za-z0-9_.-]{0,63})\\}/g,(token,path)=>{
+         const root=path.startsWith("event.")?"event":path.startsWith("event_meta.")?"event_meta":null;
+         if(!root){unsupported.push(path);return token;}
+         const result=resolveSamplePath(root==="event"?event:eventMeta,path.slice(root.length+1));
+         if(!result.found){missing.push(path);return token;}
+         if(result.value===null)return "";
+         if(["string","number","boolean"].includes(typeof result.value))return String(result.value);
+         unsupported.push(path);return token;
+        });
+        if(missing.length||unsupported.length){
+         testOutput.textContent="Preview incomplete.\\n"+(missing.length?"Unknown sample field(s): "+[...new Set(missing)].join(", ")+"\\n":"")+(unsupported.length?"Not previewed (non-sample or non-scalar value): "+[...new Set(unsupported)].join(", ")+"\\n":"")+"Resolved output so far:\\n"+output;
+         testOutput.dataset.status="warning";
+        }else{
+         testOutput.textContent="Sample result (illustrative):\\n"+output;
+         testOutput.dataset.status="success";
+        }
+       });
+       tester.append(make("label","Template"),testInput,runTest,testOutput);
+       payloadDetails.append(tester);
        renderPayload();details.append(payloadDetails);
       }else details.append(make("p","No enabled event trigger is configured on this action yet. Add a supported trigger to see its available template fields."));
 
