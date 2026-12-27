@@ -1075,7 +1075,7 @@ class WebSettingsTests(unittest.TestCase):
         for prefix in ("!", "?", "!!", "$"):
             merged = webapp.validate_settings({"twitch_command_prefix": prefix}, current_settings={})
             self.assertEqual(merged["twitch_command_prefix"], prefix)
-        for prefix in ("", "abcdefgh!", "help", "!", "a?", "a b", "é", "\\n"):
+        for prefix in ("", "abcdefgh!", "help", "a?", "a b", "é", "\n"):
             with self.subTest(prefix=prefix):
                 with self.assertRaises(ValueError):
                     webapp.validate_settings({"twitch_command_prefix": prefix}, current_settings={})
