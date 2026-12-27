@@ -3660,6 +3660,79 @@ class NativeActionService:
                 result.update({"found": found, "redemption": redemption})
             return StepExecutionOutcome(result=result, has_result=True)
 
+        def twitch_redemption_reconcile(config, context, cancellation):
+            """Reconcile a redemption to a requested terminal state without blind retries."""
+            context.variables.set("twitchRedemptionReconciled", False)
+            context.variables.set("twitchRedemptionOutcomeUnknown", False)
+            if cancellation.is_set() or not callable(self.twitch_redemptions_lookup):
+                return StepExecutionOutcome("Twitch redemption reconciliation is unavailable or cancelled.")
+            args = context.arguments.snapshot()
+            bid = args.get("broadcaster_id") or args.get("channel_id")
+            reward_id = interpolate_template(config.get("reward_id", ""), context.arguments, context.variables)
+            redemption_id = interpolate_template(config.get("redemption_id", ""), context.arguments, context.variables)
+            desired = config.get("status")
+            safety = context.metadata.get("_native_action_safety_check")
+            if (not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal()
+                    or not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
+                    or not isinstance(redemption_id, str) or not redemption_id.strip() or len(redemption_id) > 256
+                    or desired not in ("FULFILLED", "CANCELED")
+                    or set(config) - {"reward_id", "redemption_id", "status"}
+                    or not execution_safety_check(context, cancellation, safety)()):
+                return StepExecutionOutcome("Redemption reconciliation configuration or authorization is invalid.")
+            reward_id, redemption_id = reward_id.strip(), redemption_id.strip()
+            try:
+                page = self.twitch_redemptions_lookup(
+                    bid, reward_id, status=None, first=1, after=None,
+                    redemption_id=redemption_id,
+                )
+            except (PermissionError, ValueError, RuntimeError, OSError, ConnectionError, TimeoutError):
+                return StepExecutionOutcome("Could not verify the current Twitch redemption state.")
+            records = page.get("redemptions") if isinstance(page, dict) else None
+            if (not isinstance(records, list) or len(records) != 1
+                    or not isinstance(records[0], dict)
+                    or records[0].get("id") != redemption_id
+                    or records[0].get("reward_id") != reward_id):
+                return StepExecutionOutcome("Exact Twitch redemption identity could not be verified.")
+            current = records[0].get("status")
+            if current == desired:
+                context.variables.set("twitchRedemptionReconciled", True)
+                return StepExecutionOutcome(
+                    result={"confirmed": True, "changed": False, "status": current,
+                            "redemption": records[0]}, has_result=True,
+                )
+            if current != "UNFULFILLED":
+                return StepExecutionOutcome(
+                    "Redemption is already in a different terminal state; no mutation was attempted.",
+                    result={"confirmed": False, "changed": False, "status": current}, has_result=True,
+                )
+            if not execution_safety_check(context, cancellation, safety)():
+                return StepExecutionOutcome("Runtime safety policy changed before redemption update.")
+            if not callable(self.twitch_redemption_update):
+                return StepExecutionOutcome("Twitch redemption update is unavailable.")
+            try:
+                updated = self.twitch_redemption_update(bid, reward_id, redemption_id, desired)
+            except (PermissionError, ValueError, RuntimeError, OSError, ConnectionError, TimeoutError):
+                context.variables.set("twitchRedemptionOutcomeUnknown", True)
+                return StepExecutionOutcome(
+                    "Redemption update outcome is unknown; run reconciliation again to verify state.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                )
+            if (not isinstance(updated, dict) or updated.get("confirmed") is not True
+                    or updated.get("redemption_id") != redemption_id
+                    or updated.get("reward_id") != reward_id
+                    or updated.get("state_current") is False
+                    or updated.get("status") != desired):
+                context.variables.set("twitchRedemptionOutcomeUnknown", True)
+                return StepExecutionOutcome(
+                    "Redemption update was not authoritatively confirmed; reconcile again before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                )
+            context.variables.set("twitchRedemptionReconciled", True)
+            return StepExecutionOutcome(
+                result={"confirmed": True, "changed": True, "status": desired,
+                        "redemption": updated}, has_result=True,
+            )
+
         def twitch_redemption_update(config, context, cancellation):
             context.variables.set("twitchRedemptionUpdated", False)
             context.variables.set("twitchRedemptionOutcomeUnknown", False)
@@ -3823,6 +3896,7 @@ class NativeActionService:
             ("twitch.channel_points.reward.update", twitch_custom_reward_update),
             ("twitch.channel_points.reward.create", twitch_custom_reward_create),
             ("twitch.channel_points.reward.delete", twitch_custom_reward_delete),
+            ("twitch.channel_points.redemption.reconcile", twitch_redemption_reconcile),
             ("twitch.channel_points.redemption.update", twitch_redemption_update),
             ("twitch.poll.create", twitch_poll_create),
             ("twitch.poll.end", twitch_poll_end),
