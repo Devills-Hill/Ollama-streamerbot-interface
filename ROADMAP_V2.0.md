@@ -1702,3 +1702,8 @@
 ## 2026-12-27 — Expose recent followers to Native Actions
 - Registered `twitch.channel.recent_followers` with bounded page-size/cursor inputs, strict result checks, and workflow variables for follower records, count, total and next cursor.
 - Wired the runtime-authorized read callback and added focused executor success/input regressions. Tests not executed.
+
+
+## 2026-12-27 — Configure paginated followers in the Actions editor
+- Added the recent-follower sub-action to the editor catalogue and a dedicated configuration panel for broadcaster ID, bounded page size, pagination cursor and output prefix.
+- Added save-time page-size/cursor validation and guidance for the required viewer-lookup setting and broadcaster scope. Added a focused dashboard wiring regression; test not executed.
