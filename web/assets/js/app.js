@@ -7853,6 +7853,10 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label",step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"?"Multiply amount":step.type==="core.variables.divide"?"Division amount":step.type==="core.variables.modulo"?"Modulo divisor":"Increment amount");
       row.append(make("label","Variable name"),variableName,make("label",step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"?"Multiply by":step.type==="core.variables.divide"?"Divide by":step.type==="core.variables.modulo"?"Modulo by":"Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(step.type==="core.variables.truncate"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
+      row.append(make("label","Variable name"),variableName);
+      readStepConfig=()=>({name:variableName.value});
      }else if(step.type==="core.variables.floor"||step.type==="core.variables.ceiling"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
       row.append(make("label","Variable name"),variableName);
@@ -8655,6 +8659,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "core.variables.divide":{purpose:"Divides a numeric execution variable.",settings:"Variable name and numeric divisor (defaults to 1).",requirements:"Invocation-local only; existing value and divisor must be numeric. Zero divisors and boolean values are rejected."},
   "core.variables.modulo":{purpose:"Stores the remainder after dividing a numeric execution variable.",settings:"Variable name and numeric divisor (defaults to 1).",requirements:"Invocation-local only; existing value and divisor must be finite numeric values. Zero divisors and boolean values are rejected."},
   "core.variables.absolute":{purpose:"Replaces a numeric execution variable with its absolute value.",settings:"Variable name.",requirements:"Invocation-local only; variable must exist and contain a finite number. Boolean values are rejected."},
+  "core.variables.truncate":{purpose:"Removes the fractional part of an execution variable, moving toward zero.",settings:"Variable name.",requirements:"Variable must exist and contain a finite numeric value. Negative values truncate toward zero, unlike floor."},
   "core.variables.floor":{purpose:"Rounds an execution variable down to the nearest integer.",settings:"Variable name.",requirements:"Variable must exist and contain a finite numeric value. Negative values round toward negative infinity."},
   "core.variables.ceiling":{purpose:"Rounds an execution variable up to the nearest integer.",settings:"Variable name.",requirements:"Variable must exist and contain a finite numeric value. Negative values round toward positive infinity."},
   "core.variables.power":{purpose:"Raises a numeric execution variable to a power.",settings:"Variable name and numeric exponent (defaults to 2).",requirements:"Invocation-local only; variable must exist and be finite. Exponents are limited to ±1024 and integer values/results have size limits; complex and non-finite results are rejected."},
@@ -8720,6 +8725,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="core.variables.absolute"||type==="core.variables.negate")config={name:value||"counter"};
   else if(type==="core.variables.power")config={name:value||"counter",exponent:2};
   else if(type==="core.variables.floor"||type==="core.variables.ceiling")config={name:value||"counter"};
+  else if(type==="core.variables.truncate")config={name:value||"counter"};
   else if(type==="core.variables.square-root")config={name:value||"counter"};
   else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
