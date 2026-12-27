@@ -1210,6 +1210,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     ),
                     **({"moderator_user_id": "moderator-actor"}
                        if runtime_type in {"ChannelWarningSent", "ChannelWarningAcknowledged", "UnbanRequestResolved", "SuspiciousUserUpdate"} else {}),
+                    **({"chatter": {"userId": "notice-chatter", "userLogin": "chatter", "userName": "Chatter"}}
+                       if runtime_type == "ChatNotification" else {}),
                     **({"event_type": event_kind} if event_kind is not None else {}),
                     "meta": {"provider": "twitch", "channel_id": "channel-1",
                              "account_id": "channel-1", "delivery_id": f"{runtime_type.lower()}-delivery"},
@@ -1225,6 +1227,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 self.assertEqual(normalized.actor_id, item_id)
             if runtime_type in {"ShieldModeBegin", "ShieldModeEnd"}:
                 self.assertEqual(normalized.actor_id, "moderator-1")
+            if runtime_type == "ChatNotification":
+                self.assertEqual(normalized.actor_id, "notice-chatter")
             if runtime_type in {"ChannelWarningSent", "ChannelWarningAcknowledged", "UnbanRequestResolved", "SuspiciousUserUpdate"}:
                 self.assertEqual(normalized.actor_id, "moderator-actor")
                 if runtime_type == "SuspiciousUserUpdate":

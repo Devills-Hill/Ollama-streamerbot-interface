@@ -230,3 +230,7 @@
 
 ## 2026-12-27 — Native Twitch ad-break Action dispatch regression
 - Added focused runtime coverage for the dedicated AdBreakStarting-to-channel.ad_break.begin path, including requester actor identity, broadcaster scope, delivery ID and metadata stripping. Test added; execution pending.
+
+
+## 2026-12-27 — Native Twitch chat-notification actor regression
+- Extended the adapter-shaped runtime dispatch matrix with a real nested `chatter` identity for `ChatNotification`, asserting the native Action receives that chatter as `actor_id`. Test added; execution pending.
