@@ -4143,7 +4143,7 @@ class TwitchAutoModAndBlockedTermActionServiceTests(unittest.TestCase):
                 result = service.executors.get("twitch.moderation.automod_message.manage")(
                     {"message_id": "held-1", "decision": "ALLOW"}, context, threading.Event())
                 self.assertFalse(result.has_result)
-                self.assertIn("outcome is unknown", result.message.lower())
+                self.assertIn("outcome is unknown", result.error.lower())
                 self.assertEqual(len(calls), 1)
             finally:
                 service.shutdown()
