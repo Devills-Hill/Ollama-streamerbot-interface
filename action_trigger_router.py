@@ -1438,8 +1438,32 @@ class NativeActionTriggerRouter:
             if not _matches_twitch_identity_filter(config, event, id_key, login_key):
                 return False
         if trigger.get("type") == "channel.chat_settings":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type != "channel.chat_settings.update":
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            moderator_id = event.data.get("moderator_user_id")
+            if moderator_id is not None and not _is_twitch_user_id(moderator_id):
+                return False
+            for key in ("broadcaster_user_login", "moderator_user_login"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "moderator_user_name"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode", "unique_chat_mode", "non_moderator_chat_delay"):
+                if key in event.data and type(event.data[key]) is not bool:
+                    return False
+            for key in ("follower_mode_duration_minutes", "slow_mode_wait_time_seconds", "non_moderator_chat_delay_duration_seconds"):
+                if key in event.data and (type(event.data[key]) is not int or not 0 <= event.data[key] <= 86400):
+                    return False
             for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode", "unique_chat_mode", "non_moderator_chat_delay"):
                 if key in config and not isinstance(config[key], bool):
                     return False
