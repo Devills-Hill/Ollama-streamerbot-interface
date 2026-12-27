@@ -73,6 +73,37 @@ class ActionExecutionHistoryStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.snapshot(limit=0)
 
+    def test_append_fails_closed_when_revision_is_exhausted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": 2**63 - 1, "records": [],
+            }), encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            store = ActionExecutionHistoryStore(path)
+            with self.assertRaises(OSError):
+                store.append(make_result())
+            after = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(after["revision"], 2**63 - 1)
+            self.assertEqual(after["records"], [])
+
+    def test_clear_fails_closed_when_revision_is_exhausted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            record = {"id": "retained-record"}
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": 2**63 - 1, "records": [record],
+            }), encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            store = ActionExecutionHistoryStore(path)
+            with self.assertRaises(OSError):
+                store.clear(expected_revision=2**63 - 1)
+            after = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(after["revision"], 2**63 - 1)
+            self.assertEqual(after["records"], [record])
+
     def test_result_type_is_required(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionExecutionHistoryStore(Path(directory) / "history.json")
