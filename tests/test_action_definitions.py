@@ -107,6 +107,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "payload", "target_name": "keys"}},
             {"id": "object-values", "type": "core.json.object-values", "enabled": True,
              "config": {"source_name": "payload", "target_name": "values"}},
+            {"id": "object-size", "type": "core.json.object-size", "enabled": True,
+             "config": {"source_name": "payload", "target_name": "size"}},
             {"id": "array-index-of", "type": "core.json.array-index-of", "enabled": True,
              "config": {"source_name": "items", "target_name": "itemIndex", "value": "x"}},
             {"id": "array-count", "type": "core.json.array-count", "enabled": True,
