@@ -341,7 +341,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.update":
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "category_id", "category_name", "language", "title_contains", "title_equals", "title_starts_with", "title_ends_with", "content_label", "content_labels"}
         elif trigger.get("type") in {"stream.online", "stream.offline"}:
-            allowed = common_keys | {"stream_id", "stream_type"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "stream_id", "stream_type"}
         elif trigger.get("type") == "channel.stream_marker":
             allowed = common_keys | {"description_contains", "minimum_position_seconds", "maximum_position_seconds"}
         elif trigger.get("type") == "channel.charity":
@@ -2103,6 +2103,10 @@ class NativeActionTriggerRouter:
                     not isinstance(broadcaster_name, str) or not broadcaster_name.strip()
                     or len(broadcaster_name) > 100
                     or any(ord(char) < 32 or ord(char) == 127 for char in broadcaster_name)):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
                 return False
             if event.event_type == "stream.online":
                 if not isinstance(event.data.get("stream_id"), str) or not event.data["stream_id"]:
