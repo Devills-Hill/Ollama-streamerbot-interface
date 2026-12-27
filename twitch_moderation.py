@@ -503,8 +503,9 @@ class TwitchModerationClient:
                 return {"found": False, "broadcaster_id": self.broadcaster_user_id}
             item = records[0]
             if (not isinstance(item, dict) or item.get("broadcaster_id") != self.broadcaster_user_id
-                    or not isinstance(item.get("message_id"), str) or not item["message_id"].strip()
-                    or len(item["message_id"]) > 256):
+                    or not isinstance(item.get("message_id"), str) or not 1 <= len(item["message_id"]) <= 256
+                    or not item["message_id"].isascii()
+                    or any(ord(ch) < 33 or ord(ch) == 127 for ch in item["message_id"])):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned malformed pinned-message identity.")
             message = item.get("message")
             if message is not None and (not isinstance(message, dict)
