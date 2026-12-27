@@ -1,3 +1,8 @@
+## 2026-12-27 — Fix unban-request timestamp validation
+
+- Corrected an over-escaped ISO-8601 timestamp pattern that rejected valid Twitch unban-request timestamps.
+- Added regression coverage for accepted ISO timestamps and malformed values. Tests added, not executed.
+
 ## 2026-12-27 — Bind Shield Mode actor to moderator identity
 
 - Native Twitch Shield Mode triggers now require the normalized event actor ID to equal the validated EventSub moderator ID, in addition to broadcaster scope and moderator filters.
