@@ -6801,7 +6801,7 @@ void initialiseDashboardAccess();
    }else if(trigger.type==="channel.subscription"){
     const draft={...trigger.config};
     const field=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=key==="tier"?4:256;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
-    field("Platform filter (optional)","platform");field("Channel ID filter (optional)","channel_id");field("Actor ID filter (optional)","actor_id");
+    field("Platform filter (optional)","platform");field("Channel ID filter (optional)","channel_id");field("Actor ID filter (optional)","actor_id");field("Subscriber / gifter user ID (optional)","user_id");field("Subscriber / gifter login (optional)","user_login");
     const tierWrap=make("label","Subscription tier (optional)");const tier=make("select");
     [["","Any tier"],["1000","Tier 1"],["2000","Tier 2"],["3000","Tier 3"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;tier.append(option)});
     tier.value=draft.tier||"";tier.addEventListener("change",()=>{draft.tier=tier.value});tierWrap.append(tier);row.append(tierWrap);
@@ -6812,7 +6812,7 @@ void initialiseDashboardAccess();
     [["channel.subscribe","New subscription"],["channel.subscription.gift","Gift subscriptions"],["channel.subscription.message","Resubscription message"],["channel.subscription.end","Subscription ended"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;option.selected=Array.isArray(draft.event_types)&&draft.event_types.includes(value);subtype.append(option)});
     subtype.addEventListener("change",()=>{draft.event_types=Array.from(subtype.selectedOptions).map(option=>option.value)});
     subtypeWrap.append(subtype);row.append(subtypeWrap);
-    readConfig=()=>{const result={};["platform","channel_id","actor_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});if(draft.tier)result.tier=draft.tier;if(typeof draft.is_gift==="boolean")result.is_gift=draft.is_gift;if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...new Set(draft.event_types)];return result};
+    readConfig=()=>{const result={};["platform","channel_id","actor_id","user_id","user_login"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});if(draft.tier)result.tier=draft.tier;if(typeof draft.is_gift==="boolean")result.is_gift=draft.is_gift;if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...new Set(draft.event_types)];return result};
    }else if(trigger.type==="custom.event"){
     const draft={...trigger.config};
     const wrap=make("label","Exact custom event name (required)");const input=make("input");input.type="text";input.maxLength=128;input.value=typeof draft.event_name==="string"?draft.event_name:"";input.placeholder="for example inventory.updated";input.addEventListener("input",()=>{draft.event_name=input.value});wrap.append(input);row.append(wrap);
