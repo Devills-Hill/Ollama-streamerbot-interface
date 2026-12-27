@@ -2699,3 +2699,12 @@ class TwitchStreamLifecycleTriggerSchemaTests(unittest.TestCase):
                 with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
                     self._validate(trigger_type, config)
 
+
+
+class StreamOfflineSchemaRegressionTests(unittest.TestCase):
+    def test_stream_offline_rejects_stream_id_filter(self):
+        item = sample_action()
+        item["triggers"] = [{"id": "offline", "type": "stream.offline",
+                             "enabled": True, "config": {"stream_id": "stream_123"}}]
+        with self.assertRaisesRegex(ValueError, "do not include a stream ID"):
+            validate_action_definition(item)
