@@ -193,6 +193,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
         self.assertEqual(received[0].profile["id"], "streamerbot:command:provider-command-id")
         self.assertEqual(received[0].context["user_id"], "viewer-7")
+        self.assertEqual(received[0].context["command_resource_id"], "provider-command-id")
         self.assertEqual(received[0].context["input"], "world")
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-delivery-7")
 
