@@ -2203,6 +2203,28 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
         ))
 
 
+
+class TwitchPollPredictionEventTypeValidationTests(unittest.TestCase):
+    def test_poll_and_prediction_reject_malformed_event_type_lists(self):
+        for trigger_type, event_type, supported in (
+            ("channel.poll", "channel.poll.begin", {"begin", "progress", "end"}),
+            ("channel.prediction", "channel.prediction.begin", {"begin", "progress", "lock", "end"}),
+        ):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type=event_type, channel_id="123", actor_id=None,
+                occurred_at="2026-12-27T00:00:00Z",
+                delivery_id=f"{trigger_type}-event-types", data={})
+            for malformed in (None, "begin", [], ["begin", "begin"],
+                              ["unsupported"], [None], [["begin"]], ["x" * 257]):
+                with self.subTest(trigger=trigger_type, filters=malformed):
+                    trigger = action("malformed-types", trigger_type,
+                        config={"event_types": malformed})
+                    self.assertEqual(NativeActionTriggerRouter().route(event, [trigger]), [])
+            valid = action("valid-types", trigger_type,
+                config={"event_types": [event_type.rsplit(".", 1)[-1]]})
+            self.assertEqual(len(NativeActionTriggerRouter().route(event, [valid])), 1)
+
+
 class TwitchFollowTriggerFilterTests(unittest.TestCase):
     def setUp(self):
         self.router = NativeActionTriggerRouter()

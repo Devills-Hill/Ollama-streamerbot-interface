@@ -471,3 +471,7 @@
 
 ## 2026-12-27 — Add donor identity filters to native Twitch Charity Actions
 - Charity donation Actions now support exact donor user ID and login filters. Identity filters only match donation events and fail closed for malformed, missing, or mismatched values. Added focused donor-match, mismatch, malformed-input, and non-donation regressions; tests added, not executed.
+
+
+## 2026-12-27 — Harden native Twitch Poll and Prediction event-type filters
+- Poll and Prediction Actions now use the shared strict unique-string option validator, rejecting malformed, duplicate, unsupported, oversized, and non-list event-type selections consistently with other Twitch lifecycle triggers. Added focused validation regressions; tests added, not executed.

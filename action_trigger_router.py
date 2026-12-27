@@ -1054,7 +1054,9 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.prediction":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(not isinstance(v, str) or v not in {"begin","progress","lock","end"} for v in kinds) or kind not in kinds):
+            if kinds is not None and (
+                    not _valid_unique_string_options(kinds, {"begin", "progress", "lock", "end"})
+                    or kind not in kinds):
                 return False
             if "winning_outcome_id" in config and (kind != "end" or event.data.get("winning_outcome_id") != config["winning_outcome_id"]):
                 return False
@@ -1069,7 +1071,9 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.poll":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(not isinstance(v, str) or v not in {"begin","progress","end"} for v in kinds) or kind not in kinds):
+            if kinds is not None and (
+                    not _valid_unique_string_options(kinds, {"begin", "progress", "end"})
+                    or kind not in kinds):
                 return False
             if "status" in config and (not isinstance(config["status"], str) or config["status"] not in {"ACTIVE","COMPLETED","ARCHIVED"} or event.data.get("status") != config["status"]):
                 return False
