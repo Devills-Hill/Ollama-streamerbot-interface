@@ -62,6 +62,10 @@ class FakeSession:
         self.calls.append(("PATCH", url, kwargs))
         return self.response
 
+    def delete(self, url, **kwargs):
+        self.calls.append(("DELETE", url, kwargs))
+        return self.response
+
 
 class TwitchHelixTests(unittest.TestCase):
     def setUp(self):
@@ -1293,6 +1297,20 @@ class TwitchUserIdentityParserValidationTests(unittest.TestCase):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 self.client.delete_custom_reward(*args)
         self.assertEqual(self.session.calls, [])
+
+    def test_delete_custom_reward_classifies_authorization_and_rate_limit_responses(self):
+        for status, error in (
+            (401, TwitchHelixAuthenticationError),
+            (403, TwitchHelixAuthorizationError),
+            (429, TwitchHelixRateLimitError),
+            (404, TwitchHelixRequestError),
+        ):
+            with self.subTest(status=status):
+                self.session.response = FakeResponse(status=status)
+                with self.assertRaises(error):
+                    self.client.delete_custom_reward("123", "reward-1", "token")
+                self.assertTrue(self.session.response.closed)
+        self.assertEqual(len(self.session.calls), 4)
 
     def test_delete_custom_reward_does_not_retry_ambiguous_server_outcome(self):
         self.response.status_code = 503
