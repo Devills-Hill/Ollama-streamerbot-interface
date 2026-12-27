@@ -2010,3 +2010,34 @@ class TwitchChatMessageDeleteDefinitionTests(unittest.TestCase):
             }]
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(item)
+
+
+class TwitchChatSlowModeDefinitionTests(unittest.TestCase):
+    def test_slow_mode_validates_enabled_state_and_wait_time(self):
+        for enabled, wait_time in ((True, 3), (False, 120)):
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "slow-mode", "type": "twitch.chat.slow_mode.set", "enabled": True,
+                "config": {"enabled": enabled, "wait_time": wait_time},
+            }]
+            self.assertEqual(
+                validate_action_definition(item)["subactions"][0]["config"],
+                {"enabled": enabled, "wait_time": wait_time},
+            )
+
+    def test_slow_mode_rejects_invalid_or_extra_configuration(self):
+        for config in (
+            {"enabled": "true", "wait_time": 30},
+            {"enabled": True, "wait_time": 2},
+            {"enabled": True, "wait_time": 121},
+            {"enabled": True, "wait_time": True},
+            {"enabled": True, "wait_time": 30, "extra": 1},
+            {"wait_time": 30},
+        ):
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "slow-mode", "type": "twitch.chat.slow_mode.set", "enabled": True,
+                "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)

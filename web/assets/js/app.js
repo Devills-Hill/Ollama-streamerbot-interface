@@ -7142,6 +7142,12 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        row.append(make("label","Output variable prefix"),output,make("p",step.type==="twitch.chat.unpin"?"Unpins the specified message.":"Pins the message or updates the current pin duration. Requires moderator:manage:chat_messages. A timeout is ambiguous; read the current pinned message before retrying."));
        readStepConfig=()=>({message_id:messageId.value.trim(),...(step.type==="twitch.chat.unpin"?{}:{duration_seconds:duration.value.trim()?Number(duration.value):null}),variable_name:output.value.trim()||"twitchPinnedMessage"});
       }
+     }else if(step.type==="twitch.chat.slow_mode.set"){
+      const enabled=make("input");enabled.type="checkbox";enabled.checked=step.config.enabled===true;
+      const wait=make("input");wait.type="number";wait.min="3";wait.max="120";wait.step="1";wait.value=step.config.wait_time??30;
+      const label=make("label","Enable slow mode");label.prepend(enabled);
+      row.append(label,make("label","Minimum delay between messages (3–120 seconds)"),wait,make("p","Updates Twitch slow mode for the active channel. Requires moderator:manage:chat_settings and the verified broadcaster/moderator identity. When disabling, the wait time is ignored by Twitch.")); 
+      readStepConfig=()=>({enabled:enabled.checked,wait_time:Number(wait.value||30)});
      }else if(step.type==="twitch.chat.message.delete"){
       const messageId=make("input");messageId.maxLength=32;messageId.inputMode="numeric";messageId.value=step.config.message_id||"";messageId.placeholder="Twitch chat message ID";
       row.append(make("label","Twitch chat message ID (numeric)"),messageId,make("p","Deletes one specific message from the active broadcaster's chat. Requires moderator:manage:chat_messages and a verified broadcaster/moderator identity. A timeout is ambiguous; check the message before retrying."));

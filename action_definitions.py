@@ -597,6 +597,17 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Twitch chat deletion accepts only a message ID.")
             config["message_id"] = message_id
 
+        if kind == "twitch.chat.slow_mode.set":
+            enabled = config.get("enabled")
+            wait_time = config.get("wait_time", 30)
+            if not isinstance(enabled, bool):
+                raise ValueError("Twitch slow mode enabled must be a boolean.")
+            if isinstance(wait_time, bool) or not isinstance(wait_time, int) or not 3 <= wait_time <= 120:
+                raise ValueError("Twitch slow mode wait time must be an integer from 3 to 120 seconds.")
+            if set(config) - {"enabled", "wait_time"}:
+                raise ValueError("Twitch slow mode contains unsupported configuration fields.")
+            config.update({"enabled": enabled, "wait_time": wait_time})
+
         if kind == "twitch.chat.clear":
             if config.get("confirm") is not True or set(config) != {"confirm"}:
                 raise ValueError("Twitch chat clearing requires confirm=true and no other configuration fields.")
