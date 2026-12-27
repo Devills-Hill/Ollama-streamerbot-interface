@@ -35,8 +35,8 @@ window.LocalCastTwitchRecovery = (() => {
    title.textContent = "Reward " + reward.reward_id;
    const detail = document.createElement("p");
    detail.className = "configuration-overview-muted";
-   detail.textContent = "First seen: " + reward.first_seen +
-    " · Last seen: " + reward.last_seen +
+   detail.textContent = "First seen: " + new Date(reward.first_seen * 1000).toLocaleString() +
+    " · Last seen: " + new Date(reward.last_seen * 1000).toLocaleString() +
     " · " + (reward.interrupted ? "Interrupted; awaiting recovery" : "Checkpoint active");
    row.append(title, detail);
    fragment.appendChild(row);
@@ -57,8 +57,8 @@ window.LocalCastTwitchRecovery = (() => {
    if (!reward || typeof reward !== "object" || Array.isArray(reward) ||
        typeof reward.reward_id !== "string" || !reward.reward_id ||
        reward.reward_id.length > 128 ||
-       typeof reward.first_seen !== "string" || reward.first_seen.length > 64 ||
-       typeof reward.last_seen !== "string" || reward.last_seen.length > 64 ||
+       (!Number.isSafeInteger(reward.first_seen) || reward.first_seen < 1) ||
+       (!Number.isSafeInteger(reward.last_seen) || reward.last_seen < reward.first_seen) ||
        typeof reward.interrupted !== "boolean") return null;
    rewards.push({
     reward_id: reward.reward_id,
