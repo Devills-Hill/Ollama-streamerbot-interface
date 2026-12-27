@@ -3621,7 +3621,8 @@ class TwitchEventSubWebSocketClient:
                     selected_queue = "optional"
                     self._retry_unavailable_optional_subscriptions(max_families=1)
                 prefer_required = not prefer_required
-                self._retry_scheduler_metrics["alternations"] += 1
+                with self._status_lock:
+                    self._retry_scheduler_metrics["alternations"] += 1
             elif required_due:
                 selected_queue = "required"
                 self._retry_required_chat_subscription()
@@ -3630,8 +3631,9 @@ class TwitchEventSubWebSocketClient:
                 self._retry_unavailable_optional_subscriptions(max_families=1)
             if selected_queue:
                 key = selected_queue + "_runs"
-                self._retry_scheduler_metrics[key] += 1
-                self._retry_scheduler_metrics["last_queue"] = selected_queue
+                with self._status_lock:
+                    self._retry_scheduler_metrics[key] += 1
+                    self._retry_scheduler_metrics["last_queue"] = selected_queue
             next_retry_check = self._clock() + 1.0
 
     def _run(self, on_status=None):
