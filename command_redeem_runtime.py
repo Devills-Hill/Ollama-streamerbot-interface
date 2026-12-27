@@ -271,6 +271,35 @@ class DispatchGate:
                     self._profile_events.pop(profile_key, None)
             return True
 
+    def dispatch(self, profile: dict[str, Any], context: dict[str, Any],
+                 handler: Callable[[dict[str, Any]], Any], *,
+                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
+                 now: float | None = None) -> tuple[bool, str, Any]:
+        """Run one handler under a reservation and account only successful work.
+
+        The handler is invoked outside the gate lock. Exceptions roll back the
+        reservation and are converted to a stable failure reason so provider
+        callbacks cannot accidentally consume cooldown on failed work.
+        """
+        if not callable(handler):
+            return False, "invalid_handler", None
+        accepted, reason, token = self.reserve(
+            profile, context, permission_resolver=permission_resolver, now=now
+        )
+        if not accepted:
+            return False, reason, None
+        try:
+            result = handler(context)
+        except Exception:
+            self.release(token)
+            return False, "handler_failed", None
+        if not self.commit(token):
+            # This should only happen if external code invalidated the token;
+            # do not report a successful dispatch whose accounting was lost.
+            self.release(token)
+            return False, "reservation_lost", None
+        return True, "dispatched", result
+
     def evaluate(self, profile: dict[str, Any], context: dict[str, Any], *,
                  permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
                  now: float | None = None) -> tuple[bool, str]:
