@@ -266,11 +266,17 @@ class TwitchHelixClient:
             if not isinstance(item, dict):
                 raise TwitchHelixRequestError("Twitch user lookup returned an invalid user record.")
             try:
+                raw_user_id, raw_login = item["id"], item["login"]
+                if (not isinstance(raw_user_id, str)
+                        or re.fullmatch(r"[0-9]{1,32}", raw_user_id) is None
+                        or not isinstance(raw_login, str)
+                        or re.fullmatch(r"[a-zA-Z0-9_]{1,25}", raw_login) is None):
+                    raise ValueError("Malformed Twitch user identity.")
                 user = ViewerIdentity(
                     provider="twitch",
                     platform="twitch",
-                    user_id=item["id"],
-                    login=item["login"],
+                    user_id=raw_user_id,
+                    login=raw_login,
                     display_name=item["display_name"],
                 )
             except (KeyError, TypeError, ValueError):
