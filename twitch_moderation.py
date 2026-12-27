@@ -774,8 +774,9 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "sent", detail="Blocked term removal confirmed by Twitch.")
             if response.status_code == 200 and operation == "remove":
                 try:
-                    _read_bounded_acknowledgement(response)
-                except (ValueError, requests.RequestException):
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term removal returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError, requests.RequestException):
                     return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term removal acknowledgement could not be verified.")
                 return DeliveryResult("twitch", "twitch", "sent", detail="Blocked term removal confirmed by Twitch.")
             if response.status_code == 200 and operation == "add":
