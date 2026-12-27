@@ -2281,3 +2281,7 @@
 ## 2026-12-27 — Bound command profile resolution work
 - Catalog-based command event resolution now requires a concrete profile list capped at 2,000 entries before scanning for canonical identities. Malformed or oversized inputs fail closed rather than triggering unbounded matching work on the event-delivery path.
 - Added regression coverage for non-list inputs and the maximum profile count. Test added, not executed.
+
+## 2026-12-27 — Bound native Twitch command/reward profile scans
+- Native Twitch chat-command and reward-redemption admission now reject profile collections above 2,000 entries before scanning for canonical identities, matching the Streamer.bot command resolver's bound and keeping event admission work predictable.
+- Added regression coverage for oversized chat-command catalogs; reward admission shares the same bound. Test added, not executed.
