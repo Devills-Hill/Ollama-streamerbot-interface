@@ -1189,6 +1189,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("ChatMessageDeleted", "delete", "channel.chat.message_delete", "message-1", "message_id"),
             ("ChatSettings", None, "channel.chat_settings.update", "settings-1", "broadcaster_user_id"),
             ("ChatNotification", None, "channel.chat.notification", "notice-1", "notice_type"),
+            ("Cheer", None, "channel.cheer", "cheer-1", "bits"),
             ("ChatMessageHeld", None, "channel.chat.user_message_hold", "held-1", "messageId"),
             ("ChatMessageModerationUpdated", None, "channel.chat.user_message_update", "moderated-1", "status"),
         ]

@@ -190,3 +190,7 @@
 
 ## 2026-12-27 — Twitch moderator, VIP and Shield Mode trigger parity
 - Corrected six native EventSub envelope mappings to emit the exact typed Action triggers (`.add`, `.remove`, `.begin`, `.end`) expected by the trigger catalogue. Existing runtime dispatch matrix covers all six cases; tests not executed.
+
+
+## 2026-12-27 — Native Twitch cheer Action dispatch
+- Connected the adapter's normalized `Cheer` envelope to the existing `channel.cheer` native trigger and added it to the runtime dispatch matrix. Tests not executed.

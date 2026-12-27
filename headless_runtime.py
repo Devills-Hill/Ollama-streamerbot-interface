@@ -4444,6 +4444,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "charitydonation": ({"donate"}, "channel.charity_campaign"),
                 "shoutout": ({"create", "receive"}, "channel.shoutout"),
                 "chatnotification": ({None}, "channel.chat.notification"),
+                "cheer": ({None}, "channel.cheer"),
                 "chatmessageheld": ({None}, "channel.chat.user_message_hold"),
                 "chatmessagemoderationupdated": ({None}, "channel.chat.user_message_update"),
                 "sharedchat": ({"begin", "update", "end"}, "channel.shared_chat"),
