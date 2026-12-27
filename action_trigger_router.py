@@ -2089,11 +2089,27 @@ class NativeActionTriggerRouter:
                         _is_twitch_user_id(source_id)
                     )
                     raid_identity = {
-                        "broadcastUser": event.data.get("to_broadcaster_user_name") if destination_valid else None,
-                        "broadcastUserName": event.data.get("to_broadcaster_user_login") if destination_valid else None,
+                        "broadcastUser": (
+                            event.data.get("to_broadcaster_user_name")
+                            if destination_valid and isinstance(event.data.get("to_broadcaster_user_name"), str)
+                            and 0 < len(event.data["to_broadcaster_user_name"]) <= 100 else None
+                        ),
+                        "broadcastUserName": (
+                            event.data.get("to_broadcaster_user_login")
+                            if destination_valid and isinstance(event.data.get("to_broadcaster_user_login"), str)
+                            and re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data["to_broadcaster_user_login"], flags=re.ASCII) else None
+                        ),
                         "broadcastUserId": destination_id if destination_valid else None,
-                        "user": event.data.get("from_broadcaster_user_name") if source_valid and destination_valid else None,
-                        "userName": event.data.get("from_broadcaster_user_login") if source_valid and destination_valid else None,
+                        "user": (
+                            event.data.get("from_broadcaster_user_name")
+                            if source_valid and destination_valid and isinstance(event.data.get("from_broadcaster_user_name"), str)
+                            and 0 < len(event.data["from_broadcaster_user_name"]) <= 100 else None
+                        ),
+                        "userName": (
+                            event.data.get("from_broadcaster_user_login")
+                            if source_valid and destination_valid and isinstance(event.data.get("from_broadcaster_user_login"), str)
+                            and re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data["from_broadcaster_user_login"], flags=re.ASCII) else None
+                        ),
                         "userId": source_id if source_valid and destination_valid else None,
                         "userType": "twitch" if source_valid and destination_valid else None,
                         "viewers": event.data.get("viewers"),
@@ -2101,7 +2117,7 @@ class NativeActionTriggerRouter:
                     action_arguments.update({
                         key: value for key, value in raid_identity.items()
                         if (isinstance(value, str) and value)
-                        or (key == "viewers" and type(value) is int and value >= 0)
+                        or (key == "viewers" and type(value) is int and 0 <= value <= 2_147_483_647)
                     })
                 elif event.event_type == "channel.chat.notification":
                     # Chat-notification EventSub records can represent
