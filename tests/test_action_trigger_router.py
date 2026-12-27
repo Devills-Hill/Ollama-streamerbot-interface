@@ -6837,3 +6837,34 @@ class NativeShoutoutViewerRangeTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [
                     action("invalid", "channel.shoutout", config=config)
                 ]), [])
+
+
+class TwitchHypeTrainMaximumThresholdTests(unittest.TestCase):
+    def test_hype_train_level_and_total_ranges_include_boundaries(self):
+        trigger = {"type": "channel.hype_train", "config": {
+            "minimum_level": 3, "maximum_level": 3,
+            "minimum_total": 150, "maximum_total": 150,
+        }}
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"level": 3, "total": 150})
+        self.assertTrue(matches_trigger(trigger, event))
+
+    def test_hype_train_rejects_values_above_maximum_thresholds(self):
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"level": 4, "total": 151})
+        for config in ({"maximum_level": 3}, {"maximum_total": 150}):
+            with self.subTest(config=config):
+                self.assertFalse(matches_trigger({"type": "channel.hype_train",
+                    "config": config}, event))
+
+    def test_hype_train_rejects_invalid_or_reversed_ranges(self):
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"level": 3, "total": 150})
+        for config in (
+            {"maximum_level": True}, {"maximum_total": -1},
+            {"minimum_level": 4, "maximum_level": 2},
+            {"minimum_total": 200, "maximum_total": 100},
+        ):
+            with self.subTest(config=config):
+                self.assertFalse(matches_trigger({"type": "channel.hype_train",
+                    "config": config}, event))
