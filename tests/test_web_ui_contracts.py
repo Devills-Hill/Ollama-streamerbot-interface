@@ -13,6 +13,14 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('value="core.text.replace"', self.index_html)
         self.assertIn("Core · Replace text in variable", self.index_html)
 
+    def test_core_text_actions_have_structured_dashboard_editors(self):
+        for label in (
+            "Text transformation", "Source text variable", "Destination text variable",
+            "Find literal text", "Replacement text", "Replace all matches",
+            "Case-sensitive matching",
+        ):
+            self.assertIn(label, self.app_js)
+
     def test_native_twitch_channel_mutations_and_media_actions_are_selectable(self):
         for action_type in (
             "twitch.channel.set_title", "twitch.channel.set_branded_content",
