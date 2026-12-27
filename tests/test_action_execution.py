@@ -2116,6 +2116,41 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("matched").value, "keep")
 
+    def test_core_text_pad_pads_left_and_right_to_character_width(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "é🙂"})
+        for side, expected in (("left", "..é🙂"), ("right", "é🙂..")):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("pad", "core.text.pad", {
+                    "source_name": "source", "target_name": "padded",
+                    "width": 4, "side": side, "pad_character": ".",
+                }),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+            self.assertEqual(context.lookup("padded").value, expected)
+
+    def test_core_text_pad_does_not_truncate_and_rejects_invalid_character(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "already long", "padded": "keep"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("pad", "core.text.pad", {
+                "source_name": "source", "target_name": "padded",
+                "width": 3, "side": "left", "pad_character": ".",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("padded").value, "already long")
+        invalid = ActionExecutionEngine(registry).execute(action([
+            step("bad-pad", "core.text.pad", {
+                "source_name": "source", "target_name": "padded",
+                "width": 20, "side": "left", "pad_character": "..",
+            }),
+        ]), context=context)
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("padded").value, "already long")
+
     def test_core_text_slice_extracts_character_range(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
