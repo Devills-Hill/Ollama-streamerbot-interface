@@ -4859,3 +4859,25 @@ class TwitchHypeTrainNumericBoundsRegressionTests(unittest.TestCase):
             data={"top_contributions": [{"user_id": "123", "type": "bits",
                 "total": 10_000_000_001}]})
         self.assertFalse(matches_trigger(trigger, event))
+
+
+class TwitchPollNumericBoundsRegressionTests(unittest.TestCase):
+    def test_poll_rejects_oversized_total_votes(self):
+        trigger = {"type": "channel.poll", "config": {"minimum_votes": 1}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+            data={"total_votes": 10_000_000_001})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_poll_rejects_oversized_choice_votes(self):
+        trigger = {"type": "channel.poll", "config": {"minimum_choice_votes": 1}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+            data={"choices": [{"id": "choice", "title": "Option",
+                "votes": 10_000_000_001}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_poll_rejects_oversized_choice_collection(self):
+        trigger = {"type": "channel.poll", "config": {"minimum_choice_votes": 0}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+            data={"choices": [{"id": str(n), "title": "x", "votes": 0}
+                for n in range(101)]})
+        self.assertFalse(matches_trigger(trigger, event))
