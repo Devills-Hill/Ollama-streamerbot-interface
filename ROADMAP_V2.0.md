@@ -596,3 +596,7 @@
 
 ## 2026-12-27 — Complete validated Twitch chat-command filter contract
 - Aligned persisted Action validation with the dashboard/router's existing alias, viewer-role and argument-filter features; definitions now accept and strictly validate those fields instead of rejecting them on save. Added exact Twitch viewer ID/login/display-name command filters in the router and dashboard, with focused validation and match/mismatch regressions. Tests not executed.
+
+
+## 2026-12-27 — Complete persisted Twitch redemption redeemer filters
+- Aligned Native Action definition validation with the existing redemption router and dashboard: exact redeemer Twitch user ID, login and display-name filters now survive save/load validation. Twitch user IDs are constrained to ASCII decimal IDs; login/display-name values remain bounded. Added focused valid/invalid definition regressions. Tests added, not executed.

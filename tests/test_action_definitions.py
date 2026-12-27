@@ -614,7 +614,17 @@ class ActionDefinitionTests(unittest.TestCase):
         }]
         normalized = validate_action_definition(action)
         self.assertEqual(normalized["triggers"][0]["config"]["minimum_cost"], 100)
+        action["triggers"][0]["config"] = {
+            "user_id": "123456789", "user_login": "sample_viewer",
+            "user_name": "Sample Viewer",
+        }
+        identity = validate_action_definition(action)["triggers"][0]["config"]
+        self.assertEqual(identity["user_id"], "123456789")
         for config in (
+            {"user_id": "not-a-twitch-id"},
+            {"user_id": 123456789},
+            {"user_login": ""},
+            {"user_name": "n" * 257},
             {"status": "pending"},
             {"status": ["unfulfilled"]},
             {"minimum_cost": True},
