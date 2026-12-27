@@ -1389,6 +1389,28 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
 
             self.assertEqual(reports, [ProviderLifecycleState.REGISTERED])
 
+
+    def test_disconnect_retains_lifecycle_reporter_when_eventsub_stop_fails(self):
+        from provider_contracts import ProviderLifecycleState
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket)
+            reports = []
+            reporter = lambda state: reports.append(state) or True
+            adapter.set_lifecycle_reporter(reporter)
+            adapter.connect()
+            socket.stop = Mock(return_value=False)
+
+            with self.assertRaisesRegex(RuntimeError, "worker did not stop cleanly"):
+                adapter.disconnect()
+
+            self.assertIs(adapter._lifecycle_reporter, reporter)
+            self.assertEqual(reports, [])
+            socket.stop.return_value = True
+            adapter.disconnect()
+            self.assertIsNone(adapter._lifecycle_reporter)
+            self.assertEqual(reports, [ProviderLifecycleState.REGISTERED])
+
     def test_reconnecting_and_handoff_are_not_reported_as_connected(self):
         with tempfile.TemporaryDirectory() as root:
             socket = FakeSocket()
