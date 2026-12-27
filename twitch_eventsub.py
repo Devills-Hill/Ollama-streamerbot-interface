@@ -46,6 +46,8 @@ HYPE_TRAIN_EVENT_TYPES = {"channel.hype_train.begin", "channel.hype_train.progre
 HYPE_TRAIN_EVENT_VERSION = "1"
 POLL_EVENT_TYPES = {"channel.poll.begin", "channel.poll.progress", "channel.poll.end"}
 POLL_EVENT_VERSION = "1"
+PREDICTION_EVENT_TYPES = {"channel.prediction.begin", "channel.prediction.progress", "channel.prediction.lock", "channel.prediction.end"}
+PREDICTION_EVENT_VERSION = "1"
 
 AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
 AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
@@ -684,6 +686,60 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
         occurred_at=started_at, delivery_id=delivery_id, data=data)
+
+
+def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification" or event_type not in PREDICTION_EVENT_TYPES
+            or metadata.get("subscription_version") != PREDICTION_EVENT_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported prediction event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "prediction event")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub prediction notification is for a different broadcaster.")
+    prediction_id, title = event.get("id"), event.get("title")
+    if not _safe_eventsub_text(prediction_id, maximum=256) or not _safe_eventsub_text(title, maximum=500):
+        raise TwitchEventSubError("EventSub prediction identity or title is invalid.")
+    outcomes = event.get("outcomes")
+    if not isinstance(outcomes, list) or not 2 <= len(outcomes) <= 10:
+        raise TwitchEventSubError("EventSub prediction outcomes are invalid.")
+    normalized, outcome_ids = [], set()
+    for outcome in outcomes:
+        outcome = _object(outcome, "prediction outcome")
+        oid, name, color = outcome.get("id"), outcome.get("title"), outcome.get("color")
+        if (not _safe_eventsub_text(oid, maximum=256) or oid in outcome_ids
+                or not _safe_eventsub_text(name, maximum=100) or color not in {"BLUE", "PINK"}):
+            raise TwitchEventSubError("EventSub prediction outcome identity is invalid.")
+        outcome_ids.add(oid)
+        users, points = outcome.get("users"), outcome.get("channel_points")
+        if (isinstance(users, bool) or not isinstance(users, int) or not 0 <= users <= 100000000
+                or isinstance(points, bool) or not isinstance(points, int) or not 0 <= points <= 1000000000000):
+            raise TwitchEventSubError("EventSub prediction outcome totals are invalid.")
+        normalized.append({"id": oid, "title": name, "color": color, "users": users, "channel_points": points})
+    data = {"broadcaster_user_id": broadcaster_user_id, "id": prediction_id,
+            "title": title, "outcomes": normalized}
+    for field in ("started_at", "locks_at"):
+        data[field] = _validated_eventsub_timestamp(event.get(field), "prediction " + field)
+    if event_type in {"channel.prediction.lock", "channel.prediction.end"}:
+        data["locked_at"] = _validated_eventsub_timestamp(event.get("locked_at"), "prediction locked_at")
+    if event_type == "channel.prediction.end":
+        data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "prediction ended_at")
+        winning = event.get("winning_outcome_id")
+        if winning is not None and (not _safe_eventsub_text(winning, maximum=256) or winning not in outcome_ids):
+            raise TwitchEventSubError("EventSub prediction winning outcome is invalid.")
+        data["winning_outcome_id"] = winning
+        top = event.get("top_predictors", [])
+        if not isinstance(top, list) or len(top) > 10:
+            raise TwitchEventSubError("EventSub prediction top predictors are invalid.")
+        data["top_predictors"] = top
+    occurred_at = data.get("ended_at", data.get("locked_at", data["started_at"]))
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
+        occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
 def normalize_poll_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -1785,6 +1841,15 @@ class TwitchEventSubSubscriptionClient:
         results = {}
         for event_type in sorted(HYPE_TRAIN_EVENT_TYPES):
             body = {"type": event_type, "version": HYPE_TRAIN_EVENT_VERSION, "condition": {"broadcaster_user_id": broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}}
+            results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
+        return results
+
+    def subscribe_predictions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        results = {}
+        for event_type in sorted(PREDICTION_EVENT_TYPES):
+            body = {"type": event_type, "version": PREDICTION_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
@@ -2956,6 +3021,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_hype_train_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in POLL_EVENT_TYPES:
                 event = normalize_poll_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in PREDICTION_EVENT_TYPES:
+                event = normalize_prediction_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
                 event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == REWARD_REDEMPTION_TYPE:
@@ -3515,6 +3582,14 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             self._subscribe_optional(
+                "predictions", getattr(self.broadcaster_subscription_client, "subscribe_predictions", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": kind, "version": PREDICTION_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(PREDICTION_EVENT_TYPES)],
+                expected_session_generation=session_generation, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
                 "ad_breaks",
                 getattr(self.broadcaster_subscription_client, "subscribe_ad_break_begin", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
@@ -3542,7 +3617,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls", "predictions")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
