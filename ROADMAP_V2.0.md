@@ -790,3 +790,6 @@
 
 ## 2026-12-27 — Fix independent Twitch moderator-scope authorization
 - Moderation Actions now validate their own required grant when resolving the dedicated moderator identity, instead of accidentally requiring the unrelated banned-users scope first. This unblocks shoutouts, chat deletion/clear, blocked terms, AutoMod, Shield Mode and chat-settings controls for least-privilege OAuth grants. Added focused regression tests for shoutout and chat-message scopes. Tests not executed.
+
+## 2026-12-27 — Make Twitch moderator OAuth grants least-privilege
+- Removed the global banned-users/read-moderators requirement from the dedicated moderator OAuth connection. The authorization flow still requests the supported moderator scopes, while each Native Action enforces its own permission at execution time. Channels can now connect only the moderation capabilities they intend to grant. Tests not executed.

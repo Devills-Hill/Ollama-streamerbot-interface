@@ -1047,7 +1047,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             ),
             moderation_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-moderation-user-token.json",
-                required_scopes=frozenset({"moderator:manage:banned_users", "moderator:read:moderators"}),
+                # Each Native Action checks its own scope; do not make unrelated grants mandatory.
+                required_scopes=frozenset(),
                 authorization_scopes=frozenset({
                     "moderator:manage:banned_users", "moderator:read:moderators",
                     "moderator:manage:shoutouts",
