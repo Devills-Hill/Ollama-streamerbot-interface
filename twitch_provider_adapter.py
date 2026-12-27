@@ -50,7 +50,7 @@ def _runtime_actor_identity(event: NormalizedEvent, expected_user_id: str) -> di
     }
 
 
-def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
+def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     """Map reviewed Twitch chat and lifecycle contracts into the runtime event envelope."""
     if not isinstance(event, NormalizedEvent):
         raise TypeError("event must be a NormalizedEvent.")
@@ -835,6 +835,29 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                      "channel_id": event.channel_id, "account_id": event.account_id},
         },
     }
+
+
+def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
+    """Return a runtime envelope with consistent, canonical Twitch event metadata."""
+    runtime = _normalized_twitch_event_to_runtime(event)
+    data = runtime.get("data")
+    if not isinstance(data, dict):
+        raise ValueError("Normalized Twitch runtime payload must contain an object data field.")
+    meta = data.get("meta")
+    if meta is None:
+        meta = {}
+    elif not isinstance(meta, dict):
+        raise ValueError("Normalized Twitch runtime metadata must be an object.")
+    meta.update({
+        "provider": "twitch",
+        "platform": "twitch",
+        "event_type": event.event_type,
+        "delivery_id": event.delivery_id,
+        "channel_id": event.channel_id,
+        "account_id": event.account_id,
+    })
+    data["meta"] = meta
+    return runtime
 
 
 class NativeTwitchProviderAdapter:
