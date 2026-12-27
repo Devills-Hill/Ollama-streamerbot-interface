@@ -654,7 +654,10 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     if not _safe_eventsub_text(train_id, maximum=256) or isinstance(level, bool) or not isinstance(level, int) or not 1 <= level <= 100:
         raise TwitchEventSubError("Hype Train identity or level is invalid.")
     data = {"broadcaster_user_id": broadcaster_user_id, "id": train_id, "level": level}
+    required_values = ("total", "goal") if event_type == "channel.hype_train.begin" else (("total", "progress", "goal") if event_type == "channel.hype_train.progress" else ("total",))
     for key in ("total", "progress", "goal"):
+        if key not in event and key not in required_values:
+            continue
         value = event.get(key)
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000000:
             raise TwitchEventSubError("Hype Train progress value is invalid.")
