@@ -2802,6 +2802,25 @@ class TwitchBanLoginCaseInsensitiveTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject-login", "channel.ban", config=config)]), [])
 
 
+class TwitchCheerIdentityFilterTests(unittest.TestCase):
+    def test_cheer_identity_filters_are_case_insensitive_and_validated(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.cheer", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="cheer-identity-case",
+            data={"bits": 250, "message": "cheers", "user_id": "200",
+                  "user_login": "SomeCheerer"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("mixed-case", "channel.cheer",
+            config={"user_id": "200", "user_login": "somecheerer"})])), 1)
+        for config in ({"user_id": "２00"}, {"user_id": "200x"},
+                       {"user_login": "invalid login"}, {"user_login": "x" * 26},
+                       {"user_login": "someoneelse"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("reject-identity",
+                    "channel.cheer", config=config)]), [])
+
+
 class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
     def test_follow_login_filter_matches_case_insensitively(self):
         event = NormalizedEvent(

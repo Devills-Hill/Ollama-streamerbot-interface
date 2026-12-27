@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize Twitch cheer identity filters
+- Cheer triggers now validate numeric Twitch user IDs and canonical Twitch login syntax, and compare logins case-insensitively. Added focused regression coverage for mixed-case matches and malformed/mismatched identities. Tests not executed.
+
 ## 2026-12-27 — Normalize Twitch chat moderation identity filters
 - Chat message moderation triggers now validate numeric Twitch user IDs and canonical Twitch login syntax, with case-insensitive login matching. Added focused regression coverage for mixed-case matches and malformed/mismatched identities. Tests not executed.
 
