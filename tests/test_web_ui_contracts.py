@@ -907,3 +907,6 @@ if __name__ == "__main__":
         self.assertIn('async function recoverNativeEventSubOverflow', self.app_js)
         self.assertIn('/api/v1/twitch/eventsub/recover-overflowed-redemptions', self.app_js)
         self.assertIn('pending_admission_overflow_first_seen_by_type', self.app_js)
+        self.assertIn('Partial recovery:', self.app_js)
+        self.assertIn('recovery.partial_reasons', self.app_js)
+        self.assertIn('recovery.pages_scanned', self.app_js)
