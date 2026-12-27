@@ -302,7 +302,8 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.suspicious_user":
             allowed = common_keys | {"event_types", "low_trust_status", "user_id", "user_login",
                 "message_contains", "message_not_contains", "message_equals",
-                "message_starts_with", "message_ends_with", "classification"}
+                "message_starts_with", "message_ends_with", "classification",
+                "classifications_any", "classifications_all", "classifications_none"}
         elif trigger.get("type") == "channel.shield_mode":
             allowed = common_keys | {"event_types", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") in {"channel.moderator", "channel.vip"}:
@@ -1538,12 +1539,31 @@ class NativeActionTriggerRouter:
                         return False
                     if key == "message_ends_with" and not folded_message.endswith(needle):
                         return False
+            classifications = event.data.get("types")
             if "classification" in config:
                 classification = config["classification"]
-                classifications = event.data.get("types")
                 if (not isinstance(classification, str) or not classification
                         or len(classification) > 64 or not isinstance(classifications, list)
                         or classification not in classifications):
+                    return False
+            for key in ("classifications_any", "classifications_all", "classifications_none"):
+                if key not in config:
+                    continue
+                required = config[key]
+                if (not isinstance(required, list) or not required or len(required) > 32
+                        or any(not isinstance(item, str)
+                               or not re.fullmatch(r"[a-z_]{1,64}", item, flags=re.ASCII)
+                               for item in required)
+                        or len(set(required)) != len(required)
+                        or not isinstance(classifications, list)):
+                    return False
+                present = set(classifications)
+                selected = set(required)
+                if key == "classifications_any" and not (present & selected):
+                    return False
+                if key == "classifications_all" and not selected.issubset(present):
+                    return False
+                if key == "classifications_none" and (present & selected):
                     return False
         if trigger.get("type") in {"channel.moderator", "channel.vip", "channel.shield_mode"}:
             if event.provider != "twitch":
