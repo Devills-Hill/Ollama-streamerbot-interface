@@ -590,3 +590,19 @@ class TwitchRedemptionReconcileIdentityRegressionTests(unittest.TestCase):
                             reward_id="456", status="fulfilled",
                             updated_at="2026-12-26T10:00:00Z",
                         )
+
+
+class TwitchRedemptionDeliveryIdentityTests(unittest.TestCase):
+    def test_delivery_ids_require_printable_ascii_tokens(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for delivery_id in ("delivery id", "delivery\\nforged", "évent-id", "x" * 257):
+                with self.subTest(delivery_id=delivery_id):
+                    with self.assertRaisesRegex(ValueError, "delivery identity"):
+                        store.validate_creation(
+                            broadcaster_id="123", redemption_id="redeem-1",
+                            reward_id="456", status="unfulfilled",
+                            delivery_id=delivery_id,
+                        )
+                    with self.assertRaisesRegex(ValueError, "delivery identity"):
+                        store.has_delivery(delivery_id)
