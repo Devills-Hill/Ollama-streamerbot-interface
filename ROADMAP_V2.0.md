@@ -2340,3 +2340,7 @@
 ## 2026-12-27 — Add Core Variable Round and precision editor
 - Added `core.variables.round` with precision from -15 through 15 decimal places, Python round-to-even semantics, finite numeric validation, and bounded integer inputs. Missing variables, booleans and invalid precision fail without mutation.
 - Registered the action in the supported catalogue and added dashboard palette, dedicated precision editor, validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Clamp
+- Added `core.variables.clamp` to constrain an existing finite numeric variable between inclusive finite minimum/maximum bounds. Invalid or reversed bounds, missing variables, booleans and non-finite values fail without mutation.
+- Registered the action in the supported catalogue and added dashboard palette, dedicated min/max editor, client validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
