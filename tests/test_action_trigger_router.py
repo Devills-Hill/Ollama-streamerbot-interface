@@ -6982,3 +6982,34 @@ class TwitchGoalMaximumThresholdTests(unittest.TestCase):
                         {"maximum_amount":True},{"maximum_progress_percent":101}):
             self.assertEqual(router.route(self.make_event(50,100,"goal-invalid-"+str(len(invalid))+str(list(invalid))),
                 [action("invalid","channel.goal",config=invalid)]),[])
+
+
+class TwitchCharityMaximumAmountTests(unittest.TestCase):
+    def test_donation_amount_range_is_inclusive(self):
+        router=NativeActionTriggerRouter()
+        def event(value,delivery):
+            return NormalizedEvent(provider="twitch",platform="twitch",
+                event_type="channel.charity_campaign.donate",channel_id="100",
+                account_id="100",actor_id="200",occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=delivery,data={"broadcaster_user_id":"100","user_id":"200",
+                    "amount":{"value":value,"currency":"USD"}})
+        config={"minimum_amount":5,"maximum_amount":10,"currency":"USD"}
+        for amount in (5,10):
+            self.assertEqual(len(router.route(event(amount,f"charity-donation-{amount}"),
+                [action("match","channel.charity",config=config)])),1)
+        for amount in (4,11):
+            self.assertEqual(router.route(event(amount,f"charity-donation-{amount}"),
+                [action("reject","channel.charity",config=config)]),[])
+
+    def test_maximum_and_reversed_charity_amount_filters(self):
+        router=NativeActionTriggerRouter()
+        event=NormalizedEvent(provider="twitch",platform="twitch",
+            event_type="channel.charity_campaign.progress",channel_id="100",
+            account_id="100",actor_id="200",occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="charity-campaign-max",
+            data={"broadcaster_user_id":"100","current_amount":{"value":50,"currency":"USD"}})
+        self.assertEqual(len(router.route(event,[action("match","channel.charity",
+            config={"maximum_amount":50})])),1)
+        for config in ({"maximum_amount":49},{"minimum_amount":60,"maximum_amount":50},
+                       {"maximum_amount":True}):
+            self.assertEqual(router.route(event,[action("reject","channel.charity",config=config)]),[])
