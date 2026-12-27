@@ -1458,7 +1458,8 @@ def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user
         outcome_ids.add(oid)
         users, points = outcome.get("users"), outcome.get("channel_points")
         if (isinstance(users, bool) or not isinstance(users, int) or not 0 <= users <= 100000000
-                or isinstance(points, bool) or not isinstance(points, int) or not 0 <= points <= 1000000000000):
+                or isinstance(points, bool) or not isinstance(points, int) or not 0 <= points <= 1000000000000
+                or points < users):
             raise TwitchEventSubError("EventSub prediction outcome totals are invalid.")
         normalized.append({"id": oid, "title": name, "color": color, "users": users, "channel_points": points})
     data = {"broadcaster_user_id": broadcaster_user_id, "id": prediction_id,

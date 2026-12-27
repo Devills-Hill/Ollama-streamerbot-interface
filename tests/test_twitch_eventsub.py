@@ -5927,6 +5927,22 @@ class TwitchPollEventSubTests(unittest.TestCase):
 
 class TwitchPredictionEventSubTests(unittest.TestCase):
     def test_prediction_rejects_non_string_outcome_color(self):
+    def test_prediction_outcome_points_cannot_be_below_bettor_count(self):
+        from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
+        frame = {"metadata":{"message_id":"prediction-counts","message_type":"notification",
+                "subscription_type":"channel.prediction.begin","subscription_version":"1"},
+            "payload":{"event":{"broadcaster_user_id":"123","id":"prediction-1","title":"Next?",
+                "outcomes":[{"id":"one","title":"One","color":"BLUE","users":2,"channel_points":1},
+                            {"id":"two","title":"Two","color":"PINK","users":0,"channel_points":0}],
+                "started_at":"2026-12-27T00:00:00Z","locks_at":"2026-12-27T01:00:00Z"}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_prediction_notification(frame, broadcaster_user_id="123")
+        frame["payload"]["event"]["outcomes"][0]["channel_points"] = 2
+        self.assertEqual(
+            normalize_prediction_notification(frame, broadcaster_user_id="123").data["outcomes"][0]["users"],
+            2,
+        )
+
         from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
         frame={"metadata":{"message_id":"prediction-color","message_type":"notification","subscription_type":"channel.prediction.begin","subscription_version":"1"},"payload":{"event":{"broadcaster_user_id":"123","id":"prediction-1","title":"Next?","outcomes":[{"id":"one","title":"One","color":[],"users":0,"channel_points":0},{"id":"two","title":"Two","color":"PINK","users":0,"channel_points":0}],"started_at":"2026-12-27T00:00:00Z","locks_at":"2026-12-27T01:00:00Z"}}}
         with self.assertRaises(TwitchEventSubError):

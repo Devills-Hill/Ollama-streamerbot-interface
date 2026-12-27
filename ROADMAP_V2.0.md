@@ -338,3 +338,7 @@
 
 ## 2026-12-27 — Enforce Twitch poll vote count consistency
 - Poll choice paid-vote subtotals (Bits plus Channel Points) may no longer exceed total votes. Added an over-count and valid-boundary regression. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch prediction outcome totals
+- Prediction outcomes now reject channel-point totals below their bettor count, reflecting the minimum one-point wager per participant. Added malformed and boundary regression coverage. Tests added, not executed.
