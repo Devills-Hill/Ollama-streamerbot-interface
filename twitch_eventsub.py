@@ -92,7 +92,7 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
     event_type = metadata.get("subscription_type")
     versions = {AUTOMOD_MESSAGE_HOLD_TYPE: AUTOMOD_MESSAGE_HOLD_VERSION,
                 AUTOMOD_MESSAGE_UPDATE_TYPE: AUTOMOD_MESSAGE_UPDATE_VERSION}
-    if (metadata.get("message_type") != "notification" or event_type not in versions
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in versions
             or metadata.get("subscription_version") != versions.get(event_type)):
         raise TwitchEventSubError("EventSub notification is not a supported AutoMod message event.")
     delivery_id = metadata.get("message_id")
@@ -181,7 +181,7 @@ def normalize_ban_notification(frame: dict[str, Any], *, broadcaster_user_id: st
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if metadata.get("message_type") != "notification" or event_type not in BAN_EVENT_TYPES:
+    if metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in BAN_EVENT_TYPES:
         raise TwitchEventSubError("EventSub notification is not a moderation event.")
     if metadata.get("subscription_version") != BAN_EVENT_VERSION:
         raise TwitchEventSubError("EventSub moderation version is unsupported.")
@@ -780,7 +780,7 @@ def normalize_shared_chat_notification(frame: dict[str, Any], *, broadcaster_use
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in SHARED_CHAT_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in SHARED_CHAT_EVENT_TYPES
             or metadata.get("subscription_version") != SHARED_CHAT_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported shared chat event.")
     delivery_id = metadata.get("message_id")
@@ -900,7 +900,7 @@ def normalize_moderator_role_notification(frame: dict[str, Any], *, broadcaster_
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in MODERATOR_ROLE_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in MODERATOR_ROLE_EVENT_TYPES
             or metadata.get("subscription_version") != MODERATOR_ROLE_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported moderator role event.")
     delivery_id = metadata.get("message_id")
@@ -1022,7 +1022,7 @@ def normalize_chat_clear_notification(frame: dict[str, Any], *, broadcaster_user
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in CHAT_CLEAR_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in CHAT_CLEAR_EVENT_TYPES
             or metadata.get("subscription_version") != CHAT_CLEAR_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported chat-clear event.")
     delivery_id = metadata.get("message_id")
@@ -1057,7 +1057,7 @@ def normalize_warning_notification(frame: dict[str, Any], *, broadcaster_user_id
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in WARNING_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in WARNING_EVENT_TYPES
             or metadata.get("subscription_version") != WARNING_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported channel warning event.")
     delivery_id = metadata.get("message_id")
@@ -1096,7 +1096,7 @@ def normalize_unban_request_notification(frame: dict[str, Any], *, broadcaster_u
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in UNBAN_REQUEST_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in UNBAN_REQUEST_EVENT_TYPES
             or metadata.get("subscription_version") != UNBAN_REQUEST_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported unban-request event.")
     delivery_id = metadata.get("message_id")
@@ -1144,7 +1144,7 @@ def normalize_suspicious_user_notification(frame: dict[str, Any], *, broadcaster
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in SUSPICIOUS_USER_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in SUSPICIOUS_USER_EVENT_TYPES
             or metadata.get("subscription_version") != SUSPICIOUS_USER_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported suspicious-user event.")
     delivery_id = metadata.get("message_id")
@@ -1204,7 +1204,7 @@ def normalize_shield_mode_notification(frame: dict[str, Any], *, broadcaster_use
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in SHIELD_MODE_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in SHIELD_MODE_EVENT_TYPES
             or metadata.get("subscription_version") != SHIELD_MODE_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported Shield Mode event.")
     delivery_id = metadata.get("message_id")
@@ -1236,7 +1236,7 @@ def normalize_vip_notification(frame: dict[str, Any], *, broadcaster_user_id: st
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in VIP_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in VIP_EVENT_TYPES
             or metadata.get("subscription_version") != VIP_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported VIP role event.")
     delivery_id = metadata.get("message_id")
@@ -1263,7 +1263,7 @@ def normalize_shoutout_notification(frame: dict[str, Any], *, broadcaster_user_i
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if (metadata.get("message_type") != "notification" or event_type not in SHOUTOUT_EVENT_TYPES
+    if (metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in SHOUTOUT_EVENT_TYPES
             or metadata.get("subscription_version") != SHOUTOUT_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported shoutout event.")
     delivery_id = metadata.get("message_id")

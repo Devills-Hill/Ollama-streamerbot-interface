@@ -6020,6 +6020,13 @@ class TwitchShoutoutEventSubTests(unittest.TestCase):
 
 
 class TwitchSharedChatEventSubTests(unittest.TestCase):
+    def test_shared_chat_rejects_non_string_subscription_type(self):
+        from twitch_eventsub import normalize_shared_chat_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"shared-invalid","message_type":"notification",
+            "subscription_type":[],"subscription_version":"1"},"payload":{"event":{}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shared_chat_notification(frame,broadcaster_user_id="123")
+
     def test_shared_chat_begin_validates_host_and_participants(self):
         from twitch_eventsub import normalize_shared_chat_notification
         frame={"metadata":{"message_id":"shared-begin-1","message_type":"notification",

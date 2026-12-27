@@ -290,3 +290,7 @@
 
 ## 2026-12-27 — Harden Twitch EventSub subscription type parsing
 - Charity campaign, Creator Goal and Prediction notification normalizers now reject non-string subscription types before set membership, returning the protocol error consistently instead of leaking Python `TypeError`. Added malformed-type charity regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Harden remaining Twitch EventSub type dispatch
+- Added string-type guards before set/dictionary membership across AutoMod, moderation, Shared Chat, role, warning, unban-request, suspicious-user, Shield Mode and Shoutout notification normalizers. Malformed subscription types now fail as `TwitchEventSubError` rather than leaking `TypeError`. Added Shared Chat malformed-type regression coverage. Tests added, not executed.
