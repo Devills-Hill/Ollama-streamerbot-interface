@@ -2848,3 +2848,28 @@ class NativeTwitchChannelUpdateMappingTests(unittest.TestCase):
     def test_channel_update_rejects_invalid_label_entries(self):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(self._event(content_classification_labels=["   "]))
+
+
+class NativeTwitchChatMessageDeleteIdentityValidationTests(unittest.TestCase):
+    def _event(self, **overrides):
+        data = {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "target_user_id": "200",
+                "target_user_login": "viewer", "target_user_name": "Viewer",
+                "message_id": "message-1"}
+        data.update(overrides)
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.message_delete", channel_id="100", account_id="100",
+            occurred_at="2026-12-27T06:40:00Z", delivery_id="delete-event", data=data)
+
+    def test_message_delete_maps_complete_target_and_message_identity(self):
+        mapped = normalized_twitch_event_to_runtime(self._event())
+        self.assertEqual(mapped["type"], "ChatMessageDeleted")
+        self.assertEqual(mapped["data"]["target_user_id"], "200")
+        self.assertEqual(mapped["data"]["message_id"], "message-1")
+
+    def test_message_delete_rejects_missing_or_blank_identity_fields(self):
+        for key in ("broadcaster_user_login", "broadcaster_user_name", "target_user_id",
+                    "target_user_login", "target_user_name", "message_id"):
+            with self.subTest(field=key):
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(self._event(**{key: " "}))

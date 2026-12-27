@@ -209,8 +209,12 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == CHAT_MESSAGE_DELETE_TYPE:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("message_id"), str):
-            raise ValueError("Normalized Twitch message-delete event is incomplete.")
+        required = ("broadcaster_user_login", "broadcaster_user_name",
+                    "target_user_id", "target_user_login", "target_user_name", "message_id")
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in required)):
+            raise ValueError("Normalized Twitch message-delete event has incomplete broadcaster, target or message identity.")
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChatMessageDeleted", "delivery_id": event.delivery_id,
             "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,

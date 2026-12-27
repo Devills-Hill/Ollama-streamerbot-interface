@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate native Twitch chat deletion identities
+- Tightened the runtime mapping boundary for message-delete events to require complete broadcaster, target-user and message identities; added focused positive and malformed-identity regressions. Tests added, not executed.
+
 ## 2026-12-27 — Validate native Twitch channel update runtime metadata
 - Tightened the provider-to-runtime boundary to require broadcaster login/display name, complete channel metadata strings, and nonblank content-classification labels before emitting ChannelUpdate; added focused positive and malformed-payload regressions. Tests added, not executed.
 
