@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch follower/subscriber chat modes
+- Added moderator-scoped Helix follower-only and subscriber-only settings, including optional follower duration, adapter/action registration and runtime identity/safety/emergency-stop checks. Added focused transport, action and runtime regression tests (not executed).
+
 ## 2026-12-27 — Native Twitch slow mode control
 - Added moderator-scoped Helix chat-settings updates for enabling/disabling slow mode, optional OAuth consent scope, native adapter/action registration and runtime identity/safety/emergency-stop guards. Added focused transport, action, runtime and OAuth regression tests (not executed).
 
