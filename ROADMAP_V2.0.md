@@ -6923,3 +6923,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Optional EventSub shutdown publication fence
 - Prevented optional subscription setup/recovery from registering or publishing capability and retry state after shutdown has been requested, including a stop racing with a successful provider reconciliation.
 - Added a deterministic regression for shutdown during reconciliation. Tests added, not executed.
+
+
+## 2026-12-27 — EventSub session readiness gate
+- Consolidated fresh/reconnect-URL subscription startup and require the current session to be fully reconciled before advertising it as connected. Inline reconnect handoff now applies the same readiness gate before retiring the old socket.
+- Added focused readiness-state regression coverage. Tests added, not executed.
