@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch AutoMod message EventSub
+- Added moderator-scoped AutoMod held-message and decision subscriptions (v2), strict notification normalization for hold/approve/deny events, notification dispatch, and revocation classification. Added focused contract tests; not executed. Runtime subscription activation still needs wiring to the active moderator identity.
+
 ## 2026-12-27 — Native Twitch AutoMod held-message decisions
 - Added `twitch.moderation.automod_message.manage` for ALLOW/DENY with the dedicated moderator scope, HTTP 204 confirmation, explicit ambiguous-outcome handling, active identity checks, and runtime safety/emergency-stop interlocks. Focused transport tests added, not executed.
 
