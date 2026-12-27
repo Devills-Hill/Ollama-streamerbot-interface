@@ -16,7 +16,7 @@ from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, Out
 from twitch_chat_sender import TwitchChatSender
 from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient,
                              STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE,
-                             AD_BREAK_BEGIN_TYPE, CHEER_EVENT_TYPE)
+                             AD_BREAK_BEGIN_TYPE, CHEER_EVENT_TYPE, HYPE_TRAIN_EVENT_TYPES)
 from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_credentials import read_twitch_credentials
 from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
@@ -142,6 +142,15 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                          "channel_id": event.channel_id, "account_id": event.account_id},
             },
         }
+    if event.event_type in HYPE_TRAIN_EVENT_TYPES:
+        data = event.data
+        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("id"), str):
+            raise ValueError("Normalized Twitch Hype Train event is incomplete.")
+        return {"timestamp": event.occurred_at, "source": "Twitch", "type": "HypeTrain",
+                "delivery_id": event.delivery_id,
+                "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+                         "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                                  "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == CHEER_EVENT_TYPE:
         data = event.data
         bits, message, anonymous = data.get("bits"), data.get("message"), data.get("is_anonymous")
