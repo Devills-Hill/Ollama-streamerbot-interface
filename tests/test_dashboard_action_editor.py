@@ -110,3 +110,13 @@ def test_chat_action_editor_exposes_sender_identity_and_safe_fallback():
     assert 'step.config.allow_sender_fallback===true' in app
     assert 'allow_sender_fallback:fallback.checked' in app
     assert 'bot:sender.value==="true"' in app
+
+def test_twitch_reward_redemption_editor_exposes_redeemer_identity_filters_and_preview_data():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'field("Redeemer Twitch user ID (exact)","user_id")' in app
+    assert 'field("Redeemer login (exact)","user_login")' in app
+    assert 'field("Redeemer display name (exact)","user_name")' in app
+    assert '"user_id","user_login","user_name"].forEach(key=>' in app
+    assert 'user_id:config.user_id||"sample-viewer-id"' in app
+    assert 'user_login:config.user_login||"sample_viewer"' in app
+    assert 'user_name:config.user_name||"Sample Viewer"' in app

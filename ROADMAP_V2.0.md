@@ -1,3 +1,6 @@
+## 2026-12-27 — Expose Twitch reward redeemer filters in dashboard
+- Reward redemption and status-update trigger editors now expose exact redeemer ID, login, and display-name filters. Trigger-match preview events include matching sample identity fields, so editor previews exercise the new router filters. Added dashboard editor regression coverage; tests not executed.
+
 ## 2026-12-27 — Add redeemer identity filters to Twitch reward triggers
 - Native reward-redemption and redemption-status-update Actions can now match the redeemer by exact Twitch user ID, login, and display name. Filters are bounded, require non-empty strings, and fail closed for absent or mismatched identities; focused match/mismatch/malformed regressions added. Tests not executed.
 
