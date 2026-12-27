@@ -401,9 +401,9 @@ async function loadRedemptions(rewardId, requestedCursor){
     const first=text.trimStart()[0];if(["=","+","@","-"].includes(first))text="'"+text;
     return '"'+text.replace(/"/g,'""')+'"';
    };
-   const csv="\\uFEFF"+[columns.join(","),...items.map(item=>[
+   const csv="\uFEFF"+[columns.join(","),...items.map(item=>[
     rewardId,item.id,redemptionStatus,item.user_name,item.user_login,item.user_input,item.redeemed_at
-   ].map(cell).join(","))].join("\\r\\n");
+   ].map(cell).join(","))].join("\r\n");
    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
    const link=document.createElement("a");link.href=url;
    link.download="twitch-redemptions-"+rewardId.replace(/[^a-zA-Z0-9_-]/g,"_")+"-"+redemptionStatus.toLowerCase()+"-page-"+(redemptionPageIndex+1)+".csv";
@@ -432,7 +432,7 @@ async function loadRedemptions(rewardId, requestedCursor){
     if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;
     const columns=["reward_id","redemption_id","status","user_name","user_login","user_input","redeemed_at"];
     const cell=value=>{let text=String(value??"");if(["=","+","@","-"].includes(text.trimStart()[0]))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
-    const csv="\\uFEFF"+[columns,...all.map(item=>[rewardId,item.id,redemptionStatus,item.user_name,item.user_login,item.user_input,item.redeemed_at])].map(row=>row.map(cell).join(",")).join("\\r\\n");
+    const csv="\uFEFF"+[columns,...all.map(item=>[rewardId,item.id,redemptionStatus,item.user_name,item.user_login,item.user_input,item.redeemed_at])].map(row=>row.map(cell).join(",")).join("\r\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     const link=document.createElement("a");link.href=url;link.download="twitch-redemptions-"+rewardId.replace(/[^a-zA-Z0-9_-]/g,"_")+"-"+redemptionStatus.toLowerCase()+"-all.csv";
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -572,8 +572,8 @@ async function loadHistory(profileId,offset=0){
    if(exportToken!==historyLoadToken)return;
    const records=Array.isArray(exported.records)?exported.records:[];
    const columns=["occurred_at","outcome","event_fingerprint"];
-   const cell=value=>{const text=String(value??"");return /[",\\r\\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;};
-   const csv="\\uFEFF"+[columns,...records.map(record=>columns.map(key=>record[key]??""))].map(row=>row.map(cell).join(",")).join("\\r\\n");
+   const cell=value=>{const text=String(value??"");return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;};
+   const csv="\uFEFF"+[columns,...records.map(record=>columns.map(key=>record[key]??""))].map(row=>row.map(cell).join(",")).join("\r\n");
    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
    const link=document.createElement("a");link.href=url;link.download="commands-redeems-history-"+new Date().toISOString().replace(/[:.]/g,"-")+".csv";
    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
