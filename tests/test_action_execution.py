@@ -896,6 +896,36 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("objectKeys").value, ["keep"])
 
+    def test_core_json_object_values_lists_values_in_source_order(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        source = {"z": {"enabled": True}, "alpha": [1, "two"], "nil": None}
+        context = ExecutionContext(variables={"payload": source})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("values", "core.json.object-values", {
+                "source_name": "payload", "target_name": "objectValues",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("objectValues").value, list(source.values()))
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "payload", "target_name": "objectValues",
+            "values": list(source.values()), "count": 3, "listed": True,
+        })
+        self.assertEqual(context.lookup("payload").value, source)
+
+    def test_core_json_object_values_rejects_non_object_and_preserves_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": [1, 2], "objectValues": ["keep"]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("values", "core.json.object-values", {
+                "source_name": "payload", "target_name": "objectValues",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("objectValues").value, ["keep"])
+
     def test_core_json_get_path_reads_nested_object_and_array_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
