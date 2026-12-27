@@ -4903,3 +4903,18 @@ class TwitchPredictionBoundsRegressionTests(unittest.TestCase):
             data={"outcomes": [{"id": str(n), "channel_points": 0, "users": 0}
                 for n in range(101)]})
         self.assertFalse(matches_trigger(trigger, event))
+
+
+class TwitchGoalAmountBoundsRegressionTests(unittest.TestCase):
+    def test_goal_rejects_oversized_current_amount(self):
+        trigger = {"type": "channel.goal", "config": {"minimum_amount": 1}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+            data={"current_amount": 10_000_000_001})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_goal_rejects_oversized_target_amount(self):
+        trigger = {"type": "channel.goal",
+            "config": {"minimum_progress_percent": 1}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.goal.progress",
+            data={"current_amount": 1, "target_amount": 10_000_000_001})
+        self.assertFalse(matches_trigger(trigger, event))
