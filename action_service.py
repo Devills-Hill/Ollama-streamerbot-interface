@@ -2836,7 +2836,7 @@ class NativeActionService:
                 if type(first) is str and first.isdecimal():
                     first = int(first)
                 if type(first) is not int or not 1 <= first <= 100:
-                    raise ValueError("Follower page size must be from 1 to 100.")
+                    raise ValueError("Subscriber page size must be from 1 to 100.")
                 cursor = config.get("after")
                 if cursor:
                     cursor = interpolate_template(cursor, context.arguments, context.variables)
