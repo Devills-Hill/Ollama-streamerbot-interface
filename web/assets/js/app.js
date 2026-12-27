@@ -6886,8 +6886,15 @@ void initialiseDashboardAccess();
      if(trigger.type==="chat.message"){for(const key of messageNumbers)if(Number.isInteger(draft[key]))result[key]=draft[key];if(typeof draft.first_message==="boolean")result.first_message=draft.first_message;for(const key of ["required_roles","excluded_roles"])if(Array.isArray(draft[key])&&draft[key].length)result[key]=draft[key]};
      if(trigger.type==="chat.command"){
       result.case_sensitive=draft.case_sensitive===true;
-      if(Array.isArray(draft.commands)&&draft.commands.length)result.commands=[...draft.commands];
-      else if(typeof draft.command==="string"&&draft.command.trim())result.command=draft.command.trim();
+      const tokenPattern=/^[^A-Za-z0-9_\\s]{1,8}[A-Za-z0-9_-]{1,120}$/;
+      if(Array.isArray(draft.commands)&&draft.commands.length){
+       if(draft.commands.length>25||draft.commands.some(token=>typeof token!=="string"||!tokenPattern.test(token))||new Set(draft.commands.map(token=>token.toLowerCase())).size!==draft.commands.length)throw new Error("Enter 1–25 unique command aliases. Each needs a punctuation prefix (1–8 characters) and a name (1–120 letters, numbers, underscores or hyphens).");
+       result.commands=[...draft.commands];
+      }else{
+       const command=typeof draft.command==="string"?draft.command.trim():"";
+       if(!tokenPattern.test(command))throw new Error("Enter a command token with a punctuation prefix (1–8 characters) and a name (1–120 letters, numbers, underscores or hyphens).");
+       result.command=command;
+      }
       for(const key of ["required_roles","excluded_roles"])if(Array.isArray(draft[key])&&draft[key].length)result[key]=draft[key];
      }
      return result;
