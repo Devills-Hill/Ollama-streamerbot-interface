@@ -626,3 +626,48 @@ class TwitchRedemptionDeliveryIdentityTests(unittest.TestCase):
                         )
                     with self.assertRaisesRegex(ValueError, "delivery identity"):
                         store.has_delivery(delivery_id)
+
+
+class TwitchRedemptionPendingCommitTests(unittest.TestCase):
+    def test_commit_pending_delivery_atomically_applies_and_acknowledges_creation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            store = TwitchRedemptionStatusStore(path)
+            store.stage_pending_delivery(
+                kind="creation", broadcaster_id="123", redemption_id="redeem-1",
+                reward_id="456", status="unfulfilled", delivery_id="delivery-1",
+                updated_at="2026-12-26T10:00:00Z",
+            )
+            result = store.commit_pending_delivery("delivery-1")
+            self.assertEqual(result, "recorded")
+            self.assertEqual(store.get("123", "redeem-1")["status"], "unfulfilled")
+            self.assertEqual(store.pending_deliveries(), {})
+            self.assertTrue(store.has_delivery("delivery-1"))
+            self.assertEqual(store.commit_pending_delivery("delivery-1"), "duplicate")
+            self.assertEqual(store.get("123", "redeem-1")["status"], "unfulfilled")
+
+    def test_commit_pending_delivery_respects_event_timestamp_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            store.record_creation(
+                broadcaster_id="123", redemption_id="redeem-1", reward_id="456",
+                status="unfulfilled", delivery_id="delivery-created",
+                created_at="2026-12-26T10:00:00Z",
+            )
+            store.stage_pending_delivery(
+                kind="update", broadcaster_id="123", redemption_id="redeem-1",
+                reward_id="456", status="fulfilled", delivery_id="delivery-stale",
+                updated_at="2026-12-26T09:00:00Z",
+            )
+            self.assertEqual(store.commit_pending_delivery("delivery-stale"), "stale")
+            self.assertEqual(store.get("123", "redeem-1")["status"], "unfulfilled")
+            self.assertEqual(store.pending_deliveries(), {})
+            self.assertTrue(store.has_delivery("delivery-stale"))
+
+    def test_commit_pending_delivery_returns_missing_without_mutating_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            self.assertEqual(store.commit_pending_delivery("delivery-missing"), "missing")
+            self.assertEqual(store.pending_deliveries(), {})
+            self.assertFalse(store.has_delivery("delivery-missing"))
+
