@@ -994,3 +994,13 @@ if __name__ == "__main__":
         self.assertIn('user_name:"SampleViewer"', self.app_js)
         self.assertIn('guest_user_name:"GuestCreator"', self.app_js)
         self.assertIn('message:"Hello, chat!"', self.app_js)
+
+
+    def test_event_template_picker_builds_trigger_specific_sample_payload_json(self):
+        self.assertIn('Preview sample event payload', self.app_js)
+        self.assertIn('const buildSamplePayload=entry=>', self.app_js)
+        self.assertIn('entry.template_fields', self.app_js)
+        self.assertIn('JSON.stringify(buildSamplePayload(entry),null,2)', self.app_js)
+        self.assertIn('Illustrative and are not captured from a live Twitch event.', self.app_js)
+        self.assertIn('["__proto__","prototype","constructor"]', self.app_js)
+        self.assertIn('payloadSelect.addEventListener("change",renderPayload)', self.app_js)
