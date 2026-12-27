@@ -1,3 +1,8 @@
+## 2026-12-27 — Expand Twitch unban request text filters
+
+- Native `channel.unban_request` triggers now support case-insensitive contains, not-contains, exact, prefix and suffix matching for request messages and resolution text. Filters apply only to their corresponding create/resolve event and fail closed for absent or invalid text.
+- Added focused regression coverage for all filter modes and mismatches. Tests added, not executed.
+
 ## 2026-12-27 — Complete Twitch ban and unban reason text filters
 
 - Native `channel.ban` and `channel.unban` triggers now support case-insensitive reason contains, not-contains, exact, prefix and suffix filters. Configured filters require a valid bounded reason and compose with existing user, moderator and permanence filters.
