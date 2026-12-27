@@ -3039,6 +3039,65 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 self.assertEqual(calls,[("123",False)])
             finally: service.shutdown()
 
+    def test_twitch_content_classification_labels_action_publishes_confirmation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            labels = {"DrugsIntoxication": True, "Profanity": False}
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_content_classification_labels_update=lambda bid, states: calls.append((bid, states)) or {
+                    "content_classification_labels": [
+                        {"id": key, "is_enabled": value} for key, value in states.items()
+                    ]
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.set_content_classification_labels")(
+                    {"labels": labels}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["confirmed"])
+                self.assertEqual(outcome.result["broadcaster_id"], "123")
+                self.assertEqual(calls, [("123", labels)])
+                self.assertTrue(context.variables.lookup("twitchContentClassificationLabelsUpdated").value)
+                self.assertFalse(context.variables.lookup("twitchContentClassificationLabelsOutcomeUnknown").value)
+            finally:
+                service.shutdown()
+
+    def test_twitch_content_classification_labels_action_surfaces_unknown_without_retry(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            def update(bid, labels):
+                calls.append((bid, labels))
+                error = RuntimeError("transport interrupted")
+                error.outcome_unknown = True
+                raise error
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_content_classification_labels_update=update,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.set_content_classification_labels")(
+                    {"labels": {"Profanity": True}}, context, threading.Event(),
+                )
+                self.assertEqual(outcome.result, {"confirmed": False, "outcome_unknown": True})
+                self.assertTrue(context.variables.lookup("twitchContentClassificationLabelsOutcomeUnknown").value)
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()
+
     def test_twitch_channel_title_update_publishes_confirmation_and_unknown_outcomes(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
