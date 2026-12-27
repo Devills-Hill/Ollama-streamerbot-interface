@@ -256,6 +256,36 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(result["jobs"], [])
         self.assertEqual(result["fake_outputs"], [])
 
+    def test_runtime_replay_dispatches_native_ban_and_unban_triggers(self):
+        events = []
+        for event_type, delivery_id in (("channel.ban", "ban-delivery"), ("channel.unban", "unban-delivery")):
+            events.append({
+                "provider": "twitch", "platform": "twitch", "event_type": event_type,
+                "channel_id": "channel-1", "account_id": "channel-1",
+                "actor_id": "viewer-1", "delivery_id": delivery_id,
+                "occurred_at": "2026-12-27T00:00:00Z",
+                "data": {
+                    "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                    "user_login": "viewer", "user_name": "Viewer",
+                    "moderator_user_id": "channel-1", "moderator_user_login": "streamer",
+                    "moderator_user_name": "Streamer", "reason": "Replay fixture",
+                    "is_permanent": True, "ends_at": None,
+                },
+            })
+        definitions = [
+            runtime_action_for_trigger("channel.ban"),
+            runtime_action_for_trigger("channel.unban"),
+        ]
+        result = execute_runtime_event_fixture(fixture(events), definitions)
+        self.assertEqual(result["events_admitted"], 2)
+        self.assertEqual(result["events_handled"], 2)
+        self.assertEqual(
+            {job["action_id"] for job in result["jobs"]},
+            {"runtime-channel-ban", "runtime-channel-unban"},
+        )
+        self.assertEqual({job["status"] for job in result["jobs"]}, {"completed"})
+        self.assertEqual(result["fake_outputs"], [])
+
     def test_runtime_replay_routes_supported_native_event_families(self):
         events = runtime_native_event_fixtures()
         trigger_types = [
