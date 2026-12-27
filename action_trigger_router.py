@@ -433,6 +433,10 @@ class NativeActionTriggerRouter:
             if "is_automatic" in config and type(config["is_automatic"]) is not bool:
                 return False
             duration = event.data.get("duration_seconds")
+            if "duration_seconds" in event.data and (
+                    isinstance(duration, bool) or not isinstance(duration, int)
+                    or not 0 <= duration <= 86400):
+                return False
             if ("minimum_duration_seconds" in config or "maximum_duration_seconds" in config):
                 if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 86400:
                     return False
@@ -442,6 +446,8 @@ class NativeActionTriggerRouter:
                 if ("maximum_duration_seconds" in config
                         and duration > config["maximum_duration_seconds"]):
                     return False
+            if "is_automatic" in event.data and type(event.data["is_automatic"]) is not bool:
+                return False
             if ("is_automatic" in config
                     and event.data.get("is_automatic") is not config["is_automatic"]):
                 return False
