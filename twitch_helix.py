@@ -126,6 +126,10 @@ class TwitchChannelInfo:
                 raise ValueError("Twitch channel information contains an invalid field.")
         if not self.broadcaster_id:
             raise ValueError("Twitch channel identity is missing.")
+        if (self.game_id and re.fullmatch(r"[0-9]{1,32}", self.game_id) is None):
+            raise ValueError("Twitch channel category ID is invalid.")
+        if bool(self.game_id) != bool(self.game_name):
+            raise ValueError("Twitch channel category ID and name must be supplied together.")
         if type(self.delay) is not int or not 0 <= self.delay <= 900:
             raise ValueError("Twitch channel delay is invalid.")
         if (not isinstance(self.tags, tuple) or len(self.tags) > 100
