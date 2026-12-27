@@ -7085,6 +7085,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        make("p","Sets a redemption to Fulfilled or Canceled. Requires channel:manage:redemptions; verify Twitch before retrying an ambiguous outcome."));
       readStepConfig=()=>({reward_id:reward.value.trim(),redemption_id:redemption.value.trim(),status:status.value});
 
+     }else if(step.type==="twitch.stream_marker.create"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional broadcaster ID";
       const description=make("input");description.maxLength=140;description.value=step.config.description||"";description.placeholder="Optional marker description";
       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Marker description (optional)"),description,make("p","Creates a marker on the broadcaster's current live stream. Requires the matching channel:manage:broadcast grant. A timeout may still have created a marker; inspect VOD markers before retrying."));
@@ -7114,6 +7115,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       row.append(make("label","Poll question"),title,make("label","Choices (one per line)"),choices,make("label","Duration in seconds (15-1800)"),duration,make("p","Creates a Twitch poll using the active broadcaster's channel:manage:polls grant. A timeout may still have created the poll; check Twitch before retrying."));
       readStepConfig=()=>({title:title.value.trim(),choices:choices.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),duration_seconds:Number(duration.value)});
 
+     }else if(step.type==="twitch.raid.create"){
       const target=make("input");target.maxLength=32;target.inputMode="numeric";target.pattern="[0-9]*";target.value=step.config.user_id||"";target.placeholder="Numeric Twitch target user ID";
       row.append(make("label","Target broadcaster user ID"),target,make("p","Queues an outgoing raid request from the active broadcaster to this Twitch user ID. Requires the broadcaster OAuth grant with channel:manage:raids. Twitch shows a confirmation prompt; the raid occurs when confirmed or when its countdown expires. A timeout is ambiguous, so check Twitch before retrying."));
       readStepConfig=()=>({user_id:target.value.trim()});

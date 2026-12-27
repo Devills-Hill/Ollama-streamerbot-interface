@@ -1,3 +1,6 @@
+## 2026-12-27 — Repair Twitch action dashboard editor routing
+- Separated stream-marker and raid editors from adjacent reward-redemption and poll editors. Each Action now persists only its own fields instead of overwriting the preceding Action's configuration.
+
 ## 2026-12-27 — Harden native Twitch prediction execution regressions
 - Added runtime coverage for prediction creation, resolution and cancellation callback contracts, broadcaster identity validation, safety denial, result variables, and ambiguous mutation outcomes without retries. Tests added but not executed.
 
