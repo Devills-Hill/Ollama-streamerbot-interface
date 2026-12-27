@@ -1,3 +1,8 @@
+## 2026-12-27 — Add suspicious-user classification set filters
+
+- Native Twitch suspicious-user triggers now support any/all/none matching across the event's classification list, while retaining the existing exact single-classification filter.
+- Added bounded, unique classification-list validation and focused regression coverage. Tests added, not executed.
+
 ## 2026-12-27 — Complete Twitch suspicious-user message text filters
 
 - Native `channel.suspicious_user` message triggers now support case-insensitive contains, not-contains, exact, prefix and suffix filters. Configured message filters require a valid bounded message and remain limited to message events.
