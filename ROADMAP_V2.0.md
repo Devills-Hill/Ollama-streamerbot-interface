@@ -1,3 +1,7 @@
+## 2026-12-27 — Twitch live-stream identity contract
+- Tightened Helix stream response validation to require Twitch's numeric stream IDs and canonical broadcaster login syntax, rejecting malformed records before Native Actions consume them.
+- Added focused malformed-ID/login regressions. Tests added but not executed.
+
 ## 2026-12-27 — Twitch profile cache in-flight invalidation fence
 - Added a cache revision fence so a profile request already in flight cannot repopulate stale entries after an explicit clear or overwrite a cache populated by a newer request.
 - Added a threaded regression for clearing during an in-flight lookup. Tests added but not executed.
