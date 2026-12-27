@@ -1520,9 +1520,13 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login"}
         if set(config) - allowed:
             raise ValueError("Subscription trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("tier", 4)):
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("user_id", 32), ("user_login", 25), ("tier", 4)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Subscription user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Subscription user_login must be a Twitch login.")
         if "tier" in config and config["tier"] not in {"1000", "2000", "3000"}:
             raise ValueError("Subscription tier must be 1000, 2000 or 3000.")
         if "is_gift" in config and not isinstance(config["is_gift"], bool):
