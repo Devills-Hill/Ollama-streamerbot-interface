@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch slow mode control
+- Added moderator-scoped Helix chat-settings updates for enabling/disabling slow mode, optional OAuth consent scope, native adapter/action registration and runtime identity/safety/emergency-stop guards. Added focused transport, action, runtime and OAuth regression tests (not executed).
+
 ## 2026-12-27 — Twitch announcement action/runtime regression coverage
 - Added focused action tests for template interpolation, color validation, cancellation and safety rechecks, plus runtime tests for active broadcaster/moderator identity and final safety enforcement. Tests added, not executed.
 
