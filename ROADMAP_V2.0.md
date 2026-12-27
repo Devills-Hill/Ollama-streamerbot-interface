@@ -1,3 +1,6 @@
+## 2026-12-27 — Match redemption filter limits to Twitch contracts
+- Tightened persisted reward/redemption IDs to 64 characters and reward titles to Twitch's 45-character limit, matching the runtime event matcher. Added boundary rejection cases. Tests added, not executed.
+
 ## 2026-12-27 — Complete exact redemption ID trigger configuration
 - Added bounded redemption_id support to persisted Native Action trigger definitions, exposed it in the dashboard editor, and fed the configured ID into synthetic match previews. Added definition and editor regression coverage. Tests added, not executed.
 
