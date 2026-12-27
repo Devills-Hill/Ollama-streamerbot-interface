@@ -1743,3 +1743,9 @@
 - Native notification actions now expose validated nested subscription tier, gift batch totals, gifter/recipient identity, resub month counts and message text, plus charity amount metadata when present.
 - Invalid IDs, tiers, counts and currency values are omitted; anonymous or unavailable identities are not fabricated.
 - Added focused regression coverage for valid community gift details and malformed/anonymous metadata. Tests added, not executed.
+
+
+## 2026-12-27 — Complete Twitch shoutout action context
+- Native shoutout create/receive actions now publish broadcaster, target, moderator, viewer-count and stream-start fields where the corresponding EventSub payload supplies them.
+- Identity fields are scoped to the normalized broadcaster channel; create and receive retain their distinct direction semantics.
+- Added focused action-context regressions for create, receive and mismatched-channel payloads. Tests added, not executed.
