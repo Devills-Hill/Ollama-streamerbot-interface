@@ -27,6 +27,54 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_prediction_create_action_checks_safety_and_publishes_result(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_prediction_create=lambda *args: calls.append(args) or {
+                    "prediction_id": "prediction-1", "status": "ACTIVE"},
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.prediction.create")(
+                    {"title": "Will it happen?", "outcomes": ["Yes", "No"], "prediction_window": 300},
+                    context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(calls, [("123", "Will it happen?", ["Yes", "No"], 300)])
+                self.assertTrue(context.lookup("twitchPredictionCreated").value)
+                self.assertFalse(context.lookup("twitchPredictionOutcomeUnknown").value)
+            finally:
+                service.shutdown()
+
+    def test_prediction_end_action_suppresses_ambiguous_retry(self):
+        from action_execution import ExecutionContext
+        class UnknownOutcome(RuntimeError):
+            outcome_unknown = True
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_prediction_end=lambda *args: calls.append(args) or (_ for _ in ()).throw(UnknownOutcome()),
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.prediction.resolve")(
+                    {"prediction_id": "prediction-1", "winning_outcome_id": "outcome-1"},
+                    context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["outcome_unknown"])
+                self.assertTrue(context.lookup("twitchPredictionOutcomeUnknown").value)
+                self.assertFalse(context.lookup("twitchPredictionEnded").value)
+                self.assertEqual(calls, [("123", "prediction-1", "outcome-1", False)])
+            finally:
+                service.shutdown()
+
     def test_membership_group_management_publishes_bounded_results(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:

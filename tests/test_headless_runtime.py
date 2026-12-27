@@ -6254,6 +6254,49 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime.native_action_service.shutdown()
 
 
+    def test_native_twitch_prediction_create_and_end_require_matching_broadcaster_scope(self):
+        from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
+        runtime = self.make_runtime()
+        oauth = SimpleNamespace(
+            store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:manage:predictions"],
+            }),
+            get_valid_access_token=lambda: "broadcaster-token",
+        )
+        adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        helix = SimpleNamespace(
+            create_prediction=Mock(return_value={"prediction_id": "prediction-1"}),
+            resolve_prediction=Mock(return_value={"status": "RESOLVED"}),
+        )
+        runtime._get_native_twitch_helix_client = lambda: helix
+        self.assertEqual(runtime.create_twitch_prediction("channel-1", "Question?", ["Yes", "No"], 300),
+                         {"prediction_id": "prediction-1"})
+        self.assertEqual(runtime.end_twitch_prediction("channel-1", "prediction-1", "outcome-1"),
+                         {"status": "RESOLVED"})
+        helix.create_prediction.assert_called_once_with(
+            "channel-1", "Question?", ["Yes", "No"], 300, "broadcaster-token")
+        helix.resolve_prediction.assert_called_once_with(
+            "channel-1", "prediction-1", "outcome-1", "broadcaster-token", cancel=False)
+        oauth.store.status = lambda: {
+            "connected": True, "user_id": "other-channel",
+            "scopes": ["channel:manage:predictions"],
+        }
+        with self.assertRaises(PermissionError):
+            runtime.create_twitch_prediction("channel-1", "Question?", ["Yes", "No"], 300)
+        with self.assertRaises(PermissionError):
+            runtime.end_twitch_prediction("channel-1", "prediction-1", "outcome-1")
+        self.assertEqual(helix.create_prediction.call_count, 1)
+        self.assertEqual(helix.resolve_prediction.call_count, 1)
+        runtime.native_action_service.shutdown()
+
+
     def test_native_twitch_channel_tags_runtime_requires_matching_broadcaster_scope(self):
         from types import SimpleNamespace
         from provider_contracts import ProviderIdentity

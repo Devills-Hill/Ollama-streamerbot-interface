@@ -73,6 +73,66 @@ class TwitchHelixTests(unittest.TestCase):
         self.session = FakeSession(self.response)
         self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
 
+    def test_create_prediction_posts_valid_payload_and_checks_acknowledgement(self):
+        outcomes = [{"id": "outcome-1", "title": "Yes", "users": 0, "channel_points": 0},
+                    {"id": "outcome-2", "title": "No", "users": 0, "channel_points": 0}]
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "prediction-1", "broadcaster_id": "123", "title": "Will it happen?",
+            "status": "ACTIVE", "outcomes": outcomes,
+        }]})
+        result = self.client.create_prediction("123", "Will it happen?", ["Yes", "No"], 300, "broadcaster-token")
+        method, url, call = self.session.calls[0]
+        self.assertEqual((method, url), ("POST", "https://api.twitch.tv/helix/predictions"))
+        self.assertEqual(call["json"], {"broadcaster_id": "123", "title": "Will it happen?",
+            "outcomes": [{"title": "Yes"}, {"title": "No"}], "prediction_window": 300})
+        self.assertEqual(call["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertEqual(result["prediction_id"], "prediction-1")
+        self.assertTrue(self.session.response.closed)
+
+    def test_create_prediction_rejects_invalid_values_before_request(self):
+        cases = [
+            ("123", "question", ["same", "SAME"], 300),
+            ("bad", "question", ["yes", "no"], 300),
+            ("123", "x" * 46, ["yes", "no"], 300),
+            ("123", "question", ["yes"], 300),
+            ("123", "question", ["yes", "no"], True),
+            ("123", "question", ["yes", "no"], 29),
+        ]
+        for args in cases:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.client.create_prediction(*args, "broadcaster-token")
+        self.assertEqual(self.session.calls, [])
+
+    def test_create_prediction_marks_server_error_unknown(self):
+        self.session.response = FakeResponse(status=503)
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.create_prediction("123", "Question?", ["Yes", "No"], 300, "token")
+        self.assertEqual(len(self.session.calls), 1)
+        self.assertTrue(self.session.response.closed)
+
+    def test_resolve_and_cancel_prediction_verify_terminal_state(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "prediction-1", "broadcaster_id": "123", "status": "RESOLVED"}]})
+        resolved = self.client.resolve_prediction("123", "prediction-1", "outcome-1", "token")
+        self.assertEqual(resolved["status"], "RESOLVED")
+        self.assertEqual(self.session.calls[-1][2]["json"], {
+            "broadcaster_id": "123", "id": "prediction-1",
+            "status": "RESOLVED", "winning_outcome_id": "outcome-1"})
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "prediction-1", "broadcaster_id": "123", "status": "CANCELED"}]})
+        canceled = self.client.resolve_prediction("123", "prediction-1", None, "token", cancel=True)
+        self.assertEqual(canceled["status"], "CANCELED")
+        self.assertEqual(self.session.calls[-1][2]["json"], {
+            "broadcaster_id": "123", "id": "prediction-1", "status": "CANCELED"})
+        self.assertTrue(self.session.response.closed)
+
+    def test_resolve_prediction_rejects_mismatched_acknowledgement_as_unknown(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "another-id", "broadcaster_id": "123", "status": "RESOLVED"}]})
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.resolve_prediction("123", "prediction-1", "outcome-1", "token")
+        self.assertTrue(self.session.response.closed)
+
     def test_get_streams_requires_numeric_broadcaster_ids_before_request(self):
         for value in ("abc", "123\\n", "9" * 33):
             with self.subTest(value=value):
