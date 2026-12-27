@@ -1,3 +1,8 @@
+## 2026-12-27 — Revalidate broadcaster grants for native Twitch reads
+- Extended the shared Helix read fence with a fail-closed final OAuth check and applied it to creator goals, custom rewards/redemptions, stream schedules, subscriber totals, and follower lookups.
+- Reads now reject revoked/disconnected grants, broadcaster identity changes, and missing operation scopes immediately before dispatch; redemption listing accepts its supported read or manage grant.
+- Tests not executed.
+
 ## 2026-12-27 — Revalidate broadcaster OAuth grants at Helix dispatch
 - Added a fail-closed live broadcaster identity/scope check inside the shared Helix mutation fence. Polls, predictions, Channel Points, channel metadata, disclosure, markers and clip mutations now re-read the grant immediately before dispatch, rejecting revoked/disconnected grants and identity changes.
 - Added focused helper coverage for matching grants, wrong identity, missing scope, disconnected grants and status-store failures. Tests not executed.

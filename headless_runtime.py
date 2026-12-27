@@ -5279,6 +5279,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return self._run_native_twitch_helix_read(
             adapter, "subscriber-count lookup",
             lambda: adapter.get_subscriber_count(broadcaster_id),
+            pre_dispatch_check=lambda: self._native_twitch_broadcaster_grant_is_current(
+                adapter, broadcaster_id, "channel:read:subscriptions",
+            ),
         )
 
     def get_twitch_channel_follower_count(self, broadcaster_id: str) -> int:
@@ -5294,6 +5297,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return self._run_native_twitch_helix_read(
             adapter, "follower-count lookup",
             lambda: adapter.get_follower_count(broadcaster_id),
+            pre_dispatch_check=lambda: self._native_twitch_broadcaster_grant_is_current(
+                adapter, broadcaster_id, "moderator:read:followers",
+            ),
         )
 
     def get_twitch_latest_follower(self, broadcaster_id: str):
@@ -5309,6 +5315,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return self._run_native_twitch_helix_read(
             adapter, "latest-follower lookup",
             lambda: adapter.get_latest_follower(broadcaster_id),
+            pre_dispatch_check=lambda: self._native_twitch_broadcaster_grant_is_current(
+                adapter, broadcaster_id, "moderator:read:followers",
+            ),
         )
 
     def get_twitch_follow_age(self, broadcaster_id: str, target: str) -> dict[str, Any]:
@@ -5420,6 +5429,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return self._run_native_twitch_helix_read(
             adapter, "creator goals lookup",
             lambda: self._get_native_twitch_helix_client().get_creator_goals(broadcaster_id, token),
+            pre_dispatch_check=lambda: self._native_twitch_broadcaster_grant_is_current(
+                adapter, broadcaster_id, "channel:read:goals",
+            ),
         )
 
     def get_twitch_custom_rewards(
@@ -5524,12 +5536,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The active native Twitch broadcaster session is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before redemption lookup.")
-        page = adapter.list_custom_reward_redemptions_page(
-            reward_id, status=status, first=first, after=after,
+        page = self._run_native_twitch_helix_read(
+            adapter, "reward redemption lookup",
+            lambda: adapter.list_custom_reward_redemptions_page(
+                reward_id, status=status, first=first, after=after,
+            ),
+            pre_dispatch_check=lambda: (
+                self._native_twitch_broadcaster_grant_is_current(
+                    adapter, broadcaster_id, "channel:read:redemptions",
+                ) or self._native_twitch_broadcaster_grant_is_current(
+                    adapter, broadcaster_id, "channel:manage:redemptions",
+                )
+            ),
         )
-        if (not self._active_provider_adapter_is_current(adapter)
-                or self.native_twitch_adapter is not adapter
-                or broadcaster_id != adapter.broadcaster_user_id):
+        if broadcaster_id != adapter.broadcaster_user_id:
             raise PermissionError("The active Twitch session changed during redemption lookup.")
         return page
 
@@ -5561,14 +5581,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             lambda: self._get_native_twitch_helix_client().get_stream_schedule(
                 broadcaster_id, token, cursor,
             ),
+            pre_dispatch_check=lambda: self._native_twitch_broadcaster_grant_is_current(
+                adapter, broadcaster_id, "channel:read:stream_schedule",
+            ),
         )
 
     def _run_native_twitch_helix_read(
         self, adapter: Any, operation: str, dispatch: Callable[[], Any],
+        *, pre_dispatch_check: Callable[[], bool] | None = None,
     ) -> Any:
-        """Discard Helix read results if the broadcaster session changes in flight."""
+        """Fence Helix reads against session replacement and revoked OAuth grants."""
         if adapter is not self.native_twitch_adapter or not self._active_provider_adapter_is_current(adapter):
             raise PermissionError(f"The active Twitch session changed before {operation}.")
+        if pre_dispatch_check is not None:
+            try:
+                allowed = pre_dispatch_check() is True
+            except BaseException as exc:
+                raise PermissionError(f"OAuth authorization could not be verified before {operation}.") from exc
+            if not allowed:
+                raise PermissionError(f"OAuth authorization was revoked or lacks scope for {operation}.")
         result = dispatch()
         if adapter is not self.native_twitch_adapter or not self._active_provider_adapter_is_current(adapter):
             raise ConnectionError(f"The active Twitch session changed during {operation}; the result was discarded.")
