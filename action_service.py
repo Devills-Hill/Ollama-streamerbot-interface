@@ -3380,6 +3380,12 @@ class NativeActionService:
                     if unknown else (str(exc)[:300] or "Twitch rejected the custom reward update."),
                     result={"confirmed": False, "outcome_unknown": unknown}, has_result=True,
                 )
+            if not isinstance(result, dict) or result.get("id") != reward_id.strip():
+                context.variables.set("twitchCustomRewardOutcomeUnknown", True)
+                return StepExecutionOutcome(
+                    "Twitch reward update acknowledgement did not match the requested reward; verify Twitch before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                )
             context.variables.set("twitchCustomRewardOutcomeUnknown", False)
             context.variables.set("twitchCustomRewardUpdated", True)
             return StepExecutionOutcome(result={"confirmed": True, "reward": result}, has_result=True)
@@ -3408,12 +3414,18 @@ class NativeActionService:
                     if unknown else (str(exc)[:300] or "Twitch rejected the custom reward deletion."),
                     result={"confirmed": False, "outcome_unknown": unknown}, has_result=True,
                 )
+            if result is not True:
+                context.variables.set("twitchCustomRewardDeleteOutcomeUnknown", True)
+                return StepExecutionOutcome(
+                    "Twitch reward deletion acknowledgement was invalid; verify Twitch before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                )
             context.variables.set("twitchCustomRewardDeleteOutcomeUnknown", False)
             context.variables.set("twitchCustomRewardDeleted", True)
-            values = {"confirmed": True, "reward_id": reward_id.strip()}
-            if isinstance(result, dict): values.update(result)
-            values.update({"confirmed":True,"reward_id":reward_id.strip(),"outcome_unknown":False})
-            return StepExecutionOutcome(result=values, has_result=True)
+            return StepExecutionOutcome(
+                result={"confirmed": True, "reward_id": reward_id.strip(), "outcome_unknown": False},
+                has_result=True,
+            )
 
         def twitch_custom_reward_create(config, context, cancellation):
             context.variables.set("twitchCustomRewardCreated", False)
@@ -3528,9 +3540,20 @@ class NativeActionService:
                     if unknown else (str(exc)[:300] or "Twitch rejected the redemption update."),
                     result={"confirmed": False, "outcome_unknown": unknown}, has_result=True,
                 )
+            if (not isinstance(result, dict) or result.get("confirmed") is not True
+                    or result.get("redemption_id") != redemption_id.strip()
+                    or result.get("reward_id") != reward_id.strip()
+                    or (result.get("state_current") is not False and result.get("status") != status)):
+                context.variables.set("twitchRedemptionOutcomeUnknown", True)
+                return StepExecutionOutcome(
+                    "Twitch redemption update acknowledgement did not match the requested redemption; verify Twitch before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                )
             context.variables.set("twitchRedemptionOutcomeUnknown", False)
             context.variables.set("twitchRedemptionUpdated", True)
-            return StepExecutionOutcome(result={"confirmed": True, "status": status, "redemption": result}, has_result=True)
+            return StepExecutionOutcome(
+                result={"confirmed": True, "status": status, "redemption": result}, has_result=True,
+            )
 
         def twitch_channel_set_title(config, context, cancellation):
             """Update the authenticated broadcaster title without retrying ambiguous writes."""
