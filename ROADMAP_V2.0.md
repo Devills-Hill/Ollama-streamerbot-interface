@@ -2376,3 +2376,7 @@
 ## 2026-12-27 — Add Core Variable Truncate
 - Added `core.variables.truncate` to remove fractional digits toward zero, keeping behavior distinct from floor and ceiling for negative values. Missing variables, booleans, non-numeric values and non-finite values fail without mutation; bounded integer input avoids unbounded conversion work.
 - Registered the action in the supported catalogue and added dashboard palette entry, variable-name editor, quick-add default and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Fix Core Executor Registration Collision
+- Removed duplicate registrations for the absolute and power variable actions. The registry deliberately rejects duplicate keys, so these duplicate calls prevented the Core executor set from registering successfully.
+- Removed duplicate catalogue identifiers and added a regression test asserting the complete Core registry initializes with unique supported action types. Tests added, not executed.
