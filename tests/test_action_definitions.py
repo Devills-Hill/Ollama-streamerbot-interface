@@ -2524,3 +2524,40 @@ class NativeTwitchCollaborationTriggerSchemaTests(unittest.TestCase):
             with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
                 self._validate(trigger_type, config)
 
+
+class NativeTwitchChannelMetadataTriggerSchemaTests(unittest.TestCase):
+    def _validate(self, trigger_type, config):
+        item = sample_action()
+        item["triggers"] = [{"id": "native", "type": trigger_type,
+                             "enabled": True, "config": config}]
+        return validate_action_definition(item)
+
+    def test_channel_update_and_stream_marker_schemas(self):
+        cases = [
+            ("channel.update", {"category_id": "123", "category_name": "Games",
+             "language": "en", "title_contains": "Live", "title_equals": "Game",
+             "title_starts_with": "Now", "title_ends_with": "Soon",
+             "content_label": "mature", "content_labels": ["mature", "violence"]}),
+            ("channel.stream_marker", {"description_contains": "boss fight",
+             "minimum_position_seconds": 60, "maximum_position_seconds": 3600}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type):
+                self.assertEqual(self._validate(trigger_type, config)["triggers"][0]["config"], config)
+
+    def test_channel_update_and_stream_marker_reject_invalid_filters(self):
+        cases = [
+            ("channel.update", {"title_contains": ""}),
+            ("channel.update", {"content_labels": []}),
+            ("channel.update", {"content_labels": ["mature", "mature"]}),
+            ("channel.update", {"content_labels": ["bad\\nlabel"]}),
+            ("channel.stream_marker", {"minimum_position_seconds": True}),
+            ("channel.stream_marker", {"maximum_position_seconds": 86401}),
+            ("channel.stream_marker", {"minimum_position_seconds": 20,
+             "maximum_position_seconds": 10}),
+            ("channel.stream_marker", {"unknown": "x"}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
+                self._validate(trigger_type, config)
+
