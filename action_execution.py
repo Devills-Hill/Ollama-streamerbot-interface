@@ -739,7 +739,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Unique JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Source array contains unsupported JSON values.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "length": len(updated), "removed_duplicates": len(source.value) - len(updated),
@@ -769,7 +769,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                     index = position
                     break
             context.variables.set(target_name, index)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Array contains unsupported JSON values.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "index": index, "found": index >= 0, "searched": True}, has_result=True)
