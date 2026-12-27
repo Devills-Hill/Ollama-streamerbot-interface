@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch redemption reconciliation response integrity
+- Exact-ID reconciliation now requires a single terminal-state-valid redemption record and rejects any unexpected pagination cursor. Malformed or ambiguous lookup responses cannot trigger fulfilment/cancellation mutations. Added regression coverage for unknown statuses and unexpected extra-page cursors.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch redemption pagination hardening
 - Native redemption lookup now validates opaque Helix pagination cursors as bounded printable ASCII on both input and provider response. Invalid cursors fail before provider calls or before cursor data is exposed to subsequent workflow steps. Added regression coverage for empty, whitespace/control, non-ASCII and oversized cursors.
 - Tests added but not executed.
