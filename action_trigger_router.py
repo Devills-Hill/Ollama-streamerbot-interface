@@ -55,6 +55,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.vip.remove": {"channel.vip"},
     "channel.shield_mode.begin": {"channel.shield_mode"},
     "channel.shield_mode.end": {"channel.shield_mode"},
+    "channel.suspicious_user.message": {"channel.suspicious_user"},
+    "channel.suspicious_user.update": {"channel.suspicious_user"},
     "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
@@ -220,6 +222,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") == "channel.suspicious_user":
+            allowed = common_keys | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
         elif trigger.get("type") in {"channel.moderator", "channel.vip", "channel.shield_mode"}:
             allowed = common_keys | {"event_types", "user_id", "user_login"}
         elif trigger.get("type") == "channel.chat_settings":
@@ -693,6 +697,29 @@ class NativeActionTriggerRouter:
             if "minimum_total" in config:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
+                    return False
+        if trigger.get("type") == "channel.suspicious_user":
+            if event.provider != "twitch":
+                return False
+            kind = event.event_type.rsplit(".", 1)[-1]
+            kinds = config.get("event_types")
+            if kinds is not None and (not isinstance(kinds, list) or not kinds
+                    or any(value not in {"message", "update"} for value in kinds) or kind not in kinds):
+                return False
+            status = config.get("low_trust_status")
+            if status is not None and (status not in {"active_monitoring", "restricted", "no_treatment"}
+                    or event.data.get("low_trust_status") != status):
+                return False
+            for key in ("user_id", "user_login"):
+                if key in config and (not isinstance(config[key], str) or not config[key] or event.data.get(key) != config[key]):
+                    return False
+            if "message_contains" in config:
+                message = event.data.get("message")
+                if not isinstance(message, dict) or not isinstance(message.get("text"), str) or config["message_contains"].casefold() not in message["text"].casefold():
+                    return False
+            if "classification" in config:
+                classifications = event.data.get("types")
+                if not isinstance(classifications, list) or config["classification"] not in classifications:
                     return False
         if trigger.get("type") in {"channel.moderator", "channel.vip", "channel.shield_mode"}:
             if event.provider != "twitch":
