@@ -8696,7 +8696,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   const errors=[],seen=new Set(),visited=new WeakSet();
   const inspect=value=>{
    if(typeof value==="string"){
-    const pattern=/\\$\\{(event(?:_meta)?\\.[A-Za-z0-9_.-]{1,128})\\}/g;let match;
+    const pattern=/\$\{(event(?:_meta)?\.[A-Za-z0-9_.-]{1,128})\}/g;let match;
     while((match=pattern.exec(value))){
      const path=match[1];if(seen.has(path))continue;seen.add(path);
      const known=path.startsWith("event_meta.")?knownMetadataPaths:knownEventPaths;
