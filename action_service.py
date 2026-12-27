@@ -485,6 +485,7 @@ class NativeActionService:
                         or not isinstance(enabled, bool)
                         or isinstance(duration, bool) or not isinstance(duration, int)
                         or (mode == "follower" and not 0 <= duration <= 129600)
+                        or (mode == "non_moderator_delay" and duration not in (2, 4, 6))
                         or not callable(safety_check) or not _safety_check_allows(safety_check)):
                     return StepExecutionOutcome("Chat mode settings or runtime authorization are invalid.")
                 final_safety_check = execution_safety_check(context, cancellation, safety_check)
@@ -499,13 +500,14 @@ class NativeActionService:
                     return StepExecutionOutcome(detail or "Twitch did not confirm the chat mode update.")
                 return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
                     "status": result.status, "operation": f"chat_{mode}_mode", "enabled": enabled,
-                    "duration": duration if mode == "follower" and enabled else None}, has_result=True)
+                    "duration": duration if mode in {"follower", "non_moderator_delay"} and enabled else None}, has_result=True)
             return execute
 
         twitch_follower_mode = twitch_chat_mode("follower")
         twitch_subscriber_mode = twitch_chat_mode("subscriber")
         twitch_emote_mode = twitch_chat_mode("emote")
         twitch_unique_chat_mode = twitch_chat_mode("unique_chat")
+        twitch_non_moderator_delay = twitch_chat_mode("non_moderator_delay")
 
         def file_presence(kind: str, config: Mapping[str, Any], context: ExecutionContext,
                           cancellation: threading.Event):
@@ -2776,6 +2778,7 @@ class NativeActionService:
             ("twitch.chat.subscriber_mode.set", twitch_subscriber_mode),
             ("twitch.chat.emote_mode.set", twitch_emote_mode),
             ("twitch.chat.unique_chat_mode.set", twitch_unique_chat_mode),
+            ("twitch.chat.non_moderator_delay.set", twitch_non_moderator_delay),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
