@@ -4191,6 +4191,18 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             self._subscribe_optional(
+                "shield_mode", getattr(self.broadcaster_subscription_client, "subscribe_shield_mode", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": kind, "version": SHIELD_MODE_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id,
+                                  "moderator_user_id": self.bot_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}
+                    for kind in sorted(SHIELD_MODE_EVENT_TYPES)],
+                expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
                 "moderator_roles", getattr(self.broadcaster_subscription_client, "subscribe_moderator_roles", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[{"type": kind, "version": MODERATOR_ROLE_EVENT_VERSION,
