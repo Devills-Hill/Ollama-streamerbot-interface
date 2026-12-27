@@ -3709,6 +3709,17 @@ class TwitchEventSubWebSocketClient:
 
     def _notification_diagnostics_snapshot(self):
         """Return bounded notification admission counters without event payloads."""
+        # Recovery checkpoints are mutated under the status lock, independently
+        # of notification admission counters. Snapshot them under their owner lock.
+        with self._status_lock:
+            recovery_progress = {
+                reward_id: dict(progress)
+                for reward_id, progress in self._redemption_recovery_progress.items()
+            }
+        interrupted_recovery_count = sum(
+            1 for progress in recovery_progress.values()
+            if progress.get("interrupted") is True
+        )
         with self._notification_lock:
             return {
                 "admitted": self._notification_admitted,
@@ -3719,14 +3730,10 @@ class TwitchEventSubWebSocketClient:
                 "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
                 "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
                 "pending_admission_overflow_last_seen_by_type": dict(self._notification_pending_admission_overflow_last_seen_by_type),
-                "redemption_recovery_progress": {
-                    reward_id: dict(progress)
-                    for reward_id, progress in self._redemption_recovery_progress.items()
-                },
-                "redemption_recovery_interrupted_count": sum(
-                    1 for progress in self._redemption_recovery_progress.values()
-                    if progress.get("interrupted") is True
-                ),
+                "redemption_recovery_progress": recovery_progress,
+                "redemption_recovery_checkpoint_count": len(recovery_progress),
+                "redemption_recovery_interrupted_count": interrupted_recovery_count,
+                "redemption_recovery_resumed_count": len(recovery_progress) - interrupted_recovery_count,
                 "pending_admissions": len(self._notification_pending_admissions),
                 "pending_admission_limit": self._notification_pending_admission_limit,
                 "pending_admission_batch_size": self._notification_pending_admission_batch_size,
