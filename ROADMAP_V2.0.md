@@ -378,3 +378,7 @@
 
 ## 2026-12-27 — Enforce complete Twitch subscription gifter identity
 - Optional gifter identity is now treated as an all-or-nothing tuple; supplied gifter IDs, logins and display names must all be valid. Added incomplete-tuple and malformed-ID regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Bind Twitch gifter tenure to gifter identity
+- A positive gifter subscription-tenure flag now requires the complete validated gifter identity tuple, preventing ambiguous tenure metadata. Added positive and incomplete-identity regression coverage. Tests added, not executed.

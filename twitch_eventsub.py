@@ -502,6 +502,9 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
                 or not all(_safe_eventsub_text(value, maximum=256)
                            for value in gifter_values[1:])):
             raise TwitchEventSubError("EventSub gifter identity is incomplete or invalid.")
+    if data.get("gifter_is_sub_tenure") is True and not all(
+            value is not None for value in gifter_values):
+        raise TwitchEventSubError("EventSub gifter tenure requires complete gifter identity.")
     occurred_at = _validated_eventsub_timestamp(
         metadata.get("message_timestamp"), "subscription",
     )

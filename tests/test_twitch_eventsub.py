@@ -734,6 +734,18 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
 
+    def test_gifter_sub_tenure_requires_complete_gifter_identity(self):
+        frame = self._subscription_frame("channel.subscription.message")
+        event = frame["payload"]["event"]
+        event["gifter_is_sub_tenure"] = True
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
+        event.update({"gifter_user_id": "gifter-1", "gifter_user_login": "gifter",
+                      "gifter_user_name": "Gifter"})
+        normalized = normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        self.assertTrue(normalized.data["gifter_is_sub_tenure"])
+
     def test_subscription_duration_months_must_be_positive(self):
         frame = self._subscription_frame("channel.subscription.end")
         frame["payload"]["event"]["duration_months"] = 0
