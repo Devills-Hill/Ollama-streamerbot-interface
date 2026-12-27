@@ -42,6 +42,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.charity_campaign.stop": {"channel.charity"},
     "channel.charity_campaign.donate": {"channel.charity"},
     "channel.update": {"channel.update"},
+    "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
