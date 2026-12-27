@@ -357,3 +357,15 @@ def test_core_variable_absolute_and_negate_are_available_in_dashboard_editor():
     assert 'step.type==="core.variables.absolute"||step.type==="core.variables.negate"' in app
     assert '"core.variables.absolute":{purpose:"Replaces a numeric execution variable with its absolute value."' in app
     assert '"core.variables.negate":{purpose:"Changes the sign of a numeric execution variable."' in app
+
+
+def test_core_variable_power_and_square_root_are_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.power">Core · Power variable value</option>' in html
+    assert '<option value="core.variables.square-root">Core · Square root variable value</option>' in html
+    assert 'type==="core.variables.power")config={name:value||"counter",exponent:2}' in app
+    assert 'type==="core.variables.square-root")config={name:value||"counter"}' in app
+    assert 'step.type==="core.variables.power"||step.type==="core.variables.square-root"' in app
+    assert '"core.variables.power":{purpose:"Raises an execution variable to a configured exponent."' in app
+    assert '"core.variables.square-root":{purpose:"Replaces an execution variable with its square root."' in app
