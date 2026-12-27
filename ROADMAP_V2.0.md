@@ -1477,3 +1477,8 @@
 ## 2026-12-27 — Dynamic exact redemption lookup
 - Exact redemption lookup now interpolates its configured redemption ID against the current Native Action arguments and variables, enabling direct use of `{{redemptionId}}` from a redemption trigger without manual remapping. Existing exact identity and status-agnostic safeguards remain in place.
 - Added a focused regression test covering trigger-context interpolation and exact lookup result variables. Tests added; execution pending.
+
+
+## 2026-12-27 — Configurable native Twitch command prefix
+- Native Twitch chat-command admission now accepts a caller-configured, bounded printable punctuation prefix (default `!`) and resolves command identity using that exact prefix. Invalid prefix configuration is rejected before queue admission; default behavior remains unchanged.
+- Added focused coverage for a custom `?` prefix and invalid configuration. Tests added, not executed.
