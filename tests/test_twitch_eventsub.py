@@ -992,6 +992,20 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(body["version"], "1")
         self.assertEqual(body["condition"], {"broadcaster_user_id": "channel-1", "user_id": "bot-1"})
 
+    def test_chat_subscription_builders_reject_unpaired_surrogates(self):
+        builders = (build_chat_message_subscription, build_chat_notification_subscription)
+        for builder in builders:
+            for field in ("broadcaster_user_id", "bot_user_id", "session_id"):
+                values = {
+                    "broadcaster_user_id": "channel-1",
+                    "bot_user_id": "bot-1",
+                    "session_id": "session-1",
+                }
+                values[field] = "invalid-\\ud800"
+                with self.subTest(builder=builder.__name__, field=field):
+                    with self.assertRaises(ValueError):
+                        builder(**values)
+
     def test_shared_chat_raid_notice_normalizes_structured_raider_not_system_text(self):
         frame = {"metadata": {"message_id": "shared-raid-delivery", "message_type": "notification",
                              "subscription_type": "channel.chat.notification", "message_timestamp": "2026-12-25T12:00:00Z"},
