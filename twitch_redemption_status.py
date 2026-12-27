@@ -487,9 +487,11 @@ class TwitchRedemptionStatusStore:
     def reconcile_status(self, *, broadcaster_id: str, redemption_id: str,
                          reward_id: str, status: str, updated_at: str) -> str:
         """Apply authoritative Helix state to an already tracked redemption."""
-        for value in (broadcaster_id, redemption_id, reward_id):
+        for value in (broadcaster_id, reward_id):
             if not self._identity(value):
                 raise ValueError("A canonical provider identity is required.")
+        if not self._redemption_identity(redemption_id):
+            raise ValueError("A canonical Twitch redemption identity is required.")
         if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
                 or type(status) is not str or status not in _STATUSES):
             raise ValueError("Helix redemption state is invalid.")
