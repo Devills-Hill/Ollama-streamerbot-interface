@@ -628,6 +628,35 @@ class ActiveActionLookupTests(unittest.TestCase):
 
 
 
+    def test_malformed_idempotency_lookup_record_degrades_and_blocks_admission(self):
+        class MalformedJournal:
+            def __init__(self):
+                self.lookup_calls = 0
+                self.record_calls = 0
+            def find_by_idempotency_key(self, key):
+                self.lookup_calls += 1
+                return ["not", "a", "journal", "record"]
+            def record(self, *args, **kwargs):
+                self.record_calls += 1
+
+        journal = MalformedJournal()
+        scheduler = ActionQueueScheduler(invocation_journal=journal)
+        try:
+            with self.assertRaisesRegex(OSError, "invalid idempotency record"):
+                scheduler.submit(
+                    "first", lambda cancel: None,
+                    idempotency_key="event-malformed-lookup",
+                )
+            self.assertEqual(journal.lookup_calls, 1)
+            self.assertEqual(journal.record_calls, 0)
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+            with self.assertRaisesRegex(OSError, "journal is degraded"):
+                scheduler.submit("second", lambda cancel: None)
+            self.assertEqual(journal.lookup_calls, 1)
+            self.assertEqual(journal.record_calls, 0)
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
+
     def test_missing_idempotency_lookup_degrades_and_blocks_keyed_admission(self):
         class IncompleteJournal:
             def __init__(self):
