@@ -1,3 +1,7 @@
+- 2026-12-27 — Activate moderator-scoped AutoMod EventSub subscriptions
+- Registered AutoMod held-message and moderation-update contracts as an optional broadcaster subscription family, scoped to the verified bot moderator identity. Both contracts now participate in normal session reconciliation, revocation health, and bounded retry scheduling.
+- Tests not executed.
+
 - 2026-12-27 — Harden Helix overflow-recovery pagination
 - Overflow recovery now rejects non-printable and non-ASCII pagination cursors before persisting resume state, matching the stricter Helix redemption-page boundary. Added a regression test confirming malformed cursors leave the recovery checkpoint untouched.
 - Tests added but not executed.
