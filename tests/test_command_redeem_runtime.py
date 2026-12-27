@@ -16,6 +16,22 @@ def profile(**overrides):
 
 
 class DispatchGateTests(unittest.TestCase):
+
+    def test_constructor_rejects_invalid_capacity_and_clock_configuration(self):
+        for kwargs in (
+            {"max_profiles": 0}, {"max_profiles": -1},
+            {"max_profiles": True}, {"max_profiles": 100001},
+            {"max_users": 0}, {"max_users": -1},
+            {"max_users": False}, {"max_users": 500001},
+            {"clock": None}, {"clock": "not-callable"},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                DispatchGate(**kwargs)
+
+    def test_constructor_accepts_capacity_boundaries(self):
+        gate = DispatchGate(max_profiles=1, max_users=1, clock=lambda: 1.0)
+        self.assertTrue(gate.evaluate(profile(), {}, now=1)[0])
+
     def test_disabled_and_observe_only_are_silent(self):
         gate = DispatchGate()
         self.assertEqual(gate.evaluate(profile(enabled=False), {})[1], "disabled")
