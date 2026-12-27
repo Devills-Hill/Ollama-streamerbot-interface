@@ -604,3 +604,7 @@
 
 ## 2026-12-27 — Expand Twitch redemption text matching
 - Added case-insensitive equals, starts-with and ends-with filters for redemption user input alongside contains. Persisted definition validation, router allowlists/matching, and dashboard editor/serialization now share the expanded filter contract. Added focused matching and validation regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Repair Twitch chat-command dashboard serialization
+- Command triggers now persist either the alias list or the singular command token, never both (matching strict definition validation). Restored serialization of exact viewer ID/login/display-name command filters so dashboard saves retain the router-supported identity conditions. Tests not executed.

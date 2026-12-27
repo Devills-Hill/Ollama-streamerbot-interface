@@ -6838,10 +6838,15 @@ void initialiseDashboardAccess();
      const messageKeys=["message_contains","message_starts_with","message_ends_with","message_equals","message_not_contains","user_id","user_login","user_name"];
      const messageNumbers=["minimum_bits","maximum_bits","minimum_length","maximum_length","minimum_words","maximum_words"];
      const commandNumbers=["minimum_arguments","maximum_arguments","argument_index"];
-     const keys=trigger.type==="chat.message"?["platform","channel_id","actor_id",...messageKeys]:["platform","channel_id","actor_id","command","commands","required_roles","excluded_roles","arguments_contains","arguments_equals","arguments_starts_with","arguments_ends_with",...commandNumbers,"argument_equals"];
+     const keys=trigger.type==="chat.message"?["platform","channel_id","actor_id",...messageKeys]:["platform","channel_id","actor_id","user_id","user_login","user_name","required_roles","excluded_roles","arguments_contains","arguments_equals","arguments_starts_with","arguments_ends_with",...commandNumbers,"argument_equals"];
      const result={};keys.forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();else if(commandNumbers.includes(key)&&Number.isInteger(draft[key]))result[key]=draft[key]});
      if(trigger.type==="chat.message"){for(const key of messageNumbers)if(Number.isInteger(draft[key]))result[key]=draft[key];if(typeof draft.first_message==="boolean")result.first_message=draft.first_message;for(const key of ["required_roles","excluded_roles"])if(Array.isArray(draft[key])&&draft[key].length)result[key]=draft[key]};
-     if(trigger.type==="chat.command"){result.case_sensitive=draft.case_sensitive===true;for(const key of ["commands","required_roles","excluded_roles"])if(Array.isArray(draft[key])&&draft[key].length)result[key]=draft[key]};
+     if(trigger.type==="chat.command"){
+      result.case_sensitive=draft.case_sensitive===true;
+      if(Array.isArray(draft.commands)&&draft.commands.length)result.commands=[...draft.commands];
+      else if(typeof draft.command==="string"&&draft.command.trim())result.command=draft.command.trim();
+      for(const key of ["required_roles","excluded_roles"])if(Array.isArray(draft[key])&&draft[key].length)result[key]=draft[key];
+     }
      return result;
     };
    }else{
