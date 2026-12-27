@@ -2328,3 +2328,7 @@
 ## 2026-12-27 — Add Core Variable Modulo and dashboard editor
 - Added `core.variables.modulo` with a numeric divisor defaulting to 1, scoped variable lookup, finite-float validation, and explicit zero-divisor protection. It supports arbitrary-precision integer operands and preserves the prior value on invalid operands or arithmetic failures.
 - Registered the action in the supported catalogue, exposed it in the dashboard palette/editor with modulo-specific labels and help, and added engine/UI regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Absolute Value
+- Added `core.variables.absolute`, which updates an existing finite numeric variable in place while preserving arbitrary-precision integers. Missing variables, booleans, non-numeric values and non-finite floats fail without mutation.
+- Registered the action in the supported catalogue and added dashboard palette, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
