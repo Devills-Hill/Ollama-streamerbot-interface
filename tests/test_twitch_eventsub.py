@@ -6064,3 +6064,41 @@ class TwitchVIPRoleEventSubTests(unittest.TestCase):
                 "payload": {"event": event}}, broadcaster_user_id="100")
             self.assertEqual(normalized.event_type, event_type)
             self.assertEqual(normalized.actor_id, "300")
+
+
+class TwitchShieldModeEventSubTests(unittest.TestCase):
+    def _frame(self, event_type, event):
+        return {"metadata": {"message_id": "shield-mode-1", "message_type": "notification",
+            "message_timestamp": "2026-12-27T04:00:00Z",
+            "subscription_type": event_type, "subscription_version": "1"},
+            "payload": {"event": event}}
+
+    def test_normalizes_begin_and_end_with_event_specific_timestamp(self):
+        from twitch_eventsub import normalize_shield_mode_notification
+        common = {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator"}
+        begin = normalize_shield_mode_notification(
+            self._frame("channel.shield_mode.begin", dict(common, started_at="2026-12-27T03:59:00Z")),
+            broadcaster_user_id="100")
+        end = normalize_shield_mode_notification(
+            self._frame("channel.shield_mode.end", dict(common, ended_at="2026-12-27T04:00:00Z")),
+            broadcaster_user_id="100")
+        self.assertTrue(begin.data["active"])
+        self.assertFalse(end.data["active"])
+        self.assertEqual(begin.occurred_at, "2026-12-27T03:59:00Z")
+        self.assertEqual(end.occurred_at, "2026-12-27T04:00:00Z")
+
+    def test_rejects_wrong_channel_and_missing_event_timestamp(self):
+        from twitch_eventsub import normalize_shield_mode_notification, TwitchEventSubError
+        event = {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+            "started_at": "2026-12-27T03:59:00Z"}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shield_mode_notification(
+                self._frame("channel.shield_mode.begin", event), broadcaster_user_id="999")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shield_mode_notification(
+                self._frame("channel.shield_mode.begin", dict(event, started_at=None)),
+                broadcaster_user_id="100")
