@@ -46,6 +46,13 @@ class ExecutionArgumentStackTests(unittest.TestCase):
         self.assertEqual(stack.lookup("count").value, 2)
         self.assertFalse(stack.lookup("child_only").found)
 
+    def test_argument_lookup_returns_isolated_compound_values(self):
+        stack = ExecutionArgumentStack({"payload": {"items": [1, {"name": "safe"}]}})
+        observed = stack.lookup("payload").value
+        observed["items"][1]["name"] = "mutated"
+        observed["items"].append(2)
+        self.assertEqual(stack.lookup("payload").value, {"items": [1, {"name": "safe"}]})
+
     def test_argument_delete_removes_newest_definition_and_reveals_parent(self):
         stack = ExecutionArgumentStack({"viewer": "alice", "count": 1})
         stack.push({"viewer": "bob", "local": True})
@@ -83,6 +90,20 @@ class ExecutionVariableScopeTests(unittest.TestCase):
         self.assertEqual(parent.lookup("shared").value, "parent")
         self.assertEqual(child.lookup("score").value, 10)
         self.assertFalse(parent.lookup("new").found)
+
+    def test_variable_lookup_returns_isolated_local_and_inherited_values(self):
+        parent = ExecutionVariableScope({"payload": {"items": [1, {"name": "safe"}]}})
+        child = parent.child()
+        observed = child.lookup("payload").value
+        observed["items"][1]["name"] = "mutated"
+        observed["items"].append(2)
+        self.assertEqual(parent.lookup("payload").value, {"items": [1, {"name": "safe"}]})
+        local = {"nested": [1]}
+        child.set("local", local)
+        local["nested"].append(2)
+        observed_local = child.lookup("local").value
+        observed_local["nested"].append(3)
+        self.assertEqual(child.lookup("local").value, {"nested": [1]})
 
     def test_explicit_null_is_present_and_case_sensitive(self):
         scope = ExecutionVariableScope({"nullable": None, "Viewer": "alice"})
