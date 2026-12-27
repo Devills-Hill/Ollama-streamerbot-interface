@@ -302,7 +302,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.chat.clear":
             allowed = common_keys | {"event_types", "target_user_id", "target_user_login", "target_user_name"}
         elif trigger.get("type") == "channel.warning":
-            allowed = common_keys | {"event_types", "user_id", "user_login", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with", "reason_contains", "reason_not_contains", "reason_equals", "reason_starts_with", "reason_ends_with"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "user_id", "user_login", "user_name", "moderator_user_id", "moderator_user_login", "moderator_user_name", "event_types", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with", "reason_contains", "reason_not_contains", "reason_equals", "reason_starts_with", "reason_ends_with"}
         elif trigger.get("type") == "channel.unban_request":
             allowed = common_keys | {"event_types", "status", "user_id", "user_login",
                 "message_contains", "message_not_contains", "message_equals",
@@ -977,8 +977,19 @@ class NativeActionTriggerRouter:
             kind = "send" if event.event_type == "channel.warning.send" else "acknowledge"
             if configured is not None and not ({kind, event.event_type} & set(configured)):
                 return False
-            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
                 return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "user_id", "user_login", "user_name"):
+                return False
+            if any(key in config for key in (
+                    "moderator_user_id", "moderator_user_login", "moderator_user_name")):
+                if event.event_type != "channel.warning.acknowledge" or not _matches_twitch_identity_filter(
+                        config, event, "moderator_user_id", "moderator_user_login",
+                        "moderator_user_name"):
+                    return False
             message_filter_keys = ("message_contains", "message_not_contains",
                                    "message_equals", "message_starts_with", "message_ends_with")
             if any(key in config for key in message_filter_keys):
