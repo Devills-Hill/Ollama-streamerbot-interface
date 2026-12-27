@@ -128,6 +128,24 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertIsNone(store.get("command", "twitch:999:command:missing"))
             self.assertEqual(store.snapshot()["revision"], 2)
 
+
+    def test_profile_store_rejects_unhashable_kind_and_state_inputs(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            profile_id = "twitch:123:command:hello"
+            for invalid_kind in ([], {}, ["command"]):
+                with self.subTest(operation="get", kind=invalid_kind), self.assertRaises(ValueError):
+                    store.get(invalid_kind, profile_id)
+                with self.subTest(operation="set_enabled", kind=invalid_kind), self.assertRaises(ValueError):
+                    store.set_enabled(invalid_kind, profile_id, "Enabled", 0)
+                with self.subTest(operation="delete", kind=invalid_kind), self.assertRaises(ValueError):
+                    store.delete(invalid_kind, profile_id, 0)
+            for invalid_state in ([], {}, ["Enabled"], None, 1):
+                with self.subTest(state=invalid_state), self.assertRaises(ValueError):
+                    store.set_enabled("command", profile_id, invalid_state, 0)
+            self.assertEqual(store.snapshot()["revision"], 0)
+
     def test_rng_integer_bounds_are_inclusive_and_unbiased_source_is_used(self):
         sources = [{"name": "roll", "minimum": 2, "maximum": 4}]
         with patch("command_redeem_profiles.secrets.randbelow", return_value=2) as randbelow:
