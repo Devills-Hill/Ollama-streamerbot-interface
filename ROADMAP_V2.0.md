@@ -1,3 +1,7 @@
+- 2026-12-27 — Integrate atomic redemption commits into live EventSub persistence
+- Replaced the multi-write stage/apply/clear sequence with `commit_pending_delivery` for live redemption deliveries and process-restart recovery. Recovery now acknowledges each journal item through the same atomic, idempotent store operation; adapter regression fixtures now inject failures at that commit boundary.
+- Tests updated but not executed.
+
 - 2026-12-27 — Atomic redemption recovery durability coverage
 - Extended atomic pending-delivery recovery coverage across process/store restarts and reward-identity conflicts. A committed delivery remains deduplicated after reopening the store; conflicting pending events remain journaled and do not mutate redemption state, allowing investigation/retry rather than silently discarding the event.
 - Tests added but not executed.
