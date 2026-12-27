@@ -237,8 +237,9 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Result variable name must be 1-64 characters.")
         try:
             found = context.arguments.lookup(name)
-            if found.found:
-                context.variables.set(variable_name, found.value)
+            # A missing lookup must clear a previous result from an earlier
+            # step/invocation frame rather than leave stale data observable.
+            context.variables.set(variable_name, found.value if found.found else "")
         except (TypeError, ValueError):
             return StepExecutionOutcome("Argument lookup result is invalid.")
         return StepExecutionOutcome(result={
@@ -259,8 +260,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Result variable name must be 1-64 characters.")
         try:
             found = context.variables.lookup(name)
-            if found.found:
-                context.variables.set(variable_name, found.value)
+            # Keep the destination deterministic when the source is absent.
+            context.variables.set(variable_name, found.value if found.found else "")
         except (TypeError, ValueError):
             return StepExecutionOutcome("Variable lookup result is invalid.")
         return StepExecutionOutcome(result={
