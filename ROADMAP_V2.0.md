@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize Twitch shared-chat identity filters
+- Shared-chat host and participant identity filters now enforce Twitch numeric IDs and canonical login syntax, with case-insensitive login comparisons including participant records. Added focused regression coverage. Tests not executed.
+
 ## 2026-12-27 — Complete Twitch moderation identity normalization
 - Applied shared strict Twitch ID validation and case-insensitive canonical login matching to unban-request and suspicious-user triggers. Added focused regression tests for mixed-case matches and malformed/mismatched IDs and logins. Tests not executed.
 

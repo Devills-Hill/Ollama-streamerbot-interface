@@ -1074,18 +1074,15 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(kinds, {"begin", "update", "end"})
                     or kind not in kinds):
                 return False
-            for key in ("host_broadcaster_user_id", "host_broadcaster_user_login",
-                        "participant_user_id", "participant_user_login"):
-                if key in config and (
-                        not isinstance(config[key], str) or not config[key]
-                        or len(config[key]) > 256
-                        or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
-                    return False
-            if ("host_broadcaster_user_id" in config
-                    and event.data.get("host_broadcaster_user_id") != config["host_broadcaster_user_id"]):
+            if not _matches_twitch_identity_filter(
+                    config, event, "host_broadcaster_user_id", "host_broadcaster_user_login"):
                 return False
-            if ("host_broadcaster_user_login" in config
-                    and event.data.get("host_broadcaster_user_login") != config["host_broadcaster_user_login"]):
+            if "participant_user_id" in config:
+                if not _is_twitch_user_id(config["participant_user_id"]):
+                    return False
+            if "participant_user_login" in config and (
+                    not isinstance(config["participant_user_login"], str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["participant_user_login"], flags=re.ASCII)):
                 return False
             if "participant_user_id" in config or "participant_user_login" in config:
                 participants = event.data.get("participants")
@@ -1094,10 +1091,15 @@ class NativeActionTriggerRouter:
                 def participant_matches(participant):
                     if not isinstance(participant, Mapping):
                         return False
-                    return all(participant.get(field) == config[key]
-                        for key, field in (("participant_user_id", "broadcaster_user_id"),
-                                           ("participant_user_login", "broadcaster_user_login"))
-                        if key in config)
+                    if "participant_user_id" in config and (
+                            participant.get("broadcaster_user_id") != config["participant_user_id"]):
+                        return False
+                    if "participant_user_login" in config and (
+                            not isinstance(participant.get("broadcaster_user_login"), str)
+                            or participant["broadcaster_user_login"].casefold()
+                            != config["participant_user_login"].casefold()):
+                        return False
+                    return True
                 if not any(participant_matches(item) for item in participants):
                     return False
             if "minimum_participants" in config:

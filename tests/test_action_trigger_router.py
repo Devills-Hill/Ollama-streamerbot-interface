@@ -2889,6 +2889,31 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
                     "channel.suspicious_user", config=config)]), [])
 
 
+    def test_shared_chat_host_and_participant_logins_match_case_insensitively(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.shared_chat.update", channel_id="100",
+            account_id="100", actor_id="100", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="shared-chat-identity",
+            data={"host_broadcaster_user_id": "100",
+                  "host_broadcaster_user_login": "HostChannel",
+                  "participants": [{"broadcaster_user_id": "200",
+                                    "broadcaster_user_login": "GuestChannel"}]})
+        router = NativeActionTriggerRouter()
+        config = {"host_broadcaster_user_id": "100",
+                  "host_broadcaster_user_login": "hostchannel",
+                  "participant_user_id": "200",
+                  "participant_user_login": "guestchannel"}
+        self.assertEqual(len(router.route(event, [action("match", "channel.shared_chat",
+            config=config)])), 1)
+        for invalid in ({"host_broadcaster_user_id": "１２３"},
+                        {"participant_user_id": "200x"},
+                        {"participant_user_login": "guest channel"},
+                        {"participant_user_login": "x" * 26}):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.shared_chat", config=invalid)]), [])
+
+
 class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
     def test_follow_login_filter_matches_case_insensitively(self):
         event = NormalizedEvent(
