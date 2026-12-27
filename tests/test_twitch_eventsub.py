@@ -863,6 +863,30 @@ class TwitchEventSubTests(unittest.TestCase):
                 normalize_reward_redemption_notification(
                     invalid, broadcaster_user_id="channel-1")
 
+    def test_reward_redemption_rejects_non_positive_reward_cost(self):
+        from twitch_eventsub import REWARD_REDEMPTION_TYPE, normalize_reward_redemption_notification
+        frame = {
+            "metadata": {"message_id": "redeem-cost", "message_type": "notification",
+                         "subscription_type": REWARD_REDEMPTION_TYPE,
+                         "subscription_version": "1",
+                         "message_timestamp": "2026-12-26T12:00:00Z"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
+                "status": "unfulfilled", "user_input": "",
+                "redeemed_at": "2026-12-26T12:00:00Z",
+                "reward": {"id": "reward-1", "title": "Reward", "prompt": "", "cost": 1},
+            }},
+        }
+        event = normalize_reward_redemption_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.data["reward"]["cost"], 1)
+        for cost in (0, -1, True):
+            invalid = json.loads(json.dumps(frame))
+            invalid["payload"]["event"]["reward"]["cost"] = cost
+            with self.subTest(cost=cost), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(invalid, broadcaster_user_id="channel-1")
+
     def test_reward_redemption_subscription_and_notification_validation(self):
         from twitch_eventsub import REWARD_REDEMPTION_TYPE, normalize_reward_redemption_notification
         frame = {

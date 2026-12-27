@@ -382,3 +382,7 @@
 
 ## 2026-12-27 — Bind Twitch gifter tenure to gifter identity
 - A positive gifter subscription-tenure flag now requires the complete validated gifter identity tuple, preventing ambiguous tenure metadata. Added positive and incomplete-identity regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce positive Twitch custom reward cost
+- Reward redemption normalization now rejects zero-cost and negative-cost reward definitions while retaining the documented positive integer range. Added boundary and malformed numeric regression coverage. Tests added, not executed.
