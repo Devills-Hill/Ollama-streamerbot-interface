@@ -1809,3 +1809,21 @@ class TwitchChatSettingsActionTriggerTests(unittest.TestCase):
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["slow_mode_wait_time_seconds"] = 20
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
+
+class TwitchModeratorRoleActionTriggerTests(unittest.TestCase):
+    def test_moderator_role_trigger_filters_lifecycle_and_user(self):
+        def event(event_type, delivery):
+            return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+                channel_id="channel-1", account_id="channel-1", actor_id="moderator-1",
+                occurred_at="2026-12-27T03:00:00Z", delivery_id=delivery,
+                data={"broadcaster_user_id": "channel-1", "user_id": "moderator-1",
+                      "user_login": "newmod", "user_name": "NewMod"})
+        definition = [action("mod-added", "channel.moderator", config={
+            "event_types": ["add"], "user_id": "moderator-1", "user_login": "newmod"})]
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event("channel.moderator.add", "mod-add"), definition)), 1)
+        self.assertEqual(router.route(event("channel.moderator.remove", "mod-remove"), definition), [])
+        definition[0]["triggers"][0]["config"]["user_id"] = "other"
+        self.assertEqual(NativeActionTriggerRouter().route(
+            event("channel.moderator.add", "mod-other"), definition), [])
