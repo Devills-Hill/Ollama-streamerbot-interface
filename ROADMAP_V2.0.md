@@ -1801,3 +1801,8 @@
 - AutoMod hold/update actions now expose validated message IDs, held timestamps, message text and explicit decision aliases in addition to category, level and status.
 - Malformed identifiers, timestamps, NUL-containing message text and unknown statuses are omitted.
 - Added focused mapping and malformed-payload regression tests. Tests added, not executed.
+
+
+## 2026-12-27 — Complete Twitch moderation lifecycle action flags
+- Chat message deletion, channel/user chat clear, warning send and warning acknowledgement now expose explicit lifecycle variables and the normalized moderation event type.
+- Warning reason and acknowledgement state are projected only when correctly typed; added lifecycle regression coverage. Tests added, not executed.
