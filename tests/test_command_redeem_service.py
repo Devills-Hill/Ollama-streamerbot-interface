@@ -508,6 +508,16 @@ class NativeDispatchServiceTests(unittest.TestCase):
             ["twitch-message-1", "twitch-message-3"],
         )
 
+    def test_native_twitch_chat_command_rejects_oversized_profile_catalog(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        profiles = [profile] * 2001
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "oversized-command-catalog", "!hello",
+            {"user_id": "123456", "user": "Viewer", "channel": "12345"},
+            profiles), (False, "invalid_profiles"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_native_twitch_chat_command_supports_configured_prefix(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="?hello")
