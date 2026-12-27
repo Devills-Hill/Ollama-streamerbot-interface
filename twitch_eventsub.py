@@ -2981,6 +2981,10 @@ class TwitchEventSubWebSocketClient:
             self.optional_subscription_status = {}
             self._optional_retry_state = {}
             self._optional_retry_family_cursor = ""
+            # Registrations belong to one EventSub session only. Retaining
+            # an old registry can make the new scheduler retry contracts that
+            # are no longer configured (or whose client belongs to the old session).
+            self._optional_subscription_specs = {}
             self.required_subscription_status = {"status": "enabled", "reason": ""}
             self._required_chat_spec = None
             self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
