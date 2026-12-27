@@ -224,6 +224,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_chat_slow_mode_update=self._set_native_twitch_slow_mode,
             twitch_chat_mode_update=self._set_native_twitch_chat_mode,
             twitch_blocked_term_update=self._change_native_twitch_blocked_term,
+            twitch_automod_settings_update=self._set_native_twitch_automod_settings,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -1035,6 +1036,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "moderator:manage:chat_settings",
                     "moderator:manage:shield_mode",
                     "moderator:manage:blocked_terms",
+                    "moderator:manage:automod_settings",
                 }),
             ),
             on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
@@ -2215,6 +2217,32 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if operation == "remove":
             return adapter.remove_blocked_term(value)
         return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term operation is invalid.")
+
+    def _set_native_twitch_automod_settings(
+        self, broadcaster_id: str, moderator_id: str, settings: dict,
+        final_safety_check: Callable[[], bool],
+    ) -> DeliveryResult:
+        """Update AutoMod only for the active channel and dedicated moderator."""
+        adapter = self.native_twitch_adapter
+        if adapter is None or adapter is not self.provider_registry.get(adapter.identity):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch provider is no longer the active session.")
+        if broadcaster_id != adapter.broadcaster_user_id:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="AutoMod broadcaster does not match the active Twitch channel.")
+        try:
+            oauth = adapter._moderation_oauth
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            status = None
+        if not isinstance(status, dict) or status.get("connected") is not True or status.get("user_id") != moderator_id:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="AutoMod moderator does not match the connected moderator authorization.")
+        try:
+            if final_safety_check() is not True or emergency_stop_active(self.data_dir):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock rejected AutoMod update.")
+        except BaseException:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
+        if self.native_twitch_adapter is not adapter:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before AutoMod update.")
+        return adapter.set_automod_settings(settings)
 
     def _set_native_twitch_chat_mode(
         self, broadcaster_id: str, moderator_id: str, mode: str, enabled: bool, duration: int,
