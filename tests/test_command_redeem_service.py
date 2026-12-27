@@ -427,6 +427,32 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["input"], "there viewer")
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-1")
 
+    def test_native_twitch_chat_command_supports_configured_prefix(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="?hello")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "custom-prefix-delivery", "?HELLO there",
+            {"user_id": "123456", "user": "Viewer", "channel": "12345"},
+            [profile], command_prefix="?"), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["command"], "?HELLO")
+        self.assertEqual(received[0].context["input"], "there")
+
+    def test_native_twitch_chat_command_rejects_unsafe_prefix_configuration(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        context = {"user_id": "123456", "user": "Viewer", "channel": "12345"}
+        for prefix in ("", " ", "!", "abc", "\\n", "🔥", "x" * 9):
+            if prefix == "!":
+                continue
+            with self.subTest(prefix=repr(prefix)):
+                self.assertEqual(service.submit_twitch_chat_command_event(
+                    "invalid-prefix-" + str(len(prefix)), "!hello", context,
+                    [profile], command_prefix=prefix),
+                    (False, "invalid_command_prefix"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_native_twitch_chat_command_rejects_control_and_surrogate_characters(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
