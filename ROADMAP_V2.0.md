@@ -1,3 +1,7 @@
+## 2026-12-28 — Make dispatch-history CSV exports complete and snapshot-consistent
+
+- History exports now page through retained records in bounded batches instead of relying on one maximum-size API response. The export aborts if the history revision or matching count changes between pages, or if pagination stops before all matching records are retrieved. Added focused UI contract coverage; tests not executed.
+
 ## 2026-12-28 — Correct inspection clock failure contract
 
 - Fixed the command/redeem eligibility inspection path to return its documented two-item `(accepted, reason)` result when the injected clock fails. The prior defensive catch incorrectly returned a three-item reservation tuple, breaking API callers. Existing regression coverage already asserts the correct shape; tests not executed.
