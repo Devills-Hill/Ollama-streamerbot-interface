@@ -17,3 +17,13 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('}else if(step.type==="twitch.stream_marker.create"){', source)
         self.assertIn('}else if(step.type==="twitch.raid.create"){', source)
+
+    def test_channel_metadata_editors_preserve_round_trip_contracts(self):
+        source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('}else if(step.type==="twitch.channel.set_language"){', source)
+        self.assertIn('language:language.value.trim()', source)
+        self.assertIn('}else if(step.type==="twitch.channel.set_tags"){', source)
+        self.assertIn('tags.value=Array.isArray(step.config.tags)?step.config.tags.join("\\n"):"";', source)
+        self.assertIn(r'tags:tags.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)', source)
+        self.assertIn('}else if(step.type==="twitch.channel.set_content_classification_labels"){', source)
+        self.assertIn('if(Object.prototype.hasOwnProperty.call(labels,id)||value==="true")selected[id]=value==="true";', source)

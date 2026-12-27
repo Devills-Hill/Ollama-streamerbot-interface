@@ -1,3 +1,6 @@
+## 2026-12-27 — Cover Twitch channel metadata editor round trips
+- Added focused dashboard regression checks for broadcast-language serialization, newline-delimited channel tags, and preservation of explicit disabled content-classification labels. Existing channel metadata editors now have regression coverage alongside the poll/prediction editor checks.
+
 ## 2026-12-27 — Restore prediction textarea line breaks
 - Corrected the prediction editor's array-to-textarea join to use actual newline characters and extended the regression assertion. Multi-line outcomes now round-trip in both directions.
 
