@@ -2688,6 +2688,8 @@
 - Added a normalized-event handoff for Twitch chat commands, reward redemptions and redemption status transitions. It revalidates broadcaster/account identity, preserves EventSub delivery identity for chat/status, and retains redemption-ID deduplication for reward execution. Unsupported and malformed events fail closed; status transitions update storage without entering the action queue.
 - Added focused router coverage for chat dispatch, redemption deduplication, status-only synchronization, broadcaster mismatch and malformed/unsupported events. Tests added, not executed.
 - Connected the normalized-event handoff to the live headless Twitch EventSub consumer. Chat commands and reward creations now enter native dispatch through the shared router under the runtime-generation fence; redemption status updates synchronize through the same router without action execution. Existing action-event routing remains intact.
+- Added headless runtime regression coverage for normalized chat command, reward redemption, and status-only redemption-update routing, including generation propagation and status-store handoff.
+
 
 
 ## 2026-12-28 — Atomic native-action Save All
