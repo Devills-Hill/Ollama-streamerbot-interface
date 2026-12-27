@@ -34,6 +34,9 @@ EVENT_TRIGGER_TYPES = {
     "channel.prediction.progress": {"channel.prediction"},
     "channel.prediction.lock": {"channel.prediction"},
     "channel.prediction.end": {"channel.prediction"},
+    "channel.goal.begin": {"channel.goal"},
+    "channel.goal.progress": {"channel.goal"},
+    "channel.goal.end": {"channel.goal"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -206,6 +209,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"event_types", "minimum_votes", "status"}
         elif trigger.get("type") == "channel.prediction":
             allowed = common_keys | {"event_types", "minimum_points", "minimum_users", "winning_outcome_id"}
+        elif trigger.get("type") == "channel.goal":
+            allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
@@ -652,6 +657,25 @@ class NativeActionTriggerRouter:
             if "minimum_total" in config:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
+                    return False
+        if trigger.get("type") == "channel.goal":
+            kind = event.event_type.rsplit(".", 1)[-1]
+            kinds = config.get("event_types")
+            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(not isinstance(v, str) or v not in {"begin","progress","end"} for v in kinds) or kind not in kinds):
+                return False
+            if "goal_type" in config and (not isinstance(config["goal_type"], str) or event.data.get("type") != config["goal_type"]):
+                return False
+            for key, actual in (("minimum_amount", event.data.get("current_amount")),):
+                if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int) or config[key] < 0
+                        or isinstance(actual, bool) or not isinstance(actual, int) or actual < config[key]):
+                    return False
+            if "minimum_progress_percent" in config:
+                threshold = config["minimum_progress_percent"]
+                current, target = event.data.get("current_amount"), event.data.get("target_amount")
+                if (isinstance(threshold, bool) or not isinstance(threshold, int) or not 0 <= threshold <= 100
+                        or isinstance(current, bool) or not isinstance(current, int)
+                        or isinstance(target, bool) or not isinstance(target, int) or target <= 0
+                        or current * 100 < target * threshold):
                     return False
         if trigger.get("type") == "channel.prediction":
             kind = event.event_type.rsplit(".", 1)[-1]
