@@ -3269,7 +3269,7 @@ class NativeActionService:
                         result={"confirmed": False, "outcome_unknown": True}, has_result=True)
                 return StepExecutionOutcome("Twitch rejected poll creation.")
             if (not isinstance(result, dict) or not isinstance(result.get("poll_id"), str)
-                    or not result["poll_id"].strip() or len(result["poll_id"]) > 128
+                    or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", result["poll_id"]) is None
                     or result.get("broadcaster_id") != bid or result.get("title") != title.strip()
                     or result.get("status") != "ACTIVE"):
                 context.variables.set("twitchPollOutcomeUnknown", True)
@@ -3321,7 +3321,7 @@ class NativeActionService:
                     return StepExecutionOutcome("Prediction creation outcome is unknown. Check Twitch before retrying.", result={"confirmed": False, "outcome_unknown": True}, has_result=True)
                 return StepExecutionOutcome("Twitch rejected prediction creation.")
             if (not isinstance(result, dict) or not isinstance(result.get("prediction_id"), str)
-                    or not result["prediction_id"].strip() or len(result["prediction_id"]) > 128
+                    or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", result["prediction_id"]) is None
                     or result.get("broadcaster_id") != bid or result.get("title") != title.strip()
                     or result.get("status") != "ACTIVE" or not isinstance(result.get("outcomes"), list)
                     or len(result["outcomes"]) != len(outcomes)):
