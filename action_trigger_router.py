@@ -325,7 +325,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.poll":
             allowed = common_keys | {"event_types", "minimum_votes", "maximum_votes", "status", "choice_id", "choice_title_contains", "minimum_choice_votes", "maximum_choice_votes"}
         elif trigger.get("type") == "channel.prediction":
-            allowed = common_keys | {"event_types", "minimum_points", "minimum_users", "winning_outcome_id", "outcome_id", "outcome_title_contains", "minimum_outcome_points", "minimum_outcome_users"}
+            allowed = common_keys | {"event_types", "minimum_points", "maximum_points", "minimum_users", "maximum_users", "winning_outcome_id", "outcome_id", "outcome_title_contains", "minimum_outcome_points", "maximum_outcome_points", "minimum_outcome_users", "maximum_outcome_users"}
         elif trigger.get("type") == "channel.goal":
             allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
         elif trigger.get("type") == "channel.update":
@@ -2297,16 +2297,26 @@ class NativeActionTriggerRouter:
                         or not isinstance(event.data.get("winning_outcome_id"), str)
                         or event.data.get("winning_outcome_id") != winning_id):
                     return False
-            for key, field in (("minimum_points", "channel_points"), ("minimum_users", "users")):
-                if key in config:
-                    minimum = config[key]
+            for dimension, field in (("points", "channel_points"), ("users", "users")):
+                minimum_key, maximum_key = "minimum_" + dimension, "maximum_" + dimension
+                for key in (minimum_key, maximum_key):
+                    value = config.get(key)
+                    if key in config and (isinstance(value, bool) or not isinstance(value, int)
+                            or not 0 <= value <= 10_000_000_000):
+                        return False
+                if (minimum_key in config and maximum_key in config
+                        and config[minimum_key] > config[maximum_key]):
+                    return False
+                if minimum_key in config or maximum_key in config:
                     totals = [item.get(field) for item in event.data.get("outcomes", []) if isinstance(item, Mapping)]
-                    if (isinstance(minimum, bool) or not isinstance(minimum, int) or not 0 <= minimum <= 10_000_000_000
-                            or not totals or any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 10_000_000_000 for v in totals)
-                            or max(totals) < minimum):
+                    if (not totals or any(isinstance(v, bool) or not isinstance(v, int)
+                            or not 0 <= v <= 10_000_000_000 for v in totals)
+                            or (minimum_key in config and max(totals) < config[minimum_key])
+                            or (maximum_key in config and max(totals) > config[maximum_key])):
                         return False
             outcome_filters = {"outcome_id", "outcome_title_contains",
-                               "minimum_outcome_points", "minimum_outcome_users"} & set(config)
+                               "minimum_outcome_points", "maximum_outcome_points",
+                               "minimum_outcome_users", "maximum_outcome_users"} & set(config)
             if outcome_filters:
                 outcomes = event.data.get("outcomes")
                 if not isinstance(outcomes, list) or not outcomes:
@@ -2314,7 +2324,9 @@ class NativeActionTriggerRouter:
                 outcome_id = config.get("outcome_id")
                 title_contains = config.get("outcome_title_contains")
                 minimum_points = config.get("minimum_outcome_points")
+                maximum_points = config.get("maximum_outcome_points")
                 minimum_users = config.get("minimum_outcome_users")
+                maximum_users = config.get("maximum_outcome_users")
                 if "outcome_id" in config and (
                         not isinstance(outcome_id, str) or not outcome_id or len(outcome_id) > 256
                         or any(ord(char) < 32 or ord(char) == 127 for char in outcome_id)):
@@ -2323,11 +2335,18 @@ class NativeActionTriggerRouter:
                         not isinstance(title_contains, str) or not title_contains or len(title_contains) > 100
                         or any(ord(char) < 32 or ord(char) == 127 for char in title_contains)):
                     return False
-                for key, minimum in (("minimum_outcome_points", minimum_points),
-                                     ("minimum_outcome_users", minimum_users)):
-                    if key in config and (
-                            isinstance(minimum, bool) or not isinstance(minimum, int) or not 0 <= minimum <= 10_000_000_000):
+                for key, value in (("minimum_outcome_points", minimum_points),
+                                   ("maximum_outcome_points", maximum_points),
+                                   ("minimum_outcome_users", minimum_users),
+                                   ("maximum_outcome_users", maximum_users)):
+                    if key in config and (isinstance(value, bool) or not isinstance(value, int)
+                            or not 0 <= value <= 10_000_000_000):
                         return False
+                if (("minimum_outcome_points" in config and "maximum_outcome_points" in config
+                     and minimum_points > maximum_points)
+                        or ("minimum_outcome_users" in config and "maximum_outcome_users" in config
+                            and minimum_users > maximum_users)):
+                    return False
                 def outcome_matches(outcome):
                     if not isinstance(outcome, Mapping):
                         return False
@@ -2340,9 +2359,16 @@ class NativeActionTriggerRouter:
                         and ("minimum_outcome_points" not in config
                              or isinstance(points, int) and not isinstance(points, bool)
                              and 0 <= points <= 10_000_000_000 and points >= minimum_points)
-                        and ("minimum_outcome_users" not in config
+                        and (not ({"minimum_outcome_users", "maximum_outcome_users"} & set(config))
                              or isinstance(users, int) and not isinstance(users, bool)
-                             and 0 <= users <= 10_000_000_000 and users >= minimum_users)
+                             and 0 <= users <= 10_000_000_000
+                             and ("minimum_outcome_users" not in config or users >= minimum_users)
+                             and ("maximum_outcome_users" not in config or users <= maximum_users))
+                        and (not ({"minimum_outcome_points", "maximum_outcome_points"} & set(config))
+                             or isinstance(points, int) and not isinstance(points, bool)
+                             and 0 <= points <= 10_000_000_000
+                             and ("minimum_outcome_points" not in config or points >= minimum_points)
+                             and ("maximum_outcome_points" not in config or points <= maximum_points))
                     )
                 if not any(outcome_matches(outcome) for outcome in outcomes):
                     return False
