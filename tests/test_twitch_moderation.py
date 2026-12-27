@@ -119,6 +119,29 @@ class TwitchModerationClientTests(unittest.TestCase):
         self.assertTrue(kwargs["stream"])
         self.assertTrue(self.session.post.return_value.closed)
 
+    def test_create_raid_requires_a_well_formed_bounded_success_acknowledgement(self):
+        self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
+        malformed = (
+            None, {}, {"data": []}, {"data": [{ "created_at": "now", "is_mature": 1 }]},
+            {"data": [{"created_at": "", "is_mature": False}]},
+            {"data": [{"created_at": "x" * 65, "is_mature": False}]},
+            {"data": [{ "created_at": "now", "is_mature": False }, {"created_at": "later", "is_mature": True}]},
+        )
+        for payload in malformed:
+            with self.subTest(payload=payload):
+                response = FakeResponse(200, payload)
+                self.session.post.return_value = response
+                result = self.make_client().create_raid("3003")
+                self.assertEqual(result.status, "unknown")
+                self.assertTrue(response.closed)
+
+    def test_create_raid_accepts_valid_success_acknowledgement(self):
+        self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
+        response = FakeResponse(200, {"data": [{"created_at": "2026-12-27T12:00:00Z", "is_mature": False}]})
+        self.session.post.return_value = response
+        self.assertEqual(self.make_client().create_raid("3003").status, "sent")
+        self.assertTrue(response.closed)
+
     def test_create_raid_fails_closed_for_missing_scope_or_invalid_target(self):
         self.oauth.store.status.return_value.update(user_id="1001", scopes=[])
         self.assertEqual(self.make_client().create_raid("3003").status, "permanent_failure")
