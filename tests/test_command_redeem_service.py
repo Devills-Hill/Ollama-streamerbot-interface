@@ -562,7 +562,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "", "!hello", {"user_id": "viewer", "channel": "12345"}, [profile]),
             (False, "delivery_identity_missing"))
         self.assertEqual(service.submit_twitch_chat_command_event(
-            "delivery-1", "!hello", {"user_id": "viewer", "channel": "12345"},
+            "delivery-1", "!hello", {"user_id": "123456", "channel": "12345"},
             [profile, valid_profile(id="twitch:12345:command:hello", display_name="!hello")]),
             (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
@@ -629,7 +629,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         builtin_profile = valid_profile(display_name="!greet", mode="built_in",
                                         handler="greet_user")
         self.assertEqual(service.submit_twitch_chat_command_event(
-            "delivery-ai", "!hello", {"user_id": "viewer", "channel": "12345"},
+            "delivery-ai", "!hello", {"user_id": "123456", "channel": "12345"},
             [ai_profile]), (True, "queued"))
         self.assertEqual(service.submit_twitch_chat_command_event(
             "delivery-built-in", "!greet", {"user_id": "viewer", "channel": "12345"},
@@ -640,7 +640,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service = NativeDispatchService()
         profile = valid_profile(display_name="!hello", mode="observe_only")
         self.assertEqual(service.submit_twitch_chat_command_event(
-            "delivery-observe", "!hello", {"user_id": "viewer", "channel": "12345"},
+            "delivery-observe", "!hello", {"user_id": "123456", "channel": "12345"},
             [profile]), (False, "unsupported_mode"))
         self.assertEqual(service.queue.size, 0)
 
