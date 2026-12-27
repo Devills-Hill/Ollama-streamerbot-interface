@@ -362,3 +362,7 @@
 
 ## 2026-12-27 — Validate Twitch charity campaign lifecycle ordering
 - Charity campaign stop notifications now reject stop timestamps earlier than campaign start and retain normalized start/stop timestamps; added regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch Hype Train lifecycle timestamp ordering
+- Optional Hype Train expiry and end timestamps must not predate the train start; added regression coverage. Tests added, not executed.

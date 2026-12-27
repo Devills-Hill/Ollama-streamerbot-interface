@@ -691,6 +691,8 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     for key in ("expires_at", "ended_at"):
         if event.get(key) is not None:
             data[key] = _validated_eventsub_timestamp(event[key], f"Hype Train {key}")
+            if data[key] < started_at:
+                raise TwitchEventSubError(f"Hype Train {key} cannot precede its start.")
     contributions = event.get("top_contributions", [])
     if not isinstance(contributions, list) or len(contributions) > 20:
         raise TwitchEventSubError("Hype Train contributions are invalid.")

@@ -5814,6 +5814,17 @@ class TwitchAutoModMessageEventSubTests(unittest.TestCase):
 
 
 class HypeTrainEventSubTests(unittest.TestCase):
+    def test_hype_train_lifecycle_timestamps_cannot_precede_start(self):
+        from twitch_eventsub import normalize_hype_train_notification, TwitchEventSubError
+        frame = self.hype_train_frame("channel.hype_train.progress")
+        frame["payload"]["event"]["expires_at"] = "2026-12-26T23:59:00Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_hype_train_notification(frame, broadcaster_user_id="123")
+        frame = self.hype_train_frame("channel.hype_train.end")
+        frame["payload"]["event"]["ended_at"] = "2026-12-26T23:59:00Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_hype_train_notification(frame, broadcaster_user_id="123")
+
     def test_progress_normalizes_and_rejects_boolean_progress(self):
         from twitch_eventsub import normalize_hype_train_notification, TwitchEventSubError
         frame = {"metadata":{"message_type":"notification","subscription_type":"channel.hype_train.progress","subscription_version":"1","message_id":"hype-1"},"payload":{"event":{"broadcaster_user_id":"100","id":"train-1","level":2,"total":500,"progress":200,"goal":1000,"started_at":"2026-12-27T00:00:00Z","top_contributions":[]}}}
