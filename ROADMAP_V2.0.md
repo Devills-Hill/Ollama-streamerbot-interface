@@ -1,3 +1,6 @@
+## 2026-12-27 — Preserve membership mutations on activity audit failure
+- Membership group create/rename/delete, member add/remove/clear and backup import now treat activity audit as secondary metadata. A committed mutation returns success with `audit_recorded: false` if that audit write fails, avoiding misleading retry behavior. Added endpoint/helper regressions; tests not executed.
+
 ## 2026-12-27 — Validate Unicode membership labels
 - Membership text validation now rejects C1 control characters and unpaired UTF-16 surrogate code points, in addition to C0/DEL controls. Invalid identity labels and group names fail at the input boundary rather than surfacing later as UTF-8 persistence errors. Added focused regressions; tests not executed.
 
