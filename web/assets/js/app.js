@@ -7590,7 +7590,50 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       search.addEventListener("input",filterFields);
       details.append(search,resultCount,fieldList);
 
-      if(!catalogueEntries.length)details.append(make("p","No enabled event trigger is configured on this action yet. Add a supported trigger to see its available template fields."));
+      if(catalogueEntries.length){
+       const payloadDetails=make("details");payloadDetails.className="event-template-payload-preview";
+       payloadDetails.append(make("summary","Preview sample event payload"));
+       const payloadSelect=make("select");payloadSelect.setAttribute("aria-label","Sample event trigger");
+       catalogueEntries.forEach(entry=>{
+        const option=make("option",entry.name||entry.type);option.value=entry.type;payloadSelect.append(option);
+       });
+       const payloadOutput=make("pre");payloadOutput.className="event-template-payload-json";payloadOutput.setAttribute("aria-label","Illustrative event payload JSON");
+       const buildSamplePayload=entry=>{
+        const payload={};
+        (Array.isArray(entry.template_fields)?entry.template_fields:[]).forEach(field=>{
+         if(!Array.isArray(field)||typeof field[0]!=="string"||!field[0].startsWith("event."))return;
+         const segments=field[0].split(".").slice(1);
+         if(!segments.length||segments.some(part=>!part||["__proto__","prototype","constructor"].includes(part)))return;
+         let current=payload;
+         for(let index=0;index<segments.length;index++){
+          const segment=segments[index],last=index===segments.length-1,next=segments[index+1];
+          const numeric=/^(0|[1-9]\\d{0,5})$/.test(segment);
+          const key=numeric?Number(segment):segment;
+          if(last){
+           let value=sampleForPath(field[0]);
+           if(segment.startsWith("is_"))value=true;
+           else if(/(count|seconds|bits|progress|level|cost|viewers|slot_count)$/.test(segment))value=Number(value)||1;
+           if(Array.isArray(current))current[key]=value;else current[key]=value;
+          }else{
+           const nextIsIndex=/^(0|[1-9]\\d{0,5})$/.test(next);
+           if(Array.isArray(current))current[key]??=nextIsIndex?[]:{};
+           else current[key]??=nextIsIndex?[]:{};
+           current=current[key];
+           if(!current||typeof current!=="object")break;
+          }
+         }
+        });
+        return payload;
+       };
+       const renderPayload=()=>{
+        const entry=catalogueEntries.find(item=>item.type===payloadSelect.value)||catalogueEntries[0];
+        payloadOutput.textContent=JSON.stringify(buildSamplePayload(entry),null,2);
+       };
+       payloadSelect.addEventListener("change",renderPayload);
+       payloadDetails.append(make("label","Trigger"),payloadSelect,payloadOutput,
+        make("p","This is generated from the selected trigger's catalogue fields. Values are illustrative and are not captured from a live Twitch event."));
+       renderPayload();details.append(payloadDetails);
+      }else details.append(make("p","No enabled event trigger is configured on this action yet. Add a supported trigger to see its available template fields."));
 
       const note=make("p","Nested paths also support numeric array indexes, for example ${event.data.participants.0.broadcaster_user_id}. Missing fields fail interpolation rather than silently becoming empty text.");
       details.append(note);row.append(details);
