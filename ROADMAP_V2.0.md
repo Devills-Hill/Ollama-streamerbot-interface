@@ -1,3 +1,8 @@
+## 2026-12-27 — Complete Twitch suspicious-user message text filters
+
+- Native `channel.suspicious_user` message triggers now support case-insensitive contains, not-contains, exact, prefix and suffix filters. Configured message filters require a valid bounded message and remain limited to message events.
+- Added focused regression coverage for all filter modes, mismatches, malformed values and update-event rejection. Tests added, not executed.
+
 ## 2026-12-27 — Expand Twitch unban request text filters
 
 - Native `channel.unban_request` triggers now support case-insensitive contains, not-contains, exact, prefix and suffix matching for request messages and resolution text. Filters apply only to their corresponding create/resolve event and fail closed for absent or invalid text.
