@@ -1865,6 +1865,34 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                         )
                 request.assert_not_called()
 
+    def test_status_agnostic_redemption_lookup_still_rejects_invalid_status(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            response = self.Response(200, {
+                "data": [{
+                    "id": "redemption-1", "reward": {"id": "reward-1"},
+                    "user": {"display_name": "Viewer", "login": "viewer"},
+                    "status": "PENDING", "redeemed_at": "2026-12-24T00:00:00Z",
+                    "user_input": "",
+                }],
+                "pagination": {},
+            })
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                with self.assertRaises(ConnectionError):
+                    adapter.list_custom_reward_redemptions_page(
+                        "reward-1", status=None, redemption_id="redemption-1",
+                    )
+            self.assertTrue(response.closed)
     def test_redemption_page_rejects_invalid_or_timezone_naive_timestamp(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
