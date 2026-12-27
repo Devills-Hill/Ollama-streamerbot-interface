@@ -561,5 +561,30 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         }))
 
 
+    def test_native_twitch_grants_are_isolated_and_cover_action_scopes(self):
+        from twitch_user_oauth import (
+            REQUESTED_BROADCASTER_SCOPES, REQUESTED_MODERATOR_SCOPES,
+            REQUIRED_BROADCASTER_SCOPES,
+        )
+        # Broadcaster-owned Helix mutations must never be authorized by the
+        # dedicated moderator grant, and moderator actions must not leak into
+        # the broadcaster grant.
+        self.assertTrue(REQUIRED_BROADCASTER_SCOPES.issubset(REQUESTED_BROADCASTER_SCOPES))
+        self.assertTrue({
+            "channel:manage:raids", "channel:manage:polls",
+            "channel:manage:predictions", "channel:manage:redemptions",
+            "channel:manage:broadcast",
+        }.issubset(REQUESTED_BROADCASTER_SCOPES))
+        self.assertTrue({
+            "moderator:manage:banned_users", "moderator:manage:shoutouts",
+            "moderator:manage:chat_messages", "moderator:read:chat_messages",
+            "moderator:manage:announcements", "moderator:manage:chat_settings",
+            "moderator:manage:shield_mode", "moderator:manage:blocked_terms",
+            "moderator:manage:automod_settings", "moderator:manage:automod",
+            "user:manage:chat_color",
+        }.issubset(REQUESTED_MODERATOR_SCOPES))
+        self.assertTrue(REQUESTED_BROADCASTER_SCOPES.isdisjoint(REQUESTED_MODERATOR_SCOPES))
+
+
 if __name__ == "__main__":
     unittest.main()

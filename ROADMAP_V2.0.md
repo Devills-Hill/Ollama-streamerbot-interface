@@ -813,3 +813,6 @@
 
 ### Moderator OAuth dashboard/runtime alignment
 - Aligned the web application's dedicated moderator OAuth client with the runtime's least-privilege model: it requests the full supported action scope set but has no blanket mandatory moderator scopes. Partial grants now remain connectable from the dashboard, with missing action permissions reported separately.
+
+## 2026-12-27 — Guard Twitch OAuth grant boundaries
+- Added regression coverage ensuring every native broadcaster/moderator action permission is requested by the correct OAuth identity, mandatory broadcaster grants remain included, and the two grants do not leak scopes into one another. Tests added; execution pending.
