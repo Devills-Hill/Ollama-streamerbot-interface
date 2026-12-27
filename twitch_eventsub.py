@@ -40,6 +40,8 @@ REWARD_REDEMPTION_TYPE = "channel.channel_points_custom_reward_redemption.add"
 REWARD_REDEMPTION_UPDATE_TYPE = "channel.channel_points_custom_reward_redemption.update"
 RAID_EVENT_TYPE = "channel.raid"
 RAID_EVENT_VERSION = "1"
+CHEER_EVENT_TYPE = "channel.cheer"
+CHEER_EVENT_VERSION = "1"
 
 AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
 AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
@@ -631,6 +633,55 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
             "viewers": viewers,
         },
     )
+
+
+def normalize_cheer_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if (metadata.get("message_type") != "notification" or metadata.get("subscription_type") != CHEER_EVENT_TYPE
+            or metadata.get("subscription_version") != CHEER_EVENT_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported cheer event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "cheer event")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub cheer notification is for a different broadcaster.")
+    bits, message, anonymous = event.get("bits"), event.get("message"), event.get("is_anonymous")
+    if isinstance(bits, bool) or not isinstance(bits, int) or not 1 <= bits <= 10000000:
+        raise TwitchEventSubError("EventSub cheer bit amount is invalid.")
+    if not _safe_eventsub_text(message, maximum=5000, allow_empty=True) or not isinstance(anonymous, bool):
+        raise TwitchEventSubError("EventSub cheer details are invalid.")
+    data = {"broadcaster_user_id": broadcaster_user_id, "bits": bits, "message": message, "is_anonymous": anonymous}
+    for key in ("broadcaster_user_login", "broadcaster_user_name"):
+        if not _safe_eventsub_text(event.get(key), maximum=256):
+            raise TwitchEventSubError("EventSub cheer broadcaster details are invalid.")
+        data[key] = event[key]
+    user_id = event.get("user_id")
+    if anonymous:
+        if user_id is not None:
+            raise TwitchEventSubError("Anonymous EventSub cheer must not expose a user identity.")
+        data.update({"user_id": None, "user_login": None, "user_name": None})
+    else:
+        if not _safe_twitch_user_id(user_id):
+            raise TwitchEventSubError("EventSub cheer user identity is invalid.")
+        for key in ("user_login", "user_name"):
+            if not _safe_eventsub_text(event.get(key), maximum=256):
+                raise TwitchEventSubError("EventSub cheer user details are invalid.")
+            data[key] = event[key]
+        data["user_id"] = user_id
+    occurred_at = metadata.get("message_timestamp")
+    if not _safe_eventsub_text(occurred_at, maximum=80):
+        raise TwitchEventSubError("EventSub cheer timestamp is invalid.")
+    try:
+        parsed = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError("EventSub cheer timestamp is invalid.") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise TwitchEventSubError("EventSub cheer timestamp must include a timezone.")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=CHEER_EVENT_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=user_id,
+        occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
 def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
@@ -1621,6 +1672,12 @@ class TwitchEventSubSubscriptionClient:
                 body, expected_type=event_type, session_id=session_id.strip(),
             )
         return result[REWARD_REDEMPTION_TYPE]
+
+    def subscribe_cheers(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
+        body = {"type": CHEER_EVENT_TYPE, "version": CHEER_EVENT_VERSION,
+                "condition": {"broadcaster_user_id": broadcaster_user_id},
+                "transport": {"method": "websocket", "session_id": session_id}}
+        return self._create_subscription(body, expected_type=CHEER_EVENT_TYPE, session_id=session_id)
 
     def subscribe_channel_subscriptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
         """Create broadcaster-authorized subscription notifications on this WebSocket."""
@@ -2771,6 +2828,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == RAID_EVENT_TYPE:
                 event = normalize_raid_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type == CHEER_EVENT_TYPE:
+                event = normalize_cheer_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
                 event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == REWARD_REDEMPTION_TYPE:
