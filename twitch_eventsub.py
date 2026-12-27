@@ -2514,8 +2514,11 @@ class TwitchEventSubWebSocketClient:
             if (session_id != self._session_id
                     or session_generation != self._session_generation):
                 return {"scheduled": 0, "reason": "session_changed"}
-        if wake_worker:
-            self._optional_retry_wakeup.set()
+            # Publish the wakeup under the same lock used by the worker when
+            # consuming it. This prevents a concurrent manual retry from being
+            # erased by the worker's Event.clear().
+            if wake_worker:
+                self._optional_retry_wakeup.set()
         return response
 
     @staticmethod
@@ -3598,9 +3601,10 @@ class TwitchEventSubWebSocketClient:
             frame = self._read_json(sock)
             if frame is not None:
                 self._handle_frame(frame)
-            manual_retry = self._optional_retry_wakeup.is_set()
-            if manual_retry:
-                self._optional_retry_wakeup.clear()
+            with self._status_lock:
+                manual_retry = self._optional_retry_wakeup.is_set()
+                if manual_retry:
+                    self._optional_retry_wakeup.clear()
             now = self._clock()
             required_due = self._required_chat_retry_due(now)
             optional_due = self._optional_subscription_retry_due(now)
