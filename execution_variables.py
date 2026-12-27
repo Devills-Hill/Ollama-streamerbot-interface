@@ -221,10 +221,59 @@ class ExecutionVariableScope:
         return _bounded_mapping(values, "Variables")
 
 
+def _lookup_dotted_path(value: Any, path: str) -> VariableLookup:
+    """Resolve bounded, case-sensitive object keys and numeric list indexes."""
+    current = value
+    segments = path.split(".")
+    if len(segments) > MAX_CONTEXT_DEPTH or any(not segment for segment in segments):
+        return VariableLookup(False)
+    for segment in segments:
+        if isinstance(current, Mapping):
+            if segment not in current:
+                return VariableLookup(False)
+            current = current[segment]
+        elif isinstance(current, list):
+            if not segment.isascii() or not segment.isdigit():
+                return VariableLookup(False)
+            # Avoid converting arbitrarily large numeric tokens to integers.
+            if len(segment) > 9:
+                return VariableLookup(False)
+            index = int(segment)
+            if index >= len(current):
+                return VariableLookup(False)
+            current = current[index]
+        else:
+            return VariableLookup(False)
+    return VariableLookup(True, _validate_json_value(current), "path")
+
+
 def resolve_value(name: str, arguments: ExecutionArgumentStack, variables: ExecutionVariableScope) -> VariableLookup:
-    """Variable values shadow arguments; lookup remains case-sensitive."""
+    """Resolve exact names first, then dotted paths; variables shadow arguments."""
+    if not isinstance(name, str) or not name or len(name) > MAX_VARIABLE_NAME:
+        raise ValueError("Execution value name must be 1-64 characters.")
     variable = variables.lookup(name)
-    return variable if variable.found else arguments.lookup(name)
+    if variable.found:
+        return variable
+    argument = arguments.lookup(name)
+    if argument.found:
+        return argument
+    if "." not in name:
+        return VariableLookup(False)
+    # Resolve a dotted path from the newest variable/argument root without
+    # allowing a missing variable path to mask an available argument path.
+    roots = []
+    for frame in reversed(variables.snapshot().items()):
+        roots.append((frame[0], frame[1], "variable"))
+    for frame in reversed(arguments.snapshot().items()):
+        roots.append((frame[0], frame[1], "argument"))
+    root_name, separator, remainder = name.partition(".")
+    for candidate_name, candidate_value, source in roots:
+        if candidate_name != root_name:
+            continue
+        result = _lookup_dotted_path(candidate_value, remainder)
+        if result.found:
+            return VariableLookup(True, result.value, source)
+    return VariableLookup(False)
 
 
 def interpolate_template(
