@@ -4750,3 +4750,32 @@ class TwitchSuspiciousUserMessageCompatibilityTests(unittest.TestCase):
                   "low_trust_status": "active_monitoring", "text": "Suspicious text"})
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match",
             "channel.suspicious_user", config={"message_contains": "suspicious text"})])), 1)
+
+
+class TwitchUnbanRequestModeratorFilterTests(unittest.TestCase):
+    def test_resolution_can_filter_moderator_identity(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.unban_request.resolve", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="unban-resolve-moderator",
+            data={"user_id": "300", "user_login": "viewer", "status": "approved",
+                  "moderator_user_id": "400", "moderator_user_login": "ModName",
+                  "resolution_text": "Reviewed"})
+        router = NativeActionTriggerRouter()
+        definition = [action("unban", "channel.unban_request", config={
+            "event_types": ["resolve"], "moderator_user_id": "400",
+            "moderator_user_login": "modname"})]
+        self.assertEqual(len(router.route(event, definition)), 1)
+        definition[0]["triggers"][0]["config"]["moderator_user_id"] = "401"
+        self.assertEqual(router.route(event, definition), [])
+        definition[0]["triggers"][0]["config"] = {"moderator_user_login": "different"}
+        self.assertEqual(router.route(event, definition), [])
+
+    def test_moderator_filters_do_not_match_create_events(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.unban_request.create", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="unban-create-moderator",
+            data={"user_id": "300", "user_login": "viewer"})
+        self.assertEqual(NativeActionTriggerRouter().route(event, [action("unban",
+            "channel.unban_request", config={"moderator_user_id": "400"})]), [])
