@@ -291,7 +291,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.poll":
             allowed = common_keys | {"event_types", "minimum_votes", "status", "choice_id", "choice_title_contains", "minimum_choice_votes"}
         elif trigger.get("type") == "channel.prediction":
-            allowed = common_keys | {"event_types", "minimum_points", "minimum_users", "winning_outcome_id"}
+            allowed = common_keys | {"event_types", "minimum_points", "minimum_users", "winning_outcome_id", "outcome_id", "outcome_title_contains", "minimum_outcome_points", "minimum_outcome_users"}
         elif trigger.get("type") == "channel.goal":
             allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
         elif trigger.get("type") == "channel.update":
@@ -1074,6 +1074,47 @@ class NativeActionTriggerRouter:
                             or not totals or any(isinstance(v, bool) or not isinstance(v, int) for v in totals)
                             or max(totals) < minimum):
                         return False
+            outcome_filters = {"outcome_id", "outcome_title_contains",
+                               "minimum_outcome_points", "minimum_outcome_users"} & set(config)
+            if outcome_filters:
+                outcomes = event.data.get("outcomes")
+                if not isinstance(outcomes, list) or not outcomes:
+                    return False
+                outcome_id = config.get("outcome_id")
+                title_contains = config.get("outcome_title_contains")
+                minimum_points = config.get("minimum_outcome_points")
+                minimum_users = config.get("minimum_outcome_users")
+                if "outcome_id" in config and (
+                        not isinstance(outcome_id, str) or not outcome_id or len(outcome_id) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in outcome_id)):
+                    return False
+                if "outcome_title_contains" in config and (
+                        not isinstance(title_contains, str) or not title_contains or len(title_contains) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in title_contains)):
+                    return False
+                for key, minimum in (("minimum_outcome_points", minimum_points),
+                                     ("minimum_outcome_users", minimum_users)):
+                    if key in config and (
+                            isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0):
+                        return False
+                def outcome_matches(outcome):
+                    if not isinstance(outcome, Mapping):
+                        return False
+                    points, users = outcome.get("channel_points"), outcome.get("users")
+                    return (
+                        ("outcome_id" not in config or outcome.get("id") == outcome_id)
+                        and ("outcome_title_contains" not in config
+                             or isinstance(outcome.get("title"), str)
+                             and title_contains.casefold() in outcome["title"].casefold())
+                        and ("minimum_outcome_points" not in config
+                             or isinstance(points, int) and not isinstance(points, bool)
+                             and points >= minimum_points)
+                        and ("minimum_outcome_users" not in config
+                             or isinstance(users, int) and not isinstance(users, bool)
+                             and users >= minimum_users)
+                    )
+                if not any(outcome_matches(outcome) for outcome in outcomes):
+                    return False
         if trigger.get("type") == "channel.poll":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")

@@ -483,3 +483,7 @@
 
 ## 2026-12-27 — Add per-choice filters to native Twitch Poll Actions
 - Poll Actions can now match a specific choice ID, a case-insensitive title fragment, and a minimum vote count on the same choice. Filters validate bounded text and non-negative integer thresholds, and fail closed when choice data is absent or malformed. Added focused regression coverage; tests added, not executed.
+
+
+## 2026-12-27 — Add per-outcome filters to native Twitch Prediction Actions
+- Prediction Actions can now match outcome ID/title and require minimum points/users on that same outcome. Added bounded text and non-negative integer validation plus regression coverage for split-outcome mismatches and malformed filters. Tests added, not executed.

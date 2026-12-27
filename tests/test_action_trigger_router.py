@@ -1804,6 +1804,43 @@ class TwitchPredictionTriggerTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, [trigger]), [])
 
 
+
+    def test_prediction_outcome_filters_match_same_outcome(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.prediction.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:06:00Z", delivery_id="prediction-outcome-filters",
+            data={"outcomes": [
+                {"id": "red", "title": "Red Team", "users": 3, "channel_points": 40},
+                {"id": "blue", "title": "Blue Team", "users": 8, "channel_points": 160},
+            ]})
+        router = NativeActionTriggerRouter()
+        matching = action("blue-outcome", "channel.prediction", config={
+            "outcome_id": "blue", "outcome_title_contains": "BLUE",
+            "minimum_outcome_points": 150, "minimum_outcome_users": 7})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        mismatched = [
+            action("split-outcome", "channel.prediction", config={
+                "outcome_id": "red", "outcome_title_contains": "Blue"}),
+            action("low-points", "channel.prediction", config={
+                "outcome_id": "blue", "minimum_outcome_points": 200}),
+            action("low-users", "channel.prediction", config={
+                "outcome_id": "blue", "minimum_outcome_users": 9}),
+        ]
+        self.assertEqual(router.route(event, mismatched), [])
+
+    def test_prediction_outcome_filters_reject_malformed_values(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.prediction.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:06:00Z", delivery_id="prediction-outcome-invalid",
+            data={"outcomes": [{"id": "blue", "title": "Blue", "users": 8, "channel_points": 160}]})
+        router = NativeActionTriggerRouter()
+        for config in ({"outcome_id": None}, {"outcome_title_contains": ""},
+                       {"outcome_title_contains": "bad\\ntext"},
+                       {"minimum_outcome_points": True}, {"minimum_outcome_users": -1}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("invalid-outcome", "channel.prediction", config=config)]), [])
+
+
 class TwitchGoalTriggerTests(unittest.TestCase):
     def test_goal_progress_percentage_and_type_filters(self):
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.goal.progress",
