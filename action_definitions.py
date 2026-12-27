@@ -1394,19 +1394,19 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if ("command" in config) == ("commands" in config):
             raise ValueError("Chat command trigger requires exactly one command or commands list.")
         if "command" in config:
-            config["command"] = _bounded_text(config["command"], "Trigger command", 121)
+            config["command"] = _bounded_text(config["command"], "Trigger command", 128)
             commands = [config["command"]]
         else:
             commands = config["commands"]
             if (not isinstance(commands, list) or not commands or len(commands) > 25
                     or any(not isinstance(item, str)
-                           or not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", item)
+                           or not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item)
                            for item in commands)
                     or len({item.casefold() for item in commands}) != len(commands)):
                 raise ValueError("Chat command commands must be 1–25 unique valid command tokens.")
             config["commands"] = commands
-        if any(not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", item) for item in commands):
-            raise ValueError("Chat command must be a single valid command token beginning with !.")
+        if any(not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item) for item in commands):
+            raise ValueError("Chat command must use a bounded punctuation prefix and command name.")
         if "case_sensitive" in config and not isinstance(config["case_sensitive"], bool):
             raise ValueError("Chat command case_sensitive must be a boolean.")
         config.setdefault("case_sensitive", False)
