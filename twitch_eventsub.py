@@ -2784,7 +2784,7 @@ class TwitchEventSubWebSocketClient:
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
-                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks"}:
+                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
                         for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")
