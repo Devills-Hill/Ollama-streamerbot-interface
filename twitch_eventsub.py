@@ -1,0 +1,4085 @@
+"""Twitch EventSub WebSocket protocol and chat subscription boundary.
+
+The module is transport-independent at its parsing boundary so fixtures can
+exercise Twitch frames without a live socket or account authorization.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import os
+import tempfile
+from pathlib import Path
+from collections import OrderedDict
+from datetime import datetime, timezone
+import threading
+import time
+from typing import Any
+from urllib.parse import urlsplit
+
+import requests
+
+from provider_contracts import NormalizedEvent
+from twitch_http import read_bounded_json
+from twitch_user_oauth import TwitchUserOAuthTransientError
+
+EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
+SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/eventsub/subscriptions"
+CHAT_MESSAGE_TYPE = "channel.chat.message"
+CHAT_MESSAGE_VERSION = "1"
+CHAT_NOTIFICATION_TYPE = "channel.chat.notification"
+CHAT_NOTIFICATION_VERSION = "1"
+STREAM_ONLINE_TYPE = "stream.online"
+STREAM_OFFLINE_TYPE = "stream.offline"
+STREAM_EVENT_TYPES = {STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE}
+FOLLOW_EVENT_TYPE = "channel.follow"
+FOLLOW_EVENT_VERSION = "2"
+REWARD_REDEMPTION_TYPE = "channel.channel_points_custom_reward_redemption.add"
+REWARD_REDEMPTION_UPDATE_TYPE = "channel.channel_points_custom_reward_redemption.update"
+RAID_EVENT_TYPE = "channel.raid"
+RAID_EVENT_VERSION = "1"
+
+AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
+AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
+AUTOMOD_MESSAGE_HOLD_VERSION = "2"
+AUTOMOD_MESSAGE_UPDATE_VERSION = "2"
+AUTOMOD_MESSAGE_EVENT_TYPES = {AUTOMOD_MESSAGE_HOLD_TYPE, AUTOMOD_MESSAGE_UPDATE_TYPE}
+
+
+def build_automod_message_subscription(*, event_type: str, broadcaster_user_id: str,
+                                       moderator_user_id: str, session_id: str) -> dict[str, Any]:
+    versions = {AUTOMOD_MESSAGE_HOLD_TYPE: AUTOMOD_MESSAGE_HOLD_VERSION,
+                AUTOMOD_MESSAGE_UPDATE_TYPE: AUTOMOD_MESSAGE_UPDATE_VERSION}
+    if event_type not in versions:
+        raise ValueError("Unsupported Twitch AutoMod message event.")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(moderator_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
+        raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
+    return {"type": event_type, "version": versions[event_type],
+            "condition": {"broadcaster_user_id": broadcaster_user_id.strip(),
+                          "moderator_user_id": moderator_user_id.strip()},
+            "transport": {"method": "websocket", "session_id": session_id.strip()}}
+
+
+def normalize_automod_message_notification(frame: dict[str, Any], *,
+                                           broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    versions = {AUTOMOD_MESSAGE_HOLD_TYPE: AUTOMOD_MESSAGE_HOLD_VERSION,
+                AUTOMOD_MESSAGE_UPDATE_TYPE: AUTOMOD_MESSAGE_UPDATE_VERSION}
+    if (metadata.get("message_type") != "notification" or event_type not in versions
+            or metadata.get("subscription_version") != versions.get(event_type)):
+        raise TwitchEventSubError("EventSub notification is not a supported AutoMod message event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "AutoMod message event")
+    for key in ("broadcaster_user_id", "moderator_user_id", "user_id"):
+        if not _safe_twitch_user_id(event.get(key)):
+            raise TwitchEventSubError("EventSub AutoMod participant identity is invalid.")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event["broadcaster_user_id"] != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub AutoMod notification is for a different broadcaster.")
+    for key in ("broadcaster_user_login", "broadcaster_user_name", "moderator_user_login",
+                "moderator_user_name", "user_login", "user_name", "message_id"):
+        if not _safe_eventsub_text(event.get(key), maximum=256):
+            raise TwitchEventSubError("EventSub AutoMod message details are invalid.")
+    message = event.get("message")
+    message_text = message.get("text") if isinstance(message, dict) else message
+    if not _safe_eventsub_text(message_text, maximum=5000, allow_empty=True):
+        raise TwitchEventSubError("EventSub AutoMod message body is invalid.")
+    data = {key: event[key] for key in (
+        "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name",
+        "moderator_user_id", "moderator_user_login", "moderator_user_name",
+        "user_id", "user_login", "user_name", "message_id")}
+    data["message"] = {"text": message_text}
+    if event_type == AUTOMOD_MESSAGE_HOLD_TYPE:
+        held_at = _validated_eventsub_timestamp(event.get("held_at"), "AutoMod held")
+        level, category = event.get("level"), event.get("category")
+        if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 100:
+            raise TwitchEventSubError("EventSub AutoMod level is invalid.")
+        if not _safe_eventsub_text(category, maximum=128):
+            raise TwitchEventSubError("EventSub AutoMod category is invalid.")
+        data.update({"held_at": held_at, "level": level, "category": category})
+        occurred_at = held_at
+    else:
+        status = event.get("status")
+        if status not in {"approved", "denied"}:
+            raise TwitchEventSubError("EventSub AutoMod decision status is invalid.")
+        data["status"] = status
+        occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "AutoMod decision")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=event["user_id"], occurred_at=occurred_at,
+        delivery_id=delivery_id, data=data)
+
+
+
+def _validated_eventsub_timestamp(value: Any, label: str, *, optional: bool = False) -> str | None:
+    """Validate an EventSub RFC3339 timestamp before exposing it to trigger actions."""
+    if optional and value is None:
+        return None
+    if (not isinstance(value, str) or not value.strip() or len(value) > 80
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+        raise TwitchEventSubError(f"EventSub {label} timestamp is invalid.")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError(f"EventSub {label} timestamp is invalid.") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise TwitchEventSubError(f"EventSub {label} timestamp must include a timezone.")
+    return value
+AD_BREAK_BEGIN_TYPE = "channel.ad_break.begin"
+AD_BREAK_BEGIN_VERSION = "1"
+
+
+
+BAN_EVENT_TYPES = {"channel.ban", "channel.unban"}
+BAN_EVENT_VERSION = "1"
+
+
+def build_ban_subscription(*, event_type: str, broadcaster_user_id: str,
+                            session_id: str) -> dict[str, Any]:
+    """Build channel.ban/unban subscriptions using broadcaster authorization."""
+    if event_type not in BAN_EVENT_TYPES:
+        raise ValueError("Unsupported Twitch moderation event.")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
+        raise ValueError("Verified Twitch broadcaster and session IDs are required.")
+    return {
+        "type": event_type, "version": BAN_EVENT_VERSION,
+        "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def normalize_ban_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if metadata.get("message_type") != "notification" or event_type not in BAN_EVENT_TYPES:
+        raise TwitchEventSubError("EventSub notification is not a moderation event.")
+    if metadata.get("subscription_version") != BAN_EVENT_VERSION:
+        raise TwitchEventSubError("EventSub moderation version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "moderation event")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub moderation notification is for a different broadcaster.")
+    for key in ("broadcaster_user_id", "moderator_user_id", "user_id"):
+        if not _safe_twitch_user_id(event.get(key)):
+            raise TwitchEventSubError("EventSub moderation identity is invalid.")
+    data = {"broadcaster_user_id": broadcaster_user_id,
+            "moderator_user_id": event["moderator_user_id"],
+            "user_id": event["user_id"]}
+    for key in ("broadcaster_user_login", "broadcaster_user_name",
+                "moderator_user_login", "moderator_user_name",
+                "user_login", "user_name"):
+        value = event.get(key)
+        if not _safe_eventsub_text(value, maximum=256):
+            raise TwitchEventSubError("EventSub moderation participant details are invalid.")
+        data[key] = value
+    if event_type == "channel.ban":
+        reason = event.get("reason")
+        if not _safe_eventsub_text(reason, maximum=500, allow_empty=True):
+            raise TwitchEventSubError("EventSub ban reason is invalid.")
+        data["reason"] = reason
+        data["is_permanent"] = event.get("is_permanent")
+        if not isinstance(data["is_permanent"], bool):
+            raise TwitchEventSubError("EventSub ban permanence is invalid.")
+        ends_at = event.get("ends_at")
+        if data["is_permanent"]:
+            if ends_at is not None:
+                raise TwitchEventSubError("A permanent EventSub ban cannot have an end timestamp.")
+            data["ends_at"] = None
+        else:
+            data["ends_at"] = _validated_eventsub_timestamp(ends_at, "ban end")
+        data["banned_at"] = _validated_eventsub_timestamp(event.get("banned_at"), "ban start")
+    else:
+        # channel.unban does not report whether a ban or timeout was removed.
+        # Do not manufacture ban-only fields or imply permanence.
+        data["reason"] = None
+        data["is_permanent"] = None
+        data["ends_at"] = None
+        data["banned_at"] = None
+    occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "moderation event")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=event["user_id"], occurred_at=occurred_at, delivery_id=delivery_id, data=data)
+
+def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id: str,
+                                        session_id: str) -> dict[str, Any]:
+    if not isinstance(event_type, str) or event_type not in STREAM_EVENT_TYPES:
+        raise ValueError("Unsupported Twitch stream lifecycle event.")
+    values = (broadcaster_user_id, session_id)
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
+        raise ValueError("Verified Twitch broadcaster and session IDs are required.")
+    return {
+        "type": event_type, "version": "1",
+        "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def build_ad_break_begin_subscription(*, broadcaster_user_id: str, session_id: str) -> dict[str, Any]:
+    values = (broadcaster_user_id, session_id)
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
+        raise ValueError("Verified Twitch broadcaster and session IDs are required.")
+    return {
+        "type": AD_BREAK_BEGIN_TYPE, "version": AD_BREAK_BEGIN_VERSION,
+        "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
+                                           broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if (metadata.get("message_type") != "notification"
+            or metadata.get("subscription_type") != AD_BREAK_BEGIN_TYPE):
+        raise TwitchEventSubError("EventSub notification is not an ad-break-begin event.")
+    if metadata.get("subscription_version") != AD_BREAK_BEGIN_VERSION:
+        raise TwitchEventSubError("EventSub ad-break version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "ad-break event")
+    if not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(event.get("broadcaster_user_id")) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub ad-break notification is for a different broadcaster.")
+    duration = event.get("duration_seconds")
+    automatic = event.get("is_automatic")
+    started_at = event.get("started_at")
+    if (isinstance(duration, bool) or not isinstance(duration, int)
+            or not 0 <= duration <= 86400
+            or not isinstance(automatic, bool)
+            or not isinstance(started_at, str) or not started_at.strip() or len(started_at) > 80
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in started_at)):
+        raise TwitchEventSubError("EventSub ad-break details are invalid.")
+    # Twitch documents started_at as the start of this ad break. Validate it
+    # before publishing it as occurred_at; a non-empty string is not enough.
+    try:
+        parsed_started_at = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError("EventSub ad-break start timestamp is invalid.") from None
+    if parsed_started_at.tzinfo is None or parsed_started_at.utcoffset() is None:
+        raise TwitchEventSubError("EventSub ad-break start timestamp must include a timezone.")
+    data = {
+        "broadcaster_user_id": broadcaster_user_id,
+        "duration_seconds": duration,
+        "started_at": started_at,
+        "is_automatic": automatic,
+    }
+    for field in ("broadcaster_user_login", "broadcaster_user_name",
+                  "requester_user_id", "requester_user_login", "requester_user_name"):
+        value = event.get(field)
+        if value is not None:
+            valid = (_safe_twitch_user_id(value)
+                     if field in {"broadcaster_user_id", "requester_user_id"}
+                     else _safe_eventsub_text(value, maximum=256))
+            if not valid:
+                raise TwitchEventSubError("EventSub ad-break participant identity is invalid.")
+            data[field] = value
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=AD_BREAK_BEGIN_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=data.get("requester_user_id"), occurred_at=started_at,
+        delivery_id=delivery_id, data=data,
+    )
+
+
+def build_follow_subscription(*, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, Any]:
+    values = (broadcaster_user_id, moderator_user_id, session_id)
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(moderator_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
+        raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
+    return {
+        "type": FOLLOW_EVENT_TYPE, "version": FOLLOW_EVENT_VERSION,
+        "condition": {"broadcaster_user_id": broadcaster_user_id.strip(),
+                      "moderator_user_id": moderator_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != FOLLOW_EVENT_TYPE:
+        raise TwitchEventSubError("EventSub notification is not a follow event.")
+    if metadata.get("subscription_version") != FOLLOW_EVENT_VERSION:
+        raise TwitchEventSubError("EventSub follow version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "follow event")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(event.get("broadcaster_user_id"))
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub follow notification is for a different broadcaster.")
+    broadcaster_login = event.get("broadcaster_user_login")
+    broadcaster_name = event.get("broadcaster_user_name")
+    user_id, login, display, followed_at = event.get("user_id"), event.get("user_login"), event.get("user_name"), event.get("followed_at")
+    values = ((broadcaster_login, 256), (broadcaster_name, 256),
+              (user_id, 256), (login, 256), (display, 256), (followed_at, 80))
+    if (not _safe_twitch_user_id(user_id)
+            or not all(isinstance(value, str) and value.strip() and len(value) <= limit
+                       and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+                       for value, limit in values if value is not user_id)):
+        raise TwitchEventSubError("EventSub follow broadcaster, follower identity or timestamp is invalid.")
+    # EventSub v2's followed_at is an RFC3339 timestamp. A merely non-empty
+    # string is not a usable event time and must not reach trigger variables.
+    try:
+        parsed_followed_at = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError("EventSub follow timestamp is invalid.") from None
+    if parsed_followed_at.tzinfo is None or parsed_followed_at.utcoffset() is None:
+        raise TwitchEventSubError("EventSub follow timestamp must include a timezone.")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=FOLLOW_EVENT_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=user_id, occurred_at=followed_at,
+        delivery_id=delivery_id,
+        data={"broadcaster_user_id": broadcaster_user_id,
+              "broadcaster_user_login": broadcaster_login,
+              "broadcaster_user_name": broadcaster_name,
+              "user_id": user_id, "user_login": login,
+              "user_name": display, "followed_at": followed_at},
+    )
+
+
+def build_raid_subscription(*, broadcaster_user_id: str, session_id: str) -> dict[str, Any]:
+    values = (broadcaster_user_id, session_id)
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
+        raise ValueError("Verified Twitch broadcaster and session IDs are required.")
+    return {
+        "type": RAID_EVENT_TYPE, "version": RAID_EVENT_VERSION,
+        "condition": {"to_broadcaster_user_id": broadcaster_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+SUBSCRIPTION_EVENT_TYPES = {
+    "channel.subscribe", "channel.subscription.gift",
+    "channel.subscription.message", "channel.subscription.end",
+}
+
+
+def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in SUBSCRIPTION_EVENT_TYPES:
+        raise TwitchEventSubError("EventSub notification is not a supported subscription event.")
+    if metadata.get("subscription_version") != "1":
+        raise TwitchEventSubError("EventSub subscription version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "subscription event")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(event.get("broadcaster_user_id"))
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub subscription notification is for a different broadcaster.")
+    broadcaster_login = event.get("broadcaster_user_login")
+    broadcaster_name = event.get("broadcaster_user_name")
+    if not all(
+        isinstance(value, str) and value.strip() and len(value) <= 256
+        and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+        for value in (broadcaster_login, broadcaster_name)
+    ):
+        raise TwitchEventSubError("EventSub subscription broadcaster identity is incomplete.")
+    data = {
+        "broadcaster_user_id": broadcaster_user_id,
+        "broadcaster_user_login": broadcaster_login,
+        "broadcaster_user_name": broadcaster_name,
+    }
+    for key in (
+        "user_id", "user_login", "user_name", "tier", "is_gift", "is_free_trial",
+        "is_anonymous", "total", "cumulative_total", "is_prime", "gifter_is_sub_tenure",
+        "cumulative_months", "streak_months", "duration_months", "gifter_user_id",
+        "gifter_user_login", "gifter_user_name",
+    ):
+        if key in event:
+            value = event[key]
+            boolean_fields = {"is_gift", "is_free_trial", "is_anonymous", "is_prime", "gifter_is_sub_tenure"}
+            numeric_fields = {"total", "cumulative_total", "cumulative_months", "streak_months", "duration_months"}
+            if key in boolean_fields and value is not None and not isinstance(value, bool):
+                raise TwitchEventSubError("EventSub subscription boolean field is invalid.")
+            if key in numeric_fields and value is not None and (
+                    isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > 10000000):
+                raise TwitchEventSubError("EventSub subscription numeric field is invalid.")
+            if key not in boolean_fields | numeric_fields and value is not None and (
+                    not _safe_eventsub_text(value, maximum=512)):
+                raise TwitchEventSubError("EventSub subscription text field is invalid.")
+            data[key] = value
+    message = event.get("message")
+    if message is not None:
+        message = _object(message, "subscription message")
+        text_value = message.get("text")
+        if not _safe_eventsub_text(text_value, maximum=5000, allow_empty=True):
+            raise TwitchEventSubError("EventSub subscription message is invalid.")
+        data["message"] = {"text": text_value}
+
+    # Validate the distinct EventSub schemas instead of accepting a partially
+    # populated envelope as a real subscription lifecycle event.
+    tier = data.get("tier")
+    # Validate the untrusted provider value's type before set membership:
+    # JSON arrays/objects are unhashable and must become a contained contract
+    # error, not leak TypeError out of the EventSub notification boundary.
+    if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
+        raise TwitchEventSubError("EventSub subscription tier is invalid.")
+    if event_type == "channel.subscription.gift":
+        if (not isinstance(data.get("is_anonymous"), bool)
+                or isinstance(data.get("total"), bool)
+                or not isinstance(data.get("total"), int)
+                or data["total"] < 1 or data["total"] > 10000000):
+            raise TwitchEventSubError("EventSub gifted subscription details are incomplete.")
+        # Twitch omits gifter identity for anonymous gifts; non-anonymous gifts
+        # must carry all three stable/display identity fields.
+        if not data["is_anonymous"] and not all(
+                _safe_eventsub_text(data.get(key), maximum=256)
+                for key in ("user_id", "user_login", "user_name")):
+            raise TwitchEventSubError("EventSub gifter identity is incomplete.")
+    else:
+        if not all(_safe_eventsub_text(data.get(key), maximum=256)
+                   for key in ("user_id", "user_login", "user_name")):
+            raise TwitchEventSubError("EventSub subscriber identity is incomplete.")
+        if event_type in {"channel.subscribe", "channel.subscription.end"}:
+            if not isinstance(data.get("is_gift"), bool):
+                raise TwitchEventSubError("EventSub subscription gift flag is invalid.")
+        if event_type == "channel.subscription.message":
+            if ("message" not in data or isinstance(data.get("cumulative_months"), bool)
+                    or not isinstance(data.get("cumulative_months"), int)
+                    or data["cumulative_months"] < 1 or data["cumulative_months"] > 10000000):
+                raise TwitchEventSubError("EventSub subscription message details are incomplete.")
+
+    actor_id = data.get("user_id")
+    if actor_id is not None and not _safe_twitch_user_id(actor_id):
+        raise TwitchEventSubError("EventSub subscriber identity is invalid.")
+    gifter_id = data.get("gifter_user_id")
+    if gifter_id is not None and not _safe_twitch_user_id(gifter_id):
+        raise TwitchEventSubError("EventSub gifter identity is invalid.")
+    occurred_at = _validated_eventsub_timestamp(
+        metadata.get("message_timestamp"), "subscription",
+    )
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id if isinstance(actor_id, str) else None,
+        occurred_at=occurred_at,
+        delivery_id=delivery_id, data=data,
+    )
+
+
+def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    """Normalize Twitch redemption status updates using the same bounded identity contract."""
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if metadata.get("subscription_type") != REWARD_REDEMPTION_UPDATE_TYPE:
+        raise TwitchEventSubError("EventSub notification is not a custom reward redemption update.")
+    if metadata.get("subscription_version") != "1":
+        raise TwitchEventSubError("EventSub reward redemption update version is unsupported.")
+    normalized_frame = dict(frame)
+    normalized_metadata = dict(metadata)
+    normalized_metadata["subscription_type"] = REWARD_REDEMPTION_TYPE
+    normalized_frame["metadata"] = normalized_metadata
+    event = normalize_reward_redemption_notification(
+        normalized_frame, broadcaster_user_id=broadcaster_user_id,
+        allow_status_updates=True,
+    )
+    updated_at = _validated_eventsub_timestamp(
+        metadata.get("message_timestamp"), "reward redemption update",
+    )
+    return NormalizedEvent(
+        provider=event.provider, platform=event.platform,
+        event_type="channel.reward_redemption_update",
+        channel_id=event.channel_id, account_id=event.account_id, actor_id=event.actor_id,
+        occurred_at=updated_at, delivery_id=event.delivery_id,
+        data=dict(event.data),
+    )
+
+
+def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcaster_user_id: str,
+                                             allow_status_updates: bool = False) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if (metadata.get("message_type") != "notification"
+            or metadata.get("subscription_type") != REWARD_REDEMPTION_TYPE):
+        raise TwitchEventSubError("EventSub notification is not a custom reward redemption.")
+    # Both redemption.add and redemption.update use EventSub version 1.
+    # Validate the envelope contract before interpreting the nested payload;
+    # a future/unknown schema version must not be silently parsed as v1.
+    if metadata.get("subscription_version") != "1":
+        raise TwitchEventSubError("EventSub reward redemption version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "reward redemption")
+    if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(event.get("broadcaster_user_id")) or event.get("broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub reward redemption is for a different broadcaster.")
+    broadcaster_login = event.get("broadcaster_user_login")
+    broadcaster_name = event.get("broadcaster_user_name")
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
+           or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+           for value in (broadcaster_login, broadcaster_name)):
+        raise TwitchEventSubError("EventSub reward broadcaster identity is incomplete.")
+    user_id, login, display = event.get("user_id"), event.get("user_login"), event.get("user_name")
+    if not _safe_twitch_user_id(user_id) or not all(_safe_eventsub_text(value, maximum=256)
+               for value in (login, display)):
+        raise TwitchEventSubError("EventSub reward redeemer identity is incomplete.")
+    redemption_id = event.get("id")
+    redeemed_at = event.get("redeemed_at")
+    status = event.get("status")
+    user_input = event.get("user_input", "")
+    if (not _safe_eventsub_text(redemption_id, maximum=256)
+            or not isinstance(status, str) or status not in {"unfulfilled", "fulfilled", "canceled"}
+            or not _safe_eventsub_text(user_input, maximum=5000, allow_empty=True)):
+        raise TwitchEventSubError("EventSub reward redemption metadata is invalid.")
+    # Creation notifications must start unfulfilled. The update normalizer
+    # opts into terminal statuses so those transitions can be synchronized
+    # without ever being mistaken for a new redemption by the event router.
+    if not allow_status_updates and status != "unfulfilled":
+        raise TwitchEventSubError("New EventSub reward redemption must be unfulfilled.")
+    redeemed_at = _validated_eventsub_timestamp(redeemed_at, "reward redemption")
+    reward = _object(event.get("reward"), "reward")
+    reward_id, title, prompt, cost = (
+        reward.get("id"), reward.get("title"), reward.get("prompt"), reward.get("cost")
+    )
+    if (not _safe_eventsub_text(reward_id, maximum=256)
+            or not _safe_eventsub_text(title, maximum=256)
+            or not _safe_eventsub_text(prompt, maximum=1000, allow_empty=True)
+            or isinstance(cost, bool) or not isinstance(cost, int) or not 0 <= cost <= 10000000):
+        raise TwitchEventSubError("EventSub reward definition is invalid.")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=user_id, occurred_at=redeemed_at,
+        delivery_id=delivery_id,
+        data={
+            "broadcaster_user_id": broadcaster_user_id,
+            "broadcaster_user_login": broadcaster_login,
+            "broadcaster_user_name": broadcaster_name,
+            "redemption_id": redemption_id,
+            "user_id": user_id, "user_login": login, "user_name": display,
+            "user_input": user_input, "status": status, "redeemed_at": redeemed_at,
+            "reward": {"id": reward_id, "title": title, "prompt": prompt, "cost": cost},
+        },
+    )
+
+
+def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != RAID_EVENT_TYPE:
+        raise TwitchEventSubError("EventSub notification is not a raid event.")
+    if metadata.get("subscription_version") != RAID_EVENT_VERSION:
+        raise TwitchEventSubError("EventSub raid version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "raid event")
+    if event.get("to_broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub raid notification is for a different broadcaster.")
+    source_values = (
+        event.get("from_broadcaster_user_id"), event.get("from_broadcaster_user_login"),
+        event.get("from_broadcaster_user_name"),
+    )
+    target_values = (
+        event.get("to_broadcaster_user_id"), event.get("to_broadcaster_user_login"),
+        event.get("to_broadcaster_user_name"),
+    )
+    if (not all(_safe_twitch_user_id(value) for value in (source_values[0], target_values[0]))
+            or any(not isinstance(value, str) or not value.strip() or len(value) > 256
+                   for value in (source_values[1], source_values[2], target_values[1], target_values[2]))):
+        raise TwitchEventSubError("EventSub raid broadcaster identity is incomplete.")
+    viewers = event.get("viewers")
+    if isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0 or viewers > 10000000:
+        raise TwitchEventSubError("EventSub raid viewer count is invalid.")
+    occurred_at = metadata.get("message_timestamp")
+    if (not isinstance(occurred_at, str) or not occurred_at.strip() or len(occurred_at) > 80
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in occurred_at)):
+        raise TwitchEventSubError("EventSub raid timestamp is invalid.")
+    try:
+        parsed_occurred_at = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError("EventSub raid timestamp is invalid.") from None
+    if parsed_occurred_at.tzinfo is None or parsed_occurred_at.utcoffset() is None:
+        raise TwitchEventSubError("EventSub raid timestamp must include a timezone.")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=RAID_EVENT_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=source_values[0],
+        occurred_at=occurred_at,
+        delivery_id=delivery_id,
+        data={
+            "from_broadcaster_user_id": source_values[0],
+            "from_broadcaster_user_login": source_values[1],
+            "from_broadcaster_user_name": source_values[2],
+            "to_broadcaster_user_id": target_values[0],
+            "to_broadcaster_user_login": target_values[1],
+            "to_broadcaster_user_name": target_values[2],
+            "viewers": viewers,
+        },
+    )
+
+
+def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
+                                            broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification"
+            or not isinstance(event_type, str) or event_type not in STREAM_EVENT_TYPES):
+        raise TwitchEventSubError("EventSub notification is not a supported stream lifecycle event.")
+    if metadata.get("subscription_version") != "1":
+        raise TwitchEventSubError("EventSub stream lifecycle version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "stream event")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(event.get("broadcaster_user_id"))
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub stream notification is for a different broadcaster.")
+    login = event.get("broadcaster_user_login")
+    display = event.get("broadcaster_user_name")
+    # Twitch's stream.online/offline event schemas require the stream identity,
+    # broadcaster profile and original stream start timestamp. Do not silently
+    # downgrade malformed required fields into a partially populated event:
+    # trigger consumers must see either the documented contract or no event.
+    stream_id = event.get("id")
+    stream_type = event.get("type")
+    timestamp = event.get("started_at")
+    if (not isinstance(stream_id, str) or not stream_id.strip() or len(stream_id) > 256
+            or not isinstance(stream_type, str) or not stream_type.strip() or len(stream_type) > 64
+            or not isinstance(login, str) or not login.strip() or len(login) > 256
+            or not isinstance(display, str) or not display.strip() or len(display) > 256
+            or not isinstance(timestamp, str) or not timestamp.strip() or len(timestamp) > 80):
+        raise TwitchEventSubError("EventSub stream identity or metadata is incomplete.")
+    if any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF
+           for value in (stream_id, stream_type, login, display, timestamp)
+           for char in value):
+        raise TwitchEventSubError("EventSub stream metadata contains invalid characters.")
+    # started_at is the original stream start instant, not the EventSub
+    # envelope delivery time. Require a real timezone-aware timestamp before
+    # exposing it to trigger actions as startedAt.
+    try:
+        parsed_started_at = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError("EventSub stream start timestamp is invalid.") from None
+    if parsed_started_at.tzinfo is None or parsed_started_at.utcoffset() is None:
+        raise TwitchEventSubError("EventSub stream start timestamp must include a timezone.")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None, occurred_at=timestamp,
+        delivery_id=delivery_id,
+        data={"broadcaster_user_id": broadcaster_user_id,
+              "broadcaster_user_login": login, "broadcaster_user_name": display,
+              "stream_id": stream_id, "stream_type": stream_type, "started_at": timestamp},
+    )
+
+
+_TIMEOUT = (5, 15)
+_SUBSCRIPTION_TIMEOUT = (3, 5)  # Bound connect/read stalls for each provider request.
+_MAX_SUBSCRIPTION_RESPONSE_BYTES = 1024 * 1024
+_MAX_INVENTORY_RESPONSE_BYTES = 4 * 1024 * 1024
+_MAX_FRAME_BYTES = 256 * 1024
+_MAX_KEEPALIVE_SECONDS = 600
+
+
+class TwitchEventSubError(RuntimeError):
+    """Sanitized EventSub protocol or subscription failure."""
+
+
+class TwitchEventSubConflictError(TwitchEventSubError):
+    """The provider reports a subscription conflict; inventory must be refreshed."""
+
+
+class TwitchEventSubAuthenticationError(TwitchEventSubError):
+    pass
+
+
+class TwitchEventSubTransientError(TwitchEventSubError):
+    pass
+
+
+class TwitchEventSubShutdownError(TwitchEventSubError):
+    """An EventSub operation was abandoned between provider requests."""
+
+
+class TwitchEventSubDeadlineError(TwitchEventSubTransientError):
+    """The bounded EventSub reconciliation budget was exhausted."""
+
+
+def _object(value: Any, label: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise TwitchEventSubError(f"EventSub {label} is invalid.")
+    return value
+
+
+def _safe_eventsub_text(value: Any, *, maximum: int, allow_empty: bool = False) -> bool:
+    """Return whether provider text is bounded, UTF-8-safe and free of controls."""
+    return (
+        isinstance(value, str)
+        and len(value) <= maximum
+        and (allow_empty or bool(value.strip()))
+        and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+    )
+
+
+
+def _close_eventsub_response(response: Any) -> None:
+    """Release an HTTP response without masking the request's actual outcome."""
+    close = getattr(response, "close", None)
+    if callable(close):
+        try:
+            close()
+        except Exception:
+            # Cleanup must not replace the original API result or exception.
+            pass
+
+
+def _safe_twitch_user_id(value: Any) -> bool:
+    """Twitch account IDs are bounded decimal strings, never arbitrary provider text."""
+    return isinstance(value, str) and value.isascii() and value.isdigit() and 1 <= len(value) <= 32
+
+def _validate_eventsub_condition_account_ids(condition: Any) -> bool:
+    """Reject malformed Twitch account identifiers anywhere in a condition."""
+    pending = [condition]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, dict):
+            for key, value in current.items():
+                if not isinstance(key, str) or not key or len(key) > 128:
+                    return False
+                if key.endswith("_user_id") and not _safe_twitch_user_id(value):
+                    return False
+                if isinstance(value, (dict, list)):
+                    pending.append(value)
+                elif (value is not None
+                      and (not isinstance(value, (str, int, float, bool))
+                           or (isinstance(value, float) and not math.isfinite(value)))):
+                    return False
+        elif isinstance(current, list):
+            pending.extend(value for value in current if isinstance(value, (dict, list)))
+    return True
+
+
+def _reject_eventsub_json_constant(value: str):
+    raise ValueError("Invalid JSON constant.")
+
+
+def _unique_eventsub_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key.")
+        result[key] = value
+    return result
+
+
+def _validate_eventsub_unicode(value: Any) -> None:
+    pending = [value]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, str):
+            try:
+                current.encode("utf-8")
+            except UnicodeEncodeError:
+                raise TwitchEventSubError("EventSub frame is not valid UTF-8.") from None
+        elif isinstance(current, dict):
+            pending.extend(current.keys())
+            pending.extend(current.values())
+        elif isinstance(current, list):
+            pending.extend(current)
+
+
+def parse_eventsub_frame(raw: str | bytes) -> dict[str, Any]:
+    if isinstance(raw, bytes):
+        if len(raw) > _MAX_FRAME_BYTES:
+            raise TwitchEventSubError("EventSub frame exceeds the size limit.")
+        try:
+            raw = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            raise TwitchEventSubError("EventSub frame is not valid UTF-8.") from None
+    if not isinstance(raw, str):
+        raise TwitchEventSubError("EventSub frame is invalid.")
+    try:
+        encoded_size = len(raw.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise TwitchEventSubError("EventSub frame is not valid UTF-8.") from None
+    if encoded_size > _MAX_FRAME_BYTES:
+        raise TwitchEventSubError("EventSub frame exceeds the size limit.")
+    try:
+        payload = json.loads(
+            raw,
+            parse_constant=_reject_eventsub_json_constant,
+            object_pairs_hook=_unique_eventsub_json_object,
+        )
+    except (ValueError, TypeError, RecursionError):
+        # Deeply nested but size-bounded JSON can exceed the stdlib decoder's
+        # recursion limit. Treat it as an invalid frame, not a worker crash.
+        raise TwitchEventSubError("EventSub frame is not valid JSON.") from None
+    _validate_eventsub_unicode(payload)
+    frame = _object(payload, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    message_type = metadata.get("message_type")
+    if not isinstance(message_type, str) or len(message_type) > 64:
+        raise TwitchEventSubError("EventSub message type is invalid.")
+    if message_type in {"notification", "session_welcome", "session_reconnect", "revocation"}:
+        message_id = metadata.get("message_id")
+        if not isinstance(message_id, str) or not message_id or len(message_id) > 256:
+            raise TwitchEventSubError("EventSub message identity is missing.")
+    return frame
+
+
+def build_chat_message_subscription(*, broadcaster_user_id: str, bot_user_id: str,
+                                     session_id: str) -> dict[str, Any]:
+    values = (broadcaster_user_id, bot_user_id, session_id)
+    if any(not _safe_eventsub_text(value, maximum=256) for value in values):
+        raise ValueError("Verified Twitch broadcaster, bot and session IDs are required.")
+    return {
+        "type": CHAT_MESSAGE_TYPE,
+        "version": CHAT_MESSAGE_VERSION,
+        "condition": {
+            "broadcaster_user_id": broadcaster_user_id.strip(),
+            "user_id": bot_user_id.strip(),
+        },
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def build_chat_notification_subscription(*, broadcaster_user_id: str, bot_user_id: str,
+                                         session_id: str) -> dict[str, Any]:
+    """Subscribe to structured system notices, including Shared Chat raid notices."""
+    values = (broadcaster_user_id, bot_user_id, session_id)
+    if any(not _safe_eventsub_text(value, maximum=256) for value in values):
+        raise ValueError("Verified Twitch broadcaster, bot and session IDs are required.")
+    return {"type": CHAT_NOTIFICATION_TYPE, "version": CHAT_NOTIFICATION_VERSION,
+            "condition": {"broadcaster_user_id": broadcaster_user_id.strip(), "user_id": bot_user_id.strip()},
+            "transport": {"method": "websocket", "session_id": session_id.strip()}}
+
+def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
+                                            broadcaster_user_id: str) -> NormalizedEvent | None:
+    """Normalize structured raid notices from channel.chat.notification.
+
+    Twitch uses raid for a notice in the subscribed channel and shared_chat_raid
+    when the notice belongs to another participant in the shared-chat session.
+    Both carry the same nested raid identity. Never infer a raider from text.
+    """
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != CHAT_NOTIFICATION_TYPE:
+        raise TwitchEventSubError("EventSub notification is not a chat notification.")
+    if metadata.get("subscription_version") != CHAT_NOTIFICATION_VERSION:
+        raise TwitchEventSubError("EventSub chat notification version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "chat notification event")
+    if event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub chat notification is for a different broadcaster.")
+    notice_type = event.get("notice_type")
+    if not isinstance(notice_type, str):
+        raise TwitchEventSubError("EventSub chat notice type is invalid.")
+    if notice_type not in {"raid", "shared_chat_raid"}:
+        return None
+    raid_field = "shared_chat_raid" if notice_type == "shared_chat_raid" else "raid"
+    raid = _object(event.get(raid_field), raid_field)
+    raider_id, raider_login, raider_name = (
+        raid.get("user_id"), raid.get("user_login"), raid.get("user_name"),
+    )
+    viewers = raid.get("viewer_count")
+    if (not all(isinstance(value, str) and value.strip() and len(value) <= 256
+                for value in (raider_id, raider_login, raider_name))
+            or isinstance(viewers, bool) or not isinstance(viewers, int)
+            or not 0 <= viewers <= 10000000):
+        raise TwitchEventSubError("EventSub raid notice details are invalid.")
+
+    # These fields identify the channel whose chat originated the notice;
+    # they are not the broadcaster who performed the raid.
+    origin_values = (
+        event.get("source_broadcaster_user_id"),
+        event.get("source_broadcaster_user_login"),
+        event.get("source_broadcaster_user_name"),
+    )
+    if any(value is not None for value in origin_values) and not all(
+        isinstance(value, str) and value.strip() and len(value) <= 256
+        for value in origin_values
+    ):
+        raise TwitchEventSubError("EventSub shared-chat source broadcaster identity is incomplete.")
+    target_login = event.get("broadcaster_user_login")
+    target_name = event.get("broadcaster_user_name")
+    for value in (target_login, target_name):
+        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
+            raise TwitchEventSubError("EventSub raid target broadcaster identity is invalid.")
+    timestamp = _validated_eventsub_timestamp(
+        metadata.get("message_timestamp"), "shared-chat raid", optional=True,
+    )
+
+    shared_chat = notice_type == "shared_chat_raid" or origin_values[0] is not None
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=RAID_EVENT_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=raider_id, occurred_at=timestamp, delivery_id=delivery_id,
+        data={
+            "from_broadcaster_user_id": raider_id,
+            "from_broadcaster_user_login": raider_login,
+            "from_broadcaster_user_name": raider_name,
+            "to_broadcaster_user_id": broadcaster_user_id,
+            "to_broadcaster_user_login": target_login,
+            "to_broadcaster_user_name": target_name,
+            "viewers": viewers,
+            "shared_chat": shared_chat,
+            "raid_notice_type": notice_type,
+            "source_broadcaster_user_id": origin_values[0],
+            "source_broadcaster_user_login": origin_values[1],
+            "source_broadcaster_user_name": origin_values[2],
+        },
+    )
+
+def normalize_chat_notification(frame: dict[str, Any], *,
+                                broadcaster_user_id: str,
+                                bot_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != CHAT_MESSAGE_TYPE:
+        raise TwitchEventSubError("EventSub notification is not a chat message.")
+    if metadata.get("subscription_version") != CHAT_MESSAGE_VERSION:
+        raise TwitchEventSubError("EventSub chat message version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "chat event")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(event.get("broadcaster_user_id"))
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub chat notification is for a different broadcaster.")
+    if (not _safe_twitch_user_id(event.get("chatter_user_id"))
+            or not _safe_twitch_user_id(bot_user_id) or event.get("message") is None):
+        raise TwitchEventSubError("EventSub chat event is incomplete.")
+    message = _object(event["message"], "message")
+    text = message.get("text")
+    if not _safe_eventsub_text(text, maximum=4096, allow_empty=True):
+        raise TwitchEventSubError("EventSub chat text is invalid.")
+    actor_id = event.get("chatter_user_id")
+    chat_message_id = event.get("message_id")
+    if not _safe_eventsub_text(chat_message_id, maximum=256):
+        raise TwitchEventSubError("EventSub chat message identity is missing or invalid.")
+    login = event.get("chatter_user_login")
+    display_name = event.get("chatter_user_name")
+    broadcaster_login = event.get("broadcaster_user_login")
+    broadcaster_name = event.get("broadcaster_user_name")
+    if not _safe_twitch_user_id(actor_id):
+        raise TwitchEventSubError("EventSub chatter identity is invalid.")
+    # Twitch's channel.chat.message v1 event contract requires both participant
+    # login/display-name pairs. Treating them as optional silently drops common
+    # Twitch identity variables and makes incomplete provider payloads look valid.
+    for value in (login, display_name, broadcaster_login, broadcaster_name):
+        if (not isinstance(value, str) or not value.strip() or len(value) > 256
+                or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+            raise TwitchEventSubError("EventSub chat participant profile is incomplete or invalid.")
+    color = event.get("color")
+    if color is not None and (not isinstance(color, str) or len(color) > 16
+                              or (color and (len(color) != 7 or not color.startswith("#")
+                                             or any(c not in "0123456789abcdefABCDEF" for c in color[1:])))):
+        raise TwitchEventSubError("EventSub chat color is invalid.")
+    first_message = event.get("first_message")
+    if first_message is not None and not isinstance(first_message, bool):
+        raise TwitchEventSubError("EventSub first-message flag is invalid.")
+    cheer = event.get("cheer")
+    bits = None
+    if cheer is not None:
+        cheer = _object(cheer, "chat cheer")
+        bits = cheer.get("bits")
+        if isinstance(bits, bool) or not isinstance(bits, int) or not 1 <= bits <= 2_147_483_647:
+            raise TwitchEventSubError("EventSub cheer bit count is invalid.")
+    badges = event.get("badges", [])
+    if not isinstance(badges, list) or len(badges) > 100:
+        raise TwitchEventSubError("EventSub chat badges are invalid.")
+    # Broadcaster authority comes from the authenticated EventSub channel
+    # identity, never from a badge attached to an arbitrary chatter.
+    roles = {"broadcaster"} if actor_id == broadcaster_user_id else set()
+    recognized_badges = {"subscriber", "moderator", "vip", "founder"}
+    for badge in badges:
+        if not isinstance(badge, dict):
+            raise TwitchEventSubError("EventSub chat badge is invalid.")
+        set_id = badge.get("set_id")
+        badge_id = badge.get("id")
+        if (not _safe_eventsub_text(set_id, maximum=64)
+                or not _safe_eventsub_text(badge_id, maximum=64)):
+            raise TwitchEventSubError("EventSub chat badge identity is invalid.")
+        normalized_badge = set_id.casefold()
+        if normalized_badge in recognized_badges:
+            roles.add(normalized_badge)
+    timestamp = metadata.get("message_timestamp")
+    if timestamp is not None:
+        if (not isinstance(timestamp, str) or not timestamp.strip() or len(timestamp) > 80
+                or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in timestamp)):
+            raise TwitchEventSubError("EventSub timestamp is invalid.")
+        try:
+            parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        except ValueError:
+            raise TwitchEventSubError("EventSub timestamp is invalid.") from None
+        if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
+            raise TwitchEventSubError("EventSub timestamp must include a timezone.")
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=CHAT_MESSAGE_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id,
+        occurred_at=timestamp, delivery_id=delivery_id,
+        data={
+            "message": text,
+            "message_id": chat_message_id,
+            "user": login or display_name or actor_id,
+            "user_id": actor_id,
+            "user_login": login,
+            "user_name": display_name,
+            "broadcaster_user_id": broadcaster_user_id,
+            "broadcaster_user_login": broadcaster_login,
+            "broadcaster_user_name": broadcaster_name,
+            "bot_user_id": bot_user_id,
+            "message_type": "chat",
+            "roles": sorted(roles),
+            "color": color,
+            "first_message": first_message,
+            "bits": bits,
+        },
+    )
+
+
+def plan_subscription_reconciliation(desired: list[dict[str, Any]],
+                                      inventory: list[dict[str, Any]], *,
+                                      session_id: str) -> dict[str, list[dict[str, Any]]]:
+    """Plan safe, deterministic EventSub reconciliation without side effects.
+
+    Only subscriptions attached to the supplied current WebSocket session are
+    eligible for matching or stale classification. Other sessions are left
+    untouched because their lifecycle may still be active during handoff.
+    """
+    import json
+
+    if not _safe_eventsub_text(session_id, maximum=256):
+        raise ValueError("A valid EventSub session ID is required.")
+    if not isinstance(desired, list) or not isinstance(inventory, list):
+        raise ValueError("EventSub desired state and inventory must be lists.")
+    if len(desired) > 1000 or len(inventory) > 2000:
+        raise ValueError("EventSub reconciliation input exceeds its bound.")
+
+    def canonical(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+    def validate_condition(condition, label):
+        pending = [condition]
+        while pending:
+            current = pending.pop()
+            if isinstance(current, dict):
+                for key, value in current.items():
+                    if not isinstance(key, str) or not key or len(key) > 128:
+                        raise ValueError("An EventSub condition key is invalid.")
+                    if key.endswith("_user_id") and not _safe_twitch_user_id(value):
+                        raise ValueError("An EventSub account ID is invalid.")
+                    if isinstance(value, (dict, list)):
+                        pending.append(value)
+                    elif (value is not None
+                          and (not isinstance(value, (str, int, float, bool))
+                               or (isinstance(value, float) and not math.isfinite(value)))):
+                        raise ValueError("An EventSub condition is not JSON-compatible.")
+            elif isinstance(current, list):
+                pending.extend(value for value in current if isinstance(value, (dict, list)))
+
+    desired_by_key = {}
+    for spec in desired:
+        if not isinstance(spec, dict):
+            raise ValueError("An EventSub desired subscription is invalid.")
+        kind, version = spec.get("type"), spec.get("version")
+        condition, transport = spec.get("condition"), spec.get("transport")
+        if (not isinstance(kind, str) or not kind or len(kind) > 128
+                or not isinstance(version, str) or not version or len(version) > 32
+                or not isinstance(condition, dict) or not isinstance(transport, dict)
+                or transport.get("method") != "websocket"):
+            raise ValueError("An EventSub desired subscription is invalid.")
+        if set(transport) - {"method", "session_id"}:
+            raise ValueError("An EventSub desired transport contains unsupported fields.")
+        if transport.get("session_id") != session_id:
+            raise ValueError("An EventSub desired subscription targets another session.")
+        validate_condition(condition, "desired")
+        try:
+            condition_key = canonical(condition)
+        except (TypeError, ValueError):
+            raise ValueError("An EventSub desired condition is not JSON-compatible.") from None
+        key = (kind, version, condition_key, "websocket", session_id)
+        if key in desired_by_key:
+            raise ValueError("Duplicate EventSub desired subscription signature.")
+        desired_by_key[key] = {
+            "type": kind, "version": version, "condition": condition,
+            "transport": {"method": "websocket", "session_id": session_id},
+        }
+
+    seen_ids = set()
+    eligible = []
+    unrelated = []
+    for record in inventory:
+        if not isinstance(record, dict):
+            raise ValueError("An EventSub inventory record is invalid.")
+        sub_id, kind, version, status = (record.get("id"), record.get("type"),
+                                         record.get("version"), record.get("status"))
+        condition, transport = record.get("condition"), record.get("transport")
+        if (not isinstance(sub_id, str) or not sub_id or len(sub_id) > 256
+                or sub_id in seen_ids or not isinstance(kind, str) or not kind
+                or not isinstance(version, str) or not version
+                or not isinstance(status, str) or not status
+                or not isinstance(condition, dict) or not isinstance(transport, dict)
+                or not isinstance(transport.get("method"), str)):
+            raise ValueError("An EventSub inventory record is invalid.")
+        seen_ids.add(sub_id)
+        record_session = transport.get("session_id")
+        if record_session is not None and not isinstance(record_session, str):
+            raise ValueError("An EventSub inventory session is invalid.")
+        validate_condition(condition, "inventory")
+        try:
+            condition_key = canonical(condition)
+        except (TypeError, ValueError):
+            raise ValueError("An EventSub inventory condition is not JSON-compatible.") from None
+        if record_session != session_id or transport.get("method") != "websocket":
+            unrelated.append({"id": sub_id, "type": kind, "status": status,
+                              "session_id": record_session})
+            continue
+        eligible.append((record, (kind, version, condition_key, "websocket", session_id),
+                         (kind, condition_key)))
+
+    matched, missing, stale, consumed = [], [], [], set()
+    for key in sorted(desired_by_key):
+        spec = desired_by_key[key]
+        exact = [entry for entry in eligible if entry[1] == key and entry[0]["status"] == "enabled"]
+        if exact:
+            chosen = min(exact, key=lambda entry: entry[0]["id"])
+            matched.append({"desired": spec, "subscription_id": chosen[0]["id"], "status": "enabled"})
+            consumed.add(chosen[0]["id"])
+        else:
+            missing.append(spec)
+
+    desired_families = {(key[0], key[2]) for key in desired_by_key}
+    for record, key, family in eligible:
+        if family in desired_families and record["id"] not in consumed:
+            stale.append({"id": record["id"], "type": record["type"],
+                          "version": record["version"], "status": record["status"],
+                          "session_id": session_id})
+        elif family not in desired_families:
+            unrelated.append({"id": record["id"], "type": record["type"],
+                              "status": record["status"], "session_id": session_id})
+    matched.sort(key=lambda item: (item["desired"]["type"], item["desired"]["version"],
+                                   canonical(item["desired"]["condition"])))
+    missing.sort(key=lambda item: (item["type"], item["version"], canonical(item["condition"])))
+    stale.sort(key=lambda item: (item["type"], item["version"], item["id"]))
+    unrelated.sort(key=lambda item: (item["type"], item["id"]))
+    return {"matched": matched, "missing": missing, "stale": stale,
+            "unrelated": unrelated}
+
+
+class TwitchEventSubSubscriptionClient:
+    """Create Twitch chat, lifecycle and broadcaster event subscriptions on one user-token socket."""
+
+    def __init__(self, client_id: str, token_provider, *, session=None, monotonic=None):
+        if not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 256:
+            raise ValueError("A valid Twitch application client ID is required.")
+        if not callable(getattr(token_provider, "get_valid_access_token", None)):
+            raise ValueError("A Twitch user-token provider is required.")
+        self.client_id = client_id.strip()
+        self.token_provider = token_provider
+        self.session = session or requests.Session()
+        self._monotonic = monotonic or time.monotonic
+
+    def _remaining_timeout(self, deadline):
+        if deadline is None:
+            return _SUBSCRIPTION_TIMEOUT
+        remaining = deadline - self._monotonic()
+        if remaining <= 0:
+            raise TwitchEventSubDeadlineError("EventSub reconciliation deadline exceeded.")
+        return (max(0.001, min(_SUBSCRIPTION_TIMEOUT[0], remaining)),
+                max(0.001, min(_SUBSCRIPTION_TIMEOUT[1], remaining)))
+
+    def _access_token(self, deadline=None):
+        """Acquire a bounded, usable bearer token for EventSub Helix requests."""
+        timeout_provider = getattr(
+            self.token_provider, "get_valid_access_token_with_timeout_provider", None,
+        )
+        try:
+            if callable(timeout_provider):
+                token = timeout_provider(lambda: self._remaining_timeout(deadline))
+            else:
+                timeout = self._remaining_timeout(deadline)
+                bounded = getattr(self.token_provider, "get_valid_access_token_with_timeout", None)
+                token = bounded(timeout) if callable(bounded) else self.token_provider.get_valid_access_token()
+        except (TwitchUserOAuthTransientError, TwitchEventSubDeadlineError,
+                    TwitchEventSubShutdownError):
+            raise
+        except Exception:
+            raise TwitchEventSubAuthenticationError(
+                "Twitch user authorization is unavailable."
+            ) from None
+        if not isinstance(token, str) or not token.strip():
+            raise TwitchEventSubAuthenticationError(
+                "Twitch user authorization returned an unusable access token."
+            )
+        return token
+
+    def _create_subscription(self, body: dict[str, Any], *, expected_type: str,
+                             session_id: str, deadline=None) -> dict[str, str]:
+        if (not isinstance(body, dict)
+                or body.get("type") != expected_type
+                or not isinstance(body.get("version"), str)
+                or not body.get("version")
+                or not isinstance(body.get("condition"), dict)
+                or not _validate_eventsub_condition_account_ids(body.get("condition"))
+                or not isinstance(body.get("transport"), dict)
+                or body["transport"].get("method") != "websocket"
+                or body["transport"].get("session_id") != session_id
+                or set(body["transport"]) != {"method", "session_id"}
+                or not _safe_eventsub_text(session_id, maximum=256)):
+            raise ValueError("The requested EventSub subscription contract is invalid.")
+        timeout = self._remaining_timeout(deadline)
+        try:
+            token = self._access_token(deadline)
+        except TwitchUserOAuthTransientError:
+            raise TwitchEventSubTransientError("Twitch user authorization is temporarily unavailable.") from None
+        timeout = self._remaining_timeout(deadline)
+        try:
+            response = self.session.post(
+                SUBSCRIPTIONS_URL, json=body,
+                headers={"Authorization": "Bearer " + token,
+                         "Client-Id": self.client_id, "Content-Type": "application/json"},
+                timeout=timeout, stream=True,
+            )
+        except requests.RequestException:
+            raise TwitchEventSubTransientError("Twitch EventSub subscription request failed.") from None
+        try:
+            if response.status_code == 401:
+                raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
+            if response.status_code == 409:
+                raise TwitchEventSubConflictError("Twitch reports an existing EventSub subscription.")
+            if response.status_code == 429 or response.status_code >= 500:
+                raise TwitchEventSubTransientError("Twitch EventSub subscription service is temporarily unavailable.")
+            if response.status_code != 202:
+                raise TwitchEventSubError("Twitch rejected an EventSub subscription.")
+            try:
+                payload = read_bounded_json(response, _MAX_SUBSCRIPTION_RESPONSE_BYTES)
+                record = payload["data"][0]
+                subscription_id = record["id"]
+                status = record["status"]
+                kind = record["type"]
+                accepted_version = record["version"]
+                accepted_condition = record["condition"]
+                transport = record["transport"]
+                accepted_method = transport["method"]
+                accepted_session = transport["session_id"]
+            except requests.RequestException:
+                raise TwitchEventSubTransientError("Twitch EventSub subscription response failed.") from None
+            except (ValueError, TypeError, KeyError, IndexError, RecursionError):
+                raise TwitchEventSubError("Twitch returned an invalid subscription response.") from None
+            if (not _safe_eventsub_text(subscription_id, maximum=256)
+                    or status != "enabled" or kind != expected_type
+                    or not isinstance(accepted_version, str)
+                    or accepted_version != body.get("version")
+                    or not isinstance(accepted_condition, dict)
+                    or not _validate_eventsub_condition_account_ids(accepted_condition)
+                    or accepted_condition != body.get("condition")
+                    or accepted_method != "websocket"
+                    or accepted_session != session_id):
+                raise TwitchEventSubError(
+                    "Twitch did not enable the exact requested EventSub subscription contract."
+                )
+            return {"subscription_id": subscription_id, "status": status,
+                    "session_id": accepted_session, "type": expected_type}
+        finally:
+            _close_eventsub_response(response)
+
+    def list_subscriptions(self, *, status: str | None = None,
+                           max_pages: int = 20, should_stop=None,
+                           deadline=None) -> list[dict[str, Any]]:
+        """Read the authorized account's EventSub inventory with bounded pagination.
+
+        Returns only validated, non-secret subscription metadata. This is
+        intentionally read-only; callers must not infer that deletion or
+        replacement is safe from an inventory snapshot alone.
+        """
+        if status is not None and not _safe_eventsub_text(status, maximum=64):
+            raise ValueError("A valid EventSub status filter is required.")
+        if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 20:
+            raise ValueError("EventSub inventory page bound is invalid.")
+        if should_stop is not None and not callable(should_stop):
+            raise ValueError("EventSub shutdown callback is invalid.")
+        records = []
+        seen_record_ids = set()
+        cursor = None
+        seen_cursors = set()
+        for _ in range(max_pages):
+            if should_stop is not None and should_stop():
+                raise TwitchEventSubShutdownError("EventSub inventory stopped during shutdown.")
+            timeout = self._remaining_timeout(deadline)
+            try:
+                token = self._access_token(deadline)
+            except TwitchUserOAuthTransientError:
+                raise TwitchEventSubTransientError("Twitch user authorization is temporarily unavailable.") from None
+            timeout = self._remaining_timeout(deadline)
+            params = {"first": "100"}
+            if status is not None:
+                params["status"] = status
+            if cursor is not None:
+                params["after"] = cursor
+            try:
+                response = self.session.get(
+                    SUBSCRIPTIONS_URL, params=params,
+                    headers={"Authorization": "Bearer " + token,
+                             "Client-Id": self.client_id},
+                    timeout=timeout, stream=True,
+                )
+            except requests.RequestException:
+                raise TwitchEventSubTransientError("Twitch EventSub inventory request failed.") from None
+            try:
+                if response.status_code == 401:
+                    raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
+                if response.status_code == 429 or response.status_code >= 500:
+                    raise TwitchEventSubTransientError("Twitch EventSub inventory is temporarily unavailable.")
+                if response.status_code != 200:
+                    raise TwitchEventSubError("Twitch rejected the EventSub inventory request.")
+                try:
+                    payload = read_bounded_json(response, _MAX_INVENTORY_RESPONSE_BYTES)
+                    if should_stop is not None and should_stop():
+                        raise TwitchEventSubShutdownError("EventSub inventory stopped during shutdown.")
+                    page = payload["data"]
+                    pagination = payload.get("pagination", {})
+                    if (not isinstance(page, list) or len(page) > 100
+                            or not isinstance(pagination, dict)
+                            or set(pagination) - {"cursor"}):
+                        raise ValueError
+                    for item in page:
+                        if not isinstance(item, dict):
+                            raise ValueError
+                        transport = item["transport"]
+                        condition = item["condition"]
+                        record = {
+                            "id": item["id"], "type": item["type"],
+                            "version": item["version"], "status": item["status"],
+                            "condition": condition,
+                            "transport": {
+                                "method": transport["method"],
+                                "session_id": transport.get("session_id"),
+                            },
+                        }
+                        if (not _safe_eventsub_text(record["id"], maximum=256)
+                                or record["id"] in seen_record_ids
+                                or not _safe_eventsub_text(record["type"], maximum=128)
+                                or not _safe_eventsub_text(record["version"], maximum=32)
+                                or not _safe_eventsub_text(record["status"], maximum=64)
+                                or not isinstance(condition, dict)
+                                or not _validate_eventsub_condition_account_ids(condition)
+                                or record["transport"]["method"] not in {"websocket", "webhook", "conduit"}):
+                            raise ValueError
+                        seen_record_ids.add(record["id"])
+                        if (record["transport"]["session_id"] is not None
+                                and not _safe_eventsub_text(record["transport"]["session_id"], maximum=256)):
+                            raise ValueError
+                        if record["transport"]["method"] == "websocket" and not record["transport"]["session_id"]:
+                            raise ValueError
+                        if record["transport"]["method"] != "websocket" and record["transport"]["session_id"] is not None:
+                            raise ValueError
+                        records.append(record)
+                    next_cursor = pagination.get("cursor")
+                    if next_cursor is None:
+                        return records
+                    if (not _safe_eventsub_text(next_cursor, maximum=2048)
+                            or next_cursor in seen_cursors or next_cursor == cursor):
+                        raise ValueError
+                    seen_cursors.add(next_cursor)
+                    cursor = next_cursor
+                except TwitchEventSubShutdownError:
+                    raise
+                except requests.RequestException:
+                    raise TwitchEventSubTransientError("Twitch EventSub inventory response failed.") from None
+                except (ValueError, TypeError, KeyError, RecursionError):
+                    raise TwitchEventSubError("Twitch returned an invalid EventSub inventory.") from None
+            finally:
+                _close_eventsub_response(response)
+        raise TwitchEventSubError("Twitch EventSub inventory exceeded the pagination limit.")
+
+    def reconcile_subscriptions(self, desired: list[dict[str, Any]], *,
+                                session_id: str, max_conflict_retries: int = 2,
+                                should_stop=None, timeout_seconds: float = 45.0
+                                ) -> dict[str, Any]:
+        """Create missing current-session subscriptions after a fresh inventory read.
+
+        This operation never deletes subscriptions. A provider conflict triggers
+        a bounded inventory refresh; it is accepted only if the exact desired
+        subscription is now enabled. Other conflicts fail closed.
+        """
+        if (isinstance(max_conflict_retries, bool)
+                or not isinstance(max_conflict_retries, int)
+                or not 0 <= max_conflict_retries <= 3):
+            raise ValueError("EventSub conflict retry bound is invalid.")
+        if should_stop is not None and not callable(should_stop):
+            raise ValueError("EventSub shutdown callback is invalid.")
+        if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
+                or not math.isfinite(timeout_seconds)
+                or not 1 <= timeout_seconds <= 180):
+            raise ValueError("EventSub reconciliation timeout is invalid.")
+        import json
+        deadline = self._monotonic() + float(timeout_seconds)
+        def check_shutdown():
+            if should_stop is not None and should_stop():
+                raise TwitchEventSubShutdownError("EventSub reconciliation stopped during shutdown.")
+            self._remaining_timeout(deadline)
+        # Validate and normalize the desired specifications before any network call.
+        plan_subscription_reconciliation(desired, [], session_id=session_id)
+        check_shutdown()
+        inventory = self.list_subscriptions(should_stop=should_stop, deadline=deadline)
+        check_shutdown()
+        plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
+        created = []
+        outcomes = [
+            {"type": item["desired"]["type"], "version": item["desired"]["version"],
+             "condition": item["desired"]["condition"], "status": "matched",
+             "subscription_id": item["subscription_id"]}
+            for item in plan["matched"]
+        ]
+        # Keep locally acknowledged creations authoritative during this call.
+        # A concurrent provider inventory refresh may lag behind a successful
+        # create; dropping those records could make the final plan report a
+        # subscription we just created as missing.
+        confirmed_created_inventory = []
+        conflicts = 0
+        for candidate in list(plan["missing"]):
+            check_shutdown()
+            candidate_conflicts = 0
+            body = {
+                "type": candidate["type"], "version": candidate["version"],
+                "condition": candidate["condition"],
+                "transport": candidate["transport"],
+            }
+            while True:
+                try:
+                    check_shutdown()
+                    result = self._create_subscription(
+                        body, expected_type=candidate["type"], session_id=session_id,
+                        deadline=deadline,
+                    )
+                    created.append(result)
+                    check_shutdown()
+                    confirmed_record = {
+                        "id": result["subscription_id"], "type": candidate["type"],
+                        "version": candidate["version"], "status": "enabled",
+                        "condition": candidate["condition"],
+                        "transport": candidate["transport"],
+                    }
+                    confirmed_created_inventory.append(confirmed_record)
+                    inventory.append(confirmed_record)
+                    outcomes.append({
+                        "type": candidate["type"], "version": candidate["version"],
+                        "condition": candidate["condition"], "status": "created",
+                        "subscription_id": result["subscription_id"],
+                    })
+                    break
+                except TwitchEventSubShutdownError:
+                    raise
+                except TwitchEventSubConflictError:
+                    check_shutdown()
+                    if candidate_conflicts >= max_conflict_retries:
+                        raise
+                    candidate_conflicts += 1
+                    conflicts += 1
+                    inventory = self.list_subscriptions(should_stop=should_stop, deadline=deadline)
+                    check_shutdown()
+                    inventory_ids = {item["id"] for item in inventory}
+                    inventory.extend(
+                        item for item in confirmed_created_inventory
+                        if item["id"] not in inventory_ids
+                    )
+                    refreshed = plan_subscription_reconciliation(
+                        desired, inventory, session_id=session_id,
+                    )
+                    recovered_match = next((
+                        item for item in refreshed["matched"]
+                        if item["desired"]["type"] == candidate["type"]
+                        and item["desired"]["version"] == candidate["version"]
+                        and item["desired"]["condition"] == candidate["condition"]
+                    ), None)
+                    if recovered_match is not None:
+                        outcomes.append({
+                            "type": candidate["type"], "version": candidate["version"],
+                            "condition": candidate["condition"], "status": "matched_after_conflict",
+                            "subscription_id": recovered_match["subscription_id"],
+                        })
+                        break
+                    # A conflict without an exact enabled inventory match is
+                    # not success; retry only this candidate within its budget.
+                    if any(item["type"] == candidate["type"]
+                           and item["version"] == candidate["version"]
+                           and item["condition"] == candidate["condition"]
+                           for item in refreshed["missing"]):
+                        if candidate_conflicts >= max_conflict_retries:
+                            raise
+                        continue
+                    raise TwitchEventSubError(
+                        "EventSub conflict recovery could not classify the desired subscription."
+                    )
+        final_plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
+        outcome_keys = {
+            (item["type"], item["version"],
+             json.dumps(item["condition"], sort_keys=True, separators=(",", ":")))
+            for item in outcomes
+        }
+        for item in final_plan["missing"]:
+            key = (item["type"], item["version"],
+                   __import__("json").dumps(item["condition"], sort_keys=True, separators=(",", ":")))
+            if key not in outcome_keys:
+                outcomes.append({
+                    "type": item["type"], "version": item["version"],
+                    "condition": item["condition"], "status": "missing",
+                })
+        return {"matched": final_plan["matched"], "missing": final_plan["missing"],
+                "stale": final_plan["stale"], "unrelated": final_plan["unrelated"],
+                "created": created, "outcomes": outcomes,
+                "conflicts_recovered": conflicts}
+
+    def subscribe_chat_messages(self, *, broadcaster_user_id: str, bot_user_id: str,
+                                session_id: str) -> dict[str, str]:
+        body = build_chat_message_subscription(
+            broadcaster_user_id=broadcaster_user_id,
+            bot_user_id=bot_user_id, session_id=session_id,
+        )
+        return self._create_subscription(body, expected_type=CHAT_MESSAGE_TYPE,
+                                         session_id=session_id)
+
+    def subscribe_ad_break_begin(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
+        body = build_ad_break_begin_subscription(
+            broadcaster_user_id=broadcaster_user_id, session_id=session_id,
+        )
+        return self._create_subscription(
+            body, expected_type=AD_BREAK_BEGIN_TYPE, session_id=session_id,
+        )
+
+    def subscribe_follows(self, *, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, str]:
+        body = build_follow_subscription(
+            broadcaster_user_id=broadcaster_user_id,
+            moderator_user_id=moderator_user_id, session_id=session_id,
+        )
+        return self._create_subscription(body, expected_type=FOLLOW_EVENT_TYPE, session_id=session_id)
+
+    def subscribe_raids(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
+        body = build_raid_subscription(broadcaster_user_id=broadcaster_user_id, session_id=session_id)
+        return self._create_subscription(body, expected_type=RAID_EVENT_TYPE, session_id=session_id)
+
+    def subscribe_automod_messages(self, *, broadcaster_user_id: str,
+                                    moderator_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        """Subscribe to held AutoMod messages and their approval/denial updates."""
+        results = {}
+        for event_type in sorted(AUTOMOD_MESSAGE_EVENT_TYPES):
+            body = build_automod_message_subscription(
+                event_type=event_type, broadcaster_user_id=broadcaster_user_id,
+                moderator_user_id=moderator_user_id, session_id=session_id,
+            )
+            results[event_type] = self._create_subscription(
+                body, expected_type=event_type, session_id=session_id.strip(),
+            )
+        return results
+
+    def subscribe_moderation(self, *, broadcaster_user_id: str,
+                             session_id: str) -> dict[str, dict[str, str]]:
+        results = {}
+        for event_type in sorted(BAN_EVENT_TYPES):
+            body = build_ban_subscription(event_type=event_type,
+                broadcaster_user_id=broadcaster_user_id, session_id=session_id)
+            results[event_type] = self._create_subscription(
+                body, expected_type=event_type, session_id=session_id.strip())
+        return results
+
+    def subscribe_reward_redemptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
+        """Subscribe to both new redemptions and subsequent status updates."""
+        if (not _safe_twitch_user_id(broadcaster_user_id)
+                or not _safe_eventsub_text(session_id, maximum=256)):
+            raise ValueError("Verified Twitch broadcaster and session IDs are required.")
+        result = {}
+        for event_type in (REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE):
+            body = {
+                "type": event_type, "version": "1",
+                "condition": {"broadcaster_user_id": broadcaster_user_id.strip()},
+                "transport": {"method": "websocket", "session_id": session_id.strip()},
+            }
+            result[event_type] = self._create_subscription(
+                body, expected_type=event_type, session_id=session_id.strip(),
+            )
+        return result[REWARD_REDEMPTION_TYPE]
+
+    def subscribe_channel_subscriptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        """Create broadcaster-authorized subscription notifications on this WebSocket."""
+        results = {}
+        for event_type in (
+            "channel.subscribe", "channel.subscription.gift",
+            "channel.subscription.message", "channel.subscription.end",
+        ):
+            body = {
+                "type": event_type, "version": "1",
+                "condition": {"broadcaster_user_id": broadcaster_user_id},
+                "transport": {"method": "websocket", "session_id": session_id},
+            }
+            try:
+                results[event_type] = self._create_subscription(
+                    body, expected_type=event_type, session_id=session_id,
+                )
+            except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
+                # Authentication and service failures are session-level: let
+                # the worker stop or reconnect rather than reporting a
+                # misleading connected session with missing subscriptions.
+                raise
+            except TwitchEventSubError as exc:
+                # Permanent per-type rejection is isolated so sibling event
+                # types can still be established. Never retain provider text.
+                results[event_type] = {
+                    "status": "unavailable", "reason": type(exc).__name__,
+                }
+        return results
+
+    def subscribe_stream_lifecycle(self, *, broadcaster_user_id: str,
+                                   session_id: str) -> list[dict[str, str]]:
+        results = []
+        for event_type in (STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE):
+            body = build_stream_lifecycle_subscription(
+                event_type=event_type, broadcaster_user_id=broadcaster_user_id,
+                session_id=session_id,
+            )
+            results.append(self._create_subscription(
+                body, expected_type=event_type, session_id=session_id,
+            ))
+        return results
+
+
+class TwitchEventSubWebSocketClient:
+    """Managed EventSub socket with keepalive, welcome and Twitch reconnect handoff.
+
+    The client owns one worker thread. Callbacks run on that thread and must
+    enqueue quickly; they must not perform chat output or blocking work.
+    """
+
+    def __init__(self, *, broadcaster_user_id: str, bot_user_id: str,
+                 subscription_client: TwitchEventSubSubscriptionClient,
+                 on_event, broadcaster_subscription_client=None,
+                 on_status=None, websocket_factory=None,
+                 clock=None, sleeper=None, history_path=None):
+        import time
+        if not callable(on_event):
+            raise ValueError("An event callback is required.")
+        self.broadcaster_user_id = broadcaster_user_id
+        self.bot_user_id = bot_user_id
+        self.subscription_client = subscription_client
+        self.broadcaster_subscription_client = broadcaster_subscription_client
+        self.broadcaster_subscriptions_status = "not_configured"
+        self.broadcaster_subscriptions_error = ""
+        self.optional_subscription_status = {}
+        # Retain the desired optional contracts so a live session can repair
+        # only unavailable event types without rebuilding the WebSocket.
+        self._optional_subscription_specs = {}
+        self._optional_retry_family_cursor = ""
+        self._optional_retry_state = {}
+        self._optional_retry_wakeup = threading.Event()
+        self.required_subscription_status = {"status": "enabled", "reason": ""}
+        self._required_chat_spec = None
+        self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
+        self._subscription_revocations = []
+        self._optional_recovery_history = []
+        self._optional_recovery_history_archive = []
+        self._required_chat_recovery_history = []
+        self._retry_scheduler_metrics = {"required_runs": 0, "optional_runs": 0, "alternations": 0, "last_queue": ""}
+        self.on_event = on_event
+        self.on_status = on_status or (lambda state, detail="": None)
+        self._factory = websocket_factory
+        self._clock = clock or time.monotonic
+        self._stop = threading.Event()
+        self._sleep = sleeper
+        self._thread = None
+        self._lifecycle_lock = threading.RLock()
+        # Serialize notification admission with public shutdown so no new
+        # application callback can begin after stop has been published.
+        # Reentrant because an event callback may synchronously stop its own provider.
+        self._notification_lock = threading.RLock()
+        self._socket_lock = threading.Lock()
+        self._socket = None
+        # Track both sides of a reconnect handoff so stop() can interrupt reads
+        # on the old socket as well as the newly published replacement.
+        self._sockets = []
+        # A close implementation is external code and may itself block. Keep
+        # bounded daemon close workers visible until they actually finish.
+        self._pending_socket_closes = set()
+        # Socket identities remain owned until close succeeds. This set fences
+        # duplicate close workers while stop() and worker retirement race.
+        self._closing_sockets = set()
+        # Failed close attempts retain their socket and a bounded exception type
+        # for safe diagnostics; the next stop() may retry the same handle.
+        self._socket_close_failures = {}
+        self._state_lock = threading.Lock()
+        self._status_lock = threading.RLock()
+        # Serialize complete snapshot/write cycles so concurrent lifecycle,
+        # notification and recovery updates cannot replace a newer file with
+        # an older snapshot.
+        self._history_persistence_lock = threading.Lock()
+        self._state = "stopped"
+        self._connection_history = []
+        self._connection_transition_count = 0
+        self._connection_history_path = Path(history_path) if history_path is not None else None
+        self._connection_history_storage_status = "disabled" if history_path is None else "ready"
+        self._connection_history_storage_error = ""
+        self._connection_history_storage_failures = 0
+        self._connection_history_storage_dirty = False
+        self._next_history_storage_retry = 0.0
+        self._last_activity = 0.0
+        self._keepalive_timeout = 10
+        self._session_id = ""
+        self._session_generation = 0
+        self._session_ready = False
+        self._last_handoff_error = ""
+        self._handoff_failure_count = 0
+        self._notification_admitted = 0
+        self._notification_rejected = 0
+        self._notification_callback_errors = 0
+        # EventSub may redeliver the same provider message after reconnect.
+        # Remember only successfully admitted deliveries and keep the cache bounded.
+        self._notification_delivery_ids = OrderedDict()
+        self._notification_persisted_fingerprints = OrderedDict()
+        self._notification_persisted_deduplication_limit = 512
+        self._notification_duplicate_count = 0
+        self._notification_deduplication_limit = 4096
+        if self._connection_history_path is not None:
+            self._load_connection_history()
+        self._worker_context = threading.local()
+
+    def _wait(self, delay):
+        """Wait for a retry/poll interval, waking immediately on shutdown."""
+        if self._sleep is not None:
+            self._sleep(delay)
+            return self._stop.is_set()
+        return self._stop.wait(max(0.0, delay))
+
+    @property
+    def state(self):
+        with self._state_lock:
+            return self._state
+
+    def _load_connection_history(self):
+        """Load only validated, sanitized connection transitions from disk."""
+        path = self._connection_history_path
+        try:
+            if path.is_symlink():
+                raise ValueError("unsafe_file")
+            raw = path.read_bytes()
+            if len(raw) > 65536:
+                raise ValueError("file_too_large")
+            document = json.loads(raw.decode("utf-8"))
+            records = document.get("records") if isinstance(document, dict) else None
+            schema_version = document.get("schema_version") if isinstance(document, dict) else None
+            if (isinstance(schema_version, bool) or not isinstance(schema_version, int)
+                    or schema_version not in {1, 2, 3, 4}
+                    or not isinstance(records, list) or len(records) > 64):
+                raise ValueError("invalid_document")
+            validated = []
+            for item in records:
+                if not isinstance(item, dict):
+                    raise ValueError("invalid_record")
+                timestamp, previous, current, category = (
+                    item.get("at"), item.get("from"), item.get("to"), item.get("category"))
+                if (not all(isinstance(value, str) for value in (timestamp, previous, current, category))
+                        or len(timestamp) > 40 or len(previous) > 64 or len(current) > 64
+                        or category not in {"authorization", "connection", "recovered", "lifecycle", "transport", "state_change"}):
+                    raise ValueError("invalid_record")
+                validated.append({"at": timestamp, "from": previous, "to": current, "category": category})
+            transition_count = document.get("transition_count", len(validated))
+            if isinstance(transition_count, bool) or not isinstance(transition_count, int) or transition_count < 0:
+                raise ValueError("invalid_document")
+            metrics = document.get("notification_metrics", {}) if schema_version >= 2 else {}
+            if not isinstance(metrics, dict):
+                raise ValueError("invalid_document")
+            metric_names = ("admitted", "rejected", "callback_errors", "duplicates_suppressed")
+            loaded_metrics = {}
+            for name in metric_names:
+                value = metrics.get(name, 0)
+                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 2**31 - 1:
+                    raise ValueError("invalid_document")
+                loaded_metrics[name] = value
+            # Validate every persisted section before mutating live state. A
+            # corrupt later section must not leave earlier counters/history
+            # partially restored from a document we have rejected.
+            fingerprints = document.get("delivery_fingerprints", []) if schema_version >= 3 else []
+            if not isinstance(fingerprints, list) or len(fingerprints) > self._notification_persisted_deduplication_limit:
+                raise ValueError("invalid_document")
+            validated_fingerprints = []
+            for fingerprint in fingerprints:
+                if (not isinstance(fingerprint, str) or len(fingerprint) != 64
+                        or any(character not in "0123456789abcdef" for character in fingerprint)):
+                    raise ValueError("invalid_document")
+                validated_fingerprints.append(fingerprint)
+            recovery_history = document.get("optional_recovery_history_archive", []) if schema_version >= 4 else []
+            if not isinstance(recovery_history, list) or len(recovery_history) > 128:
+                raise ValueError("invalid_document")
+            validated_recovery_history = []
+            for item in recovery_history:
+                if not isinstance(item, dict):
+                    raise ValueError("invalid_record")
+                family, event_type = item.get("family"), item.get("event_type")
+                result, reason = item.get("result"), item.get("reason", "")
+                generation, attempt = item.get("session_generation"), item.get("attempt")
+                at, recorded_at, duration = item.get("at"), item.get("recorded_at"), item.get("duration_ms")
+                if (not isinstance(family, str) or not 1 <= len(family) <= 64
+                        or not family.isascii() or not all(char.isalnum() or char in "_.-" for char in family)
+                        or not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                        or not event_type.isascii() or not all(char.isalnum() or char in "_.-" for char in event_type)
+                        or result not in {"recovered", "failed"}
+                        or not isinstance(reason, str) or len(reason) > 80
+                        or not reason.isascii() or not all(char.isalnum() or char in "_.-" for char in reason)
+                        or isinstance(generation, bool) or not isinstance(generation, int) or generation < 0
+                        or isinstance(attempt, bool) or not isinstance(attempt, int) or not 0 <= attempt <= 5
+                        or any(isinstance(value, bool) or not isinstance(value, (int, float))
+                               or not math.isfinite(value) or value < 0 for value in (at, recorded_at, duration))):
+                    raise ValueError("invalid_record")
+                validated_recovery_history.append({
+                    "session_generation": generation, "family": family, "event_type": event_type,
+                    "result": result, "attempt": attempt, "reason": reason,
+                    "at": float(at), "recorded_at": float(recorded_at), "duration_ms": float(duration),
+                })
+            self._connection_history = validated
+            self._connection_transition_count = min(transition_count, 2**31 - 1)
+            self._notification_admitted = loaded_metrics["admitted"]
+            self._notification_rejected = loaded_metrics["rejected"]
+            self._notification_callback_errors = loaded_metrics["callback_errors"]
+            self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
+            self._notification_persisted_fingerprints = OrderedDict(
+                (fingerprint, None) for fingerprint in validated_fingerprints
+            )
+            self._optional_recovery_history_archive = validated_recovery_history
+            # Rehydrate the session-facing window from durable records too.
+            # The archive is the canonical cross-restart history; the smaller
+            # list remains the dashboard's recent-history view.
+            self._optional_recovery_history = [dict(item) for item in validated_recovery_history[-32:]]
+            self._connection_history_storage_status = "healthy"
+            self._connection_history_storage_error = ""
+            self._connection_history_storage_dirty = False
+        except FileNotFoundError:
+            self._connection_history_storage_status = "ready"
+            self._connection_history_storage_dirty = False
+        except (OSError, UnicodeError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            self._connection_history_storage_status = "degraded"
+            self._connection_history_storage_error = (
+                str(exc) if str(exc) in {"unsafe_file", "file_too_large", "invalid_document", "invalid_record"}
+                else type(exc).__name__
+            )
+
+    def _retry_pending_connection_history(self, now):
+        """Retry dirty durable state at a bounded cadence while the socket is live."""
+        # Claim the retry under the same lock used by persistence state updates.
+        # This prevents concurrent worker ticks from scheduling duplicate writes.
+        with self._status_lock:
+            if (not self._connection_history_storage_dirty
+                    or now < self._next_history_storage_retry):
+                return False
+            self._persist_connection_history()
+            return True
+
+    def _persist_connection_history(self):
+        """Persist a consistent state snapshot atomically."""
+        # Lock order is status -> persistence everywhere; notification and
+        # lifecycle paths may persist while already holding the reentrant status lock.
+        with self._status_lock, self._history_persistence_lock:
+            path = self._connection_history_path
+            if path is None:
+                return
+            if (self._connection_history_storage_dirty
+                    and self._clock() < self._next_history_storage_retry):
+                return
+            temporary = None
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if path.is_symlink():
+                    raise ValueError("unsafe_file")
+                document = {
+                    "schema_version": 4,
+                    "transition_count": self._connection_transition_count,
+                    "records": self._connection_history[-64:],
+                    "notification_metrics": {
+                        "admitted": self._notification_admitted,
+                        "rejected": self._notification_rejected,
+                        "callback_errors": self._notification_callback_errors,
+                        "duplicates_suppressed": self._notification_duplicate_count,
+                    },
+                    "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
+                    "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
+                }
+                encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                if len(encoded) > 65536:
+                    raise ValueError("file_too_large")
+                fd, temporary = tempfile.mkstemp(prefix=".twitch-eventsub-history-", suffix=".tmp", dir=str(path.parent))
+                if hasattr(os, "fchmod"):
+                    os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(encoded)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary, path)
+                temporary = None
+                # The file contents are durable, but POSIX filesystems also need
+                # the containing directory synced to make the rename survive a crash.
+                if os.name == "posix":
+                    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                    directory_fd = os.open(str(path.parent), directory_flags)
+                    try:
+                        os.fsync(directory_fd)
+                    finally:
+                        os.close(directory_fd)
+                self._connection_history_storage_status = "healthy"
+                self._connection_history_storage_error = ""
+                self._connection_history_storage_dirty = False
+                self._next_history_storage_retry = 0.0
+            except (OSError, ValueError, TypeError) as exc:
+                self._connection_history_storage_status = "degraded"
+                self._connection_history_storage_dirty = True
+                self._next_history_storage_retry = self._clock() + 5.0
+                self._connection_history_storage_failures = min(
+                    self._connection_history_storage_failures + 1, 2**31 - 1)
+                self._connection_history_storage_error = (
+                    str(exc) if str(exc) in {"unsafe_file", "file_too_large"}
+                    else type(exc).__name__
+                )
+            finally:
+                if temporary is not None:
+                    try:
+                        os.unlink(temporary)
+                    except OSError:
+                        pass
+
+    @staticmethod
+    def _connection_failure_category(state):
+        """Map provider lifecycle states to stable, non-sensitive categories."""
+        if state in {"authorization_error", "authorization_revoked"}:
+            return "authorization"
+        if state in {"connecting", "awaiting_welcome", "subscribing", "reconnecting"}:
+            return "connection"
+        if state == "connected":
+            return "recovered"
+        if state in {"stopping", "stopped"}:
+            return "lifecycle"
+        if state in {"error", "failed", "connection_error"}:
+            return "transport"
+        return "state_change"
+
+    def _set_state(self, state, detail="", *, expected_session_id=None,
+                   expected_session_generation=None):
+        # Serialize state decisions and notifications so an older callback
+        # cannot be delivered after a newer shutdown status.
+        with self._status_lock:
+            # Connected publication is fenced in the same critical section as
+            # session ownership. A readiness check followed by a separate
+            # state update would leave a window for a replacement generation.
+            if (expected_session_id is not None
+                    and (expected_session_id != self._session_id
+                         or expected_session_generation != self._session_generation
+                         or not self._session_ready)):
+                return False
+            with self._state_lock:
+                # stop() sets the event while holding this same state lock.
+                # Checking here makes the shutdown boundary atomic with state
+                # publication, rather than relying on a racy pre-lock check.
+                if self._stop.is_set() and state not in {
+                        "stopping", "stopped", "authorization_revoked", "authorization_error"}:
+                    return False
+                previous_state = self._state
+                self._state = state
+                if state != previous_state:
+                    self._connection_transition_count += 1
+                    self._connection_history.append({
+                        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        "from": previous_state,
+                        "to": state,
+                        "category": self._connection_failure_category(state),
+                    })
+                    if len(self._connection_history) > 64:
+                        del self._connection_history[:-64]
+                    self._persist_connection_history()
+            try:
+                callback = getattr(self._worker_context, "on_status", self.on_status)
+                callback(state, detail[:160] if isinstance(detail, str) else "")
+            except BaseException:
+                # Status observers are optional integrations and must never
+                # terminate the transport worker or corrupt lifecycle cleanup.
+                pass
+        return True
+
+    def _request_stop(self):
+        """Publish the shutdown request atomically with lifecycle state updates."""
+        with self._state_lock:
+            self._stop.set()
+
+    def _publish_socket(self, sock):
+        """Publish a connected socket unless shutdown has already begun."""
+        with self._socket_lock:
+            if self._stop.is_set():
+                # A connect can finish after stop() has taken its socket
+                # snapshot. Still claim ownership so the worker's finally
+                # block can retire this late socket instead of leaking it.
+                if not any(item is sock for item in self._sockets):
+                    self._sockets.append(sock)
+                return False
+            self._socket = sock
+            if not any(item is sock for item in self._sockets):
+                self._sockets.append(sock)
+            return True
+
+    def _retire_socket(self, sock):
+        """Claim socket retirement once, then close outside the ownership lock.
+
+        Stop and worker retirement share one identity-based close claim.
+        Socket ownership remains registered until the close worker confirms
+        success, so shutdown can discover pending or retryable cleanup.
+        """
+        with self._socket_lock:
+            if not any(item is sock for item in self._sockets):
+                return False
+            if self._socket is sock:
+                self._socket = None
+        # Report whether this caller actually completed retirement. A
+        # concurrent caller that observes an in-flight close must not report
+        # success merely because the socket was initially registered.
+        return self._close_socket_bounded(sock)
+
+    def _close_socket_bounded(self, sock, timeout=0.1):
+        """Close integration-owned sockets without letting close block lifecycle."""
+        def close():
+            failure = None
+            try:
+                sock.close()
+            except BaseException as exc:
+                # Preserve the socket handle for a later shutdown retry. Keep
+                # only the exception class; provider text may contain secrets.
+                failure = type(exc).__name__[:80] or "UnknownError"
+            finally:
+                with self._socket_lock:
+                    socket_id = id(sock)
+                    self._closing_sockets.discard(socket_id)
+                    if failure is None:
+                        self._socket_close_failures.pop(socket_id, None)
+                        self._sockets = [item for item in self._sockets if item is not sock]
+                        if self._socket is sock:
+                            self._socket = None
+                    else:
+                        if not any(item is sock for item in self._sockets):
+                            self._sockets.append(sock)
+                        self._socket_close_failures[socket_id] = (sock, failure)
+                    self._pending_socket_closes.discard(threading.current_thread())
+
+        try:
+            worker = threading.Thread(
+                target=close, name="twitch-eventsub-socket-close", daemon=True)
+        except BaseException:
+            # Thread construction can fail before start() is reached (for
+            # example, resource exhaustion). Keep socket ownership intact and
+            # publish the same retryable diagnostic as a start failure.
+            with self._socket_lock:
+                # stop() may have completed retirement while the Thread
+                # constructor was failing. Never resurrect an already-closed
+                # socket after ownership has been released.
+                if not any(item is sock for item in self._sockets):
+                    return False
+                self._socket_close_failures[id(sock)] = (sock, "ThreadCreateError")
+            return False
+        # Registration and Thread.start() must be one socket-lock operation.
+        # Otherwise stop() can observe a registered-but-not-yet-started worker
+        # as not alive, report a clean shutdown, and let that close begin later.
+        with self._socket_lock:
+            if not any(item is sock for item in self._sockets):
+                return False
+            socket_id = id(sock)
+            if socket_id in self._closing_sockets:
+                return False
+            self._closing_sockets.add(socket_id)
+            self._pending_socket_closes.add(worker)
+            try:
+                worker.start()
+            except BaseException:
+                self._closing_sockets.discard(socket_id)
+                self._pending_socket_closes.discard(worker)
+                # Retain ownership so a later stop() can retry. Never orphan
+                # a socket because the OS refused to create its close worker.
+                if not any(item is sock for item in self._sockets):
+                    self._sockets.append(sock)
+                self._socket_close_failures[id(sock)] = (sock, "ThreadStartError")
+                return False
+        worker.join(max(0.0, timeout))
+        if worker.is_alive():
+            return False
+        # A worker can terminate normally after sock.close() raised. Thread
+        # completion alone is therefore not proof of retirement: the close
+        # callback deliberately retains ownership and publishes a failure.
+        with self._socket_lock:
+            return (not any(item is sock for item in self._sockets)
+                    and socket_id not in self._closing_sockets
+                    and socket_id not in self._socket_close_failures)
+
+    def start(self, *, on_status=None):
+        with self._lifecycle_lock:
+            if self._thread and self._thread.is_alive():
+                if self._stop.is_set():
+                    raise RuntimeError("The previous Twitch EventSub worker is still shutting down.")
+                return False
+            with self._socket_lock:
+                if any(thread.is_alive() for thread in self._pending_socket_closes):
+                    raise RuntimeError("A previous Twitch EventSub socket is still closing.")
+                if self._sockets:
+                    raise RuntimeError("A previous Twitch EventSub socket still requires cleanup.")
+            with self._state_lock:
+                self._stop.clear()
+            try:
+                thread = threading.Thread(
+                    target=self._run, args=(on_status,), name="twitch-eventsub", daemon=True
+                )
+            except BaseException:
+                # Construction can fail before start() (for example, resource
+                # exhaustion). Restore the same restart-safe state as a failed
+                # start without publishing a phantom worker.
+                self._thread = None
+                self._stop.set()
+                with self._state_lock:
+                    self._state = "stopped"
+                    self._last_error = "ThreadCreateError"
+                raise
+            self._thread = thread
+            try:
+                thread.start()
+            except BaseException:
+                # A failed Thread.start() never entered _run(), so no worker
+                # exists to publish the normal stopped transition.
+                self._thread = None
+                self._stop.set()
+                with self._state_lock:
+                    self._state = "stopped"
+                    self._last_error = "ThreadStartError"
+                raise
+            return True
+
+    def stop(self, timeout=5):
+        import math
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not math.isfinite(timeout) or timeout < 0):
+            raise ValueError("EventSub shutdown timeout must be a finite non-negative number.")
+        # Lock order is notification -> lifecycle. Event callbacks run while
+        # holding notification admission and may synchronously request stop;
+        # never hold lifecycle while waiting for that callback to release it.
+        with self._notification_lock:
+            self._lifecycle_lock.acquire()
+        try:
+            self._request_stop()
+            import time
+            deadline = time.monotonic() + max(0.1, min(float(timeout), 10.0))
+            # Snapshot owned sockets without releasing ownership. The
+            # per-socket in-flight identity fence arbitrates with retirement;
+            # close workers stay published until completion updates ownership.
+            with self._socket_lock:
+                sockets = tuple(self._sockets)
+            for sock in sockets:
+                self._close_socket_bounded(sock, max(0.0, deadline - time.monotonic()))
+            thread = self._thread
+            if thread and thread is not threading.current_thread():
+                thread.join(max(0.0, deadline - time.monotonic()))
+            # Join every close worker already in flight, including workers
+            # published by _retire_socket() before stop() began. Each join uses
+            # the same absolute deadline; a slow first close cannot multiply
+            # the caller's shutdown budget by the number of sockets.
+            while True:
+                with self._socket_lock:
+                    pending_workers = tuple(
+                        item for item in self._pending_socket_closes
+                        if item is not threading.current_thread()
+                    )
+                if not pending_workers:
+                    break
+                for worker in pending_workers:
+                    worker.join(max(0.0, deadline - time.monotonic()))
+                if time.monotonic() >= deadline:
+                    break
+            with self._socket_lock:
+                pending_closes = tuple(
+                    item for item in self._pending_socket_closes if item.is_alive())
+                unclosed_sockets = bool(self._sockets)
+                close_failures = bool(self._socket_close_failures)
+            stopped = ((thread is None or not thread.is_alive())
+                       and not pending_closes and not unclosed_sockets)
+            if not stopped:
+                detail = ("EventSub socket close failed; ownership retained for retry."
+                          if close_failures else
+                          "EventSub socket close is still pending."
+                          if pending_closes or unclosed_sockets else
+                          "EventSub worker has not exited within the shutdown wait.")
+                self._set_state("stopping", detail)
+            elif self.state not in {"authorization_revoked", "authorization_error"}:
+                self._set_state("stopped")
+            # A state transition normally persists during _set_state(), but a
+            # prior storage outage can leave the latest snapshot dirty even
+            # when shutdown does not change the state. Always make one final
+            # bounded persistence attempt before returning to the caller.
+            if self._connection_history_storage_dirty:
+                self._persist_connection_history()
+            return stopped
+        finally:
+            self._lifecycle_lock.release()
+
+    def _notification_diagnostics_snapshot(self):
+        """Return bounded notification admission counters without event payloads."""
+        with self._notification_lock:
+            return {
+                "admitted": self._notification_admitted,
+                "rejected": self._notification_rejected,
+                "callback_errors": self._notification_callback_errors,
+                "duplicates_suppressed": self._notification_duplicate_count,
+                "persisted_fingerprints": len(self._notification_persisted_fingerprints),
+                "deduplication_cache_size": len(self._notification_delivery_ids),
+                "storage_status": self._connection_history_storage_status,
+                "storage_error": self._connection_history_storage_error,
+                "storage_failures": self._connection_history_storage_failures,
+                "storage_pending": self._connection_history_storage_dirty,
+                "deduplication_cache_limit": self._notification_deduplication_limit,
+            }
+
+    def diagnostics(self):
+        """Return bounded, non-sensitive transport and shutdown diagnostics."""
+        with self._socket_lock:
+            pending = tuple(
+                worker for worker in self._pending_socket_closes if worker.is_alive())
+            registered_sockets = len(self._sockets)
+            close_failures = tuple(self._socket_close_failures.values())
+        worker = self._thread
+        worker_alive = bool(worker and worker.is_alive())
+        state = self.state
+        with self._status_lock:
+            handoff_error = self._last_handoff_error
+            handoff_failures = self._handoff_failure_count
+            optional_status = {
+                name: dict(value) for name, value in self.optional_subscription_status.items()
+                if isinstance(name, str) and isinstance(value, dict)
+            }
+            broadcaster_status = self.broadcaster_subscriptions_status
+            broadcaster_error = self.broadcaster_subscriptions_error
+            required_subscription_status = dict(self.required_subscription_status)
+            required_chat_retry_state = dict(self._required_chat_retry_state)
+            subscription_revocations = [dict(item) for item in self._subscription_revocations[-32:]]
+            optional_recovery_history = [dict(item) for item in self._optional_recovery_history[-32:]]
+            optional_recovery_history_archive = [dict(item) for item in self._optional_recovery_history_archive[-128:]]
+            required_chat_recovery_history = [dict(item) for item in self._required_chat_recovery_history[-32:]]
+            session_generation = self._session_generation
+            optional_retry_state = {
+                str(key): dict(value)
+                for key, value in self._optional_retry_state.items()
+            }
+            optional_retry_lookup = {
+                key: dict(value) for key, value in self._optional_retry_state.items()
+                if isinstance(key, tuple) and len(key) == 2 and isinstance(value, dict)
+            }
+            retry_scheduler_metrics = dict(self._retry_scheduler_metrics)
+        subscription_inventory = {"desired": 1, "enabled": 0, "unavailable": 0, "unknown": 0}
+        required_state = required_subscription_status.get("status")
+        if required_state == "enabled":
+            subscription_inventory["enabled"] += 1
+        elif required_state == "unavailable":
+            subscription_inventory["unavailable"] += 1
+        else:
+            subscription_inventory["unknown"] += 1
+        for family, registration in tuple(self._optional_subscription_specs.items()):
+            family_state = optional_status.get(family, {})
+            event_states = family_state.get("events", {}) if isinstance(family_state, dict) else {}
+            for spec in registration[1]:
+                subscription_inventory["desired"] += 1
+                event_state = event_states.get(spec.get("type"))
+                event_status = event_state.get("status") if isinstance(event_state, dict) else None
+                if event_status == "enabled":
+                    subscription_inventory["enabled"] += 1
+                elif event_status == "unavailable":
+                    subscription_inventory["unavailable"] += 1
+                else:
+                    subscription_inventory["unknown"] += 1
+        subscription_inventory["revocations_observed"] = len(subscription_revocations)
+
+        now = self._clock()
+        optional_retry_deadlines = []
+        optional_retry_queued = 0
+        optional_unavailable_count = 0
+        optional_blocked_count = 0
+        optional_exhausted_count = 0
+        optional_retry_details = {}
+        for family, registration in tuple(self._optional_subscription_specs.items()):
+            family_state = optional_status.get(family, {})
+            event_states = family_state.get("events", {}) if isinstance(family_state, dict) else {}
+            for spec in registration[1]:
+                event_type = spec.get("type")
+                event_state = event_states.get(event_type)
+                if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
+                    continue
+                optional_unavailable_count += 1
+                retry = optional_retry_lookup.get((family, event_type), {})
+                retry_status = retry.get("status", "scheduled")
+                if retry_status not in {"scheduled", "manual_pending", "running", "exhausted", "blocked", "stopped"}:
+                    retry_status = "scheduled"
+                retry_detail = {
+                    "family": family,
+                    "event_type": event_type,
+                    "status": retry_status,
+                    "attempts": max(0, min(5, int(retry.get("attempts", 0)))),
+                }
+                if retry_status == "blocked":
+                    optional_blocked_count += 1
+                elif retry_status == "exhausted":
+                    optional_exhausted_count += 1
+                if retry_status in {"scheduled", "manual_pending", "running"}:
+                    optional_retry_queued += 1
+                    retry_in = max(0.0, float(retry.get("next_retry_at", now)) - now)
+                    optional_retry_deadlines.append(retry_in)
+                    retry_detail["next_retry_in"] = round(retry_in, 2)
+                optional_retry_details[f"{family}:{event_type}"] = retry_detail
+        required_retry_queued = int(
+            required_subscription_status.get("status") == "unavailable"
+            and required_chat_retry_state.get("status") in {"manual_pending", "scheduled"}
+        )
+        required_retry_in = (
+            max(0.0, float(required_chat_retry_state.get("next_retry_at", now)) - now)
+            if required_retry_queued else None
+        )
+        notification_metrics = self._notification_diagnostics_snapshot()
+        if close_failures:
+            shutdown_detail = "socket_close_failed"
+        elif pending or (registered_sockets and self._stop.is_set()):
+            shutdown_detail = "socket_close_pending"
+        elif worker_alive and self._stop.is_set():
+            shutdown_detail = "worker_stopping"
+        elif state == "stopped":
+            shutdown_detail = "stopped"
+        else:
+            shutdown_detail = "none"
+        if state in {"authorization_error", "authorization_revoked"}:
+            connection_health = {
+                "status": "attention",
+                "issue": "authorization_required",
+                "action": "Reconnect the broadcaster Twitch account and grant the requested EventSub permissions.",
+                "retry_in": None,
+            }
+        elif state == "stopping":
+            connection_health = {
+                "status": "recovering",
+                "issue": "shutdown_in_progress",
+                "action": "Wait for the EventSub worker and socket shutdown to finish before restarting.",
+                "retry_in": None,
+            }
+        elif state == "stopped":
+            connection_health = {
+                "status": "offline",
+                "issue": "runtime_stopped",
+                "action": "Start the native Twitch runtime to establish an EventSub connection.",
+                "retry_in": None,
+            }
+        elif state == "connected" and not worker_alive:
+            connection_health = {
+                "status": "attention",
+                "issue": "worker_not_running",
+                "action": "Restart the native Twitch runtime; the connection state has no active worker.",
+                "retry_in": None,
+            }
+        elif (state == "connected" and required_subscription_status.get("status") == "unavailable"
+              and required_chat_retry_state.get("status") == "blocked"):
+            connection_health = {
+                "status": "attention",
+                "issue": "required_chat_subscription_blocked",
+                "action": "Reconnect the Twitch accounts and grant the required chat EventSub permissions, then manually retry the chat subscription.",
+                "retry_in": None,
+            }
+        elif (state == "connected" and required_subscription_status.get("status") == "unavailable"
+              and required_chat_retry_state.get("status") == "exhausted"):
+            connection_health = {
+                "status": "degraded",
+                "issue": "required_chat_subscription_retries_exhausted",
+                "action": "Inspect the required chat subscription error, resolve the underlying issue, then manually retry.",
+                "retry_in": None,
+            }
+        elif (state == "connected" and required_subscription_status.get("status") == "unavailable"
+              and required_chat_retry_state.get("status") == "stopped"):
+            connection_health = {
+                "status": "attention",
+                "issue": "required_chat_subscription_retry_stopped",
+                "action": "Restart the native Twitch runtime to resume required chat subscription recovery.",
+                "retry_in": None,
+            }
+        elif state == "connected" and required_subscription_status.get("status") == "unavailable":
+            connection_health = {
+                "status": "degraded",
+                "issue": "required_chat_subscription_unavailable",
+                "action": "Retry the required chat subscription; if it remains unavailable, re-authorize the broadcaster and bot accounts.",
+                "retry_in": required_retry_in,
+            }
+        elif state == "connected" and optional_retry_queued:
+            connection_health = {
+                "status": "degraded",
+                "issue": "optional_subscriptions_recovering",
+                "action": "EventSub is connected. Allow the scheduled optional-subscription retries to run.",
+                "retry_in": min(optional_retry_deadlines) if optional_retry_deadlines else None,
+            }
+        elif state == "connected" and optional_blocked_count:
+            connection_health = {
+                "status": "attention",
+                "issue": "optional_subscriptions_blocked",
+                "action": "Reconnect the broadcaster Twitch account and grant the missing EventSub permissions, then retry the affected subscriptions.",
+                "retry_in": None,
+            }
+        elif state == "connected" and optional_exhausted_count:
+            connection_health = {
+                "status": "degraded",
+                "issue": "optional_subscription_retries_exhausted",
+                "action": "Inspect the affected optional subscription errors and manually retry after resolving the underlying issue.",
+                "retry_in": None,
+            }
+        elif state == "connected" and optional_unavailable_count:
+            connection_health = {
+                "status": "degraded",
+                "issue": "optional_subscriptions_unavailable",
+                "action": "Inspect the affected optional subscription errors and retry the unavailable subscriptions.",
+                "retry_in": None,
+            }
+        elif state == "connected" and notification_metrics.get("storage_status") == "degraded":
+            connection_health = {
+                "status": "degraded",
+                "issue": "notification_history_storage_degraded",
+                "action": "Inspect the local EventSub connection-history storage path and permissions; notification delivery may continue, but recovery and deduplication history may not survive a restart.",
+                "retry_in": None,
+            }
+        elif state == "connected" and notification_metrics.get("callback_errors", 0):
+            connection_health = {
+                "status": "degraded",
+                "issue": "notification_consumer_errors",
+                "action": "Inspect the local Twitch event consumer and dispatch queue; rejected notifications are not replayed by reconnecting.",
+                "retry_in": None,
+            }
+        elif state == "connected" and notification_metrics.get("rejected", 0):
+            connection_health = {
+                "status": "degraded",
+                "issue": "notification_admission_rejections",
+                "action": "Inspect dispatch queue capacity and event admission; rejected Twitch notifications are not replayed by reconnecting.",
+                "retry_in": None,
+            }
+        elif state == "connected":
+            connection_health = {
+                "status": "healthy",
+                "issue": "none",
+                "action": "No action required.",
+                "retry_in": None,
+            }
+        elif state in {"connecting", "awaiting_welcome", "subscribing", "reconnecting"}:
+            connection_health = {
+                "status": "recovering",
+                "issue": "connection_transition",
+                "action": "EventSub is establishing or restoring its session. Wait for the next connection update.",
+                "retry_in": None,
+            }
+        else:
+            connection_health = {
+                "status": "unknown",
+                "issue": "connection_state_unknown",
+                "action": "Inspect the Twitch connection state and runtime logs.",
+                "retry_in": None,
+            }
+        return {
+            "state": state,
+            "worker_alive": worker_alive,
+            "registered_socket_count": registered_sockets,
+            "pending_socket_close_count": len(pending),
+            "socket_close_error_count": len(close_failures),
+            "socket_close_error": close_failures[0][1] if close_failures else "",
+            # Keep the full bounded set of failure classes: the legacy single\n            # value remains for compatibility, but must not hide independent\n            # socket failures from operator-facing diagnostics.\n            "socket_close_error_types": sorted({failure for _, failure in close_failures})[:16],
+            "shutdown_detail": shutdown_detail,
+            "connection_health": connection_health,
+            "connection_transition_count": self._connection_transition_count,
+            "connection_history": [dict(item) for item in self._connection_history[-32:]],
+            "connection_history_storage": {
+                "status": self._connection_history_storage_status,
+                "error": self._connection_history_storage_error,
+            },
+            "last_handoff_error": handoff_error,
+            "handoff_failure_count": handoff_failures,
+            "optional_subscription_status": optional_status,
+            "subscription_inventory": subscription_inventory,
+            "optional_subscription_retry_state": optional_retry_state,
+            "broadcaster_subscriptions_status": broadcaster_status,
+            "broadcaster_subscriptions_error": broadcaster_error,
+            "required_subscription_status": required_subscription_status,
+            "required_chat_retry_state": required_chat_retry_state,
+            "optional_subscription_retry_details": optional_retry_details,
+            "retry_scheduler": {
+                "required_queued": required_retry_queued,
+                "optional_queued": optional_retry_queued,
+                "required_next_retry_in": required_retry_in,
+                "required_status": required_chat_retry_state.get("status", "idle"),
+                "optional_next_retry_in": min(optional_retry_deadlines) if optional_retry_deadlines else None,
+                "metrics": retry_scheduler_metrics,
+            },
+            "subscription_revocations": subscription_revocations,
+            "session_generation": session_generation,
+            "notifications": notification_metrics,
+            "optional_recovery_history": optional_recovery_history,
+            "optional_recovery_history_archive": optional_recovery_history_archive,
+            "required_chat_recovery_history": required_chat_recovery_history,
+        }
+
+
+    def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False):
+        """Atomically schedule recovery for the currently active EventSub session.
+
+        Returns a bounded summary; reconciliation always runs on the WebSocket
+        worker so callers never race provider subscription state themselves.
+        """
+        if not isinstance(required_chat, bool):
+            return {"scheduled": 0, "reason": "invalid_required_chat_selector"}
+        wake_worker = False
+        with self._status_lock:
+            session_id = self._session_id
+            session_generation = self._session_generation
+            if self._stop.is_set() or not session_id or not self._thread or not self._session_ready:
+                return {"scheduled": 0, "reason": "session_not_ready"}
+            if required_chat:
+                if family is not None or event_type is not None:
+                    return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
+                required_state = self._required_chat_retry_state.get("status")
+                if required_state == "running":
+                    return {"scheduled": 0, "reason": "required_chat_recovery_in_progress"}
+                if required_state == "manual_pending":
+                    return {"scheduled": 0, "reason": "required_chat_recovery_already_scheduled"}
+                if (self.required_subscription_status.get("status") != "unavailable"
+                        or not isinstance(self._required_chat_spec, dict)):
+                    return {"scheduled": 0, "reason": "required_chat_not_unavailable"}
+                self._required_chat_retry_state = {
+                    "attempts": 0, "next_retry_at": self._clock(), "status": "manual_pending",
+                }
+                wake_worker = True
+                response = {"scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": ""}
+            else:
+                if family is not None and (
+                        not isinstance(family, str) or family not in self._optional_subscription_specs):
+                    return {"scheduled": 0, "reason": "unknown_family"}
+                if event_type is not None and (
+                        not isinstance(event_type, str) or not event_type or len(event_type) > 160):
+                    return {"scheduled": 0, "reason": "invalid_event_type"}
+                selected = (
+                    [(family, self._optional_subscription_specs[family])]
+                    if family is not None else list(self._optional_subscription_specs.items())
+                )
+                now = self._clock()
+                scheduled = []
+                for name, (_, specs) in selected:
+                    current = self.optional_subscription_status.get(name, {})
+                    event_states = current.get("events", {}) if isinstance(current, dict) else {}
+                    for spec in specs:
+                        candidate_type = spec.get("type")
+                        if event_type is not None and candidate_type != event_type:
+                            continue
+                        state = event_states.get(candidate_type)
+                        if not isinstance(state, dict) or state.get("status") != "unavailable":
+                            continue
+                        key = (name, candidate_type)
+                        retry = self._optional_retry_state.get(key, {})
+                        if retry.get("status") in {"running", "manual_pending"}:
+                            continue
+                        self._optional_retry_state[key] = {
+                            "attempts": 0, "next_retry_at": now, "status": "manual_pending",
+                        }
+                        scheduled.append(candidate_type)
+                wake_worker = bool(scheduled)
+                response = {
+                    "scheduled": len(scheduled),
+                    "event_types": sorted(set(scheduled))[:64],
+                    "reason": "" if scheduled else "no_unavailable_matching_subscriptions",
+                }
+            # Session ownership was checked while holding the same lock used
+            # by recovery completion and reconnect status publication.
+            if (session_id != self._session_id
+                    or session_generation != self._session_generation):
+                return {"scheduled": 0, "reason": "session_changed"}
+            # Publish the wakeup under the same lock used by the worker when
+            # consuming it. This prevents a concurrent manual retry from being
+            # erased by the worker's Event.clear().
+            if wake_worker:
+                self._optional_retry_wakeup.set()
+        return response
+
+    @staticmethod
+    def _validate_websocket_url(url):
+        if (not isinstance(url, str) or not url or len(url) > 4096
+                or any(ord(char) <= 32 or ord(char) == 127 for char in url)):
+            raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.")
+        try:
+            parts = urlsplit(url)
+            port = parts.port
+        except (TypeError, ValueError):
+            raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.") from None
+        if (parts.scheme != "wss" or parts.hostname != "eventsub.wss.twitch.tv"
+                or port not in (None, 443) or parts.path != "/ws"
+                or parts.username is not None or parts.password is not None
+                or parts.fragment):
+            raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.")
+        return url
+
+    def _connect(self, url):
+        self._validate_websocket_url(url)
+        if self._factory is None:
+            import websocket
+            factory = websocket.create_connection
+        else:
+            factory = self._factory
+        return factory(url, timeout=0.25, enable_multithread=True,
+                       suppress_origin=True)
+
+    @staticmethod
+    def _recv(sock):
+        import websocket
+        try:
+            return sock.recv_data(control_frame=True)
+        except websocket.WebSocketTimeoutException:
+            return None
+        except websocket.WebSocketConnectionClosedException:
+            raise TwitchEventSubTransientError("Twitch EventSub WebSocket closed.") from None
+        except TimeoutError:
+            return None
+
+    def _read_json(self, sock):
+        import websocket
+        item = self._recv(sock)
+        if item is None:
+            return None
+        opcode, payload = item
+        if opcode == websocket.ABNF.OPCODE_PING:
+            sock.pong(payload)
+            return None
+        if opcode == websocket.ABNF.OPCODE_PONG:
+            return None
+        if opcode == websocket.ABNF.OPCODE_CLOSE:
+            raise TwitchEventSubTransientError("Twitch EventSub WebSocket closed.")
+        if opcode != websocket.ABNF.OPCODE_TEXT:
+            raise TwitchEventSubError("Twitch sent an unsupported WebSocket frame.")
+        return parse_eventsub_frame(payload)
+
+    def _welcome(self, sock, *, old_socket=None, deadline_seconds=9.0):
+        # During handoff, the old socket remains authoritative only for the
+        # generation that owned it when replacement welcome began.
+        with self._status_lock:
+            old_session_id = self._session_id
+            old_session_generation = self._session_generation
+        deadline = self._clock() + deadline_seconds
+        while not self._stop.is_set() and self._clock() < deadline:
+            frame = self._read_json(sock)
+            if frame is not None:
+                kind = frame["metadata"]["message_type"]
+                if kind == "session_reconnect":
+                    # A replacement transport can itself be retired before it
+                    # welcomes. Preserve that protocol handoff signal so the
+                    # worker follows the newest reconnect URL instead of
+                    # discarding it as a generic failed welcome.
+                    self._handle_frame(frame)
+                if kind != "session_welcome":
+                    raise TwitchEventSubError("Twitch did not send a welcome message first.")
+                session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
+                session_id = session.get("id")
+                timeout = session.get("keepalive_timeout_seconds")
+                if (not _safe_eventsub_text(session_id, maximum=256)
+                        or isinstance(timeout, bool) or not isinstance(timeout, int)
+                        or not 10 <= timeout <= _MAX_KEEPALIVE_SECONDS):
+                    raise TwitchEventSubError("Twitch welcome session is invalid.")
+                # Keepalive deadlines belong to the newly welcomed session.
+                # Old-socket activity during handoff must not extend its window.
+                self._last_activity = self._clock()
+                return session_id, timeout
+            if old_socket is not None:
+                try:
+                    old_frame = self._read_json(old_socket)
+                    if old_frame is not None:
+                        # Old-session traffic is best-effort during handoff.
+                        # A malformed/stale frame from the retiring socket must
+                        # never invalidate a replacement that is still within
+                        # its own welcome deadline.
+                        self._handle_frame(
+                            old_frame, update_activity=False,
+                            expected_session_id=old_session_id,
+                            expected_session_generation=old_session_generation,
+                        )
+                except BaseException:
+                    # Every failure from the retiring transport or its
+                    # best-effort frame handling belongs to that old socket.
+                    # It must not abort the replacement session's welcome.
+                    old_socket = None
+            self._wait(0.01)
+        raise TwitchEventSubTransientError("Twitch EventSub welcome deadline expired.")
+
+    def _handle_frame(self, frame, *, update_activity=True, expected_session_id=None, expected_session_generation=None):
+        kind = frame["metadata"]["message_type"]
+        if kind == "session_keepalive":
+            if update_activity:
+                # A retired reader must not refresh the replacement session's
+                # keepalive deadline. Serialize this write with generation swaps.
+                with self._notification_lock:
+                    with self._status_lock:
+                        if (self._stop.is_set()
+                                or (expected_session_id is not None and (
+                                    self._session_id != expected_session_id
+                                    or self._session_generation != expected_session_generation
+                                ))):
+                            return
+                        self._last_activity = self._clock()
+            return
+        if kind == "notification":
+            subscription_type = frame["metadata"].get("subscription_type")
+            if subscription_type == CHAT_MESSAGE_TYPE:
+                event = normalize_chat_notification(
+                    frame, broadcaster_user_id=self.broadcaster_user_id,
+                    bot_user_id=self.bot_user_id,
+                )
+            elif subscription_type == CHAT_NOTIFICATION_TYPE:
+                event = normalize_shared_chat_raid_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+                if event is None:
+                    return
+            elif isinstance(subscription_type, str) and subscription_type in STREAM_EVENT_TYPES:
+                event = normalize_stream_lifecycle_notification(
+                    frame, broadcaster_user_id=self.broadcaster_user_id,
+                )
+            elif subscription_type == AD_BREAK_BEGIN_TYPE:
+                event = normalize_ad_break_begin_notification(
+                    frame, broadcaster_user_id=self.broadcaster_user_id,
+                )
+            elif subscription_type in BAN_EVENT_TYPES:
+                event = normalize_ban_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in AUTOMOD_MESSAGE_EVENT_TYPES:
+                event = normalize_automod_message_notification(
+                    frame, broadcaster_user_id=self.broadcaster_user_id,
+                )
+            elif subscription_type == FOLLOW_EVENT_TYPE:
+                event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type == RAID_EVENT_TYPE:
+                event = normalize_raid_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
+                event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type == REWARD_REDEMPTION_TYPE:
+                event = normalize_reward_redemption_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type == REWARD_REDEMPTION_UPDATE_TYPE:
+                event = normalize_reward_redemption_update_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            else:
+                return
+            with self._notification_lock:
+                # Session replacement uses the same notification -> status
+                # lock order, making this ownership check the atomic admission
+                # boundary: a retired generation cannot mutate dedupe, counters,
+                # callbacks, or durable history after handoff.
+                with self._status_lock:
+                    if (self._stop.is_set()
+                            or (expected_session_id is not None and (
+                                self._session_id != expected_session_id
+                                or self._session_generation != expected_session_generation
+                            ))):
+                        return
+                    if update_activity:
+                        self._last_activity = self._clock()
+                delivery_key = event.deduplication_key
+                # Events without an authoritative provider delivery identity
+                # cannot be safely deduplicated. In particular, None must not
+                # become a shared identity that suppresses every later event
+                # from providers/adapters that omit delivery IDs.
+                delivery_fingerprint = (
+                    hashlib.sha256(delivery_key.encode("utf-8", errors="replace")).hexdigest()
+                    if delivery_key is not None else None
+                )
+                if (delivery_key is not None and (
+                        delivery_key in self._notification_delivery_ids
+                        or delivery_fingerprint in self._notification_persisted_fingerprints)):
+                    self._notification_duplicate_count += 1
+                    # A fingerprint restored from disk may not yet exist in the
+                    # current process LRU. Promote it into the live cache so later
+                    # duplicates take the fast path without another disk lookup.
+                    self._notification_delivery_ids[delivery_key] = None
+                    self._notification_delivery_ids.move_to_end(delivery_key)
+                    while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
+                        self._notification_delivery_ids.popitem(last=False)
+                    self._persist_connection_history()
+                    return
+                try:
+                    admitted = self.on_event(event)
+                except Exception:
+                    # A local consumer failure is not a transport failure. Twitch
+                    # does not replay notifications after reconnect, so reconnecting
+                    # cannot recover this delivery and would amplify local overload.
+                    self._notification_callback_errors += 1
+                    self._notification_rejected += 1
+                    self._persist_connection_history()
+                    return
+                if admitted is False:
+                    # The bounded local queue explicitly rejected this event. Keep
+                    # the healthy socket alive; the runtime owns overload reporting.
+                    self._notification_rejected += 1
+                    self._persist_connection_history()
+                    return
+                self._notification_admitted += 1
+                if delivery_key is not None:
+                    self._notification_delivery_ids[delivery_key] = None
+                    self._notification_delivery_ids.move_to_end(delivery_key)
+                    self._notification_persisted_fingerprints[delivery_fingerprint] = None
+                    self._notification_persisted_fingerprints.move_to_end(delivery_fingerprint)
+                    while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
+                        self._notification_delivery_ids.popitem(last=False)
+                    while len(self._notification_persisted_fingerprints) > self._notification_persisted_deduplication_limit:
+                        self._notification_persisted_fingerprints.popitem(last=False)
+                self._persist_connection_history()
+                return
+        if kind == "revocation":
+            subscription = _object(
+                _object(frame.get("payload"), "payload").get("subscription"),
+                "subscription",
+            )
+            revoked_type = subscription.get("type")
+            if not isinstance(revoked_type, str) or revoked_type not in {
+                CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, FOLLOW_EVENT_TYPE,
+                RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, *BAN_EVENT_TYPES,
+                AD_BREAK_BEGIN_TYPE, *AUTOMOD_MESSAGE_EVENT_TYPES, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES,
+            }:
+                return
+            raw_status = subscription.get("status", "revoked")
+            known_statuses = {
+                "authorization_revoked", "user_removed", "version_removed",
+                "moderator_removed", "beta_maintenance",
+            }
+            status = raw_status if isinstance(raw_status, str) and raw_status in known_statuses else "unknown"
+            family = (
+                "chat_notifications" if revoked_type == CHAT_NOTIFICATION_TYPE else
+                "follows" if revoked_type == FOLLOW_EVENT_TYPE else
+                "raids" if revoked_type == RAID_EVENT_TYPE else
+                "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
+                "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
+                "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else\n                "moderation" if revoked_type in BAN_EVENT_TYPES | AUTOMOD_MESSAGE_EVENT_TYPES else
+                "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else None
+            )
+            reason = "subscription_" + status
+            with self._status_lock:
+                self._subscription_revocations.append({
+                    "type": revoked_type, "status": status, "family": family or "required",
+                    "received_at": round(time.time(), 3),
+                })
+                self._subscription_revocations = self._subscription_revocations[-32:]
+                if family is None:
+                    self.required_subscription_status = {
+                        "status": "unavailable", "reason": reason,
+                    }
+                    # Beta maintenance is temporary; permission/configuration
+                    # revocations remain operator-driven to avoid retry storms.
+                    if status == "beta_maintenance":
+                        self._required_chat_retry_state = {
+                            "attempts": 0, "next_retry_at": self._clock() + 30.0,
+                            "status": "scheduled",
+                        }
+                        self._optional_retry_wakeup.set()
+                else:
+                    current_family = self.optional_subscription_status.get(family, {})
+                    event_states = (
+                        dict(current_family.get("events", {}))
+                        if isinstance(current_family, dict) else {}
+                    )
+                    event_states[revoked_type] = {
+                        "status": "unavailable", "reason": reason,
+                    }
+                    family_states = [
+                        item.get("status") for item in event_states.values()
+                        if isinstance(item, dict)
+                    ]
+                    self.optional_subscription_status[family] = {
+                        "status": "partial" if any(item == "enabled" for item in family_states)
+                        else "unavailable",
+                        "reason": reason,
+                        "events": event_states,
+                    }
+                    # Only beta maintenance is expected to clear without an
+                    # operator permission/configuration change. Other revocations
+                    # remain manually retryable without hammering Helix.
+                    if status == "beta_maintenance":
+                        self._optional_retry_state[(family, revoked_type)] = {
+                            "attempts": 0, "next_retry_at": self._clock() + 30.0,
+                            "status": "scheduled",
+                        }
+                        self._optional_retry_wakeup.set()
+                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation"}:
+                    broadcaster_states = [
+                        self.optional_subscription_status.get(name, {}).get("status")
+                        for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")
+                    ]
+                    self.broadcaster_subscriptions_status = (
+                        "enabled" if all(item == "enabled" for item in broadcaster_states)
+                        else "partial" if any(item in {"enabled", "partial"} for item in broadcaster_states)
+                        else "unavailable"
+                    )
+                    self.broadcaster_subscriptions_error = reason
+            if status == "authorization_revoked":
+                self._set_state("authorization_revoked", reason)
+                self._request_stop()
+            else:
+                # A single contract being removed must not tear down unrelated
+                # chat, lifecycle and redemption subscriptions on this socket.
+                self._set_state("connected", reason)
+            return
+        if kind == "session_reconnect":
+            session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
+            reconnect_url = session.get("reconnect_url")
+            self._validate_websocket_url(reconnect_url)
+            raise _ReconnectRequested(reconnect_url)
+        if kind not in {"session_welcome"}:
+            raise TwitchEventSubError("Twitch sent an unsupported EventSub message.")
+
+    def _subscribe_optional(self, name, callback, result, *, desired_specs=None,
+                            reconciliation_client=None, expected_session_generation=None, **kwargs):
+        """Attempt one optional family, isolating permanent failures per event type."""
+        if desired_specs is not None:
+            # Own a stable copy: callers may rebuild their session contract
+            # registry while this worker is between registration and requests.
+            desired_specs = copy.deepcopy(list(desired_specs))
+        with self._status_lock:
+            if (self._stop.is_set()
+                    or (expected_session_generation is not None
+                        and expected_session_generation != self._session_generation)):
+                return
+        if desired_specs is not None and callable(
+                getattr(reconciliation_client, "reconcile_subscriptions", None)):
+            with self._status_lock:
+                if (self._stop.is_set()
+                        or (expected_session_generation is not None
+                            and expected_session_generation != self._session_generation)):
+                    return
+                # Recovery passes only currently due contracts. Merge those
+                # replacements into the session's full family registry rather
+                # than dropping healthy siblings from future retry scheduling.
+                existing = self._optional_subscription_specs.get(name)
+                merged = {}
+                if existing is not None and existing[0] is reconciliation_client:
+                    merged.update({
+                        spec.get("type"): copy.deepcopy(spec)
+                        for spec in existing[1]
+                        if isinstance(spec, dict) and isinstance(spec.get("type"), str)
+                    })
+                merged.update({
+                    spec.get("type"): copy.deepcopy(spec)
+                    for spec in desired_specs
+                    if isinstance(spec, dict) and isinstance(spec.get("type"), str)
+                })
+                self._optional_subscription_specs[name] = (
+                    reconciliation_client, list(merged.values())
+                )
+            value = {}
+            reconcile = reconciliation_client.reconcile_subscriptions
+            for index, desired in enumerate(desired_specs):
+                event_type = desired["type"]
+                if expected_session_generation is not None:
+                    with self._status_lock:
+                        if expected_session_generation != self._session_generation:
+                            return
+                if self._stop.is_set():
+                    for pending in desired_specs[index:]:
+                        value[pending["type"]] = {
+                            "status": "unavailable", "reason": "ShutdownRequested",
+                        }
+                    break
+                try:
+                    # Reconcile one optional contract at a time: a permanent
+                    # rejection must not roll back siblings already confirmed.
+                    # If a provider adapter explicitly reports a still-missing
+                    # outcome, retry only this contract once; successful
+                    # outcomes are never submitted again.
+                    state = None
+                    for attempt in range(2):
+                        if self._stop.is_set():
+                            raise TwitchEventSubShutdownError(
+                                "EventSub optional subscription setup stopped."
+                            )
+                        if isinstance(reconciliation_client, TwitchEventSubSubscriptionClient):
+                            state = reconcile(
+                                [desired], session_id=kwargs["session_id"],
+                                should_stop=self._stop.is_set,
+                            )
+                        else:
+                            state = reconcile([desired], session_id=kwargs["session_id"])
+                        outcomes = state.get("outcomes")
+                        if isinstance(outcomes, list):
+                            matches = [
+                                item for item in outcomes
+                                if isinstance(item, dict)
+                                and item.get("type") == desired["type"]
+                                and item.get("version") == desired["version"]
+                                and item.get("condition") == desired["condition"]
+                            ]
+                            if len(matches) != 1:
+                                raise TwitchEventSubError(
+                                    "Optional EventSub outcome was not uniquely confirmed."
+                                )
+                            outcome_status = matches[0].get("status")
+                            if outcome_status in {
+                                "matched", "created", "matched_after_conflict",
+                            }:
+                                confirmed = state.get("matched") or state.get("created") or []
+                                if state.get("missing") or len(confirmed) != 1:
+                                    raise TwitchEventSubError(
+                                        "Optional EventSub subscription was not confirmed."
+                                    )
+                                value[event_type] = {"status": "enabled"}
+                                break
+                            if outcome_status == "missing" and attempt == 0:
+                                continue
+                            raise TwitchEventSubError(
+                                "Optional EventSub subscription remains missing."
+                            )
+                        if state.get("missing"):
+                            if attempt == 0:
+                                continue
+                            raise TwitchEventSubError(
+                                "Optional EventSub subscription remains missing."
+                            )
+                        confirmed = state.get("matched") or state.get("created") or []
+                        if len(confirmed) != 1:
+                            raise TwitchEventSubError(
+                                "Optional EventSub subscription was not confirmed."
+                            )
+                        value[event_type] = {"status": "enabled"}
+                        break
+                except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError,
+                        TwitchEventSubShutdownError):
+                    raise
+                except Exception as exc:
+                    value[event_type] = {"status": "unavailable", "reason": type(exc).__name__}
+            result[name] = value
+        else:
+            if not callable(callback):
+                return
+            try:
+                value = callback(**kwargs)
+                result[name] = value
+            except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
+                raise
+            except Exception as exc:
+                reason = type(exc).__name__
+                result[name] = {"status": "unavailable", "reason": reason}
+                with self._status_lock:
+                    if (not self._stop.is_set()
+                            and (expected_session_generation is None
+                                 or expected_session_generation == self._session_generation)):
+                        self.optional_subscription_status[name] = {
+                            "status": "unavailable", "reason": reason,
+                        }
+                return
+
+        with self._status_lock:
+            if (self._stop.is_set()
+                    or (expected_session_generation is not None
+                        and expected_session_generation != self._session_generation)):
+                return
+            if (isinstance(value, dict) and value
+                    and all(isinstance(item, dict)
+                            and item.get("status") in {"enabled", "unavailable"}
+                            for item in value.values())):
+                states = [item["status"] for item in value.values()]
+                family_status = (
+                    "enabled" if all(state == "enabled" for state in states)
+                    else "partial" if any(state in {"enabled", "partial"} for state in states)
+                    else "unavailable"
+                )
+                reasons = [item.get("reason", "") for item in value.values()
+                           if item.get("status") != "enabled" and item.get("reason")]
+                self.optional_subscription_status[name] = {
+                    "status": family_status, "reason": reasons[0] if reasons else "",
+                    "events": dict(value),
+                }
+                now = self._clock()
+                for event_type, event_state in value.items():
+                    key = (name, event_type)
+                    if event_state.get("status") == "enabled":
+                        self._optional_retry_state.pop(key, None)
+                    elif event_state.get("status") == "unavailable":
+                        self._optional_retry_state.setdefault(key, {
+                            "attempts": 0, "next_retry_at": now + 30.0,
+                            "status": "scheduled",
+                        })
+            else:
+                self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
+
+    def _session_is_ready(self, session_id, expected_generation=None):
+        """Confirm this exact session generation owns a reconciled runtime."""
+        with self._status_lock:
+            return (
+                session_id == self._session_id
+                and (expected_generation is None
+                     or expected_generation == self._session_generation)
+                and self._session_ready
+                and not self._stop.is_set()
+            )
+
+    def _session_matches(self, session_id, session_generation):
+        """Check session ownership and shutdown state under the status lock."""
+        with self._status_lock:
+            return (
+                session_id == self._session_id
+                and session_generation == self._session_generation
+                and not self._stop.is_set()
+            )
+
+    def _subscribe(self, session_id):
+        # Publish the new generation and reset all session-scoped observations
+        # as one transaction. Retry APIs and diagnostics use this same lock,
+        # so they cannot observe a new generation paired with stale session data.
+        with self._notification_lock, self._status_lock:
+            self._session_generation += 1
+            session_generation = self._session_generation
+            self._session_id = session_id
+            self._session_ready = False
+            # Invalidate the previous session before attempting any work. Even
+            # required-chat failure must not leave stale capabilities advertised.
+            self.optional_subscription_status = {}
+            self._optional_retry_state = {}
+            self._optional_retry_family_cursor = ""
+            # Registrations belong to one EventSub session only. Retaining
+            # an old registry can make the new scheduler retry contracts that
+            # are no longer configured (or whose client belongs to the old session).
+            self._optional_subscription_specs = {}
+            self.required_subscription_status = {"status": "enabled", "reason": ""}
+            self._required_chat_spec = None
+            self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
+            self._subscription_revocations = []
+            self._optional_recovery_history = []
+            self._required_chat_recovery_history = []
+            self.broadcaster_subscriptions_status = (
+                "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
+            )
+            self.broadcaster_subscriptions_error = ""
+        # Chat is the required transport subscription. Optional event families
+        # are isolated so one missing scope/unsupported type cannot prevent
+        # unrelated subscriptions from being attempted on this session.
+        reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
+        if callable(reconcile):
+            desired_chat = build_chat_message_subscription(
+                broadcaster_user_id=self.broadcaster_user_id,
+                bot_user_id=self.bot_user_id, session_id=session_id,
+            )
+            with self._status_lock:
+                if (self._session_id != session_id
+                        or self._session_generation != session_generation
+                        or self._stop.is_set()):
+                    return {}
+                self._required_chat_spec = copy.deepcopy(desired_chat)
+            if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
+                reconciliation = reconcile(
+                    [desired_chat], session_id=session_id, should_stop=self._stop.is_set,
+                )
+            else:
+                reconciliation = reconcile([desired_chat], session_id=session_id)
+            if not self._session_matches(session_id, session_generation):
+                return {}
+            if reconciliation.get("missing"):
+                raise TwitchEventSubError(
+                    "The required Twitch chat subscription remains missing after reconciliation."
+                )
+            confirmed = reconciliation.get("matched") or reconciliation.get("created")
+            if not isinstance(confirmed, list) or len(confirmed) != 1:
+                raise TwitchEventSubError(
+                    "The required Twitch chat subscription was not confirmed."
+                )
+            result = {
+                "subscription_id": confirmed[0]["subscription_id"],
+                "status": "enabled", "session_id": session_id,
+                "type": CHAT_MESSAGE_TYPE,
+            }
+        else:
+            # Keep protocol test doubles and older injected adapters compatible;
+            # the production subscription client always uses reconciliation.
+            result = self.subscription_client.subscribe_chat_messages(
+                broadcaster_user_id=self.broadcaster_user_id,
+                bot_user_id=self.bot_user_id, session_id=session_id,
+            )
+        if not self._session_matches(session_id, session_generation):
+            return result
+        self._subscribe_optional(
+            "chat_notifications", None, result,
+            reconciliation_client=self.subscription_client,
+            desired_specs=[build_chat_notification_subscription(
+                broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id, session_id=session_id,
+            )], broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id,
+            session_id=session_id, expected_session_generation=session_generation,
+        )
+        if self._stop.is_set():
+            return result
+        common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
+        self._subscribe_optional(
+            "stream_lifecycle",
+            getattr(self.subscription_client, "subscribe_stream_lifecycle", None),
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[
+                build_stream_lifecycle_subscription(
+                    event_type=event_type, broadcaster_user_id=self.broadcaster_user_id,
+                    session_id=session_id,
+                )
+                for event_type in (STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
+            ], expected_session_generation=session_generation, **common,
+        )
+        if self._stop.is_set():
+            return result
+        self._subscribe_optional(
+            "follows", getattr(self.subscription_client, "subscribe_follows", None),
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[build_follow_subscription(
+                broadcaster_user_id=self.broadcaster_user_id,
+                session_id=session_id,
+            )], moderator_user_id=self.bot_user_id,
+            expected_session_generation=session_generation, **common,
+        )
+        if self._stop.is_set():
+            return result
+        self._subscribe_optional(
+            "raids", getattr(self.subscription_client, "subscribe_raids", None),
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[build_raid_subscription(
+                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
+            )], expected_session_generation=session_generation, **common,
+        )
+        if self._stop.is_set():
+            return result
+        if self.broadcaster_subscription_client is not None:
+            reward_spec = {
+                "type": REWARD_REDEMPTION_TYPE, "version": "1",
+                "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                "transport": {"method": "websocket", "session_id": session_id},
+            }
+            reward_update_spec = {
+                "type": REWARD_REDEMPTION_UPDATE_TYPE, "version": "1",
+                "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                "transport": {"method": "websocket", "session_id": session_id},
+            }
+            subscription_specs = [
+                {
+                    "type": event_type, "version": "1",
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id},
+                }
+                for event_type in sorted(SUBSCRIPTION_EVENT_TYPES)
+            ]
+            moderation_specs = [build_ban_subscription(
+                event_type=event_type, broadcaster_user_id=self.broadcaster_user_id,
+                session_id=session_id,
+            ) for event_type in sorted(BAN_EVENT_TYPES)]
+            self._subscribe_optional(
+                "reward_redemptions",
+                self.broadcaster_subscription_client.subscribe_reward_redemptions,
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[reward_spec, reward_update_spec],
+                expected_session_generation=session_generation, **common,
+            )
+            if not self._session_matches(session_id, session_generation):
+                return result
+            self._subscribe_optional(
+                "channel_subscriptions",
+                self.broadcaster_subscription_client.subscribe_channel_subscriptions,
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=subscription_specs,
+                expected_session_generation=session_generation, **common,
+            )
+            self._subscribe_optional(
+                "moderation", getattr(self.broadcaster_subscription_client, "subscribe_moderation", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=moderation_specs,
+                expected_session_generation=session_generation, **common,
+            )
+            if self._stop.is_set():
+                return result
+            if not self._session_matches(session_id, session_generation):
+                return result
+            automod_specs = [build_automod_message_subscription(
+                event_type=event_type,
+                broadcaster_user_id=self.broadcaster_user_id,
+                moderator_user_id=self.bot_user_id,
+                session_id=session_id,
+            ) for event_type in sorted(AUTOMOD_MESSAGE_EVENT_TYPES)]
+            self._subscribe_optional(
+                "automod_messages",
+                getattr(self.broadcaster_subscription_client, "subscribe_automod_messages", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=automod_specs, moderator_user_id=self.bot_user_id,
+                expected_session_generation=session_generation, **common,
+            )
+            self._subscribe_optional(
+                "ad_breaks",
+                getattr(self.broadcaster_subscription_client, "subscribe_ad_break_begin", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{
+                    "type": AD_BREAK_BEGIN_TYPE, "version": AD_BREAK_BEGIN_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id},
+                }], expected_session_generation=session_generation, **common,
+            )
+            if self._stop.is_set():
+                return result
+            aggregate = self._publish_broadcaster_subscription_health(
+                session_id, session_generation,
+            )
+            if aggregate is None:
+                return result
+            if aggregate["status"] != "enabled":
+                result["broadcaster_subscriptions"] = aggregate
+        with self._status_lock:
+            if (self._session_id == session_id
+                    and self._session_generation == session_generation
+                    and not self._stop.is_set()):
+                self._session_ready = True
+        return result
+
+    def _publish_broadcaster_subscription_health(self, session_id, session_generation):
+        """Publish aggregate health only while the originating session owns it."""
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "automod_messages")
+        with self._status_lock:
+            if (session_id != self._session_id
+                    or session_generation != self._session_generation
+                    or self._stop.is_set()):
+                return None
+            states = [
+                self.optional_subscription_status.get(name, {}).get("status")
+                for name in families
+            ]
+            if states and all(state == "enabled" for state in states):
+                self.broadcaster_subscriptions_status = "enabled"
+                self.broadcaster_subscriptions_error = ""
+                return {"status": "enabled", "reason": ""}
+            status = (
+                "partial" if any(state in {"enabled", "partial"} for state in states)
+                else "unavailable"
+            )
+            failures = [
+                self.optional_subscription_status.get(name, {}).get("reason", "")
+                for name in families
+                if self.optional_subscription_status.get(name, {}).get("status") != "enabled"
+            ]
+            reason = next((item for item in failures if item), "Unavailable")
+            self.broadcaster_subscriptions_status = status
+            self.broadcaster_subscriptions_error = reason
+            return {"status": status, "reason": reason}
+
+    def _retry_required_chat_subscription(self):
+        """Repair the required chat contract on the live socket worker."""
+        with self._status_lock:
+            session_id = self._session_id
+            session_generation = self._session_generation
+            if (not session_id or self._stop.is_set()
+                    or not isinstance(self._required_chat_spec, dict)):
+                return
+            retry = dict(self._required_chat_retry_state)
+            required_chat_spec = dict(self._required_chat_spec)
+            if isinstance(required_chat_spec.get("condition"), dict):
+                required_chat_spec["condition"] = dict(required_chat_spec["condition"])
+            if isinstance(required_chat_spec.get("transport"), dict):
+                required_chat_spec["transport"] = dict(required_chat_spec["transport"])
+            if retry.get("status") not in {"manual_pending", "scheduled"}:
+                return
+            if self._clock() < retry.get("next_retry_at", 0.0):
+                return
+            # Claim the single recovery slot before releasing the lock. A
+            # concurrent operator retry must not replace the attempt being run.
+            self._required_chat_retry_state = {
+                **retry, "status": "running",
+            }
+        try:
+            reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
+            if not callable(reconcile):
+                raise TwitchEventSubError("Required chat reconciliation is unavailable.")
+            if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
+                result = reconcile(
+                    [required_chat_spec], session_id=session_id,
+                    should_stop=self._stop.is_set,
+                )
+            else:
+                result = reconcile([required_chat_spec], session_id=session_id)
+            if self._stop.is_set():
+                raise TwitchEventSubShutdownError(
+                    "EventSub required chat recovery stopped."
+                )
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+            confirmed = result.get("matched") or result.get("created") or []
+            if result.get("missing") or len(confirmed) != 1:
+                raise TwitchEventSubError("Required chat subscription remains missing.")
+            completed_at = self._clock()
+            recovery_record = {
+                "session_generation": session_generation,
+                "event_type": CHAT_MESSAGE_TYPE,
+                "result": "recovered",
+                "attempt": min(5, int(retry.get("attempts", 0)) + 1),
+                "reason": "",
+                "at": round(completed_at, 3),
+            }
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+                if self._stop.is_set():
+                    raise TwitchEventSubShutdownError(
+                        "EventSub required chat recovery stopped before publishing."
+                    )
+                self.required_subscription_status = {"status": "enabled", "reason": ""}
+                self._required_chat_retry_state = {
+                    "attempts": 0, "next_retry_at": 0.0, "status": "idle",
+                }
+                self._required_chat_recovery_history.append(recovery_record)
+                if len(self._required_chat_recovery_history) > 32:
+                    del self._required_chat_recovery_history[:-32]
+        except TwitchEventSubAuthenticationError as exc:
+            # Authorization failures are terminal for this worker, not a
+            # transient retry. Release the single-flight claim so diagnostics
+            # do not report a recovery attempt stuck in "running" after the
+            # outer worker transitions to authorization_error.
+            with self._status_lock:
+                if (session_id == self._session_id
+                        and session_generation == self._session_generation):
+                    self.required_subscription_status = {
+                        "status": "unavailable", "reason": type(exc).__name__,
+                    }
+                    self._required_chat_retry_state = {
+                        **retry, "status": "blocked", "next_retry_at": 0.0,
+                    }
+            raise
+        except TwitchEventSubShutdownError:
+            # The worker is terminating; release the single-flight claim so
+            # shutdown diagnostics cannot leave a retry looking in progress.
+            with self._status_lock:
+                if (session_id == self._session_id
+                        and session_generation == self._session_generation):
+                    self._required_chat_retry_state = {
+                        **retry, "status": "stopped", "next_retry_at": 0.0,
+                    }
+            raise
+        except Exception as exc:
+            # Provider timeouts, rate limits and temporary Helix failures are
+            # isolated to this contract; do not tear down the healthy socket.
+            completed_at = self._clock()
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+            attempts = min(5, int(retry.get("attempts", 0)) + 1)
+            delay = min(30.0 * (2 ** attempts), 900.0)
+            recovery_record = {
+                "session_generation": session_generation,
+                "event_type": CHAT_MESSAGE_TYPE,
+                "result": "failed",
+                "attempt": attempts,
+                "reason": type(exc).__name__,
+                "at": round(completed_at, 3),
+            }
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+                self.required_subscription_status = {
+                    "status": "unavailable", "reason": type(exc).__name__,
+                }
+                self._required_chat_retry_state = {
+                    "attempts": attempts,
+                    "next_retry_at": completed_at + delay if attempts < 5 else 0.0,
+                    "status": "scheduled" if attempts < 5 else "exhausted",
+                }
+                self._required_chat_recovery_history.append(recovery_record)
+                if len(self._required_chat_recovery_history) > 32:
+                    del self._required_chat_recovery_history[:-32]
+
+    def _retry_unavailable_optional_subscriptions(self, max_families=1):
+        """Repair due optional contracts with single-flight, session ownership."""
+        with self._status_lock:
+            session_id = self._session_id
+            session_generation = self._session_generation
+            if not session_id or self._stop.is_set():
+                return
+            # The registry is replaced as sessions are initialized. Snapshot
+            # its contents with session ownership so this worker cannot iterate
+            # a mixed registry or retain mutable contract dictionaries.
+            registrations = tuple(
+                (name, client, copy.deepcopy(specs))
+                for name, (client, specs) in self._optional_subscription_specs.items()
+            )
+            cursor = self._optional_retry_family_cursor
+            if registrations and cursor:
+                names = [item[0] for item in registrations]
+                if cursor in names:
+                    start = (names.index(cursor) + 1) % len(registrations)
+                    registrations = registrations[start:] + registrations[:start]
+        now = self._clock()
+        max_attempts = 5
+        processed_families = 0
+        for name, client, specs in registrations:
+            if self._stop.is_set():
+                return
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+                current = self.optional_subscription_status.get(name, {})
+                event_states = current.get("events", {}) if isinstance(current, dict) else {}
+                due = []
+                for spec in specs:
+                    event_type = spec.get("type")
+                    event_state = event_states.get(event_type)
+                    if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
+                        continue
+                    key = (name, event_type)
+                    retry = self._optional_retry_state.setdefault(key, {
+                        "attempts": 0, "next_retry_at": now + 30.0, "status": "scheduled",
+                    })
+                    if retry.get("status") == "running":
+                        continue
+                    if retry.get("attempts", 0) >= max_attempts:
+                        retry["status"] = "exhausted"
+                        continue
+                    if (retry.get("status") in {"manual_pending", "scheduled"}
+                            and now >= retry.get("next_retry_at", now + 30.0)):
+                        retry["status"] = "running"
+                        due.append(spec)
+                before = dict(event_states)
+            if not due:
+                continue
+            # Preserve the claimed attempt counters across _subscribe_optional:
+            # that helper clears retry entries immediately when a contract is
+            # confirmed, before this scheduler records its recovery outcome.
+            claimed_retries = {}
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+                claimed_retries = {
+                    (name, spec["type"]): dict(
+                        self._optional_retry_state.get((name, spec["type"]), {})
+                    )
+                    for spec in due
+                }
+            result = {}
+            recovery_started_at = self._clock()
+            try:
+                self._subscribe_optional(
+                    name, None, result, desired_specs=due,
+                    reconciliation_client=client, session_id=session_id,
+                    expected_session_generation=session_generation,
+                )
+                # Shutdown may race with a provider adapter that returns
+                # normally after observing its stop callback. Do not publish
+                # that partial result as a retryable provider failure.
+                if self._stop.is_set():
+                    raise TwitchEventSubShutdownError(
+                        "EventSub optional subscription recovery stopped."
+                    )
+                repaired = result.get(name, {})
+                if not isinstance(repaired, dict):
+                    repaired = {}
+            except TwitchEventSubAuthenticationError as exc:
+                # A retired session's late provider response has no authority
+                # over the replacement session, including its worker lifetime.
+                # Check ownership before interpreting the authentication error.
+                with self._status_lock:
+                    owns_session = (
+                        session_id == self._session_id
+                        and session_generation == self._session_generation
+                    )
+                    stopping = self._stop.is_set()
+                    if owns_session and stopping:
+                        for spec in due:
+                            key = (name, spec["type"])
+                            retry = self._optional_retry_state.get(key, {})
+                            self._optional_retry_state[key] = {
+                                **retry, "status": "stopped", "next_retry_at": 0.0,
+                            }
+                if not owns_session:
+                    return
+                # A concurrent user shutdown takes precedence over an auth
+                # failure returned by an adapter that was already in flight.
+                if stopping:
+                    raise TwitchEventSubShutdownError(
+                        "EventSub optional subscription recovery stopped."
+                    ) from exc
+                # Authorization failure is terminal for the current worker.
+                # Release every claimed event as blocked instead of swallowing
+                # the error into ordinary transient retry bookkeeping.
+                with self._status_lock:
+                    if (session_id == self._session_id
+                            and session_generation == self._session_generation):
+                        current = self.optional_subscription_status.get(name, {})
+                        events = dict(current.get("events", {})) if isinstance(current, dict) else {}
+                        for spec in due:
+                            event_type = spec["type"]
+                            previous = events.get(event_type, {})
+                            events[event_type] = {
+                                **(previous if isinstance(previous, dict) else {}),
+                                "status": "unavailable",
+                                "reason": type(exc).__name__,
+                            }
+                            key = (name, event_type)
+                            retry = self._optional_retry_state.get(key, {})
+                            self._optional_retry_state[key] = {
+                                **retry, "status": "blocked", "next_retry_at": 0.0,
+                            }
+                            recovery_record = {
+                                "session_generation": session_generation,
+                                "family": name,
+                                "event_type": event_type,
+                                "result": "blocked",
+                                "attempt": min(max_attempts, int(retry.get("attempts", 0)) + 1),
+                                "reason": type(exc).__name__,
+                                "at": round(self._clock(), 3),
+                                "recorded_at": round(time.time(), 3),
+                                "duration_ms": round(max(0.0, self._clock() - recovery_started_at) * 1000.0, 1),
+                            }
+                            self._optional_recovery_history.append(dict(recovery_record))
+                            self._optional_recovery_history_archive.append(recovery_record)
+                            if len(self._optional_recovery_history) > 32:
+                                del self._optional_recovery_history[:-32]
+                            if len(self._optional_recovery_history_archive) > 128:
+                                del self._optional_recovery_history_archive[:-128]
+                        event_states = [
+                            item.get("status") for item in events.values()
+                            if isinstance(item, dict)
+                        ]
+                        family_status = (
+                            "enabled" if event_states and all(item == "enabled" for item in event_states)
+                            else "partial" if any(item == "enabled" for item in event_states)
+                            else "unavailable"
+                        )
+                        self.optional_subscription_status[name] = {
+                            "status": family_status, "reason": type(exc).__name__,
+                            "events": events,
+                        }
+                        broadcaster_families = (
+                            "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation",
+                        )
+                        if name in broadcaster_families:
+                            broadcaster_states = [
+                                self.optional_subscription_status.get(family_name, {}).get("status")
+                                for family_name in broadcaster_families
+                            ]
+                            self.broadcaster_subscriptions_status = (
+                                "enabled" if all(item == "enabled" for item in broadcaster_states)
+                                else "partial" if any(item in {"enabled", "partial"} for item in broadcaster_states)
+                                else "unavailable"
+                            )
+                            failures = [
+                                self.optional_subscription_status.get(family_name, {}).get("reason", "")
+                                for family_name in broadcaster_families
+                                if self.optional_subscription_status.get(family_name, {}).get("status") != "enabled"
+                            ]
+                            self.broadcaster_subscriptions_error = next(
+                                (reason for reason in failures if reason), ""
+                            )
+                self._persist_connection_history()
+                raise
+            except TwitchEventSubShutdownError:
+                # Shutdown is terminal for this worker. Release its claims
+                # without scheduling retries that can no longer run.
+                with self._status_lock:
+                    if (session_id == self._session_id
+                            and session_generation == self._session_generation):
+                        for spec in due:
+                            key = (name, spec["type"])
+                            retry = self._optional_retry_state.get(key, {})
+                            self._optional_retry_state[key] = {
+                                **retry, "status": "stopped", "next_retry_at": 0.0,
+                            }
+                raise
+            except Exception as exc:
+                # A provider failure must flow through the normal bounded
+                # retry bookkeeping below; never strand claimed events as
+                # "running". Keep only the exception class in diagnostics.
+                repaired = {
+                    spec["type"]: {
+                        "status": "unavailable",
+                        "reason": type(exc).__name__,
+                    }
+                    for spec in due
+                }
+            merged = dict(before)
+            if isinstance(repaired, dict):
+                merged.update(repaired)
+            completed_at = self._clock()
+            recovery_duration_ms = round(max(0.0, completed_at - recovery_started_at) * 1000.0, 1)
+            with self._status_lock:
+                # A retired worker must never publish recovery results into a
+                # replacement session's capability or retry state.
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+                for spec in due:
+                    event_type = spec["type"]
+                    key = (name, event_type)
+                    outcome = merged.get(event_type, {})
+                    recovered = isinstance(outcome, dict) and outcome.get("status") == "enabled"
+                    retry = self._optional_retry_state.get(key, {})
+                    claimed_retry = claimed_retries.get(key, retry)
+                    recovery_record = {
+                        "session_generation": session_generation,
+                        "family": name,
+                        "event_type": event_type,
+                        "result": "recovered" if recovered else "failed",
+                        "attempt": min(max_attempts, int(claimed_retry.get("attempts", 0)) + 1),
+                        "reason": "" if recovered else (
+                            str(outcome.get("reason", "RecoveryUnavailable"))[:80]
+                            if isinstance(outcome, dict) else "RecoveryUnavailable"
+                        ),
+                        "at": round(completed_at, 3),
+                        "recorded_at": round(time.time(), 3),
+                        "duration_ms": recovery_duration_ms,
+                    }
+                    self._optional_recovery_history.append(dict(recovery_record))
+                    self._optional_recovery_history_archive.append(recovery_record)
+                    if len(self._optional_recovery_history) > 32:
+                        del self._optional_recovery_history[:-32]
+                    if len(self._optional_recovery_history_archive) > 128:
+                        del self._optional_recovery_history_archive[:-128]
+                    if recovered:
+                        self._optional_retry_state.pop(key, None)
+                        continue
+                    retry = self._optional_retry_state.setdefault(key, {
+                        "attempts": 0, "next_retry_at": completed_at, "status": "scheduled",
+                    })
+                    retry["attempts"] = min(max_attempts, retry.get("attempts", 0) + 1)
+                    if retry["attempts"] >= max_attempts:
+                        retry["status"] = "exhausted"
+                        retry["next_retry_at"] = 0.0
+                    else:
+                        delay = min(30.0 * (2 ** retry["attempts"]), 900.0)
+                        retry["status"] = "scheduled"
+                        retry["next_retry_at"] = completed_at + delay
+                states = [item.get("status") for item in merged.values() if isinstance(item, dict)]
+                family_status = (
+                    "enabled" if states and all(state == "enabled" for state in states)
+                    else "partial" if any(state == "enabled" for state in states)
+                    else "unavailable"
+                )
+                reasons = [
+                    item.get("reason") for item in merged.values()
+                    if isinstance(item, dict) and item.get("status") != "enabled"
+                    and isinstance(item.get("reason"), str)
+                ]
+                self.optional_subscription_status[name] = {
+                    "status": family_status, "reason": reasons[0] if reasons else "",
+                    "events": merged,
+                }
+                # Recovery can restore the final missing broadcaster contract
+                # without reconnecting. Keep the aggregate health and error in
+                # sync with the per-family state just as initial setup does.
+                broadcaster_families = (
+                    "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation",
+                )
+                if name in broadcaster_families:
+                    broadcaster_states = [
+                        self.optional_subscription_status.get(family_name, {}).get("status")
+                        for family_name in broadcaster_families
+                    ]
+                    self.broadcaster_subscriptions_status = (
+                        "enabled" if all(state == "enabled" for state in broadcaster_states)
+                        else "partial" if any(state in {"enabled", "partial"} for state in broadcaster_states)
+                        else "unavailable"
+                    )
+                    failures = [
+                        self.optional_subscription_status.get(family_name, {}).get("reason", "")
+                        for family_name in broadcaster_families
+                        if self.optional_subscription_status.get(family_name, {}).get("status") != "enabled"
+                    ]
+                    self.broadcaster_subscriptions_error = next(
+                        (reason for reason in failures if reason), ""
+                    )
+            if any(
+                item.get("family") == name and item.get("session_generation") == session_generation
+                for item in self._optional_recovery_history[-len(due):]
+            ):
+                self._persist_connection_history()
+            processed_families += 1
+            with self._status_lock:
+                if (session_id == self._session_id
+                        and session_generation == self._session_generation):
+                    self._optional_retry_family_cursor = name
+            if processed_families >= max(1, int(max_families)):
+                return
+
+    def _optional_subscription_retry_due(self, now):
+        """Return whether any optional event contract is ready for recovery."""
+        with self._status_lock:
+            for name, registration in tuple(self._optional_subscription_specs.items()):
+                current = self.optional_subscription_status.get(name, {})
+                events = current.get("events", {}) if isinstance(current, dict) else {}
+                for spec in registration[1]:
+                    event_type = spec.get("type")
+                    state = events.get(event_type)
+                    if not isinstance(state, dict) or state.get("status") != "unavailable":
+                        continue
+                    retry = self._optional_retry_state.get((name, event_type))
+                    if retry is None:
+                        return True
+                    if (retry.get("status") in {"manual_pending", "scheduled"}
+                            and now >= retry.get("next_retry_at", now + 30.0)):
+                        return True
+        return False
+
+    def _required_chat_retry_due(self, now):
+        """Read required-contract status and its retry schedule atomically."""
+        with self._status_lock:
+            retry = self._required_chat_retry_state
+            return (
+                self.required_subscription_status.get("status") == "unavailable"
+                and retry.get("status") in {"manual_pending", "scheduled"}
+                and now >= retry.get("next_retry_at", 0.0)
+            )
+
+    def _serve(self, sock):
+        # A socket is owned by the session generation that completed its
+        # reconciliation. Once a replacement session takes ownership, this
+        # reader must stop processing frames and must not run its recovery
+        # scheduler against the replacement's registries.
+        with self._status_lock:
+            session_id = self._session_id
+            session_generation = self._session_generation
+        self._last_activity = self._clock()
+        next_retry_check = self._clock() + 1.0
+        prefer_required = True
+        while not self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
+                return
+            now = self._clock()
+            self._retry_pending_connection_history(now)
+            if now - self._last_activity > self._keepalive_timeout:
+                raise TwitchEventSubTransientError("Twitch EventSub keepalive deadline expired.")
+            frame = self._read_json(sock)
+            # Reading may block while a reconnect publishes a new generation.
+            # Re-check before admitting the decoded frame to application code.
+            if not self._session_matches(session_id, session_generation):
+                return
+            if frame is not None:
+                self._handle_frame(
+                    frame, expected_session_id=session_id,
+                    expected_session_generation=session_generation,
+                )
+            if not self._session_matches(session_id, session_generation):
+                return
+            with self._status_lock:
+                manual_retry = self._optional_retry_wakeup.is_set()
+                if manual_retry:
+                    self._optional_retry_wakeup.clear()
+            now = self._clock()
+            if not self._session_matches(session_id, session_generation):
+                return
+            required_due = self._required_chat_retry_due(now)
+            optional_due = self._optional_subscription_retry_due(now)
+            if not (manual_retry or required_due or optional_due or now >= next_retry_check):
+                continue
+            # One recovery unit per turn prevents a slow contract from starving
+            # the other queue. Optional turns process one family at a time.
+            selected_queue = ""
+            if required_due and optional_due:
+                if prefer_required:
+                    selected_queue = "required"
+                    self._retry_required_chat_subscription()
+                else:
+                    selected_queue = "optional"
+                    self._retry_unavailable_optional_subscriptions(max_families=1)
+                prefer_required = not prefer_required
+                with self._status_lock:
+                    self._retry_scheduler_metrics["alternations"] += 1
+            elif required_due:
+                selected_queue = "required"
+                self._retry_required_chat_subscription()
+            elif optional_due or manual_retry:
+                selected_queue = "optional"
+                self._retry_unavailable_optional_subscriptions(max_families=1)
+            if selected_queue:
+                key = selected_queue + "_runs"
+                with self._status_lock:
+                    self._retry_scheduler_metrics[key] += 1
+                    self._retry_scheduler_metrics["last_queue"] = selected_queue
+            next_retry_check = self._clock() + 1.0
+
+    def _run(self, on_status=None):
+        self._worker_context.on_status = on_status or self.on_status
+        import random
+        backoff = 1.0
+        next_url = EVENTSUB_URL
+        self._set_state("connecting")
+        while not self._stop.is_set():
+            candidate = None
+            try:
+                candidate = self._connect(next_url)
+                if not self._publish_socket(candidate):
+                    break
+                self._set_state("awaiting_welcome")
+                session_id, timeout = self._welcome(candidate)
+                if self._stop.is_set():
+                    break
+                # Both fresh sessions and reconnect URLs must finish full
+                # subscription reconciliation before the socket is advertised.
+                self._set_state("subscribing")
+                self._keepalive_timeout = timeout
+                with self._status_lock:
+                    expected_generation = self._session_generation + 1
+                self._subscribe(session_id)
+                if self._stop.is_set():
+                    break
+                if not self._session_is_ready(session_id, expected_generation):
+                    raise TwitchEventSubTransientError(
+                        "EventSub session did not reach readiness after reconciliation."
+                    )
+                backoff = 1.0
+                if not self._set_state(
+                        "connected", expected_session_id=session_id,
+                        expected_session_generation=expected_generation):
+                    raise TwitchEventSubTransientError(
+                        "EventSub session ownership changed before connected publication."
+                    )
+                next_url = EVENTSUB_URL
+                self._serve(candidate)
+            except _ReconnectRequested as reconnect:
+                # A reconnect signal can race with stop() after _serve exits.
+                # Do not open a replacement transport once shutdown is visible.
+                if self._stop.is_set():
+                    break
+                self._set_state("reconnecting")
+                replacement = None
+                try:
+                    replacement = self._connect(reconnect.url)
+                    # Publication and stop's socket capture share a lock: a
+                    # late connect can never publish after shutdown captured
+                    # the previous socket.
+                    if not self._publish_socket(replacement):
+                        break
+                    new_id, timeout = self._welcome(replacement, old_socket=candidate, deadline_seconds=24.0)
+                    if self._stop.is_set():
+                        break
+                    # Twitch transfers EventSub subscriptions during a
+                    # reconnect handoff. Reconcile against the replacement
+                    # session before retiring the old socket so transferred
+                    # subscriptions are verified and any missing contracts
+                    # are restored without blindly duplicating successful ones.
+                    with self._status_lock:
+                        expected_generation = self._session_generation + 1
+                    self._subscribe(new_id)
+                    if self._stop.is_set():
+                        break
+                    if not self._session_is_ready(new_id, expected_generation):
+                        raise TwitchEventSubTransientError(
+                            "EventSub handoff session did not reach readiness after reconciliation."
+                        )
+                    old = candidate
+                    candidate = replacement
+                    replacement = None
+                    # _subscribe() already published the new session ID and
+                    # generation atomically with its readiness transition.
+                    self._keepalive_timeout = timeout
+                    # Retire through the shared close fence. If stop() has
+                    # already started closing this socket, it observes that
+                    # in-flight attempt and does not issue a duplicate close.
+                    self._retire_socket(old)
+                    with self._status_lock:
+                        self._last_handoff_error = ""
+                    if not self._set_state(
+                            "connected", expected_session_id=new_id,
+                            expected_session_generation=expected_generation):
+                        raise TwitchEventSubTransientError(
+                            "EventSub handoff ownership changed before connected publication."
+                        )
+                    backoff = 1.0
+                    next_url = EVENTSUB_URL
+                    self._serve(candidate)
+                except _ReconnectRequested as reconnect_again:
+                    # A replacement session can itself request another
+                    # handoff. Carry its URL into the outer worker loop rather
+                    # than treating the protocol signal as a failed handoff.
+                    if not self._stop.is_set():
+                        self._set_state("reconnecting")
+                        next_url = reconnect_again.url
+                except TwitchEventSubAuthenticationError:
+                    if not self._stop.is_set():
+                        self._set_state("authorization_error")
+                        self._request_stop()
+                except Exception as exc:
+                    # Keep only the exception class: provider text may contain
+                    # credentials or other sensitive response details.
+                    with self._status_lock:
+                        self._last_handoff_error = type(exc).__name__[:80]
+                        self._handoff_failure_count += 1
+                    # A failed handoff must not escape the worker thread. Drop
+                    # the old session and fall back to a fresh session URL.
+                    # This restores transport availability, not lost events.
+                    if not self._stop.is_set():
+                        self._set_state("reconnecting", "EventSub handoff failed: " + type(exc).__name__[:80])
+                        next_url = EVENTSUB_URL
+                        self._wait(min(30.0, backoff) + random.random() * 0.25)
+                        backoff = min(30.0, backoff * 2)
+                except BaseException as exc:
+                    # Fatal failures from injected socket/session integrations
+                    # are still isolated to this attempt. Never expose their
+                    # text in status diagnostics or strand the worker.
+                    with self._status_lock:
+                        self._last_handoff_error = type(exc).__name__[:80]
+                        self._handoff_failure_count += 1
+                    if not self._stop.is_set():
+                        self._set_state("reconnecting", "EventSub handoff integration failed.")
+                        next_url = EVENTSUB_URL
+                        self._wait(min(30.0, backoff) + random.random() * 0.25)
+                        backoff = min(30.0, backoff * 2)
+                finally:
+                    if replacement is not None:
+                        self._retire_socket(replacement)
+            except TwitchEventSubAuthenticationError:
+                if not self._stop.is_set():
+                    self._set_state("authorization_error")
+                    self._request_stop()
+            except Exception:
+                if not self._stop.is_set():
+                    self._set_state("reconnecting")
+                    self._wait(min(30.0, backoff) + random.random() * 0.25)
+                    backoff = min(30.0, backoff * 2)
+            except BaseException:
+                # Socket factories and provider integrations may raise fatal
+                # exceptions. Contain them at the worker boundary, report only
+                # a fixed safe diagnostic and retry through normal backoff.
+                if not self._stop.is_set():
+                    self._set_state("reconnecting", "EventSub transport integration failed.")
+                    self._wait(min(30.0, backoff) + random.random() * 0.25)
+                    backoff = min(30.0, backoff * 2)
+            finally:
+                if candidate is not None:
+                    self._retire_socket(candidate)
+        # Preserve terminal authorization states for diagnostics. A plain
+        # stopped state would hide why the worker exited and could make a
+        # revoked connection look like an ordinary user shutdown. Likewise,
+        # the worker exiting is not equivalent to completed shutdown while
+        # socket-close workers or owned sockets still need cleanup.
+        if self.state not in {"authorization_revoked", "authorization_error"}:
+            with self._socket_lock:
+                cleanup_pending = bool(self._sockets) or any(
+                    worker.is_alive() for worker in self._pending_socket_closes
+                )
+            if self._stop.is_set() and cleanup_pending:
+                self._set_state(
+                    "stopping",
+                    "EventSub worker exited; socket cleanup is still pending.",
+                )
+            else:
+                self._set_state("stopped")
+
+
+class _ReconnectRequested(Exception):
+    def __init__(self, url):
+        self.url = url
