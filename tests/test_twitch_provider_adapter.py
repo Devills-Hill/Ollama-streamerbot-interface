@@ -79,6 +79,42 @@ class NativeTwitchAdBreakMappingTests(unittest.TestCase):
             normalized_twitch_event_to_runtime(event)
 
 
+
+class NativeTwitchStreamMarkerMappingTests(unittest.TestCase):
+    def make_event(self, **overrides):
+        data = {
+            "broadcaster_user_id": "channel-1",
+            "id": "marker-1",
+            "position_seconds": 42,
+            "description": "Segment start",
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.stream.marker", channel_id="channel-1",
+            account_id="channel-1", occurred_at="2026-12-27T05:00:00Z",
+            delivery_id="marker-delivery-1", data=data,
+        )
+
+    def test_stream_marker_maps_valid_identity_and_position(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event())
+        self.assertEqual(mapped["type"], "StreamMarker")
+        self.assertEqual(mapped["data"]["id"], "marker-1")
+        self.assertEqual(mapped["data"]["position_seconds"], 42)
+        self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
+
+    def test_stream_marker_rejects_blank_marker_id(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self.make_event(id="  "))
+
+    def test_stream_marker_rejects_negative_position(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self.make_event(position_seconds=-1))
+
+    def test_stream_marker_rejects_boolean_position(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self.make_event(position_seconds=True))
+
 class NativeTwitchProviderAdapterTests(unittest.TestCase):
     def make_adapter(self, root, socket=None, oauth=None, sender=None, callback=None, broadcaster_user_id="channel-1"):
         credentials = Path(root) / "twitch-app-credentials.json"

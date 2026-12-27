@@ -181,9 +181,10 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     if event.event_type == STREAM_MARKER_TYPE:
         data = dict(event.data)
         if (data.get("broadcaster_user_id") != event.channel_id
-                or not isinstance(data.get("id"), str)
+                or not isinstance(data.get("id"), str) or not data["id"].strip()
                 or isinstance(data.get("position_seconds"), bool)
                 or not isinstance(data.get("position_seconds"), int)
+                or data["position_seconds"] < 0
                 or not isinstance(data.get("description"), str)):
             raise ValueError("Normalized Twitch stream marker is incomplete.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "StreamMarker",
