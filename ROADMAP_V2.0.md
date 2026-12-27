@@ -1,3 +1,6 @@
+## 2026-12-27 — Exact redemption reconciliation from Native Actions
+- Extended the redemption lookup action with an optional exact redemption ID filter, backed by the adapter's existing Helix identity query. This gives workflows a direct reconciliation step after an update reports an uncertain acknowledgement, without issuing a second mutation. Added focused lookup and malformed-identity regressions; tests not executed.
+
 ## 2026-12-27 — Preserve uncertain Twitch redemption update outcomes
 - Native Action redemption updates now catch adapter transport errors and classify connection/acknowledgement failures as outcome-unknown. This prevents a lost Helix response from escaping the executor or being presented as a definite rejection that could trigger an unsafe retry. Added focused regressions for uncertain transport failure and definite rejection; tests not executed.
 
