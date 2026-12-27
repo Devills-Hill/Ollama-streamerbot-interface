@@ -709,6 +709,11 @@ class NativeTwitchProviderAdapter:
         # Serialize delivery admission so concurrent duplicate EventSub frames
         # cannot both reach the runtime callback before their IDs are recorded.
         self._event_delivery_lock = threading.RLock()
+        # A callback may enqueue successfully while the subsequent ledger
+        # write fails. Retain the original event so EventSub retries finish
+        # persistence without enqueueing a second execution.
+        self._pending_redemption_deliveries: dict[str, NormalizedEvent] = {}
+        self._pending_redemption_delivery_limit = 1024
         self.broadcaster_user_id = broadcaster_user_id.strip()
         self.on_event = on_event
         self.on_status = on_status or (lambda _state, _detail="": None)
@@ -750,8 +755,29 @@ class NativeTwitchProviderAdapter:
     def identity(self) -> ProviderIdentity:
         return self._identity
 
+    def _persist_redemption_delivery(self, event: NormalizedEvent) -> None:
+        data = event.data if isinstance(event.data, dict) else {}
+        reward = data.get("reward")
+        if not isinstance(reward, dict):
+            raise ValueError("Twitch redemption event is missing its reward identity.")
+        common = {
+            "broadcaster_id": self.broadcaster_user_id,
+            "redemption_id": data.get("redemption_id"),
+            "reward_id": reward.get("id"),
+            "status": data.get("status"),
+            "delivery_id": event.delivery_id,
+        }
+        if event.event_type == "channel.reward_redemption":
+            self._redemption_status_store.record_creation(
+                **common, created_at=event.occurred_at or "",
+            )
+        else:
+            self._redemption_status_store.apply_update(
+                **common, updated_at=event.occurred_at or "",
+            )
+
     def _receive_normalized_event(self, event: NormalizedEvent) -> None:
-        """Admit verified events, acknowledging redemption deliveries only after enqueue."""
+        """Admit verified events and recover persistence without duplicate enqueue."""
         if (not isinstance(event, NormalizedEvent)
                 or event.provider != self.PROVIDER_KEY
                 or event.platform != "twitch"
@@ -759,18 +785,20 @@ class NativeTwitchProviderAdapter:
                 or event.channel_id != self.broadcaster_user_id):
             return
         with self._event_delivery_lock:
-            redemption_data = None
             if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+                pending = self._pending_redemption_deliveries.get(event.delivery_id)
+                if pending is not None:
+                    # Use the exact payload already admitted to the runtime;
+                    # never let a retry with a reused ID change its meaning.
+                    self._persist_redemption_delivery(pending)
+                    self._pending_redemption_deliveries.pop(event.delivery_id, None)
+                    return
                 if self._redemption_status_store.has_delivery(event.delivery_id):
                     return
                 data = event.data if isinstance(event.data, dict) else {}
                 reward = data.get("reward")
                 if not isinstance(reward, dict):
                     raise ValueError("Twitch redemption event is missing its reward identity.")
-                redemption_data = (data, reward)
-                # Validate the full lifecycle record before queue admission.
-                # Otherwise a malformed status/identity could be dispatched
-                # successfully and only fail when the ledger is written below.
                 common = {
                     "broadcaster_id": self.broadcaster_user_id,
                     "redemption_id": data.get("redemption_id"),
@@ -786,29 +814,22 @@ class NativeTwitchProviderAdapter:
                     self._redemption_status_store.validate_update(
                         **common, updated_at=event.occurred_at or "",
                     )
-
-            # The callback is the runtime's durable/queued admission boundary.
-            # If it raises (for example, a full dispatch queue), leave the
-            # delivery unrecorded so Twitch's retry can safely try again.
-            self.on_event(event)
-
-            if redemption_data is None:
+                if len(self._pending_redemption_deliveries) >= self._pending_redemption_delivery_limit:
+                    raise RuntimeError("Twitch redemption persistence recovery is at capacity.")
+                # Reserve the original payload before callback admission. If
+                # callback raises, remove it; if ledger persistence raises,
+                # retain it for the next EventSub retry.
+                self._pending_redemption_deliveries[event.delivery_id] = event
+                try:
+                    self.on_event(event)
+                except BaseException:
+                    self._pending_redemption_deliveries.pop(event.delivery_id, None)
+                    raise
+                self._persist_redemption_delivery(event)
+                self._pending_redemption_deliveries.pop(event.delivery_id, None)
                 return
-            data, reward = redemption_data
-            if event.event_type == "channel.reward_redemption":
-                self._redemption_status_store.record_creation(
-                    broadcaster_id=self.broadcaster_user_id,
-                    redemption_id=data.get("redemption_id"), reward_id=reward.get("id"),
-                    status=data.get("status"), delivery_id=event.delivery_id,
-                    created_at=event.occurred_at or "",
-                )
-            else:
-                self._redemption_status_store.apply_update(
-                    broadcaster_id=self.broadcaster_user_id,
-                    redemption_id=data.get("redemption_id"),
-                    reward_id=reward.get("id"), status=data.get("status"),
-                    delivery_id=event.delivery_id, updated_at=event.occurred_at or "",
-                )
+
+            self.on_event(event)
 
     @property
     def is_connected(self) -> bool:
