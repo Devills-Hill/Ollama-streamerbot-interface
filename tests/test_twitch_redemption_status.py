@@ -53,6 +53,32 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "state is invalid|Pending redemption"):
                 TwitchRedemptionStatusStore(path).pending_deliveries()
 
+    def test_reconciliation_checkpoint_survives_restart_and_clears(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            store = TwitchRedemptionStatusStore(path)
+            store.save_reconciliation_checkpoint(
+                reward_id="456", redemption_ids=["r-1", "r-2"],
+            )
+            restarted = TwitchRedemptionStatusStore(path)
+            self.assertEqual(restarted.reconciliation_checkpoint(), {
+                "reward_id": "456", "redemption_ids": ["r-1", "r-2"],
+            })
+            self.assertTrue(restarted.clear_reconciliation_checkpoint())
+            self.assertFalse(restarted.clear_reconciliation_checkpoint())
+            self.assertIsNone(restarted.reconciliation_checkpoint())
+
+    def test_schema_v2_migrates_to_reconciliation_checkpoint_schema(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_text(json.dumps({
+                "schema_version": 2, "revision": 3, "redemptions": {},
+                "deliveries": [], "pending": {},
+            }), encoding="utf-8")
+            store = TwitchRedemptionStatusStore(path)
+            self.assertIsNone(store.reconciliation_checkpoint())
+
     def test_creation_tracking_is_deduplicated_and_reconcilable(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
