@@ -1571,6 +1571,45 @@ class ConditionalActionExecutionTests(unittest.TestCase):
         )
         self.assertEqual(ActionExecutionEngine(registry).execute(definition, context=context).status, ActionExecutionStatus.FAILED)
 
+    def test_membership_condition_exists_operators_cannot_mask_lookup_failure(self):
+        for operator in ("exists", "not_exists", "equals"):
+            with self.subTest(operator=operator):
+                calls = []
+                registry = SubActionExecutorRegistry()
+                registry.register("test", lambda config, context, cancel: calls.append("ran"))
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {
+                        "source": "membership_group", "group_id": "regulars",
+                        "operator": operator, "value": True,
+                    },
+                    "children": [step("inside", "test")],
+                }])
+                context = ExecutionContext(
+                    arguments={"provider": "twitch", "actor_id": "viewer-7"},
+                    metadata={"_native_action_membership_group_resolver":
+                        lambda *_: (_ for _ in ()).throw(OSError("membership store unavailable"))},
+                )
+                result = ActionExecutionEngine(registry).execute(definition, context=context)
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(calls, [])
+
+    def test_membership_condition_rejects_exists_operator_even_with_resolver(self):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {
+                "source": "membership_group", "group_id": "regulars",
+                "operator": "exists",
+            },
+            "children": [],
+        }])
+        context = ExecutionContext(
+            arguments={"actor_id": "viewer-7"},
+            metadata={"_native_action_membership_group_resolver": lambda *_: True},
+        )
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
     def test_condition_executes_children_when_variable_matches(self):
         registry = SubActionExecutorRegistry()
         calls = []
