@@ -1,3 +1,6 @@
+## 2026-12-27 — Enforce Twitch redemption creation lifecycle
+- Tightened the durable redemption ledger so creation notifications can only establish the initial `unfulfilled` state. Terminal `fulfilled`/`canceled`, unknown and noncanonical statuses are rejected before the delivery ID is claimed, preserving terminal transitions for update notifications or authoritative Helix reconciliation. Added focused regression coverage. Tests added, not executed.
+
 ## 2026-12-27 — Native Twitch chat command throttle integration
 - Added service-level coverage through `submit_twitch_chat_command_event`: a delivered command consumes its actor-specific cooldown, another actor can still execute, and the rolling profile rate limit blocks further commands. The regression uses the custom `?` prefix and asserts only admitted deliveries reach the handler. Test added, not executed (no local checkout).
 
