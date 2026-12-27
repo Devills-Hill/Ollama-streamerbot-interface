@@ -1686,3 +1686,15 @@ class TwitchPollTriggerTests(unittest.TestCase):
         self.assertEqual(len(router.route(event,[action("poll","channel.poll",config={
             "event_types":["end"],"status":"COMPLETED","minimum_votes":10})])),1)
         self.assertEqual(router.route(event,[action("poll-no","channel.poll",config={"minimum_votes":13})]),[])
+
+
+class TwitchPredictionTriggerTests(unittest.TestCase):
+    def test_prediction_lifecycle_and_outcome_thresholds(self):
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.prediction.end",
+            channel_id="123",actor_id=None,occurred_at="2026-12-27T00:06:00Z",
+            delivery_id="prediction-route",data={"winning_outcome_id":"blue",
+            "outcomes":[{"users":5,"channel_points":120}]})
+        router=NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event,[action("prediction","channel.prediction",config={
+            "event_types":["end"],"winning_outcome_id":"blue","minimum_points":100})])),1)
+        self.assertEqual(router.route(event,[action("prediction-low","channel.prediction",config={"minimum_users":6})]),[])
