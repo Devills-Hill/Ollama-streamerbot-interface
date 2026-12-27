@@ -288,7 +288,7 @@ class NativeActionTriggerRouter:
                                      "user.global.variable.updated"}:
             allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
         elif trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
-            allowed = common_keys | {"category", "level", "status", "message_contains", "message_equals", "message_starts_with", "message_ends_with", "message_not_contains"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "user_id", "user_login", "user_name", "category", "level", "status", "message_contains", "message_equals", "message_starts_with", "message_ends_with", "message_not_contains"}
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "tier", "is_gift", "event_types", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.raid":
@@ -734,6 +734,13 @@ class NativeActionTriggerRouter:
                     or broadcaster_id != event.channel_id
                     or not _is_twitch_user_id(user_id)
                     or user_id != event.actor_id):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "user_id", "user_login", "user_name"):
                 return False
             if (trigger.get("type") == "twitch.automod.message.update"
                     and (not isinstance(event.data.get("status"), str)
