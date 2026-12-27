@@ -1248,6 +1248,14 @@ class NativeActionTriggerRouter:
                 return False
             description = event.data.get("description")
             position = event.data.get("position_seconds")
+            if "description" in event.data and (
+                    not isinstance(description, str) or len(description) > 500
+                    or any(ord(char) == 0 for char in description)):
+                return False
+            if "position_seconds" in event.data and (
+                    isinstance(position, bool) or not isinstance(position, int)
+                    or not 0 <= position <= 86400):
+                return False
             if "description_contains" in config and (
                     not isinstance(description, str)
                     or not isinstance(config["description_contains"], str)
