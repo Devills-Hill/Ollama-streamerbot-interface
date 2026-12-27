@@ -1753,6 +1753,26 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(runtime.snapshot()["event_reactions_sent"], 1)
 
+    def test_unverified_ad_break_compatibility_event_cannot_activate_native_actions(self):
+        runtime = self.make_runtime()
+        try:
+            runtime.connected.set()
+            runtime.stream_live.set()
+            with patch.object(runtime.native_action_service, "dispatch_event") as dispatch:
+                runtime._handle_event({
+                    "source": "Twitch", "type": "AdBreakStarting",
+                    "timestamp": "2026-12-24T12:00:00Z", "delivery_id": "unverified-ad-1",
+                    "data": {
+                        "lengthSeconds": 90, "isAutomatic": True,
+                        "createdAt": "2026-12-24T12:00:00Z",
+                        "requestor": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                        "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                    },
+                }, runtime.session_generation)
+            dispatch.assert_not_called()
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_ad_break_event_reaches_actions_and_event_reaction_pipeline(self):
         runtime = self.make_runtime()
         try:
