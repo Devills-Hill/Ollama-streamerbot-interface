@@ -3258,6 +3258,29 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 service.shutdown()
 
 
+class TwitchPollTerminationActionTests(unittest.TestCase):
+    def test_poll_end_publishes_confirmation_and_honors_safety(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_poll_end=lambda *args: calls.append(args) or {"poll_id": "poll-123", "status": "TERMINATED"})
+            try:
+                executor = service.executors.get("twitch.poll.end")
+                context = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = executor({"poll_id": "poll-123"}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result["status"], "TERMINATED")
+                self.assertEqual(calls, [("123", "poll-123")])
+                unsafe = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                self.assertFalse(executor({"poll_id": "poll-123"}, unsafe, threading.Event()).has_result)
+                self.assertEqual(len(calls), 1)
+            finally: service.shutdown()
+
+
 class TwitchPollCreationActionTests(unittest.TestCase):
     def test_poll_create_publishes_confirmation_and_honors_safety(self):
         with tempfile.TemporaryDirectory() as directory:

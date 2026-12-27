@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch poll termination Action
+- Added twitch.poll.end using broadcaster channel:manage:polls authorization, strict poll/broadcaster acknowledgement verification and ambiguous-outcome suppression. Wired runtime, guarded Action executor and dashboard editor; focused transport, action, definition and runtime tests added (not executed).
+
 ## 2026-12-27 — Native Twitch poll creation Action
 - Added twitch.poll.create with validated question/choices/duration, broadcaster OAuth channel:manage:polls authorization, Helix acknowledgement validation and ambiguous-outcome suppression. Wired runtime, guarded Action executor and dashboard editor; focused transport, action, definition and runtime tests added (not executed).
 

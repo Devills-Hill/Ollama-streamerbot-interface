@@ -149,6 +149,24 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(result[0]["stream_id"], "987654321")
         self.assertEqual(result[0]["game_id"], "509658")
 
+    def test_end_poll_requires_verified_terminated_acknowledgement(self):
+        self.session.response = FakeResponse(status=200, payload={"data": [{
+            "id": "poll-123", "broadcaster_id": "123", "status": "TERMINATED"}]})
+        result = self.client.end_poll("123", "poll-123", "broadcaster-token")
+        self.assertEqual(result, {"poll_id": "poll-123", "broadcaster_id": "123", "status": "TERMINATED"})
+        method, url, call = self.session.calls[0]
+        self.assertEqual((method, url), ("PATCH", "https://api.twitch.tv/helix/polls"))
+        self.assertEqual(call["params"], [("broadcaster_id", "123"), ("id", "poll-123"), ("status", "TERMINATED")])
+        self.assertTrue(self.session.response.closed)
+
+    def test_end_poll_marks_ambiguous_server_failure_without_retry(self):
+        self.session.response = FakeResponse(status=503)
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.end_poll("123", "poll-123", "broadcaster-token")
+        self.assertEqual(len(self.session.calls), 1)
+        self.assertTrue(self.session.response.closed)
+
+
     def test_create_poll_posts_broadcaster_payload_and_validates_acknowledgement(self):
         self.session.response = FakeResponse(status=200, payload={"data": [{
             "id": "poll-123", "broadcaster_id": "123", "title": "Choose",

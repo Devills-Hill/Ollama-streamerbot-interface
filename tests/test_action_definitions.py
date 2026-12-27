@@ -150,6 +150,18 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+    def test_twitch_poll_end_requires_only_poll_id(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "end-poll", "type": "twitch.poll.end", "enabled": True,
+            "config": {"poll_id": "poll-123"}}]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"], {"poll_id": "poll-123"})
+        for config in ({}, {"poll_id": ""}, {"poll_id": "bad\nvalue"}, {"poll_id": "poll-123", "extra": True}):
+            invalid = sample_action()
+            invalid["subactions"] = [{"id": "end-poll", "type": "twitch.poll.end", "enabled": True, "config": config}]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
+
     def test_twitch_poll_create_validates_question_choices_and_duration(self):
         item = sample_action()
         item["subactions"] = [{"id": "poll", "type": "twitch.poll.create", "enabled": True,
