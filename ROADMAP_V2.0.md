@@ -1215,3 +1215,7 @@
 
 ## 2026-12-27 — Verify Twitch poll and prediction mutation acknowledgements
 - Native poll and prediction create/end actions now require resource identity, broadcaster identity and expected lifecycle state from the post-dispatch acknowledgement. Invalid or mismatched acknowledgements are marked outcome-unknown and never published as confirmed success. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Require explicit Helix acknowledgement for channel-title updates
+- Channel-title mutation now requires the adapter's explicit `True` acknowledgement (matching Helix HTTP 204). Missing, false, or malformed post-dispatch results are reported as outcome-unknown and are not marked successful. Added focused regression coverage; tests not executed.
