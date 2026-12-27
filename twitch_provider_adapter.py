@@ -1475,6 +1475,99 @@ class NativeTwitchProviderAdapter:
         return {"user_id": item["user_id"], "login": item["user_login"],
                 "name": item["user_name"], "followed_at": followed_at}
 
+    def get_recent_followers(
+        self, broadcaster_id: str, *, first: int = 20, after: str | None = None,
+    ) -> dict[str, object]:
+        """Return one bounded page of minimized follower identities."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or broadcaster_id != self.broadcaster_user_id):
+            raise ValueError("A matching numeric Twitch broadcaster ID is required.")
+        if type(first) is not int or not 1 <= first <= 100:
+            raise ValueError("Follower page size must be an integer from 1 to 100.")
+        if after is not None and (
+            not isinstance(after, str) or not 1 <= len(after) <= 512
+            or any(ord(char) < 33 or ord(char) > 126 for char in after)
+        ):
+            raise ValueError("A valid Twitch pagination cursor is required.")
+        token = self._broadcaster_access_token(
+            "moderator:read:followers",
+            "The broadcaster grant lacks follower-read authorization.",
+        )
+        params = {"broadcaster_id": broadcaster_id, "first": first}
+        if after is not None:
+            params["after"] = after
+        try:
+            response = requests.get(
+                FOLLOWERS_URL, params=params,
+                headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise RuntimeError("Twitch recent-follower lookup timed out.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch recent-follower lookup could not reach the API.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the broadcaster follower authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied access to follower information.")
+            if response.status_code == 429:
+                raise RuntimeError("Twitch follower lookup is rate limited.")
+            if response.status_code >= 500:
+                raise RuntimeError("Twitch follower service is temporarily unavailable.")
+            if response.status_code != 200:
+                raise RuntimeError("Twitch rejected the recent-follower lookup.")
+            try:
+                payload = read_bounded_json(response, max_bytes=1_048_576)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch recent-follower lookup returned invalid or oversized data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch recent-follower response was interrupted.") from None
+        finally:
+            response.close()
+        if (not isinstance(payload, dict) or not isinstance(payload.get("data"), list)
+                or len(payload["data"]) > first or type(payload.get("total")) is not int
+                or not 0 <= payload["total"] <= 100_000_000
+                or payload["total"] < len(payload["data"])
+                or not isinstance(payload.get("pagination"), dict)):
+            raise RuntimeError("Twitch recent-follower lookup returned an invalid response.")
+        cursor = payload["pagination"].get("cursor")
+        if cursor is not None and (
+            not isinstance(cursor, str) or not 1 <= len(cursor) <= 512
+            or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
+            or cursor == after
+        ):
+            raise RuntimeError("Twitch recent-follower pagination cursor is invalid.")
+        followers = []
+        seen = set()
+        for item in payload["data"]:
+            if not isinstance(item, dict):
+                raise RuntimeError("Twitch recent-follower lookup returned an invalid record.")
+            user_id, login, name, followed_at = (
+                item.get("user_id"), item.get("user_login"),
+                item.get("user_name"), item.get("followed_at"),
+            )
+            if (not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
+                    or user_id in seen or not isinstance(login, str)
+                    or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
+                    or not isinstance(name, str) or not 1 <= len(name) <= 100
+                    or any(ord(c) < 32 or 0x7f <= ord(c) <= 0x9f
+                           or 0xd800 <= ord(c) <= 0xdfff for c in name)
+                    or not isinstance(followed_at, str) or len(followed_at) > 64):
+                raise RuntimeError("Twitch recent-follower lookup returned an invalid record.")
+            try:
+                parsed = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+            except ValueError:
+                raise RuntimeError("Twitch follower timestamp is invalid.") from None
+            if parsed.tzinfo is None:
+                raise RuntimeError("Twitch follower timestamp has no timezone.")
+            seen.add(user_id)
+            followers.append({
+                "user_id": user_id, "login": login, "name": name, "followed_at": followed_at,
+            })
+        return {"followers": followers, "total": payload["total"], "next_cursor": cursor}
+
     def get_follow_info(self, broadcaster_id: str, user_id: str) -> dict[str, str] | None:
         """Return one user's follow relationship using the matching broadcaster grant."""
         if (not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
