@@ -1051,7 +1051,9 @@ class NativeTwitchProviderAdapter:
                 # retain it for the next EventSub retry.
                 self._pending_redemption_deliveries[event.delivery_id] = event
                 try:
-                    self.on_event(event)
+                    admitted = self.on_event(event)
+                    if admitted is False:
+                        raise RuntimeError("Twitch runtime rejected event admission.")
                 except BaseException:
                     self._pending_redemption_deliveries.pop(event.delivery_id, None)
                     raise
@@ -1059,7 +1061,9 @@ class NativeTwitchProviderAdapter:
                 self._pending_redemption_deliveries.pop(event.delivery_id, None)
                 return
 
-            self.on_event(event)
+            admitted = self.on_event(event)
+            if admitted is False:
+                raise RuntimeError("Twitch runtime rejected event admission.")
 
     @property
     def is_connected(self) -> bool:
