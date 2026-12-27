@@ -1,3 +1,6 @@
+## 2026-12-27 — Correct Twitch chat-color scope authorization
+- Chat-color updates now validate the connected moderator identity and the exact `user:manage:chat_color` grant in one scope-aware check, rather than accidentally requiring the unrelated banned-users permission as well. Existing focused tests cover a color-only grant; tests added earlier remain unexecuted.
+
 ## 2026-12-27 — Add native Twitch chat-color transport
 - Added a guarded moderation-client operation for the connected Twitch user’s own chat color, requiring the dedicated `user:manage:chat_color` grant and an allowlisted Twitch color. Transport failures and server errors are reported as unknown rather than retried; focused transport tests added but not executed.
 

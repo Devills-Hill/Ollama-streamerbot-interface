@@ -945,16 +945,9 @@ class TwitchModerationClient:
         }
         if not isinstance(color, str) or color not in named_colors:
             return DeliveryResult("twitch", "twitch", "rejected", detail="A supported Twitch named chat color is required.")
-        user_id = _authorized_moderator_id(self.oauth)
+        user_id = _authorized_moderator_id_for_scope(self.oauth, "user:manage:chat_color")
         if user_id is None:
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch user authorization or identity is unavailable.")
-        try:
-            status = self.oauth.store.status()
-        except Exception:
-            status = None
-        scopes = status.get("scopes") if isinstance(status, dict) else None
-        if not isinstance(scopes, list) or "user:manage:chat_color" not in scopes:
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch user chat-color permission is not granted.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch user authorization, identity, or chat-color permission is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
