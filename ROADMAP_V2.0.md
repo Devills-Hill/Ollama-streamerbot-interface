@@ -1,3 +1,6 @@
+## 2026-12-27 — Surface interrupted Twitch redemption recovery checkpoints
+- Durable per-reward redemption cursors loaded during process startup are now marked as interrupted until the next successful checkpoint write. EventSub diagnostics expose a bounded interrupted-checkpoint count and per-reward marker without exposing cursor payloads. Added restart and checkpoint-advance regression tests. Tests added, not executed.
+
 ## 2026-12-27 — Resume bounded Twitch redemption recovery across runs
 - EventSub durable state now stores up to 20 validated per-reward Helix cursors with the overflow-window timestamps. Recovery resumes from a saved cursor only when its loss window still matches, checkpoints each page, clears progress when a reward scan completes or reaches the older-window boundary, and reports when durable checkpointing is unavailable. Repeated cursors are detected including the initial resume cursor. Added tests for cursor validation/bounds and adapter resume/cleanup. Tests added, not executed.
 
