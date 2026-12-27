@@ -1,3 +1,6 @@
+## 2026-12-27 — Verify redemption trigger ledger identity propagation
+- Strengthened the EventSub redemption routing regression to use a numeric broadcaster ID and assert the resulting action context carries Twitch provider, Twitch platform, and broadcaster `account_id` alongside redemption/reward aliases. This verifies the context contract required by idempotent `points.spend`. Test added but not executed.
+
 ## 2026-12-27 — Preserve redemption idempotency with nullable aliases
 - Fixed `points.spend` identity selection so a null canonical `redemptionId` does not mask a valid `redemption_id` alias. Conflicting non-null aliases remain rejected; snake-case-only integrations now retain the same deterministic idempotency protection. Added a replay regression; tests not executed in this session.
 
