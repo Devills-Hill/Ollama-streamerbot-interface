@@ -6677,3 +6677,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Audited the complete Native Twitch action help catalogue against the dashboard sub-action picker: all 13 implemented Twitch action types are selectable, including channel reads, follow-age lookup, channel mutations, clip creation and stream markers.
 - Added a regression contract that derives Twitch action types from the editor help catalogue and verifies picker options plus editor dispatch references, preventing future runtime/editor actions from silently becoming undiscoverable.
 - Bumped the dashboard app.js cache token. Tests added but not executed in this connector-only session.
+
+
+## 2026-12-27 — Twitch follow-age persisted-config validation hardening
+- Hardened `twitch.channel.follow_age` target-source validation to reject non-string JSON values with the normal `ValueError` contract instead of leaking an unhandled `TypeError` for arrays or objects.
+- Added regression coverage for arrays, objects, numeric, boolean and null values, while retaining a valid variable-source case. Tests added but not executed in this connector-only session.
