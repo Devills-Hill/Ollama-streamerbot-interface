@@ -4527,3 +4527,46 @@ class TwitchShieldModeLifecycleContextTests(unittest.TestCase):
         self.assertNotIn("broadcastUserId", args)
         self.assertNotIn("moderatorId", args)
         self.assertTrue(args["shieldModeActive"])
+
+
+class TwitchChatSettingsActionContextTests(unittest.TestCase):
+    def test_chat_settings_update_projects_modes_and_moderator(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat_settings.update",
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="chat-settings-context",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                "broadcaster_user_login": "channel", "moderator_user_id": "300",
+                "moderator_user_name": "Mod", "moderator_user_login": "mod",
+                "emote_mode": True, "follower_mode": True, "follower_mode_duration": 10,
+                "slow_mode": True, "slow_mode_wait_time": 30, "subscriber_mode": False,
+                "unique_chat_mode": True, "non_moderator_chat_delay": True,
+                "non_moderator_chat_delay_duration": 6,
+            },
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("chat-settings", "channel.chat_settings")])[0][1].arguments
+        self.assertTrue(args["chatSettingsUpdated"])
+        self.assertTrue(args["emoteMode"])
+        self.assertEqual(args["followerModeDurationMinutes"], 10)
+        self.assertEqual(args["slowModeWaitTimeSeconds"], 30)
+        self.assertTrue(args["nonModeratorChatDelay"])
+        self.assertEqual(args["nonModeratorChatDelaySeconds"], 6)
+        self.assertEqual(args["moderatorLogin"], "mod")
+
+    def test_chat_settings_rejects_mismatched_identity_and_malformed_values(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat_settings.update",
+            channel_id="999", account_id="999", actor_id="300", occurred_at=None,
+            delivery_id="chat-settings-mismatch",
+            data={"broadcaster_user_id": "100", "moderator_user_id": "300",
+                  "emote_mode": "true", "slow_mode_wait_time": -1},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("chat-settings", "channel.chat_settings")])[0][1].arguments
+        self.assertNotIn("broadcastUserId", args)
+        self.assertNotIn("moderatorId", args)
+        self.assertNotIn("emoteMode", args)
+        self.assertNotIn("slowModeWaitTimeSeconds", args)
+        self.assertTrue(args["chatSettingsUpdated"])
