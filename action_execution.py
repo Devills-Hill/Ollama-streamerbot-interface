@@ -732,14 +732,12 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             source = context.variables.lookup(source_name)
             if not source.found or not isinstance(source.value, list):
                 return StepExecutionOutcome("Source variable must contain an array.")
-            updated, seen = [], set()
+            updated = []
             for item in source.value:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution was cancelled.")
-                key = json.dumps(item, ensure_ascii=False, allow_nan=False,
-                                 separators=(",", ":"), sort_keys=True)
-                if key not in seen:
-                    seen.add(key)
+                json.dumps(item, ensure_ascii=False, allow_nan=False)
+                if not any(json_values_equal(item, existing) for existing in updated):
                     updated.append(item)
             encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
             if len(encoded.encode("utf-8")) > 16_384:
@@ -765,15 +763,13 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             source = context.variables.lookup(source_name)
             if not source.found or not isinstance(source.value, list):
                 return StepExecutionOutcome("Source variable must contain an array.")
-            expected = json.dumps(config["value"], ensure_ascii=False, allow_nan=False,
-                                  separators=(",", ":"), sort_keys=True)
+            json.dumps(config["value"], ensure_ascii=False, allow_nan=False)
             index = -1
             for position, item in enumerate(source.value):
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution was cancelled.")
-                candidate = json.dumps(item, ensure_ascii=False, allow_nan=False,
-                                       separators=(",", ":"), sort_keys=True)
-                if candidate == expected:
+                json.dumps(item, ensure_ascii=False, allow_nan=False)
+                if json_values_equal(item, config["value"]):
                     index = position
                     break
             context.variables.set(target_name, index)
@@ -796,21 +792,35 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             source = context.variables.lookup(source_name)
             if not source.found or not isinstance(source.value, list):
                 return StepExecutionOutcome("Source variable must contain an array.")
-            expected = json.dumps(config["value"], ensure_ascii=False, allow_nan=False,
-                                  separators=(",", ":"), sort_keys=True)
+            json.dumps(config["value"], ensure_ascii=False, allow_nan=False)
             count = 0
             for item in source.value:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution was cancelled.")
-                candidate = json.dumps(item, ensure_ascii=False, allow_nan=False,
-                                       separators=(",", ":"), sort_keys=True)
-                if candidate == expected:
+                json.dumps(item, ensure_ascii=False, allow_nan=False)
+                if json_values_equal(item, config["value"]):
                     count += 1
             context.variables.set(target_name, count)
         except (TypeError, ValueError, OverflowError):
             return StepExecutionOutcome("Array contains unsupported JSON values.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "count": count, "counted": True}, has_result=True)
+
+    def json_values_equal(left: Any, right: Any) -> bool:
+        """Compare JSON values structurally, treating integer and decimal numbers equally."""
+        if isinstance(left, bool) or isinstance(right, bool):
+            return type(left) is bool and type(right) is bool and left is right
+        if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+            return left == right
+        if isinstance(left, dict) and isinstance(right, dict):
+            return left.keys() == right.keys() and all(
+                json_values_equal(left[key], right[key]) for key in left
+            )
+        if isinstance(left, list) and isinstance(right, list):
+            return len(left) == len(right) and all(
+                json_values_equal(a, b) for a, b in zip(left, right)
+            )
+        return type(left) is type(right) and left == right
 
     def array_contains(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
@@ -826,15 +836,13 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             source = context.variables.lookup(source_name)
             if not source.found or not isinstance(source.value, list):
                 return StepExecutionOutcome("Source variable must contain an array.")
-            expected = json.dumps(config["value"], ensure_ascii=False, allow_nan=False,
-                                  separators=(",", ":"), sort_keys=True)
+            json.dumps(config["value"], ensure_ascii=False, allow_nan=False)
             found = False
             for item in source.value:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution was cancelled.")
-                candidate = json.dumps(item, ensure_ascii=False, allow_nan=False,
-                                       separators=(",", ":"), sort_keys=True)
-                if candidate == expected:
+                json.dumps(item, ensure_ascii=False, allow_nan=False)
+                if json_values_equal(item, config["value"]):
                     found = True
                     break
             context.variables.set(target_name, found)
@@ -860,15 +868,13 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             source = context.variables.lookup(source_name)
             if not source.found or not isinstance(source.value, list):
                 return StepExecutionOutcome("Source variable must contain an array.")
-            match_json = json.dumps(config["match_value"], ensure_ascii=False, allow_nan=False,
-                                    separators=(",", ":"), sort_keys=True)
+            json.dumps(config["match_value"], ensure_ascii=False, allow_nan=False)
             updated = []
             for item in source.value:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution was cancelled.")
-                item_json = json.dumps(item, ensure_ascii=False, allow_nan=False,
-                                       separators=(",", ":"), sort_keys=True)
-                matches = item_json == match_json
+                json.dumps(item, ensure_ascii=False, allow_nan=False)
+                matches = json_values_equal(item, config["match_value"])
                 if matches == keep_matches:
                     updated.append(item)
             encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
