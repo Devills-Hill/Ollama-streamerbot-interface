@@ -1401,15 +1401,23 @@ class NativeTwitchProviderAdapter:
         """Reconcile locally tracked redemption states against authoritative Twitch Helix data."""
         if type(batch_size) is not int or not 1 <= batch_size <= 50:
             raise ValueError("Redemption reconciliation batch size must be 1 to 50.")
+        # Only unresolved redemptions need reconciliation; terminal states
+        # are immutable for this recovery path and should not consume API quota.
+        tracked = self._redemption_status_store.tracked(status="unfulfilled")
+        if not tracked:
+            with self._redemption_reconcile_lock:
+                self._redemption_reconcile_item_cursors.clear()
+            return {
+                "checked": 0, "reconciled": 0, "refreshed": 0, "unchanged": 0,
+                "stale_ignored": 0, "unordered": 0,
+                "not_in_status_filter": 0, "missing": 0,
+            }
         token = self._broadcaster_access_token(
             {"channel:read:redemptions", "channel:manage:redemptions"},
             "The broadcaster grant lacks redemption-read authorization.",
         )
         # Bound each scheduled pass to one API-sized work unit so shutdown and
         # subsequent passes remain responsive even with a large local history.
-        # Only unresolved redemptions need reconciliation; terminal states
-        # are immutable for this recovery path and should not consume API quota.
-        tracked = self._redemption_status_store.tracked(status="unfulfilled")
         grouped = {}
         for item in tracked:
             grouped.setdefault(item["reward_id"], []).append(item["redemption_id"])
