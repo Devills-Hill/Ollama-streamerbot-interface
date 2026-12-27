@@ -4810,3 +4810,17 @@ class TwitchRaidViewerBoundsRegressionTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("raid", "channel.raid", config={"minimum_viewers": 1})
         ]), [])
+
+
+class TwitchShoutoutViewerBoundsRegressionTests(unittest.TestCase):
+    def test_shoutout_rejects_out_of_range_configured_minimum(self):
+        trigger = {"type": "channel.shoutout", "config": {"minimum_viewers": 10_000_001}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
+            data={"viewer_count": 20_000_000})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_shoutout_rejects_out_of_range_event_viewer_count(self):
+        trigger = {"type": "channel.shoutout", "config": {"minimum_viewers": 1}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shoutout.create",
+            data={"viewer_count": 10_000_001})
+        self.assertFalse(matches_trigger(trigger, event))
