@@ -2035,6 +2035,20 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(self.events[-1].actor_id, "viewer-1")
         self.assertEqual(self.events[-1].delivery_id, "follow-1")
 
+    def test_raid_notification_rejects_control_characters_in_broadcaster_names(self):
+        base = {"metadata": {"message_id": "raid-invalid-text", "message_type": "notification",
+                "subscription_type": "channel.raid", "message_timestamp": "2026-12-25T12:00:00Z"},
+            "payload": {"event": {"from_broadcaster_user_id": "raider-1",
+                "from_broadcaster_user_login": "raider", "from_broadcaster_user_name": "Raider",
+                "to_broadcaster_user_id": "channel-1", "to_broadcaster_user_login": "channel",
+                "to_broadcaster_user_name": "Channel", "viewers": 12}}}
+        for field in ("from_broadcaster_user_login", "from_broadcaster_user_name",
+                      "to_broadcaster_user_login", "to_broadcaster_user_name"):
+            frame = __import__("copy").deepcopy(base)
+            frame["payload"]["event"][field] = "bad\\nidentity"
+            with self.subTest(field=field), self.assertRaises(TwitchEventSubError):
+                normalize_raid_notification(frame, broadcaster_user_id="channel-1")
+
     def test_raid_notification_is_normalized_and_delivered(self):
         frame = {"metadata": {"message_id": "raid-1", "message_type": "notification", "subscription_type": "channel.raid"},
                  "payload": {"event": {"from_broadcaster_user_id": "raider-1", "from_broadcaster_user_login": "raider",

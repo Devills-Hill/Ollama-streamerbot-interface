@@ -1,3 +1,6 @@
+## 2026-12-27 — Tighten Twitch raid identity text validation
+- Raid source/target logins and display names now use the shared bounded, control-character-safe EventSub text validator. Added regression coverage for all four identity fields; tests added, not executed.
+
 ## 2026-12-27 — Harden native Twitch raid EventSub scope
 - Raid normalization now rejects invalid configured/target broadcaster IDs and self-raids, in addition to the existing complete source/target identity checks. Added focused self-raid and invalid-scope regressions; tests added, not executed.
 

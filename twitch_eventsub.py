@@ -624,7 +624,7 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     )
     if (source_values[0] == target_values[0]
             or not all(_safe_twitch_user_id(value) for value in (source_values[0], target_values[0]))
-            or any(not isinstance(value, str) or not value.strip() or len(value) > 256
+            or any(not _safe_eventsub_text(value, maximum=256)
                    for value in (source_values[1], source_values[2], target_values[1], target_values[2]))):
         raise TwitchEventSubError("EventSub raid broadcaster identity is incomplete.")
     viewers = event.get("viewers")
