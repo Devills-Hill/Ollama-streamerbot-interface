@@ -1,3 +1,7 @@
+- 2026-12-27 — Ad break and reward redemption payload bounds
+- Validate supplied ad-break duration and automatic flag even without filters; enforce 0–86,400 seconds and exact booleans. Align reward redemption costs and configured thresholds with the 10-million schema ceiling. Added focused regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Cheer payload validation parity
 - Enforced the 10-million bits ceiling and bounded incoming cheer message text to 5,000 characters even when no optional filters are configured. Added positive/negative regression tests.
 - Tests added but not executed.
