@@ -6817,6 +6817,7 @@ void initialiseDashboardAccess();
     }else{
      field("Command token (for example !hello)","command");
      const aliasesWrap=make("label","Command aliases (comma-separated)");const aliasesInput=make("input");aliasesInput.type="text";aliasesInput.maxLength=500;aliasesInput.value=Array.isArray(draft.commands)?draft.commands.join(", "):"";aliasesInput.addEventListener("input",()=>{draft.commands=aliasesInput.value.split(",").map(value=>value.trim()).filter(Boolean)});aliasesWrap.append(aliasesInput);row.append(aliasesWrap);
+     for(const [label,key] of [["Twitch user ID","user_id"],["Twitch login","user_login"],["Twitch display name","user_name"]])field(label,key);
      const roleChoices=["broadcaster","moderator","vip","subscriber","founder"];
      const rolePicker=(label,key)=>{const wrap=make("fieldset");const legend=make("legend",label);wrap.append(legend);roleChoices.forEach(role=>{const box=make("input");box.type="checkbox";box.checked=Array.isArray(draft[key])&&draft[key].includes(role);box.addEventListener("change",()=>{const selected=new Set(Array.isArray(draft[key])?draft[key]:[]);if(box.checked)selected.add(role);else selected.delete(role);draft[key]=roleChoices.filter(item=>selected.has(item))});const item=make("label",role);item.prepend(box);wrap.append(item)});row.append(wrap)};
      rolePicker("Required viewer roles","required_roles");

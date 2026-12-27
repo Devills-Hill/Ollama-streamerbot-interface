@@ -608,3 +608,7 @@
 
 ## 2026-12-27 — Repair Twitch chat-command dashboard serialization
 - Command triggers now persist either the alias list or the singular command token, never both (matching strict definition validation). Restored serialization of exact viewer ID/login/display-name command filters so dashboard saves retain the router-supported identity conditions. Tests not executed.
+
+
+## 2026-12-27 — Expose Twitch command viewer identity filters in editor
+- Added the exact Twitch user ID, login and display-name fields to the native chat-command trigger editor, completing the dashboard path from filter entry through serialization and router matching. Tests not executed.
