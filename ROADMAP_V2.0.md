@@ -1,3 +1,6 @@
+## 2026-12-27 — Document event-driven redemption identity templates
+- The reconciliation and direct redemption-update editors now show `{{rewardId}}` / `{{redemptionId}}` as usable values and explain that they target the redemption that fired the Twitch trigger. This surfaces the already-supported interpolation path in the dashboard. Focused executor regressions were added; not executed in this session.
+
 ## 2026-12-27 — Exercise trigger-driven redemption mutations end to end
 - Added focused executor regressions proving the reconciliation and direct redemption-update actions interpolate the canonical `rewardId` and `redemptionId` values supplied by Twitch redemption trigger context. Reconciliation remains exact-ID and status-agnostic; update acknowledgements must still match both identities. Tests added but not executed (no local checkout in this session).
 
