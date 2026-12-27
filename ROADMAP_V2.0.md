@@ -2200,3 +2200,5 @@
 ## 2026-12-27 — Complete Twitch moderation lifecycle action flags
 - Chat message deletion, channel/user chat clear, warning send and warning acknowledgement now expose explicit lifecycle variables and the normalized moderation event type.
 - Warning reason and acknowledgement state are projected only when correctly typed; added lifecycle regression coverage. Tests added, not executed.
+
+- Twitch raid execution now revalidates the broadcaster's live `channel:manage:raids` grant at the final pre-dispatch boundary, preventing queued raids from using a revoked authorization; added a regression test for revocation between admission and dispatch.
