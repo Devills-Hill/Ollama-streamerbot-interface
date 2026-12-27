@@ -2320,7 +2320,8 @@ function currentStreamerBotConnectionState(){
   stream_url:$("stream-url").value.trim(),
   send_platform:$("send-platform").value,
   provider_mode:$("provider-mode").value,
-  twitch_broadcaster_user_id:$("twitch-broadcaster-user-id").value.trim(),\n  twitch_command_prefix:$("twitch-command-prefix").value.trim()
+  twitch_broadcaster_user_id:$("twitch-broadcaster-user-id").value.trim(),
+  twitch_command_prefix:$("twitch-command-prefix").value.trim()
  });
 }
 function updateStreamerBotConnectionEditState(){
@@ -3328,7 +3329,7 @@ $("save-connection-settings").onclick=async()=>{
     if(!settings||typeof settings!=="object"||typeof settings.bot_login!=="string"||typeof settings.stream_url!=="string"||typeof settings.send_platform!=="string"||typeof settings.provider_mode!=="string"||typeof settings.twitch_broadcaster_user_id!=="string"||typeof settings.twitch_command_prefix!=="string")throw new Error("The settings response did not contain all provider connection values.");
     const connectionKeys=["bot_login","stream_url","send_platform","provider_mode","twitch_broadcaster_user_id","twitch_command_prefix"];
     savedStreamerBotConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
-    const canonical=JSON.stringify({bot_login:settings.bot_login.trim(),stream_url:settings.stream_url.trim(),send_platform:settings.send_platform});
+    const canonical=JSON.stringify({bot_login:settings.bot_login.trim(),stream_url:settings.stream_url.trim(),send_platform:settings.send_platform,provider_mode:settings.provider_mode,twitch_broadcaster_user_id:settings.twitch_broadcaster_user_id.trim(),twitch_command_prefix:settings.twitch_command_prefix.trim()});
     savedStreamerBotConnectionState=canonical;
     const submittedMatches=canonical===submittedState;
     const newerEdits=currentStreamerBotConnectionState()!==submittedState;
