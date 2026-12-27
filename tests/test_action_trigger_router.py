@@ -4407,14 +4407,39 @@ class TwitchBanLoginCaseInsensitiveTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject-login", "channel.ban", config=config)]), [])
 
 
+class TwitchCheerBroadcasterIdentityFilterTests(unittest.TestCase):
+    def test_cheer_broadcaster_id_login_and_display_name_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.cheer", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="cheer-broadcaster-identity",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display", "bits": 250,
+                  "message": "cheers", "user_id": "200", "user_login": "cheerer",
+                  "user_name": "Cheerer"})
+        router = NativeActionTriggerRouter()
+        for config in ({"broadcaster_user_id": "100"},
+                       {"broadcaster_user_login": "STREAMER"},
+                       {"broadcaster_user_name": "streamer display"}):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [action("broadcaster-match",
+                    "channel.cheer", config=config)])), 1)
+        for config in ({"broadcaster_user_id": "101"},
+                       {"broadcaster_user_login": "other"},
+                       {"broadcaster_user_name": "Other"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("broadcaster-miss",
+                    "channel.cheer", config=config)]), [])
+
 class TwitchCheerIdentityFilterTests(unittest.TestCase):
     def test_cheer_identity_filters_are_case_insensitive_and_validated(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.cheer", channel_id="100", account_id="100",
             actor_id="200", occurred_at="2026-12-27T12:00:00Z",
             delivery_id="cheer-identity-case",
-            data={"bits": 250, "message": "cheers", "user_id": "200",
-                  "user_login": "SomeCheerer"})
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display", "bits": 250,
+                  "message": "cheers", "user_id": "200", "user_login": "SomeCheerer"})
         router = NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event, [action("mixed-case", "channel.cheer",
             config={"user_id": "200", "user_login": "somecheerer"})])), 1)
