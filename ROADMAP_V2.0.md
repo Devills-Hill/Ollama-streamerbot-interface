@@ -1,3 +1,6 @@
+## 2026-12-27 — Guarded Twitch chat-message deletion action
+- Registered `twitch.chat.message.delete` with explicit message ID configuration, execution cancellation/deadline checks, active broadcaster and moderator identity verification, and the final runtime safety/emergency-stop interlock. Dispatches only through the native adapter's moderator-authorized Helix transport.
+
 ## 2026-12-27 — Native Twitch chat-message deletion transport
 - Added moderator-token Helix deletion for explicit message IDs, requiring the optional moderator:manage:chat_messages scope and a confirmed HTTP 204 response. Ambiguous outcomes are marked unknown to suppress unsafe retries; exposed on the native provider adapter and requested during moderator OAuth consent without becoming mandatory for existing sessions. Added focused transport and OAuth coverage (not executed).
 
