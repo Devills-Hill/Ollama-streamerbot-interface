@@ -1,3 +1,8 @@
+## 2026-12-27 — Reject stale native Twitch adapter read results
+- Subscriber, follower and latest-follower counts now use the shared pre/post adapter-session read fence.
+- Pinned-chat reads and generic provider viewer resolution now discard results when their provider session changes in flight.
+- Tests not executed.
+
 ## 2026-12-27 — Fence broadcaster-scoped Twitch read results
 - Added a shared Helix read interlock and applied it to creator-goal, custom-reward and stream-schedule lookups. Results are discarded if the broadcaster adapter changes while a request is in flight.
 - Follow-age relationship lookup now performs the same post-request session check.

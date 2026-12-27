@@ -2255,7 +2255,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator identity or pinned-message read permission is unavailable.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before pinned-message read.")
-        return adapter.get_pinned_chat_message()
+        try:
+            pinned = adapter.get_pinned_chat_message()
+        except Exception:
+            raise
+        if self.native_twitch_adapter is not adapter or not self._active_provider_adapter_is_current(adapter):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed during pinned-message read; the result was discarded.")
+        return pinned
 
     def _mutate_native_twitch_pinned_chat(
         self, operation: str, broadcaster_id: str, moderator_id: str,
@@ -5259,7 +5265,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise ConnectionError("The native Twitch provider changed during subscriber-count lookup; retry the request.")
-        return adapter.get_subscriber_count(broadcaster_id)
+        return self._run_native_twitch_helix_read(
+            adapter, "subscriber-count lookup",
+            lambda: adapter.get_subscriber_count(broadcaster_id),
+        )
 
     def get_twitch_channel_follower_count(self, broadcaster_id: str) -> int:
         """Read the broadcaster-authorized aggregate Twitch follower count."""
@@ -5271,7 +5280,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise ConnectionError("The native Twitch provider changed during follower-count lookup; retry the request.")
-        return adapter.get_follower_count(broadcaster_id)
+        return self._run_native_twitch_helix_read(
+            adapter, "follower-count lookup",
+            lambda: adapter.get_follower_count(broadcaster_id),
+        )
 
     def get_twitch_latest_follower(self, broadcaster_id: str):
         """Read the newest follower through the matching broadcaster's authorized grant."""
@@ -5283,7 +5295,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise ConnectionError("The native Twitch provider changed during latest-follower lookup; retry the request.")
-        return adapter.get_latest_follower(broadcaster_id)
+        return self._run_native_twitch_helix_read(
+            adapter, "latest-follower lookup",
+            lambda: adapter.get_latest_follower(broadcaster_id),
+        )
 
     def get_twitch_follow_age(self, broadcaster_id: str, target: str) -> dict[str, Any]:
         """Resolve a target identity and query its follow relationship with the broadcaster grant."""
@@ -5806,7 +5821,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ConnectionError(
                 "The active provider changed during command-viewer lookup; retry the request."
             )
-        return adapter.resolve_viewer(name, "twitch").user_id
+        identity = adapter.resolve_viewer(name, "twitch")
+        if adapter is not self.provider_registry.get(adapter.identity):
+            raise ConnectionError(
+                "The active provider changed during command-viewer lookup; the result was discarded."
+            )
+        return identity.user_id
 
     def get_twitch_user_profile(self, *, login: str | None = None,
                                 user_id: str | None = None):
