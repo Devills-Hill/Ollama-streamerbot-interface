@@ -1872,3 +1872,17 @@ class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["event_types"] = ["update"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
+
+class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
+    def test_unban_request_filters_create_and_resolution(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.unban_request.create", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T05:00:00Z", delivery_id="unban-request-1",
+            data={"request_id": "request-1", "user_id": "300", "user_login": "viewer",
+                  "status": "pending", "text": "Please unban me"})
+        definition = [action("unban", "channel.unban_request", config={
+            "event_types": ["create"], "status": "pending", "user_id": "300", "message_contains": "UNBAN"})]
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        definition[0]["triggers"][0]["config"]["event_types"] = ["resolve"]
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])

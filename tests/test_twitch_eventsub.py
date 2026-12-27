@@ -6148,3 +6148,47 @@ class TwitchSuspiciousUserEventSubTests(unittest.TestCase):
         client._create_subscription = lambda body, **kwargs: {"type": body["type"], "version": body["version"]}
         result = client.subscribe_suspicious_users(broadcaster_user_id="100", moderator_user_id="200", session_id="session")
         self.assertEqual(set(result), {"channel.suspicious_user.message", "channel.suspicious_user.update"})
+
+
+class TwitchUnbanRequestEventSubTests(unittest.TestCase):
+    def _frame(self, kind, event):
+        return {"metadata": {"message_id": "unban-request-1", "message_type": "notification",
+            "message_timestamp": "2026-12-27T05:00:00Z",
+            "subscription_type": "channel.unban_request." + kind, "subscription_version": "1"},
+            "payload": {"event": event}}
+
+    def _common(self):
+        return {"id": "request-1", "broadcaster_user_id": "100",
+            "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
+            "user_id": "300", "user_login": "viewer", "user_name": "Viewer"}
+
+    def test_create_and_resolution_normalize(self):
+        from twitch_eventsub import normalize_unban_request_notification
+        created = {**self._common(), "text": "Please unban me", "created_at": "2026-12-27T04:59:00Z"}
+        result = normalize_unban_request_notification(self._frame("create", created), broadcaster_user_id="100")
+        self.assertEqual(result.data["status"], "pending")
+        self.assertEqual(result.data["text"], "Please unban me")
+        resolved = {**self._common(), "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+            "status": "denied", "resolution_text": "No"}
+        result = normalize_unban_request_notification(self._frame("resolve", resolved), broadcaster_user_id="100")
+        self.assertEqual(result.data["status"], "denied")
+        self.assertEqual(result.data["resolution_text"], "No")
+
+    def test_rejects_bad_status_and_cross_channel(self):
+        from twitch_eventsub import normalize_unban_request_notification, TwitchEventSubError
+        event = {**self._common(), "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+            "status": "maybe", "resolution_text": None}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_unban_request_notification(self._frame("resolve", event), broadcaster_user_id="100")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_unban_request_notification(self._frame("resolve", {**event, "status": "approved",
+                "broadcaster_user_id": "999"}), broadcaster_user_id="100")
+
+    def test_builds_moderator_scoped_subscriptions(self):
+        from twitch_eventsub import TwitchEventSubSubscriptionClient
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        client._create_subscription = lambda body, **kwargs: {"type": body["type"], "version": body["version"]}
+        result = client.subscribe_unban_requests(broadcaster_user_id="100", moderator_user_id="200", session_id="session")
+        self.assertEqual(set(result), {"channel.unban_request.create", "channel.unban_request.resolve"})
