@@ -654,3 +654,7 @@
 
 ## 2026-12-27 — Complete suspicious-user message preview payload
 - Added the required message identity/text and classification list to suspicious-user message previews, plus the optional ban-evasion evaluation field. The fixture now matches the normalizer's message-event contract rather than using an unrelated reason field. Tests not executed.
+
+
+## 2026-12-27 — Repair Twitch chat settings, deletion and AutoMod preview contracts
+- Corrected chat-settings duration field names and disabled-mode null values. Chat message deletion now uses the normalizer's target-user identity fields and no unsupported nested message. AutoMod hold previews now include the required moderation level and category. Tests not executed.

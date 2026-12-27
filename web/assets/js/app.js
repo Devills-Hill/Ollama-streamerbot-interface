@@ -6882,7 +6882,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
  const fixtures={
   "channel.chat.notification":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,chatter_user_id:actorId,chatter_user_login:config.user_login||"sample_user",chatter_user_name:config.user_name||"Sample User",message_id:"sample-message",message:{text:"Sample chat notification",fragments:[]},notice_type:"announcement"},
   "channel.chat.message_moderation":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,user_id:"sample-bot",user_login:"sample_bot",user_name:"Sample Bot",message_id:"sample-message",message:{text:"Sample moderated message",fragments:[]}},
-  "channel.chat_settings":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,emote_mode:false,follower_mode:false,follower_mode_duration:0,slow_mode:false,slow_mode_wait_time:0,subscriber_mode:false,unique_chat_mode:false},
+  "channel.chat_settings":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,emote_mode:false,follower_mode:false,follower_mode_duration_minutes:null,slow_mode:false,slow_mode_wait_time_seconds:null,subscriber_mode:false,unique_chat_mode:false},
   "channel.moderator":{...identity,action:"add"},
   "channel.vip":{...identity,action:"add"},
   "channel.shield_mode":{...identity,moderator_user_id:moderatorId,moderator_user_login:"sample_moderator",moderator_user_name:"Sample Moderator",started_at:"2026-12-27T12:00:00Z"},
@@ -6890,8 +6890,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "channel.unban_request":{...identity,id:"sample-unban-request",text:"Sample appeal",status:"pending",created_at:"2026-12-27T12:00:00Z"},
   "channel.warning":{...identity,reason:"Sample warning",chat_rules_cited:["Be respectful"]},
   "channel.chat.clear":{...identity},
-  "channel.chat.message_delete":{...identity,message_id:"sample-message",message:{text:"Sample deleted message"}},
-  "twitch.automod.message.hold":{...identity,held_at:"2026-12-27T12:00:00Z",message:{text:"Sample held message",fragments:[]},reason:"automod"},
+  "channel.chat.message_delete":{broadcaster_user_id:identity.broadcaster_user_id,broadcaster_user_login:identity.broadcaster_user_login,broadcaster_user_name:identity.broadcaster_user_name,target_user_id:actorId,target_user_login:config.user_login||"sample_user",target_user_name:config.user_name||"Sample User",message_id:"sample-message"},
+  "twitch.automod.message.hold":{...identity,held_at:"2026-12-27T12:00:00Z",message:{text:"Sample held message"},level:50,category:"sexuality"},
   "twitch.automod.message.update":{...identity,held_at:"2026-12-27T12:00:00Z",message:{text:"Sample reviewed message",fragments:[]},status:"approved",moderator_message:"Sample moderation decision"}
  };
  data=fixtures[trigger.type];
