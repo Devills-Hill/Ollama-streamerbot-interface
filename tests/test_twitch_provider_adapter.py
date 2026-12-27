@@ -560,11 +560,11 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             )
             record = adapter._redemption_status_store.commit_pending_delivery
             attempts = []
-            def fail_once(**kwargs):
-                attempts.append(dict(kwargs))
+            def fail_once(delivery_id):
+                attempts.append(delivery_id)
                 if len(attempts) == 1:
                     raise OSError("ledger temporarily unavailable")
-                return record(**kwargs)
+                return record(delivery_id)
             adapter._redemption_status_store.commit_pending_delivery = fail_once
 
             with self.assertRaisesRegex(OSError, "ledger temporarily unavailable"):
