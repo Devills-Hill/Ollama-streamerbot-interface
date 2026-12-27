@@ -4719,6 +4719,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "runtime_generation": generation,
                             },
                             profiles,
+                            command_prefix=self.settings_provider().get("twitch_command_prefix", "!"),
                         )
                     if accepted:
                         self._log("Native Twitch command admitted to the command/redeem queue.")
