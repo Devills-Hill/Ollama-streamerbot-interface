@@ -1,3 +1,6 @@
+## 2026-12-27 — Enforce Twitch redemption identity filters
+- Native reward-redemption triggers now enforce configured redemption IDs and redeemer display names instead of silently ignoring those filters; malformed or empty identity filters fail closed. Added matching, mismatch and invalid-value regression cases. Tests added, not executed.
+
 ## 2026-12-27 — Repair Native Action trigger preview event identity
 - Redemption previews now use Twitch provider identity so provider-gated matching works.
 - Trigger preview API now accepts an optional bounded account_id and passes it into NormalizedEvent, allowing account filters to be tested instead of sending a rejected payload.
