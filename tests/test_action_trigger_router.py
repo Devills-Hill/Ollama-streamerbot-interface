@@ -5052,3 +5052,30 @@ class TwitchRewardRedemptionCostRegressionTests(unittest.TestCase):
             data={"reward": {"id": "r1", "title": "Reward", "cost": 10_000_000},
                 "status": "unfulfilled"})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchFollowIdentityPayloadRegressionTests(unittest.TestCase):
+    def _event(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "follower", "user_name": "Follower"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.follow",
+            channel_id=channel_id, data=payload)
+
+    def test_follow_rejects_missing_broadcaster_identity(self):
+        trigger = {"type": "channel.follow", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"broadcaster_user_id": None})))
+
+    def test_follow_rejects_mismatched_event_channel(self):
+        trigger = {"type": "channel.follow", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(channel_id="999")))
+
+    def test_follow_rejects_malformed_user_login(self):
+        trigger = {"type": "channel.follow", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"user_login": "bad login"})))
+
+    def test_follow_accepts_valid_identity_payload(self):
+        trigger = {"type": "channel.follow", "config": {"user_login": "FOLLOWER"}}
+        self.assertTrue(matches_trigger(trigger, self._event()))
