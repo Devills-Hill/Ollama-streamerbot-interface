@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch unban request EventSub
+- Added strict v1 normalization for unban-request creation and resolution, moderator-scoped WebSocket subscriptions with reconciliation/revocation recovery/health reporting, runtime UnbanRequestCreated / UnbanRequestResolved envelopes, native Action filters, and optional moderator:read:unban_requests consent. Focused tests are being added; not yet executed.
+
 ## 2026-12-27 — Native Twitch suspicious-user EventSub
 - Added strict v1 normalization for suspicious-user messages and manual treatment updates, moderator-scoped WebSocket subscription reconciliation/revocation recovery/health reporting, runtime SuspiciousUserMessage / SuspiciousUserUpdate envelopes, native Action filters, and optional moderator:read:suspicious_users consent. Moderator-only message content remains in normalized event context. Focused EventSub, router, catalogue and OAuth tests added; not executed.
 
