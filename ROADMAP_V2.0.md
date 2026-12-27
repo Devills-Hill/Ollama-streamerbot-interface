@@ -2348,3 +2348,7 @@
 ## 2026-12-27 — Add Core Variable Minimum and Maximum
 - Added `core.variables.minimum` and `core.variables.maximum` to update an existing finite numeric variable against a finite comparison operand. Missing variables, booleans and non-finite operands fail without mutation.
 - Registered both actions in the supported catalogue and added dashboard palette entries, shared numeric comparison editor, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Random
+- Added `core.variables.random` with finite ordered bounds, inclusive integer mode and fractional mode. Integer mode requires integer bounds and bounds integer size; fractional output must remain finite. Invalid settings fail without replacing an existing variable.
+- Registered the action in the supported catalogue and added dashboard palette, range/mode editor, client validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
