@@ -3005,8 +3005,11 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
 
     def test_twitch_channel_title_update_exposes_ambiguous_result_without_retry(self):
         from action_execution import ExecutionContext
+        class AmbiguousMutation(RuntimeError):
+            outcome_unknown = True
+
         def ambiguous(_broadcaster, _title):
-            raise RuntimeError("Twitch may have applied the channel title change; verify before retrying.")
+            raise AmbiguousMutation("remote acknowledgement unavailable")
         with tempfile.TemporaryDirectory() as directory:
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
