@@ -1,3 +1,7 @@
+## 2026-12-27 — Add Twitch shoutout display-name filters
+
+- Native shoutout triggers now support exact, case-insensitive source-channel display-name matching on receive events and target-channel display-name matching on create events. Invalid configuration and missing/malformed event names fail closed. Added focused regression tests; tests not executed.
+
 ## 2026-12-27 — Add Twitch raid channel display-name filters
 
 - Native raid triggers now support exact, case-insensitive source and target channel display-name matching alongside ID/login filters. Missing, malformed and invalid configured names fail closed. Added focused regression coverage; tests not executed.
