@@ -3457,6 +3457,30 @@ class TwitchEventSubWebSocketClient:
                     "status": family_status, "reason": reasons[0] if reasons else "",
                     "events": merged,
                 }
+                # Recovery can restore the final missing broadcaster contract
+                # without reconnecting. Keep the aggregate health and error in
+                # sync with the per-family state just as initial setup does.
+                broadcaster_families = (
+                    "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation",
+                )
+                if name in broadcaster_families:
+                    broadcaster_states = [
+                        self.optional_subscription_status.get(family_name, {}).get("status")
+                        for family_name in broadcaster_families
+                    ]
+                    self.broadcaster_subscriptions_status = (
+                        "enabled" if all(state == "enabled" for state in broadcaster_states)
+                        else "partial" if any(state in {"enabled", "partial"} for state in broadcaster_states)
+                        else "unavailable"
+                    )
+                    failures = [
+                        self.optional_subscription_status.get(family_name, {}).get("reason", "")
+                        for family_name in broadcaster_families
+                        if self.optional_subscription_status.get(family_name, {}).get("status") != "enabled"
+                    ]
+                    self.broadcaster_subscriptions_error = next(
+                        (reason for reason in failures if reason), ""
+                    )
             if any(
                 item.get("family") == name and item.get("session_generation") == session_generation
                 for item in self._optional_recovery_history[-len(due):]
