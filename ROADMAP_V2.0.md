@@ -1,3 +1,7 @@
+- 2026-12-27 — Subscription and Redemption payload validation
+- Subscription triggers now enforce canonical lifecycle events, configured event-type selection, broadcaster/channel scope, tier, actor/anonymous-gift identity, optional gift flags, bounded month counters and message shape. Hardened redemption status type checking against malformed unhashable payloads. Added six subscription regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Reward Redemption payload validation
 - Enforce canonical add/update event names, broadcaster/channel scope, viewer identity, reward definition, redemption ID, bounded cost/input and supported status values. Added six regression tests.
 - Tests added but not executed.
