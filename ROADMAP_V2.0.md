@@ -2269,3 +2269,7 @@
 
 ## 2026-12-27 — Validate profile backup identities before import
 - Commands & Redeems backup import now rejects malformed profile objects, blank or whitespace-padded identities/names, and duplicate case-insensitive identities within a backup before making the API request. This prevents ambiguous replacement order and gives immediate actionable feedback.
+
+## 2026-12-27 — Make command/redeem profile imports idempotent
+- Bulk disabled-profile import now increments the profile revision and writes the store only when the normalized imported profiles actually change the document. Repeating an identical backup import no longer creates needless revisions or disk writes; imports that disable or replace changed profiles still commit atomically.
+- Added a regression checking stable revision, profile state and persisted bytes for an identical repeat import. Test added, not executed.
