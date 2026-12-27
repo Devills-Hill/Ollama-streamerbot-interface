@@ -14,6 +14,7 @@ from twitch_eventsub import (
     TwitchEventSubDeadlineError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     build_chat_notification_subscription, normalize_shared_chat_raid_notification,
+    build_chat_message_moderation_subscription, normalize_chat_message_moderation_notification,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
     normalize_follow_notification, build_follow_subscription, normalize_ban_notification, build_ban_subscription,
     build_automod_message_subscription, normalize_automod_message_notification,
@@ -6334,3 +6335,44 @@ class TwitchChatNoticeEventSubTests(unittest.TestCase):
         frame["payload"]["event"]["chatter_user_id"] = "999"
         with self.assertRaises(TwitchEventSubError):
             normalize_shared_chat_raid_notification(frame, broadcaster_user_id="100")
+
+
+class TwitchChatMessageModerationEventSubTests(unittest.TestCase):
+    def _frame(self, event_type="channel.chat.user_message_hold", status=None):
+        event = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200", "user_login": "viewer",
+            "user_name": "Viewer", "message_id": "held-1",
+            "message": {"text": "message awaiting review", "fragments": []}}
+        if status is not None:
+            event["status"] = status
+        return {"metadata": {"message_type": "notification", "subscription_type": event_type,
+            "subscription_version": "1", "message_id": "delivery-" + event_type,
+            "message_timestamp": "2026-12-27T12:00:00Z"}, "payload": {"event": event}}
+
+    def test_subscription_builder_uses_chat_user_identity_for_both_events(self):
+        for kind in ("channel.chat.user_message_hold", "channel.chat.user_message_update"):
+            body = build_chat_message_moderation_subscription(event_type=kind,
+                broadcaster_user_id="100", user_id="200", session_id="session-1")
+            self.assertEqual(body["condition"], {"broadcaster_user_id": "100", "user_id": "200"})
+            self.assertEqual(body["transport"]["session_id"], "session-1")
+        with self.assertRaises(ValueError):
+            build_chat_message_moderation_subscription(event_type="channel.chat.message",
+                broadcaster_user_id="100", user_id="200", session_id="session-1")
+
+    def test_hold_and_review_update_are_normalized(self):
+        held = normalize_chat_message_moderation_notification(self._frame(), broadcaster_user_id="100")
+        self.assertEqual(held.event_type, "channel.chat.user_message_hold")
+        self.assertEqual(held.actor_id, "200")
+        self.assertEqual(held.data["message"]["text"], "message awaiting review")
+        updated = normalize_chat_message_moderation_notification(
+            self._frame("channel.chat.user_message_update", "approved"), broadcaster_user_id="100")
+        self.assertEqual(updated.data["status"], "approved")
+
+    def test_rejects_cross_channel_and_unknown_review_status(self):
+        frame = self._frame()
+        frame["payload"]["event"]["broadcaster_user_id"] = "101"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_message_moderation_notification(frame, broadcaster_user_id="100")
+        frame = self._frame("channel.chat.user_message_update", "expired")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_message_moderation_notification(frame, broadcaster_user_id="100")

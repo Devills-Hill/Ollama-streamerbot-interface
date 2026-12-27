@@ -1955,3 +1955,26 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
         for config in ({"notice_type": ["sub"]}, {"anonymous": "true"},
                        {"system_message_contains": ""}, {"unknown": "filter"}):
             self.assertEqual(router.route(event, [action("bad", "channel.chat.notification", config=config)]), [])
+
+
+class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
+    def test_hold_and_update_filters(self):
+        router = NativeActionTriggerRouter()
+        held = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z", delivery_id="held-1",
+            data={"user_id": "200", "user_login": "viewer",
+                  "message": {"text": "message awaiting review"}})
+        trigger = action("held", "channel.chat.message_moderation",
+            config={"event_types": ["hold"], "user_id": "200", "message_contains": "awaiting"})
+        self.assertEqual(len(router.route(held, [trigger])), 1)
+        updated = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.user_message_update", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:01:00Z", delivery_id="updated-1",
+            data={"user_id": "200", "user_login": "viewer", "status": "denied",
+                  "message": {"text": "message awaiting review"}})
+        self.assertEqual(len(NativeActionTriggerRouter().route(updated, [
+            action("denied", "channel.chat.message_moderation",
+                config={"event_types": ["update"], "status": "denied"})])), 1)
+        self.assertEqual(NativeActionTriggerRouter().route(updated, [
+            action("approved", "channel.chat.message_moderation", config={"status": "approved"})]), [])

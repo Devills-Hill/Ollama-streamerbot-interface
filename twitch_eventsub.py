@@ -841,6 +841,8 @@ CHAT_CLEAR_EVENT_TYPES = {"channel.chat.clear", "channel.chat.clear_user_message
 CHAT_CLEAR_EVENT_VERSION = "1"
 CHAT_MESSAGE_DELETE_TYPE = "channel.chat.message_delete"
 CHAT_MESSAGE_DELETE_VERSION = "1"
+CHAT_MESSAGE_MODERATION_EVENT_TYPES = {"channel.chat.user_message_hold", "channel.chat.user_message_update"}
+CHAT_MESSAGE_MODERATION_VERSION = "1"
 
 
 def normalize_chat_settings_update_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -917,6 +919,62 @@ def normalize_moderator_role_notification(frame: dict[str, Any], *, broadcaster_
 
 
 
+
+
+def build_chat_message_moderation_subscription(*, event_type: str, broadcaster_user_id: str,
+                                                user_id: str, session_id: str) -> dict[str, Any]:
+    if event_type not in CHAT_MESSAGE_MODERATION_EVENT_TYPES:
+        raise ValueError("Unsupported Twitch chat message moderation event.")
+    if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
+        raise ValueError("Verified Twitch broadcaster, chat user and session IDs are required.")
+    return {"type": event_type, "version": CHAT_MESSAGE_MODERATION_VERSION,
+            "condition": {"broadcaster_user_id": broadcaster_user_id.strip(), "user_id": user_id.strip()},
+            "transport": {"method": "websocket", "session_id": session_id.strip()}}
+
+
+def normalize_chat_message_moderation_notification(frame: dict[str, Any], *,
+                                                    broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification"
+            or event_type not in CHAT_MESSAGE_MODERATION_EVENT_TYPES
+            or metadata.get("subscription_version") != CHAT_MESSAGE_MODERATION_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported chat message moderation event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "chat message moderation event")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or event.get("broadcaster_user_id") != broadcaster_user_id
+            or not _safe_twitch_user_id(event.get("user_id"))):
+        raise TwitchEventSubError("EventSub chat message moderation identity is invalid.")
+    data = {"broadcaster_user_id": broadcaster_user_id, "user_id": event["user_id"]}
+    for key in ("broadcaster_user_login", "broadcaster_user_name", "user_login", "user_name"):
+        if not _safe_eventsub_text(event.get(key), maximum=256):
+            raise TwitchEventSubError("EventSub chat message moderation participant details are invalid.")
+        data[key] = event[key]
+    if not _safe_eventsub_text(event.get("message_id"), maximum=256):
+        raise TwitchEventSubError("EventSub chat message moderation message identity is invalid.")
+    message = _object(event.get("message"), "message")
+    text = message.get("text")
+    fragments = message.get("fragments")
+    if (not _safe_eventsub_text(text, maximum=5000, allow_empty=True)
+            or not isinstance(fragments, list) or len(fragments) > 100
+            or any(not isinstance(fragment, dict) for fragment in fragments)):
+        raise TwitchEventSubError("EventSub chat message moderation body is invalid.")
+    data["message_id"] = event["message_id"]
+    data["message"] = {"text": text, "fragments": copy.deepcopy(fragments)}
+    if event_type == "channel.chat.user_message_update":
+        status = event.get("status")
+        if status not in {"approved", "denied", "invalid"}:
+            raise TwitchEventSubError("EventSub chat message moderation status is invalid.")
+        data["status"] = status
+    occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "chat message moderation")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=event["user_id"],
+        occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 def normalize_chat_message_delete_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
     frame = _object(frame, "frame")
@@ -2597,6 +2655,14 @@ class TwitchEventSubSubscriptionClient:
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
+    def subscribe_chat_message_moderation(self, *, broadcaster_user_id: str, user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        results = {}
+        for event_type in sorted(CHAT_MESSAGE_MODERATION_EVENT_TYPES):
+            body = build_chat_message_moderation_subscription(event_type=event_type,
+                broadcaster_user_id=broadcaster_user_id, user_id=user_id, session_id=session_id)
+            results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
+        return results
+
     def subscribe_chat_message_delete(self, *, broadcaster_user_id: str, user_id: str, session_id: str) -> dict[str, str]:
         if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(user_id)
                 or not _safe_eventsub_text(session_id, maximum=256)):
@@ -3922,6 +3988,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_stream_marker_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in SHOUTOUT_EVENT_TYPES:
                 event = normalize_shoutout_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in CHAT_MESSAGE_MODERATION_EVENT_TYPES:
+                event = normalize_chat_message_moderation_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == CHAT_MESSAGE_DELETE_TYPE:
                 event = normalize_chat_message_delete_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in CHAT_CLEAR_EVENT_TYPES:
@@ -4023,7 +4091,7 @@ class TwitchEventSubWebSocketClient:
             )
             revoked_type = subscription.get("type")
             if not isinstance(revoked_type, str) or revoked_type not in {
-                CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, FOLLOW_EVENT_TYPE,
+                CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, *CHAT_MESSAGE_MODERATION_EVENT_TYPES, FOLLOW_EVENT_TYPE,
                 RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, *BAN_EVENT_TYPES,
                 AD_BREAK_BEGIN_TYPE, *AUTOMOD_MESSAGE_EVENT_TYPES, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES, *SHARED_CHAT_EVENT_TYPES, *SHOUTOUT_EVENT_TYPES, *MODERATOR_ROLE_EVENT_TYPES, *VIP_EVENT_TYPES, *SHIELD_MODE_EVENT_TYPES, *SUSPICIOUS_USER_EVENT_TYPES, *UNBAN_REQUEST_EVENT_TYPES, CHAT_SETTINGS_UPDATE_TYPE, STREAM_MARKER_TYPE, CHANNEL_UPDATE_TYPE, *CHARITY_EVENT_TYPES, *GOAL_EVENT_TYPES, *PREDICTION_EVENT_TYPES, *POLL_EVENT_TYPES, CHEER_EVENT_TYPE, *HYPE_TRAIN_EVENT_TYPES,
             }:
@@ -4051,6 +4119,7 @@ class TwitchEventSubWebSocketClient:
                 "warnings" if revoked_type in WARNING_EVENT_TYPES else
                 "chat_clears" if revoked_type in CHAT_CLEAR_EVENT_TYPES else
                 "chat_message_delete" if revoked_type == CHAT_MESSAGE_DELETE_TYPE else
+                "chat_message_moderation" if revoked_type in CHAT_MESSAGE_MODERATION_EVENT_TYPES else
                 "chat_settings" if revoked_type == CHAT_SETTINGS_UPDATE_TYPE else
                 "shared_chat" if revoked_type in SHARED_CHAT_EVENT_TYPES else
                 "shoutouts" if revoked_type in SHOUTOUT_EVENT_TYPES else
@@ -4110,10 +4179,10 @@ class TwitchEventSubWebSocketClient:
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
-                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "chat_clears", "chat_message_delete", "chat_settings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train"}:
+                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "chat_clears", "chat_message_delete", "chat_message_moderation", "chat_settings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
-                        for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "warnings", "chat_clears", "chat_message_delete")
+                        for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "warnings", "chat_clears", "chat_message_delete", "chat_message_moderation")
                     ]
                     self.broadcaster_subscriptions_status = (
                         "enabled" if all(item == "enabled" for item in broadcaster_states)
@@ -4595,6 +4664,16 @@ class TwitchEventSubWebSocketClient:
                 desired_specs=[{"type": CHAT_MESSAGE_DELETE_TYPE, "version": CHAT_MESSAGE_DELETE_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}],
+                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
+                "chat_message_moderation", getattr(self.broadcaster_subscription_client, "subscribe_chat_message_moderation", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[build_chat_message_moderation_subscription(event_type=kind,
+                    broadcaster_user_id=self.broadcaster_user_id, user_id=self.bot_user_id, session_id=session_id)
+                    for kind in sorted(CHAT_MESSAGE_MODERATION_EVENT_TYPES)],
                 expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
             )
             if self._stop.is_set():

@@ -57,6 +57,20 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise ValueError("Only normalized Twitch events are supported.")
     if event.account_id is not None and event.account_id != event.channel_id:
         raise ValueError("Normalized Twitch event account does not match its broadcaster channel.")
+    if event.event_type in {"channel.chat.user_message_hold", "channel.chat.user_message_update"}:
+        data = event.data
+        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("message"), dict):
+            raise ValueError("Normalized Twitch held-message event is incomplete.")
+        return {"timestamp": event.occurred_at, "source": "Twitch",
+            "type": "ChatMessageHeld" if event.event_type == "channel.chat.user_message_hold" else "ChatMessageModerationUpdated",
+            "delivery_id": event.delivery_id, "data": {
+                "user": {"userId": data.get("user_id"), "userLogin": data.get("user_login"), "userName": data.get("user_name")},
+                "messageId": data.get("message_id"), "message": data["message"],
+                "status": data.get("status"),
+                "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),
+                                "userName": data.get("broadcaster_user_name")},
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == "channel.chat.notification":
         data = event.data
         if data.get("broadcaster_user_id") != event.channel_id:

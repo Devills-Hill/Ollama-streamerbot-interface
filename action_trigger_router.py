@@ -24,6 +24,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
     "channel.chat.notification": {"channel.chat.notification"},
+    "channel.chat.user_message_hold": {"channel.chat.message_moderation"},
+    "channel.chat.user_message_update": {"channel.chat.message_moderation"},
     "channel.cheer": {"channel.cheer"},
     "channel.hype_train.begin": {"channel.hype_train"},
     "channel.hype_train.progress": {"channel.hype_train"},
@@ -232,6 +234,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
         elif trigger.get("type") == "channel.chat.notification":
             allowed = common_keys | {"notice_type", "message_contains", "system_message_contains", "anonymous"}
+        elif trigger.get("type") == "channel.chat.message_moderation":
+            allowed = common_keys | {"event_types", "status", "user_id", "user_login", "message_contains"}
         elif trigger.get("type") == "channel.chat.message_delete":
             allowed = common_keys | {"target_user_id", "target_user_login", "message_id"}
         elif trigger.get("type") == "channel.chat.clear":
@@ -389,6 +393,31 @@ class NativeActionTriggerRouter:
                            for item in configured_event_types)
                     or len(set(configured_event_types)) != len(configured_event_types)):
                 return False
+        if trigger.get("type") == "channel.chat.message_moderation":
+            if event.provider != "twitch":
+                return False
+            configured = config.get("event_types")
+            if configured is not None and (not isinstance(configured, list) or not configured
+                    or len(configured) > 2
+                    or any(item not in {"hold", "update"} for item in configured)
+                    or len(set(configured)) != len(configured)):
+                return False
+            kind = "hold" if event.event_type == "channel.chat.user_message_hold" else "update"
+            if configured is not None and kind not in configured:
+                return False
+            if "status" in config and (kind != "update" or config["status"] not in {"approved", "denied", "invalid"}
+                    or event.data.get("status") != config["status"]):
+                return False
+            for key in ("user_id", "user_login"):
+                if key in config and (not isinstance(config[key], str) or not config[key]
+                        or config[key] != event.data.get(key)):
+                    return False
+            if "message_contains" in config:
+                message = event.data.get("message")
+                text = message.get("text") if isinstance(message, Mapping) else None
+                if (not isinstance(config["message_contains"], str) or not config["message_contains"]
+                        or not isinstance(text, str) or config["message_contains"].casefold() not in text.casefold()):
+                    return False
         if trigger.get("type") == "channel.chat.notification":
             if event.provider != "twitch":
                 return False
