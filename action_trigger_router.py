@@ -1665,8 +1665,23 @@ class NativeActionTriggerRouter:
                 if not _matches_twitch_identity_filter(config, event, id_key, login_key):
                     return False
         if trigger.get("type") == "channel.update":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type != "channel.update":
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for key in ("broadcaster_user_login",):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name",):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
             # Validate every supplied channel metadata field, even when no
             # optional title/category filters are configured.
             if "category_id" in event.data and (
