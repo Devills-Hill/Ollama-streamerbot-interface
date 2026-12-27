@@ -437,11 +437,15 @@ class NativeActionTriggerRouter:
                     or not 0 <= duration <= 86400):
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
-            if broadcaster_id is not None and (
-                    not _is_twitch_user_id(broadcaster_id)
+            if (not _is_twitch_user_id(broadcaster_id)
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
                 return False
+            if "is_automatic" in event.data and type(event.data["is_automatic"]) is not bool:
+                return False
+            if "requester_user_id" in event.data and event.data["requester_user_id"] is not None:
+                if not _is_twitch_user_id(event.data["requester_user_id"]):
+                    return False
             for key in ("broadcaster_user_login", "requester_user_login"):
                 if key in event.data and event.data[key] is not None and (
                         not isinstance(event.data[key], str)
@@ -1742,7 +1746,12 @@ class NativeActionTriggerRouter:
                     or event.data.get("stream_type") != config["stream_type"]):
                 return False
         if trigger.get("type") == "channel.stream_marker":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type != "channel.stream.marker.create":
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
                 return False
             description = event.data.get("description")
             position = event.data.get("position_seconds")
