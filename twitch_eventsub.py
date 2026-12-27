@@ -4036,7 +4036,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers", "shoutouts", "shared_chat")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers", "channel_updates", "shoutouts", "shared_chat")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
