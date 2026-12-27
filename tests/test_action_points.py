@@ -114,5 +114,50 @@ class PointsStoreValidationTests(unittest.TestCase):
             PointsStore._validate(document)
 
 
+    def test_spend_operation_id_is_idempotent_and_returns_original_result(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = PointsStore(Path(directory) / "points.json")
+            store.define("points", "Points", "Points", 100)
+            self.assertEqual(store.spend(
+                "points", "twitch", "viewer-1", 25,
+                operation_id="redeem:123", reason="channel point redemption",
+            ), 75)
+            self.assertEqual(store.award("points", "twitch", "viewer-1", 10), 85)
+            # A replay reports the original debit result and does not debit twice.
+            self.assertEqual(store.spend(
+                "points", "twitch", "viewer-1", 25,
+                operation_id="redeem:123", reason="channel point redemption",
+            ), 75)
+            self.assertEqual(store.get_balance("points", "twitch", "viewer-1"), 85)
+
+    def test_spend_operation_id_cannot_be_reused_for_another_transaction(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = PointsStore(Path(directory) / "points.json")
+            store.define("points", "Points", "Points", 100)
+            store.spend(
+                "points", "twitch", "viewer-1", 25,
+                operation_id="redeem:123", reason="channel point redemption",
+            )
+            for args in (
+                ("viewer-2", 25, "channel point redemption"),
+                ("viewer-1", 30, "channel point redemption"),
+                ("viewer-1", 25, "manual adjustment"),
+            ):
+                with self.subTest(args=args):
+                    with self.assertRaisesRegex(ValueError, "different points mutation"):
+                        store.spend(
+                            "points", "twitch", args[0], args[1],
+                            operation_id="redeem:123", reason=args[2],
+                        )
+            self.assertEqual(store.get_balance("points", "twitch", "viewer-1"), 75)
+            self.assertEqual(store.get_balance("points", "twitch", "viewer-2"), 100)
+
+
 if __name__ == "__main__":
     unittest.main()
