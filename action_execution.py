@@ -592,23 +592,44 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Object path must contain 1-32 non-empty segments.")
         try:
             source = context.variables.lookup(source_name)
-            if not source.found or not isinstance(source.value, Mapping):
-                return StepExecutionOutcome("Source variable must contain a JSON object.")
+            if not source.found or not isinstance(source.value, (Mapping, list)):
+                return StepExecutionOutcome("Source variable must contain a JSON object or array.")
             updated = json.loads(json.dumps(source.value, ensure_ascii=False, allow_nan=False))
             current = updated
             parts = path.split(".")
             for part in parts[:-1]:
-                child = current.get(part)
-                if child is None:
-                    child = {}
-                    current[part] = child
-                if not isinstance(child, dict):
-                    return StepExecutionOutcome("Every parent path segment must be an object.")
-                current = child
-            current[parts[-1]] = config["value"]
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                if isinstance(current, dict):
+                    child = current.get(part)
+                    if child is None:
+                        child = {}
+                        current[part] = child
+                    current = child
+                elif isinstance(current, list) and part.isdecimal() and (part == "0" or not part.startswith("0")):
+                    index = int(part)
+                    if index >= len(current):
+                        return StepExecutionOutcome("Array path index is out of range.")
+                    current = current[index]
+                else:
+                    return StepExecutionOutcome("Every parent path segment must identify an object or array.")
+                if not isinstance(current, (dict, list)):
+                    return StepExecutionOutcome("Every parent path segment must be an object or array.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            leaf = parts[-1]
+            if isinstance(current, dict):
+                current[leaf] = config["value"]
+            elif isinstance(current, list) and leaf.isdecimal() and (leaf == "0" or not leaf.startswith("0")):
+                index = int(leaf)
+                if index >= len(current):
+                    return StepExecutionOutcome("Array path index is out of range.")
+                current[index] = config["value"]
+            else:
+                return StepExecutionOutcome("Object path does not identify an object key or existing array index.")
             encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
             if len(encoded.encode("utf-8")) > 16_384:
-                return StepExecutionOutcome("Updated JSON object exceeds the supported size.")
+                return StepExecutionOutcome("Updated JSON value exceeds the supported size.")
             context.variables.set(target_name, updated)
         except (TypeError, ValueError, OverflowError):
             return StepExecutionOutcome("Object path update is invalid.")
