@@ -3379,6 +3379,10 @@ class TwitchChatModeActionTests(unittest.TestCase):
                 self.assertTrue(unique({"enabled": False}, context, threading.Event()).has_result)
                 self.assertEqual(calls[2][2:5], ("emote", True, 0))
                 self.assertEqual(calls[3][2:5], ("unique_chat", False, 0))
+                delay = service.executors.get("twitch.chat.non_moderator_delay.set")
+                self.assertTrue(delay({"enabled": True, "duration": 6}, context, threading.Event()).has_result)
+                self.assertEqual(calls[4][2:5], ("non_moderator_delay", True, 6))
+                self.assertFalse(delay({"enabled": True, "duration": 3}, context, threading.Event()).has_result)
             finally:
                 service.shutdown()
 
