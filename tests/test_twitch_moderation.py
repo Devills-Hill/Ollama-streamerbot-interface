@@ -421,3 +421,43 @@ class TwitchChatMessageDeletionTests(unittest.TestCase):
         self.session.delete.side_effect = requests.Timeout()
         self.assertEqual(self.client.delete_chat_message("3003").status, "unknown")
         self.session.delete.assert_called_once()
+
+class TwitchAnnouncementTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "2002",
+            "scopes": [MODERATION_SCOPE, "moderator:manage:announcements"],
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_announcement_requires_scope_and_confirmed_response(self):
+        response = FakeResponse(204)
+        self.session.post.return_value = response
+        result = self.client.send_announcement("Welcome!", "purple")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.post.call_args.kwargs["params"], {
+            "broadcaster_id": "1001", "moderator_id": "2002",
+        })
+        self.assertEqual(self.session.post.call_args.kwargs["json"], {
+            "message": "Welcome!", "color": "purple",
+        })
+        self.assertTrue(response.closed)
+
+    def test_announcement_rejects_missing_scope_and_invalid_input(self):
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
+        self.assertEqual(self.client.send_announcement("Hello").status, "permanent_failure")
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:announcements")
+        self.assertEqual(self.client.send_announcement(" " * 3).status, "rejected")
+        self.assertEqual(self.client.send_announcement("Hello", "rainbow").status, "rejected")
+        self.session.post.assert_not_called()
+
+    def test_announcement_timeout_is_unknown_without_retry(self):
+        import requests
+        self.session.post.side_effect = requests.Timeout()
+        self.assertEqual(self.client.send_announcement("Hello").status, "unknown")
+        self.session.post.assert_called_once()
