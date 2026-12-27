@@ -1675,8 +1675,6 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                     or any(not isinstance(item, str) or item not in event_options for item in values)
                     or len(set(values)) != len(values)):
                 raise ValueError(f"{trigger_type} event_types must be a unique non-empty list of supported event types.")
-        for key, maximum in ((**{})):
-            pass
         for key, maximum in ((key, 256) for key in ("platform", "channel_id", "account_id", "actor_id")):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
