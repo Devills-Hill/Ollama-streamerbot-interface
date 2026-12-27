@@ -340,7 +340,7 @@ class TwitchHelixClient:
             created_at = item.get("created_at")
             if (not isinstance(goal_id, str) or not goal_id or len(goal_id) > 128 or goal_id in seen
                     or item.get("broadcaster_id") != ids[0]
-                    or kind not in {"follow", "subscription", "subscription_count", "new_subscription"}
+                    or kind not in {"follower", "subscription", "subscription_count", "new_subscription"}
                     or not isinstance(description, str) or len(description) > 256
                     or type(current) is not int or current < 0 or type(target) is not int or target < 1
                     or not isinstance(created_at, str) or len(created_at) > 80):

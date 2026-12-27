@@ -1,4 +1,4 @@
-- 2026-12-27 — Native Twitch Creator Goals Action: added bounded Helix Get Creator Goals transport, strict goal identity/field validation, broadcaster OAuth channel:read:goals and active-session checks, execution-local goal list/count variables, and dashboard editor. Twitch exposes this as read-only; goal creation remains a Twitch UI workflow.
+- 2026-12-27 — Native Twitch Creator Goals Action: added bounded Helix Get Creator Goals transport, strict goal identity/field validation (including Twitch's `follower` goal type), broadcaster OAuth channel:read:goals and active-session checks, execution-local goal list/count variables, dashboard editor, and focused transport regression tests. Twitch exposes this as read-only; goal creation remains a Twitch UI workflow.
 ## 2026-12-27 — Native Twitch prediction Actions
 - Wired prediction creation, resolution and cancellation through broadcaster OAuth with channel:manage:predictions, active-session checks, final Action safety interlocks, strict validation and ambiguous-outcome reporting. Added dashboard editors and allowed Action types. Focused tests remain to be added/run.
 

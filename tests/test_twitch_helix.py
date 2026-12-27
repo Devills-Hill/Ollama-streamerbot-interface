@@ -815,6 +815,65 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(self.session.calls, [])
 
 
+    def test_get_creator_goals_returns_validated_minimal_goal_records(self):
+        goal = {
+            "id": "goal-1", "broadcaster_id": "123", "type": "follower",
+            "description": "Reach 100 followers", "current_amount": 42,
+            "target_amount": 100, "created_at": "2026-12-27T00:00:00Z",
+            "extra_private_field": "must not be returned",
+        }
+        self.response.payload = {"data": [goal]}
+        result = self.client.get_creator_goals("123", "broadcaster-token")
+        self.assertEqual(result, [{
+            "id": "goal-1", "type": "follower", "description": "Reach 100 followers",
+            "current_amount": 42, "target_amount": 100, "created_at": "2026-12-27T00:00:00Z",
+        }])
+        url, kwargs = self.session.calls[0]
+        self.assertEqual(url, "https://api.twitch.tv/helix/goals")
+        self.assertEqual(kwargs["params"], [("broadcaster_id", "123")])
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertTrue(self.response.closed)
+
+    def test_get_creator_goals_rejects_bad_identity_and_invalid_grant_before_request(self):
+        for broadcaster_id, token in (("abc", "token"), ("123", ""), ("9" * 33, "token")):
+            with self.subTest(broadcaster_id=broadcaster_id, token=token):
+                with self.assertRaises(ValueError):
+                    self.client.get_creator_goals(broadcaster_id, token)
+        self.assertEqual(self.session.calls, [])
+
+    def test_get_creator_goals_rejects_unexpected_or_invalid_goal_records(self):
+        valid = {
+            "id": "goal-1", "broadcaster_id": "123", "type": "follower",
+            "description": "Goal", "current_amount": 2, "target_amount": 10,
+            "created_at": "2026-12-27T00:00:00Z",
+        }
+        invalid_records = (
+            [{**valid, "broadcaster_id": "999"}],
+            [{**valid, "type": "unknown"}],
+            [{**valid, "current_amount": True}],
+            [{**valid, "target_amount": 0}],
+            [valid, valid],
+        )
+        for records in invalid_records:
+            with self.subTest(records=records):
+                self.response.payload = {"data": records}
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_creator_goals("123", "broadcaster-token")
+
+    def test_get_creator_goals_maps_authentication_and_permission_errors(self):
+        for status, error in (
+            (401, TwitchHelixAuthenticationError),
+            (403, TwitchHelixAuthorizationError),
+            (429, TwitchHelixRateLimitError),
+            (503, TwitchHelixTransientError),
+        ):
+            with self.subTest(status=status):
+                self.response.status_code = status
+                with self.assertRaises(error):
+                    self.client.get_creator_goals("123", "broadcaster-token")
+                self.response.status_code = 200
+
+
 if __name__ == "__main__":
     unittest.main()
 
