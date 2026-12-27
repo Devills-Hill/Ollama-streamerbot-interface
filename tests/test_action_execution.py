@@ -988,6 +988,40 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("hasKey").value, "keep")
 
+    def test_core_json_object_merge_applies_overlay_without_mutating_sources(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        base = {"first": 1, "shared": "base"}
+        overlay = {"shared": "overlay", "last": 3}
+        context = ExecutionContext(variables={"base": base, "overlay": overlay})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("merge", "core.json.object-merge", {
+                "source_name": "base", "overlay_name": "overlay", "target_name": "merged",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("merged").value, {
+            "first": 1, "shared": "overlay", "last": 3,
+        })
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "base", "overlay_name": "overlay",
+            "target_name": "merged", "merged": True, "count": 3,
+        })
+        self.assertEqual(context.lookup("base").value, base)
+        self.assertEqual(context.lookup("overlay").value, overlay)
+
+    def test_core_json_object_merge_rejects_non_object_and_preserves_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"base": {}, "overlay": [], "merged": {"keep": True}})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("merge", "core.json.object-merge", {
+                "source_name": "base", "overlay_name": "overlay", "target_name": "merged",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("merged").value, {"keep": True})
+
     def test_core_json_get_path_reads_nested_object_and_array_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
