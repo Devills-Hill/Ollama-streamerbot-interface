@@ -220,6 +220,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
         elif trigger.get("type") == "channel.update":
             allowed = common_keys | {"category_id", "category_name", "language", "title_contains", "content_label"}
+        elif trigger.get("type") in {"stream.online", "stream.offline"}:
+            allowed = common_keys | {"stream_id", "stream_type"}
         elif trigger.get("type") == "channel.stream_marker":
             allowed = common_keys | {"description_contains", "minimum_position_seconds"}
         elif trigger.get("type") == "channel.charity":
@@ -680,6 +682,13 @@ class NativeActionTriggerRouter:
                 return False
             if "content_label" in config and (not isinstance(config["content_label"], str)
                     or config["content_label"] not in event.data.get("content_classification_labels", [])):
+                return False
+        if trigger.get("type") in {"stream.online", "stream.offline"}:
+            if "stream_id" in config and event.data.get("stream_id") != config["stream_id"]:
+                return False
+            if "stream_type" in config and (
+                    event.event_type != "stream.online"
+                    or event.data.get("stream_type") != config["stream_type"]):
                 return False
         if trigger.get("type") == "channel.stream_marker":
             description = event.data.get("description")
