@@ -3386,6 +3386,9 @@ class TwitchChatModeActionTests(unittest.TestCase):
                 shield = service.executors.get("twitch.shield_mode.set")
                 self.assertTrue(shield({"enabled": True}, context, threading.Event()).has_result)
                 self.assertEqual(calls[5][2:5], ("shield_mode", True, 0))
+                blocked = service.executors.get("twitch.moderation.blocked_term.add")
+                self.assertTrue(blocked({"term": "bad phrase"}, context, threading.Event()).has_result)
+                self.assertEqual(calls[6][2:4], ("add", "bad phrase"))
             finally:
                 service.shutdown()
 
