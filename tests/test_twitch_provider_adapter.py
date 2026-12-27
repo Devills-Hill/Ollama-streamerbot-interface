@@ -1440,6 +1440,42 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-overflow")["status"], "unfulfilled")
 
+    def test_overflow_recovery_skips_old_unfulfilled_redemptions(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {
+                    "pending_admission_overflow_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": 1,
+                    },
+                    "pending_admission_overflow_first_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": int(datetime.now().timestamp()),
+                    },
+                }
+            }
+            adapter.list_custom_rewards = Mock(return_value=[
+                {"id": "456", "title": "Bonus", "cost": 100, "prompt": ""}
+            ])
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [{
+                    "id": "old-redemption", "user_id": "12345",
+                    "user_login": "viewer", "user_name": "Viewer",
+                    "user_input": "", "redeemed_at": "2020-01-01T00:00:00Z",
+                }],
+                "next_cursor": None,
+            })
+
+            result = adapter.recover_overflowed_reward_redemptions()
+
+            self.assertEqual(result["recovered"], 0)
+            self.assertEqual(result["outside_recovery_window"], 1)
+            self.assertEqual(received, [])
+            adapter.list_custom_reward_redemptions_page.assert_called_once_with(
+                "456", status="UNFULFILLED", first=50, sort="NEWEST",
+            )
+
     def test_overflow_recovery_does_not_scan_without_matching_overflow(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
