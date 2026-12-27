@@ -621,6 +621,11 @@ class TwitchChatMessageDeletionTests(unittest.TestCase):
         self.assertEqual(self.session.delete.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002", "message_id": "3003"})
         self.assertTrue(response.closed)
 
+        response = FakeResponse(204, chunks=[b"unexpected"])
+        self.session.delete.return_value = response
+        self.assertEqual(self.client.delete_chat_message("3003").status, "unknown")
+        self.assertTrue(response.closed)
+
     def test_delete_missing_scope_or_invalid_id_fails_before_transport(self):
         self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
         self.assertEqual(self.client.delete_chat_message("3003").status, "permanent_failure")
@@ -814,6 +819,11 @@ class TwitchChatClearTransportTests(unittest.TestCase):
         self.assertEqual(self.session.delete.call_args.kwargs["params"], {
             "broadcaster_id": "1001", "moderator_id": "2002",
         })
+        self.assertTrue(response.closed)
+
+        response = FakeResponse(204, chunks=[b"unexpected"])
+        self.session.delete.return_value = response
+        self.assertEqual(self.client.clear_chat().status, "unknown")
         self.assertTrue(response.closed)
 
     def test_clear_chat_missing_scope_fails_before_transport(self):
