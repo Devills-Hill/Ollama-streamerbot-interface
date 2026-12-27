@@ -2818,6 +2818,7 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
             {"message_ends_with": "NOW"},
             {"message_contains": "spamming", "message_starts_with": "please",
              "message_ends_with": "now"},
+            {"message_not_contains": "blocked"},
         )):
             with self.subTest(config=config):
                 self.assertEqual(len(router.route(
@@ -2827,8 +2828,10 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
             {"message_equals": "please stop"},
             {"message_starts_with": "stop"},
             {"message_ends_with": "please"},
+            {"message_not_contains": "spamming"},
             {"message_equals": ""},
             {"message_starts_with": "x" * 501},
+            {"message_not_contains": ""},
         ):
             with self.subTest(config=config):
                 self.assertEqual(router.route(
