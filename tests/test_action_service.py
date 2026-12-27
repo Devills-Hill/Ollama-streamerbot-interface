@@ -3909,3 +3909,79 @@ class TwitchChannelTagsActionTests(unittest.TestCase):
                 self.assertFalse(context.lookup("twitchChannelTagsUpdated").value)
             finally:
                 service.shutdown()
+
+
+class TwitchChannelPointsActionServiceTests(unittest.TestCase):
+    def test_reward_lookup_publishes_rewards_and_count(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_custom_rewards_lookup=lambda broadcaster, **kwargs: (
+                    calls.append((broadcaster, kwargs)) or [{"id": "reward-1"}]),
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"})
+                outcome = service.executors.get("twitch.channel_points.rewards.get")(
+                    {"manageable_only": True, "variable_name": "rewards"}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(calls, [("123", {"only_manageable_rewards": True})])
+                self.assertEqual(context.variables.lookup("rewards").value, [{"id": "reward-1"}])
+                self.assertEqual(context.variables.lookup("rewardsCount").value, 1)
+            finally:
+                service.shutdown()
+
+    def test_reward_update_requires_safety_and_publishes_confirmation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_custom_reward_update=lambda *args: calls.append(args) or {"id": "reward-1"},
+            )
+            try:
+                executor = service.executors.get("twitch.channel_points.reward.update")
+                denied = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                self.assertFalse(executor({"reward_id": "reward-1", "updates": {"cost": 250}},
+                    denied, threading.Event()).has_result)
+                self.assertEqual(calls, [])
+                allowed = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = executor({"reward_id": "reward-1", "updates": {"cost": 250}},
+                    allowed, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(allowed.variables.lookup("twitchCustomRewardUpdated").value)
+                self.assertEqual(calls, [("123", "reward-1", {"cost": 250})])
+            finally:
+                service.shutdown()
+
+    def test_redemption_unknown_outcome_is_reported_without_retry(self):
+        from action_execution import ExecutionContext
+        class UnknownOutcome(RuntimeError):
+            outcome_unknown = True
+        calls = []
+        def update(*args):
+            calls.append(args)
+            raise UnknownOutcome("acknowledgement lost")
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemption_update=update,
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.channel_points.redemption.update")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                    context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchRedemptionOutcomeUnknown").value)
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()
