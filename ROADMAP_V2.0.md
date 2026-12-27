@@ -6796,3 +6796,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Hardened the provider adapter so ban/unban runtime envelopes require complete participant identities and preserve the EventSub distinction between known ban details and unknown unban details.
 - Ban mapping now validates permanent/timeout semantics and carries the original `banned_at` timestamp through to Native Actions. Unban mapping rejects fabricated reason, permanence, expiry or ban-start values.
 - Added adapter regressions for unban null semantics and malformed ban/timeout envelopes. Tests added, not executed.
+
+
+## 2026-12-27 — Twitch moderation revocation health aggregation
+- Fixed EventSub revocation handling so a revoked `channel.ban` or `channel.unban` subscription also recomputes the combined broadcaster-subscription health indicator. Previously moderation was omitted from the aggregation trigger, leaving the dashboard incorrectly reporting the entire broadcaster subscription set as healthy.
+- Added a focused regression proving moderation becomes unavailable, the aggregate becomes partial, and unrelated subscription families remain enabled. Tests added, not executed.
