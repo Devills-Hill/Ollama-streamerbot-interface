@@ -26,6 +26,12 @@ class MembershipGroupTests(unittest.TestCase):
   self.assertEqual(self.store.preview_import(doc)["member_count"],1);self.store.create_group("Two")
   with self.assertRaises(MembershipConflict):self.store.import_document(doc,expected_revision=1)
   restored=self.store.import_document(doc,expected_revision=3);self.assertEqual((restored["revision"],len(restored["groups"])),(4,1))
+ def test_member_and_group_text_reject_unicode_controls_and_surrogates(self):
+  for invalid in ("bad\u0085login","bad\ud800login","bad\udfffname"):
+   with self.subTest(value=repr(invalid)):
+    with self.assertRaises(ValueError):validate_member({**self.member,"login":invalid})
+    with self.assertRaises(ValueError):self.store.create_group(invalid)
+
  def test_invalid_identity_and_duplicate_json_key_fail_closed(self):
   with self.assertRaises(ValueError):validate_member({**self.member,"user_id":"bad\n"})
   self.store.path.write_text('{"schema_version":1,"schema_version":1,"revision":0,"groups":[]}')
