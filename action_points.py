@@ -374,6 +374,69 @@ class PointsStore:
         if amount < 0: raise ValueError("Award amount cannot be negative.")
         return self._change(definition_id, platform, user_id, amount, operation_id=operation_id, reason=reason)
 
+    def award_with_multipliers(self, definition_id, platform, user_id, amount, *, operation_id=None, reason="") -> int:
+        """Award points using the user's multiplier and every matching points group multiplier.
+
+        Multipliers are evaluated and the resulting ledger mutation is committed
+        under the same store lock, so a concurrent multiplier update cannot
+        produce a partially applied award.
+        """
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        platform = self._text(platform, "Platform", 48)
+        user_id = self._text(user_id, "User ID", 256)
+        amount = self._amount(amount, "Award amount")
+        if amount < 0:
+            raise ValueError("Award amount cannot be negative.")
+        reason = self._text(reason, "Reason", 512) if reason else ""
+        op_id = self._text(operation_id, "Operation ID", 128) if operation_id is not None else ""
+        balance_key = self._balance_key(definition_id, platform, user_id)
+        multiplier_key = self._multiplier_key(definition_id, platform, user_id)
+
+        def op(d):
+            definition = d["definitions"].get(definition_id)
+            if definition is None:
+                raise KeyError("Points definition not found.")
+            if op_id and op_id in d["operation_ids"]:
+                return d["balances"].get(balance_key, definition["starting_balance"]), False
+            multiplier = float(d["user_multipliers"].get(multiplier_key, 1.0))
+            platform_key = platform.casefold()
+            for membership_key, members in d["memberships"].items():
+                try:
+                    member_platform, group_name = json.loads(membership_key)
+                except (TypeError, ValueError):
+                    continue
+                if member_platform != platform_key or user_id not in members:
+                    continue
+                group_key = json.dumps([definition_id, group_name], separators=(",", ":"))
+                multiplier *= float(d["group_multipliers"].get(group_key, 1.0))
+                if not math.isfinite(multiplier):
+                    raise ValueError("Combined points multiplier is outside the supported range.")
+            adjusted = math.floor(amount * multiplier)
+            if not 0 <= adjusted <= MAX_BALANCE:
+                raise ValueError("Adjusted points award is outside the supported range.")
+            old = d["balances"].get(balance_key, definition["starting_balance"])
+            new = old + adjusted
+            if new > MAX_BALANCE:
+                raise ValueError("Points balance would exceed the supported range.")
+            if len(d["ledger"]) >= MAX_LEDGER or len(d["operation_ids"]) >= MAX_LEDGER:
+                raise ValueError("Points ledger capacity reached.")
+            entry_id = op_id or f"ledger-{len(d['ledger']) + 1}"
+            d["balances"][balance_key] = new
+            d["ledger"].append({
+                "operation_id": entry_id,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "definition_id": definition_id,
+                "platform": platform,
+                "user_id": user_id,
+                "delta": adjusted,
+                "balance": new,
+                "reason": reason or f"multiplied award (base={amount}, multiplier={multiplier:g})",
+            })
+            d["operation_ids"].append(entry_id)
+            return new, True
+
+        return self._mutate(op)
+
     def spend(self, definition_id, platform, user_id, amount, *, operation_id=None, reason="") -> int:
         amount = self._amount(amount)
         if amount < 0: raise ValueError("Spend amount cannot be negative.")
