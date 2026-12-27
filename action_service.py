@@ -3606,7 +3606,13 @@ class NativeActionService:
                     raise ValueError("A configured Twitch broadcaster ID is required.")
                 if not isinstance(title, str) or not title.strip() or len(title.strip()) > 140:
                     raise ValueError("A channel title must contain 1-140 characters.")
-                self.twitch_channel_title_update(broadcaster_id, title.strip())
+                acknowledged = self.twitch_channel_title_update(broadcaster_id, title.strip())
+                if acknowledged is not True:
+                    context.variables.set("twitchChannelTitleOutcomeUnknown", True)
+                    return StepExecutionOutcome(
+                        "Channel title update was dispatched but not explicitly acknowledged. Verify Twitch before retrying.",
+                        result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                    )
             except PermissionError:
                 return StepExecutionOutcome("The broadcaster account is missing channel:manage:broadcast.")
             except ValueError as exc:
