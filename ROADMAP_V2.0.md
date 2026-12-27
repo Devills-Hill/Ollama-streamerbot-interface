@@ -6943,3 +6943,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Stale optional recovery authentication isolation
 - Optional recovery now checks session-generation ownership before interpreting a late authentication failure. A retired session can no longer terminate the active worker or publish blocked/stopped state into its replacement.
 - Added a deterministic regression that swaps session ownership while reconciliation is in flight and then returns an authentication error. Tests added, not executed in this connector-only session.
+
+
+## 2026-12-27 — EventSub readiness is generation-fenced
+- Fresh-session startup and inline reconnect handoff now capture the expected session generation before reconciliation and require that exact generation to remain current before publishing `connected`. Reused session IDs can no longer make a stale readiness result appear current.
+- Extended focused readiness regression coverage for same-ID generation mismatch. Tests added, not executed in this connector-only session.
