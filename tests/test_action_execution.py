@@ -866,6 +866,39 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(context.variables.lookup("score").value, 200)
         self.assertIs(context.variables.lookup("enabled").value, True)
 
+    def test_core_variable_percentage_of_numeric_and_variable_references(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"rate": 12.5, "base": 240, "discount": 20})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("numeric-reference", "core.variables.percentage-of", {"name": "result", "percent": 12.5, "reference": 240}),
+            step("variable-reference", "core.variables.percentage-of", {"name": "discounted", "percent": 20, "reference_variable": "base"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("result").value, 30)
+        self.assertEqual(context.variables.lookup("discounted").value, 48)
+
+    def test_core_variable_percentage_of_rejects_invalid_inputs_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"base": 100, "result": 55, "bad": True})
+        invalid = (
+            {"name": "result", "percent": -1, "reference": 100},
+            {"name": "result", "percent": float("inf"), "reference": 100},
+            {"name": "result", "percent": True, "reference": 100},
+            {"name": "result", "percent": 10, "reference": True},
+            {"name": "result", "percent": 10, "reference_variable": "missing"},
+            {"name": "result", "percent": 10, "reference": 100, "reference_variable": "base"},
+            {"name": "result", "percent": 10},
+            {"name": "result", "percent": 10, "reference_variable": "bad"},
+        )
+        for config in invalid:
+            result = ActionExecutionEngine(registry).execute(action([
+                step("percentage-of-invalid", "core.variables.percentage-of", config),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+            self.assertEqual(context.variables.lookup("result").value, 55)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
