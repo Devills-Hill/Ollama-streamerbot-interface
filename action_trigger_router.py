@@ -306,7 +306,7 @@ class NativeActionTriggerRouter:
                 "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode", "unique_chat_mode",
                 "non_moderator_chat_delay", "non_moderator_chat_delay_duration_seconds"}
         elif trigger.get("type") == "channel.guest_star":
-            allowed = common_keys | {"event_types", "session_id", "guest_user_id", "state", "slot_id"}
+            allowed = common_keys | {"event_types", "session_id", "guest_user_id", "state", "slot_id", "group_layout", "slot_count", "is_moderator_send_live_enabled", "is_browser_source_audio_enabled"}
         elif trigger.get("type") == "channel.shared_chat":
             allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "participant_user_id", "participant_user_login", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
@@ -1510,7 +1510,8 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.guest_star":
             if event.provider != "twitch" or event.event_type not in {
                     "channel.guest_star_session.begin", "channel.guest_star_session.update",
-                    "channel.guest_star_session.end", "channel.guest_star_guest.update"}:
+                    "channel.guest_star_session.end", "channel.guest_star_guest.update",
+                    "channel.guest_star_settings.update"}:
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             session_id = event.data.get("session_id")
@@ -1523,13 +1524,38 @@ class NativeActionTriggerRouter:
             configured = config.get("event_types")
             if configured is not None and (
                     not _valid_unique_string_options(
-                        configured, {"begin", "update", "end", "guest.update"})
+                        configured, {"begin", "update", "end", "guest.update", "settings.update"})
                     or kind not in configured):
                 return False
             if "session_id" in config and (
                     not isinstance(config["session_id"], str)
                     or config["session_id"] != session_id):
                 return False
+            if event.event_type == "channel.guest_star_settings.update":
+                for key in ("is_moderator_send_live_enabled", "is_browser_source_audio_enabled"):
+                    if type(event.data.get(key)) is not bool:
+                        return False
+                    if key in config and type(config[key]) is not bool:
+                        return False
+                    if key in config and event.data[key] is not config[key]:
+                        return False
+                slots = event.data.get("slot_count")
+                if isinstance(slots, bool) or not isinstance(slots, int) or not 1 <= slots <= 6:
+                    return False
+                if "slot_count" in config and (
+                        isinstance(config["slot_count"], bool)
+                        or not isinstance(config["slot_count"], int)
+                        or slots != config["slot_count"]):
+                    return False
+                layout = event.data.get("group_layout")
+                if layout not in {"tiled", "screenshare", "horizontal_top",
+                                  "horizontal_bottom", "vertical_left", "vertical_right"}:
+                    return False
+                if "group_layout" in config and (
+                        config["group_layout"] not in {"tiled", "screenshare", "horizontal_top",
+                            "horizontal_bottom", "vertical_left", "vertical_right"}
+                        or layout != config["group_layout"]):
+                    return False
             guest_id = event.data.get("guest_user_id")
             if guest_id is not None and not _is_twitch_user_id(guest_id):
                 return False
