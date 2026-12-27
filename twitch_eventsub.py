@@ -3363,6 +3363,16 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             self._subscribe_optional(
+                "cheers", getattr(self.broadcaster_subscription_client, "subscribe_cheers", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": CHEER_EVENT_TYPE, "version": CHEER_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}],
+                expected_session_generation=session_generation, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
                 "ad_breaks",
                 getattr(self.broadcaster_subscription_client, "subscribe_ad_break_begin", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
@@ -3390,7 +3400,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
