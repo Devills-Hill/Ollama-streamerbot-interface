@@ -1080,3 +1080,7 @@
 
 ## 2026-12-27 — Consolidate Twitch ban/unban identity matching
 - Ban and unban trigger user and moderator identity filters now use the shared Twitch identity matcher, removing duplicated validation and keeping numeric ID and case-insensitive canonical login rules consistent across EventSub triggers. Added focused coverage for both event types. Tests added; execution pending.
+
+
+## 2026-12-27 — Validate subscription subtype filters
+- Twitch subscription trigger event-type filters now validate as a non-empty, unique list of supported subscription subtypes before matching. Malformed strings, empty lists, duplicates, and unsupported values fail closed. Added focused regression tests; execution pending.
