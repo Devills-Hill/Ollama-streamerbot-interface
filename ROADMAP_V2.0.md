@@ -981,3 +981,7 @@
 
 ## 2026-12-27 — Validate redemption pagination at runtime boundary
 - Custom reward redemption listing now validates broadcaster/reward identifiers, supported redemption statuses, page size and opaque cursor before invoking the adapter. Added boundary tests confirming malformed queries never dispatch. Tests not executed.
+
+
+## 2026-12-27 — Validate broadcaster IDs for Twitch subscriber and follower reads
+- Added numeric broadcaster-ID validation at the runtime boundary for subscriber count, follower count and latest-follower reads. Malformed IDs are rejected before adapter/session or OAuth-grant lookup; added focused regression coverage. Tests added, not executed.

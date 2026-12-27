@@ -4613,6 +4613,26 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     operation()
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_count_and_latest_follower_reject_malformed_broadcaster_before_session_lookup(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
+        runtime.native_twitch_adapter = Mock()
+        runtime._active_provider_adapter_is_current = Mock(return_value=True)
+        for operation in (
+            runtime.get_twitch_channel_subscriber_count,
+            runtime.get_twitch_channel_follower_count,
+            runtime.get_twitch_latest_follower,
+        ):
+            for broadcaster_id in ("", "broadcaster-1", "12 34", "1" * 33, None, 123):
+                with self.subTest(operation=operation.__name__, broadcaster_id=broadcaster_id):
+                    with self.assertRaises(ValueError):
+                        operation(broadcaster_id)
+        runtime._active_provider_adapter_is_current.assert_not_called()
+        runtime.native_twitch_adapter.get_subscriber_count.assert_not_called()
+        runtime.native_twitch_adapter.get_follower_count.assert_not_called()
+        runtime.native_twitch_adapter.get_latest_follower.assert_not_called()
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_viewer_count_rejects_malformed_broadcaster_before_token_lookup(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}

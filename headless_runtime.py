@@ -5271,6 +5271,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def get_twitch_channel_subscriber_count(self, broadcaster_id: str) -> int:
         """Read the current Twitch subscriber total through the broadcaster's own grant."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None):
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
         settings = self.settings_provider()
         if settings.get("native_twitch_viewer_lookup_enabled") is not True:
             raise PermissionError("Native Twitch viewer lookup is disabled.")
@@ -5289,6 +5292,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def get_twitch_channel_follower_count(self, broadcaster_id: str) -> int:
         """Read the broadcaster-authorized aggregate Twitch follower count."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None):
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
         settings = self.settings_provider()
         if settings.get("native_twitch_viewer_lookup_enabled") is not True:
             raise PermissionError("Native Twitch viewer lookup is disabled.")
@@ -5307,6 +5313,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def get_twitch_latest_follower(self, broadcaster_id: str):
         """Read the newest follower through the matching broadcaster's authorized grant."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None):
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
         settings = self.settings_provider()
         if settings.get("native_twitch_viewer_lookup_enabled") is not True:
             raise PermissionError("Native Twitch viewer lookup is disabled.")
