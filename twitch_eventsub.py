@@ -4560,6 +4560,13 @@ class TwitchEventSubWebSocketClient:
             )
             reason = "subscription_" + status
             with self._status_lock:
+                # The retiring socket is read opportunistically during reconnect
+                # handoff. Its revocations must not mutate the replacement
+                # session's subscription health or stop that session.
+                if (expected_session_id is not None
+                        and (self._session_id != expected_session_id
+                             or self._session_generation != expected_session_generation)):
+                    return
                 self._subscription_revocations.append({
                     "type": revoked_type, "status": status, "family": family or "required",
                     "received_at": round(time.time(), 3),
@@ -4617,12 +4624,21 @@ class TwitchEventSubWebSocketClient:
                     )
                     self.broadcaster_subscriptions_error = reason
             if status == "authorization_revoked":
-                self._set_state("authorization_revoked", reason)
-                self._request_stop()
+                changed = self._set_state(
+                    "authorization_revoked", reason,
+                    expected_session_id=expected_session_id,
+                    expected_session_generation=expected_session_generation,
+                )
+                if changed:
+                    self._request_stop()
             else:
                 # A single contract being removed must not tear down unrelated
                 # chat, lifecycle and redemption subscriptions on this socket.
-                self._set_state("connected", reason)
+                self._set_state(
+                    "connected", reason,
+                    expected_session_id=expected_session_id,
+                    expected_session_generation=expected_session_generation,
+                )
             return
         if kind == "session_reconnect":
             session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
