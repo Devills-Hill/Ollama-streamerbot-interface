@@ -3279,6 +3279,9 @@ class TwitchEventSubWebSocketClient:
                         "rejected": self._notification_rejected,
                         "callback_errors": self._notification_callback_errors,
                         "duplicates_suppressed": self._notification_duplicate_count,
+                "pending_admissions": len(self._notification_pending_admissions),
+                "pending_admission_limit": self._notification_pending_admission_limit,
+                "pending_admission_batch_size": self._notification_pending_admission_batch_size,
                     },
                     "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
                     "pending_notification_admissions": [
