@@ -305,5 +305,21 @@ class DispatchGateTests(unittest.TestCase):
             profile(), {}, now=1), (True, "accepted"))
 
 
+    def test_oversized_integer_timestamps_fail_closed_without_raising(self):
+        gate = DispatchGate(clock=lambda: 1.0)
+        huge = 10 ** 10_000
+        for operation in (
+            lambda: gate.reserve(profile(), {}, now=huge),
+            lambda: gate.inspect(profile(), {}, now=huge),
+            lambda: gate.evaluate(profile(), {}, now=huge),
+            lambda: gate.dispatch(profile(), {}, lambda _: True, now=huge),
+        ):
+            with self.subTest(operation=operation):
+                result = operation()
+                self.assertEqual(result[0], False)
+                self.assertEqual(result[1], "invalid_policy")
+
+
+
 if __name__ == "__main__":
     unittest.main()
