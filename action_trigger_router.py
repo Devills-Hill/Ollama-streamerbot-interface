@@ -327,7 +327,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.prediction":
             allowed = common_keys | {"event_types", "minimum_points", "maximum_points", "minimum_users", "maximum_users", "winning_outcome_id", "outcome_id", "outcome_title_contains", "minimum_outcome_points", "maximum_outcome_points", "minimum_outcome_users", "maximum_outcome_users"}
         elif trigger.get("type") == "channel.goal":
-            allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
+            allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "maximum_amount", "minimum_progress_percent", "maximum_progress_percent"}
         elif trigger.get("type") == "channel.update":
             allowed = common_keys | {"category_id", "category_name", "language", "title_contains", "title_equals", "title_starts_with", "title_ends_with", "content_label", "content_labels"}
         elif trigger.get("type") in {"stream.online", "stream.offline"}:
@@ -2225,22 +2225,39 @@ class NativeActionTriggerRouter:
                         or not isinstance(actual_goal_type, str)
                         or actual_goal_type != goal_type):
                     return False
-            for key, actual in (("minimum_amount", event.data.get("current_amount")),):
-                if key in config and (
-                        isinstance(config[key], bool) or not isinstance(config[key], int)
-                        or not 0 <= config[key] <= 10_000_000_000
-                        or isinstance(actual, bool) or not isinstance(actual, int)
-                        or not 0 <= actual <= 10_000_000_000 or actual < config[key]):
+            for key in ("minimum_amount", "maximum_amount"):
+                value = config.get(key)
+                if key in config and (isinstance(value, bool) or not isinstance(value, int)
+                        or not 0 <= value <= 10_000_000_000):
                     return False
-            if "minimum_progress_percent" in config:
-                threshold = config["minimum_progress_percent"]
+            if ("minimum_amount" in config and "maximum_amount" in config
+                    and config["minimum_amount"] > config["maximum_amount"]):
+                return False
+            if "minimum_amount" in config or "maximum_amount" in config:
+                current = event.data.get("current_amount")
+                if (isinstance(current, bool) or not isinstance(current, int)
+                        or not 0 <= current <= 10_000_000_000
+                        or ("minimum_amount" in config and current < config["minimum_amount"])
+                        or ("maximum_amount" in config and current > config["maximum_amount"])):
+                    return False
+            for key in ("minimum_progress_percent", "maximum_progress_percent"):
+                threshold = config.get(key)
+                if key in config and (isinstance(threshold, bool) or not isinstance(threshold, int)
+                        or not 0 <= threshold <= 100):
+                    return False
+            if ("minimum_progress_percent" in config and "maximum_progress_percent" in config
+                    and config["minimum_progress_percent"] > config["maximum_progress_percent"]):
+                return False
+            if "minimum_progress_percent" in config or "maximum_progress_percent" in config:
                 current, target = event.data.get("current_amount"), event.data.get("target_amount")
-                if (isinstance(threshold, bool) or not isinstance(threshold, int) or not 0 <= threshold <= 100
-                        or isinstance(current, bool) or not isinstance(current, int)
+                if (isinstance(current, bool) or not isinstance(current, int)
                         or not 0 <= current <= 10_000_000_000
                         or isinstance(target, bool) or not isinstance(target, int)
                         or not 1 <= target <= 10_000_000_000
-                        or current * 100 < target * threshold):
+                        or ("minimum_progress_percent" in config
+                            and current * 100 < target * config["minimum_progress_percent"])
+                        or ("maximum_progress_percent" in config
+                            and current * 100 > target * config["maximum_progress_percent"])):
                     return False
         if trigger.get("type") == "channel.prediction":
             if event.provider != "twitch" or event.event_type not in {"channel.prediction.begin", "channel.prediction.progress", "channel.prediction.lock", "channel.prediction.end"}:
