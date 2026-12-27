@@ -2324,3 +2324,33 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
                                  "enabled": True, "config": config}]
             with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
                 validate_action_definition(item)
+
+    def test_twitch_unban_request_validates_dashboard_filters(self):
+        item = sample_action()
+        config = {
+            "event_types": ["channel.unban_request.create", "channel.unban_request.resolve"],
+            "user_id": "123", "user_login": "viewer_1",
+            "message_contains": "appeal", "resolution_contains": "reviewed",
+            "moderator_user_id": "456", "moderator_user_login": "mod_1",
+        }
+        item["triggers"] = [{"id": "appeal", "type": "channel.unban_request",
+                             "enabled": True, "config": config}]
+        self.assertEqual(validate_action_definition(item)["triggers"][0]["config"], config)
+        invalid_configs = (
+            {"event_types": ["created"]},
+            {"event_types": ["channel.unban_request.resolve", "channel.unban_request.resolve"]},
+            {"user_id": "not-numeric"},
+            {"user_login": "bad login"},
+            {"moderator_user_id": "not-numeric"},
+            {"moderator_user_login": "bad login"},
+            {"resolution_contains": "x" * 501},
+            {"moderator_user_id": "456", "event_types": ["channel.unban_request.create"]},
+            {"unexpected": True},
+        )
+        for invalid_config in invalid_configs:
+            invalid = sample_action()
+            invalid["triggers"] = [{"id": "appeal", "type": "channel.unban_request",
+                                    "enabled": True, "config": invalid_config}]
+            with self.subTest(config=invalid_config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
