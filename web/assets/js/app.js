@@ -8599,6 +8599,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "core.variables.divide":{purpose:"Divides a numeric execution variable.",settings:"Variable name and numeric divisor (defaults to 1).",requirements:"Invocation-local only; existing value and divisor must be numeric. Zero divisors and boolean values are rejected."},
   "core.variables.modulo":{purpose:"Stores the remainder after dividing a numeric execution variable.",settings:"Variable name and numeric divisor (defaults to 1).",requirements:"Invocation-local only; existing value and divisor must be finite numeric values. Zero divisors and boolean values are rejected."},
   "core.variables.absolute":{purpose:"Replaces a numeric execution variable with its absolute value.",settings:"Variable name.",requirements:"Invocation-local only; variable must exist and contain a finite number. Boolean values are rejected."},
+  "core.variables.power":{purpose:"Raises a numeric execution variable to a power.",settings:"Variable name and numeric exponent (defaults to 2).",requirements:"Invocation-local only; variable must exist and be finite. Exponents are limited to ±1024 and integer values/results have size limits; complex and non-finite results are rejected."},
   "core.variables.delete":{purpose:"Deletes the current execution-scope variable.",settings:"Variable name.",requirements:"Only the current scope is changed; inherited parent values become visible again."},
   "core.variables.clear":{purpose:"Clears all variables created in the current execution scope.",settings:"No configuration.",requirements:"Inherited parent variables remain intact and become visible again. Publishes the number of local variables removed."},
   "core.arguments.set-argument":{purpose:"Sets an argument for this action invocation.",settings:"Argument name and JSON value.",requirements:"Only the current argument frame is changed."},
@@ -8644,6 +8645,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="core.variables.set"||type==="core.arguments.set-argument")config={name:value||(type==="core.arguments.set-argument"?"argument":"value"),value:""};
   else if(type==="core.variables.increment"||type==="core.variables.decrement"||type==="core.variables.multiply"||type==="core.variables.divide"||type==="core.variables.modulo")config={name:value||"counter",amount:1};
   else if(type==="core.variables.absolute")config={name:value||"counter"};
+  else if(type==="core.variables.power")config={name:value||"counter",amount:2};
   else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
