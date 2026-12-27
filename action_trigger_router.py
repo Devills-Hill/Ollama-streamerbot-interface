@@ -975,6 +975,7 @@ class NativeActionTriggerRouter:
                     item_user_id = item.get("user_id")
                     item_type = item.get("type")
                     if (not _is_twitch_user_id(item_user_id)
+                            or not isinstance(item_type, str)
                             or item_type not in {"bits", "subscription", "other"}
                             or isinstance(total, bool) or not isinstance(total, int)
                             or total < 0):

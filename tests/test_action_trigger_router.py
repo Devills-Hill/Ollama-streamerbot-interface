@@ -1814,6 +1814,21 @@ class TwitchHypeTrainContributionPayloadValidationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [action("match",
             "channel.hype_train", config={"contribution_user_id": "200"})])), 1)
 
+
+class TwitchHypeTrainMalformedTypeSafetyTests(unittest.TestCase):
+    def test_unhashable_event_contribution_type_fails_closed_without_exception(self):
+        router = NativeActionTriggerRouter()
+        for malformed_type in ([], {}, None, 42):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.hype_train.progress", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id="hype-train-unhashable-type-" + str(type(malformed_type).__name__),
+                data={"top_contributions": [
+                    {"user_id": "200", "type": malformed_type, "total": 10}]})
+            with self.subTest(contribution_type=repr(malformed_type)):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.hype_train", config={"contribution_user_id": "200"})]), [])
+
 if __name__ == "__main__":
     unittest.main()
 

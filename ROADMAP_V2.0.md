@@ -1132,3 +1132,7 @@
 
 ## 2026-12-27 — Validate Hype Train contribution payload records
 - When contribution filters are used, each candidate record must now contain a valid numeric Twitch user ID, a supported contribution type, and a nonnegative integer total. Malformed or incomplete contribution records cannot satisfy identity-only filters. Added payload validation regression tests; execution pending.
+
+
+## 2026-12-27 — Guard malformed Hype Train contribution types
+- Corrected the event payload validator to type-check contribution types before set membership. Unhashable JSON values such as arrays and objects now fail closed instead of raising TypeError. Added a focused no-exception regression test; execution pending.
