@@ -1742,6 +1742,72 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                     and config["minimum_position_seconds"] > config["maximum_position_seconds"]):
                 raise ValueError("Stream marker minimum position cannot exceed maximum position.")
         return config
+    if trigger_type == "channel.ad_break.begin":
+        allowed = common | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic"}
+        if set(config) - allowed:
+            raise ValueError("Ad-break trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("minimum_duration_seconds", "maximum_duration_seconds"):
+            if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
+                raise ValueError(f"Ad-break {key} must be an integer from 0 to 86400.")
+        if ("minimum_duration_seconds" in config and "maximum_duration_seconds" in config
+                and config["minimum_duration_seconds"] > config["maximum_duration_seconds"]):
+            raise ValueError("Ad-break minimum duration cannot exceed maximum duration.")
+        if "is_automatic" in config and type(config["is_automatic"]) is not bool:
+            raise ValueError("Ad-break is_automatic must be a boolean.")
+        return config
+    if trigger_type in {"channel.ban", "channel.unban"}:
+        allowed = common | {"user_id", "user_login", "moderator_user_id",
+                            "moderator_user_login", "reason_contains", "is_permanent"}
+        if set(config) - allowed:
+            raise ValueError("Ban/unban trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256),
+                             ("user_id", 32), ("moderator_user_id", 32),
+                             ("user_login", 25), ("moderator_user_login", 25),
+                             ("reason_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("user_id", "moderator_user_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Ban/unban {key} must be a Twitch numeric ID.")
+        for key in ("user_login", "moderator_user_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Ban/unban {key} must be a Twitch login.")
+        if "is_permanent" in config and type(config["is_permanent"]) is not bool:
+            raise ValueError("Ban/unban is_permanent must be a boolean.")
+        return config
+    if trigger_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+        allowed = common | {"reward_id", "redemption_id", "reward_title", "status",
+            "minimum_cost", "maximum_cost", "user_input_contains", "user_input_equals",
+            "user_input_starts_with", "user_input_ends_with", "user_id", "user_login", "user_name"}
+        if set(config) - allowed:
+            raise ValueError("Reward redemption trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256),
+                             ("reward_id", 256), ("redemption_id", 256),
+                             ("reward_title", 100), ("status", 16),
+                             ("user_id", 32), ("user_login", 25), ("user_name", 100),
+                             ("user_input_contains", 500), ("user_input_equals", 500),
+                             ("user_input_starts_with", 500), ("user_input_ends_with", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("user_id",):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError("Reward redemption user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Reward redemption user_login must be a Twitch login.")
+        if "status" in config and config["status"] not in {"UNFULFILLED", "FULFILLED", "CANCELED"}:
+            raise ValueError("Reward redemption status is unsupported.")
+        for key in ("minimum_cost", "maximum_cost"):
+            if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 10_000_000):
+                raise ValueError(f"Reward redemption {key} must be an integer from 0 to 10000000.")
+        if "minimum_cost" in config and "maximum_cost" in config and config["minimum_cost"] > config["maximum_cost"]:
+            raise ValueError("Reward redemption minimum cost cannot exceed maximum cost.")
+        return config
     if trigger_type == "channel.chat_settings":
         allowed = common | {
             "emote_mode", "follower_mode", "follower_mode_duration_minutes",
