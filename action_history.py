@@ -172,6 +172,8 @@ class ActionExecutionHistoryStore:
         record = self._record(result, _utc_now())
         with self._lock:
             document = self._read()
+            if document["revision"] >= 2**63 - 1:
+                raise OSError("Execution history revision is exhausted.")
             document["records"].append(record)
             document["records"] = document["records"][-self.max_records:]
             document["revision"] += 1
@@ -197,6 +199,8 @@ class ActionExecutionHistoryStore:
             document = self._read()
             if document["revision"] != expected_revision:
                 raise RuntimeError("Execution history changed; refresh before clearing.")
+            if document["revision"] >= 2**63 - 1:
+                raise OSError("Execution history revision is exhausted.")
             document["records"] = []
             document["revision"] += 1
             self._write(document)
