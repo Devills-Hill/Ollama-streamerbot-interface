@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch runtime delivery and permission checks
+- Extended runtime command coverage to replay the same EventSub delivery before consumption and verify only one queue entry remains. Added a handler-boundary permission test proving a chat command without moderator badge evidence is denied, while trusted moderator evidence is accepted only for the configured broadcaster. Tests added, not executed (no local checkout).
+
 ## 2026-12-27 — Native Twitch chat-to-command runtime regression
 - Added an end-to-end runtime regression from a normalized Twitch `ChatMessage` event through configured-prefix matching, profile resolution, bounded native dispatch admission and handler delivery. It also checks that the default `!` prefix is not hard-coded when `?` is configured. Test added, not executed (no local checkout).
 
