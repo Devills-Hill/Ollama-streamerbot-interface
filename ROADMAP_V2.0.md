@@ -187,3 +187,6 @@
 ## 2026-12-27 — Native Twitch channel tag Action/runtime
 - Exposed tag replacement through the connected broadcaster runtime with exact identity and `channel:manage:broadcast` checks; added guarded Action execution, strict persisted-config validation, and a dashboard editor. Transport tests added; Action/runtime regression coverage and execution remain pending.
 \n## 2026-12-27 — Twitch channel tag regression coverage\n- Added persisted Action configuration tests, guarded Action executor tests (including denied safety and ambiguous mutation outcomes), and runtime identity/scope tests for tag replacement. Tests added but not executed.\n
+
+## 2026-12-27 — Twitch moderator, VIP and Shield Mode trigger parity
+- Corrected six native EventSub envelope mappings to emit the exact typed Action triggers (`.add`, `.remove`, `.begin`, `.end`) expected by the trigger catalogue. Existing runtime dispatch matrix covers all six cases; tests not executed.
