@@ -1,3 +1,6 @@
+## 2026-12-27 — Do not confirm stale redemption mutation state
+- Native Action redemption updates now treat an adapter result marked state_current=false as outcome-unknown instead of success. A newer EventSub state can supersede the immediate mutation acknowledgement, so workflows must reconcile the exact redemption before assuming the requested status is current. Added a focused stale-state regression; tests not executed.
+
 ## 2026-12-27 — Make exact redemption reconciliation status-agnostic
 - Exact-ID Native Action lookups now omit Twitch's optional status filter by default, so acknowledgement-loss recovery finds a redemption whether it remains unfulfilled, was fulfilled, or was canceled. Explicit status filters remain supported; ordinary paginated lookups still default to unfulfilled. Added focused action/runtime/adapter regressions; tests not executed.
 
