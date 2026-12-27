@@ -10049,8 +10049,7 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
   try{
    const documentData=await api("/api/v1/membership-groups",{feedback:false});
    if(!documentData||documentData.schema_version!==1||!Array.isArray(documentData.groups)||!Number.isInteger(documentData.revision))throw new Error("The server returned an invalid membership backup.");
-   const blob=new Blob([JSON.stringify(documentData,null,2)+"
-"],{type:"application/json"});
+   const blob=new Blob([JSON.stringify(documentData,null,2)+"\n"],{type:"application/json"});
    const url=URL.createObjectURL(blob),anchor=document.createElement("a");
    anchor.href=url;anchor.download="localcast-membership-groups-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";
    document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
