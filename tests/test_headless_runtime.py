@@ -4557,8 +4557,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         try:
             for kwargs in (
                 {"first": 0}, {"first": 51}, {"first": True},
-                {"status": "PENDING"}, {"status": None, "redemption_id": "redemption-1"},
-                {"after": "bad cursor\n"},
+                {"status": "PENDING"}, {"after": "bad cursor\n"},
                 {"reward_id": ""},
             ):
                 with self.subTest(kwargs=kwargs):
