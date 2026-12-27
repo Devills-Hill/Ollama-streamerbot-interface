@@ -3868,11 +3868,13 @@ class NativeActionService:
                 return StepExecutionOutcome("Could not verify the current Twitch redemption state.")
             records = page.get("redemptions") if isinstance(page, dict) else None
             if (not isinstance(records, list) or len(records) != 1
+                    or page.get("next_cursor") is not None
                     or not isinstance(records[0], dict)
                     or records[0].get("id") != redemption_id
-                    or records[0].get("reward_id") != reward_id):
-                return StepExecutionOutcome("Exact Twitch redemption identity could not be verified.")
-            current = records[0].get("status")
+                    or records[0].get("reward_id") != reward_id
+                    or records[0].get("status") not in ("UNFULFILLED", "FULFILLED", "CANCELED")):
+                return StepExecutionOutcome("Exact Twitch redemption identity or state could not be verified.")
+            current = records[0]["status"]
             if current == desired:
                 context.variables.set("twitchRedemptionReconciled", True)
                 return StepExecutionOutcome(
