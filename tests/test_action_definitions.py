@@ -1512,3 +1512,23 @@ class NativeQueueControlDefinitionTests(unittest.TestCase):
                                 "config": config}]}
             with self.assertRaises(ValueError):
                 validate_action_definition(definition)
+
+ 
+class MalformedSubactionTypeDefinitionTests(unittest.TestCase):
+    def test_non_string_subaction_types_raise_value_error(self):
+        for kind in (None, 1, True, [], {}, ["log.write"], {"type": "log.write"}):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "malformed-type", "type": kind, "enabled": True,
+                "name": "Malformed", "config": {},
+            }]
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, "Unsupported sub-action type"):
+                validate_action_definition(definition)
+
+    def test_valid_string_subaction_type_remains_supported(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "valid-type", "type": "log.write", "enabled": True,
+            "name": "Log", "config": {"message": "hello"},
+        }]
+        self.assertEqual(validate_action_definition(definition)["subactions"][0]["type"], "log.write")
