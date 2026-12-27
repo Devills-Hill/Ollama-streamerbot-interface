@@ -1,3 +1,7 @@
+## 2026-12-27 — Add maximum Twitch prediction thresholds
+
+- Native prediction triggers now support inclusive maximum aggregate points/users and per-outcome points/users alongside minimums. Threshold values and paired ranges are validated; malformed or reversed ranges fail closed. Added focused boundary and invalid-config regressions; tests not executed.
+
 ## 2026-12-27 — Add maximum Twitch poll vote filters
 
 - Native poll triggers now support inclusive maximum total-vote and per-choice vote thresholds alongside minimums. Bounds are validated, reversed ranges fail closed, and configured choice ranges require valid vote counts. Added focused boundary and invalid-config regressions; tests not executed.
