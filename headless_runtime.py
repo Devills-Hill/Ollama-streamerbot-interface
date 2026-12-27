@@ -5362,6 +5362,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def end_twitch_poll(self, broadcaster_id: str, poll_id: str) -> dict[str, Any]:
         """Terminate a poll only through the current broadcaster's scoped session."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or not isinstance(poll_id, str) or not poll_id.strip() or len(poll_id) > 128
+                or any(ord(char) < 33 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF
+                       for char in poll_id)):
+            raise ValueError("A valid broadcaster ID and poll ID are required.")
         adapter = self.native_twitch_adapter
         if adapter is None or not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active native Twitch broadcaster session is unavailable.")
@@ -5386,6 +5392,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def create_twitch_poll(self, broadcaster_id: str, title: str, choices: list[str], duration_seconds: int) -> dict[str, Any]:
         """Create a poll only through the current broadcaster's scoped session."""
+        if not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
         adapter = self.native_twitch_adapter
         if adapter is None or not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active native Twitch broadcaster session is unavailable.")
@@ -5414,6 +5422,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def get_twitch_creator_goals(self, broadcaster_id: str) -> list[dict[str, Any]]:
         """Read goals only for the currently connected broadcaster and matching OAuth identity."""
+        if not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
         adapter = self.native_twitch_adapter
         if adapter is None or not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active native Twitch broadcaster session is unavailable.")
@@ -5589,6 +5599,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def get_twitch_stream_schedule(self, broadcaster_id: str, cursor: str | None = None) -> dict[str, Any]:
         """Read schedule for the active broadcaster and matching OAuth identity."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or (cursor is not None and (
+                    not isinstance(cursor, str) or not cursor or len(cursor) > 512
+                    or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
+                ))):
+            raise ValueError("A valid broadcaster ID and schedule cursor are required.")
         adapter=self.native_twitch_adapter
         if adapter is None or not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active native Twitch broadcaster session is unavailable.")
         oauth=getattr(adapter,"broadcaster_oauth",None)

@@ -1,5 +1,6 @@
 ## 2026-12-27 — Revalidate broadcaster grants for native Twitch reads
 - Extended the shared Helix read fence with a fail-closed final OAuth check and applied it to creator goals, custom rewards/redemptions, stream schedules, subscriber totals, and follower lookups.
+- Added runtime-boundary validation for creator-goal and stream-schedule reads plus poll create/terminate requests, preventing malformed IDs/cursors from reaching OAuth/session work. Focused regression tests added; not executed.
 - Public live-viewer lookup now validates the broadcaster ID at the runtime boundary before constructing the app-token client, keeping malformed input away from credential/token work. Added focused regression coverage; tests not executed.
 - Reads now reject revoked/disconnected grants, broadcaster identity changes, and missing operation scopes immediately before dispatch; redemption listing accepts its supported read or manage grant.
 - Tests not executed.

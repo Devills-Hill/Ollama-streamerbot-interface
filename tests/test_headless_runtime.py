@@ -4598,6 +4598,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
             finally:
                 runtime.native_action_service.shutdown()
 
+    def test_native_twitch_read_and_poll_boundaries_reject_invalid_ids_before_session_lookup(self):
+        runtime = self.make_runtime()
+        for operation in (
+            lambda: runtime.get_twitch_creator_goals("not-an-id"),
+            lambda: runtime.get_twitch_stream_schedule("123", cursor="bad cursor"),
+            lambda: runtime.get_twitch_stream_schedule("bad-id"),
+            lambda: runtime.end_twitch_poll("bad-id", "poll-1"),
+            lambda: runtime.end_twitch_poll("123", " "),
+            lambda: runtime.create_twitch_poll("bad-id", "Title", ["One", "Two"], 60),
+        ):
+            with self.subTest(operation=operation):
+                with self.assertRaises(ValueError):
+                    operation()
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_viewer_count_rejects_malformed_broadcaster_before_token_lookup(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
