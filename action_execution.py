@@ -1815,6 +1815,38 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "parts": len(parts)}, has_result=True)
 
+    def slice_text(config: Mapping[str, Any], context: ExecutionContext,
+                   cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        required = {"source_name", "target_name", "start", "end"}
+        if not isinstance(config, Mapping) or set(config) != required:
+            return StepExecutionOutcome("Text Slice configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        start, end = config.get("start"), config.get("end")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        for label, index in (("Start", start), ("End", end)):
+            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index <= 16_384:
+                return StepExecutionOutcome(f"{label} index must be an integer from 0 to 16384.")
+        if end < start:
+            return StepExecutionOutcome("End index must be greater than or equal to start index.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, str):
+            return StepExecutionOutcome("Source variable must contain text.")
+        try:
+            if len(source.value.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Source text exceeds the supported size.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            value = source.value[start:end]
+            context.variables.set(target_name, value)
+        except (TypeError, ValueError, UnicodeError):
+            return StepExecutionOutcome("Text Slice could not update the destination.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "start": start, "end": end, "length": len(value)}, has_result=True)
+
     def text_length(config: Mapping[str, Any], context: ExecutionContext,
                     cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1923,6 +1955,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.text.join", join_text)
     registry.register("core.text.contains", contains_text)
     registry.register("core.text.length", text_length)
+    registry.register("core.text.slice", slice_text)
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
