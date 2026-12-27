@@ -29,6 +29,13 @@ def _checkpoint_fixture(sequence=2):
     return {**unsigned, "checkpoint_id": checkpoint_id}
 
 
+class CommandsRedeemsHistoryRouteTests(unittest.TestCase):
+    def test_history_endpoint_matches_only_its_exact_path(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('elif request_target.path == "/api/v1/commands-redeems/history":', source)
+        self.assertNotIn('self.path.startswith("/api/v1/commands-redeems/history")', source)
+
+
 class TwitchModeratorOAuthLeastPrivilegeTests(unittest.TestCase):
     def test_moderation_oauth_uses_action_scoped_partial_grants(self):
         self.assertEqual(webapp.TWITCH_MODERATION_OAUTH.required_scopes, frozenset())
