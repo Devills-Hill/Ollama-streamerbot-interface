@@ -4711,7 +4711,7 @@ class TwitchEventSubWebSocketClient:
                 # without reconnecting. Keep the aggregate health and error in
                 # sync with the per-family state just as initial setup does.
                 broadcaster_families = (
-                    "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
+                    "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "shield_mode", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
                 )
                 if name in broadcaster_families:
                     broadcaster_states = [
