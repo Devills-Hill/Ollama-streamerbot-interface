@@ -657,6 +657,7 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertIn('value="twitch.channel.recent_followers"', html)
         self.assertIn('step.type==="twitch.channel.recent_followers"', script)
         self.assertIn('moderator:read:followers', script)
+        self.assertIn('one bounded page of recent Twitch followers', script)
         self.assertIn('first:pageSize', script)
         self.assertIn('variable_name:output.value.trim()||"twitchRecentFollowers"', script)
 
