@@ -31,6 +31,17 @@ class RuntimeSettingsTests(unittest.TestCase):
             self.assertEqual(loaded.provider_mode, "native_twitch")
             self.assertEqual(loaded.twitch_broadcaster_user_id, "123456")
 
+    def test_twitch_command_prefix_defaults_persists_and_validates(self):
+        self.assertEqual(Settings().twitch_command_prefix, "!")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            Settings(twitch_command_prefix="?").save(config_file=path)
+            self.assertEqual(Settings.load(config_file=path).twitch_command_prefix, "?")
+            for invalid in ("", " ", "word", "x" * 9, "🔥"):
+                path.write_text(json.dumps({"twitch_command_prefix": invalid}), encoding="utf-8")
+                with self.subTest(prefix=repr(invalid)):
+                    self.assertEqual(Settings.load(config_file=path).twitch_command_prefix, "!")
+
     def test_native_provider_selection_rejects_unknown_mode_and_bounds_account_id(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
