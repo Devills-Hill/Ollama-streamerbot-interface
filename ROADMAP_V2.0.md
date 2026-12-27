@@ -6712,3 +6712,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Twitch user-profile identity validation
 - Tightened the public profile model and Helix parser contract to require numeric Twitch user IDs and valid 1–25 character Twitch login names, rejecting malformed identity fields before profiles enter cache or Native Actions.
 - Added direct-model and response-parser regressions, including response closure checks. Tests added but not executed in this connector-only session.
+
+
+## 2026-12-27 — Twitch user lookup identity validation
+- Applied Twitch-native identity constraints to the general Helix user parser: numeric bounded user IDs and valid 1–25 character login names are required before constructing provider identities.
+- Added malformed-response regressions and verified response closure in the test contract. Tests added but not executed in this connector-only session.
