@@ -1,3 +1,7 @@
+## 2026-12-28 — Make authorization-revocation shutdown atomic
+
+- Held the session ownership lock across the successful authorization-revocation state publication and stop request, closing a race where replacement-session initialization could otherwise be stopped by the retiring generation. Added a focused lock-boundary regression test; tests not executed.
+
 ## 2026-12-28 — Fence retiring EventSub revocations during reconnect handoff
 
 - Revocations received from the retiring WebSocket are now ignored once a replacement session owns the client, preventing stale authorization revocations from stopping the new worker or corrupting its subscription health. Added stale/current-session regression coverage; tests not executed.
