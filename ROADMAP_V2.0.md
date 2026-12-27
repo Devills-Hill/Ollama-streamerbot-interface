@@ -346,3 +346,7 @@
 
 ## 2026-12-27 — Repair prediction EventSub regression test structure
 - Restored the prediction test fixture and separated malformed-color and point-total tests into valid independent methods. This fixes a test-module syntax/indentation defect introduced during the preceding change. Tests not executed.
+
+
+## 2026-12-27 — Harden Twitch goal description text
+- Goal descriptions now use the shared bounded, control-character-safe text validator while retaining support for empty descriptions. Added control-character rejection and empty-value boundary coverage. Tests added, not executed.

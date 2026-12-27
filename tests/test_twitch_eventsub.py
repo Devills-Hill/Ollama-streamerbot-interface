@@ -5982,6 +5982,18 @@ class TwitchGoalEventSubTests(unittest.TestCase):
                 "description":"Reach the next milestone","current_amount":75,"target_amount":100,
                 "started_at":"2026-12-27T00:00:00Z"}}}
 
+    def test_goal_rejects_control_characters_in_description(self):
+        from twitch_eventsub import normalize_goal_notification, TwitchEventSubError
+        frame = self.goal_frame()
+        frame["payload"]["event"]["description"] = "Reach\nnext milestone"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_goal_notification(frame, broadcaster_user_id="123")
+        frame["payload"]["event"]["description"] = ""
+        self.assertEqual(
+            normalize_goal_notification(frame, broadcaster_user_id="123").data["description"],
+            "",
+        )
+
     def test_goal_progress_normalizes_amounts(self):
         from twitch_eventsub import normalize_goal_notification
         event=normalize_goal_notification(self.goal_frame(),broadcaster_user_id="123")

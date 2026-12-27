@@ -1410,7 +1410,7 @@ def normalize_goal_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     description = event.get("description", "")
     if (not _safe_eventsub_text(goal_id, maximum=256)
             or not _safe_eventsub_text(goal_type, maximum=128)
-            or not isinstance(description, str) or len(description) > 500):
+            or not _safe_eventsub_text(description, maximum=500, allow_empty=True)):
         raise TwitchEventSubError("EventSub goal identity or description is invalid.")
     current, target = event.get("current_amount"), event.get("target_amount")
     if (isinstance(current, bool) or not isinstance(current, int) or not 0 <= current <= 1000000000
