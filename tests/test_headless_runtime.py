@@ -7129,6 +7129,64 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         dispatch.assert_called_once_with()
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_helix_read_fence_rejects_revoked_grant_before_dispatch(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace()
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        dispatch = Mock(return_value={"items": [1]})
+
+        with self.assertRaises(PermissionError):
+            runtime._run_native_twitch_helix_read(
+                adapter, "scoped lookup", dispatch,
+                pre_dispatch_check=lambda: False,
+            )
+
+        dispatch.assert_not_called()
+        runtime.native_action_service.shutdown()
+
+    def test_native_twitch_helix_read_fence_fails_closed_when_grant_check_raises(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace()
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        dispatch = Mock(return_value={"items": [1]})
+
+        def unavailable_grant():
+            raise OSError("OAuth store unavailable")
+
+        with self.assertRaises(PermissionError):
+            runtime._run_native_twitch_helix_read(
+                adapter, "scoped lookup", dispatch,
+                pre_dispatch_check=unavailable_grant,
+            )
+
+        dispatch.assert_not_called()
+        runtime.native_action_service.shutdown()
+
+    def test_native_twitch_helix_read_fence_checks_grant_immediately_before_dispatch(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace()
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        events = []
+        dispatch = Mock(side_effect=lambda: events.append("dispatch") or {"ok": True})
+
+        result = runtime._run_native_twitch_helix_read(
+            adapter, "scoped lookup", dispatch,
+            pre_dispatch_check=lambda: events.append("grant") or True,
+        )
+
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(events, ["grant", "dispatch"])
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_helix_read_fence_discards_replaced_session(self):
         from types import SimpleNamespace
 
