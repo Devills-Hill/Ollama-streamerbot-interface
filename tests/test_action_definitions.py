@@ -2357,8 +2357,8 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
 
     def test_twitch_suspicious_user_trigger_validates_identity_and_classification_filters(self):
         item = sample_action()
-        config = {"event_types": ["channel.suspicious_user.message"],
-                  "low_trust_status": "restricted", "user_id": "123",
+        config = {"event_types": ["message"],
+                  "low_trust_status": "active_monitoring", "user_id": "123",
                   "user_login": "viewer_1", "message_contains": "hello",
                   "classification": "ban_evasion"}
         item["triggers"] = [{"id": "suspicious", "type": "channel.suspicious_user",
@@ -2396,5 +2396,19 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
             item["triggers"] = [{"id": "lifecycle", "type": trigger_type,
                                  "enabled": True, "config": config}]
             with self.subTest(type=trigger_type, config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)
+
+
+    def test_suspicious_user_status_and_event_type_values_match_router_contract(self):
+        for status in ("active_monitoring", "restricted", "no_treatment"):
+            item = sample_action()
+            item["triggers"] = [{"id": "suspicious", "type": "channel.suspicious_user",
+                                 "enabled": True, "config": {"low_trust_status": status}}]
+            self.assertEqual(validate_action_definition(item)["triggers"][0]["config"]["low_trust_status"], status)
+        for status in ("none", "low", "medium", "high", "monitored"):
+            item = sample_action()
+            item["triggers"] = [{"id": "suspicious", "type": "channel.suspicious_user",
+                                 "enabled": True, "config": {"low_trust_status": status}}]
+            with self.subTest(status=status), self.assertRaises(ValueError):
                 validate_action_definition(item)
 
