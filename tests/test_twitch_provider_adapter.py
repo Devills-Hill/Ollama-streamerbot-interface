@@ -4066,3 +4066,74 @@ class NativeTwitchRedemptionRecoveryDashboardDiagnosticsTests(unittest.TestCase)
                 "checkpoint_count": 0, "interrupted_count": 0,
                 "resumed_count": 0, "rewards": [],
             })
+
+
+class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
+    def make_adapter(self, root):
+        credentials = Path(root) / "twitch-app-credentials.json"
+        credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+        credentials.chmod(0o600)
+        socket = FakeSocket()
+        adapter = NativeTwitchProviderAdapter(
+            data_dir=root, broadcaster_user_id="channel-1",
+            on_event=lambda event: None, oauth_client=FakeOAuth("channel-1"),
+            websocket_client=socket, chat_sender=Mock(),
+        )
+        return adapter
+
+    @staticmethod
+    def response(payload, status=200):
+        response = Mock()
+        response.status_code = status
+        response.close = Mock()
+        with patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+            pass
+        return response
+
+    def test_recent_followers_returns_minimized_page_and_cursor(self):
+        payload = {
+            "total": 42,
+            "data": [{"user_id": "123", "user_login": "viewer_1",
+                      "user_name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"}],
+            "pagination": {"cursor": "opaque-cursor"},
+        }
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            response = self.response(payload)
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as get, \\
+                 patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+                result = adapter.get_recent_followers("channel-1", first=10, after="previous")
+            self.assertEqual(result, {
+                "followers": [{"user_id": "123", "login": "viewer_1", "name": "Viewer",
+                               "followed_at": "2026-12-27T12:00:00Z"}],
+                "total": 42, "next_cursor": "opaque-cursor",
+            })
+            self.assertEqual(get.call_args.kwargs["params"]["after"], "previous")
+            self.assertEqual(get.call_args.kwargs["params"]["first"], 10)
+            response.close.assert_called_once()
+
+    def test_recent_followers_rejects_bad_page_inputs_before_network(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with patch("twitch_provider_adapter.requests.get") as get:
+                for kwargs in ({"first": True}, {"first": 0}, {"first": 101},
+                               {"after": "bad cursor"}, {"after": "bad\\n"}):
+                    with self.subTest(kwargs=kwargs):
+                        with self.assertRaises(ValueError):
+                            adapter.get_recent_followers("channel-1", **kwargs)
+                get.assert_not_called()
+
+    def test_recent_followers_rejects_duplicate_identity_and_repeated_cursor(self):
+        record = {"user_id": "123", "user_login": "viewer",
+                  "user_name": "Viewer", "followed_at": "2026-12-27T12:00:00Z"}
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            for payload in (
+                {"total": 2, "data": [record, record], "pagination": {}},
+                {"total": 1, "data": [record], "pagination": {"cursor": "same"}},
+            ):
+                with self.subTest(payload=payload):
+                    with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \\
+                         patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+                        with self.assertRaises(RuntimeError):
+                            adapter.get_recent_followers("channel-1", after="same" if "cursor" in payload["pagination"] else None)
