@@ -6776,3 +6776,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Twitch reward EventSub subscription scope validation
 - Hardened the native reward-redemption add/update subscription boundary: broadcaster IDs must be verified ASCII Twitch IDs and session IDs must be bounded safe text before either Helix subscription request is attempted. Whitespace is normalized consistently across condition, transport and expected-session validation.
 - Added focused regressions proving malformed scopes fail before network activity and valid scopes produce both lifecycle subscriptions. Tests added; not executed in this connector-only session.
+
+
+## 2026-12-27 — Twitch moderation EventSub authorization correction
+- Corrected `channel.ban` / `channel.unban` subscription conditions to broadcaster-only and added the required `channel:moderate` broadcaster OAuth scope, matching Twitch's documented authorization contract. Added subscription-shape regressions; tests not executed.
