@@ -5,6 +5,7 @@ an explicitly reviewed executor is supplied by the application runtime.
 """
 from __future__ import annotations
 
+import json
 import logging
 import math
 import random
@@ -341,6 +342,36 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Source object keys are invalid.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "keys": keys, "count": len(keys), "listed": True}, has_result=True)
+
+    def get_object_values(config: Mapping[str, Any], context: ExecutionContext,
+                          cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name"}:
+            return StepExecutionOutcome("Get Object Values configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, Mapping):
+            return StepExecutionOutcome("Source variable must contain a JSON object.")
+        values = []
+        try:
+            for value in source.value.values():
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                # Validate each value as JSON before publishing any destination mutation.
+                json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+                values.append(value)
+            encoded = json.dumps(values, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Object values exceed the supported size.")
+            context.variables.set(target_name, values)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return StepExecutionOutcome("Source object values are not valid bounded JSON.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "values": values, "count": len(values), "listed": True}, has_result=True)
 
     def get_object_path(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
@@ -923,6 +954,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.get", get_variable)
     registry.register("core.variables.copy", copy_variable)
     registry.register("core.json.object-keys", get_object_keys)
+    registry.register("core.json.object-values", get_object_values)
     registry.register("core.json.get-path", get_object_path)
     registry.register("core.json.set-path", set_object_path)
     registry.register("core.json.delete-path", delete_object_path)
