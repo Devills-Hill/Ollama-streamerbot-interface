@@ -294,3 +294,7 @@
 
 ## 2026-12-27 — Harden remaining Twitch EventSub type dispatch
 - Added string-type guards before set/dictionary membership across AutoMod, moderation, Shared Chat, role, warning, unban-request, suspicious-user, Shield Mode and Shoutout notification normalizers. Malformed subscription types now fail as `TwitchEventSubError` rather than leaking `TypeError`. Added Shared Chat malformed-type regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Harden Twitch moderation status parsing
+- Unban-request resolution and suspicious-user notifications now validate status values as strings before enum membership checks, preventing malformed JSON arrays/objects from leaking `TypeError`. Added focused malformed-status regression tests. Tests added, not executed.

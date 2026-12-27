@@ -1122,7 +1122,7 @@ def normalize_unban_request_notification(frame: dict[str, Any], *, broadcaster_u
         data.update({"text": text_value, "status": "pending"})
     else:
         status = event.get("status")
-        if status not in {"approved", "denied", "canceled"}:
+        if not isinstance(status, str) or status not in {"approved", "denied", "canceled"}:
             raise TwitchEventSubError("EventSub unban-request resolution status is invalid.")
         resolution_text = event.get("resolution_text")
         if resolution_text is not None and not _safe_eventsub_text(resolution_text, maximum=5000, allow_empty=True):
@@ -1171,7 +1171,8 @@ def normalize_suspicious_user_notification(frame: dict[str, Any], *, broadcaster
             data[key] = event[key]
         data["moderator_user_id"] = event["moderator_user_id"]
     status = event.get("low_trust_status")
-    if status not in {"active_monitoring", "restricted", "no_treatment"} or (event_type.endswith(".message") and status == "no_treatment"):
+    if (not isinstance(status, str) or status not in {"active_monitoring", "restricted", "no_treatment"}
+            or (event_type.endswith(".message") and status == "no_treatment")):
         raise TwitchEventSubError("EventSub suspicious-user status is invalid.")
     data["low_trust_status"] = status
     if event_type.endswith(".update"):

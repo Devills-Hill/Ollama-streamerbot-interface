@@ -6189,6 +6189,12 @@ class TwitchShieldModeEventSubTests(unittest.TestCase):
 
 
 class TwitchSuspiciousUserEventSubTests(unittest.TestCase):
+    def test_suspicious_user_rejects_non_string_status(self):
+        from twitch_eventsub import normalize_suspicious_user_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"suspicious-status","message_type":"notification","subscription_type":"channel.suspicious_user.update","subscription_version":"1","message_timestamp":"2026-12-27T00:00:00Z"},"payload":{"event":{"broadcaster_user_id":"123","user_id":"456","broadcaster_user_login":"streamer","broadcaster_user_name":"Streamer","user_login":"viewer","user_name":"Viewer","low_trust_status":{}}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_suspicious_user_notification(frame,broadcaster_user_id="123")
+
     def _frame(self, kind, event):
         return {"metadata": {"message_id": "suspicious-1", "message_type": "notification",
             "message_timestamp": "2026-12-27T04:00:00Z",
@@ -6235,6 +6241,12 @@ class TwitchSuspiciousUserEventSubTests(unittest.TestCase):
 
 
 class TwitchUnbanRequestEventSubTests(unittest.TestCase):
+    def test_resolution_rejects_non_string_status(self):
+        from twitch_eventsub import normalize_unban_request_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"unban-status","message_type":"notification","subscription_type":"channel.unban_request.resolve","subscription_version":"1"},"payload":{"event":{"broadcaster_user_id":"123","broadcaster_user_login":"streamer","broadcaster_user_name":"Streamer","id":"request-1","user_id":"456","user_login":"viewer","user_name":"Viewer","status":[],"moderator_user_id":"789","moderator_user_login":"mod","moderator_user_name":"Moderator","created_at":"2026-12-27T00:00:00Z"}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_unban_request_notification(frame,broadcaster_user_id="123")
+
     def _frame(self, kind, event):
         return {"metadata": {"message_id": "unban-request-1", "message_type": "notification",
             "message_timestamp": "2026-12-27T05:00:00Z",
