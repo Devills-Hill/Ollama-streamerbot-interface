@@ -151,7 +151,7 @@ def _validated_eventsub_timestamp(value: Any, label: str, *, optional: bool = Fa
     # compact dates and offsets with seconds). EventSub requires RFC3339's
     # fixed date/time and timezone shape, so constrain the lexical form first.
     if not re.fullmatch(
-            r"\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})",
+            r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})",
             value):
         raise TwitchEventSubError(f"EventSub {label} timestamp is not RFC3339.")
     try:
