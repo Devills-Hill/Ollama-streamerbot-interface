@@ -1249,6 +1249,41 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.unban_request":
             if event.provider != "twitch":
                 return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id
+                    or not _is_twitch_user_id(event.data.get("user_id"))):
+                return False
+            for key in ("moderator_user_id",):
+                value = event.data.get(key)
+                if value is not None and not _is_twitch_user_id(value):
+                    return False
+            for key in ("broadcaster_user_login", "user_login", "moderator_user_login"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "user_name", "moderator_user_name"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            for key in ("text", "resolution_text"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or len(value) > 5000 or "\\x00" in value):
+                    return False
+            if "status" in event.data and event.data["status"] not in {
+                    "pending", "approved", "denied", "canceled"}:
+                return False
+            for key in ("created_at", "resolved_at"):
+                value = event.data.get(key)
+                if value is not None and (
+                        not isinstance(value, str) or len(value) > 64
+                        or not re.fullmatch(
+                            r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z",
+                            value, flags=re.ASCII)):
+                    return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
