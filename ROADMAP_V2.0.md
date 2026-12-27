@@ -2360,3 +2360,7 @@
 ## 2026-12-27 — Add Core Variable Percentage Of
 - Added `core.variables.percentage-of` to calculate a bounded percentage of either a configured finite numeric reference or a finite numeric execution variable, storing the result in a destination variable. Exactly one reference source is required; missing variables, booleans, invalid percentages and non-finite results fail without mutation.
 - Registered the action in the supported catalogue and added dashboard palette, reference-source selector, numeric/variable editors, validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Absolute and Negate
+- Added `core.variables.absolute` and `core.variables.negate` to transform existing finite numeric variables in place. Missing variables, booleans, non-numeric values and non-finite values fail without mutation.
+- Registered both actions in the supported catalogue and added dashboard palette entries, variable-name editors, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
