@@ -75,3 +75,6 @@
 
 ## 2026-12-27 — AutoMod dashboard guidance regression coverage
 - Added executable Node.js tests for hold and moderator-decision descriptions/reaction guidance, asserting untrusted held-content handling, no public quoting, and neutral decision language. Tests added; execution pending.
+
+## 2026-12-27 — AutoMod event-to-action pipeline regression
+- Added a focused pipeline regression covering normalized EventSub hold/update envelopes through native action trigger routing, including decision filtering and held-message context preservation for action templates. Tests added; execution pending.
