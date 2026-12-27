@@ -162,3 +162,7 @@
 
 ## 2026-12-27 — AutoMod event-to-action pipeline regression
 - Added a focused pipeline regression covering normalized EventSub hold/update envelopes through native action trigger routing, including decision filtering and held-message context preservation for action templates. Tests added; execution pending.
+
+
+## 2026-12-27 — Twitch schedule Action integration coverage
+- Added focused native Action executor tests proving cursor interpolation/forwarding, configured output variables and global cursor publication, plus fail-closed safety behavior. Tests added, not executed.

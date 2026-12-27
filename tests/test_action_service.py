@@ -3630,3 +3630,60 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 self.assertIn("verified", result.message)
             finally:
                 service.shutdown()
+
+
+class TwitchStreamScheduleActionTests(unittest.TestCase):
+    def test_schedule_action_forwards_cursor_and_publishes_page_outputs(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            page = {"segments": [{"id": "segment-1", "title": "Next stream"}], "cursor": "next-page"}
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_stream_schedule_lookup=lambda broadcaster_id, cursor: calls.append(
+                    (broadcaster_id, cursor)
+                ) or page,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123", "pageCursor": "opaque-page"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.schedule")(
+                    {"cursor": "{{pageCursor}}", "variable_name": "pageSchedule"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result, page)
+                self.assertEqual(calls, [("123", "opaque-page")])
+                self.assertEqual(context.lookup("pageSchedule").value, page)
+                self.assertEqual(context.lookup("pageScheduleSegments").value, page["segments"])
+                self.assertEqual(context.lookup("pageScheduleCount").value, 1)
+                self.assertTrue(context.lookup("pageScheduleFound").value)
+                self.assertEqual(context.lookup("pageScheduleCursor").value, "next-page")
+                self.assertEqual(context.lookup("twitchScheduleCursor").value, "next-page")
+            finally:
+                service.shutdown()
+
+    def test_schedule_action_fails_closed_when_safety_is_denied(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_stream_schedule_lookup=lambda *args: calls.append(args) or {"segments": [], "cursor": None},
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: False},
+                )
+                outcome = service.executors.get("twitch.channel.schedule")(
+                    {}, context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
