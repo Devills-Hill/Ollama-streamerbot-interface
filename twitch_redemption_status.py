@@ -348,6 +348,67 @@ class TwitchRedemptionStatusStore:
         with self._guard():
             return {key: dict(value) for key, value in self._read()["pending"].items()}
 
+    def commit_pending_delivery(self, delivery_id: str) -> str:
+        """Atomically apply a staged EventSub event and acknowledge its delivery.
+
+        Recovery callers can safely invoke this repeatedly after a crash: the
+        redemption state, deduplication ledger and pending-journal removal are
+        committed in one durable state-file replacement.
+        """
+        if not self._redemption_delivery_identity(delivery_id):
+            raise ValueError("A canonical delivery identity is required.")
+        with self._guard():
+            data = self._read()
+            pending = data["pending"].get(delivery_id)
+            if pending is None:
+                return "duplicate" if delivery_id in data["deliveries"] else "missing"
+            if delivery_id in data["deliveries"]:
+                del data["pending"][delivery_id]
+                data["revision"] += 1
+                self._write(data)
+                return "duplicate"
+
+            key = pending["broadcaster_id"] + ":" + pending["redemption_id"]
+            previous = data["redemptions"].get(key)
+            if previous is not None and previous["reward_id"] != pending["reward_id"]:
+                raise ValueError("Redemption reward identity changed.")
+
+            outcome = "recorded" if pending["kind"] == "creation" else "applied"
+            if pending["kind"] == "creation":
+                if previous is None:
+                    data["redemptions"][key] = {
+                        "reward_id": pending["reward_id"],
+                        "status": pending["status"],
+                        "updated_at": pending["updated_at"],
+                    }
+            else:
+                comparison = (self._compare_timestamps(
+                    pending["updated_at"], previous.get("updated_at", ""))
+                    if previous is not None else None)
+                stale = comparison == -1
+                unordered = (previous is not None
+                             and self._timestamp_is_parseable(previous.get("updated_at", ""))
+                             and not self._timestamp_is_parseable(pending["updated_at"]))
+                if stale:
+                    outcome = "stale"
+                elif unordered:
+                    outcome = "unordered"
+                else:
+                    data["redemptions"][key] = {
+                        "reward_id": pending["reward_id"],
+                        "status": pending["status"],
+                        "updated_at": pending["updated_at"],
+                    }
+
+            data["redemptions"] = dict(
+                list(data["redemptions"].items())[-self.max_redemptions:])
+            data["deliveries"] = (
+                data["deliveries"] + [delivery_id])[-self.max_deliveries:]
+            del data["pending"][delivery_id]
+            data["revision"] += 1
+            self._write(data)
+            return outcome
+
     def clear_pending_delivery(self, delivery_id: str) -> bool:
         if not self._redemption_delivery_identity(delivery_id):
             raise ValueError("A canonical delivery identity is required.")
