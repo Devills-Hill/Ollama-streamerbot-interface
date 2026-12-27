@@ -6092,6 +6092,39 @@ class MembershipGroupsWebApiWiringTests(unittest.TestCase):
         self.assertIn("except MembershipConflict", source)
 
 
+class MembershipGroupAuditFailureTests(unittest.TestCase):
+    def test_group_creation_remains_successful_when_activity_audit_fails(self):
+        headers = {"Content-Type": "application/json"}
+        store = Mock()
+        store.create_group.return_value = {"id": "regulars", "name": "Regulars", "members": []}
+        store.snapshot.return_value = {"revision": 1, "groups": []}
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
+             patch.object(webapp, "MEMBERSHIP_GROUP_STORE", store), \\
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+             patch.object(webapp.LOG, "exception") as log_exception:
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/membership-groups/create", method="POST",
+                headers=headers, body=json.dumps({
+                    "name": "Regulars", "expected_revision": 0,
+                }).encode())
+        self.assertTrue(captured["status"].startswith("201 "), body.decode())
+        result = json.loads(body)
+        self.assertEqual(result["group"]["id"], "regulars")
+        self.assertEqual(result["revision"], 1)
+        self.assertFalse(result["audit_recorded"])
+        store.create_group.assert_called_once_with("Regulars", expected_revision=0)
+        log_exception.assert_called_once()
+
+    def test_membership_audit_helper_reports_success_and_failure(self):
+        with patch.object(webapp, "append_audit_event") as audit:
+            self.assertTrue(webapp._append_activity_audit_best_effort("test"))
+            audit.assert_called_once_with("test", None)
+        with patch.object(webapp, "append_audit_event", side_effect=OSError("offline")), \\
+             patch.object(webapp.LOG, "exception") as log_exception:
+            self.assertFalse(webapp._append_activity_audit_best_effort("test"))
+            log_exception.assert_called_once()
+
+
 class TwitchEventSubRetryDashboardTests(unittest.TestCase):
     def test_optional_event_rows_render_retry_lifecycle_and_countdown(self):
         root = Path(webapp.__file__).parent
