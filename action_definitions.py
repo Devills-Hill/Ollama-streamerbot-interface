@@ -1545,6 +1545,86 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
             config["event_types"] = list(event_types)
         return config
+    if trigger_type == "channel.chat.message_moderation":
+        allowed = common | {"event_types", "status", "user_id", "user_login", "message_contains"}
+        if set(config) - allowed:
+            raise ValueError("Message moderation trigger contains unsupported fields.")
+        supported = {"channel.chat.user_message_hold", "channel.chat.user_message_update"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Message moderation event_types must be a unique non-empty list of supported event types.")
+        if "status" in config and config["status"] not in {"approved", "denied", "invalid"}:
+            raise ValueError("Message moderation status must be approved, denied or invalid.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Message moderation user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Message moderation user_login must be a Twitch login.")
+        return config
+    if trigger_type == "channel.chat.message_delete":
+        allowed = common | {"target_user_id", "target_user_login", "message_id"}
+        if set(config) - allowed:
+            raise ValueError("Message delete trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("target_user_id", 32), ("target_user_login", 25),
+                             ("message_id", 128)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "target_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["target_user_id"], flags=re.ASCII):
+            raise ValueError("Message delete target_user_id must be a Twitch numeric ID.")
+        if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
+            raise ValueError("Message delete target_user_login must be a Twitch login.")
+        if "message_id" in config and not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", config["message_id"], flags=re.ASCII):
+            raise ValueError("Message delete message_id is invalid.")
+        return config
+    if trigger_type == "channel.chat.clear":
+        allowed = common | {"event_types", "target_user_id", "target_user_login"}
+        if set(config) - allowed:
+            raise ValueError("Chat clear trigger contains unsupported fields.")
+        supported = {"channel.chat.clear", "channel.chat.clear_user_messages"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Chat clear event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("target_user_id", 32), ("target_user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "target_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["target_user_id"], flags=re.ASCII):
+            raise ValueError("Chat clear target_user_id must be a Twitch numeric ID.")
+        if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
+            raise ValueError("Chat clear target_user_login must be a Twitch login.")
+        return config
+    if trigger_type == "channel.warning":
+        allowed = common | {"event_types", "user_id", "user_login", "message_contains", "reason_contains"}
+        if set(config) - allowed:
+            raise ValueError("Warning trigger contains unsupported fields.")
+        supported = {"channel.warning.send", "channel.warning.acknowledge"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Warning event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500), ("reason_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Warning user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Warning user_login must be a Twitch login.")
+        return config
     if trigger_type in {"global.variable.changed", "global.variable.created", "global.variable.updated",
                         "global.variable.deleted", "user.global.variable.updated"}:
         allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
