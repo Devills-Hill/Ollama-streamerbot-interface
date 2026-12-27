@@ -1188,6 +1188,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "retried": 0, "pending": 0, "reason": "recovery_unavailable",
         }
 
+    def recover_native_twitch_overflowed_redemptions(self) -> dict[str, Any]:
+        """Reconcile reward-redemption EventSub overflow against Twitch Helix history."""
+        with self._lock:
+            adapter = self.native_twitch_adapter
+            active = (
+                not self.stop_event.is_set()
+                and self.native_twitch_state == "connected"
+                and adapter is not None
+            )
+        if not active:
+            return {"checked": 0, "recovered": 0, "reason": "session_not_active"}
+        recover = getattr(adapter, "recover_overflowed_reward_redemptions", None)
+        if not callable(recover):
+            return {"checked": 0, "recovered": 0, "reason": "recovery_unavailable"}
+        result = recover()
+        return result if isinstance(result, dict) else {
+            "checked": 0, "recovered": 0, "reason": "recovery_unavailable",
+        }
+
     def _native_twitch_status(self, state: str, detail: str = "", generation: int | None = None) -> None:
         normalized = state.casefold() if isinstance(state, str) else "unknown"
         invalidate_session = normalized in {"reconnecting", "handoff", "failed", "stopping", "stopped"}
