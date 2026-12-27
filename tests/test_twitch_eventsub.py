@@ -1276,6 +1276,17 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["viewers"], 37)
         self.assertNotIn("system_message", event.data)
 
+    def test_shared_chat_raid_rejects_control_characters_in_raider_identity(self):
+        for field in ("user_id", "user_login", "user_name"):
+            frame = {"metadata": {"message_id": "shared-raid-delivery", "message_type": "notification",
+                                 "subscription_type": "channel.chat.notification"},
+                     "payload": {"event": {"broadcaster_user_id": "channel-1", "notice_type": "shared_chat_raid",
+                                 "shared_chat_raid": {"user_id": "raider-1", "user_login": "raider",
+                                     "user_name": "Raider", "viewer_count": 37}}}}
+            frame["payload"]["event"]["shared_chat_raid"][field] = "raider\\nspoof"
+            with self.subTest(field=field), self.assertRaises(TwitchEventSubError):
+                normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
+
     def test_shared_chat_raid_rejects_malformed_optional_timestamp(self):
         for timestamp in ("", "not-a-timestamp", "2026-12-25T12:00:00",
                           "2026-02-30T12:00:00Z", "2026-12-25T12:00:00Z\n"):

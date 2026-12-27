@@ -2020,8 +2020,9 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
         raid.get("user_id"), raid.get("user_login"), raid.get("user_name"),
     )
     viewers = raid.get("viewer_count")
-    if (not all(isinstance(value, str) and value.strip() and len(value) <= 256
-                for value in (raider_id, raider_login, raider_name))
+    if (not _safe_eventsub_text(raider_id, maximum=256)
+            or not _safe_eventsub_text(raider_login, maximum=256)
+            or not _safe_eventsub_text(raider_name, maximum=256)
             or isinstance(viewers, bool) or not isinstance(viewers, int)
             or not 0 <= viewers <= 10000000):
         raise TwitchEventSubError("EventSub raid notice details are invalid.")
