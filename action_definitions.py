@@ -1604,6 +1604,28 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
             raise ValueError("Chat clear target_user_login must be a Twitch login.")
         return config
+    if trigger_type == "channel.chat_settings":
+        allowed = common | {
+            "emote_mode", "follower_mode", "follower_mode_duration_minutes",
+            "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode",
+            "unique_chat_mode", "non_moderator_chat_delay",
+            "non_moderator_chat_delay_duration_seconds",
+        }
+        if set(config) - allowed:
+            raise ValueError("Chat settings trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode",
+                    "unique_chat_mode", "non_moderator_chat_delay"):
+            if key in config and not isinstance(config[key], bool):
+                raise ValueError(f"Chat settings {key} must be a boolean.")
+        for key in ("follower_mode_duration_minutes", "slow_mode_wait_time_seconds",
+                    "non_moderator_chat_delay_duration_seconds"):
+            if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
+                raise ValueError(f"Chat settings {key} must be an integer from 0 to 86400.")
+        return config
     if trigger_type == "channel.suspicious_user":
         allowed = common | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
         if set(config) - allowed:
