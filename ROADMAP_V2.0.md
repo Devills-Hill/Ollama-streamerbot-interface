@@ -68,3 +68,7 @@
 
 ## 2026-12-27 — Native Twitch AutoMod action triggers
 - Exposed first-class AutoMod held-message and decision triggers in the saved-action schema and native trigger catalogue. The runtime router now matches hold/update events with typed category, level and decision filters plus optional held-message text matching; rejects cross-provider events. Focused router/catalogue tests added, not executed.
+
+
+## 2026-12-27 — AutoMod dashboard event guidance
+- Added explicit dashboard descriptions and safe reaction guidance for Twitch AutoMod hold and moderator decision events. Guidance treats held message text as untrusted and prevents public repetition; decision reactions remain neutral and use only the supplied outcome.
