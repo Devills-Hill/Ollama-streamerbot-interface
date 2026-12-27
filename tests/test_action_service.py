@@ -5560,6 +5560,50 @@ class NativeActionPermanentModerationContextTests(unittest.TestCase):
                 service.shutdown()
 
 
+class TwitchRedemptionMutationIdentityValidationTests(unittest.TestCase):
+    def _run_update(self, *, bid="123", reward_id="reward-1", redemption_id="redemption-1"):
+        from action_execution import ExecutionContext
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemption_update=lambda *args: calls.append(args) or {
+                    "confirmed": True, "redemption_id": redemption_id,
+                    "reward_id": reward_id, "status": "FULFILLED", "state_current": True,
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": bid},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.update")(
+                    {"reward_id": reward_id, "redemption_id": redemption_id, "status": "FULFILLED"},
+                    context, threading.Event(),
+                )
+                return outcome, calls
+            finally:
+                service.shutdown()
+
+    def test_rejects_malformed_broadcaster_and_redemption_identifiers_before_mutation(self):
+        invalid = [
+            {"bid": "1" * 33},
+            {"reward_id": "reward id"},
+            {"reward_id": "reward\\nforged"},
+            {"reward_id": "réward"},
+            {"redemption_id": "redemption id"},
+            {"redemption_id": "redemption\\tforged"},
+            {"redemption_id": "rédeem"},
+            {"redemption_id": "x" * 129},
+        ]
+        for values in invalid:
+            with self.subTest(values=values):
+                outcome, calls = self._run_update(**values)
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(calls, [])
+
+
 class TwitchRedemptionUpdateTransportOutcomeTests(unittest.TestCase):
     def test_connection_error_is_reported_as_unknown_without_retry(self):
         from action_execution import ExecutionContext
