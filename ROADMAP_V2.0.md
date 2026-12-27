@@ -1713,3 +1713,5 @@
 ## 2026-12-27 — Native Twitch paginated subscriber identity reads
 - Added a bounded, cursor-based recent-subscriber Helix read using the matching broadcaster's channel:read:subscriptions grant. Records are minimized to user ID, login, display name, tier and gift status; pagination and identities are validated.
 - Added a runtime wrapper with viewer-lookup setting, active-session and final OAuth-scope checks, plus adapter/runtime regression coverage. Tests added, not executed.
+
+- Added the `twitch.channel.recent_subscribers` Native Action and dashboard editor configuration, including bounded pagination, tier/gift outputs, help text and a focused registration regression. Tests added, not executed.
