@@ -50,6 +50,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             client._notification_pending_admission_limit = 64
         client._notification_pending_admission_batch_size = 8
         client._notification_pending_admission_overflow = 0
+        client._notification_pending_admission_overflow_by_type = {}
             client._notification_persisted_deduplication_limit = 512
             client._load_connection_history()
             self.assertEqual(client._connection_history_storage_status, "healthy")
@@ -97,6 +98,29 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertIn("a" * 64, client._notification_persisted_fingerprints)
         self.assertEqual(client._notification_admitted, 1)
         self.assertEqual(attempts, [event, event])
+
+    def test_overflow_is_counted_by_subscription_type(self):
+        client = self.make_client(Mock(return_value=False))
+        client._notification_pending_admission_limit = 0
+
+        self.assertFalse(client._store_pending_notification_admission(
+            "delivery", {"subscription": {"type": "channel.follow"}},
+            "a" * 64, subscription_type="channel.follow",
+        ))
+        self.assertEqual(client._notification_pending_admission_overflow, 1)
+        self.assertEqual(client._notification_pending_admission_overflow_by_type,
+                         {"channel.follow": 1})
+
+    def test_overflow_type_tracking_is_bounded(self):
+        client = self.make_client(Mock(return_value=False))
+        client._notification_pending_admission_limit = 0
+        for index in range(40):
+            client._store_pending_notification_admission(
+                f"delivery-{index}", {"event": {}}, "b" * 64,
+                subscription_type=f"custom.event{index}",
+            )
+        self.assertLessEqual(len(client._notification_pending_admission_overflow_by_type), 32)
+        self.assertEqual(client._notification_pending_admission_overflow_by_type["__other__"], 9)
 
     def test_full_pending_queue_never_evicts_older_delivery(self):
         client = self.make_client(Mock(return_value=False))
