@@ -1171,6 +1171,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("Shoutout", "create", "channel.shoutout.create", "shoutout-1", "viewer_count"),
             ("StreamMarker", None, "channel.stream_marker", "marker-1", "position_seconds"),
             ("ChannelUpdate", None, "channel.update", "channel-1", "title"),
+            ("SharedChat", "begin", "channel.shared_chat.begin", "shared-1", "session_id"),
+            ("ModeratorAdded", "add", "channel.moderator.add", "moderator-1", "user_id"),
+            ("ModeratorRemoved", "remove", "channel.moderator.remove", "moderator-1", "user_id"),
+            ("VIPAdded", "add", "channel.vip.add", "vip-1", "user_id"),
+            ("VIPRemoved", "remove", "channel.vip.remove", "vip-1", "user_id"),
+            ("ShieldModeBegin", "begin", "channel.shield_mode.begin", "shield-1", "moderator_user_id"),
+            ("ShieldModeEnd", "end", "channel.shield_mode.end", "shield-1", "moderator_user_id"),
+            ("SuspiciousUserMessage", "message", "channel.suspicious_user.message", "sus-1", "user_id"),
+            ("SuspiciousUserUpdate", "update", "channel.suspicious_user.update", "sus-1", "user_id"),
+            ("UnbanRequestCreated", "create", "channel.unban_request.create", "unban-1", "request_id"),
+            ("UnbanRequestResolved", "resolve", "channel.unban_request.resolve", "unban-1", "request_id"),
+            ("ChannelWarningSent", "send", "channel.warning.send", "warning-1", "user_id"),
+            ("ChannelWarningAcknowledged", "acknowledge", "channel.warning.acknowledge", "warning-1", "user_id"),
+            ("ChatMessagesCleared", "clear_user_messages", "channel.chat.clear_user_messages", "clear-1", "user_id"),
+            ("ChatCleared", "clear", "channel.chat.clear", "clear-1", "broadcaster_user_id"),
+            ("ChatMessageDeleted", "delete", "channel.chat.message_delete", "message-1", "message_id"),
+            ("ChatSettings", None, "channel.chat_settings", "settings-1", "broadcaster_user_id"),
         ]
         for runtime_type, event_kind, expected_type, item_id, payload_key in cases:
             runtime.native_action_service.dispatch_event.reset_mock()

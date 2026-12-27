@@ -4436,38 +4436,41 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 and isinstance(data.get("meta"), dict)
                 and data["meta"].get("provider") == "twitch"):
             lifecycle_types = {
-                "prediction": {"begin", "progress", "lock", "end"},
-                "poll": {"begin", "progress", "end"},
-                "hypetrain": {"begin", "progress", "end"},
-                "goal": {"begin", "progress", "end"},
-                "charitycampaign": {"start", "progress", "stop"},
-                "charitydonation": {"donate"},
-                "shoutout": {"create", "receive"},
-                "streammarker": {None},
-                "channelupdate": {None},
+                "prediction": ({"begin", "progress", "lock", "end"}, "channel.prediction"),
+                "poll": ({"begin", "progress", "end"}, "channel.poll"),
+                "hypetrain": ({"begin", "progress", "end"}, "channel.hype_train"),
+                "goal": ({"begin", "progress", "end"}, "channel.goal"),
+                "charitycampaign": ({"start", "progress", "stop"}, "channel.charity_campaign"),
+                "charitydonation": ({"donate"}, "channel.charity_campaign"),
+                "shoutout": ({"create", "receive"}, "channel.shoutout"),
+                "sharedchat": ({"begin", "update", "end"}, "channel.shared_chat"),
+                "moderatoradded": ({"add"}, "channel.moderator"),
+                "moderatorremoved": ({"remove"}, "channel.moderator"),
+                "vipadded": ({"add"}, "channel.vip"),
+                "vipremoved": ({"remove"}, "channel.vip"),
+                "shieldmodebegin": ({"begin"}, "channel.shield_mode"),
+                "shieldmodeend": ({"end"}, "channel.shield_mode"),
+                "suspicioususermessage": ({"message"}, "channel.suspicious_user"),
+                "suspicioususerupdate": ({"update"}, "channel.suspicious_user"),
+                "unbanrequestcreated": ({"create"}, "channel.unban_request"),
+                "unbanrequestresolved": ({"resolve"}, "channel.unban_request"),
+                "channelwarningsent": ({"send"}, "channel.warning"),
+                "channelwarningacknowledged": ({"acknowledge"}, "channel.warning"),
+                "chatmessagescleared": ({"clear_user_messages"}, "channel.chat.clear"),
+                "chatcleared": ({"clear"}, "channel.chat.clear"),
+                "chatmessagedeleted": ({"delete"}, "channel.chat.message_delete"),
+                "streammarker": ({None}, "channel.stream_marker"),
+                "channelupdate": ({None}, "channel.update"),
+                "chatsettings": ({None}, "channel.chat_settings"),
             }
             event_key = event_type.casefold()
             suffix = data.get("event_type")
-            allowed_suffixes = lifecycle_types.get(event_key)
-            if allowed_suffixes is not None and suffix in allowed_suffixes:
-                if event_key == "prediction":
-                    native_twitch_action_event_type = f"channel.prediction.{suffix}"
-                elif event_key == "poll":
-                    native_twitch_action_event_type = f"channel.poll.{suffix}"
-                elif event_key == "hypetrain":
-                    native_twitch_action_event_type = f"channel.hype_train.{suffix}"
-                elif event_key == "goal":
-                    native_twitch_action_event_type = f"channel.goal.{suffix}"
-                elif event_key == "charitycampaign":
-                    native_twitch_action_event_type = f"channel.charity_campaign.{suffix}"
-                elif event_key == "charitydonation":
-                    native_twitch_action_event_type = "channel.charity_campaign.donate"
-                elif event_key == "shoutout":
-                    native_twitch_action_event_type = f"channel.shoutout.{suffix}"
-                elif event_key == "streammarker":
-                    native_twitch_action_event_type = "channel.stream_marker"
-                elif event_key == "channelupdate":
-                    native_twitch_action_event_type = "channel.update"
+            mapping = lifecycle_types.get(event_key)
+            if mapping is not None and suffix in mapping[0]:
+                prefix = mapping[1]
+                native_twitch_action_event_type = (
+                    prefix if suffix is None else f"{prefix}.{suffix}"
+                )
         native_moderation_event = (
             source.casefold() == "twitch" and event_type.casefold() in {"ban", "unban"}
             and isinstance(data.get("meta"), dict) and data["meta"].get("provider") == "twitch"
