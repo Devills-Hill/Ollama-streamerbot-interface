@@ -249,22 +249,27 @@ class ActionQueueScheduler:
                     self._idempotency_keys.pop(idempotency_key, None)
                 if self._invocation_journal is not None:
                     lookup = getattr(self._invocation_journal, "find_by_idempotency_key", None)
-                    if callable(lookup):
-                        try:
-                            retained = lookup(idempotency_key)
-                        except BaseException:
-                            # A failed durable dedupe lookup leaves admission
-                            # ambiguous just like a failed journal write.
-                            self._journal_degraded = True
-                            raise
-                        if retained is not None:
-                            if retained.get("action_id") != action_id or retained.get("queue_id") != queue_id:
-                                raise QueueSchedulerError("Idempotency key is already bound to a different invocation.")
-                            # A journal record is a durable admission tombstone. Never silently replay an ambiguous outcome.
-                            raise QueueSchedulerError(
-                                "This event was already durably admitted or has an ambiguous prior outcome; "
-                                "automatic replay is blocked."
-                            )
+                    if not callable(lookup):
+                        self._journal_degraded = True
+                        raise OSError(
+                            "Durable invocation journal does not support idempotency lookup; "
+                            "keyed admission is blocked."
+                        )
+                    try:
+                        retained = lookup(idempotency_key)
+                    except BaseException:
+                        # A failed durable dedupe lookup leaves admission
+                        # ambiguous just like a failed journal write.
+                        self._journal_degraded = True
+                        raise
+                    if retained is not None:
+                        if retained.get("action_id") != action_id or retained.get("queue_id") != queue_id:
+                            raise QueueSchedulerError("Idempotency key is already bound to a different invocation.")
+                        # A journal record is a durable admission tombstone. Never silently replay an ambiguous outcome.
+                        raise QueueSchedulerError(
+                            "This event was already durably admitted or has an ambiguous prior outcome; "
+                            "automatic replay is blocked."
+                        )
             queue = self._queues[queue_id]
             while True:
                 queue_load = len(queue.pending) + len(queue.running)
