@@ -1,3 +1,6 @@
+# 2026-12-27 — Harden EventSub retry deadline scheduling
+- Optional and required retry-due checks now share safe deadline normalization. Invalid or non-finite scheduler timestamps are treated as due rather than crashing the WebSocket worker; valid future deadlines remain deferred. Added focused scheduler regressions. Tests added, not executed.
+
 # 2026-12-27 — Harden EventSub retry diagnostics against malformed metadata
 - Optional and required retry diagnostics now safely normalize invalid attempt counters and retry deadlines (including non-finite floats), so a malformed scheduler record cannot break the dashboard health snapshot. Added a focused regression. Tests added, not executed.
 

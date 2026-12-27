@@ -5410,6 +5410,35 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertEqual(diagnostic["subscription_inventory"]["desired"], 2)
         self.assertEqual(diagnostic["subscription_inventory"]["unknown"], 2)
 
+    def test_optional_retry_due_treats_malformed_deadline_as_due(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._optional_subscription_specs = {
+            "follows": (None, [{"type": "channel.follow"}]),
+        }
+        client.optional_subscription_status = {
+            "follows": {"events": {
+                "channel.follow": {"status": "unavailable"},
+            }},
+        }
+        client._optional_retry_state[("follows", "channel.follow")] = {
+            "status": "scheduled", "next_retry_at": "bad",
+        }
+        self.assertTrue(client._optional_subscription_retry_due(10.0))
+
+    def test_required_retry_due_treats_non_finite_deadline_as_due(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_retry_state = {
+            "status": "scheduled", "next_retry_at": float("inf"),
+        }
+        self.assertTrue(client._required_chat_retry_due(10.0))
+
     def test_required_retry_due_reads_status_and_schedule_under_status_lock(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",

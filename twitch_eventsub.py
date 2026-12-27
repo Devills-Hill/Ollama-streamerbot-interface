@@ -5405,6 +5405,18 @@ class TwitchEventSubWebSocketClient:
             if processed_families >= max(1, int(max_families)):
                 return
 
+    @staticmethod
+    def _retry_deadline_reached(now, retry, default_deadline):
+        """Treat malformed retry deadlines as immediately due, never as fatal."""
+        try:
+            deadline = float(retry.get("next_retry_at", default_deadline))
+            current = float(now)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return True
+        if not math.isfinite(deadline) or not math.isfinite(current):
+            return True
+        return current >= deadline
+
     def _optional_subscription_retry_due(self, now):
         """Return whether any optional event contract is ready for recovery."""
         with self._status_lock:
@@ -5420,7 +5432,7 @@ class TwitchEventSubWebSocketClient:
                     if retry is None:
                         return True
                     if (retry.get("status") in {"manual_pending", "scheduled"}
-                            and now >= retry.get("next_retry_at", now + 30.0)):
+                            and self._retry_deadline_reached(now, retry, now + 30.0)):
                         return True
         return False
 
@@ -5431,7 +5443,7 @@ class TwitchEventSubWebSocketClient:
             return (
                 self.required_subscription_status.get("status") == "unavailable"
                 and retry.get("status") in {"manual_pending", "scheduled"}
-                and now >= retry.get("next_retry_at", 0.0)
+                and self._retry_deadline_reached(now, retry, 0.0)
             )
 
     def _serve(self, sock):
