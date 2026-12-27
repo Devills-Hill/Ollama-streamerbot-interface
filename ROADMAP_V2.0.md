@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch AutoMod settings
+- Added twitch.moderation.automod_settings.set with moderator-scoped Helix updates, preset/custom-level validation, strict response verification, active broadcaster/moderator checks, and runtime safety/emergency-stop interlocks. AutoMod scope is requested optionally; focused transport/action tests added, not executed.
+
 ## 2026-12-27 — Native Twitch blocked terms
 - Added guarded add/remove blocked-term actions backed by moderator-authorized Helix operations, strict creation/removal acknowledgement handling, active broadcaster/moderator checks, runtime safety and emergency-stop interlocks. Focused tests added; not executed.
 
