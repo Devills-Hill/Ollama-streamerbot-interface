@@ -798,11 +798,11 @@ class NativeTwitchProviderAdapter:
             status=common["status"], delivery_id=event.delivery_id,
             updated_at=timestamp,
         )
-        if kind == "creation":
-            self._redemption_status_store.record_creation(**common, created_at=timestamp)
-        else:
-            self._redemption_status_store.apply_update(**common, updated_at=timestamp)
-        self._redemption_status_store.clear_pending_delivery(event.delivery_id)
+        # Apply the state mutation, acknowledge the delivery and remove the
+        # pending journal entry in one durable write. A crash can therefore
+        # leave either the staged event or the fully committed event, never an
+        # applied state with an unacknowledged journal entry.
+        self._redemption_status_store.commit_pending_delivery(event.delivery_id)
 
     def _recover_pending_redemption_deliveries(self) -> int:
         """Finish durable status writes left incomplete by a previous process."""
@@ -815,14 +815,11 @@ class NativeTwitchProviderAdapter:
                 "status": pending["status"],
                 "delivery_id": delivery_id,
             }
-            if pending["kind"] == "creation":
-                self._redemption_status_store.record_creation(
-                    **common, created_at=pending["updated_at"])
-            else:
-                self._redemption_status_store.apply_update(
-                    **common, updated_at=pending["updated_at"])
-            self._redemption_status_store.clear_pending_delivery(delivery_id)
-            recovered += 1
+            # Recovery uses the same atomic commit path as live delivery;
+            # retries after an interrupted write are safe and deduplicated.
+            outcome = self._redemption_status_store.commit_pending_delivery(delivery_id)
+            if outcome not in {"missing", "duplicate"}:
+                recovered += 1
         return recovered
 
     def _receive_normalized_event(self, event: NormalizedEvent) -> None:
