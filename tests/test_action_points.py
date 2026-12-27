@@ -159,5 +159,34 @@ class PointsStoreValidationTests(unittest.TestCase):
             self.assertEqual(store.get_balance("points", "twitch", "viewer-2"), 100)
 
 
+    def test_transfer_operation_id_is_bound_to_both_users_and_amount(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = PointsStore(Path(directory) / "points.json")
+            store.define("points", "Points", "Points", 100)
+            self.assertEqual(store.transfer(
+                "points", "twitch", "sender", "twitch", "recipient", 20,
+                operation_id="transfer:123",
+            ), (80, 120))
+            self.assertEqual(store.transfer(
+                "points", "twitch", "sender", "twitch", "recipient", 20,
+                operation_id="transfer:123",
+            ), (80, 120))
+            with self.assertRaisesRegex(ValueError, "different points transfer"):
+                store.transfer(
+                    "points", "twitch", "sender", "twitch", "other", 20,
+                    operation_id="transfer:123",
+                )
+            with self.assertRaisesRegex(ValueError, "different points transfer"):
+                store.transfer(
+                    "points", "twitch", "sender", "twitch", "recipient", 30,
+                    operation_id="transfer:123",
+                )
+            self.assertEqual(store.get_balance("points", "twitch", "sender"), 80)
+            self.assertEqual(store.get_balance("points", "twitch", "recipient"), 120)
+
+
 if __name__ == "__main__":
     unittest.main()
