@@ -1614,9 +1614,12 @@ class NativeTwitchProviderAdapter:
                     for redemption_id, status in validated_records
                 ],
             )
+            result["not_in_status_filter"] += len(batch) - len(found)
             for redemption_id, applied in outcomes:
                 result["checked"] += 1
-                if applied == "reconciled":
+                if applied == "unknown":
+                    result["missing"] += 1
+                elif applied == "reconciled":
                     result["reconciled"] += 1
                 elif applied == "refreshed":
                     result["refreshed"] += 1
