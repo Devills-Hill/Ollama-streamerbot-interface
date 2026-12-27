@@ -1630,7 +1630,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
     if trigger_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
         return config
     allowed = common | {
-        "reward_id", "reward_title", "status", "minimum_cost",
+        "reward_id", "redemption_id", "reward_title", "status", "minimum_cost",
         "maximum_cost", "user_input_contains", "user_input_equals",
         "user_input_starts_with", "user_input_ends_with",
         "user_id", "user_login", "user_name",
@@ -1638,7 +1638,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
     if set(config) - allowed:
         raise ValueError("Reward redemption trigger config contains unsupported fields.")
     for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
-                         ("reward_id", 256), ("reward_title", 256),
+                         ("reward_id", 256), ("redemption_id", 256), ("reward_title", 256),
                          ("user_input_contains", 500), ("user_input_equals", 500),
                          ("user_input_starts_with", 500), ("user_input_ends_with", 500),
                          ("user_id", 32),
