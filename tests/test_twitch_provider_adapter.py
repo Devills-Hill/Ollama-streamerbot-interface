@@ -4213,3 +4213,51 @@ class NativeTwitchRecentSubscribersAdapterTests(unittest.TestCase):
                  patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
                 with self.assertRaises(RuntimeError):
                     adapter.get_recent_subscribers("channel-1")
+
+
+class NativeTwitchAutoModMappingTests(unittest.TestCase):
+    def make_event(self, event_type="automod.message.hold", **overrides):
+        data = {
+            "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer",
+            "moderator_user_id": "moderator-1",
+            "moderator_user_login": "mod",
+            "moderator_user_name": "Moderator",
+            "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+            "message_id": "message-1", "message": {"text": "hello"},
+            "held_at": "2026-12-27T05:00:00Z", "level": 4, "category": "aggressive",
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-27T05:00:00Z", delivery_id="automod-delivery-1", data=data,
+        )
+
+    def test_held_message_maps_to_native_runtime_action(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event())
+        self.assertEqual(mapped["type"], "AutoModMessageHeld")
+        self.assertEqual(mapped["data"]["message"]["text"], "hello")
+        self.assertEqual(mapped["data"]["level"], 4)
+        self.assertEqual(mapped["data"]["moderator"]["userId"], "moderator-1")
+        self.assertEqual(mapped["delivery_id"], "automod-delivery-1")
+
+    def test_moderation_decision_maps_approved_and_denied(self):
+        for status in ("approved", "denied"):
+            with self.subTest(status=status):
+                mapped = normalized_twitch_event_to_runtime(self.make_event(
+                    "automod.message.update", status=status,
+                ))
+                self.assertEqual(mapped["type"], "AutoModMessageModerationUpdated")
+                self.assertEqual(mapped["data"]["status"], status)
+
+    def test_mapping_rejects_mismatched_broadcaster_and_invalid_payload(self):
+        for overrides in ({"broadcaster_user_id": "other"}, {"level": True},
+                          {"category": " "}, {"message": None}):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**overrides))
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self.make_event(
+                "automod.message.update", status="pending",
+            ))
