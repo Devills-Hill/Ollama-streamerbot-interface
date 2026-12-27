@@ -2977,6 +2977,37 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_twitch_redemption_spend_uses_snake_case_alias_when_camel_case_is_null(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                service.points_store.define("credits", "Credits", "Credits", 100)
+                def context():
+                    return ExecutionContext(
+                        arguments={
+                            "provider": "twitch", "platform": "twitch",
+                            "account_id": "123456", "actor_id": "viewer-1",
+                            "redemptionId": None, "redemption_id": "redemption-snake",
+                        },
+                        metadata={"_native_action_safety_check": lambda: True},
+                    )
+                executor = service.executors.get("points.spend")
+                config = {"definition_id": "credits", "amount": "30"}
+                first = executor(config, context(), threading.Event())
+                replay = executor(config, context(), threading.Event())
+                self.assertTrue(first.has_result)
+                self.assertTrue(replay.has_result)
+                self.assertEqual(first.result["balance"], 70)
+                self.assertEqual(replay.result["balance"], 70)
+                self.assertEqual(service.points_store.get_balance("credits", "twitch", "viewer-1"), 70)
+            finally:
+                service.shutdown()
+
+
     def test_twitch_redemption_spend_rejects_missing_broadcaster_identity(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
