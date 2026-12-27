@@ -1,3 +1,6 @@
+## 2026-12-27 — Clarify status-agnostic redemption recovery
+- Removed obsolete status-filter assumptions and an unused authorization local from reconciliation. The compatibility counter's regression test now describes IDs absent from the unfiltered Helix response. Tests not executed.
+
 ## 2026-12-27 — Remove status-filter starvation from redemption recovery
 - Helix reconciliation now queries known redemption IDs without a rotating status filter, allowing each bounded pass to recover fulfilled, canceled, or still-unfulfilled records instead of spending two of every three passes on empty filtered results. Added coverage for mixed terminal statuses and invalid statuses. Tests not executed.
 
