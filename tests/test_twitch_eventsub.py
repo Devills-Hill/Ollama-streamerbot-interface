@@ -4746,3 +4746,28 @@ class TwitchEventSubOptionalHealthDiagnosticsTests(unittest.TestCase):
             "desired": 3, "enabled": 2, "unavailable": 1, "unknown": 0,
             "revocations_observed": 1,
         })
+
+
+class TwitchBanEventSubContractTests(unittest.TestCase):
+    def test_ban_and_unban_subscriptions_use_broadcaster_only_condition(self):
+        for event_type in ("channel.ban", "channel.unban"):
+            with self.subTest(event_type=event_type):
+                body = build_ban_subscription(
+                    event_type=event_type, broadcaster_user_id=" channel-1 ",
+                    session_id=" session-1 ",
+                )
+                self.assertEqual(body, {
+                    "type": event_type, "version": "1",
+                    "condition": {"broadcaster_user_id": "channel-1"},
+                    "transport": {"method": "websocket", "session_id": "session-1"},
+                })
+
+    def test_ban_subscription_rejects_invalid_broadcaster_or_session(self):
+        for broadcaster, session in (("", "session-1"), ("channel-1", ""),
+                                     ("１２３", "session-1"), ("channel-1", "bad\\n-session")):
+            with self.subTest(broadcaster=broadcaster, session=session):
+                with self.assertRaises(ValueError):
+                    build_ban_subscription(
+                        event_type="channel.ban", broadcaster_user_id=broadcaster,
+                        session_id=session,
+                    )
