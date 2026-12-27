@@ -742,6 +742,46 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "event_type": event.event_type, "delivery_id": event.delivery_id,
                 "channel_id": event.channel_id, "account_id": event.account_id}},
         }
+    lifecycle_types = {
+        **{kind: "HypeTrain" + suffix for kind, suffix in {
+            "channel.hype_train.begin": "Started",
+            "channel.hype_train.progress": "Progress",
+            "channel.hype_train.end": "Ended",
+        }.items()},
+        **{kind: "Poll" + suffix for kind, suffix in {
+            "channel.poll.begin": "Started", "channel.poll.progress": "Progress",
+            "channel.poll.end": "Ended",
+        }.items()},
+        **{kind: "Prediction" + suffix for kind, suffix in {
+            "channel.prediction.begin": "Started", "channel.prediction.progress": "Progress",
+            "channel.prediction.lock": "Locked", "channel.prediction.end": "Ended",
+        }.items()},
+        **{kind: "Goal" + suffix for kind, suffix in {
+            "channel.goal.begin": "Started", "channel.goal.progress": "Progress",
+            "channel.goal.end": "Ended",
+        }.items()},
+        **{kind: "CharityCampaign" + suffix for kind, suffix in {
+            "channel.charity_campaign.start": "Started",
+            "channel.charity_campaign.progress": "Progress",
+            "channel.charity_campaign.stop": "Stopped",
+            "channel.charity_campaign.donate": "Donation",
+        }.items()},
+    }
+    if event.event_type in (HYPE_TRAIN_EVENT_TYPES | POLL_EVENT_TYPES |
+                            PREDICTION_EVENT_TYPES | GOAL_EVENT_TYPES | CHARITY_EVENT_TYPES):
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch channel event has an invalid broadcaster identity.")
+        # Normalizers guarantee the family-specific schema; retain the complete
+        # bounded payload so actions can use all native event fields.
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch",
+            "type": lifecycle_types[event.event_type],
+            "delivery_id": event.delivery_id,
+            "data": {**data, "meta": {"provider": "twitch", "platform": "twitch",
+                "event_type": event.event_type, "delivery_id": event.delivery_id,
+                "channel_id": event.channel_id, "account_id": event.account_id}},
+        }
     if event.event_type in STREAM_EVENT_TYPES:
         expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
         if event.data.get("broadcaster_user_id") != event.channel_id:
