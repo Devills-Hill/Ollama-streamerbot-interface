@@ -937,6 +937,20 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("updated").found)
 
+    def test_core_json_set_path_does_not_replace_existing_null_parent(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"profile": None}})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("set-path", "core.json.set-path", {
+                "source_name": "payload", "target_name": "updated",
+                "path": "profile.city", "value": "The Hague",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("payload").value, {"profile": None})
+        self.assertFalse(context.lookup("updated").found)
+
     def test_core_json_set_path_updates_existing_nested_array_indexes(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
