@@ -219,6 +219,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_latest_follower_lookup=self.get_twitch_latest_follower,
             twitch_follow_age_lookup=self.get_twitch_follow_age,
             twitch_shoutout_create=self._create_native_twitch_shoutout,
+            twitch_chat_message_delete=self._delete_native_twitch_chat_message,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -2099,6 +2100,32 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             )
         return adapter.create_shoutout(target_user_id)
 
+
+    def _delete_native_twitch_chat_message(
+        self, broadcaster_id: str, moderator_id: str, message_id: str,
+        final_safety_check: Callable[[], bool],
+    ) -> DeliveryResult:
+        """Delete chat only for the active channel and connected moderator identity."""
+        adapter = self.native_twitch_adapter
+        if adapter is None or adapter is not self.provider_registry.get(adapter.identity):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch provider is no longer the active session.")
+        if broadcaster_id != adapter.broadcaster_user_id:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Chat deletion broadcaster does not match the active Twitch channel.")
+        try:
+            oauth = adapter._moderation_oauth
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            status = None
+        if not isinstance(status, dict) or status.get("connected") is not True or status.get("user_id") != moderator_id:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Chat deletion moderator does not match the connected moderator authorization.")
+        try:
+            if final_safety_check() is not True or emergency_stop_active(self.data_dir):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock rejected chat deletion.")
+        except BaseException:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
+        if self.native_twitch_adapter is not adapter:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat deletion.")
+        return adapter.delete_chat_message(message_id)
     def _native_action_safety_check(self, generation: int) -> bool:
         settings = self.settings_provider()
         with self._lock:
