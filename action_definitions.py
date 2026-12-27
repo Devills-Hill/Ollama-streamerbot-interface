@@ -1709,6 +1709,39 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if trigger_type == "channel.shared_chat" and "minimum_participants" in config and config["minimum_participants"] < 1:
             raise ValueError("Shared chat minimum_participants must be at least 1.")
         return config
+    if trigger_type in {"channel.update", "channel.stream_marker"}:
+        if trigger_type == "channel.update":
+            text_fields = ("category_id", "category_name", "language", "title_contains",
+                           "title_equals", "title_starts_with", "title_ends_with", "content_label")
+            allowed = common | set(text_fields) | {"content_labels"}
+        else:
+            text_fields = ("description_contains",)
+            allowed = common | set(text_fields) | {"minimum_position_seconds", "maximum_position_seconds"}
+        if set(config) - allowed:
+            raise ValueError(f"{trigger_type} trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in text_fields:
+            if key in config:
+                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", 500)
+        if trigger_type == "channel.update" and "content_labels" in config:
+            labels = config["content_labels"]
+            if (not isinstance(labels, list) or not labels or len(labels) > 50
+                    or any(not isinstance(item, str) or not item or len(item) > 64
+                           or any(ord(char) < 32 or ord(char) == 127 for char in item)
+                           for item in labels)
+                    or len(set(labels)) != len(labels)):
+                raise ValueError("Channel update content_labels must be a unique non-empty list of bounded labels.")
+        if trigger_type == "channel.stream_marker":
+            for key in ("minimum_position_seconds", "maximum_position_seconds"):
+                if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
+                    raise ValueError(f"Stream marker {key} must be an integer from 0 to 86400.")
+            if ("minimum_position_seconds" in config and "maximum_position_seconds" in config
+                    and config["minimum_position_seconds"] > config["maximum_position_seconds"]):
+                raise ValueError("Stream marker minimum position cannot exceed maximum position.")
+        return config
     if trigger_type == "channel.chat_settings":
         allowed = common | {
             "emote_mode", "follower_mode", "follower_mode_duration_minutes",
