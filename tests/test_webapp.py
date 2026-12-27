@@ -649,6 +649,17 @@ class DashboardActivityTests(unittest.TestCase):
 
 
 
+    def test_actions_editor_exposes_paginated_native_twitch_recent_followers(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "index.html").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('value="twitch.channel.recent_followers"', html)
+        self.assertIn('step.type==="twitch.channel.recent_followers"', script)
+        self.assertIn('moderator:read:followers', script)
+        self.assertIn('first:pageSize', script)
+        self.assertIn('variable_name:output.value.trim()||"twitchRecentFollowers"', script)
+
     def test_actions_editor_supports_trigger_step_configuration_and_nested_groups(self):
         root = Path(__file__).resolve().parents[1] / "web"
         html = (root / "index.html").read_text(encoding="utf-8")
