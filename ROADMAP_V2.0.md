@@ -1,3 +1,6 @@
+## 2026-12-27 — Twitch prediction Helix mutation primitives
+- Added bounded, identity-checked Helix transport for creating predictions and resolving/canceling active predictions. Validates title/outcome/window constraints, verifies returned prediction identity/status, and classifies ambiguous mutation outcomes to prevent blind retries. Broadcaster OAuth now requests channel:manage:predictions. Action/runtime/dashboard exposure remains the next implementation step.
+
 ## 2026-12-27 — Native Twitch poll termination Action
 - Added twitch.poll.end using broadcaster channel:manage:polls authorization, strict poll/broadcaster acknowledgement verification and ambiguous-outcome suppression. Wired runtime, guarded Action executor and dashboard editor; focused transport, action, definition and runtime tests added (not executed).
 

@@ -508,6 +508,103 @@ class TwitchHelixClient:
             raise TwitchHelixMutationUnknownError("Twitch may have created the marker but returned invalid marker metadata; inspect VOD markers before retrying.")
         return {"marker_id":marker_id,"created_at":created,"position_seconds":position,"user_id":ids[0],"description":returned_description}
 
+
+    def create_prediction(self, broadcaster_id: str, title: str, outcomes: list[str],
+                          prediction_window: int, access_token: str) -> dict[str, Any]:
+        """Create a Twitch prediction once; ambiguous outcomes must not be retried."""
+        ids = self._values([broadcaster_id], "user ID")
+        if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 45:
+            raise ValueError("Prediction title must contain 1-45 characters.")
+        if (not isinstance(outcomes, list) or not 2 <= len(outcomes) <= 10
+                or any(not isinstance(x, str) or not x.strip() or len(x.strip()) > 25
+                       or any(ord(c) < 32 or ord(c) == 127 for c in x) for x in outcomes)
+                or len({x.strip().casefold() for x in outcomes}) != len(outcomes)):
+            raise ValueError("A prediction requires 2-10 distinct outcomes of 1-25 characters.")
+        if isinstance(prediction_window, bool) or not isinstance(prediction_window, int) or not 30 <= prediction_window <= 1800:
+            raise ValueError("Prediction window must be from 30 to 1800 seconds.")
+        if not isinstance(access_token, str) or not access_token or len(access_token) > 8192:
+            raise ValueError("A valid broadcaster access token is required.")
+        payload = {"broadcaster_id": ids[0], "title": title.strip(),
+                   "outcomes": [{"title": x.strip()} for x in outcomes],
+                   "prediction_window": prediction_window}
+        try:
+            response = self._session.post("https://api.twitch.tv/helix/predictions", json=payload,
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False)
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have created the prediction; check the channel's Predictions dashboard before retrying.") from None
+        try:
+            status = response.status_code
+            if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:predictions.")
+            if status == 429: raise TwitchHelixRateLimitError("Twitch prediction creation is rate limited; no automatic retry was made.")
+            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have created the prediction; check the Predictions dashboard before retrying.")
+            if status != 200: raise TwitchHelixRequestError("Twitch rejected prediction creation.")
+            try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError, requests.RequestException):
+                raise TwitchHelixMutationUnknownError("Twitch may have created the prediction but its acknowledgement was unreadable.") from None
+        finally:
+            response.close()
+        records = data.get("data") if isinstance(data, dict) else None
+        if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+            raise TwitchHelixMutationUnknownError("Twitch may have created the prediction but returned no usable identity.")
+        item = records[0]
+        returned = item.get("outcomes")
+        if (not isinstance(item.get("id"), str) or not item["id"]
+                or item.get("broadcaster_id") != ids[0] or item.get("title") != title.strip()
+                or not isinstance(returned, list) or len(returned) != len(outcomes)
+                or any(not isinstance(x, dict) or x.get("title") != expected
+                       for x, expected in zip(returned, outcomes)) or item.get("status") != "ACTIVE"):
+            raise TwitchHelixMutationUnknownError("Twitch may have created the prediction but returned invalid metadata.")
+        return {"prediction_id": item["id"], "broadcaster_id": ids[0],
+                "title": title.strip(), "status": "ACTIVE", "outcomes": returned}
+
+    def resolve_prediction(self, broadcaster_id: str, prediction_id: str,
+                           winning_outcome_id: str | None, access_token: str,
+                           *, cancel: bool = False) -> dict[str, Any]:
+        """Resolve or cancel an active prediction without blind retries."""
+        ids = self._values([broadcaster_id], "user ID")
+        if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if not isinstance(prediction_id, str) or not prediction_id.strip() or len(prediction_id) > 128:
+            raise ValueError("A valid Twitch prediction ID is required.")
+        if not isinstance(cancel, bool) or (not cancel and (not isinstance(winning_outcome_id, str) or not winning_outcome_id.strip() or len(winning_outcome_id) > 128)):
+            raise ValueError("A winning outcome ID is required unless the prediction is canceled.")
+        if not isinstance(access_token, str) or not access_token or len(access_token) > 8192:
+            raise ValueError("A valid broadcaster access token is required.")
+        payload = {"broadcaster_id": ids[0], "id": prediction_id.strip(),
+                   "status": "CANCELED" if cancel else "RESOLVED"}
+        if not cancel: payload["winning_outcome_id"] = winning_outcome_id.strip()
+        try:
+            response = self._session.patch("https://api.twitch.tv/helix/predictions", json=payload,
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False)
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have ended the prediction; inspect the Predictions dashboard before retrying.") from None
+        try:
+            status = response.status_code
+            if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:predictions.")
+            if status == 404: raise TwitchHelixRequestError("The prediction was not found for this broadcaster.")
+            if status == 429: raise TwitchHelixRateLimitError("Twitch prediction update is rate limited; no automatic retry was made.")
+            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have ended the prediction; inspect the Predictions dashboard before retrying.")
+            if status != 200: raise TwitchHelixRequestError("Twitch rejected the prediction update.")
+            try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError, requests.RequestException):
+                raise TwitchHelixMutationUnknownError("Twitch may have ended the prediction but its acknowledgement was unreadable.") from None
+        finally:
+            response.close()
+        records = data.get("data") if isinstance(data, dict) else None
+        if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+            raise TwitchHelixMutationUnknownError("Twitch may have ended the prediction but returned no usable acknowledgement.")
+        item = records[0]
+        expected = "CANCELED" if cancel else "RESOLVED"
+        if item.get("id") != prediction_id.strip() or item.get("broadcaster_id") != ids[0] or item.get("status") != expected:
+            raise TwitchHelixMutationUnknownError("Twitch may have ended the prediction but returned mismatched metadata.")
+        return {"prediction_id": prediction_id.strip(), "broadcaster_id": ids[0], "status": expected}
+
     def create_poll(self, broadcaster_id: str, title: str, choices: list[str],
                     duration_seconds: int, access_token: str) -> dict[str, Any]:
         """Create a broadcaster poll once; never retry an ambiguous Helix mutation."""
