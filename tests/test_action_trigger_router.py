@@ -5175,3 +5175,31 @@ class TwitchStreamLifecyclePayloadRegressionTests(unittest.TestCase):
             data={"stream_id": "abc123", "stream_type": "live",
                 "started_at": "2026-12-27T12:00:00Z"})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
+    def test_hype_train_rejects_oversized_contribution_total_without_filter(self):
+        trigger = {"type": "channel.hype_train", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"top_contributions": [{"type": "bits", "total": 10_000_000_001,
+                "user_id": "123"}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_hype_train_rejects_unknown_contribution_type_without_filter(self):
+        trigger = {"type": "channel.hype_train", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"top_contributions": [{"type": "mystery", "total": 10, "user_id": "123"}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_hype_train_rejects_oversized_contribution_collection(self):
+        trigger = {"type": "channel.hype_train", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"top_contributions": [{"type": "bits", "total": 1, "user_id": "123"}
+                for _ in range(1001)]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_hype_train_accepts_valid_anonymous_contribution(self):
+        trigger = {"type": "channel.hype_train", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
+            data={"top_contributions": [{"type": "bits", "total": 10, "user_id": None}]})
+        self.assertTrue(matches_trigger(trigger, event))
