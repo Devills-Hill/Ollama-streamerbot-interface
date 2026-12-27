@@ -756,8 +756,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(context.lookup("account_id").value, "123456")
         self.assertEqual(context.lookup("channel_id").value, "123456")
         expected = {
-            "rewardId": "reward-1", "rewardName": "VIP", "rewardPrompt": "Choose",
-            "rewardCost": 250, "redemptionId": "redeem-1",
+            "rewardId": "reward-1", "rewardName": "VIP", "rewardTitle": "VIP",
+            "reward_title": "VIP", "rewardPrompt": "Choose", "reward_prompt": "Choose",
+            "rewardCost": 250, "reward_cost": 250, "redemptionId": "redeem-1",
             "reward_id": "reward-1", "twitchRewardId": "reward-1",
             "redemption_id": "redeem-1", "twitchRedemptionId": "redeem-1",
             "redemptionStatus": "unfulfilled", "redemption_status": "unfulfilled",
@@ -767,8 +768,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             "user_input": "hello", "twitchRedemptionUserInput": "hello",
             "rewardStatus": "unfulfilled", "rawInput": "hello",
             "broadcastUser": "Channel Display", "broadcastUserName": "channel_login",
-            "broadcastUserId": "123456", "user": "Viewer Display",
-            "userName": "viewer_login", "userId": "actor-1", "userType": "twitch",
+            "broadcastUserId": "123456", "broadcaster_user_name": "Channel Display",
+            "broadcaster_user_login": "channel_login", "broadcaster_user_id": "123456",
+            "user": "Viewer Display", "userName": "viewer_login", "userId": "actor-1",
+            "user_name": "Viewer Display", "user_login": "viewer_login",
+            "user_id": "actor-1", "userType": "twitch",
         }
         for key, value in expected.items():
             self.assertEqual(context.lookup(key).value, value)
