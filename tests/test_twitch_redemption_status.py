@@ -576,3 +576,17 @@ class TwitchRedemptionIdentityPathParityTests(unittest.TestCase):
                         store.save_reconciliation_checkpoint(
                             reward_id="456", redemption_ids=[redemption_id],
                         )
+
+
+class TwitchRedemptionReconcileIdentityRegressionTests(unittest.TestCase):
+    def test_single_record_reconciliation_rejects_noncanonical_redemption_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for redemption_id in ("rédeem", "redemption id", "redemption\\nforged", "x" * 257):
+                with self.subTest(redemption_id=redemption_id):
+                    with self.assertRaisesRegex(ValueError, "redemption identity"):
+                        store.reconcile_status(
+                            broadcaster_id="123", redemption_id=redemption_id,
+                            reward_id="456", status="fulfilled",
+                            updated_at="2026-12-26T10:00:00Z",
+                        )
