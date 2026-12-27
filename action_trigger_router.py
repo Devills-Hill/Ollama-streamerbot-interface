@@ -1287,6 +1287,23 @@ class NativeActionTriggerRouter:
         if trigger.get("type") in {"stream.online", "stream.offline"}:
             if event.provider != "twitch":
                 return False
+            if event.event_type == "stream.online":
+                if "stream_id" in event.data and (
+                        not isinstance(event.data["stream_id"], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", event.data["stream_id"], flags=re.ASCII)):
+                    return False
+                if "stream_type" in event.data and event.data["stream_type"] not in {
+                        "live", "playlist", "watch_party", "premiere", "rerun"}:
+                    return False
+                if "started_at" in event.data and (
+                        not isinstance(event.data["started_at"], str)
+                        or len(event.data["started_at"]) > 64
+                        or not re.fullmatch(
+                            r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z",
+                            event.data["started_at"], flags=re.ASCII)):
+                    return False
+            elif "stream_id" in event.data or "stream_type" in event.data or "started_at" in event.data:
+                return False
             if "stream_id" in config and (
                     event.event_type != "stream.online"
                     or event.data.get("stream_id") != config["stream_id"]):
