@@ -2332,7 +2332,7 @@ class NativeActionService:
             except ValueError as exc:
                 return StepExecutionOutcome(str(exc))
             except RuntimeError as exc:
-                unknown = getattr(exc, "outcome_unknown", False) is True or "may have applied" in str(exc)
+                unknown = getattr(exc, "outcome_unknown", False) is True
                 context.variables.set("twitchChannelTitleOutcomeUnknown", unknown)
                 if unknown:
                     return StepExecutionOutcome(
