@@ -4801,20 +4801,38 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             account_id = data["meta"].get("account_id")
             # Preserve the event actor across the adapter's varied EventSub
             # envelopes so common actor_id filters work for native triggers.
+            # On moderation decisions the moderator is the event actor;
+            # the separately identified user is the target of that decision.
+            moderator_is_actor = (
+                event_type.casefold() in {
+                    "channelwarningsent", "channelwarningacknowledged",
+                    "unbanrequestresolved",
+                }
+            )
+            flat_actor_keys = (
+                ("moderator_user_id", "moderatorId", "user_id", "actor_id",
+                 "target_user_id", "targetUserId", "banned_user_id",
+                 "requester_user_id", "requestor_user_id", "requestorId", "userId", "userID")
+                if moderator_is_actor else
+                ("user_id", "actor_id", "target_user_id", "targetUserId",
+                 "banned_user_id", "moderator_user_id", "requester_user_id",
+                 "requestor_user_id", "requestorId", "userId", "userID", "moderatorId")
+            )
             actor_id = next((
-                data.get(key) for key in (
-                    "user_id", "actor_id", "target_user_id", "targetUserId",
-                    "banned_user_id", "moderator_user_id", "requester_user_id",
-                    "requestor_user_id", "requestorId", "userId", "userID", "moderatorId",
-                )
+                data.get(key) for key in flat_actor_keys
                 if isinstance(data.get(key), str) and data.get(key).strip()
             ), None)
             if actor_id is None:
-                for identity_key in (
-                    "user", "chatter", "moderator", "requestor", "requester",
-                    "target_user", "banned_user", "gifter", "subscriber",
-                    "from_broadcaster", "to_broadcaster",
-                ):
+                identity_keys = (
+                    ("moderator", "user", "chatter", "requestor", "requester",
+                     "target_user", "banned_user", "gifter", "subscriber",
+                     "from_broadcaster", "to_broadcaster")
+                    if moderator_is_actor else
+                    ("user", "chatter", "moderator", "requestor", "requester",
+                     "target_user", "banned_user", "gifter", "subscriber",
+                     "from_broadcaster", "to_broadcaster")
+                )
+                for identity_key in identity_keys:
                     identity = data.get(identity_key)
                     if not isinstance(identity, dict):
                         continue

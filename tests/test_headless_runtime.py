@@ -1208,6 +1208,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                             "user_id", "moderator_user_id", "requester_user_id",
                         } else []}
                     ),
+                    **({"moderator_user_id": "moderator-actor"}
+                       if runtime_type == "ChannelWarningSent" else {}),
                     **({"event_type": event_kind} if event_kind is not None else {}),
                     "meta": {"provider": "twitch", "channel_id": "channel-1",
                              "account_id": "channel-1", "delivery_id": f"{runtime_type.lower()}-delivery"},
@@ -1221,8 +1223,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual(normalized.channel_id, "channel-1")
             if payload_key == "user_id":
                 self.assertEqual(normalized.actor_id, item_id)
-            if runtime_type == "ShieldModeBegin":
+            if runtime_type in {"ShieldModeBegin", "ShieldModeEnd"}:
                 self.assertEqual(normalized.actor_id, "moderator-1")
+            if runtime_type == "ChannelWarningSent":
+                self.assertEqual(normalized.actor_id, "moderator-actor")
             self.assertEqual(normalized.delivery_id, f"{runtime_type.lower()}-delivery")
             self.assertNotIn("meta", normalized.data)
         runtime.native_action_service.shutdown()

@@ -213,3 +213,6 @@
 
 ## 2026-12-27 — Correct Twitch lifecycle actor regression fixtures
 - Fixed the native EventSub dispatch matrix to populate scalar actor-ID fields with realistic IDs instead of empty arrays, and model both Shield Mode edges with nested moderator identities. This makes actor assertions meaningful against adapter-shaped payloads. Tests not executed.
+
+## 2026-12-27 — Preserve moderator identity as actor on moderation decisions
+- Native Twitch warning and unban-request resolution dispatch now prefer the moderator identity over the affected user when deriving the shared Action actor_id. Expanded the runtime dispatch fixture to assert the warning actor/target distinction. Tests not executed.
