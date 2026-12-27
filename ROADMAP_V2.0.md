@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden native Twitch raid EventSub scope
+- Raid normalization now rejects invalid configured/target broadcaster IDs and self-raids, in addition to the existing complete source/target identity checks. Added focused self-raid and invalid-scope regressions; tests added, not executed.
+
 ## 2026-12-27 — Tighten Twitch Shared Chat participant identity consistency
 - EventSub normalization now requires broadcaster and host participant records to match their authoritative top-level login/display-name identities, preventing conflicting participant aliases. Added focused spoofed-login and spoofed-display-name regressions; tests added, not executed.
 

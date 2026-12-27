@@ -2044,6 +2044,20 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(self.events[-1].event_type, "channel.raid")
         self.assertEqual(self.events[-1].actor_id, "raider-1")
         self.assertEqual(self.events[-1].data["viewers"], 12)
+    def test_raid_notification_rejects_self_raid_and_invalid_target_scope(self):
+        base = {"metadata": {"message_id": "raid-invalid", "message_type": "notification",
+                "subscription_type": "channel.raid"},
+            "payload": {"event": {"from_broadcaster_user_id": "raider-1",
+                "from_broadcaster_user_login": "raider", "from_broadcaster_user_name": "Raider",
+                "to_broadcaster_user_id": "channel-1", "to_broadcaster_user_login": "channel",
+                "to_broadcaster_user_name": "Channel", "viewers": 12}}}
+        frame = __import__("copy").deepcopy(base)
+        frame["payload"]["event"]["from_broadcaster_user_id"] = "channel-1"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_raid_notification(frame, broadcaster_user_id="channel-1")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_raid_notification(base, broadcaster_user_id="")
+
     def test_reward_redemption_notification_is_dispatched(self):
         from twitch_eventsub import REWARD_REDEMPTION_TYPE
         frame = {

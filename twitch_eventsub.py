@@ -610,8 +610,10 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
         raise TwitchEventSubError("EventSub delivery identity is invalid.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "raid event")
-    if event.get("to_broadcaster_user_id") != broadcaster_user_id:
-        raise TwitchEventSubError("EventSub raid notification is for a different broadcaster.")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(event.get("to_broadcaster_user_id"))
+            or event.get("to_broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub raid notification is for a different or invalid broadcaster.")
     source_values = (
         event.get("from_broadcaster_user_id"), event.get("from_broadcaster_user_login"),
         event.get("from_broadcaster_user_name"),
@@ -620,7 +622,8 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
         event.get("to_broadcaster_user_id"), event.get("to_broadcaster_user_login"),
         event.get("to_broadcaster_user_name"),
     )
-    if (not all(_safe_twitch_user_id(value) for value in (source_values[0], target_values[0]))
+    if (source_values[0] == target_values[0]
+            or not all(_safe_twitch_user_id(value) for value in (source_values[0], target_values[0]))
             or any(not isinstance(value, str) or not value.strip() or len(value) > 256
                    for value in (source_values[1], source_values[2], target_values[1], target_values[2]))):
         raise TwitchEventSubError("EventSub raid broadcaster identity is incomplete.")
