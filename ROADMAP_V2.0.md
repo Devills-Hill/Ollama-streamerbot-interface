@@ -1,3 +1,8 @@
+## 2026-12-27 — Align Twitch trigger schema with router contracts
+- Corrected suspicious-user event/status validation to match the runtime's canonical short event types and low-trust status values; classification remains bounded without assuming a fixed provider taxonomy.
+- Expanded unban-request runtime allowlisting so resolving-moderator filters already supported by matching logic are accepted instead of rejected before matching.
+- Added regression coverage for canonical suspicious-user status values. Tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Validate Twitch trust and moderation lifecycle trigger filters
 - Added persisted schema validation for suspicious-user classifications/statuses and identity/message filters, moderator/VIP lifecycle events, and Shield Mode event/moderator filters.
 - Added focused schema regression coverage. Tests have not been executed in this remote-only session.
