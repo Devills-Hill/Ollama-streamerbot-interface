@@ -3199,7 +3199,9 @@ class TwitchEventSubWebSocketClient:
             else:
                 result = reconcile([required_chat_spec], session_id=session_id)
             if self._stop.is_set():
-                return
+                raise TwitchEventSubShutdownError(
+                    "EventSub required chat recovery stopped."
+                )
             with self._status_lock:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
