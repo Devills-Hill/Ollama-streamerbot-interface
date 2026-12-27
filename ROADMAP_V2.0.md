@@ -1,3 +1,6 @@
+## 2026-12-27 — Require journal idempotency lookup for keyed admission
+- When a durable invocation journal is configured, keyed action submissions now require its lookup capability. An incomplete backend degrades the journal and blocks all subsequent admissions rather than silently bypassing duplicate detection. Added a focused scheduler regression; tests not executed.
+
 ## 2026-12-27 — Guard invocation journal admission and recovery revisions
 - Invocation journal record transitions and interrupted-work recovery now fail closed at the maximum revision, before mutating durable state. Added focused regressions for both paths; tests not executed.
 
