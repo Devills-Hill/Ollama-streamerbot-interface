@@ -1410,6 +1410,18 @@ class NativeActionTriggerRouter:
                 or kind not in kinds
             ):
                 return False
+            for amount_key in ("current_amount", "target_amount"):
+                if amount_key in event.data:
+                    amount_value = event.data[amount_key]
+                    if (isinstance(amount_value, bool) or not isinstance(amount_value, int)
+                            or not 0 <= amount_value <= 10_000_000_000
+                            or (amount_key == "target_amount" and amount_value == 0)):
+                        return False
+            if "type" in event.data and (
+                    not isinstance(event.data["type"], str) or not event.data["type"]
+                    or len(event.data["type"]) > 64
+                    or any(ord(char) < 33 or ord(char) == 127 for char in event.data["type"])):
+                return False
             if "goal_type" in config:
                 goal_type = config["goal_type"]
                 actual_goal_type = event.data.get("type")
@@ -1451,6 +1463,16 @@ class NativeActionTriggerRouter:
                     return False
                 for outcome_payload in outcomes_payload:
                     if not isinstance(outcome_payload, Mapping):
+                        return False
+                    if "id" in outcome_payload and (
+                            not isinstance(outcome_payload["id"], str)
+                            or not outcome_payload["id"] or len(outcome_payload["id"]) > 256
+                            or any(ord(char) < 32 or ord(char) == 127 for char in outcome_payload["id"])):
+                        return False
+                    if "title" in outcome_payload and (
+                            not isinstance(outcome_payload["title"], str)
+                            or not outcome_payload["title"] or len(outcome_payload["title"]) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in outcome_payload["title"])):
                         return False
                     for counter_field in ("channel_points", "users"):
                         if counter_field in outcome_payload:
