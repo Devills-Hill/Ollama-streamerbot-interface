@@ -2252,3 +2252,7 @@
 ## 2026-12-27 — Bound execution variable inheritance depth
 - Execution variable scopes now reject invalid parent objects and cap parent-chain depth at 12, preventing unbounded recursive lookup/snapshot traversal from manually constructed nested scopes.
 - Added regression coverage for the depth boundary and invalid parent type. Tests added, not executed.
+
+## 2026-12-27 — Validate command/redeem queue wait timeouts
+- Both queue consumer APIs now reject negative, boolean, non-numeric and non-finite timeout values consistently, and clamp oversized finite waits to the platform-supported maximum rather than leaking threading overflow errors.
+- Added focused regression coverage for invalid, zero and oversized timeout values. Tests added, not executed.
