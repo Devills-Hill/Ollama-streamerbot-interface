@@ -2122,7 +2122,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "twitch", "twitch", "permanent_failure",
                 detail="Native Twitch session changed before shoutout dispatch.",
             )
-        return adapter.create_shoutout(target_user_id)
+        return self._run_native_twitch_adapter_mutation(adapter, "shoutout", lambda: adapter.create_shoutout(target_user_id))
 
 
 
@@ -2159,7 +2159,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure",
                                   detail="Native Twitch session changed before raid dispatch.")
-        return adapter.create_raid(target_user_id)
+        return self._run_native_twitch_adapter_mutation(adapter, "raid", lambda: adapter.create_raid(target_user_id))
 
 
     def _cancel_native_twitch_raid(self, broadcaster_id: str, final_safety_check: Callable[[], bool]) -> DeliveryResult:
@@ -2179,7 +2179,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock rejected raid cancellation.")
         except BaseException: return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter: return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before raid cancellation.")
-        return adapter.cancel_raid()
+        return self._run_native_twitch_adapter_mutation(adapter, "raid cancellation", adapter.cancel_raid)
 
 
     def _delete_native_twitch_chat_message(
@@ -2206,7 +2206,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat deletion.")
-        return adapter.delete_chat_message(message_id)
+        return self._run_native_twitch_adapter_mutation(adapter, "chat-message deletion", lambda: adapter.delete_chat_message(message_id))
 
     def _clear_native_twitch_chat(
         self, broadcaster_id: str, moderator_id: str,
@@ -2235,7 +2235,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat clearing.")
-        return adapter.clear_chat()
+        return self._run_native_twitch_adapter_mutation(adapter, "chat clearing", adapter.clear_chat)
 
     def _get_native_twitch_pinned_chat(self, broadcaster_id: str, moderator_id: str):
         adapter = self.native_twitch_adapter
@@ -2285,11 +2285,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before pinned-message operation.")
         if operation == "pin":
-            return adapter.pin_chat_message(message_id, duration_seconds)
+            return self._run_native_twitch_adapter_mutation(adapter, "pinned-message update", lambda: adapter.pin_chat_message(message_id, duration_seconds))
         if operation == "update":
-            return adapter.update_pinned_chat_message(message_id, duration_seconds)
+            return self._run_native_twitch_adapter_mutation(adapter, "pinned-message update", lambda: adapter.update_pinned_chat_message(message_id, duration_seconds))
         if operation == "unpin" and duration_seconds is None:
-            return adapter.unpin_chat_message(message_id)
+            return self._run_native_twitch_adapter_mutation(adapter, "pinned-message update", lambda: adapter.unpin_chat_message(message_id))
         return DeliveryResult("twitch", "twitch", "rejected", detail="Unsupported pinned-message operation.")
 
     def _send_native_twitch_chat_announcement(
@@ -2316,7 +2316,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before announcement.")
-        return adapter.send_announcement(message, color)
+        return self._run_native_twitch_adapter_mutation(adapter, "chat announcement", lambda: adapter.send_announcement(message, color))
     def _set_native_twitch_slow_mode(
         self, broadcaster_id: str, moderator_id: str, enabled: bool, wait_time: int,
         final_safety_check: Callable[[], bool],
@@ -2341,7 +2341,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before slow mode update.")
-        return adapter.set_slow_mode(enabled, wait_time)
+        return self._run_native_twitch_adapter_mutation(adapter, "slow-mode update", lambda: adapter.set_slow_mode(enabled, wait_time))
 
     def _change_native_twitch_blocked_term(
         self, broadcaster_id: str, moderator_id: str, operation: str, value: str,
@@ -2368,9 +2368,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before blocked-term update.")
         if operation == "add":
-            return adapter.add_blocked_term(value)
+            return self._run_native_twitch_adapter_mutation(adapter, "blocked-term update", lambda: adapter.add_blocked_term(value))
         if operation == "remove":
-            return adapter.remove_blocked_term(value)
+            return self._run_native_twitch_adapter_mutation(adapter, "blocked-term update", lambda: adapter.remove_blocked_term(value))
         return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term operation is invalid.")
 
     def _manage_native_twitch_automod_message(
@@ -2397,7 +2397,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before AutoMod decision.")
-        return adapter.manage_automod_message(message_id, decision)
+        return self._run_native_twitch_adapter_mutation(adapter, "AutoMod decision", lambda: adapter.manage_automod_message(message_id, decision))
 
     def _set_native_twitch_automod_settings(
         self, broadcaster_id: str, moderator_id: str, settings: dict,
@@ -2423,7 +2423,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before AutoMod update.")
-        return adapter.set_automod_settings(settings)
+        return self._run_native_twitch_adapter_mutation(adapter, "AutoMod settings update", lambda: adapter.set_automod_settings(settings))
 
     def _set_native_twitch_chat_mode(
         self, broadcaster_id: str, moderator_id: str, mode: str, enabled: bool, duration: int,
@@ -2450,8 +2450,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat mode update.")
         if mode == "shield_mode":
-            return adapter.set_shield_mode(enabled)
-        return adapter.set_chat_mode(mode, enabled, duration)
+            return self._run_native_twitch_adapter_mutation(adapter, "chat-mode update", lambda: adapter.set_shield_mode(enabled))
+        return self._run_native_twitch_adapter_mutation(adapter, "chat-mode update", lambda: adapter.set_chat_mode(mode, enabled, duration))
 
     def _set_native_twitch_chat_color(
         self, color: str, final_safety_check: Callable[[], bool],
@@ -5534,6 +5534,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not isinstance(token,str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
         if not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active Twitch session changed before stream schedule lookup.")
         return self._get_native_twitch_helix_client().get_stream_schedule(broadcaster_id,token,cursor)
+
+    def _run_native_twitch_adapter_mutation(
+        self, adapter: Any, operation: str, dispatch: Callable[[], Any],
+    ) -> Any:
+        """Fence adapter-backed mutations against provider replacement in flight."""
+        self._assert_native_twitch_mutation_session(adapter, operation)
+        result = dispatch()
+        self._assert_native_twitch_mutation_session(adapter, operation, after_request=True)
+        return result
 
     def _assert_native_twitch_mutation_session(self, adapter: Any, operation: str, *, after_request: bool = False) -> None:
         """Reject acknowledgements from a Twitch session that changed in flight."""

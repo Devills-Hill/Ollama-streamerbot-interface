@@ -915,3 +915,7 @@
 
 ## 2026-12-27 — Revalidate poll mutation sessions after Helix calls
 - Poll creation and termination now re-check the active broadcaster adapter immediately before dispatch and after Helix returns. If the Twitch session is replaced during the request, the runtime marks the acknowledgement outcome unknown instead of reporting stale-session success. Tests not executed.
+
+
+## 2026-12-27 — Fence adapter-backed Twitch mutations against session replacement
+- Added a shared dispatch wrapper that validates the active native adapter immediately before and after adapter-backed mutations. Applied it to shoutouts, raids, chat deletion/clear, pinned-message operations, announcements, slow mode, blocked terms, AutoMod decisions/settings, and chat modes. In-flight replacement now raises an explicit unknown-outcome error. Tests not executed.
