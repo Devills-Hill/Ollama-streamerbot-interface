@@ -6113,9 +6113,8 @@ class TwitchSuspiciousUserEventSubTests(unittest.TestCase):
 
     def _common(self):
         return {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
-            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
-            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
-            "user_id": "300", "user_login": "viewer", "user_name": "Viewer"}
+            "broadcaster_user_name": "Channel", "user_id": "300",
+            "user_login": "viewer", "user_name": "Viewer"}
 
     def test_message_and_status_update_normalize(self):
         from twitch_eventsub import normalize_suspicious_user_notification
@@ -6126,7 +6125,9 @@ class TwitchSuspiciousUserEventSubTests(unittest.TestCase):
         result = normalize_suspicious_user_notification(self._frame("message", message), broadcaster_user_id="100")
         self.assertEqual(result.data["message"]["text"], "hello Kappa")
         self.assertEqual(result.actor_id, "300")
-        update = {**self._common(), "low_trust_status": "no_treatment"}
+        update = {**self._common(), "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+            "low_trust_status": "no_treatment"}
         result = normalize_suspicious_user_notification(self._frame("update", update), broadcaster_user_id="100")
         self.assertEqual(result.data["low_trust_status"], "no_treatment")
 

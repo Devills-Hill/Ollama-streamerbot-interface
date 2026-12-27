@@ -917,16 +917,23 @@ def normalize_suspicious_user_notification(frame: dict[str, Any], *, broadcaster
     event = _object(_object(frame.get("payload"), "payload").get("event"), "suspicious-user event")
     if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
         raise TwitchEventSubError("EventSub suspicious-user notification is for a different broadcaster.")
-    for key in ("broadcaster_user_id", "moderator_user_id", "user_id"):
+    for key in ("broadcaster_user_id", "user_id"):
         if not _safe_twitch_user_id(event.get(key)):
             raise TwitchEventSubError("EventSub suspicious-user participant identity is invalid.")
     data = {"broadcaster_user_id": broadcaster_user_id}
-    for key in ("broadcaster_user_login", "broadcaster_user_name", "moderator_user_login",
-                "moderator_user_name", "user_login", "user_name"):
+    for key in ("broadcaster_user_login", "broadcaster_user_name", "user_login", "user_name"):
         if not _safe_eventsub_text(event.get(key), maximum=256):
             raise TwitchEventSubError("EventSub suspicious-user participant details are invalid.")
         data[key] = event[key]
-    data.update({"moderator_user_id": event["moderator_user_id"], "user_id": event["user_id"]})
+    data["user_id"] = event["user_id"]
+    if event_type.endswith(".update"):
+        if not _safe_twitch_user_id(event.get("moderator_user_id")):
+            raise TwitchEventSubError("EventSub suspicious-user moderator identity is invalid.")
+        for key in ("moderator_user_login", "moderator_user_name"):
+            if not _safe_eventsub_text(event.get(key), maximum=256):
+                raise TwitchEventSubError("EventSub suspicious-user moderator details are invalid.")
+            data[key] = event[key]
+        data["moderator_user_id"] = event["moderator_user_id"]
     status = event.get("low_trust_status")
     if status not in {"active_monitoring", "restricted", "no_treatment"} or (event_type.endswith(".message") and status == "no_treatment"):
         raise TwitchEventSubError("EventSub suspicious-user status is invalid.")
