@@ -6319,3 +6319,33 @@ class TwitchEnumPayloadTypeRegressionTests(unittest.TestCase):
                 self.assertEqual(NativeActionTriggerRouter().route(event, [
                     action("suspicious", "channel.suspicious_user"),
                 ]), [])
+
+
+class TwitchStreamAndPollEnumTypeRegressionTests(unittest.TestCase):
+    def test_stream_online_rejects_non_string_stream_type(self):
+        for index, stream_type in enumerate((None, 1, [], {}, ["live"])):
+            with self.subTest(stream_type=stream_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="stream.online",
+                    channel_id="100", actor_id="100", occurred_at=None,
+                    delivery_id=f"stream-type-{index}",
+                    data={"broadcaster_user_id": "100", "stream_id": "stream-1",
+                          "stream_type": stream_type},
+                )
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("stream-online", "stream.online"),
+                ]), [])
+
+    def test_poll_rejects_non_string_status(self):
+        for index, status in enumerate((None, 1, [], {}, ["ACTIVE"])):
+            with self.subTest(status=status):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.poll.progress", channel_id="100",
+                    actor_id="100", occurred_at=None,
+                    delivery_id=f"poll-status-{index}",
+                    data={"broadcaster_user_id": "100", "status": status},
+                )
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("poll", "channel.poll"),
+                ]), [])
