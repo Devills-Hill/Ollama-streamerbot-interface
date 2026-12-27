@@ -985,3 +985,7 @@
 
 ## 2026-12-27 — Validate broadcaster IDs for Twitch subscriber and follower reads
 - Added numeric broadcaster-ID validation at the runtime boundary for subscriber count, follower count and latest-follower reads. Malformed IDs are rejected before adapter/session or OAuth-grant lookup; added focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Validate native Twitch profile lookup identities
+- Profile lookup now requires exactly one valid Twitch login or numeric user ID and rejects malformed values before Helix client/token access. Added focused boundary regression coverage. Tests added, not executed.

@@ -5989,6 +5989,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def get_twitch_user_profile(self, *, login: str | None = None,
                                 user_id: str | None = None):
         """Return a minimized public Helix profile when native viewer lookup is enabled."""
+        if (login is None) == (user_id is None):
+            raise ValueError("Provide exactly one Twitch login or user ID.")
+        if login is not None and (
+            not isinstance(login, str)
+            or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
+        ):
+            raise ValueError("A valid Twitch login is required.")
+        if user_id is not None and (
+            not isinstance(user_id, str)
+            or re.fullmatch(r"[0-9]{1,32}", user_id) is None
+        ):
+            raise ValueError("A numeric Twitch user ID is required.")
         settings = self.settings_provider()
         if settings.get("native_twitch_viewer_lookup_enabled") is not True:
             raise PermissionError("Native Twitch viewer lookup is disabled.")

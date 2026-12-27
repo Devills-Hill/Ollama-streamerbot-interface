@@ -4645,6 +4645,24 @@ class HeadlessRuntimeTests(unittest.TestCase):
         native.get_streams.assert_not_called()
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_profile_lookup_rejects_malformed_identity_before_token_lookup(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
+        native = Mock()
+        with patch.object(runtime, "_get_native_twitch_helix_client", return_value=native):
+            for kwargs in (
+                {}, {"login": "valid", "user_id": "123"},
+                {"login": ""}, {"login": "bad login"},
+                {"login": "x" * 26}, {"user_id": ""},
+                {"user_id": "not-numeric"}, {"user_id": "1" * 33},
+                {"user_id": 123},
+            ):
+                with self.subTest(kwargs=kwargs):
+                    with self.assertRaises(ValueError):
+                        runtime.get_twitch_user_profile(**kwargs)
+        native.get_user_profile.assert_not_called()
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_viewer_lookup_uses_helix_without_compatibility_connection(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
