@@ -6205,6 +6205,24 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
             self.assertTrue(captured["status"].startswith("400 "), body.decode())
 
 
+    def test_stale_review_cursor_returns_conflict(self):
+        headers = {"Content-Type": "application/json"}
+        service = Mock()
+        service.interrupted_invocation_review_snapshot.side_effect = ValueError(
+            "Review records changed while browsing; refresh the list to continue."
+        )
+        runtime = Mock()
+        runtime.native_action_service = service
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "RUNTIME", runtime):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({
+                    "operation": "list", "page_size": 25,
+                    "cursor": "4|2026-12-26T10:00:00Z|" + "a" * 64,
+                }).encode())
+        self.assertTrue(captured["status"].startswith("409 "), body.decode())
+        self.assertFalse(json.loads(body)["replayed"])
+
     def test_list_forwards_stable_cursor_and_rejects_mixed_offset_parameters(self):
         headers = {"Content-Type": "application/json"}
         service = Mock()
