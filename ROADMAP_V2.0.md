@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch stream marker EventSub integration
+- Added strict `channel.stream_marker` v1 normalization and broadcaster identity validation, automatic optional-session subscription reconciliation and health reporting, plus runtime `StreamMarker` event envelopes. Subscription uses the broadcaster `user_id` condition and the existing `channel:manage:broadcast` authorization. Action trigger catalogue exposure and focused regression tests added.
+
 ## 2026-12-27 — Native Twitch channel update EventSub integration
 - Added `channel.update` v2 normalization with broadcaster identity, timestamp, title, language, category and content-label validation; wired optional-session subscription reconciliation and health reporting, runtime `ChannelUpdate` envelopes, native metadata filters and catalogue exposure. Twitch documents this event as requiring no additional authorization scope. Added focused EventSub/router/catalogue tests (not executed).
 
