@@ -1481,6 +1481,45 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Percentage Of operation is invalid.")
         return None
 
+    def unary_numeric_variable(config: Mapping[str, Any], context: ExecutionContext,
+                               cancellation: threading.Event, *, absolute: bool) -> StepExecutionOutcome | None:
+        operation = "Absolute Value" if absolute else "Negate"
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name"}:
+            return StepExecutionOutcome(f"{operation} configuration is invalid.")
+        name = config.get("name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        try:
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            value = current.value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(value, float) and not math.isfinite(value):
+                return StepExecutionOutcome("Variable value must be finite.")
+            result = abs(value) if absolute else -value
+            if isinstance(result, float) and not math.isfinite(result):
+                return StepExecutionOutcome(f"{operation} result must be finite.")
+            if isinstance(result, int) and result.bit_length() > 1048576:
+                return StepExecutionOutcome(f"{operation} result exceeds the supported size.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome(f"Variable {operation.lower()} operation is invalid.")
+        return None
+
+    def absolute_variable(config: Mapping[str, Any], context: ExecutionContext,
+                          cancellation: threading.Event) -> StepExecutionOutcome | None:
+        return unary_numeric_variable(config, context, cancellation, absolute=True)
+
+    def negate_variable(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        return unary_numeric_variable(config, context, cancellation, absolute=False)
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1574,6 +1613,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.increase-percentage", increase_percentage_variable)
     registry.register("core.variables.decrease-percentage", decrease_percentage_variable)
     registry.register("core.variables.percentage-of", percentage_of_variable)
+    registry.register("core.variables.absolute", absolute_variable)
+    registry.register("core.variables.negate", negate_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
