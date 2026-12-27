@@ -3143,30 +3143,49 @@ class TwitchEventSubWebSocketClient:
             )
             if self._stop.is_set():
                 return result
-            states = [self.optional_subscription_status.get(name, {}).get("status")
-                      for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")]
-            if states and all(state == "enabled" for state in states):
-                self.broadcaster_subscriptions_status = "enabled"
-                self.broadcaster_subscriptions_error = ""
-            else:
-                self.broadcaster_subscriptions_status = (
-                    "partial" if any(state in {"enabled", "partial"} for state in states)
-                    else "unavailable"
-                )
-                failures = [self.optional_subscription_status[name]["reason"]
-                            for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")
-                            if self.optional_subscription_status.get(name, {}).get("status") != "enabled"]
-                self.broadcaster_subscriptions_error = failures[0] if failures else "Unavailable"
-                result["broadcaster_subscriptions"] = {
-                    "status": "partial" if any(state in {"enabled", "partial"} for state in states) else "unavailable",
-                    "reason": self.broadcaster_subscriptions_error,
-                }
+            aggregate = self._publish_broadcaster_subscription_health(
+                session_id, session_generation,
+            )
+            if aggregate is None:
+                return result
+            if aggregate["status"] != "enabled":
+                result["broadcaster_subscriptions"] = aggregate
         with self._status_lock:
             if (self._session_id == session_id
                     and self._session_generation == session_generation
                     and not self._stop.is_set()):
                 self._session_ready = True
         return result
+
+    def _publish_broadcaster_subscription_health(self, session_id, session_generation):
+        """Publish aggregate health only while the originating session owns it."""
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation")
+        with self._status_lock:
+            if (session_id != self._session_id
+                    or session_generation != self._session_generation
+                    or self._stop.is_set()):
+                return None
+            states = [
+                self.optional_subscription_status.get(name, {}).get("status")
+                for name in families
+            ]
+            if states and all(state == "enabled" for state in states):
+                self.broadcaster_subscriptions_status = "enabled"
+                self.broadcaster_subscriptions_error = ""
+                return {"status": "enabled", "reason": ""}
+            status = (
+                "partial" if any(state in {"enabled", "partial"} for state in states)
+                else "unavailable"
+            )
+            failures = [
+                self.optional_subscription_status.get(name, {}).get("reason", "")
+                for name in families
+                if self.optional_subscription_status.get(name, {}).get("status") != "enabled"
+            ]
+            reason = next((item for item in failures if item), "Unavailable")
+            self.broadcaster_subscriptions_status = status
+            self.broadcaster_subscriptions_error = reason
+            return {"status": status, "reason": reason}
 
     def _retry_required_chat_subscription(self):
         """Repair the required chat contract on the live socket worker."""
