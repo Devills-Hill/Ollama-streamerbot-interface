@@ -403,8 +403,10 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "rejected", detail="AutoMod settings must contain supported setting fields.")
         if any(isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 4 for value in settings.values()):
             return DeliveryResult("twitch", "twitch", "rejected", detail="AutoMod levels must be integers from 0 through 4.")
-        if "overall_level" in settings and len(settings) != 1:
-            return DeliveryResult("twitch", "twitch", "rejected", detail="Overall AutoMod level cannot be combined with individual category levels.")
+        category_fields = fields - {"overall_level"}
+        if (("overall_level" in settings and len(settings) != 1)
+                or ("overall_level" not in settings and set(settings) != category_fields)):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Set one overall level or provide every individual AutoMod category to avoid resetting omitted categories.")
         moderator_id = _authorized_moderator_id(self.oauth)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
