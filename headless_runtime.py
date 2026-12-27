@@ -4111,9 +4111,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and isinstance(data.get("meta"), dict)
             and data["meta"].get("provider") == "twitch"
         )
+        native_moderation_event = (
+            source.casefold() == "twitch" and event_type.casefold() in {"ban", "unban"}
+            and isinstance(data.get("meta"), dict) and data["meta"].get("provider") == "twitch"
+        )
         if (route == "ignore" and not native_follow_event and not native_raid_event
                 and not native_subscription_event and not native_reward_event
-                and not native_reward_update_event and not native_ad_break_event):
+                and not native_reward_update_event and not native_ad_break_event\n                and not native_moderation_event):
             return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
@@ -4352,6 +4356,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native reward redemption action dispatch was blocked: {type(exc).__name__}.")
+        if native_moderation_event:
+            user = data.get("user") if isinstance(data.get("user"), dict) else {}
+            moderator = data.get("moderator") if isinstance(data.get("moderator"), dict) else {}
+            try:
+                self._dispatch_native_action_event(NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.ban" if event_type.casefold() == "ban" else "channel.unban",
+                    channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
+                    actor_id=user.get("userId") if isinstance(user.get("userId"), str) else None,
+                    occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                    delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                    data={"broadcaster_user_id": data["meta"].get("channel_id"), "user_id": user.get("userId"),
+                          "user_login": user.get("userLogin"), "user_name": user.get("userName"),
+                          "moderator_user_id": moderator.get("userId"), "moderator_user_login": moderator.get("userLogin"),
+                          "moderator_user_name": moderator.get("userName"), "reason": data.get("reason", ""),
+                          "is_permanent": data.get("is_permanent"), "ends_at": data.get("ends_at")}),
+                    safety_check=lambda: self._native_action_safety_check(generation), generation=generation)
+            except (TypeError, ValueError, PermissionError) as exc:
+                self._log(f"Native Twitch moderation action dispatch was blocked: {type(exc).__name__}.")
         if native_ad_break_event:
             requester = data.get("requestor") if isinstance(data.get("requestor"), dict) else {}
             broadcaster = data.get("broadcaster") if isinstance(data.get("broadcaster"), dict) else {}
