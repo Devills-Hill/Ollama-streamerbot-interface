@@ -6927,9 +6927,11 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
 
         self.assertEqual(runtime.list_twitch_custom_reward_redemptions(
             "channel-1", "reward-1", status="UNFULFILLED", first=25, after="cursor-prev",
+            redemption_id="redemption-42",
         ), page)
         lookup.assert_called_once_with(
             "reward-1", status="UNFULFILLED", first=25, after="cursor-prev",
+            redemption_id="redemption-42",
         )
 
         with self.assertRaises(PermissionError):
