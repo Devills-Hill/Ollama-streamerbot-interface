@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate Twitch redemption lifecycle before dispatch
+- Added shared creation/update validators to the durable redemption ledger and invoked them in the provider adapter before runtime callback admission. Malformed lifecycle status, identity or timestamp now fails before a command/action can be queued; the delivery remains unclaimed for corrected retry. Added adapter regression coverage for invalid creation and update states. Tests added, not executed.
+
 ## 2026-12-27 — Enforce Twitch redemption creation lifecycle
 - Tightened the durable redemption ledger so creation notifications can only establish the initial `unfulfilled` state. Terminal `fulfilled`/`canceled`, unknown and noncanonical statuses are rejected before the delivery ID is claimed, preserving terminal transitions for update notifications or authoritative Helix reconciliation. Added focused regression coverage. Tests added, not executed.
 
