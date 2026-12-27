@@ -1,3 +1,6 @@
+## 2026-12-27 — Core JSON array counting
+- Added `core.json.array-count` to count exact JSON-value occurrences into an integer variable and structured result. Includes cancellation, strict config validation, persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
+
 ## 2026-12-27 — Core JSON array membership
 - Added `core.json.array-contains` to test exact JSON-value membership and publish a boolean destination variable plus structured result. Includes cancellation, strict config validation, persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
 
