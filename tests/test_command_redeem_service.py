@@ -80,6 +80,20 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 (False, "invalid_redemption_update"))
             self.assertEqual(store.snapshot()["revision"], 0)
 
+    def test_submit_rejects_excessively_nested_context_without_raising(self):
+        service = NativeDispatchService()
+        context = {"kind": "command"}
+        nested = []
+        cursor = nested
+        for _ in range(1500):
+            child = []
+            cursor.append(child)
+            cursor = child
+        context["untrusted"] = nested
+        self.assertEqual(service.submit("deep-context-event", valid_profile(), context),
+                         (False, "invalid_context"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_durable_delivery_claim_suppresses_replay_after_service_restart(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "dedupe.json"
