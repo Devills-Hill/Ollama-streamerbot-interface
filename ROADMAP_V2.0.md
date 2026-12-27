@@ -1,3 +1,7 @@
+- 2026-12-27 — Fail closed on malformed AutoMod decision status types
+- Runtime-envelope mapping now rejects non-string and unhashable decision values with the documented validation error instead of leaking `TypeError`. Added regressions for null, numeric, list and object status values.
+- Tests added but not executed.
+
 - 2026-12-27 — Enforce AutoMod trigger identity and decision scope
 - Native AutoMod trigger matching now independently verifies the broadcaster/channel binding and viewer/actor identity, and rejects unknown decision states even when no optional filters are configured. Added regressions for cross-channel, mismatched-viewer and invalid-decision events.
 - Tests added but not executed.
