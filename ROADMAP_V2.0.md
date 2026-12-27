@@ -1,3 +1,6 @@
+## 2026-12-27 — Resume bounded Twitch redemption recovery across runs
+- EventSub durable state now stores up to 20 validated per-reward Helix cursors with the overflow-window timestamps. Recovery resumes from a saved cursor only when its loss window still matches, checkpoints each page, clears progress when a reward scan completes or reaches the older-window boundary, and reports when durable checkpointing is unavailable. Repeated cursors are detected including the initial resume cursor. Added tests for cursor validation/bounds and adapter resume/cleanup. Tests added, not executed.
+
 ## 2026-12-27 — Report incomplete Twitch overflow-history scans
 - Provider recovery now distinguishes complete scans from partial scans. It reports when managed rewards exceed the configured reward limit, when a five-page redemption cursor remains, or when reward/cursor metadata is malformed. Results include reward/page coverage and structured partial reasons. The API returns HTTP 206 for partial recovery and audits scan coverage; the dashboard explains incomplete results instead of presenting them as complete. Added adapter and UI contract tests. Tests added, not executed.
 
