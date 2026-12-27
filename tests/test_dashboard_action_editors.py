@@ -18,6 +18,16 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('}else if(step.type==="twitch.stream_marker.create"){', source)
         self.assertIn('}else if(step.type==="twitch.raid.create"){', source)
 
+    def test_twitch_chat_color_editor_exposes_named_colors_and_serializes_color(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        palette = (root / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('}else if(step.type==="twitch.chat.color.set"){', source)
+        self.assertIn('color.value=step.config.color||"blue";', source)
+        self.assertIn('readStepConfig=()=>({color:color.value});', source)
+        self.assertIn('"user:manage:chat_color"', source)
+        self.assertIn('<option value="twitch.chat.color.set">Set Twitch chat username color</option>', palette)
+
     def test_channel_metadata_editors_preserve_round_trip_contracts(self):
         source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('}else if(step.type==="twitch.channel.set_language"){', source)
