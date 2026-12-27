@@ -128,6 +128,9 @@ def build_command_context(data: dict[str, Any], random_values: dict[str, Any] | 
     return {
         "kind": "command",
         "event_type": "Command.Triggered",
+        # Streamer.bot's id identifies the command resource, not this event
+        # delivery. Keep the distinction explicit for profile logic and logs.
+        "command_resource_id": event.get("id") or "",
         "command": event.get("command") or "",
         "user": user.get("display") or user.get("name") or "",
         "user_name": user.get("name") or "",
