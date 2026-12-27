@@ -5553,3 +5553,21 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
         client._serve(object())
 
         self.assertEqual(dispatched, [])
+    def test_retired_generation_is_rejected_at_notification_admission(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "session-2"
+            client._session_generation = 5
+        before = client._notification_diagnostics_snapshot()
+        client._handle_frame(
+            {"metadata": {"message_type": "notification",
+                          "subscription_type": "unsupported"}},
+            expected_session_id="session-1",
+            expected_session_generation=4,
+        )
+        after = client._notification_diagnostics_snapshot()
+        self.assertEqual(after, before)
+
