@@ -4916,6 +4916,37 @@ class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
         self.assertEqual(client._required_chat_retry_state["status"], "stopped")
         self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
 
+    def test_required_chat_recovery_releases_claim_when_stop_races_with_success(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+
+        class StopAfterReconcile:
+            def reconcile_subscriptions(inner, *args, **kwargs):
+                client._stop.set()
+                return {
+                    "matched": [{"subscription_id": "chat-subscription"}],
+                    "created": [], "missing": [],
+                }
+
+        client.subscription_client = StopAfterReconcile()
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._required_chat_spec = {
+            "type": CHAT_MESSAGE_TYPE, "condition": {}, "transport": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 2, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_required_chat_subscription()
+
+        self.assertEqual(client._required_chat_retry_state["status"], "stopped")
+        self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
+
     def test_optional_shutdown_releases_all_claimed_retries(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
