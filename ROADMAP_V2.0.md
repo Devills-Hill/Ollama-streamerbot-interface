@@ -1696,4 +1696,4 @@
 
 ## 2026-12-27 — Add paginated native Twitch recent-follower reads
 - Added a bounded, broadcaster-authorized recent-follower page API (1–100 records) with opaque cursor validation, minimized identity output, strict record/total validation, duplicate rejection and response cleanup.
-- Exposed the read through the headless runtime behind the viewer-lookup setting and a pre-dispatch broadcaster-scope/session check. Added adapter regressions; tests not executed.
+- Exposed the read through the headless runtime behind the viewer-lookup setting and a pre-dispatch broadcaster-scope/session check. Added adapter and runtime authorization/input regressions; tests not executed.
