@@ -463,3 +463,7 @@
 
 ## 2026-12-27 — Add broadcaster-login filters to native Twitch Shoutout Actions
 - Shoutout Actions now support exact source and target broadcaster login matching alongside existing broadcaster ID filters. Login values are bounded and control-character-safe; absent or mismatched event identities fail closed. Added create/receive and malformed-filter regressions; tests added, not executed.
+
+
+## 2026-12-27 — Add moderator identity filters to native Twitch Shoutout Actions
+- Shoutout create Actions can now match the initiating moderator by exact user ID and login. Filters are bounded, control-character-safe, and fail closed for absent or mismatched identities; receive events cannot satisfy moderator filters. Added focused regression coverage; tests added, not executed.

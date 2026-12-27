@@ -1854,6 +1854,30 @@ class NativeShoutoutTriggerTests(unittest.TestCase):
         self.assertEqual(router.route(event, rejected), [])
 
 
+    def test_shoutout_create_moderator_identity_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.shoutout.create", channel_id="123", account_id="123",
+            actor_id="moderator-1", occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="shoutout-moderator",
+            data={"viewer_count": 8, "to_broadcaster_user_id": "456",
+                  "to_broadcaster_user_login": "targetchannel",
+                  "moderator_user_id": "moderator-1",
+                  "moderator_user_login": "modlogin"})
+        matching = action("moderator", "channel.shoutout", config={
+            "moderator_user_id": "moderator-1", "moderator_user_login": "modlogin"})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        rejected = [
+            action("wrong-moderator", "channel.shoutout",
+                config={"moderator_user_id": "moderator-2"}),
+            action("wrong-login", "channel.shoutout",
+                config={"moderator_user_login": "othermod"}),
+            action("malformed", "channel.shoutout",
+                config={"moderator_user_login": None}),
+        ]
+        self.assertEqual(router.route(event, rejected), [])
+
+
 class NativeSharedChatTriggerTests(unittest.TestCase):
     def test_shared_chat_lifecycle_host_and_participant_filters(self):
         router=NativeActionTriggerRouter()

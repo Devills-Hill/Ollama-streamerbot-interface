@@ -283,7 +283,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.shared_chat":
             allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "participant_user_id", "participant_user_login", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
-            allowed = common_keys | {"event_types", "minimum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "to_broadcaster_user_id", "to_broadcaster_user_login"}
+            allowed = common_keys | {"event_types", "minimum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "to_broadcaster_user_id", "to_broadcaster_user_login", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains"}
         elif trigger.get("type") == "channel.hype_train":
@@ -959,7 +959,8 @@ class NativeActionTriggerRouter:
                 if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0 or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < minimum:
                     return False
             for key in ("from_broadcaster_user_id", "from_broadcaster_user_login",
-                        "to_broadcaster_user_id", "to_broadcaster_user_login"):
+                        "to_broadcaster_user_id", "to_broadcaster_user_login",
+                        "moderator_user_id", "moderator_user_login"):
                 if key in config and (
                         not isinstance(config[key], str) or not config[key]
                         or len(config[key]) > 256
