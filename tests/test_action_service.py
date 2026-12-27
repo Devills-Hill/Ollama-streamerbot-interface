@@ -5341,7 +5341,7 @@ class TwitchRedemptionExactRecoveryLookupTests(unittest.TestCase):
                 self.assertTrue(outcome.has_result)
                 self.assertEqual(outcome.result["redemptions"], page["redemptions"])
                 self.assertEqual(calls, [(("123", "reward-1"), {
-                    "status": "FULFILLED", "first": 1, "after": None,
+                    "status": None, "first": 1, "after": None,
                     "redemption_id": "redemption-1",
                 })])
             finally:
