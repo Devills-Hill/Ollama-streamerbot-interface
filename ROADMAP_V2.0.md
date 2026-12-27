@@ -207,3 +207,6 @@
 
 ## 2026-12-27 — Verify nested moderator identity from real EventSub envelope shape
 - Adjusted the native lifecycle dispatch matrix to model Shield Mode's nested moderator object rather than a synthetic flat ID, asserting the generic Action event carries the actual moderator actor. Test added, not executed.
+
+## 2026-12-27 — Broaden native Twitch actor identity aliases
+- Extended generic EventSub Action dispatch to recognize additional Twitch adapter identity aliases (target/banned user, requestor, and nested target/gifter/subscriber identities) while retaining the existing trusted envelope boundary. Tests not executed.

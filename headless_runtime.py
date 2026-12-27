@@ -4803,22 +4803,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # envelopes so common actor_id filters work for native triggers.
             actor_id = next((
                 data.get(key) for key in (
-                    "user_id", "actor_id", "target_user_id",
-                    "moderator_user_id", "requester_user_id",
-                    "requestor_user_id", "userId", "moderatorId",
+                    "user_id", "actor_id", "target_user_id", "targetUserId",
+                    "banned_user_id", "moderator_user_id", "requester_user_id",
+                    "requestor_user_id", "requestorId", "userId", "userID", "moderatorId",
                 )
                 if isinstance(data.get(key), str) and data.get(key).strip()
             ), None)
             if actor_id is None:
                 for identity_key in (
                     "user", "chatter", "moderator", "requestor", "requester",
+                    "target_user", "banned_user", "gifter", "subscriber",
                     "from_broadcaster", "to_broadcaster",
                 ):
                     identity = data.get(identity_key)
                     if not isinstance(identity, dict):
                         continue
                     actor_id = next((
-                        identity.get(key) for key in ("userId", "id", "user_id")
+                        identity.get(key) for key in ("userId", "userID", "id", "user_id")
                         if isinstance(identity.get(key), str) and identity.get(key).strip()
                     ), None)
                     if actor_id is not None:
