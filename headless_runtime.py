@@ -5476,9 +5476,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The active native Twitch broadcaster session is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before redemption lookup.")
-        return adapter.list_custom_reward_redemptions_page(
+        page = adapter.list_custom_reward_redemptions_page(
             reward_id, status=status, first=first, after=after,
         )
+        if (not self._active_provider_adapter_is_current(adapter)
+                or self.native_twitch_adapter is not adapter
+                or broadcaster_id != adapter.broadcaster_user_id):
+            raise PermissionError("The active Twitch session changed during redemption lookup.")
+        return page
 
     def update_twitch_custom_reward_redemption(
         self, broadcaster_id: str, reward_id: str, redemption_id: str, status: str,
