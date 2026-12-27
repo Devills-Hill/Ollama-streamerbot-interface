@@ -1,3 +1,6 @@
+## 2026-12-27 — Atomic validation of Twitch reconciliation pages
+- Reconciliation now validates every record in a Helix response before applying any local status changes. Malformed or mismatched later records therefore cannot leave earlier records partially applied while the batch remains checkpointed. Also fixed response-size validation to respect the persisted batch length rather than a later retry's batch-size argument. Added a malformed-second-record regression test. Tests added, not executed.
+
 ## 2026-12-27 — Serialize concurrent Twitch redemption reconciliation
 - Added a dedicated run lock around the entire reconciliation pass, including checkpoint selection, Helix I/O, status application and checkpoint clearing. Concurrent scheduler/manual invocations can no longer process or clear the same durable work unit simultaneously. Added a threaded regression test asserting API calls never overlap. Tests added, not executed.
 
