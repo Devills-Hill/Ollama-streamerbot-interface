@@ -37,6 +37,10 @@ EVENT_TRIGGER_TYPES = {
     "channel.goal.begin": {"channel.goal"},
     "channel.goal.progress": {"channel.goal"},
     "channel.goal.end": {"channel.goal"},
+    "channel.charity_campaign.start": {"channel.charity"},
+    "channel.charity_campaign.progress": {"channel.charity"},
+    "channel.charity_campaign.stop": {"channel.charity"},
+    "channel.charity_campaign.donate": {"channel.charity"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -211,6 +215,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"event_types", "minimum_points", "minimum_users", "winning_outcome_id"}
         elif trigger.get("type") == "channel.goal":
             allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
+        elif trigger.get("type") == "channel.charity":
+            allowed = common_keys | {"event_types", "currency", "minimum_amount"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
@@ -657,6 +663,20 @@ class NativeActionTriggerRouter:
             if "minimum_total" in config:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
+                    return False
+        if trigger.get("type") == "channel.charity":
+            kind = event.event_type.rsplit(".", 1)[-1]
+            kinds = config.get("event_types")
+            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(not isinstance(v, str) or v not in {"start","progress","stop","donate"} for v in kinds) or kind not in kinds):
+                return False
+            amount = event.data.get("amount") if kind == "donate" else event.data.get("current_amount")
+            if "currency" in config and (not isinstance(config["currency"], str) or not isinstance(amount, Mapping) or amount.get("currency") != config["currency"]):
+                return False
+            if "minimum_amount" in config:
+                minimum = config["minimum_amount"]
+                if (isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0
+                        or not isinstance(amount, Mapping) or isinstance(amount.get("value"), bool)
+                        or not isinstance(amount.get("value"), int) or amount["value"] < minimum):
                     return False
         if trigger.get("type") == "channel.goal":
             kind = event.event_type.rsplit(".", 1)[-1]
