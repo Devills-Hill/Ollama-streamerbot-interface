@@ -406,7 +406,7 @@ class NativeActionTriggerRouter:
                 aliases = config["commands"]
                 if (not isinstance(aliases, list) or not aliases or len(aliases) > 25
                         or any(not isinstance(item, str)
-                               or not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", item)
+                               or not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item)
                                for item in aliases)
                         or len({item.casefold() for item in aliases}) != len(aliases)):
                     return False
@@ -868,15 +868,15 @@ class NativeActionTriggerRouter:
             if (not isinstance(text, str) or not isinstance(configured_commands, list)
                     or not configured_commands
                     or any(not isinstance(item, str)
-                           or not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", item)
+                           or not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item)
                            for item in configured_commands)
                     or len(configured_commands) > 25
                     or len({item.casefold() for item in configured_commands}) != len(configured_commands)):
                 return False
             actual = text.strip().split(maxsplit=1)[0] if text.strip() else ""
-            # Native Twitch command/redeem dispatch uses the same explicit
-            # bang-prefix and ASCII command-name grammar before profile lookup.
-            if not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", actual):
+            # Command triggers accept bounded punctuation prefixes, matching
+            # the configurable prefix used by native Twitch command dispatch.
+            if not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", actual):
                 return False
             if config.get("case_sensitive") is True:
                 if actual not in configured_commands:
@@ -1775,11 +1775,15 @@ class NativeActionTriggerRouter:
                         if isinstance(raw_text, str) and len(raw_text) <= 500:
                             command_parts = raw_text.strip().split(None, 1)
                             command_token = command_parts[0] if command_parts else ""
-                            if re.fullmatch(r"![A-Za-z0-9_-]{1,120}", command_token):
+                            command_match = re.fullmatch(
+                                r"([^A-Za-z0-9_\s]{1,8})([A-Za-z0-9_-]{1,120})",
+                                command_token,
+                            )
+                            if command_match:
                                 command_arguments = command_parts[1] if len(command_parts) > 1 else ""
                                 action_arguments.update({
                                     "command": command_token,
-                                    "commandName": command_token[1:],
+                                    "commandName": command_match.group(2),
                                     "arguments": command_arguments,
                                     "argumentCount": len(command_arguments.split()),
                                 })
