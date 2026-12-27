@@ -217,6 +217,7 @@ class NativeActionService:
         self.twitch_content_classification_labels_update = twitch_content_classification_labels_update
         if twitch_channel_category_update is not None and not callable(twitch_channel_category_update): raise ValueError("Twitch channel category updater must be callable.")
         self.twitch_channel_category_update = twitch_channel_category_update
+        self.twitch_channel_language_update = twitch_channel_language_update
         if twitch_channel_tags_update is not None and not callable(twitch_channel_tags_update): raise ValueError('Twitch channel tags updater must be callable.')
         self.twitch_channel_tags_update = twitch_channel_tags_update
         if twitch_clip_create is not None and not callable(twitch_clip_create): raise ValueError("Twitch clip creator must be callable.")
@@ -2824,6 +2825,33 @@ class NativeActionService:
             if isinstance(result,dict): values.update(result)
             return StepExecutionOutcome(result=values,has_result=True)
 
+        def twitch_channel_set_language(config,context,cancellation):
+            context.variables.set("twitchChannelLanguageUpdated",False)
+            context.variables.set("twitchChannelLanguageOutcomeUnknown",False)
+            if cancellation.is_set() or not callable(self.twitch_channel_language_update): return StepExecutionOutcome("Native Twitch channel language update is unavailable.")
+            safety=context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context,cancellation,safety)(): return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch channel updates.")
+            try:
+                bid=config.get("broadcaster_id")
+                if bid: bid=interpolate_template(bid,context.arguments,context.variables)
+                else:
+                    b=context.arguments.lookup("broadcaster_id"); ch=context.arguments.lookup("channel_id"); bid=b.value if b.found else ch.value if ch.found else None
+                language=interpolate_template(config.get("language",""),context.arguments,context.variables)
+                if not isinstance(bid,str) or not bid.isdigit() or len(bid)>32: raise ValueError("A configured Twitch broadcaster ID is required.")
+                result=self.twitch_channel_language_update(bid,language)
+            except PermissionError: return StepExecutionOutcome("The broadcaster account is missing channel:manage:broadcast.")
+            except ValueError as exc: return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown=getattr(exc,"outcome_unknown",False) is True
+                context.variables.set("twitchChannelLanguageOutcomeUnknown",unknown)
+                if unknown: return StepExecutionOutcome("Channel language outcome unknown. Verify Twitch before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
+                return StepExecutionOutcome("Twitch rejected the channel language update.")
+            context.variables.set("twitchChannelLanguageUpdated",True)
+            values={"confirmed":True,"broadcaster_id":bid,"language":language}
+            if isinstance(result,dict): values.update(result)
+            return StepExecutionOutcome(result=values,has_result=True)
+
+
         def twitch_channel_set_tags(config,context,cancellation):
             context.variables.set("twitchChannelTagsUpdated",False)
             context.variables.set("twitchChannelTagsOutcomeUnknown",False)
@@ -3226,6 +3254,7 @@ class NativeActionService:
             ("twitch.channel.set_content_classification_labels", twitch_channel_set_content_classification_labels),
             ("twitch.channel.set_category", twitch_channel_set_category),
             ("twitch.channel.set_tags", twitch_channel_set_tags),
+            ("twitch.channel.set_language", twitch_channel_set_language),
             ("twitch.clip.create", twitch_clip_create),
             ("twitch.stream_marker.create", twitch_stream_marker_create),
             ("twitch.shoutout.create", twitch_shoutout),

@@ -7015,6 +7015,12 @@ void initialiseDashboardAccess();
       const delay=make("input");delay.type="checkbox";delay.checked=step.config.has_delay===true;
       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Add short delay"),delay,make("p","Creates one clip from the broadcaster's current live stream. Requires the matching broadcaster grant with clips:edit. A timeout or unreadable acknowledgement may still have created a clip; check Twitch Clips before retrying."));
       readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),has_delay:delay.checked});
+     }else if(step.type==="twitch.channel.set_language"){
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional broadcaster ID";
+      const language=make("input");language.maxLength=3;language.minLength=2;language.pattern="[a-z]{2,3}";language.value=step.config.language||"en";language.placeholder="Language code, e.g. en";
+      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Language code (2-3 lowercase letters)"),language,
+       make("p","Updates the channel's broadcast language using the matching broadcaster's channel:manage:broadcast grant. Verify Twitch before retrying an ambiguous outcome."));
+      readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),language:language.value.trim()});
      }else if(step.type==="twitch.channel.set_tags"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional broadcaster ID";
       const tags=make("textarea");tags.rows=4;tags.value=Array.isArray(step.config.tags)?step.config.tags.join("\n"):"";

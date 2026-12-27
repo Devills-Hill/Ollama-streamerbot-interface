@@ -809,6 +809,38 @@ class TwitchHelixClient:
         return {"poll_id": poll_id, "broadcaster_id": ids[0], "status": "TERMINATED"}
 
 
+    def update_channel_language(self, broadcaster_id: str, language: str, access_token: str) -> bool:
+        """Set the broadcaster language using channel:manage:broadcast."""
+        ids = self._values([broadcaster_id], "user ID")
+        if re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if (not isinstance(language, str) or not re.fullmatch(r"[a-z]{2,3}", language.strip())
+                or len(language.strip()) > 3):
+            raise ValueError("A Twitch broadcaster language must be a 2-3 letter lowercase language code.")
+        if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) == 127 for char in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response = self._session.patch(
+                CHANNELS_URL, params=[("broadcaster_id", ids[0])],
+                json={"broadcaster_language": language.strip()},
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False,
+            )
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have applied the channel language; verify before retrying.") from None
+        try:
+            status = response.status_code
+            if status == 204: return True
+            if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
+            if status == 429: raise TwitchHelixRateLimitError("Twitch channel language update is rate limited; no automatic retry was made.")
+            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have applied the channel language; verify before retrying.")
+            raise TwitchHelixRequestError("Twitch rejected the channel language update.")
+        finally:
+            response.close()
+
+
     def update_channel_tags(self, broadcaster_id: str, tags: Iterable[str], access_token: str) -> bool:
         """Replace broadcaster channel tags using channel:manage:broadcast."""
         ids = self._values([broadcaster_id], "user ID")
