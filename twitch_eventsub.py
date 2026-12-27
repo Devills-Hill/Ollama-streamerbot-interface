@@ -2829,11 +2829,28 @@ class TwitchEventSubWebSocketClient:
         if desired_specs is not None and callable(
                 getattr(reconciliation_client, "reconcile_subscriptions", None)):
             with self._status_lock:
-                if (expected_session_generation is None
-                        or expected_session_generation == self._session_generation):
-                    self._optional_subscription_specs[name] = (
-                        reconciliation_client, copy.deepcopy(desired_specs)
-                    )
+                if (expected_session_generation is not None
+                        and expected_session_generation != self._session_generation):
+                    return
+                # Recovery passes only currently due contracts. Merge those
+                # replacements into the session's full family registry rather
+                # than dropping healthy siblings from future retry scheduling.
+                existing = self._optional_subscription_specs.get(name)
+                merged = {}
+                if existing is not None and existing[0] is reconciliation_client:
+                    merged.update({
+                        spec.get("type"): copy.deepcopy(spec)
+                        for spec in existing[1]
+                        if isinstance(spec, dict) and isinstance(spec.get("type"), str)
+                    })
+                merged.update({
+                    spec.get("type"): copy.deepcopy(spec)
+                    for spec in desired_specs
+                    if isinstance(spec, dict) and isinstance(spec.get("type"), str)
+                })
+                self._optional_subscription_specs[name] = (
+                    reconciliation_client, list(merged.values())
+                )
             value = {}
             reconcile = reconciliation_client.reconcile_subscriptions
             for index, desired in enumerate(desired_specs):
