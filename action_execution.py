@@ -1249,6 +1249,37 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable power operation is invalid.")
         return None
 
+    def round_variable(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) - {"name", "digits"} or "name" not in config:
+            return StepExecutionOutcome("Round Variable configuration is invalid.")
+        name = config.get("name")
+        digits = config.get("digits", 0)
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if isinstance(digits, bool) or not isinstance(digits, int) or not -15 <= digits <= 15:
+            return StepExecutionOutcome("Rounding digits must be an integer from -15 to 15.")
+        try:
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            value = current.value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(value, float) and not math.isfinite(value):
+                return StepExecutionOutcome("Variable value must be finite.")
+            if isinstance(value, int) and value.bit_length() > 65536:
+                return StepExecutionOutcome("Variable integer exceeds the supported size.")
+            result = round(value, digits)
+            if isinstance(result, float) and not math.isfinite(result):
+                return StepExecutionOutcome("Rounded value must be finite.")
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Variable rounding is invalid.")
+        return None
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1334,6 +1365,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.modulo", modulo_variable)
     registry.register("core.variables.absolute", absolute_variable)
     registry.register("core.variables.power", power_variable)
+    registry.register("core.variables.round", round_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
