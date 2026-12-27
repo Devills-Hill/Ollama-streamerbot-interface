@@ -1188,6 +1188,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("ChatCleared", "clear", "channel.chat.clear", "clear-1", "broadcaster_user_id"),
             ("ChatMessageDeleted", "delete", "channel.chat.message_delete", "message-1", "message_id"),
             ("ChatSettings", None, "channel.chat_settings.update", "settings-1", "broadcaster_user_id"),
+            ("ChatNotification", None, "channel.chat.notification", "notice-1", "notice_type"),
+            ("ChatMessageHeld", None, "channel.chat.user_message_hold", "held-1", "messageId"),
+            ("ChatMessageModerationUpdated", None, "channel.chat.user_message_update", "moderated-1", "status"),
         ]
         for runtime_type, event_kind, expected_type, item_id, payload_key in cases:
             runtime.native_action_service.dispatch_event.reset_mock()
