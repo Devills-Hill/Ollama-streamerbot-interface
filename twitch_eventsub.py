@@ -3088,6 +3088,7 @@ class TwitchEventSubWebSocketClient:
         # so it is safe to retry locally without risking ambiguous dispatch.
         self._notification_pending_admissions = OrderedDict()
         self._notification_pending_admission_limit = 64
+        self._notification_pending_admission_batch_size = 8
         self._notification_deduplication_limit = 4096
         if self._connection_history_path is not None:
             self._load_connection_history()
@@ -5520,7 +5521,11 @@ class TwitchEventSubWebSocketClient:
                         or self._session_generation != session_generation):
                     return 0
             retried = 0
-            for delivery_key, (event, fingerprint) in list(self._notification_pending_admissions.items()):
+            # Bound callback work per socket turn so a full recovery queue
+            # cannot monopolize the reader or delay keepalive processing.
+            pending_batch = list(self._notification_pending_admissions.items())[
+                :self._notification_pending_admission_batch_size]
+            for delivery_key, (event, fingerprint) in pending_batch:
                 try:
                     admitted = self.on_event(event)
                 except Exception:
