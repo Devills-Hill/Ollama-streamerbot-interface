@@ -2476,3 +2476,8 @@
 ## 2026-12-27 — Standardize event metadata in native action execution contexts
 - The trigger router now adds canonical provider/platform, event type, delivery ID, channel ID and account ID metadata to both `event.meta` and the top-level `event_meta` action argument. Existing non-conflicting metadata is retained and canonical fields take precedence, so dashboard-configured actions receive the same metadata contract without depending on provider-specific legacy envelope conversion.
 - Added Twitch Guest Star and provider-neutral custom-event context regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Enable nested event-field interpolation in action templates
+- Execution value lookup now supports case-sensitive dotted object paths and bounded numeric list indexes after exact-name lookup. Variable roots retain precedence over argument roots, exact dotted names remain compatible, and explicit nested null values remain distinguishable from missing paths.
+- Added regressions for nested Twitch event payloads, participant arrays, precedence, null handling and template interpolation. Tests added, not executed.
