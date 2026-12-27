@@ -258,7 +258,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"tier", "is_gift", "event_types", "user_id", "user_login"}
         elif trigger.get("type") == "channel.raid":
-            allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login"}
+            allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "target_channel_id", "target_channel_login"}
         elif trigger.get("type") == "channel.chat.notification":
             allowed = common_keys | {"notice_type", "message_contains", "system_message_contains", "anonymous"}
         elif trigger.get("type") == "channel.chat.message_moderation":
@@ -496,6 +496,13 @@ class NativeActionTriggerRouter:
                     or len(source_channel_login) > 256
                     or any(ord(char) < 32 or ord(char) == 127 for char in source_channel_login)):
                 return False
+        if trigger.get("type") == "channel.raid":
+            for key in ("target_channel_id", "target_channel_login"):
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key]
+                        or len(config[key]) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
+                    return False
         if trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             for key in ("reward_id", "reward_title", "status", "user_input_contains"):
                 limit = 500 if key == "user_input_contains" else 256
@@ -803,6 +810,12 @@ class NativeActionTriggerRouter:
                 return False
             if ("source_channel_login" in config
                     and event.data.get("from_broadcaster_user_login") != config["source_channel_login"]):
+                return False
+            if ("target_channel_id" in config
+                    and event.data.get("to_broadcaster_user_id") != config["target_channel_id"]):
+                return False
+            if ("target_channel_login" in config
+                    and event.data.get("to_broadcaster_user_login") != config["target_channel_login"]):
                 return False
             for key in ("minimum_viewers", "maximum_viewers"):
                 value = config.get(key)

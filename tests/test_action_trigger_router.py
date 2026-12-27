@@ -2550,3 +2550,27 @@ class TwitchSharedChatParticipantFilterTests(unittest.TestCase):
         for config in ({"participant_user_id": None}, {"participant_user_login": []}, {"host_broadcaster_user_login": ""}):
             with self.subTest(config=config):
                 self.assertEqual(self.router.route(self.event, [action("invalid", "channel.shared_chat", config=config)]), [])
+
+
+class TwitchRaidTargetBroadcasterFilterTests(unittest.TestCase):
+    def test_raid_target_broadcaster_identity_filters(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="target-1", actor_id="source-1",
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="raid-target-filter",
+            data={"from_broadcaster_user_id": "source-1",
+                  "from_broadcaster_user_login": "source",
+                  "to_broadcaster_user_id": "target-1",
+                  "to_broadcaster_user_login": "destination", "viewers": 25},
+        )
+        router = NativeActionTriggerRouter()
+        matching = action("target-match", "channel.raid", config={
+            "target_channel_id": "target-1", "target_channel_login": "destination"})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        for config in ({"target_channel_id": "wrong"},
+                       {"target_channel_login": "wrong"},
+                       {"target_channel_login": ""},
+                       {"target_channel_id": ["target-1"]}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("target-mismatch",
+                    "channel.raid", config=config)]), [])

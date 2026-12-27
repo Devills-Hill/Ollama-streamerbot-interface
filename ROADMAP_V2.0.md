@@ -1,3 +1,6 @@
+## 2026-12-27 — Add target broadcaster filters to Twitch Raid Actions
+- Raid Actions now support exact target broadcaster ID and login filters alongside source identity and viewer-count filters. Missing, mismatched, or malformed target identity fails closed. Added focused regression coverage; tests not executed.
+
 ## 2026-12-27 — Add multi-label Twitch channel update filters
 - Channel Update Actions now support `content_labels` as an all-of filter, allowing a trigger to require multiple content classification labels together. Selection is bounded, unique, validated, and fails closed when event label data is absent or malformed. Added focused match/mismatch/malformed regressions; tests not executed.
 
