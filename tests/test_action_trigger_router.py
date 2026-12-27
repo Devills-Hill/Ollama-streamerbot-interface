@@ -3114,6 +3114,32 @@ class TwitchChannelUpdateTriggerTests(unittest.TestCase):
         self.assertEqual(router.route(event, [action("wrong-category","channel.update",
             config={"category_id":"123"})]), [])
 
+    def test_channel_update_broadcaster_identity_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.update", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="channel-update-identity",
+            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display", "title": "New title"})
+        router = NativeActionTriggerRouter()
+        for config in ({"broadcaster_user_id": "123"},
+                       {"broadcaster_user_login": "STREAMER"},
+                       {"broadcaster_user_name": "streamer display"}):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [action("identity-match",
+                    "channel.update", config=config)])), 1)
+        for config in ({"broadcaster_user_id": "124"},
+                       {"broadcaster_user_login": "other"},
+                       {"broadcaster_user_name": "Other Display"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("identity-miss",
+                    "channel.update", config=config)]), [])
+        missing = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.update", channel_id="123", actor_id=None,
+            occurred_at=event.occurred_at, delivery_id="channel-update-name-missing",
+            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer"})
+        self.assertEqual(router.route(missing, [action("name-required", "channel.update",
+            config={"broadcaster_user_name": "Streamer Display"})]), [])
+
     def test_content_labels_requires_every_selected_label(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
