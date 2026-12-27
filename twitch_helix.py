@@ -563,6 +563,45 @@ class TwitchHelixClient:
                 "status": item.get("status", "ACTIVE")}
 
 
+    def end_poll(self, broadcaster_id: str, poll_id: str, access_token: str) -> dict[str, Any]:
+        """Terminate one active poll; ambiguous responses must not be retried blindly."""
+        ids = self._values([broadcaster_id], "user ID")
+        if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if not isinstance(poll_id, str) or not poll_id.strip() or len(poll_id) > 128 or any(ord(c) < 33 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in poll_id):
+            raise ValueError("A valid Twitch poll ID is required.")
+        if not isinstance(access_token, str) or not access_token or len(access_token) > 8192 or any(ord(c) < 33 or ord(c) == 127 for c in access_token):
+            raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response = self._session.patch("https://api.twitch.tv/helix/polls",
+                params=[("broadcaster_id", ids[0]), ("id", poll_id), ("status", "TERMINATED")],
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False)
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have terminated the poll; check the Polls dashboard before retrying.") from None
+        try:
+            status = response.status_code
+            if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:polls.")
+            if status == 404: raise TwitchHelixRequestError("The poll was not found for this broadcaster.")
+            if status == 429: raise TwitchHelixRateLimitError("Twitch poll termination is rate limited; no automatic retry was made.")
+            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have terminated the poll; check the Polls dashboard before retrying.")
+            if status != 200: raise TwitchHelixRequestError("Twitch rejected poll termination.")
+            try: data = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError): raise TwitchHelixMutationUnknownError("Twitch may have terminated the poll but its acknowledgement was unreadable.") from None
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have terminated the poll; check the Polls dashboard before retrying.") from None
+        finally:
+            response.close()
+        records = data.get("data") if isinstance(data, dict) else None
+        if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+            raise TwitchHelixMutationUnknownError("Twitch may have terminated the poll but returned no usable acknowledgement.")
+        item = records[0]
+        if item.get("id") != poll_id or item.get("broadcaster_id") != ids[0] or item.get("status") != "TERMINATED":
+            raise TwitchHelixMutationUnknownError("Twitch returned an unverified poll termination acknowledgement.")
+        return {"poll_id": poll_id, "broadcaster_id": ids[0], "status": "TERMINATED"}
+
+
     def update_channel_category(self,broadcaster_id: str,game_id: str,access_token: str)->bool:
         """Submit one category mutation; ambiguous outcomes are never retried."""
         ids=self._values([broadcaster_id],"user ID")
