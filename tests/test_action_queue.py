@@ -17,6 +17,26 @@ class ActionQueueSchedulerTests(unittest.TestCase):
     def tearDown(self):
         self.scheduler.shutdown(wait=True)
 
+    def test_idempotency_keys_reject_noncanonical_or_unencodable_text(self):
+        for key in ("", " leading", "trailing ", "line\\nbreak", "nul\\x00", "bad\\ud800", "x" * 257, 123, ["key"]):
+            with self.subTest(key=repr(key)):
+                with self.assertRaises(ValueError):
+                    self.scheduler.submit("invalid-key", lambda _cancel: None,
+                                          idempotency_key=key)
+        self.assertEqual(self.scheduler.snapshot()["pending_jobs"], 0)
+
+    def test_idempotency_key_accepts_bounded_unicode_and_preserves_exact_value(self):
+        key = "twitch:delivery:é-東京"
+        self.scheduler.pause("default")
+        job_id = self.scheduler.submit("unicode-key", lambda _cancel: None,
+                                       idempotency_key=key)
+        self.assertEqual(
+            self.scheduler.submit("unicode-key", lambda _cancel: None,
+                                  idempotency_key=key),
+            job_id,
+        )
+        self.assertEqual(self.scheduler.snapshot()["pending_jobs"], 1)
+
     def test_queue_admission_rejects_non_finite_and_unrepresentable_timeouts(self):
         for timeout in (float("nan"), float("inf"), float("-inf"), -0.1, 30.1, True, "1", 10 ** 10000):
             with self.subTest(timeout=repr(timeout)[:40]):
