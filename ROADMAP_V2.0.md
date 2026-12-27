@@ -1278,3 +1278,5 @@
 - Tightened the legacy HTTP 200 blocked-term removal path: success now requires an empty bounded acknowledgement, matching the stricter 204 path; non-empty or interrupted response streams remain outcome-unknown. Added focused regression coverage. Tests added, not executed.
 
 - Hardened blocked-term creation acknowledgements by validating returned term IDs as bounded printable ASCII resource identifiers; malformed, whitespace/control-containing or oversized IDs now remain outcome-unknown. Added focused regression coverage. Tests added, not executed.
+
+- Hardened native pinned-chat reads against interrupted HTTP response streams: truncated transport reads now return a retryable result instead of escaping the adapter; added a focused regression test. Tests added, not executed.
