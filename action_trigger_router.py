@@ -43,6 +43,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.charity_campaign.donate": {"channel.charity"},
     "channel.update": {"channel.update"},
     "channel.stream_marker": {"channel.stream_marker"},
+    "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -219,6 +220,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
         elif trigger.get("type") == "channel.update":
             allowed = common_keys | {"category_id", "category_name", "language", "title_contains", "content_label"}
+        elif trigger.get("type") == "channel.stream_marker":
+            allowed = common_keys | {"description_contains", "minimum_position_seconds"}
         elif trigger.get("type") == "channel.charity":
             allowed = common_keys | {"event_types", "currency", "minimum_amount"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
@@ -677,6 +680,20 @@ class NativeActionTriggerRouter:
                 return False
             if "content_label" in config and (not isinstance(config["content_label"], str)
                     or config["content_label"] not in event.data.get("content_classification_labels", [])):
+                return False
+        if trigger.get("type") == "channel.stream_marker":
+            description = event.data.get("description")
+            position = event.data.get("position_seconds")
+            if "description_contains" in config and (
+                    not isinstance(description, str)
+                    or not isinstance(config["description_contains"], str)
+                    or config["description_contains"].casefold() not in description.casefold()):
+                return False
+            if "minimum_position_seconds" in config and (
+                    isinstance(position, bool) or not isinstance(position, int)
+                    or isinstance(config["minimum_position_seconds"], bool)
+                    or not isinstance(config["minimum_position_seconds"], int)
+                    or position < config["minimum_position_seconds"]):
                 return False
         if trigger.get("type") == "channel.charity":
             kind = event.event_type.rsplit(".", 1)[-1]
