@@ -2711,3 +2711,7 @@
 ## 2026-12-28 — Preserve Twitch lifecycle reporting across failed shutdown
 
 - The adapter now retains its ProviderRegistry lifecycle reporter when EventSub refuses to stop, allowing a later disconnect retry to report the final registered state instead of silently losing lifecycle updates. Added a focused retry regression. Test added, not executed.
+
+## 2026-12-28 — Preserve Twitch lifecycle reporting when EventSub startup fails
+
+- Keep the operation-bound ProviderRegistry reporter attached until EventSub successfully starts. A synchronous transport startup failure no longer drops the reporter before the registry can retry or surface the failed lifecycle operation. Added a focused regression test; not executed.
