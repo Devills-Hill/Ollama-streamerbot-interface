@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch Subscription identity and counter validation
+- Enforced broadcaster/channel scope, validated supplied broadcaster/actor/gifter identities and bounded display names; capped all subscription counters at 10 billion. Added regression tests including anonymous gift payload handling.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch Follow identity payload validation
 - Require valid broadcaster and follower IDs, channel/broadcaster identity agreement, valid Twitch logins, and bounded display names before routing follow triggers. Added four identity regression tests.
 - Tests added but not executed.
