@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch stream lifecycle trigger schema
+- Added stream ID and stream type filters to online/offline trigger validation, with bounded identifier syntax and supported EventSub stream types.
+- Added accepted/rejected schema regression tests; tests have not been executed.
+
 - 2026-12-27 — Twitch chat notification trigger schema
 - Added persisted validation for notice type, chatter-message/system-message contains filters, and anonymous-chatter matching; arbitrary bounded notice types remain supported rather than hard-coding Twitch notice taxonomy.
 - Added accepted/rejected schema regression tests. Tests have not been executed.
