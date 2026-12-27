@@ -8681,11 +8681,44 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   state.actions.push({schema_version:1,id,name:"New action",group:"Default",description:"",enabled:false,options:{enabled:false,concurrent:false,always_run:false,exclude_from_history:false,offline_safe:false,random_weight:1,queue:"default"},triggers:[],subactions:[]});
   state.selectedId=id;state.dirty=true;resetDraftHistory();render();status("New unsaved action draft. It remains disabled and cannot execute.");
  };
+ const validateActionTemplateReferences=action=>{
+  const enabledTypes=new Set((Array.isArray(action?.triggers)?action.triggers:[]).filter(trigger=>trigger&&trigger.enabled!==false).map(trigger=>trigger.type));
+  const catalogue=Array.isArray(state.triggerCatalogue)?state.triggerCatalogue:[];
+  const knownEventPaths=new Set(["event.meta.event_type"]);
+  const knownMetadataPaths=new Set(["event_meta.delivery_id","event_meta.channel_id"]);
+  catalogue.filter(entry=>enabledTypes.has(entry.type)).forEach(entry=>{
+   (Array.isArray(entry.template_fields)?entry.template_fields:[]).forEach(field=>{
+    if(!Array.isArray(field)||typeof field[0]!=="string")return;
+    if(field[0].startsWith("event."))knownEventPaths.add(field[0]);
+    else if(field[0].startsWith("event_meta."))knownMetadataPaths.add(field[0]);
+   });
+  });
+  const errors=[],seen=new Set(),visited=new WeakSet();
+  const inspect=value=>{
+   if(typeof value==="string"){
+    const pattern=/\\$\\{(event(?:_meta)?\\.[A-Za-z0-9_.-]{1,128})\\}/g;let match;
+    while((match=pattern.exec(value))){
+     const path=match[1];if(seen.has(path))continue;seen.add(path);
+     const known=path.startsWith("event_meta.")?knownMetadataPaths:knownEventPaths;
+     const valid=[...known].some(candidate=>candidate===path||candidate.startsWith(path+"."));
+     if(!valid)errors.push(path);
+    }
+    return;
+   }
+   if(!value||typeof value!=="object"||visited.has(value))return;
+   visited.add(value);
+   if(Array.isArray(value))value.forEach(inspect);
+   else Object.values(value).forEach(inspect);
+  };
+  inspect(Array.isArray(action?.subactions)?action.subactions:[]);
+  return errors;
+ };
  const save=async()=>{
   if(state.saveAllInFlight){status("Single-action saving is paused until Save All finishes.");return}
   const a=selected();if(!a)return;
   a.name=byId("actions-name").value.trim();a.group=byId("actions-group").value.trim()||"Default";a.enabled=byId("actions-enabled").checked;
   a.options={enabled:a.enabled,concurrent:byId("actions-concurrent").checked,always_run:byId("actions-always-run").checked,exclude_from_history:byId("actions-exclude-history").checked,offline_safe:byId("actions-offline-safe").checked,random_weight:Number(byId("actions-weight").value),queue:byId("actions-queue").value.trim()||"default"};
+  const templateErrors=validateActionTemplateReferences(a);if(templateErrors.length){status("Action not saved. Unknown event template field(s) for its enabled triggers: "+templateErrors.join(", ")+". Add the matching trigger or correct the template paths.");return}
   try{const data=await api("/api/v1/actions/definitions/save",{method:"POST",body:JSON.stringify({action:a,expected_revision:state.revision})});state.revision=data.revision;state.actions=data.actions;state.dirty=false;resetDraftHistory();render();status("Action saved. Definitions are stored only; no action was queued or executed.");}
   catch(error){status(error.status===409?"Another edit changed the action store. Reload before continuing.":"Save failed: "+error.message)}
  };
@@ -8702,6 +8735,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   if(state.saveAllInFlight){status("Save All is already in progress.");return}
   if(!state.dirty)return;
   const drafts=JSON.parse(JSON.stringify(state.actions));
+  const invalidDrafts=drafts.map(action=>({action,paths:validateActionTemplateReferences(action)})).filter(item=>item.paths.length);
+  if(invalidDrafts.length){status("Save All blocked by unknown event template fields: "+invalidDrafts.map(item=>item.action.name+" ("+item.paths.join(", ")+")").join("; ")+". Correct the templates or enable matching triggers.");return}
   const baselineById=new Map(drafts.map(action=>[action.id,JSON.stringify(action)]));
   const selectedAtStart=state.selectedId,savedIds=new Set();
   let serverActions=state.actions.map(action=>JSON.parse(JSON.stringify(action))),saved=0;
