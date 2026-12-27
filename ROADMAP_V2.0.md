@@ -6958,3 +6958,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — EventSub socket reader session ownership fence
 - Bound each `_serve` loop to the session ID and generation that owns its socket. A generation change while the socket read is blocked now terminates the retired reader before it dispatches the decoded frame or runs recovery scheduling against replacement-session state.
 - Added a deterministic regression that swaps session ownership during a read and verifies the frame is discarded. Test added, not executed.
+
+
+## 2026-12-27 — Twitch EventSub notification admission generation fence
+- Made notification admission atomic with session replacement using a consistent notification-to-status lock order. Socket readers now pass their owning session ID/generation into frame handling; retired generations are rejected before notification diagnostics, deduplication, callbacks or connection-history persistence can change.
+- Added a focused stale-generation admission regression. Tests added, not executed in this connector-only session.
