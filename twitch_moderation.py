@@ -840,6 +840,16 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod decision request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown",
+                                              detail="AutoMod decision returned an unexpected response body; check message state before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="AutoMod decision acknowledgement could not be verified; check message state before retrying.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="AutoMod decision acknowledgement was interrupted; check message state before retrying.")
                 return DeliveryResult("twitch", "twitch", "sent", detail=f"AutoMod message {action.lower()} confirmed by Twitch.")
             if response.status_code in (401, 403):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator AutoMod authorization.")
