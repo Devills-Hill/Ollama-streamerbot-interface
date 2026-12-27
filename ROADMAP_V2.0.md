@@ -1,3 +1,7 @@
+## 2026-12-27 — Add maximum Twitch poll vote filters
+
+- Native poll triggers now support inclusive maximum total-vote and per-choice vote thresholds alongside minimums. Bounds are validated, reversed ranges fail closed, and configured choice ranges require valid vote counts. Added focused boundary and invalid-config regressions; tests not executed.
+
 ## 2026-12-27 — Correct Twitch moderation timestamp regexes
 
 - Fixed over-escaped raw regular expressions for unban-request ISO timestamps and AutoMod held-at timestamps; valid EventSub timestamps now pass their intended shape checks.
