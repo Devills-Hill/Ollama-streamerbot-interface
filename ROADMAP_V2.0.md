@@ -2471,3 +2471,8 @@
 ## 2026-12-27 — Standardize Twitch runtime event metadata
 - Added a single public adapter boundary that enriches every normalized Twitch runtime event with consistent provider/platform, EventSub type, delivery ID, channel ID and account ID metadata while preserving event-specific metadata.
 - Added regression coverage for legacy chat payloads and existing channel-update metadata. Tests added, not executed.
+
+
+## 2026-12-27 — Standardize event metadata in native action execution contexts
+- The trigger router now adds canonical provider/platform, event type, delivery ID, channel ID and account ID metadata to both `event.meta` and the top-level `event_meta` action argument. Existing non-conflicting metadata is retained and canonical fields take precedence, so dashboard-configured actions receive the same metadata contract without depending on provider-specific legacy envelope conversion.
+- Added Twitch Guest Star and provider-neutral custom-event context regressions. Tests added, not executed.
