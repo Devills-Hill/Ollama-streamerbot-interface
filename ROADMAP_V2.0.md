@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch branded-content disclosure
+- Added explicit `twitch.channel.set_branded_content` enable/disable action using Helix Modify Channel Information. Uses matching broadcaster `channel:manage:broadcast`, treats 409/429 distinctly, and exposes ambiguous outcomes for read-back with `twitch.channel.info`. Dashboard editor and focused tests added; tests not executed.
+
 ## 2026-12-27 — Native Twitch stream markers
 - Added `twitch.stream_marker.create` with matching broadcaster `channel:manage:broadcast` authorization, optional bounded description, validated Helix acknowledgement/marker metadata, dashboard editor, strict persisted config, and explicit unknown-outcome protection. Marker creation is never automatically retried. Focused regression tests added; not executed.
 
