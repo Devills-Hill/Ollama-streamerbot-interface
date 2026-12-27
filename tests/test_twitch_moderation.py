@@ -222,6 +222,23 @@ class TwitchPermanentBanTransportTests(unittest.TestCase):
         self.assertEqual(self.client.ban_user("3003").status, "unknown")
 
 
+    def test_unban_response_cleanup_failure_does_not_mask_confirmed_result(self):
+        class CloseFailureResponse(FakeResponse):
+            def close(self):
+                raise OSError("close failed")
+        self.session.delete.return_value = CloseFailureResponse(204)
+        result = self.client.unban_user("3003")
+        self.assertEqual(result.status, "sent")
+
+    def test_unban_response_cleanup_failure_does_not_mask_http_rejection(self):
+        class CloseFailureResponse(FakeResponse):
+            def close(self):
+                raise OSError("close failed")
+        self.session.delete.return_value = CloseFailureResponse(403)
+        result = self.client.unban_user("3003")
+        self.assertEqual(result.status, "permanent_failure")
+
+
 class TwitchModerationStreamingBoundsTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())

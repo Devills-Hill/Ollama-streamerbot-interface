@@ -1104,4 +1104,4 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Twitch moderation outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
         finally:
-            response.close()
+            _close_response(response)

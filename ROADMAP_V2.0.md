@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden unban response cleanup
+- Unban now uses the same best-effort response-close helper as the other Twitch moderation transports. A cleanup exception can no longer mask a confirmed unban or turn an expected rejection into an escaped exception. Added focused success/rejection regressions; tests not executed.
+
 ## 2026-12-27 — Require explicit command context for permanent moderation
 - Permanent ban and unban Actions now fail closed unless invoked by a matched Twitch chat-command event. This prevents unrelated triggers such as follows, timers or reward redemptions from causing irreversible or account-restoration side effects. Added focused executor regressions; tests not executed.
 
