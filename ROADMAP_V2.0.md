@@ -1,3 +1,6 @@
+## 2026-12-27 — Surface trigger templates in redemption lookup
+- The redemption lookup editor now documents and suggests `{{rewardId}}` and `{{redemptionId}}`, matching the executor's existing interpolation support. This lets a workflow inspect the redemption that fired its Twitch trigger without manually copying IDs. Tests not executed in this session.
+
 ## 2026-12-27 — Document event-driven redemption identity templates
 - The reconciliation and direct redemption-update editors now show `{{rewardId}}` / `{{redemptionId}}` as usable values and explain that they target the redemption that fired the Twitch trigger. This surfaces the already-supported interpolation path in the dashboard. Focused executor regressions were added; not executed in this session.
 
