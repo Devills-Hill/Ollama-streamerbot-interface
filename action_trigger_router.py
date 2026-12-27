@@ -1220,7 +1220,9 @@ class NativeActionTriggerRouter:
         if trigger.get("type") in {"stream.online", "stream.offline"}:
             if event.provider != "twitch":
                 return False
-            if "stream_id" in config and event.data.get("stream_id") != config["stream_id"]:
+            if "stream_id" in config and (
+                    event.event_type != "stream.online"
+                    or event.data.get("stream_id") != config["stream_id"]):
                 return False
             if "stream_type" in config and (
                     event.event_type != "stream.online"
