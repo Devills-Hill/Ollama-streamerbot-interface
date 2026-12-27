@@ -268,6 +268,33 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "name": "absent", "found": False, "value": None,
         })
 
+    def test_core_get_object_path_clears_destination_when_path_is_missing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"profile": {"name": "alice"}}, "result": "stale"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("get-missing-path", "core.json.get-path", {
+                "source_name": "payload", "path": "profile.missing", "variable_name": "result",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("result").value, "")
+        self.assertEqual(context.lookup("last_result").value["found"], False)
+        self.assertIsNone(context.lookup("last_result").value["value"])
+
+    def test_core_get_object_path_clears_destination_when_source_is_missing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"result": "stale"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("get-missing-source", "core.json.get-path", {
+                "source_name": "absent", "path": "profile.name", "variable_name": "result",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("result").value, "")
+        self.assertEqual(context.lookup("last_result").value["found"], False)
+
     def test_core_set_argument_rejects_malformed_config_without_mutation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
