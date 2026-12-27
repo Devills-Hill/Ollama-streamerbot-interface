@@ -3593,7 +3593,10 @@ class NativeActionService:
             bid = args.get("broadcaster_id") or args.get("channel_id")
             reward_id = interpolate_template(config.get("reward_id", ""), context.arguments, context.variables)
             after = interpolate_template(config["after"], context.arguments, context.variables) if config.get("after") is not None else None
-            redemption_id = config.get("redemption_id")
+            redemption_id = (
+                interpolate_template(config["redemption_id"], context.arguments, context.variables)
+                if config.get("redemption_id") is not None else None
+            )
             # Exact reconciliation must include terminal states by default.
             status = config.get("status", None if redemption_id is not None else "UNFULFILLED")
             first = config.get("first", 50)
