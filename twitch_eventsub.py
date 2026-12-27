@@ -439,7 +439,7 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
                 raise TwitchEventSubError("EventSub subscription boolean field is invalid.")
             if key in numeric_fields and value is not None and (
                     isinstance(value, bool) or not isinstance(value, int)
-                    or value < (1 if key == "duration_months" else 0)
+                    or value < (1 if key in {"duration_months", "streak_months"} else 0)
                     or value > 10000000):
                 raise TwitchEventSubError("EventSub subscription numeric field is invalid.")
             if key not in boolean_fields | numeric_fields and value is not None and (

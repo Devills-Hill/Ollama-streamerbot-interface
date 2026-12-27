@@ -1,3 +1,6 @@
+## 2026-12-27 — Require positive Twitch subscription streak values
+- A supplied `streak_months` must now be a positive integer; Twitch's absent/null streak representation remains supported. Added a zero-streak regression alongside the existing cumulative-month upper-bound case. Tests added, not executed.
+
 ## 2026-12-27 — Harden Twitch Poll EventSub type handling
 - Poll normalization now checks that subscription_type is a string before set membership, converting malformed object/list event types into TwitchEventSubError. Added a focused malformed-envelope regression; tests added, not executed.
 

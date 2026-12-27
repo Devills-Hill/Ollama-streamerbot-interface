@@ -1043,6 +1043,10 @@ class TwitchEventSubTests(unittest.TestCase):
         invalid["payload"]["event"]["streak_months"] = 7
         with self.assertRaises(TwitchEventSubError):
             normalize_subscription_notification(invalid, broadcaster_user_id="channel-1")
+        malformed = json.loads(json.dumps(frame))
+        malformed["payload"]["event"]["streak_months"] = 0
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(malformed, broadcaster_user_id="channel-1")
 
     def test_broadcaster_subscription_client_uses_its_own_user_token(self):
         class TokenProvider:
