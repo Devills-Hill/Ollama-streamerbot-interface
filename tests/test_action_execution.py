@@ -450,6 +450,21 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_count_counts_structural_matches(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [{"x": 1}, 2, {"x": 1}]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("count", "core.json.array-count", {
+                "source_name": "items", "target_name": "matches", "value": {"x": 1},
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("matches").value, 2)
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "matches", "count": 2, "counted": True,
+        })
+
     def test_core_json_array_contains_uses_structural_json_equality(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
