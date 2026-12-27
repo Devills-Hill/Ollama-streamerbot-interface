@@ -868,6 +868,34 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         ]), context=context, cancellation=cancellation)
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
 
+    def test_core_json_object_keys_lists_keys_in_source_order(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"z": 1, "alpha": 2}})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("keys", "core.json.object-keys", {
+                "source_name": "payload", "target_name": "objectKeys",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("objectKeys").value, ["z", "alpha"])
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "payload", "target_name": "objectKeys",
+            "keys": ["z", "alpha"], "count": 2, "listed": True,
+        })
+
+    def test_core_json_object_keys_rejects_non_object_and_preserves_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": [1, 2], "objectKeys": ["keep"]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("keys", "core.json.object-keys", {
+                "source_name": "payload", "target_name": "objectKeys",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("objectKeys").value, ["keep"])
+
     def test_core_json_get_path_reads_nested_object_and_array_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
