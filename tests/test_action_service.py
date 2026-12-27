@@ -2976,6 +2976,20 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_twitch_stream_marker_create_publishes_confirmation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls=[]
+            service=NativeActionService(ActionDefinitionStore(Path(directory)/"actions.json"),ActionExecutionHistoryStore(Path(directory)/"history.json"),
+                twitch_stream_marker_create=lambda bid,description: calls.append((bid,description)) or {"marker_id":"marker123","position_seconds":42})
+            try:
+                context=ExecutionContext(arguments={"channel_id":"123"},metadata={"_native_action_safety_check":lambda:True})
+                outcome=service.executors.get("twitch.stream_marker.create")({"description":"Milestone"},context,threading.Event())
+                self.assertEqual(outcome.result,{"confirmed":True,"broadcaster_id":"123","marker_id":"marker123","position_seconds":42})
+                self.assertTrue(context.variables.lookup("twitchStreamMarkerCreated").value)
+                self.assertEqual(calls,[("123","Milestone")])
+            finally: service.shutdown()
+
     def test_twitch_clip_create_publishes_confirmation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
