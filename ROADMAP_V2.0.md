@@ -1,3 +1,7 @@
+- 2026-12-27 — Redemption delivery identity validation
+- Added bounded printable-ASCII validation for EventSub delivery IDs, applying it to creation/update validation, persisted delivery-ledger reads, pending-journal keys, and delivery lookups. This keeps the idempotency ledger and pending journal aligned with canonical redemption identity constraints. Added regression tests for Unicode, whitespace, controls and oversized delivery IDs.
+- Tests added but not executed.
+
 - 2026-12-27 — Single-record reconciliation identity parity
 - Corrected the remaining single-record Helix reconciliation path to use the dedicated canonical redemption-ID validator rather than the generic provider identity validator. All direct and batch reconciliation paths now enforce the same printable-ASCII token rule. Added regression coverage for malformed IDs.
 - Tests added but not executed.
