@@ -4789,3 +4789,24 @@ class StreamOfflineFilterRegressionTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         self.assertEqual(router.route(event,[action("offline-id","stream.offline",
             config={"stream_id":"stream-9"})]), [])
+
+
+class TwitchRaidViewerBoundsRegressionTests(unittest.TestCase):
+    def _event(self, viewers, delivery):
+        return NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="target-1", actor_id="source-1", occurred_at="2026-12-27T00:00:00Z",
+            delivery_id=delivery, data={"viewers": viewers, "source_channel_id":"source-1",
+            "source_channel_login":"source", "target_channel_id":"target-1",
+            "target_channel_login":"target"})
+
+    def test_raid_thresholds_above_schema_limit_fail_closed(self):
+        event = self._event(10, "raid-threshold-limit")
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("raid", "channel.raid", config={"maximum_viewers": 10_000_001})
+        ]), [])
+
+    def test_raid_event_viewer_count_above_limit_fails_closed(self):
+        event = self._event(10_000_001, "raid-event-limit")
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("raid", "channel.raid", config={"minimum_viewers": 1})
+        ]), [])
