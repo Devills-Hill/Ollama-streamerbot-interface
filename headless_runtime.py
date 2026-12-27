@@ -208,6 +208,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_user_profile_lookup=self.get_twitch_user_profile,
             twitch_channel_info_lookup=self.get_twitch_channel_info,
             twitch_creator_goals_lookup=self.get_twitch_creator_goals,
+            twitch_stream_schedule_lookup=self.get_twitch_stream_schedule,
             twitch_channel_title_update=self.set_twitch_channel_title,
             twitch_poll_create=self.create_twitch_poll,
             twitch_poll_end=self.end_twitch_poll,
@@ -5153,6 +5154,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before creator goals lookup.")
         return self._get_native_twitch_helix_client().get_creator_goals(broadcaster_id, token)
+
+    def get_twitch_stream_schedule(self, broadcaster_id: str) -> dict[str, Any]:
+        """Read schedule for the active broadcaster and matching OAuth identity."""
+        adapter=self.native_twitch_adapter
+        if adapter is None or not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active native Twitch broadcaster session is unavailable.")
+        oauth=getattr(adapter,"broadcaster_oauth",None)
+        try: status=oauth.store.status() if oauth is not None else None
+        except Exception: status=None
+        scopes=status.get("scopes") if isinstance(status,dict) else None
+        if not isinstance(status,dict) or status.get("connected") is not True or status.get("user_id")!=broadcaster_id or broadcaster_id!=adapter.broadcaster_user_id or not isinstance(scopes,list) or "channel:read:stream_schedule" not in scopes: raise PermissionError("The matching broadcaster grant lacks channel:read:stream_schedule.")
+        token=oauth.get_valid_access_token()
+        if not isinstance(token,str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active Twitch session changed before stream schedule lookup.")
+        return self._get_native_twitch_helix_client().get_stream_schedule(broadcaster_id,token)
 
     def create_twitch_prediction(self, broadcaster_id: str, title: str, outcomes: list[str], prediction_window: int) -> dict[str, Any]:
         """Create a prediction using the active broadcaster's scoped grant."""

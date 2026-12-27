@@ -103,6 +103,7 @@ class NativeActionService:
         twitch_user_profile_lookup: Callable[..., Any] | None = None,
         twitch_channel_info_lookup: Callable[..., Any] | None = None,
         twitch_creator_goals_lookup: Callable[..., Any] | None = None,
+        twitch_stream_schedule_lookup: Callable[..., Any] | None = None,
         twitch_viewer_count_lookup: Callable[..., Any] | None = None,
         twitch_subscriber_count_lookup: Callable[..., Any] | None = None,
         twitch_follower_count_lookup: Callable[..., Any] | None = None,
@@ -195,6 +196,8 @@ class NativeActionService:
             raise ValueError("Twitch channel information lookup must be callable.")
         self.twitch_channel_info_lookup = twitch_channel_info_lookup
         self.twitch_creator_goals_lookup = twitch_creator_goals_lookup
+        if twitch_stream_schedule_lookup is not None and not callable(twitch_stream_schedule_lookup): raise ValueError("Twitch stream schedule lookup must be callable.")
+        self.twitch_stream_schedule_lookup = twitch_stream_schedule_lookup
         if twitch_channel_title_update is not None and not callable(twitch_channel_title_update):
             raise ValueError("Twitch channel title updater must be callable.")
         self.twitch_channel_title_update = twitch_channel_title_update
@@ -2697,6 +2700,23 @@ class NativeActionService:
             except (PermissionError, ValueError, LookupError, OSError, RuntimeError, ConnectionError) as exc:
                 return StepExecutionOutcome(str(exc) or "Twitch creator goals lookup failed.")
 
+        def twitch_stream_schedule(config, context, cancellation):
+            base=config.get("variable_name","twitchSchedule");context.variables.set(base+"Found",False)
+            if cancellation.is_set() or not callable(self.twitch_stream_schedule_lookup): return StepExecutionOutcome("Native Twitch stream schedule lookup is unavailable.")
+            safety=context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context,cancellation,safety)(): return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch stream schedule lookup.")
+            try:
+                bid=config.get("broadcaster_id")
+                if bid: bid=interpolate_template(bid,context.arguments,context.variables)
+                else:
+                    found=context.arguments.lookup("broadcaster_id"); channel=context.arguments.lookup("channel_id");bid=found.value if found.found else channel.value if channel.found else None
+                if not isinstance(bid,str) or not bid.isdigit() or len(bid)>32: raise ValueError("A numeric broadcaster ID is required.")
+                schedule=self.twitch_stream_schedule_lookup(bid);segments=schedule.get("segments",[])
+                context.variables.set(base,schedule);context.variables.set(base+"Segments",segments);context.variables.set(base+"Count",len(segments));context.variables.set(base+"Found",bool(segments))
+                context.variables.set("twitchSchedule",schedule);context.variables.set("twitchScheduleSegments",segments);context.variables.set("twitchScheduleCount",len(segments))
+                return StepExecutionOutcome(result=schedule,has_result=True)
+            except (PermissionError,ValueError,LookupError,OSError,RuntimeError,ConnectionError) as exc: return StepExecutionOutcome(str(exc) or "Twitch stream schedule lookup failed.")
+
         def twitch_channel_info(config, context, cancellation):
             """Fetch public broadcaster channel metadata and publish execution-local outputs."""
             context.variables.set(config.get("variable_name", "twitchChannel") + "Found", False)
@@ -3163,6 +3183,7 @@ class NativeActionService:
             ("twitch.user.profile", twitch_user_profile),
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.goals", twitch_creator_goals),
+            ("twitch.channel.schedule", twitch_stream_schedule),
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.poll.create", twitch_poll_create),
             ("twitch.poll.end", twitch_poll_end),

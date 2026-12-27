@@ -350,6 +350,60 @@ class TwitchHelixClient:
                           "current_amount": current, "target_amount": target, "created_at": created_at})
         return goals
 
+    def get_stream_schedule(self, broadcaster_id: str, access_token: str) -> dict[str, Any]:
+        """Read a broadcaster schedule using channel:read:stream_schedule."""
+        ids = self._values([broadcaster_id], "user ID")
+        if re.fullmatch(r"[0-9]{1,32}", ids[0]) is None: raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if not isinstance(access_token, str) or not access_token.strip() or len(access_token) > 8192: raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response = self._session.get("https://api.twitch.tv/helix/schedule", params=[("broadcaster_id", ids[0])],
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id}, timeout=_TIMEOUT, stream=True)
+        except requests.RequestException: raise TwitchHelixTransientError("Twitch stream schedule lookup could not reach the API.") from None
+        try:
+            status = response.status_code
+            if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:read:stream_schedule.")
+            if status == 429: raise TwitchHelixRateLimitError("Twitch stream schedule lookup is rate limited.")
+            if status >= 500: raise TwitchHelixTransientError("Twitch stream schedule is temporarily unavailable.")
+            if status != 200: raise TwitchHelixRequestError("Twitch stream schedule lookup was rejected.")
+            try: payload = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError): raise TwitchHelixRequestError("Twitch stream schedule response is invalid or oversized.") from None
+        except requests.RequestException: raise TwitchHelixTransientError("Twitch stream schedule response was interrupted.") from None
+        finally: response.close()
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict) or data.get("broadcaster_id") != ids[0]: raise TwitchHelixRequestError("Twitch stream schedule response has an unexpected broadcaster.")
+        name, segments = data.get("broadcaster_name"), data.get("segments")
+        if not isinstance(name, str) or not name or len(name) > 128 or not isinstance(segments, list) or len(segments) > 100: raise TwitchHelixRequestError("Twitch stream schedule response contains invalid data.")
+        vacation = data.get("vacation") or {}
+        if not isinstance(vacation, dict) or type(vacation.get("is_vacation", False)) is not bool: raise TwitchHelixRequestError("Twitch stream schedule vacation data is invalid.")
+        def clean(value, maximum, label):
+            if value is None: return None
+            if not isinstance(value, str) or len(value) > maximum or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in value): raise TwitchHelixRequestError(f"Invalid schedule {label}.")
+            return value
+        def stamp(value, label):
+            value=clean(value,80,label)
+            if value is not None:
+                try: parsed=datetime.fromisoformat(value.replace("Z","+00:00"))
+                except ValueError: raise TwitchHelixRequestError(f"Invalid schedule {label}.") from None
+                if parsed.tzinfo is None: raise TwitchHelixRequestError(f"Schedule {label} must include timezone.")
+            return value
+        result=[];seen=set()
+        for item in segments:
+            if not isinstance(item,dict): raise TwitchHelixRequestError("Invalid schedule segment.")
+            sid=item.get("id"); start=stamp(item.get("start_time"),"start time"); end=stamp(item.get("end_time"),"end time")
+            title=clean(item.get("title",""),140,"title"); category=item.get("category") or {}
+            if not isinstance(sid,str) or not sid or len(sid)>128 or sid in seen or start is None or end is None or title is None or not isinstance(category,dict): raise TwitchHelixRequestError("Invalid schedule segment fields.")
+            cid=clean(category.get("id"),32,"category ID"); cname=clean(category.get("name"),128,"category name")
+            if bool(cid)!=bool(cname) or (cid and re.fullmatch(r"[0-9]{1,32}",cid) is None): raise TwitchHelixRequestError("Invalid schedule category.")
+            recurring=item.get("is_recurring",False)
+            if type(recurring) is not bool: raise TwitchHelixRequestError("Invalid recurring flag.")
+            seen.add(sid);result.append({"id":sid,"start_time":start,"end_time":end,"title":title,"is_recurring":recurring,"category_id":cid or "","category_name":cname or "","canceled_until":stamp(item.get("canceled_until"),"cancellation time")})
+        pagination=payload.get("pagination",{})
+        if not isinstance(pagination,dict): raise TwitchHelixRequestError("Invalid schedule pagination.")
+        return {"broadcaster_id":ids[0],"broadcaster_name":name,"is_vacation":vacation.get("is_vacation",False),
+            "vacation_start_time":stamp(vacation.get("start_time"),"vacation start"),"vacation_end_time":stamp(vacation.get("end_time"),"vacation end"),
+            "segments":result,"cursor":clean(pagination.get("cursor"),512,"cursor")}
+
     def get_channel_info(self, broadcaster_id: str) -> TwitchChannelInfo | None:
         """Fetch public metadata for one Twitch channel using an app access token."""
         ids = self._values([broadcaster_id], "user ID")

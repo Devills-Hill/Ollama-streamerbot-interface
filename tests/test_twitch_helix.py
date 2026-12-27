@@ -874,6 +874,26 @@ class TwitchHelixTests(unittest.TestCase):
                 self.response.status_code = 200
 
 
+class TwitchStreamScheduleTests(TwitchHelixTests):
+    def test_schedule_returns_sanitized_segments_and_cursor(self):
+        self.response.payload={"data":{"broadcaster_id":"123","broadcaster_name":"SomeUser","vacation":{"is_vacation":False},"segments":[{"id":"s1","start_time":"2026-12-28T12:00:00Z","end_time":"2026-12-28T13:00:00Z","title":"Live","is_recurring":False,"category":{"id":"509658","name":"Just Chatting"},"private":"discard"}]},"pagination":{"cursor":"next"}}
+        result=self.client.get_stream_schedule("123","broadcaster-token")
+        self.assertEqual(result["segments"][0]["category_name"],"Just Chatting")
+        self.assertNotIn("private",result["segments"][0]);self.assertEqual(result["cursor"],"next")
+        self.assertEqual(self.session.calls[0][0],"https://api.twitch.tv/helix/schedule");self.assertTrue(self.response.closed)
+
+    def test_schedule_rejects_bad_broadcaster_and_segment(self):
+        for data in ({"broadcaster_id":"999","broadcaster_name":"Other","segments":[]},
+                     {"broadcaster_id":"123","broadcaster_name":"SomeUser","segments":[{"id":"s","start_time":"bad","end_time":"2026-12-28T13:00:00Z","title":"x"}]}):
+            self.response=FakeResponse(payload={"data":data});self.session.response=self.response
+            with self.assertRaises(TwitchHelixRequestError): self.client.get_stream_schedule("123","token")
+            self.assertTrue(self.response.closed)
+
+    def test_schedule_maps_missing_scope(self):
+        self.response.status_code=403
+        with self.assertRaises(TwitchHelixAuthorizationError): self.client.get_stream_schedule("123","token")
+
+
 if __name__ == "__main__":
     unittest.main()
 

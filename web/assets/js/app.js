@@ -6958,6 +6958,11 @@ void initialiseDashboardAccess();
       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Output variable prefix"),output,
        make("p","Reads active creator goals for the connected broadcaster. Requires the matching channel:read:goals OAuth grant; returns a list and count."));
       readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),variable_name:output.value.trim()||"twitchGoals"});
+     }else if(step.type==="twitch.channel.schedule"){
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional broadcaster ID";
+      const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchSchedule";
+      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Output variable prefix"),output,make("p","Reads upcoming segments and vacation state for the connected broadcaster. Requires channel:read:stream_schedule; schedule edits remain in Twitch Creator Dashboard."));
+      readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),variable_name:output.value.trim()||"twitchSchedule"});
      }else if(["twitch.channel.info","twitch.channel.viewer_count","twitch.channel.subscriber_count","twitch.channel.follower_count","twitch.channel.latest_follower"].includes(step.type)){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.title="Enter a numeric Twitch broadcaster ID, or leave blank to use the event channel.";broadcaster.placeholder="Optional numeric broadcaster ID";
       const defaults={"twitch.channel.info":"twitchChannel","twitch.channel.viewer_count":"twitchViewer","twitch.channel.subscriber_count":"twitchSubscribers","twitch.channel.follower_count":"twitchFollowers","twitch.channel.latest_follower":"twitchLatestFollower"};
