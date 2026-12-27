@@ -902,3 +902,30 @@ class TwitchAnnouncementTransportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TwitchAutoModMessageIdentifierValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "2002", "scopes": ["moderator:manage:automod"]
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_automod_rejects_non_ascii_whitespace_and_control_message_ids_before_dispatch(self):
+        for message_id in ("", " held", "held ", "held\\nmessage", "held\\x00", "消息", "x" * 257):
+            with self.subTest(message_id=repr(message_id)):
+                result = self.client.manage_automod_message(message_id, "ALLOW")
+                self.assertEqual(result.status, "rejected")
+        self.session.post.assert_not_called()
+
+    def test_automod_accepts_bounded_ascii_message_identifier(self):
+        self.session.post.return_value = FakeResponse(204)
+        result = self.client.manage_automod_message("held-message_123", "DENY")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.post.call_args.kwargs["json"]["msg_id"], "held-message_123")
+
