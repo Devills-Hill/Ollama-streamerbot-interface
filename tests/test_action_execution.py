@@ -1022,6 +1022,40 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("merged").value, {"keep": True})
 
+    def test_core_json_object_pick_selects_requested_properties_in_source_order(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        source = {"first": 1, "second": 2, "third": 3}
+        context = ExecutionContext(variables={
+            "payload": source, "selectedKeys": ["third", "first", "missing", "third"],
+        })
+        result = ActionExecutionEngine(registry).execute(action([
+            step("pick", "core.json.object-pick", {
+                "source_name": "payload", "keys_name": "selectedKeys", "target_name": "picked",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("picked").value, {"first": 1, "third": 3})
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "payload", "keys_name": "selectedKeys",
+            "target_name": "picked", "object": {"first": 1, "third": 3}, "count": 2,
+        })
+        self.assertEqual(context.lookup("payload").value, source)
+
+    def test_core_json_object_pick_rejects_invalid_key_array_and_preserves_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={
+            "payload": {"a": 1}, "selectedKeys": ["a", 2], "picked": {"keep": True},
+        })
+        result = ActionExecutionEngine(registry).execute(action([
+            step("pick", "core.json.object-pick", {
+                "source_name": "payload", "keys_name": "selectedKeys", "target_name": "picked",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("picked").value, {"keep": True})
+
     def test_core_json_get_path_reads_nested_object_and_array_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
