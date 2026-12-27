@@ -4367,9 +4367,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             source.casefold() == "twitch" and event_type.casefold() in {"ban", "unban"}
             and isinstance(data.get("meta"), dict) and data["meta"].get("provider") == "twitch"
         )
+        native_automod_event = (
+            source.casefold() == "twitch"
+            and event_type.casefold() in {"automodmessagehold", "automodmessageupdate"}
+            and isinstance(data, dict) and isinstance(data.get("meta"), dict)
+            and data["meta"].get("provider") == "twitch"
+            and isinstance(data.get("automod"), dict)
+        )
         if (route == "ignore" and not native_follow_event and not native_raid_event
                 and not native_subscription_event and not native_reward_event
-                and not native_reward_update_event and not native_ad_break_event\n                and not native_moderation_event):
+                and not native_reward_update_event and not native_ad_break_event\n                and not native_moderation_event and not native_automod_event):
             return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
@@ -4626,6 +4633,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     safety_check=lambda: self._native_action_safety_check(generation), generation=generation)
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native Twitch moderation action dispatch was blocked: {type(exc).__name__}.")
+        if native_automod_event:
+            automod = data.get("automod", {})
+            user = data.get("user") if isinstance(data.get("user"), dict) else {}
+            try:
+                self._dispatch_native_action_event(NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type=("automod.message.hold" if event_type.casefold() == "automodmessagehold"
+                                else "automod.message.update"),
+                    channel_id=data["meta"].get("channel_id"),
+                    account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
+                    actor_id=user.get("userId") if isinstance(user.get("userId"), str) else None,
+                    occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                    delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                    data=automod,
+                ), safety_check=lambda: self._native_action_safety_check(generation),
+                    generation=generation)
+            except (TypeError, ValueError, PermissionError) as exc:
+                self._log(f"Native Twitch AutoMod event dispatch was blocked: {type(exc).__name__}.")
         if native_ad_break_event:
             requester = data.get("requestor") if isinstance(data.get("requestor"), dict) else {}
             broadcaster = data.get("broadcaster") if isinstance(data.get("broadcaster"), dict) else {}
