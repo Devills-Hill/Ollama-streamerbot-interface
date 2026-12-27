@@ -803,7 +803,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             response = Mock()
             response.status_code = 200
             response.iter_content.return_value = [json.dumps({"data": [{
-                "id": "redemption-1", "status": "CANCELED",
+                "id": "redemption-1", "status": "PENDING",
                 "reward": {"id": "456"},
             }]}).encode()]
             with patch("twitch_provider_adapter.requests.get", return_value=response):
