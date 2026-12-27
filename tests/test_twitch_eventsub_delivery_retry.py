@@ -110,6 +110,8 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertEqual(client._notification_pending_admission_overflow, 1)
         self.assertEqual(client._notification_pending_admission_overflow_by_type,
                          {"channel.follow": 1})
+        self.assertIsInstance(
+            client._notification_pending_admission_overflow_first_seen_by_type["channel.follow"], int)
 
     def test_overflow_type_tracking_is_bounded(self):
         client = self.make_client(Mock(return_value=False))
@@ -120,6 +122,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
                 subscription_type=f"custom.event{index}",
             )
         self.assertLessEqual(len(client._notification_pending_admission_overflow_by_type), 32)
+        self.assertLessEqual(len(client._notification_pending_admission_overflow_first_seen_by_type), 32)
         self.assertEqual(client._notification_pending_admission_overflow_by_type["__other__"], 9)
 
     def test_full_pending_queue_never_evicts_older_delivery(self):
