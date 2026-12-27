@@ -1606,12 +1606,15 @@ class NativeTwitchProviderAdapter:
                     raise RuntimeError("Twitch returned mismatched redemption identity or status.")
                 found.add(redemption_id)
                 validated_records.append((redemption_id, status.lower()))
-            for redemption_id, status in validated_records:
-                applied = self._redemption_status_store.reconcile_status(
-                    broadcaster_id=self.broadcaster_user_id,
-                    redemption_id=redemption_id, reward_id=reward_id,
-                    status=status, updated_at=observed_at,
-                )
+            outcomes = self._redemption_status_store.reconcile_status_batch(
+                broadcaster_id=self.broadcaster_user_id, reward_id=reward_id,
+                records=[
+                    {"redemption_id": redemption_id, "status": status,
+                     "updated_at": observed_at}
+                    for redemption_id, status in validated_records
+                ],
+            )
+            for redemption_id, applied in outcomes:
                 result["checked"] += 1
                 if applied == "reconciled":
                     result["reconciled"] += 1
@@ -1623,11 +1626,6 @@ class NativeTwitchProviderAdapter:
                     result["stale_ignored"] += 1
                 elif applied == "unordered":
                     result["unordered"] += 1
-            not_found = len(set(batch) - found)
-            # Known IDs are queried without a status filter, so absence means
-            # Helix did not return the redemption at all.
-            result["not_in_status_filter"] += not_found
-            result["missing"] += not_found
         self._redemption_status_store.clear_reconciliation_checkpoint()
         return result
 
