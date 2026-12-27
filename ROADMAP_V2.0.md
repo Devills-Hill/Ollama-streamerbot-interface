@@ -2244,3 +2244,7 @@
 ## 2026-12-27 — Bound Core Array Append output
 - Core Array Append now enforces the same 16 KiB serialized JSON output limit as the other array transformation actions and fails before writing the destination.
 - Added a regression test confirming oversized append output leaves an existing destination unchanged.
+
+## 2026-12-27 — Isolate values returned by execution lookups
+- Argument and variable lookups now return validated copies of compound JSON values. Executors can inspect or transform returned objects without mutating argument frames, local variables, or inherited parent scopes by reference.
+- Added regression coverage for nested mutation of local and inherited values. Tests added, not executed.
