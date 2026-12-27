@@ -6655,10 +6655,15 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
         helix = SimpleNamespace(
             update_custom_reward=Mock(return_value={"id": "reward-1"}),
+            delete_custom_reward=Mock(return_value={"id": "reward-1", "deleted": "true"}),
             update_custom_reward_redemption=Mock(return_value={"status": "FULFILLED"}),
         )
         runtime._get_native_twitch_helix_client = lambda: helix
 
+        self.assertEqual(runtime.delete_twitch_custom_reward(
+            "channel-1", "reward-1"), {"id": "reward-1", "deleted": "true"})
+        helix.delete_custom_reward.assert_called_once_with(
+            "channel-1", "reward-1", "broadcaster-token")
         self.assertEqual(runtime.update_twitch_custom_reward(
             "channel-1", "reward-1", {"title": "Updated"}), {"id": "reward-1"})
         self.assertEqual(runtime.update_twitch_custom_reward_redemption(
@@ -6674,6 +6679,8 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             runtime.update_twitch_custom_reward("channel-1", "reward-1", {"title": "Updated"})
         with self.assertRaises(PermissionError):
+            runtime.delete_twitch_custom_reward("channel-1", "reward-1")
+        with self.assertRaises(PermissionError):
             runtime.update_twitch_custom_reward_redemption(
                 "channel-1", "reward-1", "redemption-1", "CANCELED")
         oauth.store.status = lambda: {
@@ -6681,6 +6688,9 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         }
         with self.assertRaises(PermissionError):
             runtime.update_twitch_custom_reward("channel-1", "reward-1", {"title": "Updated"})
+        with self.assertRaises(PermissionError):
+            runtime.delete_twitch_custom_reward("channel-1", "reward-1")
+        self.assertEqual(helix.delete_custom_reward.call_count, 1)
         self.assertEqual(helix.update_custom_reward.call_count, 1)
         self.assertEqual(helix.update_custom_reward_redemption.call_count, 1)
         runtime.native_action_service.shutdown()
