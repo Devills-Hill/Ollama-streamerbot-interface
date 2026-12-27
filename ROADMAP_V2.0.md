@@ -793,3 +793,8 @@
 
 ## 2026-12-27 — Make Twitch moderator OAuth grants least-privilege
 - Removed the global banned-users/read-moderators requirement from the dedicated moderator OAuth connection. The authorization flow still requests the supported moderator scopes, while each Native Action enforces its own permission at execution time. Channels can now connect only the moderation capabilities they intend to grant. Tests not executed.
+
+
+### Twitch least-privilege grant visibility
+- Moderator OAuth status now reports requested-but-ungranted scopes separately from mandatory scopes, so a partially authorized moderator connection remains usable while missing action capabilities are diagnosable.
+- Added focused regression coverage for partial moderator grants.

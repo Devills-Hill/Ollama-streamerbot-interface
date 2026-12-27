@@ -194,13 +194,20 @@ class TwitchUserTokenStore:
     """Private atomic storage for rotating Twitch user access/refresh tokens."""
 
     def __init__(self, data_dir: Path, *, token_file: str = _TOKEN_FILE,
-                 required_scopes: frozenset[str] = REQUIRED_CHAT_SCOPES):
+                 required_scopes: frozenset[str] = REQUIRED_CHAT_SCOPES,
+                 authorization_scopes: frozenset[str] | None = None):
         if not isinstance(token_file, str) or not re.fullmatch(r"[a-z0-9-]{1,64}\.json", token_file):
             raise ValueError("Twitch token storage name is invalid.")
         if not isinstance(required_scopes, frozenset) or not all(isinstance(v, str) for v in required_scopes):
             raise ValueError("Twitch required scopes are invalid.")
+        if (authorization_scopes is not None
+                and (not isinstance(authorization_scopes, frozenset)
+                     or not required_scopes.issubset(authorization_scopes)
+                     or not all(isinstance(v, str) for v in authorization_scopes))):
+            raise ValueError("Twitch authorization scopes are invalid.")
         self.path = Path(data_dir) / token_file
         self.required_scopes = required_scopes
+        self.authorization_scopes = authorization_scopes
         self._lock = threading.RLock()
 
     def read(self) -> dict[str, Any] | None:
@@ -248,7 +255,8 @@ class TwitchUserTokenStore:
         record = self.read()
         if record is None:
             return {"connected": False, "user_id": None, "login": None, "scopes": [],
-                    "missing_required_scopes": sorted(self.required_scopes)}
+                    "missing_required_scopes": sorted(self.required_scopes),
+                    "missing_authorization_scopes": sorted(self.authorization_scopes or ())}
         return {
             "connected": True,
             "user_id": record["user_id"],
@@ -256,6 +264,7 @@ class TwitchUserTokenStore:
             "scopes": list(record["scopes"]),
             "missing_chat_scopes": sorted(REQUIRED_CHAT_SCOPES - set(record["scopes"])),
             "missing_required_scopes": sorted(self.required_scopes - set(record["scopes"])),
+            "missing_authorization_scopes": sorted((self.authorization_scopes or frozenset()) - set(record["scopes"])),
         }
 
 
@@ -286,7 +295,10 @@ class TwitchUserOAuthClient:
                 or not required_scopes.issubset(self.authorization_scopes)
                 or not all(isinstance(scope, str) for scope in self.authorization_scopes)):
             raise ValueError("Twitch authorization scopes are invalid.")
-        self.store = TwitchUserTokenStore(data_dir, token_file=token_file, required_scopes=required_scopes)
+        self.store = TwitchUserTokenStore(
+            data_dir, token_file=token_file, required_scopes=required_scopes,
+            authorization_scopes=self.authorization_scopes,
+        )
         self._refresh_lock = threading.Lock()
 
     def authorization_url(self, *, redirect_uri: str, state: str, code_challenge: str) -> str:
