@@ -7050,15 +7050,25 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
 
 
      }else if(step.type==="twitch.channel_points.redemptions.get"){
-      const reward=make("input");reward.maxLength=128;reward.value=step.config.reward_id||"";reward.placeholder="Twitch custom reward ID";
-      const status=make("select");[["UNFULFILLED","Unfulfilled"],["FULFILLED","Fulfilled"],["CANCELED","Canceled"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;status.append(option)});status.value=["UNFULFILLED","FULFILLED","CANCELED"].includes(step.config.status)?step.config.status:"UNFULFILLED";
+      const reward=make("input");reward.maxLength=256;reward.value=step.config.reward_id||"";reward.placeholder="Twitch custom reward ID";
+      const redemption=make("input");redemption.maxLength=256;redemption.value=step.config.redemption_id||"";redemption.placeholder="Optional exact redemption ID";
+      const status=make("select");[["","Any status"],["UNFULFILLED","Unfulfilled"],["FULFILLED","Fulfilled"],["CANCELED","Canceled"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;status.append(option)});status.value=step.config.status??(redemption.value?"":"UNFULFILLED");
       const first=make("input");first.type="number";first.min="1";first.max="50";first.step="1";first.value=step.config.first??50;
       const after=make("input");after.maxLength=512;after.value=step.config.after||"";after.placeholder="Optional pagination cursor";
       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchRedemptions";
-      row.append(make("label","Reward ID"),reward,make("label","Redemption status"),status,make("label","Page size (1–50)"),first,
+      row.append(make("label","Reward ID"),reward,make("label","Exact redemption ID (optional)"),redemption,
+       make("label","Redemption status"),status,make("label","Page size (1–50)"),first,
        make("label","Pagination cursor (optional)"),after,make("label","Output variable prefix"),output,
-       make("p","Reads one page of this reward's redemptions. The next cursor is published as <prefix>NextCursor. Requires the matching broadcaster redemption read or manage grant."));
-      readStepConfig=()=>({reward_id:reward.value.trim(),status:status.value,first:Number(first.value),...(after.value.trim()?{after:after.value.trim()}:{}),variable_name:output.value.trim()||"twitchRedemptions"});
+       make("p","Use an exact redemption ID to inspect one redemption, including terminal states. Choose Any status for status-agnostic recovery. Exact lookups publish <prefix>Found and <prefix>Redemption."));
+      readStepConfig=()=>({reward_id:reward.value.trim(),...(redemption.value.trim()?{redemption_id:redemption.value.trim()}:{}),
+       ...(status.value?{status:status.value}:{}),first:Number(first.value),...(after.value.trim()?{after:after.value.trim()}:{}),variable_name:output.value.trim()||"twitchRedemptions"});
+     }else if(step.type==="twitch.channel_points.redemption.reconcile"){
+      const reward=make("input");reward.maxLength=256;reward.value=step.config.reward_id||"";reward.placeholder="Twitch custom reward ID";
+      const redemption=make("input");redemption.maxLength=256;redemption.value=step.config.redemption_id||"";redemption.placeholder="Twitch redemption ID";
+      const status=make("select");[["FULFILLED","Fulfilled"],["CANCELED","Canceled"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;status.append(option)});status.value=step.config.status==="CANCELED"?"CANCELED":"FULFILLED";
+      row.append(make("label","Reward ID"),reward,make("label","Redemption ID"),redemption,make("label","Desired final state"),status,
+       make("p","Safely reconciles an exact redemption: verifies its current Twitch state, treats an already-matching state as complete, and only updates an Unfulfilled redemption. If an acknowledgement is uncertain, run this step again to verify before retrying. Requires channel:manage:redemptions."));
+      readStepConfig=()=>({reward_id:reward.value.trim(),redemption_id:redemption.value.trim(),status:status.value});
      }else if(step.type==="twitch.channel_points.rewards.get"){
       const manageable=make("input");manageable.type="checkbox";manageable.checked=step.config.manageable_only===true;
       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchCustomRewards";
