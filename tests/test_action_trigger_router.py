@@ -608,6 +608,30 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             router = NativeActionTriggerRouter()
             self.assertEqual(router.route(event, [action("no-match", "channel.reward_redemption", config=config)]), [])
 
+    def test_reward_redemption_filters_match_exact_redeemer_identity(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-user-filter",
+            data={"user_id": "viewer-1", "user_login": "viewer_login",
+                  "user_name": "Viewer Display", "status": "unfulfilled",
+                  "user_input": "", "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
+        )
+        for field, value in (("user_id", "viewer-1"),
+                             ("user_login", "viewer_login"),
+                             ("user_name", "Viewer Display")):
+            with self.subTest(field=field):
+                self.assertEqual(len(router.route(event, [
+                    action("match", "channel.reward_redemption", config={field: value})
+                ])), 1)
+                self.assertEqual(router.route(event, [
+                    action("mismatch", "channel.reward_redemption", config={field: "someone-else"})
+                ]), [])
+                self.assertEqual(router.route(event, [
+                    action("malformed", "channel.reward_redemption", config={field: None})
+                ]), [])
+
     def test_reward_redemption_routes_source_backed_page_variables(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(

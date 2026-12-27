@@ -1,3 +1,6 @@
+## 2026-12-27 — Add redeemer identity filters to Twitch reward triggers
+- Native reward-redemption and redemption-status-update Actions can now match the redeemer by exact Twitch user ID, login, and display name. Filters are bounded, require non-empty strings, and fail closed for absent or mismatched identities; focused match/mismatch/malformed regressions added. Tests not executed.
+
 ## 2026-12-27 — Expose Twitch chat sender policy in the action editor
 - The dashboard action editor now exposes bot/broadcaster identity selection and the opt-in safe-fallback switch for both chat.send and chat.reply. The fallback control is off by default and describes the limited pre-send conditions under which identity substitution is permitted. Added dashboard editor regression coverage; tests not executed.
 

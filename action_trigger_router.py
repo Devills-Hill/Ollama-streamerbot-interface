@@ -318,7 +318,8 @@ class NativeActionTriggerRouter:
                 allowed |= {"vendor_name", "vendor_event_type"}
         elif trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
-                           "maximum_cost", "user_input_contains"}
+                           "maximum_cost", "user_input_contains", "user_id",
+                           "user_login", "user_name"}
             allowed = common_keys | reward_keys
         else:
             allowed = common_keys
@@ -529,13 +530,17 @@ class NativeActionTriggerRouter:
                         or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
                     return False
         if trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
-            for key in ("reward_id", "reward_title", "status", "user_input_contains"):
+            for key in ("reward_id", "reward_title", "status", "user_input_contains",
+                        "user_id", "user_login", "user_name"):
                 limit = 500 if key == "user_input_contains" else 256
                 if key in config and (
                         not isinstance(config[key], str) or not config[key] or len(config[key]) > limit):
                     return False
             if "status" in config and config["status"] not in {"unfulfilled", "fulfilled", "canceled"}:
                 return False
+            for key in ("user_id", "user_login", "user_name"):
+                if key in config and event.data.get(key) != config[key]:
+                    return False
         if trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
             if event.provider != "twitch":
                 return False
