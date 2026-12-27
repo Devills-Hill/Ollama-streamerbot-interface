@@ -1267,3 +1267,4 @@
 - Hardened shoutout and announcement HTTP 204 handling: only empty bounded acknowledgements are treated as confirmed; unexpected or interrupted bodies remain `unknown` to prevent unsafe retries.
 - Hardened chat deletion and full-chat clearing acknowledgements: HTTP 204 is accepted only with an empty bounded body; unexpected or interrupted responses return `unknown` to avoid treating ambiguous destructive mutations as confirmed.
 - Hardened pin, update-pin and unpin HTTP 204 acknowledgements: only empty bounded responses confirm the mutation; unexpected or interrupted response streams remain `unknown` to prevent unsafe retries.
+- Hardened blocked-term removal HTTP 204 handling: only an empty bounded acknowledgement confirms deletion; unexpected or interrupted response bodies return `unknown` to prevent unsafe retries.
