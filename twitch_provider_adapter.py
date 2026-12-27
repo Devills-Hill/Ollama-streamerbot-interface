@@ -965,13 +965,15 @@ class NativeTwitchProviderAdapter:
         if not isinstance(snapshot, dict):
             snapshot = {}
         state = snapshot.get("state")
-        if state not in {"connecting", "awaiting_welcome", "subscribing", "connected",
-                         "reconnecting", "stopping", "stopped",
-                         "authorization_revoked", "authorization_error"}:
+        if (not isinstance(state, str)
+                or state not in {"connecting", "awaiting_welcome", "subscribing", "connected",
+                                 "reconnecting", "stopping", "stopped",
+                                 "authorization_revoked", "authorization_error"}):
             state = "unknown"
         shutdown_detail = snapshot.get("shutdown_detail")
-        if shutdown_detail not in {"socket_close_pending", "socket_close_failed",
-                                   "worker_stopping", "stopped", "none"}:
+        if (not isinstance(shutdown_detail, str)
+                or shutdown_detail not in {"socket_close_pending", "socket_close_failed",
+                                           "worker_stopping", "stopped", "none"}):
             shutdown_detail = "unknown"
         def bounded_count(name):
             value = snapshot.get(name)
