@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch AutoMod held-message decisions
+- Added `twitch.moderation.automod_message.manage` for ALLOW/DENY with the dedicated moderator scope, HTTP 204 confirmation, explicit ambiguous-outcome handling, active identity checks, and runtime safety/emergency-stop interlocks. Focused transport tests added, not executed.
+
 ## 2026-12-27 — Native Twitch AutoMod settings
 - Added twitch.moderation.automod_settings.set with moderator-scoped Helix updates, preset/custom-level validation, strict response verification, active broadcaster/moderator checks, and runtime safety/emergency-stop interlocks. AutoMod scope is requested optionally; focused transport/action tests added, not executed.
 
