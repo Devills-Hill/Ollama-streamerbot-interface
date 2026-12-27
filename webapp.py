@@ -3845,7 +3845,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = runtime.recover_native_twitch_overflowed_redemptions()
                 if result.get("reason") == "session_not_active":
                     self.send_json(409, {"error": "Native Twitch EventSub session is not active.", **result})
-                elif result.get("reason") == "recovery_unavailable":
+                elif result.get("reason") in {"recovery_unavailable", "diagnostics_unavailable"}:
                     self.send_json(503, {"error": "Provider-history recovery is unavailable.", **result})
                 elif result.get("reason") in {"no_recoverable_overflow", "recovery_window_unavailable"}:
                     self.send_json(409, {"recovery": result})
