@@ -7518,16 +7518,40 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        {path:"event_meta.channel_id",label:"Channel ID",group:"Event metadata"},
       );
       const seen=new Set();
-      suggestions.forEach(({path,label,group})=>{
-       if(seen.has(path))return;seen.add(path);
-       const button=make("button","Insert ${"+path+"}");button.type="button";button.className="secondary";
-       button.title=group+": "+label;button.addEventListener("click",()=>{
+      const uniqueSuggestions=suggestions.filter(item=>{
+       if(!item||typeof item.path!=="string"||!item.path.startsWith("event")&&!item.path.startsWith("event_meta")||seen.has(item.path))return false;
+       seen.add(item.path);return true;
+      });
+      const search=make("input");search.type="search";search.placeholder="Filter available event fields";search.setAttribute("aria-label","Filter available event fields");
+      const resultCount=make("p",uniqueSuggestions.length+" available field(s)");resultCount.className="event-template-result-count";
+      const fieldList=make("div");fieldList.className="event-template-field-list";
+      const fieldRows=[];
+      uniqueSuggestions.forEach(({path,label,group})=>{
+       const item=make("div");item.className="event-template-field";
+       const description=make("span",label||"Event field");description.className="event-template-field-description";
+       const code=make("code",path);code.className="event-template-field-path";
+       const button=make("button","Insert");button.type="button";button.className="secondary";
+       button.setAttribute("aria-label","Insert ${"+path+"}");
+       button.addEventListener("click",()=>{
         const token="${"+path+"}",start=Number.isInteger(target.selectionStart)?target.selectionStart:target.value.length;
         const end=Number.isInteger(target.selectionEnd)?target.selectionEnd:start;
         target.setRangeText(token,start,end,"end");target.dispatchEvent(new Event("input",{bubbles:true}));target.focus();
        });
-       details.append(button);
+       const groupLabel=make("small",group||"Event");groupLabel.className="event-template-field-group";
+       item.append(groupLabel,description,code,button);fieldList.append(item);
+       fieldRows.push({element:item,path:path.toLowerCase(),label:(label||"").toLowerCase(),group:(group||"").toLowerCase()});
       });
+      const filterFields=()=>{
+       const query=search.value.trim().toLowerCase();let visible=0;
+       fieldRows.forEach(field=>{
+        const match=!query||field.path.includes(query)||field.label.includes(query)||field.group.includes(query);
+        field.element.hidden=!match;if(match)visible++;
+       });
+       resultCount.textContent=visible+" of "+fieldRows.length+" field(s)";
+      };
+      search.addEventListener("input",filterFields);
+      details.append(search,resultCount,fieldList);
+
       if(!catalogueEntries.length)details.append(make("p","No enabled event trigger is configured on this action yet. Add a supported trigger to see its available template fields."));
 
       const note=make("p","Nested paths also support numeric array indexes, for example ${event.data.participants.0.broadcaster_user_id}. Missing fields fail interpolation rather than silently becoming empty text.");
