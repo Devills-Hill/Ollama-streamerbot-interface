@@ -7197,6 +7197,8 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
             "wss://eventsub.wss.twitch.tv/ws#fragment",
             "wss://eventsub.wss.twitch.tv:bad/ws",
             "wss://eventsub.wss.twitch.tv\\\\evil.example/ws",
+            "wss://eventsub.wss.twitch.tv/ws?token=\u00a0confusable",
+            "wss://eventsub.wss.twitch.tv/ｗｓ",
         )
         for url in invalid:
             with self.subTest(url=url), self.assertRaises(TwitchEventSubError):
