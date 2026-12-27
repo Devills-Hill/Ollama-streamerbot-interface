@@ -1613,8 +1613,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             "channel.charity": {"start", "progress", "stop", "donate"},
         }[trigger_type]
         field_limits = {
-            "channel.hype_train": {"minimum_level": 1000, "minimum_total": 10_000_000,
-                "contribution_user_id": 32, "contribution_type": 16},
+            "channel.hype_train": {"contribution_user_id": 32, "contribution_type": 16},
             "channel.poll": {"status": 16, "choice_id": 256, "choice_title_contains": 100},
             "channel.prediction": {"winning_outcome_id": 256, "outcome_id": 256,
                 "outcome_title_contains": 100},
