@@ -1520,6 +1520,77 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         return unary_numeric_variable(config, context, cancellation, absolute=False)
 
+    def power_variable(config: Mapping[str, Any], context: ExecutionContext,
+                       cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "exponent"}:
+            return StepExecutionOutcome("Power configuration is invalid.")
+        name, exponent = config.get("name"), config.get("exponent")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if isinstance(exponent, bool) or not isinstance(exponent, (int, float)):
+            return StepExecutionOutcome("Exponent must be numeric.")
+        if isinstance(exponent, float) and not math.isfinite(exponent):
+            return StepExecutionOutcome("Exponent must be finite.")
+        if abs(exponent) > 10000:
+            return StepExecutionOutcome("Exponent magnitude exceeds 10,000.")
+        try:
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            value = current.value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(value, float) and not math.isfinite(value):
+                return StepExecutionOutcome("Variable value must be finite.")
+            if isinstance(value, int) and isinstance(exponent, int) and exponent > 1 and abs(value) > 1:
+                if value.bit_length() * exponent > 1048576:
+                    return StepExecutionOutcome("Power result exceeds the supported size.")
+            result = value ** exponent
+            if isinstance(result, complex):
+                return StepExecutionOutcome("Power operation cannot produce a complex result.")
+            if isinstance(result, float) and not math.isfinite(result):
+                return StepExecutionOutcome("Power result must be finite.")
+            if isinstance(result, int) and result.bit_length() > 1048576:
+                return StepExecutionOutcome("Power result exceeds the supported size.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError, ZeroDivisionError):
+            return StepExecutionOutcome("Variable power operation is invalid.")
+        return None
+
+    def square_root_variable(config: Mapping[str, Any], context: ExecutionContext,
+                             cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name"}:
+            return StepExecutionOutcome("Square Root configuration is invalid.")
+        name = config.get("name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        try:
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            value = current.value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(value, float) and not math.isfinite(value):
+                return StepExecutionOutcome("Variable value must be finite.")
+            if value < 0:
+                return StepExecutionOutcome("Square root requires a non-negative value.")
+            result = math.sqrt(value)
+            if not math.isfinite(result):
+                return StepExecutionOutcome("Square root result must be finite.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Variable square root operation is invalid.")
+        return None
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1615,6 +1686,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.percentage-of", percentage_of_variable)
     registry.register("core.variables.absolute", absolute_variable)
     registry.register("core.variables.negate", negate_variable)
+    registry.register("core.variables.power", power_variable)
+    registry.register("core.variables.square-root", square_root_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
