@@ -1,3 +1,7 @@
+- 2026-12-27 — Native Twitch sender reply-parent validation
+- Enforce bounded printable-ASCII reply parent IDs at the transport boundary as well as in Native Actions, preventing direct provider callers from sending malformed thread references. Added five invalid-ID cases that assert rejection before HTTP.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch reply identity hardening
 - Native chat.reply now requires a numeric Twitch broadcaster/channel ID and a bounded printable-ASCII parent message ID. This rejects malformed or control-character parent identifiers before provider delivery. Added malformed-channel and malformed-parent regressions.
 - Tests added but not executed.
