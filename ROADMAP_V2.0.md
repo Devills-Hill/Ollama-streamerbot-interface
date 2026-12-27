@@ -1,3 +1,6 @@
+## 2026-12-27 — Enforce canonical viewer identity in membership conditions
+- The default Native Actions membership resolver now validates bounded, control-free identity dimensions and verifies the canonical JSON identity key matches provider, platform, account and actor IDs. This prevents a caller-supplied key from disagreeing with the dimensions used for membership lookup. Added tampered-key, mismatched-actor, control-character and oversized-ID regressions; tests not executed.
+
 ## 2026-12-27 — Preserve process-control exceptions in membership lookups
 - Membership condition resolver failures still fail closed for ordinary operational exceptions, but `KeyboardInterrupt` and `SystemExit` are no longer swallowed by a broad `BaseException` handler. Added a KeyboardInterrupt propagation regression; tests not executed.
 
