@@ -1448,3 +1448,8 @@
 ## 2026-12-27 — Publish canonical Twitch redemption workflow context
 - Redemption triggers now expose stable snake_case and Twitch-prefixed aliases for reward ID, redemption ID/status/cost and user input alongside existing Streamer.bot-compatible fields, allowing templates and Native Actions to consume the same verified EventSub identity consistently.
 - Added focused context-projection assertions. Tests added; execution pending.
+
+
+## 2026-12-27 — Dynamic exact redemption lookup
+- Exact redemption lookup now interpolates its configured redemption ID against the current Native Action arguments and variables, enabling direct use of `{{redemptionId}}` from a redemption trigger without manual remapping. Existing exact identity and status-agnostic safeguards remain in place.
+- Added a focused regression test covering trigger-context interpolation and exact lookup result variables. Tests added; execution pending.
