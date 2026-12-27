@@ -1771,3 +1771,11 @@ class StreamLifecycleMetadataFilterTests(unittest.TestCase):
             config={"stream_id":"stream-9"})])),1)
         self.assertEqual(router.route(event,[action("offline-type","stream.offline",
             config={"stream_type":"live"})]),[])
+
+
+class NativeShoutoutTriggerTests(unittest.TestCase):
+    def test_shoutout_lifecycle_viewer_and_target_filters(self):
+        router=NativeActionTriggerRouter()
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.shoutout.create",channel_id="123",account_id="123",actor_id="123",occurred_at="2026-12-27T00:00:00Z",delivery_id="shoutout-trigger-1",data={"viewer_count":50,"to_broadcaster_user_id":"456"})
+        self.assertEqual(len(router.route(event,[action("match","channel.shoutout",config={"event_types":["create"],"minimum_viewers":40,"to_broadcaster_user_id":"456"})])),1)
+        self.assertEqual(router.route(event,[action("wrong-viewers","channel.shoutout",config={"minimum_viewers":51}),action("wrong-kind","channel.shoutout",config={"event_types":["receive"]}),action("wrong-target","channel.shoutout",config={"to_broadcaster_user_id":"789"})]),[])
