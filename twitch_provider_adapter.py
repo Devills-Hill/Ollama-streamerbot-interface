@@ -1035,6 +1035,34 @@ class NativeTwitchProviderAdapter:
                 and isinstance(item.get("status"), str)
                 and isinstance(item.get("family"), str)
             ] if isinstance(snapshot.get("subscription_revocations"), list) else [],
+            "redemption_recovery": {
+                "checkpoint_count": (
+                    snapshot.get("notifications", {}).get("redemption_recovery_checkpoint_count", 0)
+                    if isinstance(snapshot.get("notifications"), dict) else 0
+                ),
+                "interrupted_count": (
+                    snapshot.get("notifications", {}).get("redemption_recovery_interrupted_count", 0)
+                    if isinstance(snapshot.get("notifications"), dict) else 0
+                ),
+                "resumed_count": (
+                    snapshot.get("notifications", {}).get("redemption_recovery_resumed_count", 0)
+                    if isinstance(snapshot.get("notifications"), dict) else 0
+                ),
+                "rewards": [
+                    {
+                        "reward_id": reward_id[:128],
+                        "first_seen": progress.get("first_seen"),
+                        "last_seen": progress.get("last_seen"),
+                        "interrupted": progress.get("interrupted") is True,
+                    }
+                    for reward_id, progress in list(
+                        snapshot.get("notifications", {}).get("redemption_recovery_progress", {}).items()
+                    )[:20]
+                    if isinstance(reward_id, str) and isinstance(progress, dict)
+                ] if isinstance(snapshot.get("notifications"), dict)
+                  and isinstance(snapshot.get("notifications", {}).get("redemption_recovery_progress"), dict)
+                  else [],
+            },
         }
 
     def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False) -> dict[str, object]:
