@@ -2598,3 +2598,8 @@
 ## 2026-12-27 — Add maximum viewer filters to Twitch shoutouts
 - Extended native shoutout triggers with an inclusive `maximum_viewers` bound alongside `minimum_viewers`. Both bounds are range-validated, and reversed ranges fail closed.
 - Added regression coverage for inclusive boundaries, out-of-range events, invalid values and reversed bounds. Tests added, not executed.
+
+
+## 2026-12-27 — Add maximum Hype Train thresholds
+- Native Twitch Hype Train triggers now support inclusive `maximum_level` and `maximum_total` filters alongside their minimum thresholds.
+- Added validation for numeric bounds and reversed ranges, plus regression tests for boundary matches and rejected events/configurations. Tests added, not executed.
