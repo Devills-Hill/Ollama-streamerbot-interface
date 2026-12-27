@@ -1,3 +1,6 @@
+## 2026-12-27 — Durable bounded retry for rejected EventSub deliveries
+- EventSub connection-history schema v5 now stores explicitly rejected notification payloads with delivery IDs and fingerprints. Pending admissions are rehydrated after process restart and retried through the existing session-fenced path. The durable queue is bounded by item count and aggregate serialized bytes; malformed, duplicate-ID, oversized, and non-JSON records are rejected during load. Added restart-recovery and invalid-record tests. Tests added, not executed.
+
 ## 2026-12-27 — Retry explicitly rejected Twitch EventSub deliveries
 - EventSub now retains bounded, identified notifications when the runtime callback explicitly returns False (queue not admitted), and retries them during the live session. Pending IDs suppress duplicate frames; successful retry promotes the delivery into the existing bounded dedupe history. Stale session generations cannot retry old work. Callback exceptions remain non-retryable because their side effects are ambiguous. Added focused retry, stale-session and exception-safety tests. Tests added, not executed.
 
