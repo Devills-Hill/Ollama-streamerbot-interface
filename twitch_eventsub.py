@@ -3820,8 +3820,9 @@ class TwitchEventSubWebSocketClient:
                         self._set_state("reconnecting")
                         next_url = reconnect_again.url
                 except TwitchEventSubAuthenticationError:
-                    self._set_state("authorization_error")
-                    self._request_stop()
+                    if not self._stop.is_set():
+                        self._set_state("authorization_error")
+                        self._request_stop()
                 except Exception as exc:
                     # Keep only the exception class: provider text may contain
                     # credentials or other sensitive response details.
@@ -3852,8 +3853,9 @@ class TwitchEventSubWebSocketClient:
                     if replacement is not None:
                         self._retire_socket(replacement)
             except TwitchEventSubAuthenticationError:
-                self._set_state("authorization_error")
-                self._request_stop()
+                if not self._stop.is_set():
+                    self._set_state("authorization_error")
+                    self._request_stop()
             except Exception:
                 if not self._stop.is_set():
                     self._set_state("reconnecting")
