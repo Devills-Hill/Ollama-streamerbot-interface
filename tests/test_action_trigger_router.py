@@ -6868,3 +6868,46 @@ class TwitchHypeTrainMaximumThresholdTests(unittest.TestCase):
             with self.subTest(config=config):
                 self.assertFalse(matches_trigger({"type": "channel.hype_train",
                     "config": config}, event))
+
+
+class TwitchPollMaximumVoteFilterTests(unittest.TestCase):
+    def test_total_vote_range_is_inclusive_and_rejects_outside_values(self):
+        router = NativeActionTriggerRouter()
+        def make_event(total, delivery):
+            return NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.poll.progress", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=delivery,
+                data={"broadcaster_user_id": "100", "status": "ACTIVE",
+                      "total_votes": total, "choices": [{"id": "yes", "title": "Yes", "votes": total}]})
+        config = {"minimum_votes": 5, "maximum_votes": 10}
+        for total in (5, 10):
+            self.assertEqual(len(router.route(make_event(total, f"poll-range-{total}"),
+                [action("range", "channel.poll", config=config)])), 1)
+        for total in (4, 11):
+            self.assertEqual(router.route(make_event(total, f"poll-outside-{total}"),
+                [action("range", "channel.poll", config=config)]), [])
+
+    def test_choice_vote_range_and_invalid_configuration(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.poll.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="poll-choice-range",
+            data={"broadcaster_user_id": "100", "status": "ACTIVE",
+                  "total_votes": 8, "choices": [
+                      {"id": "yes", "title": "Yes", "votes": 8},
+                      {"id": "no", "title": "No", "votes": 0}]})
+        self.assertEqual(len(router.route(event, [action("choice", "channel.poll",
+            config={"choice_id": "yes", "minimum_choice_votes": 5,
+                    "maximum_choice_votes": 8})])), 1)
+        for config in ({"maximum_choice_votes": True},
+                       {"minimum_choice_votes": -1},
+                       {"minimum_choice_votes": 9, "maximum_choice_votes": 4},
+                       {"maximum_choice_votes": 7, "choice_id": "yes"}):
+            self.assertEqual(router.route(event, [action("invalid", "channel.poll",
+                config=config)]), [])
+        for config in ({"minimum_votes": True}, {"maximum_votes": -1},
+                       {"minimum_votes": 9, "maximum_votes": 4}):
+            self.assertEqual(router.route(event, [action("invalid-total", "channel.poll",
+                config=config)]), [])
