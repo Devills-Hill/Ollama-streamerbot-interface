@@ -3963,6 +3963,8 @@ class NativeActionTriggerTestPreviewApiTests(unittest.TestCase):
         self.assertIn('"/api/v1/actions/definitions/trigger-test"', source)
         self.assertIn("NativeActionTriggerRouter._matches(trigger, event)", source)
         self.assertIn('event_type=sample["event_type"]', source)
+        self.assertIn('account_id=sample.get("account_id")', source)
+        self.assertIn('"account_id" in sample', source)
         route = source[source.index('if self.path == "/api/v1/actions/definitions/trigger-test":'):
                        source.index('if self.path == "/api/v1/actions/native/execute":')]
         self.assertNotIn("submit_native_action", route)
