@@ -965,9 +965,7 @@ class NativeActionTriggerRouter:
                 user_id = config.get("contribution_user_id")
                 contribution_type = config.get("contribution_type")
                 minimum_contribution = config.get("minimum_contribution_total")
-                if "contribution_user_id" in config and (
-                        not isinstance(user_id, str) or not user_id or len(user_id) > 256
-                        or any(ord(char) < 32 or ord(char) == 127 for char in user_id)):
+                if "contribution_user_id" in config and not _is_twitch_user_id(user_id):
                     return False
                 if "contribution_type" in config and contribution_type not in {"bits", "subscription", "other"}:
                     return False
@@ -1386,15 +1384,9 @@ class NativeActionTriggerRouter:
             if "is_gift" in config and is_gift is not config["is_gift"]:
                 return False
             if "user_id" in config or "user_login" in config:
-                if event.provider != "twitch":
+                if event.provider != "twitch" or not _matches_twitch_identity_filter(
+                        config, event, "user_id", "user_login"):
                     return False
-                for key in ("user_id", "user_login"):
-                    if key in config:
-                        expected = config[key]
-                        if (not isinstance(expected, str) or not expected
-                                or len(expected) > 256
-                                or event.data.get(key) != expected):
-                            return False
         if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             reward = event.data.get("reward")
             if not isinstance(reward, Mapping):

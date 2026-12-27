@@ -2914,6 +2914,37 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
                     "channel.shared_chat", config=invalid)]), [])
 
 
+    def test_hype_train_contribution_identity_requires_valid_twitch_id(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.hype_train.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="hype-train-contribution-identity",
+            data={"top_contributions": [{"user_id": "200", "type": "bits", "total": 500}]})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match", "channel.hype_train",
+            config={"contribution_user_id": "200"})])), 1)
+        for invalid in ("２00", "200x", "", "1" * 33):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.hype_train", config={"contribution_user_id": invalid})]), [])
+
+    def test_subscription_identity_filters_use_twitch_login_rules(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.subscribe", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="subscription-identity-case",
+            data={"user_id": "200", "user_login": "SomeSubscriber", "tier": "1000"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match", "channel.subscription",
+            config={"user_id": "200", "user_login": "somesubscriber"})])), 1)
+        for config in ({"user_id": "２00"}, {"user_id": "200x"},
+                       {"user_login": "invalid login"}, {"user_login": "x" * 26},
+                       {"user_login": "another"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.subscription", config=config)]), [])
+
+
 class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
     def test_follow_login_filter_matches_case_insensitively(self):
         event = NormalizedEvent(

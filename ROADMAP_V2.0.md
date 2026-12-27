@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize Twitch subscription and Hype Train identities
+- Subscription user filters now share strict Twitch ID validation and case-insensitive canonical login matching. Hype Train contribution user IDs now use strict Twitch ID validation. Added focused regression tests. Tests not executed.
+
 ## 2026-12-27 — Normalize Twitch shared-chat identity filters
 - Shared-chat host and participant identity filters now enforce Twitch numeric IDs and canonical login syntax, with case-insensitive login comparisons including participant records. Added focused regression coverage. Tests not executed.
 
