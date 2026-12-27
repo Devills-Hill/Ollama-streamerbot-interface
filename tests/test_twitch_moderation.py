@@ -165,6 +165,18 @@ class TwitchModerationClientTests(unittest.TestCase):
         self.assertEqual(self.session.delete.call_args.kwargs["params"], {"broadcaster_id": "1001"})
         self.assertTrue(self.session.delete.return_value.closed)
 
+    def test_cancel_raid_requires_empty_204_acknowledgement_body(self):
+        self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
+        response = FakeResponse(204, chunks=[b"unexpected"])
+        self.session.delete.return_value = response
+        self.assertEqual(self.make_client().cancel_raid().status, "unknown")
+        self.assertTrue(response.closed)
+
+        response = FakeResponse(204, chunks=[])
+        self.session.delete.return_value = response
+        self.assertEqual(self.make_client().cancel_raid().status, "sent")
+        self.assertTrue(response.closed)
+
     def test_cancel_raid_rejects_wrong_identity_scope_and_missing_pending_raid(self):
         self.oauth.store.status.return_value.update(user_id="2002", scopes=["channel:manage:raids"])
         self.assertEqual(self.make_client().cancel_raid().status, "permanent_failure")
