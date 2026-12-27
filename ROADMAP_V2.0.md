@@ -1597,4 +1597,4 @@
 
 ## 2026-12-27 — Surface Twitch redemption recovery in dashboard
 - Added a dedicated dashboard card backed by the read-only EventSub diagnostics endpoint. It displays bounded checkpoint/interrupted/resumed totals and per-reward recovery windows, uses text-only DOM rendering, and reports unavailable diagnostics without disrupting the rest of the dashboard. Opaque pagination cursors remain excluded.
-- Focused browser/API regression tests and execution remain pending.
+- Added focused API regression coverage for authentication, active recovery summaries and inactive runtime responses. Tests added, not executed; browser rendering coverage remains pending.
