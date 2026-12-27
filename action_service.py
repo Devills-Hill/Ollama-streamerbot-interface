@@ -109,6 +109,7 @@ class NativeActionService:
         twitch_follow_age_lookup: Callable[..., Any] | None = None,
         twitch_channel_title_update: Callable[..., Any] | None = None,
         twitch_channel_branded_content_update: Callable[..., Any] | None = None,
+        twitch_content_classification_labels_update: Callable[..., Any] | None = None,
         twitch_channel_category_update: Callable[..., Any] | None = None,
         twitch_clip_create: Callable[..., Any] | None = None,
         twitch_stream_marker_create: Callable[..., Any] | None = None,
@@ -183,6 +184,8 @@ class NativeActionService:
         self.twitch_channel_title_update = twitch_channel_title_update
         if twitch_channel_branded_content_update is not None and not callable(twitch_channel_branded_content_update): raise ValueError("Twitch branded-content updater must be callable.")
         self.twitch_channel_branded_content_update = twitch_channel_branded_content_update
+        if twitch_content_classification_labels_update is not None and not callable(twitch_content_classification_labels_update): raise ValueError("Twitch content-classification updater must be callable.")
+        self.twitch_content_classification_labels_update = twitch_content_classification_labels_update
         if twitch_channel_category_update is not None and not callable(twitch_channel_category_update): raise ValueError("Twitch channel category updater must be callable.")
         self.twitch_channel_category_update = twitch_channel_category_update
         if twitch_clip_create is not None and not callable(twitch_clip_create): raise ValueError("Twitch clip creator must be callable.")
@@ -2423,6 +2426,47 @@ class NativeActionService:
             if isinstance(result,dict): values.update(result)
             return StepExecutionOutcome(result=values,has_result=True)
 
+        def twitch_channel_set_content_classification_labels(config, context, cancellation):
+            context.variables.set("twitchContentClassificationLabelsUpdated", False)
+            context.variables.set("twitchContentClassificationLabelsOutcomeUnknown", False)
+            if cancellation.is_set() or not callable(self.twitch_content_classification_labels_update):
+                return StepExecutionOutcome("Native Twitch content-classification update is unavailable.")
+            safety = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch channel updates.")
+            try:
+                bid = config.get("broadcaster_id")
+                if bid:
+                    bid = interpolate_template(bid, context.arguments, context.variables)
+                else:
+                    b = context.arguments.lookup("broadcaster_id")
+                    ch = context.arguments.lookup("channel_id")
+                    bid = b.value if b.found else ch.value if ch.found else None
+                labels = config.get("labels")
+                if not isinstance(bid, str) or not bid.isdigit() or len(bid) > 32:
+                    raise ValueError("A configured Twitch broadcaster ID is required.")
+                if not isinstance(labels, dict) or not labels:
+                    raise ValueError("At least one content-classification label state is required.")
+                result = self.twitch_content_classification_labels_update(bid, labels)
+            except PermissionError:
+                return StepExecutionOutcome("The broadcaster account is missing channel:manage:broadcast.")
+            except ValueError as exc:
+                return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown = getattr(exc, "outcome_unknown", False) is True
+                context.variables.set("twitchContentClassificationLabelsOutcomeUnknown", unknown)
+                if unknown:
+                    return StepExecutionOutcome(
+                        "Content-classification update outcome unknown. Read channel state before retrying.",
+                        result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                    )
+                return StepExecutionOutcome("Twitch rejected the content-classification update.")
+            context.variables.set("twitchContentClassificationLabelsUpdated", True)
+            values = {"confirmed": True, "broadcaster_id": bid}
+            if isinstance(result, dict):
+                values.update(result)
+            return StepExecutionOutcome(result=values, has_result=True)
+
         def twitch_channel_set_title(config, context, cancellation):
             """Update the authenticated broadcaster title without retrying ambiguous writes."""
             context.variables.set("twitchChannelTitleUpdated", False)
@@ -2525,6 +2569,7 @@ class NativeActionService:
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.channel.set_branded_content", twitch_channel_set_branded_content),
+            ("twitch.channel.set_content_classification_labels", twitch_channel_set_content_classification_labels),
             ("twitch.channel.set_category", twitch_channel_set_category),
             ("twitch.clip.create", twitch_clip_create),
             ("twitch.stream_marker.create", twitch_stream_marker_create),
