@@ -1532,3 +1532,23 @@ class MalformedSubactionTypeDefinitionTests(unittest.TestCase):
             "name": "Log", "config": {"message": "hello"},
         }]
         self.assertEqual(validate_action_definition(definition)["subactions"][0]["type"], "log.write")
+
+ 
+class MalformedTriggerTypeDefinitionTests(unittest.TestCase):
+    def test_non_string_trigger_types_raise_value_error(self):
+        for trigger_type in (None, 1, True, [], {}, ["chat.message"], {"type": "chat.message"}):
+            definition = sample_action()
+            definition["triggers"] = [{
+                "id": "malformed-trigger", "type": trigger_type,
+                "enabled": True, "config": {},
+            }]
+            with self.subTest(trigger_type=trigger_type), self.assertRaisesRegex(ValueError, "Unsupported trigger type"):
+                validate_action_definition(definition)
+
+    def test_valid_string_trigger_type_remains_supported(self):
+        definition = sample_action()
+        definition["triggers"] = [{
+            "id": "valid-trigger", "type": "chat.message",
+            "enabled": True, "config": {},
+        }]
+        self.assertEqual(validate_action_definition(definition)["triggers"][0]["type"], "chat.message")
