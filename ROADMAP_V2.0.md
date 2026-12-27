@@ -1,3 +1,6 @@
+## 2026-12-27 — Match redemption idempotency to routed Twitch event arguments
+- Aligned Native Action spending with the trigger router's actual `redemptionId` argument, retaining the snake_case alias for direct integrations. Conflicting aliases are rejected before the points ledger is touched. Updated service regressions to use the routed camelCase identity and cover conflicting values; tests not executed.
+
 ## 2026-12-27 — Deduplicate Twitch redemption point charges
 - Native Action `points.spend` now derives a stable, bounded transaction ID from the verified Twitch broadcaster account, redemption ID, platform and points definition. Redelivered/retried redemption workflows therefore reuse the same ledger operation instead of charging again. Redemption-triggered spending fails closed when the broadcaster identity is missing or malformed; non-redemption spends retain their existing behavior. Added service-level replay and identity-validation regressions; tests not executed.
 
