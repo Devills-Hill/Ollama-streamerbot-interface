@@ -7501,8 +7501,34 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const reason=make("textarea");reason.maxLength=500;reason.value=step.config.reason||"";const reasonLabel=make("label","Reason (optional)");reasonLabel.append(reason);row.append(reasonLabel);
       readStepConfig=()=>({duration_seconds:Number(duration.value),reason:reason.value});
       const note=make("p","Target is the verified actor ID from the triggering event. No free-form user ID is accepted.");note.className="muted";row.append(note);
-     }else if(step.type==="chat.send"||step.type==="chat.reply"){
-      const message=make("textarea");message.rows=3;message.maxLength=500;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
+     }
+     const appendEventTemplateHelp=(target)=>{
+      const details=make("details");details.className="muted event-template-help";
+      const summary=make("summary","Insert event fields (nested paths supported)");details.append(summary);
+      const intro=make("p","Use ${...} in templates. Start with event for the triggering payload; nested object keys use dots and array items use zero-based indexes. Available fields depend on the trigger.");
+      details.append(intro);
+      const examples=[
+       ["event.user_name","Chat author name (when supplied by the trigger)"],
+       ["event.message","Chat message text (when supplied by the trigger)"],
+       ["event.data.guest_user_name","Guest Star guest name"],
+       ["event.data.participants.0.broadcaster_user_name","First Shared Chat participant"],
+       ["event.meta.event_type","Canonical Twitch EventSub type"],
+       ["event_meta.delivery_id","Event delivery identifier"],
+      ];
+      examples.forEach(([path,label])=>{
+       const button=make("button","Insert ${"+path+"}");button.type="button";button.className="secondary";
+       button.title=label;button.addEventListener("click",()=>{
+        const token="${"+path+"}",start=Number.isInteger(target.selectionStart)?target.selectionStart:target.value.length;
+        const end=Number.isInteger(target.selectionEnd)?target.selectionEnd:start;
+        target.setRangeText(token,start,end,"end");target.dispatchEvent(new Event("input",{bubbles:true}));target.focus();
+       });
+       details.append(button);
+      });
+      const note=make("p","Nested paths also support numeric array indexes, for example ${event.data.participants.0.broadcaster_user_id}. Missing fields fail interpolation rather than silently becoming empty text.");
+      details.append(note);row.append(details);
+     };
+     if(step.type==="chat.send"||step.type==="chat.reply"){
+      const message=make("textarea");message.rows=3;message.maxLength=500;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);appendEventTemplateHelp(message);
       let platform=null;
       if(step.type==="chat.send"){
        platform=make("select");[[ "twitch","Twitch (native runtime)"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform (currently supported)"),platform);
@@ -7546,7 +7572,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
      }else if(step.type==="log.write"){
       const message=make("textarea");message.rows=3;message.maxLength=2000;message.value=step.config.message||"";message.setAttribute("aria-label","Log message template");
       const level=make("select");[["verbose","Verbose"],["debug","Debug"],["info","Information"],["warning","Warning"],["error","Error"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;level.append(option)});level.value=step.config.level||"info";
-      row.append(make("label","Log message (supports ${variable} interpolation)"),message,make("label","Log level"),level);
+      row.append(make("label","Log message (supports ${variable} interpolation)"),message);appendEventTemplateHelp(message);row.append(make("label","Log level"),level);
       readStepConfig=()=>({message:message.value,level:level.value});
      }else if(step.type==="file.exists"||step.type==="folder.exists"){
       const path=make("input");path.type="text";path.maxLength=512;path.value=step.config.path||"";path.setAttribute("aria-label","Relative path under data/action-files");
@@ -7561,7 +7587,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        const content=make("textarea");content.rows=4;content.maxLength=1000000;content.value=step.config.content||"";content.setAttribute("aria-label","File content");
        const append=make("input");append.type="checkbox";append.checked=step.config.append===true;
        const interpolate=make("input");interpolate.type="checkbox";interpolate.checked=step.config.interpolate!==false;
-       row.append(make("label","UTF-8 content (maximum 1 MB; supports ${variable} interpolation)"),content,make("label","Append instead of replacing"),append,make("label","Interpolate execution variables before writing"),interpolate);
+       row.append(make("label","UTF-8 content (maximum 1 MB; supports ${variable} interpolation)"),content);appendEventTemplateHelp(content);row.append(make("label","Append instead of replacing"),append,make("label","Interpolate execution variables before writing"),interpolate);
        readStepConfig=()=>({path:path.value,content:content.value,append:append.checked,interpolate:interpolate.checked});
       }else{
        const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.variable_name||(step.type==="file.read_lines"?"fileLines":step.type==="file.read_line"?"line":"fileLine");variableName.setAttribute("aria-label","File result variable");
