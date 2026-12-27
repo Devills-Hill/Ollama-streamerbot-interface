@@ -1164,3 +1164,7 @@
 
 ## 2026-12-27 — Bound Twitch reward redemption identifiers and titles
 - Reward redemption payload validation now bounds reward IDs to 64 characters and titles to Twitch's 45-character title limit, in addition to the existing required/nonempty checks. Added over-limit rejection and exact-boundary acceptance regression tests; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch subscription actor identities
+- Subscription payload user IDs and logins are now validated whenever present, even when no identity filter is configured. IDs must be canonical ASCII decimal Twitch IDs and logins must follow Twitch's ASCII login syntax; omitted legacy identity fields remain supported. Added malformed and valid payload regression tests; execution pending.

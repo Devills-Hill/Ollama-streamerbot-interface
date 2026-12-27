@@ -1433,6 +1433,15 @@ class NativeActionTriggerRouter:
             if "tier" in event.data and (
                     not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}):
                 return False
+            # Validate optional actor identity fields whenever the provider
+            # includes them, not only when an Action explicitly filters them.
+            if "user_id" in event.data and not _is_twitch_user_id(event.data["user_id"]):
+                return False
+            if "user_login" in event.data and (
+                    not isinstance(event.data["user_login"], str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
+                                        event.data["user_login"], flags=re.ASCII)):
+                return False
             subscription_types = {
                 "channel.subscribe", "channel.subscription.gift",
                 "channel.subscription.message", "channel.subscription.end",
