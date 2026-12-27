@@ -1,3 +1,6 @@
+## 2026-12-27 — Dispatch gate concurrency and rollback regression coverage
+- Added concurrent reservation stress coverage (16 simultaneous attempts; exactly one reservation per profile) and rollback coverage proving releasing a failed reservation restores prior committed cooldown/rate history without deleting it. Tests added, not executed (no local checkout).
+
 ## 2026-12-27 — Native Twitch runtime delivery and permission checks
 - Extended runtime command coverage to replay the same EventSub delivery before consumption and verify only one queue entry remains. Added a handler-boundary permission test proving a chat command without moderator badge evidence is denied, while trusted moderator evidence is accepted only for the configured broadcaster. Tests added, not executed (no local checkout).
 
