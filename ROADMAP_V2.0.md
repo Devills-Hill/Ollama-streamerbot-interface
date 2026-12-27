@@ -1,3 +1,7 @@
+## 2026-12-27 — Complete membership group store/runtime contract
+- Implemented the group rename, delete and clear operations already consumed by Native Actions, plus mapping-compatible member add/remove/contains calls used by the action service and points integration.
+- Added focused lifecycle and compatibility regression coverage. Tests were not executed in this remote-only editing session.
+
 ## 2026-12-27 — Start application-owned viewer membership groups (P2)
 - Added a versioned, bounded JSON membership store with provider/platform/account/user-qualified immutable identity keys; login and display name remain mutable labels.
 - Added group creation, membership add/remove/check, case-insensitive unique names, revision-checked writes, atomic private-file persistence and fail-closed state validation.
