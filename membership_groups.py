@@ -101,7 +101,9 @@ class MembershipGroupStore:
   for g in d["groups"]:
    if g["id"]==gid:return g
   raise KeyError("Membership group not found.")
- def _commit(self,d):d["revision"]+=1;self._write(d)
+ def _commit(self,d):
+  if d["revision"]>=2**63-1:raise OSError("Membership revision is exhausted.")
+  d["revision"]+=1;self._write(d)
  def snapshot(self):
   with self._guard():return copy.deepcopy(self._read())
  def create_group(self,name,expected_revision=None):
@@ -159,4 +161,6 @@ class MembershipGroupStore:
  def import_document(self,value,expected_revision):
   d=validate_document(value)
   with self._guard():
-   c=self._read();self._check(c,expected_revision);d["revision"]=c["revision"]+1;self._write(d);return copy.deepcopy(d)
+   c=self._read();self._check(c,expected_revision)
+   if c["revision"]>=2**63-1:raise OSError("Membership revision is exhausted.")
+   d["revision"]=c["revision"]+1;self._write(d);return copy.deepcopy(d)
