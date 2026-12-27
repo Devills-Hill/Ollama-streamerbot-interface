@@ -3337,6 +3337,13 @@ class TwitchEventSubWebSocketClient:
                     reconciliation_client=client, session_id=session_id,
                     expected_session_generation=session_generation,
                 )
+                # Shutdown may race with a provider adapter that returns
+                # normally after observing its stop callback. Do not publish
+                # that partial result as a retryable provider failure.
+                if self._stop.is_set():
+                    raise TwitchEventSubShutdownError(
+                        "EventSub optional subscription recovery stopped."
+                    )
                 repaired = result.get(name, {})
                 if not isinstance(repaired, dict):
                     repaired = {}
