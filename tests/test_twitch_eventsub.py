@@ -4812,6 +4812,57 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertEqual(client.optional_subscription_status, {})
 
 
+class TwitchEventSubOptionalRecoveryFairnessTests(unittest.TestCase):
+    def test_single_family_turns_rotate_across_due_families(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 8
+        client._optional_subscription_specs = {
+            name: (object(), [{
+                "type": event_type, "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+            }])
+            for name, event_type in (
+                ("channel_follows", "channel.follow"),
+                ("stream_lifecycle", "stream.online"),
+                ("raids", "channel.raid"),
+            )
+        }
+        client.optional_subscription_status = {
+            name: {"status": "unavailable", "events": {
+                event_type: {"status": "unavailable", "reason": "temporary"},
+            }}
+            for name, event_type in (
+                ("channel_follows", "channel.follow"),
+                ("stream_lifecycle", "stream.online"),
+                ("raids", "channel.raid"),
+            )
+        }
+        for name, event_type in (
+            ("channel_follows", "channel.follow"),
+            ("stream_lifecycle", "stream.online"),
+            ("raids", "channel.raid"),
+        ):
+            client._optional_retry_state[(name, event_type)] = {
+                "attempts": 0, "next_retry_at": 0.0, "status": "manual_pending",
+            }
+        visited = []
+        def recover(name, callback, result, **kwargs):
+            visited.append(name)
+            event_type = kwargs["desired_specs"][0]["type"]
+            result[name] = {event_type: {"status": "enabled"}}
+        client._subscribe_optional = recover
+
+        for _ in range(3):
+            client._retry_unavailable_optional_subscriptions(max_families=1)
+
+        self.assertEqual(visited, ["channel_follows", "stream_lifecycle", "raids"])
+        self.assertEqual(client._optional_retry_family_cursor, "raids")
+
+
 class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
     def test_retirement_reports_close_exception_and_allows_retry(self):
         class FlakySocket:
