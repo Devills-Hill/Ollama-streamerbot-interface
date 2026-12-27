@@ -1,4 +1,4 @@
-import tempfile,unittest
+import json,os,tempfile,unittest
 from pathlib import Path
 from membership_groups import MembershipConflict,MembershipGroupStore,validate_member
 class MembershipGroupTests(unittest.TestCase):
@@ -30,6 +30,25 @@ class MembershipGroupTests(unittest.TestCase):
   with self.assertRaises(ValueError):validate_member({**self.member,"user_id":"bad\n"})
   self.store.path.write_text('{"schema_version":1,"schema_version":1,"revision":0,"groups":[]}')
   with self.assertRaises(ValueError):self.store.snapshot()
+
+ def test_group_mutation_fails_closed_when_revision_is_exhausted(self):
+  self.store.create_group("Existing")
+  document=self.store.snapshot();document["revision"]=2**63-1
+  self.store.path.write_text(json.dumps(document),encoding="utf-8")
+  if os.name=="posix":self.store.path.chmod(0o600)
+  before=self.store.path.read_bytes()
+  with self.assertRaisesRegex(OSError,"revision is exhausted"):
+   self.store.create_group("Another")
+  self.assertEqual(self.store.path.read_bytes(),before)
+ def test_import_fails_closed_when_revision_is_exhausted(self):
+  imported={"schema_version":1,"revision":0,"groups":[{"id":"imported","name":"Imported","members":[]}]}
+  document=self.store.snapshot();document["revision"]=2**63-1
+  self.store.path.write_text(json.dumps(document),encoding="utf-8")
+  if os.name=="posix":self.store.path.chmod(0o600)
+  before=self.store.path.read_bytes()
+  with self.assertRaisesRegex(OSError,"revision is exhausted"):
+   self.store.import_document(imported,expected_revision=2**63-1)
+  self.assertEqual(self.store.path.read_bytes(),before)
 
  def test_clear_members_is_atomic_revisioned_and_idempotent(self):
   g=self.store.create_group("Regulars",expected_revision=0)
