@@ -1815,6 +1815,45 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "parts": len(parts)}, has_result=True)
 
+    def pad_text(config: Mapping[str, Any], context: ExecutionContext,
+                  cancellation: threading.Event) -> StepExecutionOutcome | None:
+        """Pad an invocation text variable to a target character width."""
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        required = {"source_name", "target_name", "width", "side", "pad_character"}
+        if not isinstance(config, Mapping) or set(config) != required:
+            return StepExecutionOutcome("Text Pad configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        width, side, pad_character = config.get("width"), config.get("side"), config.get("pad_character")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if isinstance(width, bool) or not isinstance(width, int) or not 0 <= width <= 4096:
+            return StepExecutionOutcome("Target width must be an integer from 0 to 4096.")
+        if side not in {"left", "right"}:
+            return StepExecutionOutcome("Padding side must be left or right.")
+        if (not isinstance(pad_character, str) or len(pad_character) != 1
+                or 0xD800 <= ord(pad_character) <= 0xDFFF):
+            return StepExecutionOutcome("Pad character must be exactly one Unicode character.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, str):
+            return StepExecutionOutcome("Source variable must contain text.")
+        try:
+            if len(source.value.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Source text exceeds the supported size.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            missing = max(0, width - len(source.value))
+            result = (pad_character * missing + source.value if side == "left"
+                      else source.value + pad_character * missing)
+            if len(result.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Padded text exceeds the supported size.")
+            context.variables.set(target_name, result)
+        except (TypeError, ValueError, UnicodeError):
+            return StepExecutionOutcome("Text Pad could not update the destination.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "width": width, "side": side, "length": len(result)}, has_result=True)
+
     def ends_with_text(config: Mapping[str, Any], context: ExecutionContext,
                        cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -2020,6 +2059,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.text.slice", slice_text)
     registry.register("core.text.starts-with", starts_with_text)
     registry.register("core.text.ends-with", ends_with_text)
+    registry.register("core.text.pad", pad_text)
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
