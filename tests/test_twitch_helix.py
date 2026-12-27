@@ -130,6 +130,26 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(self.session.calls[0][0], "https://api.twitch.tv/helix/games")
         self.assertEqual(self.session.calls[0][1]["params"], [("name", "just chatting")])
 
+    def test_resolve_game_id_rejects_invalid_input_before_request(self):
+        for name in ("bad\\nname", "bad\\x7fname", "bad\\ud800name", " " * 3, "x" * 101, None):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    self.client.resolve_game_id(name)
+        self.assertEqual(self.session.calls, [])
+
+    def test_resolve_game_id_rejects_malformed_response_text_and_closes_response(self):
+        for name in ("", "bad\\nname", "bad\\ud800name", "x" * 101):
+            with self.subTest(name=name):
+                self.session.response = FakeResponse(payload={"data": [{"id": "123", "name": name}]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.resolve_game_id("Game")
+                self.assertTrue(self.session.response.closed)
+
+    def test_resolve_game_id_closes_response_after_success(self):
+        self.session.response = FakeResponse(payload={"data": [{"id": "123", "name": "Game"}]})
+        self.assertEqual(self.client.resolve_game_id("Game"), {"game_id": "123", "game_name": "Game"})
+        self.assertTrue(self.session.response.closed)
+
     def test_resolve_game_id_rejects_ambiguous_exact_matches(self):
         self.session.response = FakeResponse(payload={"data": [
             {"id": "1", "name": "Game"}, {"id": "2", "name": "Game"},
