@@ -1108,3 +1108,7 @@
 
 ## 2026-12-27 — Bound stream-marker description filters
 - Stream-marker description substring filters now reject empty and over-500-character values before case-insensitive matching, keeping the configuration bound consistent with other text filters. Added malformed-value and matching regression coverage; execution pending.
+
+
+## 2026-12-27 — Validate Twitch charity currency filters
+- Charity donation currency filters now require a canonical three-letter uppercase ASCII currency code before matching. Malformed, empty, Unicode-lookalike, and wrong-length values fail closed. Added focused regression tests; execution pending.

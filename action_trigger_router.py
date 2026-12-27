@@ -1212,7 +1212,11 @@ class NativeActionTriggerRouter:
             ):
                 return False
             amount = event.data.get("amount") if kind == "donate" else event.data.get("current_amount")
-            if "currency" in config and (not isinstance(config["currency"], str) or not isinstance(amount, Mapping) or amount.get("currency") != config["currency"]):
+            if "currency" in config and (
+                    not isinstance(config["currency"], str)
+                    or not re.fullmatch(r"[A-Z]{3}", config["currency"], flags=re.ASCII)
+                    or not isinstance(amount, Mapping)
+                    or amount.get("currency") != config["currency"]):
                 return False
             if "minimum_amount" in config:
                 minimum = config["minimum_amount"]

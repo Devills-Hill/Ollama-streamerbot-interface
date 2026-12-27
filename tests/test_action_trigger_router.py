@@ -1638,6 +1638,30 @@ class TwitchStreamMarkerDescriptionFilterValidationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [action("match",
             "channel.stream_marker", config={"description_contains": "final SEGMENT"})])), 1)
 
+
+class TwitchCharityCurrencyFilterValidationTests(unittest.TestCase):
+    def test_currency_filter_requires_three_uppercase_ascii_letters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity.donate", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="charity-currency-validation",
+            data={"amount": {"value": 500, "currency": "USD"}})
+        for invalid in ("", "usd", "US", "USDD", "U$D", "ＵＳＤ", None, 42):
+            with self.subTest(currency=repr(invalid)):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.charity", config={"currency": invalid})]), [])
+
+    def test_valid_currency_filter_matches_donation(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity.donate", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="charity-currency-valid",
+            data={"amount": {"value": 500, "currency": "USD"}})
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.charity", config={"currency": "USD"})])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 
