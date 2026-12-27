@@ -1239,8 +1239,15 @@ class NativeActionTriggerRouter:
                 or kind not in kinds
             ):
                 return False
-            if "goal_type" in config and (not isinstance(config["goal_type"], str) or event.data.get("type") != config["goal_type"]):
-                return False
+            if "goal_type" in config:
+                goal_type = config["goal_type"]
+                actual_goal_type = event.data.get("type")
+                if (not isinstance(goal_type, str) or not goal_type
+                        or len(goal_type) > 64
+                        or any(ord(char) < 33 or ord(char) == 127 for char in goal_type)
+                        or not isinstance(actual_goal_type, str)
+                        or actual_goal_type != goal_type):
+                    return False
             for key, actual in (("minimum_amount", event.data.get("current_amount")),):
                 if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int) or config[key] < 0
                         or isinstance(actual, bool) or not isinstance(actual, int) or actual < config[key]):

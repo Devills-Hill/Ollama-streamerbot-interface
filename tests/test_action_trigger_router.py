@@ -1662,6 +1662,30 @@ class TwitchCharityCurrencyFilterValidationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [action("match",
             "channel.charity", config={"currency": "USD"})])), 1)
 
+
+class TwitchGoalTypeFilterValidationTests(unittest.TestCase):
+    def test_goal_type_filter_rejects_empty_oversized_and_control_values(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.goal.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="goal-type-validation",
+            data={"type": "follower", "current_amount": 50, "target_amount": 100})
+        for invalid in ("", "x" * 65, "follower\\n", "follower\\x7f", None, 42):
+            with self.subTest(goal_type=repr(invalid)):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.goal", config={"goal_type": invalid})]), [])
+
+    def test_goal_type_filter_matches_valid_value(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.goal.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="goal-type-valid",
+            data={"type": "follower", "current_amount": 50, "target_amount": 100})
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.goal", config={"goal_type": "follower"})])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 
