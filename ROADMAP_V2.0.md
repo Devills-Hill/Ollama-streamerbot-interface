@@ -1136,3 +1136,7 @@
 
 ## 2026-12-27 — Guard malformed Hype Train contribution types
 - Corrected the event payload validator to type-check contribution types before set membership. Unhashable JSON values such as arrays and objects now fail closed instead of raising TypeError. Added a focused no-exception regression test; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch poll counters
+- Poll `total_votes` is now validated whenever supplied, even without a configured minimum-votes filter. Negative, boolean, fractional, string, array, and object values fail closed; zero and omitted values remain supported. Added focused regression tests; execution pending.

@@ -1353,6 +1353,11 @@ class NativeActionTriggerRouter:
                 return False
             if "status" in config and (not isinstance(config["status"], str) or config["status"] not in {"ACTIVE","COMPLETED","ARCHIVED"} or event.data.get("status") != config["status"]):
                 return False
+            if "total_votes" in event.data:
+                total_votes = event.data["total_votes"]
+                if (isinstance(total_votes, bool) or not isinstance(total_votes, int)
+                        or total_votes < 0):
+                    return False
             if "minimum_votes" in config:
                 minimum, total = config["minimum_votes"], event.data.get("total_votes")
                 if (isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0

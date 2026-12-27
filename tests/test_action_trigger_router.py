@@ -1829,6 +1829,32 @@ class TwitchHypeTrainMalformedTypeSafetyTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.hype_train", config={"contribution_user_id": "200"})]), [])
 
+
+class TwitchPollOptionalCounterValidationTests(unittest.TestCase):
+    def test_present_total_votes_is_validated_without_threshold_filter(self):
+        router = NativeActionTriggerRouter()
+        invalid_values = (-1, True, 1.5, "3", [], {})
+        for index, value in enumerate(invalid_values):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.poll.progress", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"poll-invalid-total-{index}",
+                data={"total_votes": value})
+            with self.subTest(total_votes=repr(value)):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.poll")]), [])
+
+    def test_valid_and_absent_total_votes_remain_supported(self):
+        router = NativeActionTriggerRouter()
+        for index, data in enumerate(({"total_votes": 0}, {})):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.poll.begin", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"poll-valid-total-{index}", data=data)
+            with self.subTest(data=data):
+                self.assertEqual(len(router.route(event, [action("match",
+                    "channel.poll")])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 
