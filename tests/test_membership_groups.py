@@ -8,7 +8,7 @@ class MembershipGroupTests(unittest.TestCase):
   self.path=Path(self.tmp.name)/"private"/"groups.json"
   self.store=MembershipGroupStore(self.path); self.store.create_group("Regulars",group_id="regulars")
  def ident(self,**kw):
-  return dict(provider="twitch",platform="twitch",account_id="channel-1",user_id="viewer-1",**kw)
+  result=dict(provider="twitch",platform="twitch",account_id="channel-1",user_id="viewer-1"); result.update(kw); return result
  def test_add_check_remove_and_immutable_identity(self):
   self.assertEqual(self.store.add_member("regulars",**self.ident(login="old")), "added")
   self.assertTrue(self.store.contains("regulars",**self.ident()))
