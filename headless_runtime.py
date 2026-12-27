@@ -4106,7 +4106,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and isinstance(data, dict) and isinstance(data.get("meta"), dict)
             and data["meta"].get("provider") == "twitch"
         )
-        if route == "ignore" and not native_follow_event and not native_raid_event and not native_subscription_event and not native_reward_event and not native_reward_update_event:
+        native_ad_break_event = (
+            source.casefold() == "twitch" and event_type.casefold() == "adbreakstarting"
+            and isinstance(data.get("meta"), dict)
+            and data["meta"].get("provider") == "twitch"
+        )
+        if (route == "ignore" and not native_follow_event and not native_raid_event
+                and not native_subscription_event and not native_reward_event
+                and not native_reward_update_event and not native_ad_break_event):
             return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
@@ -4345,11 +4352,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native reward redemption action dispatch was blocked: {type(exc).__name__}.")
-        native_ad_break_event = (
-            source.casefold() == "twitch" and event_type.casefold() == "adbreakstarting"
-            and isinstance(data.get("meta"), dict)
-            and data["meta"].get("provider") == "twitch"
-        )
         if native_ad_break_event:
             requester = data.get("requestor") if isinstance(data.get("requestor"), dict) else {}
             broadcaster = data.get("broadcaster") if isinstance(data.get("broadcaster"), dict) else {}
