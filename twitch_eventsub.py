@@ -3222,6 +3222,10 @@ class TwitchEventSubWebSocketClient:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
                     return
+                if self._stop.is_set():
+                    raise TwitchEventSubShutdownError(
+                        "EventSub required chat recovery stopped before publishing."
+                    )
                 self.required_subscription_status = {"status": "enabled", "reason": ""}
                 self._required_chat_retry_state = {
                     "attempts": 0, "next_retry_at": 0.0, "status": "idle",
