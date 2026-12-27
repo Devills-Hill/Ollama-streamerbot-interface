@@ -3162,3 +3162,21 @@ class NativeTwitchMalformedStatusTypeTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(
                         self._event("automod.message.update", data))
+
+
+class NativeTwitchChatColorAdapterTests(unittest.TestCase):
+    def test_chat_color_delegates_only_to_dedicated_moderation_client(self):
+        from provider_contracts import DeliveryResult
+        adapter = NativeTwitchProviderAdapter.__new__(NativeTwitchProviderAdapter)
+        moderation = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
+        adapter._moderation_client = moderation
+        result = adapter.set_chat_color("hot_pink")
+        self.assertEqual(result.status, "sent")
+        moderation.assert_called_once_with("hot_pink")
+
+    def test_chat_color_fails_closed_without_dedicated_moderation_client(self):
+        adapter = NativeTwitchProviderAdapter.__new__(NativeTwitchProviderAdapter)
+        adapter._moderation_client = None
+        result = adapter.set_chat_color("blue")
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertIn("Dedicated Twitch moderation authorization", result.detail)

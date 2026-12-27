@@ -773,3 +773,4 @@
 - Corrected scope placement: `user:manage:chat_color` is requested by the dedicated moderator grant, remains optional, and is not mixed into broadcaster OAuth scopes. Added Action executor success, safety/identity rejection and ambiguous-outcome tests, plus OAuth scope assertions. Tests added, not executed.
 - Added a dashboard regression guard for the chat-color editor, named-color round trip and workflow palette entry.
 - Chat-color Actions now resolve the acting account from the connected, validated moderator OAuth session rather than requiring an event-supplied moderator ID; runtime checks reject malformed identities and missing scopes.
+- Added adapter-level tests proving chat-color calls use only the dedicated moderator client and fail closed when that authorization is absent.
