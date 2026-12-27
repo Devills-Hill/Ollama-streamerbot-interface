@@ -7470,6 +7470,23 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
         adapter.diagnostics.assert_called_once_with()
         runtime.native_action_service.shutdown()
 
+    def test_overflow_recovery_failure_is_sanitized(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.recover_overflowed_reward_redemptions.side_effect = RuntimeError(
+            "private transport and credential details")
+        runtime.native_twitch_adapter = adapter
+        runtime.native_twitch_state = "connected"
+
+        result = runtime.recover_native_twitch_overflowed_redemptions()
+
+        self.assertEqual(result, {
+            "checked": 0, "recovered": 0, "reason": "recovery_failed",
+        })
+        self.assertNotIn("private transport", str(result))
+        adapter.recover_overflowed_reward_redemptions.assert_called_once_with()
+        runtime.native_action_service.shutdown()
+
     def test_adapter_diagnostic_failure_is_reported_as_unavailable(self):
         runtime = self.make_runtime()
         adapter = Mock()
