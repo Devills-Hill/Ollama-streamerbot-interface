@@ -317,7 +317,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.shared_chat":
             allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "participant_user_id", "participant_user_login", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
-            allowed = common_keys | {"event_types", "minimum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "to_broadcaster_user_id", "to_broadcaster_user_login", "moderator_user_id", "moderator_user_login"}
+            allowed = common_keys | {"event_types", "minimum_viewers", "maximum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "to_broadcaster_user_id", "to_broadcaster_user_login", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login"}
         elif trigger.get("type") == "channel.hype_train":
@@ -1880,11 +1880,18 @@ class NativeActionTriggerRouter:
                         r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
                         event.data["started_at"], flags=re.ASCII)):
                 return False
-            if "minimum_viewers" in config:
-                minimum = config["minimum_viewers"]
-                if (isinstance(minimum, bool) or not isinstance(minimum, int)
-                        or not 0 <= minimum <= 10_000_000 or viewers < minimum):
+            for key in ("minimum_viewers", "maximum_viewers"):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int)
+                        or not 0 <= value <= 10_000_000):
                     return False
+            if ("minimum_viewers" in config and "maximum_viewers" in config
+                    and config["minimum_viewers"] > config["maximum_viewers"]):
+                return False
+            if ("minimum_viewers" in config and viewers < config["minimum_viewers"]
+                    or "maximum_viewers" in config and viewers > config["maximum_viewers"]):
+                return False
             for id_key, login_key in (
                     ("from_broadcaster_user_id", "from_broadcaster_user_login"),
                     ("to_broadcaster_user_id", "to_broadcaster_user_login"),
