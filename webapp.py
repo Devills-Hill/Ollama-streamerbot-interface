@@ -395,7 +395,7 @@ SAFE_SETTINGS = {
     "stream_url": str,
     "native_twitch_viewer_lookup_enabled": bool,
     "provider_mode": str,
-    "twitch_broadcaster_user_id": str,
+    "twitch_broadcaster_user_id": str,\n    "twitch_command_prefix": str,
     "stream_events_json": str,
     "event_response_events_json": str,
     "event_reaction_guidance_json": str,
@@ -603,7 +603,7 @@ _SETTING_NEXT_INFERENCE = {
     "response_length", "humour_level",
 }
 _SETTING_NEXT_EVENT = {
-    "bot_login", "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
+    "twitch_command_prefix", "bot_login", "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
     "native_twitch_viewer_lookup_enabled",
     "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds",
     "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics",
@@ -643,7 +643,7 @@ def setting_apply_info(key: str) -> dict:
         return {"mode": "next_obs_reconciliation", "description": "After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection."}
     if key == "bot_login":
         return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
-    if key == "native_twitch_viewer_lookup_enabled":
+    if key == "twitch_command_prefix":\n        return {"mode": "next_event", "description": "The next native Twitch chat command is matched using the saved punctuation prefix."}\n    if key == "native_twitch_viewer_lookup_enabled":
         return {"mode": "next_viewer_lookup", "description": "The selected identity source is read from saved settings for each Twitch viewer lookup; the next lookup uses native Twitch Helix or the compatibility-provider catalogue according to this selection."}
     if key in {"provider_mode", "twitch_broadcaster_user_id"}:
         return {"mode": "runtime_restart", "description": "Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes."}
@@ -704,7 +704,7 @@ def setting_user_help_info(key: str) -> dict:
         "inference": {"inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "context_messages", "num_ctx", "model"},
         "personality": {"custom_instructions", "consent_prompts_enabled", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
         "proactive": {"proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour"},
-        "connections": {"bot_login", "stream_url", "obs_websocket_host", "obs_websocket_port", "provider_mode", "twitch_broadcaster_user_id"},
+        "connections": {"bot_login", "stream_url", "obs_websocket_host", "obs_websocket_port", "provider_mode", "twitch_broadcaster_user_id", "twitch_command_prefix"},
     }
     help_text = {
         "privacy": ("Changes what local usage or viewer information is retained. Viewer-memory retention affects stored profile lifetime; analytics is opt-in and does not retroactively erase existing records.", "Change this when enabling/disabling a privacy feature or shortening the period for which viewer information is retained."),
@@ -898,7 +898,7 @@ def settings_inventory() -> list[dict]:
     # fallback for settings without a dedicated workspace, never a second editor.
     setting_owners = {
         **{key: ("system-connection-settings", "Connections") for key in (
-            "bot_login", "obs_websocket_host", "obs_websocket_port", "stream_url", "send_platform"
+            "bot_login", "obs_websocket_host", "obs_websocket_port", "stream_url", "send_platform", "provider_mode", "twitch_broadcaster_user_id", "twitch_command_prefix"
         )},
         **{key: ("streamerbot-event-settings", "Events & reactions") for key in (
             "stream_events_json", "event_response_events_json", "event_reaction_guidance_json",
