@@ -45,6 +45,9 @@ EVENT_TRIGGER_TYPES = {
     "channel.stream_marker": {"channel.stream_marker"},
     "channel.shoutout.create": {"channel.shoutout"},
     "channel.shoutout.receive": {"channel.shoutout"},
+    "channel.shared_chat.begin": {"channel.shared_chat"},
+    "channel.shared_chat.update": {"channel.shared_chat"},
+    "channel.shared_chat.end": {"channel.shared_chat"},
     "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
@@ -210,6 +213,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") == "channel.shared_chat":
+            allowed = common_keys | {"event_types", "host_broadcaster_user_id", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
             allowed = common_keys | {"event_types", "minimum_viewers", "from_broadcaster_user_id", "to_broadcaster_user_id"}
         elif trigger.get("type") == "channel.cheer":
@@ -676,6 +681,17 @@ class NativeActionTriggerRouter:
             if "minimum_total" in config:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
+                    return False
+        if trigger.get("type") == "channel.shared_chat":
+            kind = event.event_type.rsplit(".", 1)[-1]
+            kinds = config.get("event_types")
+            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(v not in {"begin", "update", "end"} for v in kinds) or kind not in kinds):
+                return False
+            if "host_broadcaster_user_id" in config and event.data.get("host_broadcaster_user_id") != config["host_broadcaster_user_id"]:
+                return False
+            if "minimum_participants" in config:
+                minimum, participants = config["minimum_participants"], event.data.get("participants", [])
+                if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1 or not isinstance(participants, list) or len(participants) < minimum:
                     return False
         if trigger.get("type") == "channel.shoutout":
             kind = event.event_type.rsplit(".", 1)[-1]
