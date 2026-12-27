@@ -1973,3 +1973,16 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
                 "enabled": True, "config": {"reward": reward}}]
             with self.subTest(reward=reward), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
+
+    def test_twitch_shoutout_requires_numeric_target_user_id(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "shout", "type": "twitch.shoutout.create",
+                               "enabled": True, "config": {"user_id": "123456"}}]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"]["user_id"], "123456")
+        for config in ({"user_id": ""}, {"user_id": "abc"}, {"user_id": "12 34"},
+                       {"user_id": "1" * 33}, {"user_id": "123", "extra": True}):
+            invalid = sample_action()
+            invalid["subactions"] = [{"id": "shout", "type": "twitch.shoutout.create",
+                                      "enabled": True, "config": config}]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)

@@ -672,3 +672,7 @@
 
 ## 2026-12-27 — Finish Twitch channel read-action palette
 - Exposed Twitch creator-goal and stream-schedule read Actions in the workflow palette. Both already have dedicated dashboard editors, persisted-definition allowlisting and native runtime executors. Tests not executed.
+
+
+## 2026-12-27 — Add Twitch shoutout Action workflow support
+- Added a dedicated shoutout target-ID editor and help text, exposed it in the Actions palette, and added strict persisted validation for a numeric Twitch user ID with no unsupported fields. The existing native shoutout executor and runtime authorization/cooldown protections are reused. Focused validation test added; tests not executed.
