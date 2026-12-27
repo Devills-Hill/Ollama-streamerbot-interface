@@ -1735,3 +1735,15 @@ class TwitchCharityTriggerTests(unittest.TestCase):
         self.assertEqual(len(router.route(event,[action("charity","channel.charity",config={
             "event_types":["donate"],"currency":"USD","minimum_amount":2000})])),1)
         self.assertEqual(router.route(event,[action("charity-low","channel.charity",config={"minimum_amount":3000})]),[])
+
+ 
+class TwitchStreamMarkerTriggerTests(unittest.TestCase):
+    def test_stream_marker_description_and_position_filters(self):
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.stream_marker",
+            channel_id="123",actor_id=None,occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="marker-route",data={"description":"Boss fight","position_seconds":420})
+        router=NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event,[action("marker","channel.stream_marker",config={
+            "description_contains":"BOSS","minimum_position_seconds":300})])),1)
+        self.assertEqual(router.route(event,[action("marker-low","channel.stream_marker",
+            config={"minimum_position_seconds":500})]),[])
