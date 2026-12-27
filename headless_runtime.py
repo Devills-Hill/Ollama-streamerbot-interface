@@ -2122,7 +2122,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "twitch", "twitch", "permanent_failure",
                 detail="Native Twitch session changed before shoutout dispatch.",
             )
-        return self._run_native_twitch_adapter_mutation(adapter, "shoutout", lambda: adapter.create_shoutout(target_user_id), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+        return self._run_native_twitch_adapter_mutation(adapter, "shoutout", lambda: adapter.create_shoutout(target_user_id), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:shoutouts"))
 
 
 
@@ -2206,7 +2206,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat deletion.")
-        return self._run_native_twitch_adapter_mutation(adapter, "chat-message deletion", lambda: adapter.delete_chat_message(message_id), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+        return self._run_native_twitch_adapter_mutation(adapter, "chat-message deletion", lambda: adapter.delete_chat_message(message_id), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:chat_messages"))
 
     def _clear_native_twitch_chat(
         self, broadcaster_id: str, moderator_id: str,
@@ -2294,7 +2294,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return self._run_native_twitch_adapter_mutation(
                 adapter, "pinned-message update",
                 lambda: adapter.pin_chat_message(message_id, duration_seconds),
-                pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir),
+                pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:chat_messages"),
             )
         if operation == "update":
             return self._run_native_twitch_adapter_mutation(
@@ -2333,7 +2333,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before announcement.")
-        return self._run_native_twitch_adapter_mutation(adapter, "chat announcement", lambda: adapter.send_announcement(message, color), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+        return self._run_native_twitch_adapter_mutation(adapter, "chat announcement", lambda: adapter.send_announcement(message, color), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:announcements"))
     def _set_native_twitch_slow_mode(
         self, broadcaster_id: str, moderator_id: str, enabled: bool, wait_time: int,
         final_safety_check: Callable[[], bool],
@@ -2358,7 +2358,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before slow mode update.")
-        return self._run_native_twitch_adapter_mutation(adapter, "slow-mode update", lambda: adapter.set_slow_mode(enabled, wait_time), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+        return self._run_native_twitch_adapter_mutation(adapter, "slow-mode update", lambda: adapter.set_slow_mode(enabled, wait_time), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:chat_settings"))
 
     def _change_native_twitch_blocked_term(
         self, broadcaster_id: str, moderator_id: str, operation: str, value: str,
@@ -2385,9 +2385,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before blocked-term update.")
         if operation == "add":
-            return self._run_native_twitch_adapter_mutation(adapter, "blocked-term update", lambda: adapter.add_blocked_term(value), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+            return self._run_native_twitch_adapter_mutation(adapter, "blocked-term update", lambda: adapter.add_blocked_term(value), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:blocked_terms"))
         if operation == "remove":
-            return self._run_native_twitch_adapter_mutation(adapter, "blocked-term update", lambda: adapter.remove_blocked_term(value), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+            return self._run_native_twitch_adapter_mutation(adapter, "blocked-term update", lambda: adapter.remove_blocked_term(value), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:blocked_terms"))
         return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term operation is invalid.")
 
     def _manage_native_twitch_automod_message(
@@ -2414,7 +2414,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before AutoMod decision.")
-        return self._run_native_twitch_adapter_mutation(adapter, "AutoMod decision", lambda: adapter.manage_automod_message(message_id, decision), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+        return self._run_native_twitch_adapter_mutation(adapter, "AutoMod decision", lambda: adapter.manage_automod_message(message_id, decision), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:automod"))
 
     def _set_native_twitch_automod_settings(
         self, broadcaster_id: str, moderator_id: str, settings: dict,
@@ -2440,7 +2440,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before AutoMod update.")
-        return self._run_native_twitch_adapter_mutation(adapter, "AutoMod settings update", lambda: adapter.set_automod_settings(settings), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+        return self._run_native_twitch_adapter_mutation(adapter, "AutoMod settings update", lambda: adapter.set_automod_settings(settings), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:automod_settings"))
 
     def _set_native_twitch_chat_mode(
         self, broadcaster_id: str, moderator_id: str, mode: str, enabled: bool, duration: int,
@@ -2467,8 +2467,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat mode update.")
         if mode == "shield_mode":
-            return self._run_native_twitch_adapter_mutation(adapter, "chat-mode update", lambda: adapter.set_shield_mode(enabled), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
-        return self._run_native_twitch_adapter_mutation(adapter, "chat-mode update", lambda: adapter.set_chat_mode(mode, enabled, duration), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+            return self._run_native_twitch_adapter_mutation(adapter, "chat-mode update", lambda: adapter.set_shield_mode(enabled), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:shield_mode"))
+        return self._run_native_twitch_adapter_mutation(adapter, "chat-mode update", lambda: adapter.set_chat_mode(mode, enabled, duration), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:chat_settings"))
 
     def _set_native_twitch_chat_color(
         self, color: str, final_safety_check: Callable[[], bool],
@@ -2497,7 +2497,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter or adapter is not self.provider_registry.get(adapter.identity):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat color update.")
-        return self._run_native_twitch_adapter_mutation(adapter, "chat-color update", lambda: adapter.set_chat_color(color), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+        return self._run_native_twitch_adapter_mutation(adapter, "chat-color update", lambda: adapter.set_chat_color(color), pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "user:manage:chat_color"))
 
     def _native_action_safety_check(self, generation: int) -> bool:
         settings = self.settings_provider()
@@ -5573,6 +5573,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if adapter is not self.native_twitch_adapter or not self._active_provider_adapter_is_current(adapter):
             raise ConnectionError(f"The active Twitch session changed during {operation}; the result was discarded.")
         return result
+
+    @staticmethod
+    def _native_twitch_moderator_grant_is_current(
+        adapter: Any, moderator_id: str, required_scope: str,
+    ) -> bool:
+        """Re-read the dedicated moderator grant immediately before a Twitch mutation."""
+        try:
+            oauth = getattr(adapter, "_moderation_oauth", None)
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            return False
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        return bool(
+            isinstance(status, dict)
+            and status.get("connected") is True
+            and status.get("user_id") == moderator_id
+            and isinstance(scopes, list)
+            and required_scope in scopes
+        )
 
     def _run_native_twitch_adapter_mutation(
         self, adapter: Any, operation: str, dispatch: Callable[[], Any],

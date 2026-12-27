@@ -6901,6 +6901,29 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         dispatch.assert_called_once_with()
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_moderator_grant_requires_live_identity_and_scope(self):
+        from types import SimpleNamespace
+
+        oauth = SimpleNamespace(store=SimpleNamespace(status=Mock(return_value={
+            "connected": True, "user_id": "mod-1",
+            "scopes": ["moderator:manage:chat_messages"],
+        })))
+        adapter = SimpleNamespace(_moderation_oauth=oauth)
+
+        self.assertTrue(HeadlessRuntime._native_twitch_moderator_grant_is_current(
+            adapter, "mod-1", "moderator:manage:chat_messages"
+        ))
+        self.assertFalse(HeadlessRuntime._native_twitch_moderator_grant_is_current(
+            adapter, "other-mod", "moderator:manage:chat_messages"
+        ))
+        self.assertFalse(HeadlessRuntime._native_twitch_moderator_grant_is_current(
+            adapter, "mod-1", "moderator:manage:announcements"
+        ))
+        oauth.store.status.side_effect = RuntimeError("credential store unavailable")
+        self.assertFalse(HeadlessRuntime._native_twitch_moderator_grant_is_current(
+            adapter, "mod-1", "moderator:manage:chat_messages"
+        ))
+
     def test_native_twitch_adapter_mutation_fence_rejects_safety_callback_errors(self):
         from types import SimpleNamespace
 
