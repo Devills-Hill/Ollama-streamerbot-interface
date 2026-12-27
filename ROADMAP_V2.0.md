@@ -1,3 +1,6 @@
+## 2026-12-27 — Handle unavailable invocation review journals
+- The interrupted-invocation review endpoint now returns a controlled HTTP 503 when acknowledgement is requested while the durable journal is disabled/unavailable, rather than leaking an unhandled runtime error. Added an endpoint regression; tests not executed.
+
 ## 2026-12-27 — Surface stale invocation review cursors as conflicts
 - The interrupted-invocation review endpoint now returns HTTP 409 when a stable cursor is invalidated by journal changes, distinguishing refresh-required conflicts from malformed requests. Added a focused endpoint regression; tests not executed.
 
