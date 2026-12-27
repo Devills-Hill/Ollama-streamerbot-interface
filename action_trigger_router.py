@@ -2490,6 +2490,36 @@ class NativeActionTriggerRouter:
                         key: value for key, value in fields.items()
                         if value is not None
                     })
+                if event.provider == "twitch" and event.event_type in {
+                    "channel.shield_mode.begin", "channel.shield_mode.end",
+                }:
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    moderator_id = event.data.get("moderator_user_id")
+                    scope_valid = (
+                        _is_twitch_user_id(broadcaster_id)
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    fields = {
+                        "broadcastUserId": broadcaster_id if scope_valid else None,
+                        "broadcastUser": event.data.get("broadcaster_user_name") if scope_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if scope_valid else None,
+                        "shieldModeActive": event.event_type.endswith(".begin"),
+                        "shieldModeAction": event.event_type.rsplit(".", 1)[-1],
+                    }
+                    if scope_valid and _is_twitch_user_id(moderator_id):
+                        fields["moderatorId"] = moderator_id
+                        moderator_login = event.data.get("moderator_user_login")
+                        moderator_name = event.data.get("moderator_user_name")
+                        if isinstance(moderator_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", moderator_login, flags=re.ASCII):
+                            fields["moderatorLogin"] = moderator_login
+                        if isinstance(moderator_name, str) and 0 < len(moderator_name) <= 100:
+                            fields["moderatorName"] = moderator_name
+                    for source, target in (("started_at", "shieldModeStartedAt"), ("ended_at", "shieldModeEndedAt")):
+                        value = event.data.get(source)
+                        if isinstance(value, str) and 0 < len(value) <= 64:
+                            fields[target] = value
+                    action_arguments.update({key: value for key, value in fields.items() if value is not None})
                 if event.event_type in {"quote.added", "quote.shown"}:
                     quote = event.data.get("quote")
                     if not isinstance(quote, Mapping):
