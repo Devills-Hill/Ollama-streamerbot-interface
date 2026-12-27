@@ -2597,3 +2597,33 @@ def test_native_moderation_event_maps_to_provider_marked_runtime_envelope():
     assert mapped["data"]["meta"]["provider"] == "twitch"
     assert mapped["data"]["user"]["userId"] == "789"
     assert mapped["data"]["reason"] == "spam"
+
+
+class NativeTwitchAutoModMappingTests(unittest.TestCase):
+    def test_automod_hold_and_decision_map_to_native_runtime_events(self):
+        base = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+            "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+            "message_id": "held-1", "message": {"text": "held content"},
+        }
+        hold = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="automod.message.hold",
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-27T02:00:00Z", delivery_id="delivery-hold",
+            data={**base, "held_at": "2026-12-27T02:00:00Z",
+                  "level": 3, "category": "aggressive"},
+        )
+        mapped = normalized_twitch_event_to_runtime(hold)
+        self.assertEqual(mapped["type"], "AutoModMessageHold")
+        self.assertEqual(mapped["data"]["automod"]["message"]["text"], "held content")
+        update = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="automod.message.update",
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-27T02:01:00Z", delivery_id="delivery-update",
+            data={**base, "status": "denied"},
+        )
+        mapped = normalized_twitch_event_to_runtime(update)
+        self.assertEqual(mapped["type"], "AutoModMessageUpdate")
+        self.assertEqual(mapped["data"]["automod"]["status"], "denied")
