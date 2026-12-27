@@ -1,3 +1,6 @@
+## 2026-12-27 — Expose Streamer.bot command resource identity to handlers
+- Added `command_resource_id` to the typed Command.Triggered context using the documented event `id`. The name makes clear this identifies the configured command resource, not a delivery ID; dispatch deduplication remains independent. Added a focused context assertion. Test added, not executed.
+
 ## 2026-12-27 — Verify redemption trigger ledger identity propagation
 - Strengthened the EventSub redemption routing regression to use a numeric broadcaster ID and assert the resulting action context carries Twitch provider, Twitch platform, and broadcaster `account_id` alongside redemption/reward aliases. This verifies the context contract required by idempotent `points.spend`. Test added but not executed.
 
