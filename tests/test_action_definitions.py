@@ -2123,3 +2123,48 @@ class TwitchChatAdditionalModeDefinitionTests(unittest.TestCase):
             }]
             with self.subTest(kind=kind, config=config), self.assertRaises(ValueError):
                 validate_action_definition(item)
+
+
+
+class TwitchModerationDefinitionTests(unittest.TestCase):
+    def _validate(self, kind, config):
+        item = sample_action()
+        item["subactions"] = [{"id": "moderation", "type": kind, "enabled": True, "config": config}]
+        return validate_action_definition(item)["subactions"][0]["config"]
+
+    def test_blocked_term_add_and_remove(self):
+        self.assertEqual(self._validate("twitch.moderation.blocked_term.add", {"term": "spoiler"}), {"term": "spoiler"})
+        self.assertEqual(self._validate("twitch.moderation.blocked_term.remove", {"term_id": "term-123"}), {"term_id": "term-123"})
+
+    def test_blocked_terms_reject_empty_control_and_extra_fields(self):
+        for kind, config in (
+            ("twitch.moderation.blocked_term.add", {"term": " "}),
+            ("twitch.moderation.blocked_term.add", {"term": "bad\\nterm"}),
+            ("twitch.moderation.blocked_term.remove", {"term_id": "id", "term": "x"}),
+            ("twitch.moderation.blocked_term.remove", {}),
+        ):
+            with self.subTest(kind=kind, config=config), self.assertRaises(ValueError):
+                self._validate(kind, config)
+
+    def test_automod_held_message_decision(self):
+        self.assertEqual(self._validate("twitch.moderation.automod_message.manage",
+                         {"message_id": "held-123", "decision": "ALLOW"}),
+                         {"message_id": "held-123", "decision": "ALLOW"})
+        for config in ({"message_id": "held", "decision": "approve"},
+                       {"message_id": "held"}, {"message_id": "held", "decision": "DENY", "extra": 1}):
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                self._validate("twitch.moderation.automod_message.manage", config)
+
+    def test_automod_settings_accept_overall_or_complete_categories(self):
+        categories = {"disability", "aggression", "sexuality_sex_or_gender", "misogyny",
+                      "bullying", "swearing", "race_ethnicity_or_religion", "sex_based_terms"}
+        self.assertEqual(self._validate("twitch.moderation.automod_settings.set",
+                         {"settings": {"overall_level": 3}}), {"settings": {"overall_level": 3}})
+        self.assertEqual(set(self._validate("twitch.moderation.automod_settings.set",
+                         {"settings": {key: 2 for key in categories}})["settings"]), categories)
+
+    def test_automod_settings_reject_partial_mixed_and_invalid_levels(self):
+        for settings in ({"overall_level": 2, "swearing": 1}, {"disability": 1},
+                         {"overall_level": True}, {"overall_level": 5}, {"overall_level": 1.5}):
+            with self.subTest(settings=settings), self.assertRaises(ValueError):
+                self._validate("twitch.moderation.automod_settings.set", {"settings": settings})

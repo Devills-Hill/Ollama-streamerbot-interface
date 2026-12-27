@@ -7166,6 +7166,22 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        readStepConfig=()=>({enabled:enabled.checked});
       }
       row.append(make("p","Updates Twitch chat mode for the active channel. Requires moderator:manage:chat_settings and a verified broadcaster/moderator identity. The runtime rechecks authorization and safety before applying the change."));
+     }else if(["twitch.moderation.blocked_term.add","twitch.moderation.blocked_term.remove"].includes(step.type)){
+      const add=step.type.endsWith(".add");
+      const value=make("input");value.type="text";value.maxLength=500;value.value=step.config[add?"term":"term_id"]||"";
+      row.append(make("label",add?"Blocked term":"Blocked-term ID"),value);
+      row.append(make("p","Uses the active broadcaster/moderator identity and native Twitch moderation authorization."));
+      readStepConfig=()=>({[add?"term":"term_id"]:value.value.trim()});
+     }else if(step.type==="twitch.moderation.automod_message.manage"){
+      const id=make("input");id.type="text";id.maxLength=256;id.value=step.config.message_id||"";
+      const decision=make("select");for(const value of ["ALLOW","DENY"]){const option=make("option",value);option.value=value;decision.append(option);}decision.value=step.config.decision||"ALLOW";
+      row.append(make("label","Held message ID"),id,make("label","Decision"),decision);
+      readStepConfig=()=>({message_id:id.value.trim(),decision:decision.value});
+     }else if(step.type==="twitch.moderation.automod_settings.set"){
+      const settings=make("textarea");settings.rows=5;settings.value=JSON.stringify(step.config.settings||{overall_level:2},null,2);
+      row.append(make("label","AutoMod settings JSON"),settings);
+      row.append(make("p",'Use {"overall_level":0..4} or all eight category keys with integer levels 0..4.'));
+      readStepConfig=()=>({settings:JSON.parse(settings.value)});
      }else if(step.type==="twitch.chat.slow_mode.set"){
       const enabled=make("input");enabled.type="checkbox";enabled.checked=step.config.enabled===true;
       const wait=make("input");wait.type="number";wait.min="3";wait.max="120";wait.step="1";wait.value=step.config.wait_time??30;

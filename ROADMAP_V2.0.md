@@ -1,3 +1,6 @@
+## 2026-12-27 — Expose Twitch blocked-term and AutoMod moderation Actions
+- Added validated workflow support and dashboard editors for adding/removing blocked terms, updating AutoMod settings (overall or complete category levels), and allowing/denying held AutoMod messages. Existing native executors retain their broadcaster/moderator authorization and safety checks. Added focused persisted-definition tests; not executed.
+
 ## 2026-12-27 — Expose Twitch emote, unique-chat and non-moderator delay Actions
 - Added dedicated editors and palette entries for emote-only mode, unique-chat mode and non-moderator delay. Persisted configuration validates boolean mode states and Twitch-supported delay durations (2/4/6 seconds), then routes through existing guarded native executors. Added focused validation tests; not executed.
 
