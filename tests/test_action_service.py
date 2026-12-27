@@ -3003,6 +3003,34 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
                 service.shutdown()
 
 
+    def test_twitch_redemption_spend_rejects_non_twitch_points_platform(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                service.points_store.define("credits", "Credits", "Credits", 100)
+                context = ExecutionContext(
+                    arguments={
+                        "provider": "twitch", "platform": "youtube",
+                        "account_id": "123456", "actor_id": "viewer-1",
+                        "redemptionId": "redemption-abc",
+                    },
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("points.spend")(
+                    {"definition_id": "credits", "amount": "30"},
+                    context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(service.points_store.get_balance("credits", "twitch", "viewer-1"), 100)
+                self.assertEqual(service.points_store.get_balance("credits", "youtube", "viewer-1"), 0)
+            finally:
+                service.shutdown()
+
+
     def test_twitch_redemption_spend_rejects_conflicting_identity_aliases(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
