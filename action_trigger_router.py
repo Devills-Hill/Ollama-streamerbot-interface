@@ -375,7 +375,7 @@ class NativeActionTriggerRouter:
                     or ("maximum_bits" in config and bits > config["maximum_bits"]) or not isinstance(message, str)
                     or ("message_contains" in config and config["message_contains"].casefold() not in message.casefold())):
                 return False
-                if trigger.get("type") == "channel.subscription" and "tier" in config and (
+        if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
             return False
         if trigger.get("type") == "channel.subscription" and "is_gift" in config and (

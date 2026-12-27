@@ -1978,3 +1978,31 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
                 config={"event_types": ["update"], "status": "denied"})])), 1)
         self.assertEqual(NativeActionTriggerRouter().route(updated, [
             action("approved", "channel.chat.message_moderation", config={"status": "approved"})]), [])
+
+
+class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
+    def test_subscription_tier_filter_rejects_malformed_values_without_crashing(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift", channel_id="channel-1",
+            actor_id="viewer-1", occurred_at="2026-12-27T08:00:00Z",
+            delivery_id="subscription-tier-config", data={"tier": "1000", "is_gift": True},
+        )
+        for tier in (None, [], {}, 1000, True, "", "4000"):
+            with self.subTest(tier=tier):
+                self.assertEqual(router.route(event, [
+                    action("bad-tier", "channel.subscription", config={"tier": tier}),
+                ]), [])
+
+    def test_subscription_tier_filter_accepts_supported_tiers(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift", channel_id="channel-1",
+            actor_id="viewer-1", occurred_at="2026-12-27T08:01:00Z",
+            delivery_id="subscription-tier-valid", data={"tier": "2000", "is_gift": True},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("tier-two", "channel.subscription", config={"tier": "2000"}),
+        ])), 1)
