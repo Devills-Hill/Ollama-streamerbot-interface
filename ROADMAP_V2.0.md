@@ -1,3 +1,6 @@
+## 2026-12-27 — Guard action history revision exhaustion
+- Native action execution history append and clear now fail closed before mutation when the monotonic revision reaches its supported maximum. Added regressions verifying records and revision remain unchanged; tests not executed.
+
 ## 2026-12-27 — Surface action history clear audit warnings
 - Dashboard now explicitly reports when history was cleared successfully but the secondary activity audit could not be written. Added a focused frontend-source regression; tests not executed.
 
