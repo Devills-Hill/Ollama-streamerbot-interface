@@ -1060,7 +1060,7 @@ async function recoverNativeEventSubOverflow(){
   const result=await api("/api/v1/twitch/eventsub/recover-overflowed-redemptions",{method:"POST",body:"{}"});
   const recovery=result&&result.recovery;
   if(!recovery||typeof recovery.checked!=="number"||typeof recovery.recovered!=="number")throw new Error("The server returned an invalid recovery result.");
-  if(status)status.textContent="Checked "+recovery.checked+" unfulfilled redemption(s); recovered "+recovery.recovered+". This scan cannot replay other EventSub event types.";
+  if(status)status.textContent="Checked "+recovery.checked+" unfulfilled redemption(s); recovered "+recovery.recovered+"; skipped "+(Number.isSafeInteger(recovery.outside_recovery_window)?recovery.outside_recovery_window:0)+" older redemption(s). Other EventSub event types cannot be replayed from this history.";
  }catch(error){if(status)status.textContent="Twitch history recovery failed: "+error.message}
  finally{button.textContent=previous;try{await refreshRuntime()}catch(error){if(status)status.textContent+=" State refresh failed: "+error.message}}
 }
