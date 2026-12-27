@@ -2506,8 +2506,8 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
             try:
                 base = {
                     "provider": "twitch", "platform": "twitch",
-                    "event_type": "channel.chat.message", "channel_id": "channel-1",
-                    "event": {"message_id": "parent-1", "broadcaster_user_id": "channel-1"},
+                    "event_type": "channel.chat.message", "channel_id": "123456",
+                    "event": {"message_id": "parent-1", "broadcaster_user_id": "123456"},
                 }
                 valid = executor({"message": "hello"}, ExecutionContext(
                     arguments=base,
@@ -2519,10 +2519,13 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
                 invalid_cases = [
                     {**base, "provider": "youtube"},
                     {**base, "platform": "youtube"},
-                    {**base, "channel_id": "channel-2"},
+                    {**base, "channel_id": "654321"},
                     {**base, "event_type": "channel.chat.notification"},
-                    {**base, "event": {**base["event"], "broadcaster_user_id": "channel-2"}},
-                    {**base, "event": {"broadcaster_user_id": "channel-1"}},
+                    {**base, "event": {**base["event"], "broadcaster_user_id": "654321"}},
+                    {**base, "event": {"broadcaster_user_id": "123456"}},
+                    {**base, "channel_id": "not-a-twitch-id"},
+                    {**base, "event": {"message_id": "parent\\nforged", "broadcaster_user_id": "123456"}},
+                    {**base, "event": {"message_id": "parent id", "broadcaster_user_id": "123456"}},
                 ]
                 for arguments in invalid_cases:
                     with self.subTest(arguments=arguments):
