@@ -695,8 +695,8 @@ class NativeActionsEditorTests(unittest.TestCase):
         self.assertIn('step.config.bot===false?"false":"true"', script)
         self.assertIn('step.config.allow_sender_fallback===true', script)
         self.assertIn("Allow fallback to the other account only when this account is disconnected or lacks chat permission", script)
-        self.assertIn('["youtube","YouTube"]', script)
-        self.assertIn('["kick","Kick"]', script)
+        self.assertNotIn('["youtube","YouTube"]', script)
+        self.assertNotIn('["kick","Kick"]', script)
 
     def test_native_local_subaction_editors_are_typed_and_not_raw_json(self):
         from pathlib import Path
