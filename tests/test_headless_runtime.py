@@ -6910,17 +6910,17 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         })))
         adapter = SimpleNamespace(_moderation_oauth=oauth)
 
-        self.assertTrue(HeadlessRuntime._native_twitch_moderator_grant_is_current(
+        self.assertTrue(HeadlessChatbotRuntime._native_twitch_moderator_grant_is_current(
             adapter, "mod-1", "moderator:manage:chat_messages"
         ))
-        self.assertFalse(HeadlessRuntime._native_twitch_moderator_grant_is_current(
+        self.assertFalse(HeadlessChatbotRuntime._native_twitch_moderator_grant_is_current(
             adapter, "other-mod", "moderator:manage:chat_messages"
         ))
-        self.assertFalse(HeadlessRuntime._native_twitch_moderator_grant_is_current(
+        self.assertFalse(HeadlessChatbotRuntime._native_twitch_moderator_grant_is_current(
             adapter, "mod-1", "moderator:manage:announcements"
         ))
         oauth.store.status.side_effect = RuntimeError("credential store unavailable")
-        self.assertFalse(HeadlessRuntime._native_twitch_moderator_grant_is_current(
+        self.assertFalse(HeadlessChatbotRuntime._native_twitch_moderator_grant_is_current(
             adapter, "mod-1", "moderator:manage:chat_messages"
         ))
 
