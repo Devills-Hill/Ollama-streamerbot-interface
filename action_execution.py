@@ -617,6 +617,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                     return StepExecutionOutcome("Every parent path segment must be an object or array.")
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution was cancelled.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
             leaf = parts[-1]
             if isinstance(current, dict):
                 current[leaf] = config["value"]
@@ -631,7 +633,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Updated JSON value exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Object path update is invalid.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "path": path, "updated": True}, has_result=True)
@@ -657,6 +659,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             current = updated
             parts = path.split(".")
             for part in parts[:-1]:
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
                 if isinstance(current, dict) and part in current:
                     current = current[part]
                 elif isinstance(current, list) and part.isdecimal() and (part == "0" or not part.startswith("0")) and int(part) < len(current):
@@ -678,7 +682,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Updated JSON value exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Object path deletion is invalid.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "path": path, "deleted": True}, has_result=True)
