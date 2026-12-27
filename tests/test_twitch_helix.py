@@ -73,6 +73,41 @@ class TwitchHelixTests(unittest.TestCase):
         self.session = FakeSession(self.response)
         self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
 
+    def test_get_streams_requires_numeric_broadcaster_ids_before_request(self):
+        for value in ("abc", "123\\n", "9" * 33):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    self.client.get_streams(user_ids=[value])
+        self.assertEqual(self.session.calls, [])
+
+    def test_get_streams_rejects_malformed_stream_identity_and_category_metadata(self):
+        base = {
+            "user_id": "123", "id": "stream-1", "started_at": "2026-12-27T00:00:00Z",
+            "viewer_count": 1, "user_login": "someuser", "user_name": "SomeUser",
+            "game_id": "509658", "game_name": "Just Chatting", "title": "Live",
+            "language": "en", "type": "live", "tags": [], "is_mature": False,
+        }
+        for changes in (
+            {"id": "bad\\ud800id"}, {"game_id": "not-numeric"}, {"type": "vod"},
+            {"user_id": "999"},
+        ):
+            with self.subTest(changes=changes):
+                self.session.response = FakeResponse(payload={"data": [{**base, **changes}]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_streams(user_ids=["123"])
+                self.assertTrue(self.session.response.closed)
+
+    def test_get_streams_accepts_valid_live_stream_metadata(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "user_id": "123", "id": "stream-1", "started_at": "2026-12-27T00:00:00Z",
+            "viewer_count": 12, "user_login": "someuser", "user_name": "SomeUser",
+            "game_id": "509658", "game_name": "Just Chatting", "title": "Live",
+            "language": "en", "type": "live", "tags": ["English"], "is_mature": False,
+        }]})
+        result = self.client.get_streams(user_ids=["123"])
+        self.assertEqual(result[0]["stream_id"], "stream-1")
+        self.assertEqual(result[0]["game_id"], "509658")
+
     def test_create_stream_marker_validates_acknowledgement_and_never_retries(self):
         self.session.response=FakeResponse(status=200,payload={"data":[{"id":"marker123","created_at":"2026-12-27T00:00:00Z","position_seconds":42,"description":"Milestone"}]})
         result=self.client.create_stream_marker("123","broadcaster-token","Milestone")
