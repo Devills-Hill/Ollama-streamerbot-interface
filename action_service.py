@@ -118,6 +118,7 @@ class NativeActionService:
         twitch_chat_announcement_send: Callable[..., Any] | None = None,
         twitch_chat_slow_mode_update: Callable[..., Any] | None = None,
         twitch_chat_mode_update: Callable[..., Any] | None = None,
+        twitch_blocked_term_update: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -212,6 +213,7 @@ class NativeActionService:
         if twitch_chat_mode_update is not None and not callable(twitch_chat_mode_update):
             raise ValueError("Twitch chat mode updater must be callable.")
         self.twitch_chat_mode_update = twitch_chat_mode_update
+        self.twitch_blocked_term_update = twitch_blocked_term_update
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -471,6 +473,37 @@ class NativeActionService:
                 "status": result.status, "operation": "chat_slow_mode",
                 "enabled": enabled, "waitTime": wait_time if enabled else None,
             }, has_result=True)
+
+        def twitch_blocked_term(operation: str):
+            def execute(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+                if cancellation.is_set() or not callable(self.twitch_blocked_term_update):
+                    return StepExecutionOutcome("Twitch blocked-term control is unavailable or execution was cancelled.")
+                arguments = context.arguments.snapshot()
+                broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
+                value = config.get("term" if operation == "add" else "term_id")
+                safety_check = context.metadata.get("_native_action_safety_check")
+                if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
+                        or not isinstance(moderator_id, str) or not moderator_id.strip()
+                        or not isinstance(value, str) or not value.strip() or len(value) > 500
+                        or not callable(safety_check) or not _safety_check_allows(safety_check)):
+                    return StepExecutionOutcome("Blocked term or runtime authorization is invalid.")
+                final_safety_check = execution_safety_check(context, cancellation, safety_check)
+                try:
+                    if not final_safety_check():
+                        return StepExecutionOutcome("Runtime safety interlocks no longer permit blocked-term changes.")
+                    result = self.twitch_blocked_term_update(
+                        broadcaster_id, moderator_id, operation, value, final_safety_check,
+                    )
+                except BaseException as exc:
+                    return StepExecutionOutcome(f"Blocked term update outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+                if not isinstance(result, DeliveryResult) or result.status != "sent":
+                    detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
+                    return StepExecutionOutcome(detail or "Twitch did not confirm the blocked-term update.")
+                return StepExecutionOutcome(result={
+                    "provider": result.provider, "platform": result.platform,
+                    "status": result.status, "operation": f"blocked_term_{operation}",
+                }, has_result=True)
+            return execute
 
         def twitch_chat_mode(mode: str):
             def execute(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
@@ -2781,6 +2814,8 @@ class NativeActionService:
             ("twitch.chat.unique_chat_mode.set", twitch_unique_chat_mode),
             ("twitch.chat.non_moderator_delay.set", twitch_non_moderator_delay),
             ("twitch.shield_mode.set", twitch_chat_mode("shield_mode")),
+            ("twitch.moderation.blocked_term.add", twitch_blocked_term("add")),
+            ("twitch.moderation.blocked_term.remove", twitch_blocked_term("remove")),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
