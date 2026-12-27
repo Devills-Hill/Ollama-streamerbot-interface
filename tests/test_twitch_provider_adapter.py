@@ -2538,6 +2538,46 @@ class TwitchModerationCapabilityReportingTests(unittest.TestCase):
             self.assertEqual(capability.state, "supported")
 
 
+def test_native_unban_mapping_preserves_unknown_ban_details_as_none():
+    from provider_contracts import NormalizedEvent
+    from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+    event = NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.unban",
+        channel_id="123", account_id="123", actor_id="789",
+        occurred_at="2026-12-27T00:00:00Z", delivery_id="delivery-unban",
+        data={"broadcaster_user_id": "123", "user_id": "789", "user_login": "viewer",
+              "user_name": "Viewer", "moderator_user_id": "456", "moderator_user_login": "mod",
+              "moderator_user_name": "Mod", "reason": None, "is_permanent": None,
+              "ends_at": None, "banned_at": None},
+    )
+    mapped = normalized_twitch_event_to_runtime(event)
+    assert mapped["type"] == "Unban"
+    assert mapped["data"]["reason"] is None
+    assert mapped["data"]["is_permanent"] is None
+    assert mapped["data"]["banned_at"] is None
+
+
+def test_native_ban_mapping_requires_complete_timeout_semantics():
+    import pytest
+    from provider_contracts import NormalizedEvent
+    from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+    base = {"broadcaster_user_id": "123", "user_id": "789", "user_login": "viewer",
+            "user_name": "Viewer", "moderator_user_id": "456", "moderator_user_login": "mod",
+            "moderator_user_name": "Mod", "reason": "", "is_permanent": False,
+            "ends_at": "2026-12-27T00:05:00Z", "banned_at": "2026-12-27T00:00:00Z"}
+    for patch in ({"ends_at": None}, {"banned_at": None}, {"is_permanent": True}):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ban",
+            channel_id="123", account_id="123", actor_id="789",
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="delivery-ban",
+            data={**base, **patch},
+        )
+        with pytest.raises(ValueError):
+            normalized_twitch_event_to_runtime(event)
+
+
 def test_native_moderation_event_maps_to_provider_marked_runtime_envelope():
     from provider_contracts import NormalizedEvent
     from twitch_provider_adapter import normalized_twitch_event_to_runtime
@@ -2548,7 +2588,8 @@ def test_native_moderation_event_maps_to_provider_marked_runtime_envelope():
         occurred_at="2026-12-27T00:00:00Z", delivery_id="delivery-ban",
         data={"broadcaster_user_id": "123", "user_id": "789", "user_login": "viewer",
               "user_name": "Viewer", "moderator_user_id": "456", "moderator_user_login": "mod",
-              "moderator_user_name": "Mod", "reason": "spam", "is_permanent": True, "ends_at": None},
+              "moderator_user_name": "Mod", "reason": "spam", "is_permanent": True, "ends_at": None,
+              "banned_at": "2026-12-27T00:00:00Z"},
     )
     mapped = normalized_twitch_event_to_runtime(event)
     assert mapped["type"] == "Ban"
