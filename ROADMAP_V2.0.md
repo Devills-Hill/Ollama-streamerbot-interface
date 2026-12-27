@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden Hype Train EventSub malformed-type handling
+- Hype Train notification types and contribution kinds now validate string types before set membership, ensuring malformed list/dict payloads raise TwitchEventSubError rather than leaking TypeError. Added focused regressions; tests added, not executed.
+
 ## 2026-12-27 — Tighten Twitch raid identity text validation
 - Raid source/target logins and display names now use the shared bounded, control-character-safe EventSub text validator. Added regression coverage for all four identity fields; tests added, not executed.
 

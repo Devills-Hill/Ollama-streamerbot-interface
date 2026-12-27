@@ -662,7 +662,9 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
-    if metadata.get("message_type") != "notification" or event_type not in HYPE_TRAIN_EVENT_TYPES or metadata.get("subscription_version") != HYPE_TRAIN_EVENT_VERSION:
+    if (metadata.get("message_type") != "notification"
+            or not isinstance(event_type, str) or event_type not in HYPE_TRAIN_EVENT_TYPES
+            or metadata.get("subscription_version") != HYPE_TRAIN_EVENT_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported Hype Train event.")
     delivery_id = metadata.get("message_id")
     if not _safe_eventsub_text(delivery_id, maximum=256):
@@ -694,7 +696,8 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     for item in contributions:
         item = _object(item, "Hype Train contribution")
         user_id, kind, total = item.get("user_id"), item.get("type"), item.get("total")
-        if (not _safe_twitch_user_id(user_id) or kind not in {"bits", "subscription", "other"}
+        if (not _safe_twitch_user_id(user_id) or not isinstance(kind, str)
+                or kind not in {"bits", "subscription", "other"}
                 or isinstance(total, bool) or not isinstance(total, int) or not 0 <= total <= 100000000):
             raise TwitchEventSubError("Hype Train contribution is invalid.")
         clean.append({"user_id": user_id, "type": kind, "total": total})

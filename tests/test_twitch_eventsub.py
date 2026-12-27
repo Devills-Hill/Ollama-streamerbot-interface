@@ -5788,6 +5788,20 @@ class HypeTrainEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_hype_train_notification(frame, broadcaster_user_id="100")
 
+    def test_malformed_hype_train_type_values_raise_domain_error(self):
+        from twitch_eventsub import normalize_hype_train_notification, TwitchEventSubError
+        frame = {"metadata":{"message_type":"notification","subscription_type":["bad"],
+                "subscription_version":"1","message_id":"hype-bad"},
+            "payload":{"event":{"broadcaster_user_id":"100","id":"train-1","level":2,
+                "total":500,"started_at":"2026-12-27T00:00:00Z","top_contributions":[]}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_hype_train_notification(frame, broadcaster_user_id="100")
+        frame["metadata"]["subscription_type"] = "channel.hype_train.end"
+        frame["payload"]["event"]["top_contributions"] = [
+            {"user_id":"viewer-1","type":["bits"],"total":5}]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_hype_train_notification(frame, broadcaster_user_id="100")
+
     def test_end_event_does_not_require_progress_or_goal(self):
         from twitch_eventsub import normalize_hype_train_notification
         frame = {"metadata":{"message_type":"notification","subscription_type":"channel.hype_train.end","subscription_version":"1","message_id":"hype-end"},"payload":{"event":{"broadcaster_user_id":"100","id":"train-1","level":2,"total":500,"started_at":"2026-12-27T00:00:00Z","ended_at":"2026-12-27T00:10:00Z","top_contributions":[]}}}
