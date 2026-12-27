@@ -1,3 +1,7 @@
+- 2026-12-27 — Cheer payload validation parity
+- Enforced the 10-million bits ceiling and bounded incoming cheer message text to 5,000 characters even when no optional filters are configured. Added positive/negative regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Stream Marker payload validation
 - Validate supplied description and position fields even when no optional filters are configured; reject descriptions over 500 characters and positions outside 0–86,400 seconds. Added positive/negative regression tests.
 - Tests added but not executed.
