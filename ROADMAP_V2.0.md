@@ -1076,3 +1076,7 @@
 
 ## 2026-12-27 — Normalize Twitch chat-message identity filters
 - Generic chat-message triggers now apply strict Twitch numeric user-ID and canonical case-insensitive login matching when the event originates from Twitch, while preserving provider-neutral exact matching for other platforms. Display-name matching remains exact. Added focused regression coverage. Tests added; execution pending.
+
+
+## 2026-12-27 — Consolidate Twitch ban/unban identity matching
+- Ban and unban trigger user and moderator identity filters now use the shared Twitch identity matcher, removing duplicated validation and keeping numeric ID and case-insensitive canonical login rules consistent across EventSub triggers. Added focused coverage for both event types. Tests added; execution pending.

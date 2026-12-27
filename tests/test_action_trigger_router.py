@@ -1455,6 +1455,30 @@ class TwitchChatMessageIdentityNormalizationTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject",
                     "chat.message", config=config)]), [])
 
+
+class TwitchBanIdentityHelperConsistencyTests(unittest.TestCase):
+    def test_ban_and_unban_use_shared_identity_filter_rules(self):
+        router = NativeActionTriggerRouter()
+        for event_type in ("channel.ban", "channel.unban"):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type=event_type, channel_id="100", account_id="100",
+                actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id="ban-helper-" + event_type.rsplit(".", 1)[-1],
+                data={"user_id": "200", "user_login": "TargetViewer",
+                      "moderator_user_id": "300", "moderator_user_login": "SomeMod",
+                      **({"reason": "policy violation", "is_permanent": True}
+                         if event_type == "channel.ban" else {})})
+            config = {"user_id": "200", "user_login": "targetviewer",
+                      "moderator_user_id": "300", "moderator_user_login": "somemod"}
+            self.assertEqual(len(router.route(event, [action("match",
+                event_type, config=config)])), 1)
+            for invalid in ({"user_id": "２00"}, {"moderator_user_id": "300x"},
+                            {"user_login": "invalid login"},
+                            {"moderator_user_login": "other"}):
+                with self.subTest(event_type=event_type, invalid=invalid):
+                    self.assertEqual(router.route(event, [action("reject",
+                        event_type, config={**config, **invalid})]), [])
+
 if __name__ == "__main__":
     unittest.main()
 
