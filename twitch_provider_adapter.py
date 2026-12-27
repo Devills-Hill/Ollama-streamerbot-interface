@@ -1892,6 +1892,13 @@ class NativeTwitchProviderAdapter:
         return result
 
 
+    def create_shoutout(self, target_user_id: str) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Dedicated Twitch moderator authorization is not connected.")
+        return self._moderation_client.create_shoutout(target_user_id)
+
+
     def timeout_user(self, user_id: str, duration_seconds: int, reason: str = "") -> DeliveryResult:
         if self._moderation_client is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure",
