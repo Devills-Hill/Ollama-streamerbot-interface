@@ -1341,7 +1341,7 @@ class NativeActionTriggerRouter:
                 return False
             if "outcomes" in event.data:
                 outcomes_payload = event.data["outcomes"]
-                if not isinstance(outcomes_payload, list):
+                if not isinstance(outcomes_payload, list) or len(outcomes_payload) > 100:
                     return False
                 for outcome_payload in outcomes_payload:
                     if not isinstance(outcome_payload, Mapping):
@@ -1351,7 +1351,7 @@ class NativeActionTriggerRouter:
                             counter_value = outcome_payload[counter_field]
                             if (isinstance(counter_value, bool)
                                     or not isinstance(counter_value, int)
-                                    or counter_value < 0):
+                                    or not 0 <= counter_value <= 10_000_000_000):
                                 return False
             if "winning_outcome_id" in config:
                 winning_id = config["winning_outcome_id"]
@@ -1366,7 +1366,7 @@ class NativeActionTriggerRouter:
                     minimum = config[key]
                     totals = [item.get(field) for item in event.data.get("outcomes", []) if isinstance(item, Mapping)]
                     if (isinstance(minimum, bool) or not isinstance(minimum, int) or not 0 <= minimum <= 10_000_000_000
-                            or not totals or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in totals)
+                            or not totals or any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 10_000_000_000 for v in totals)
                             or max(totals) < minimum):
                         return False
             outcome_filters = {"outcome_id", "outcome_title_contains",
@@ -1390,7 +1390,7 @@ class NativeActionTriggerRouter:
                 for key, minimum in (("minimum_outcome_points", minimum_points),
                                      ("minimum_outcome_users", minimum_users)):
                     if key in config and (
-                            isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0):
+                            isinstance(minimum, bool) or not isinstance(minimum, int) or not 0 <= minimum <= 10_000_000_000):
                         return False
                 def outcome_matches(outcome):
                     if not isinstance(outcome, Mapping):
@@ -1403,10 +1403,10 @@ class NativeActionTriggerRouter:
                              and title_contains.casefold() in outcome["title"].casefold())
                         and ("minimum_outcome_points" not in config
                              or isinstance(points, int) and not isinstance(points, bool)
-                             and points >= 0 and points >= minimum_points)
+                             and 0 <= points <= 10_000_000_000 and points >= minimum_points)
                         and ("minimum_outcome_users" not in config
                              or isinstance(users, int) and not isinstance(users, bool)
-                             and users >= 0 and users >= minimum_users)
+                             and 0 <= users <= 10_000_000_000 and users >= minimum_users)
                     )
                 if not any(outcome_matches(outcome) for outcome in outcomes):
                     return False
