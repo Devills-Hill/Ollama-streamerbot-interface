@@ -593,6 +593,16 @@ class TwitchRedemptionReconcileIdentityRegressionTests(unittest.TestCase):
 
 
 class TwitchRedemptionDeliveryIdentityTests(unittest.TestCase):
+    def test_delivery_lookup_rejects_noncanonical_values_even_when_not_persisted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for delivery_id in ("", "delivery id", "delivery\\nforged", "évent-id", "x" * 257):
+                with self.subTest(delivery_id=delivery_id):
+                    with self.assertRaises(ValueError):
+                        store.has_delivery(delivery_id)
+                    with self.assertRaises(ValueError):
+                        store.clear_pending_delivery(delivery_id)
+
     def test_delivery_ids_require_printable_ascii_tokens(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
