@@ -319,7 +319,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.shoutout":
             allowed = common_keys | {"event_types", "minimum_viewers", "maximum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name", "to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.cheer":
-            allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login"}
+            allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.hype_train":
             allowed = common_keys | {"event_types", "minimum_level", "maximum_level", "minimum_total", "maximum_total", "contribution_user_id", "contribution_type", "minimum_contribution_total"}
         elif trigger.get("type") == "channel.poll":
@@ -535,6 +535,17 @@ class NativeActionTriggerRouter:
                         return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
+            if "user_name" in config:
+                expected_name = config["user_name"]
+                actual_name = event.data.get("user_name")
+                if (not isinstance(expected_name, str) or not expected_name.strip()
+                        or len(expected_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in expected_name)
+                        or not isinstance(actual_name, str) or not actual_name.strip()
+                        or len(actual_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
+                        or expected_name.casefold() != actual_name.casefold()):
+                    return False
         if trigger.get("type") == "channel.follow":
             if event.provider != "twitch":
                 return False
