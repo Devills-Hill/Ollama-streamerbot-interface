@@ -5779,11 +5779,58 @@ class NativeTwitchRecentFollowersActionTests(unittest.TestCase):
                 service.shutdown()
 
 
-    def test_recent_subscriber_action_is_registered_and_publishes_gift_metadata(self):
-        from pathlib import Path
-        root = Path(__file__).resolve().parents[1]
-        source = (root / "action_service.py").read_text(encoding="utf-8")
-        self.assertIn('("twitch.channel.recent_subscribers", twitch_recent_subscribers)', source)
-        self.assertIn('"isGift": is_gift', source)
-        self.assertIn('twitch_recent_subscribers_lookup', source)
+    def test_recent_subscriber_action_publishes_page_and_gift_metadata(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_recent_subscribers_lookup=lambda bid, **kwargs: (
+                    calls.append((bid, kwargs)) or {
+                        "subscribers": [{"user_id": "42", "login": "viewer", "name": "Viewer",
+                                         "tier": "1000", "is_gift": True}],
+                        "total": 18, "next_cursor": "next-page",
+                    }),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.recent_subscribers")(
+                    {"first": 5, "after": "cursor-in", "variable_name": "recent"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result["count"], 1)
+                self.assertTrue(outcome.result["subscribers"][0]["isGift"])
+                self.assertEqual(context.variables.lookup("recentSubscribers").value[0]["tier"], "1000")
+                self.assertEqual(context.variables.lookup("recentCount").value, 1)
+                self.assertEqual(context.variables.lookup("recentNextCursor").value, "next-page")
+                self.assertEqual(calls, [("123", {"first": 5, "after": "cursor-in"})])
+            finally:
+                service.shutdown()
 
+    def test_recent_subscriber_action_rejects_bad_page_size_without_lookup(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_recent_subscribers_lookup=lambda *args, **kwargs: calls.append(args),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.recent_subscribers")(
+                    {"first": 101}, context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(calls, [])
+                self.assertFalse(context.variables.lookup("twitchRecentSubscribersFound").value)
+            finally:
+                service.shutdown()
