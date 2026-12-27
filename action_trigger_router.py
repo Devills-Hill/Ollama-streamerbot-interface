@@ -51,6 +51,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.chat_settings.update": {"channel.chat_settings"},
     "channel.moderator.add": {"channel.moderator"},
     "channel.moderator.remove": {"channel.moderator"},
+    "channel.vip.add": {"channel.vip"},
+    "channel.vip.remove": {"channel.vip"},
     "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
@@ -216,7 +218,7 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
-        elif trigger.get("type") == "channel.moderator":
+        elif trigger.get("type") in {"channel.moderator", "channel.vip"}:
             allowed = common_keys | {"event_types", "user_id", "user_login"}
         elif trigger.get("type") == "channel.chat_settings":
             allowed = common_keys | {"emote_mode", "follower_mode", "follower_mode_duration_minutes",
@@ -690,7 +692,7 @@ class NativeActionTriggerRouter:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
                     return False
-        if trigger.get("type") == "channel.moderator":
+        if trigger.get("type") in {"channel.moderator", "channel.vip"}:
             if event.provider != "twitch":
                 return False
             event_types = config.get("event_types")
