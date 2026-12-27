@@ -1609,7 +1609,10 @@ class ActionExecutionEngine:
                             if type(member) is not bool:
                                 raise ValueError("Membership group lookup returned an invalid result.")
                             lookup = VariableLookup(True, member)
-                        except BaseException:
+                        except Exception:
+                            # Operational lookup failures fail closed, but process-
+                            # control exceptions (KeyboardInterrupt/SystemExit) must
+                            # remain observable by the runtime.
                             lookup = VariableLookup(False)
                     elif is_global_input:
                         lookup = resolved_global
