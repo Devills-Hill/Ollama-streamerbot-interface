@@ -608,6 +608,49 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             request.assert_not_called()
             self.assertEqual(adapter._redemption_reconcile_item_cursors, {})
 
+    def test_failed_reconciliation_batch_resumes_after_adapter_restart(self):
+        import json
+        import requests
+        with tempfile.TemporaryDirectory() as root:
+            first = self.make_adapter(root, broadcaster_user_id="123")
+            first._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="retry-redemption",
+                reward_id="456", status="unfulfilled", delivery_id="retry-seed",
+            )
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+            first.broadcaster_oauth = BroadcasterOAuth()
+            with patch("twitch_provider_adapter.requests.get",
+                       side_effect=requests.Timeout()):
+                with self.assertRaisesRegex(RuntimeError, "timed out"):
+                    first.reconcile_reward_redemptions()
+            checkpoint = first._redemption_status_store.reconciliation_checkpoint()
+            self.assertEqual(checkpoint, {
+                "reward_id": "456", "redemption_ids": ["retry-redemption"],
+            })
+
+            restarted = self.make_adapter(root, broadcaster_user_id="123")
+            restarted.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": [{
+                "id": "retry-redemption", "status": "FULFILLED",
+                "reward": {"id": "456"},
+            }]}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as request:
+                result = restarted.reconcile_reward_redemptions()
+            self.assertEqual(result["reconciled"], 1)
+            self.assertEqual(request.call_args.kwargs["params"][-1],
+                             ("id", "retry-redemption"))
+            self.assertIsNone(restarted._redemption_status_store.reconciliation_checkpoint())
+            self.assertEqual(restarted._redemption_status_store.get(
+                "123", "retry-redemption")["status"], "fulfilled")
+
     def test_helix_reconciliation_recovers_missed_redemption_status_update(self):
         import json
         with tempfile.TemporaryDirectory() as root:
