@@ -7853,6 +7853,20 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label",step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"?"Multiply amount":step.type==="core.variables.divide"?"Division amount":step.type==="core.variables.modulo"?"Modulo divisor":"Increment amount");
       row.append(make("label","Variable name"),variableName,make("label",step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"?"Multiply by":step.type==="core.variables.divide"?"Divide by":step.type==="core.variables.modulo"?"Modulo by":"Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(step.type==="core.variables.percentage-of"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"result";variableName.setAttribute("aria-label","Destination variable");
+      const percent=make("input");percent.type="number";percent.step="any";percent.min="0";percent.max="1000000";percent.value=String(step.config.percent??10);percent.setAttribute("aria-label","Percentage");
+      const referenceMode=make("select");referenceMode.setAttribute("aria-label","Reference source");
+      const numericOption=make("option");numericOption.value="number";numericOption.textContent="Numeric value";
+      const variableOption=make("option");variableOption.value="variable";variableOption.textContent="Execution variable";
+      referenceMode.append(numericOption,variableOption);
+      const reference=make("input");reference.type="number";reference.step="any";reference.value=String(step.config.reference??100);reference.setAttribute("aria-label","Reference value");
+      const referenceVariable=make("input");referenceVariable.maxLength=64;referenceVariable.value=step.config.reference_variable||"";referenceVariable.setAttribute("aria-label","Reference variable");
+      referenceMode.value=step.config.reference_variable?"variable":"number";
+      referenceVariable.hidden=referenceMode.value!=="variable";reference.hidden=referenceMode.value!=="number";
+      referenceMode.addEventListener("change",()=>{referenceVariable.hidden=referenceMode.value!=="variable";reference.hidden=referenceMode.value!=="number"});
+      row.append(make("label","Destination variable"),variableName,make("label","Percentage"),percent,make("label","Reference source"),referenceMode,make("label","Reference value"),reference,make("label","Reference variable"),referenceVariable);
+      readStepConfig=()=>{if(!percent.value.trim()||!Number.isFinite(Number(percent.value))||Number(percent.value)<0||Number(percent.value)>1000000)throw new Error("Enter a percentage from 0 to 1,000,000.");if(referenceMode.value==="number"){if(!reference.value.trim()||!Number.isFinite(Number(reference.value)))throw new Error("Enter a finite reference value.");return {name:variableName.value,percent:Number(percent.value),reference:Number(reference.value)}}if(!referenceVariable.value.trim())throw new Error("Enter a reference variable name.");return {name:variableName.value,percent:Number(percent.value),reference_variable:referenceVariable.value}};
      }else if(step.type==="core.variables.increase-percentage"||step.type==="core.variables.decrease-percentage"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
       const amount=make("input");amount.type="number";amount.step="any";amount.min="0";amount.max="1000000";amount.value=String(step.config.amount??10);amount.setAttribute("aria-label","Percentage amount");
@@ -8688,6 +8702,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="core.variables.minimum"||type==="core.variables.maximum")config={name:value||"counter",amount:0};
   else if(type==="core.variables.random")config={name:value||"roll",minimum:1,maximum:100,integer:true};
   else if(type==="core.variables.increase-percentage"||type==="core.variables.decrease-percentage")config={name:value||"counter",amount:10};
+  else if(type==="core.variables.percentage-of")config={name:value||"result",percent:10,reference:100};
   else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
