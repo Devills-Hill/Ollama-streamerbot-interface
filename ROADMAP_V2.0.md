@@ -1,3 +1,6 @@
+## 2026-12-27 — Persist round-robin fairness across Twitch rewards
+- Upgraded the redemption ledger to schema v5 with a durable last-selected reward ID. Reward selection now resumes after that reward across process restarts instead of repeatedly starting at the first reward, while per-reward redemption cursors continue rotating within each backlog. The selected reward marker is persisted atomically with the reserved batch checkpoint. Added v4 migration, marker persistence, and multi-reward restart fairness tests. Tests added, not executed.
+
 ## 2026-12-27 — Durable rotation through large Twitch redemption backlogs
 - Upgraded the redemption ledger to schema v4 with validated per-reward reconciliation cursors. The adapter now advances the cursor in the same durable write that reserves a checkpoint batch, so failed requests resume that exact batch and successful passes continue at the next slice even after a process restart. Added v3 migration, checkpoint/cursor restart, and adapter batch-rotation-after-restart tests. Tests added, not executed.
 
