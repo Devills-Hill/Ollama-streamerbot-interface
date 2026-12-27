@@ -198,3 +198,6 @@
 
 ## 2026-12-27 — Preserve actor identity in native Twitch lifecycle dispatch
 - Generic native EventSub-to-Action dispatch now extracts actor IDs from common flat and nested Twitch adapter envelopes, enabling the router's shared actor filter across moderator, VIP, suspicious-user and related events. Runtime matrix asserts actor identity for flat user-ID envelopes; tests not executed.
+
+## 2026-12-27 — Broaden native Twitch actor identity normalization
+- Extended generic EventSub Action dispatch to preserve moderator/requester IDs and identity objects used by moderation and shared-broadcast envelopes; expanded the runtime matrix assertion to cover moderator identity. Tests added, not executed.

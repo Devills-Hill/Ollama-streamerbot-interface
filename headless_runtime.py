@@ -4801,11 +4801,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # Preserve the event actor across the adapter's varied EventSub
             # envelopes so common actor_id filters work for native triggers.
             actor_id = next((
-                data.get(key) for key in ("user_id", "actor_id", "target_user_id")
+                data.get(key) for key in (
+                    "user_id", "actor_id", "target_user_id",
+                    "moderator_user_id", "requester_user_id",
+                    "requestor_user_id", "userId", "moderatorId",
+                )
                 if isinstance(data.get(key), str) and data.get(key).strip()
             ), None)
             if actor_id is None:
-                for identity_key in ("user", "chatter", "moderator", "requestor"):
+                for identity_key in (
+                    "user", "chatter", "moderator", "requestor", "requester",
+                    "from_broadcaster", "to_broadcaster",
+                ):
                     identity = data.get(identity_key)
                     if not isinstance(identity, dict):
                         continue
