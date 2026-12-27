@@ -23,6 +23,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription.end": {"channel.subscription"},
     "channel.subscription": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
+    "channel.cheer": {"channel.cheer"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -187,6 +188,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") == "channel.cheer":
+            allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
@@ -275,7 +278,21 @@ class NativeActionTriggerRouter:
             for key in ("connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"):
                 if key in config and not _valid_obs_identifier(config[key]):
                     return False
-        if trigger.get("type") == "channel.subscription" and "tier" in config and (
+        if trigger.get("type") == "channel.cheer":
+            for key in ("minimum_bits", "maximum_bits"):
+                value = config.get(key)
+                if key in config and (isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 10000000):
+                    return False
+            if "minimum_bits" in config and "maximum_bits" in config and config["minimum_bits"] > config["maximum_bits"]:
+                return False
+            if "message_contains" in config and (not isinstance(config["message_contains"], str) or not config["message_contains"] or len(config["message_contains"]) > 500):
+                return False
+            bits, message = event.data.get("bits"), event.data.get("message")
+            if (isinstance(bits, bool) or not isinstance(bits, int) or ("minimum_bits" in config and bits < config["minimum_bits"])
+                    or ("maximum_bits" in config and bits > config["maximum_bits"]) or not isinstance(message, str)
+                    or ("message_contains" in config and config["message_contains"].casefold() not in message.casefold())):
+                return False
+                if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
             return False
         if trigger.get("type") == "channel.subscription" and "is_gift" in config and (
