@@ -2289,3 +2289,7 @@
 ## 2026-12-27 — Reject malformed native Twitch profile modes safely
 - Native chat-command and reward admission now verify profile mode values are strings before checking supported modes. Malformed JSON arrays/objects previously raised `TypeError` on the EventSub dispatch path; they now fail closed with `unsupported_mode`.
 - Added regression coverage for unhashable array/object modes on both command and reward paths. Tests added, not executed.
+
+## 2026-12-27 — Surface stalled command/redeem dispatch backlogs
+- Worker readiness diagnostics now report `dispatch_workers_stopped_with_pending_events` when the service has queued work but no active consumers. A stopping worker is not flagged while it is draining; empty stopped queues remain healthy.
+- Added regression coverage for stopped, stopping and empty-queue lifecycle states. Tests added, not executed.
