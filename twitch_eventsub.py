@@ -771,8 +771,7 @@ def parse_eventsub_frame(raw: str | bytes) -> dict[str, Any]:
 def build_chat_message_subscription(*, broadcaster_user_id: str, bot_user_id: str,
                                      session_id: str) -> dict[str, Any]:
     values = (broadcaster_user_id, bot_user_id, session_id)
-    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
-           or any(ord(char) < 32 for char in value) for value in values):
+    if any(not _safe_eventsub_text(value, maximum=256) for value in values):
         raise ValueError("Verified Twitch broadcaster, bot and session IDs are required.")
     return {
         "type": CHAT_MESSAGE_TYPE,
@@ -789,8 +788,7 @@ def build_chat_notification_subscription(*, broadcaster_user_id: str, bot_user_i
                                          session_id: str) -> dict[str, Any]:
     """Subscribe to structured system notices, including Shared Chat raid notices."""
     values = (broadcaster_user_id, bot_user_id, session_id)
-    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
-           or any(ord(char) < 32 for char in value) for value in values):
+    if any(not _safe_eventsub_text(value, maximum=256) for value in values):
         raise ValueError("Verified Twitch broadcaster, bot and session IDs are required.")
     return {"type": CHAT_NOTIFICATION_TYPE, "version": CHAT_NOTIFICATION_VERSION,
             "condition": {"broadcaster_user_id": broadcaster_user_id.strip(), "user_id": bot_user_id.strip()},
