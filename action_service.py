@@ -3156,9 +3156,10 @@ class NativeActionService:
                     )
                 return StepExecutionOutcome("Twitch rejected the content-classification update.")
             context.variables.set("twitchContentClassificationLabelsUpdated", True)
-            values = {"confirmed": True, "broadcaster_id": bid}
+            values = {}
             if isinstance(result, dict):
                 values.update(result)
+            values.update({"confirmed": True, "broadcaster_id": bid, "outcome_unknown": False})
             return StepExecutionOutcome(result=values, has_result=True)
 
         def twitch_poll_end(config, context, cancellation):

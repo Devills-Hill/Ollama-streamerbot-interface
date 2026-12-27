@@ -3186,6 +3186,33 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 self.assertEqual(calls,[("123",False)])
             finally: service.shutdown()
 
+    def test_twitch_content_classification_response_cannot_override_confirmation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_content_classification_labels_update=lambda bid, labels: {
+                    "confirmed": False, "broadcaster_id": "999",
+                    "outcome_unknown": True, "content_classification_labels": [],
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.set_content_classification_labels")(
+                    {"labels": {"Profanity": True}}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.result["confirmed"])
+                self.assertEqual(outcome.result["broadcaster_id"], "123")
+                self.assertFalse(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchContentClassificationLabelsUpdated").value)
+                self.assertFalse(context.variables.lookup("twitchContentClassificationLabelsOutcomeUnknown").value)
+            finally:
+                service.shutdown()
+
     def test_twitch_content_classification_labels_action_publishes_confirmation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:

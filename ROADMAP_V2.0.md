@@ -903,3 +903,7 @@
 
 ## 2026-12-27 — Enforce confirmed status across Twitch mutation results
 - Extended authoritative result handling to channel language/tags/category/branded-content changes, poll/prediction lifecycle operations, and reward deletion. Transport response fields can no longer overwrite confirmed status, target broadcaster/reward identity, or the known outcome flag. Added a channel-language contradiction regression; tests added, not executed.
+
+
+## 2026-12-27 — Protect content-classification mutation confirmation
+- Content-classification label updates now preserve the executor's confirmed state, validated broadcaster identity and known outcome even if a transport callback returns contradictory metadata. Added a focused regression test; tests added, not executed.
