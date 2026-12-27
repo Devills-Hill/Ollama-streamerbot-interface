@@ -1,3 +1,7 @@
+## 2026-12-28 — Correct inspection clock failure contract
+
+- Fixed the command/redeem eligibility inspection path to return its documented two-item `(accepted, reason)` result when the injected clock fails. The prior defensive catch incorrectly returned a three-item reservation tuple, breaking API callers. Existing regression coverage already asserts the correct shape; tests not executed.
+
 ## 2026-12-28 — Fail closed when the dispatch clock is unavailable
 
 - Native command/redeem reservation and inspection now convert clock-provider exceptions into the stable `invalid_policy` rejection. This prevents a broken injected clock from escaping provider callbacks or terminating worker dispatch. Added reserve/inspect/evaluate/dispatch regression coverage; tests not executed.
