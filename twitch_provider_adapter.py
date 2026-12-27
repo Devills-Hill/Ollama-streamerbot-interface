@@ -2529,7 +2529,9 @@ class NativeTwitchProviderAdapter:
                         setter(reward_id, None)
                     break
                 if (not isinstance(next_cursor, str) or not next_cursor
-                        or len(next_cursor) > 512 or next_cursor in seen_cursors):
+                        or len(next_cursor) > 512
+                        or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)
+                        or next_cursor in seen_cursors):
                     partial_reasons.append("invalid_or_repeated_cursor")
                     break
                 seen_cursors.add(next_cursor)
