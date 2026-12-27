@@ -976,3 +976,6 @@
 
 ## 2026-12-27 — Complete follow-age OAuth read fencing
 - Follow-age relationship reads now use the shared Helix read interlock and revalidate the active broadcaster identity plus `moderator:read:followers` immediately before dispatch. Session replacement during the request discards the result. Added a regression proving missing scope blocks dispatch and a current grant permits it. Tests added; execution pending.
+
+## 2026-12-27 — Validate redemption pagination at runtime boundary
+- Custom reward redemption listing now validates broadcaster/reward identifiers, supported redemption statuses, page size and opaque cursor before invoking the adapter. Added boundary tests confirming malformed queries never dispatch. Tests not executed.
