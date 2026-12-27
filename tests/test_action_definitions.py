@@ -1700,8 +1700,11 @@ class TwitchPinnedChatDefinitionTests(unittest.TestCase):
     def test_get_pinned_message_has_no_configuration(self):
         item = sample_action()
         item["subactions"] = [{"id": "get-pin", "type": "twitch.chat.pin.get", "enabled": True, "config": {}}]
-        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"], {})
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"], {"variable_name": "twitchPinnedMessage"})
         item["subactions"][0]["config"] = {"broadcaster_id": "1001"}
+        with self.assertRaises(ValueError):
+            validate_action_definition(item)
+        item["subactions"][0]["config"] = {"variable_name": "bad-name"}
         with self.assertRaises(ValueError):
             validate_action_definition(item)
 

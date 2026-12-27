@@ -500,23 +500,31 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             config["variable_name"] = variable_name
 
         if kind == "twitch.chat.pin.get":
-            if config:
-                raise ValueError("Twitch pinned-message read does not accept configuration fields.")
+            if set(config) - {"variable_name"}:
+                raise ValueError("Twitch pinned-message read contains unsupported configuration fields.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchPinnedMessage"), "Twitch pinned-message output variable", 64)
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", variable_name) is None:
+                raise ValueError("Twitch pinned-message output variable must be a valid variable name.")
+            config["variable_name"] = variable_name
 
         if kind in {"twitch.chat.pin", "twitch.chat.pin_duration.update", "twitch.chat.unpin"}:
             message_id = _bounded_text(config.get("message_id"), "Twitch pinned chat message ID", 256)
+            variable_name = _bounded_text(config.get("variable_name", "twitchPinnedMessage"), "Twitch pinned-message output variable", 64)
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", variable_name) is None:
+                raise ValueError("Twitch pinned-message output variable must be a valid variable name.")
             if any(ord(ch) < 33 or ord(ch) == 127 for ch in message_id):
                 raise ValueError("Twitch message ID contains invalid characters.")
             duration = config.get("duration_seconds")
             if kind == "twitch.chat.unpin":
-                if duration is not None or set(config) != {"message_id"}:
-                    raise ValueError("Twitch unpin accepts only a message_id.")
+                if duration is not None or set(config) - {"message_id", "variable_name"}:
+                    raise ValueError("Twitch unpin accepts only a message_id and optional output variable.")
             else:
                 if duration is not None and (isinstance(duration, bool) or not isinstance(duration, int) or not 30 <= duration <= 1800):
                     raise ValueError("Twitch pinned-message duration must be between 30 and 1800 seconds.")
-                if set(config) - {"message_id", "duration_seconds"}:
+                if set(config) - {"message_id", "duration_seconds", "variable_name"}:
                     raise ValueError("Twitch pinned-message action contains unsupported fields.")
             config["message_id"] = message_id
+            config["variable_name"] = variable_name
             if kind != "twitch.chat.unpin":
                 config["duration_seconds"] = duration
 

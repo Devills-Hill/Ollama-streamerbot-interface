@@ -93,3 +93,12 @@ def test_twitch_raid_action_is_available_and_has_explicit_target_editor():
     assert 'readStepConfig=()=>({user_id:target.value.trim()})' in app
     assert 'moderator:manage:raids' in app
     assert 'ambiguous outcomes must be checked on Twitch before any manual retry.' in app
+
+
+def test_twitch_pinned_chat_actions_are_available_and_have_editors():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    for action in ("twitch.chat.pin.get", "twitch.chat.pin", "twitch.chat.pin_duration.update", "twitch.chat.unpin"):
+        assert f'value="{action}"' in html
+        assert action in app
+    assert "twitchPinnedMessage" in app

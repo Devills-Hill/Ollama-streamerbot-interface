@@ -554,10 +554,15 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch pinned-message read is unavailable or cancelled.")
             args = context.arguments.snapshot()
             broadcaster_id, moderator_id = args.get("broadcaster_id"), args.get("moderator_id")
-            if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal()
+            base = config.get("variable_name", "twitchPinnedMessage")
+            if (not isinstance(base, str) or not base or len(base) > 64
+                    or not (base[0].isalpha() or base[0] == "_")
+                    or any(not (ch.isalnum() or ch == "_") for ch in base)
+                    or not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal()
                     or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal()
-                    or config):
-                return StepExecutionOutcome("Pinned-message read requires active broadcaster and moderator identities and no configuration.")
+                    or set(config) - {"variable_name"}):
+                return StepExecutionOutcome("Pinned-message read requires valid identities and an output variable name.")
+            context.variables.set(base + "Found", False)
             try:
                 result = self.twitch_pinned_chat_read(broadcaster_id, moderator_id)
             except BaseException as exc:
@@ -566,6 +571,13 @@ class NativeActionService:
                 return StepExecutionOutcome(result.detail or "Twitch pinned-message read failed.")
             if not isinstance(result, dict) or result.get("found") not in (True, False):
                 return StepExecutionOutcome("Twitch returned an invalid pinned-message result.")
+            context.variables.set(base, result)
+            context.variables.set(base + "Found", result["found"])
+            for key, value in result.items():
+                if key != "found":
+                    context.variables.set(base + key[0].upper() + key[1:], value)
+            context.variables.set("twitchPinnedMessage", result)
+            context.variables.set("twitchPinnedMessageFound", result["found"])
             return StepExecutionOutcome(result=result, has_result=True)
 
         def twitch_pinned_chat_mutation(operation: str):
@@ -592,11 +604,17 @@ class NativeActionService:
                 if not isinstance(result, DeliveryResult) or result.status != "sent":
                     detail = result.detail if isinstance(result, DeliveryResult) else "No verified Twitch acknowledgement."
                     return StepExecutionOutcome(detail or "Twitch did not confirm the pinned-message operation.")
-                return StepExecutionOutcome(result={
+                output = {
                     "provider": result.provider, "platform": result.platform,
                     "status": result.status, "deliveryId": result.delivery_id,
                     "operation": operation, "messageId": message_id,
-                }, has_result=True)
+                }
+                base = config.get("variable_name", "twitchPinnedMessage")
+                if isinstance(base, str) and base and len(base) <= 64:
+                    context.variables.set(base, output)
+                    context.variables.set(base + "Succeeded", True)
+                    context.variables.set(base + "Outcome", "sent")
+                return StepExecutionOutcome(result=output, has_result=True)
             return execute
 
         def twitch_chat_announcement_send(config: Mapping[str, Any], context: ExecutionContext,

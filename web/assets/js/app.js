@@ -7015,6 +7015,19 @@ void initialiseDashboardAccess();
       const delay=make("input");delay.type="checkbox";delay.checked=step.config.has_delay===true;
       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Add short delay"),delay,make("p","Creates one clip from the broadcaster's current live stream. Requires the matching broadcaster grant with clips:edit. A timeout or unreadable acknowledgement may still have created a clip; check Twitch Clips before retrying."));
       readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),has_delay:delay.checked});
+     }else if(["twitch.chat.pin.get","twitch.chat.pin","twitch.chat.pin_duration.update","twitch.chat.unpin"].includes(step.type)){
+      const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchPinnedMessage";output.placeholder="twitchPinnedMessage";
+      if(step.type==="twitch.chat.pin.get"){
+       row.append(make("label","Output variable prefix"),output,make("p","Reads the currently pinned message for the active channel. Requires moderator:read:chat_messages or moderator:manage:chat_messages. Outputs the message, sender, moderator, fragments and pin timestamps; Found is false when no message is pinned."));
+       readStepConfig=()=>({variable_name:output.value.trim()||"twitchPinnedMessage"});
+      }else{
+       const messageId=make("input");messageId.maxLength=256;messageId.value=step.config.message_id||"";messageId.placeholder="Twitch chat message ID";
+       const duration=make("input");duration.type="number";duration.min="30";duration.max="1800";duration.value=step.config.duration_seconds||"";
+       row.append(make("label","Chat message ID"),messageId);
+       if(step.type!=="twitch.chat.unpin")row.append(make("label","Pin duration in seconds (30–1800; blank until stream ends)"),duration);
+       row.append(make("label","Output variable prefix"),output,make("p",step.type==="twitch.chat.unpin"?"Unpins the specified message.":"Pins the message or updates the current pin duration. Requires moderator:manage:chat_messages. A timeout is ambiguous; read the current pinned message before retrying."));
+       readStepConfig=()=>({message_id:messageId.value.trim(),...(step.type==="twitch.chat.unpin"?{}:{duration_seconds:duration.value.trim()?Number(duration.value):null}),variable_name:output.value.trim()||"twitchPinnedMessage"});
+      }
      }else if(step.type==="twitch.channel.set_language"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional broadcaster ID";
       const language=make("input");language.maxLength=3;language.minLength=2;language.pattern="[a-z]{2,3}";language.value=step.config.language||"en";language.placeholder="Language code, e.g. en";
