@@ -4312,6 +4312,42 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["result"], "failed")
         self.assertEqual(history[0]["attempt"], 1)
 
+    def test_optional_recovery_shutdown_race_stops_claim_without_failure_history(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 321.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 8
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        key = ("channel_follows", "channel.follow")
+        client._optional_retry_state = {
+            key: {"attempts": 2, "next_retry_at": 0.0, "status": "scheduled"},
+        }
+
+        def stop_after_provider_returns(*args, **kwargs):
+            client._stop.set()
+            args[2]["channel_follows"] = {
+                "channel.follow": {"status": "unavailable", "reason": "ShutdownRequested"},
+            }
+
+        client._subscribe_optional = stop_after_provider_returns
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(client._optional_retry_state[key]["status"], "stopped")
+        self.assertEqual(client._optional_retry_state[key]["attempts"], 2)
+        self.assertEqual(client.diagnostics()["optional_recovery_history"], [])
+
     def test_optional_recovery_recomputes_broadcaster_aggregate_health(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
