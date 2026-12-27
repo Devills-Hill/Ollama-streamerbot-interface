@@ -323,7 +323,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.hype_train":
             allowed = common_keys | {"event_types", "minimum_level", "maximum_level", "minimum_total", "maximum_total", "contribution_user_id", "contribution_type", "minimum_contribution_total"}
         elif trigger.get("type") == "channel.poll":
-            allowed = common_keys | {"event_types", "minimum_votes", "status", "choice_id", "choice_title_contains", "minimum_choice_votes"}
+            allowed = common_keys | {"event_types", "minimum_votes", "maximum_votes", "status", "choice_id", "choice_title_contains", "minimum_choice_votes", "maximum_choice_votes"}
         elif trigger.get("type") == "channel.prediction":
             allowed = common_keys | {"event_types", "minimum_points", "minimum_users", "winning_outcome_id", "outcome_id", "outcome_title_contains", "minimum_outcome_points", "minimum_outcome_users"}
         elif trigger.get("type") == "channel.goal":
@@ -2398,13 +2398,22 @@ class NativeActionTriggerRouter:
                     and all(isinstance(item, Mapping) and "votes" in item for item in event.data["choices"])
                     and sum(item["votes"] for item in event.data["choices"]) != event.data["total_votes"]):
                 return False
-            if "minimum_votes" in config:
-                minimum, total = config["minimum_votes"], event.data.get("total_votes")
-                if (isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0
-                        or isinstance(total, bool) or not isinstance(total, int)
-                        or not 0 <= total <= 10_000_000_000 or total < minimum):
+            for key in ("minimum_votes", "maximum_votes"):
+                value = config.get(key)
+                if key in config and (isinstance(value, bool) or not isinstance(value, int)
+                        or not 0 <= value <= 10_000_000_000):
                     return False
-            choice_filters = {"choice_id", "choice_title_contains", "minimum_choice_votes"} & set(config)
+            if ("minimum_votes" in config and "maximum_votes" in config
+                    and config["minimum_votes"] > config["maximum_votes"]):
+                return False
+            if "minimum_votes" in config or "maximum_votes" in config:
+                total = event.data.get("total_votes")
+                if (isinstance(total, bool) or not isinstance(total, int)
+                        or not 0 <= total <= 10_000_000_000
+                        or ("minimum_votes" in config and total < config["minimum_votes"])
+                        or ("maximum_votes" in config and total > config["maximum_votes"])):
+                    return False
+            choice_filters = {"choice_id", "choice_title_contains", "minimum_choice_votes", "maximum_choice_votes"} & set(config)
             if choice_filters:
                 choices = event.data.get("choices")
                 if not isinstance(choices, list) or not choices:
@@ -2412,6 +2421,7 @@ class NativeActionTriggerRouter:
                 choice_id = config.get("choice_id")
                 title_contains = config.get("choice_title_contains")
                 minimum_choice_votes = config.get("minimum_choice_votes")
+                maximum_choice_votes = config.get("maximum_choice_votes")
                 if "choice_id" in config and (
                         not isinstance(choice_id, str) or not choice_id or len(choice_id) > 256
                         or any(ord(char) < 32 or ord(char) == 127 for char in choice_id)):
@@ -2420,9 +2430,13 @@ class NativeActionTriggerRouter:
                         not isinstance(title_contains, str) or not title_contains or len(title_contains) > 100
                         or any(ord(char) < 32 or ord(char) == 127 for char in title_contains)):
                     return False
-                if "minimum_choice_votes" in config and (
-                        isinstance(minimum_choice_votes, bool) or not isinstance(minimum_choice_votes, int)
-                        or not 0 <= minimum_choice_votes <= 10_000_000_000):
+                for key, value in (("minimum_choice_votes", minimum_choice_votes),
+                                   ("maximum_choice_votes", maximum_choice_votes)):
+                    if key in config and (isinstance(value, bool) or not isinstance(value, int)
+                            or not 0 <= value <= 10_000_000_000):
+                        return False
+                if ("minimum_choice_votes" in config and "maximum_choice_votes" in config
+                        and minimum_choice_votes > maximum_choice_votes):
                     return False
                 def choice_matches(choice):
                     if not isinstance(choice, Mapping):
@@ -2433,9 +2447,11 @@ class NativeActionTriggerRouter:
                         and ("choice_title_contains" not in config
                              or isinstance(choice.get("title"), str)
                              and title_contains.casefold() in choice["title"].casefold())
-                        and ("minimum_choice_votes" not in config
+                        and (not ({"minimum_choice_votes", "maximum_choice_votes"} & set(config))
                              or isinstance(votes, int) and not isinstance(votes, bool)
-                             and 0 <= votes <= 10_000_000_000 and votes >= minimum_choice_votes)
+                             and 0 <= votes <= 10_000_000_000
+                             and ("minimum_choice_votes" not in config or votes >= minimum_choice_votes)
+                             and ("maximum_choice_votes" not in config or votes <= maximum_choice_votes))
                     )
                 if not any(choice_matches(choice) for choice in choices):
                     return False
