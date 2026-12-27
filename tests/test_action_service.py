@@ -3773,6 +3773,30 @@ class TwitchPredictionActionRuntimeTests(unittest.TestCase):
                 service.shutdown()
 
 
+    def test_poll_and_prediction_end_reject_unsafe_ids_before_dispatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_poll_end=lambda *args: calls.append(("poll", args)) or {},
+                twitch_prediction_end=lambda *args: calls.append(("prediction", args)) or {},
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                poll = service.executors.get("twitch.poll.end")(
+                    {"poll_id": "poll/123"}, context, threading.Event())
+                prediction = service.executors.get("twitch.prediction.resolve")(
+                    {"prediction_id": "prediction\\n123", "winning_outcome_id": "yes"},
+                    context, threading.Event())
+                self.assertFalse(poll.has_result)
+                self.assertFalse(prediction.has_result)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
+
+
 
 class TwitchChatDeletionActionTests(unittest.TestCase):
     def test_chat_deletion_requires_runtime_identity_and_rechecks_safety(self):
