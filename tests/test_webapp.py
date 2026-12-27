@@ -6621,3 +6621,14 @@ class SubscriptionViewerIdentityEditorTests(unittest.TestCase):
         self.assertIn('"Subscriber / gifter user ID (optional)","user_id"', source)
         self.assertIn('"Subscriber / gifter login (optional)","user_login"', source)
         self.assertIn('"user_id","user_login"].forEach(key', source)
+
+
+class NativeChatSettingsTriggerEditorTests(unittest.TestCase):
+    def test_chat_settings_trigger_editor_exposes_typed_mode_and_delay_filters(self):
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('trigger.type==="channel.chat_settings"', script)
+        self.assertIn('"non_moderator_chat_delay"', script)
+        self.assertIn('"non_moderator_chat_delay_duration_seconds"', script)
+        self.assertIn("Non-moderator chat delay", script)
+        self.assertIn("Matches only Twitch chat-settings update events", script)
