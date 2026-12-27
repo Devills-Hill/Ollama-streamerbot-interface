@@ -4134,6 +4134,33 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_membership_condition_rejects_noncanonical_or_unsafe_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                group = service.membership_group_store.create_group("Regulars")
+                valid = {
+                    "provider": "twitch", "platform": "twitch",
+                    "account_id": "broadcaster-1", "actor_id": "viewer-7",
+                    "key": '["twitch","twitch","broadcaster-1","viewer-7"]',
+                }
+                invalid = [
+                    {**valid, "key": '["twitch","twitch","other-account","viewer-7"]'},
+                    {**valid, "actor_id": "viewer-8"},
+                    {**valid, "provider": "twitch\\n"},
+                    {**valid, "actor_id": "x" * 257,
+                     "key": json.dumps(["twitch", "twitch", "broadcaster-1", "x" * 257], separators=(",", ":"))},
+                ]
+                for identity in invalid:
+                    with self.subTest(identity=identity):
+                        with self.assertRaisesRegex(ValueError, "verified viewer identity"):
+                            service.membership_group_resolver(group["id"], {"actor_identity": identity})
+            finally:
+                service.shutdown()
+
     def test_contains_rejects_unverified_identity(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
