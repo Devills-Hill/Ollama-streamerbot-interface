@@ -1,3 +1,6 @@
+- Follow-up correction — AutoMod EventSub message identity
+- Use Twitch's top-level `message_id` alongside nested `message.text`; the nested message object does not carry the message ID. Updated AutoMod regression fixtures to match the EventSub payload shape.
+
 - 2026-12-27 — Unban Request payload validation
 - Enforce broadcaster/channel scope and required appeal-user identity; validate moderator identity, status taxonomy, bounded appeal/resolution text and lifecycle timestamps. Added five regression tests.
 - Tests added but not executed.
