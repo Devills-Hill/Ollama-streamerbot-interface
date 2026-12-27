@@ -294,3 +294,13 @@ def test_core_variable_round_is_available_in_dashboard_editor():
     assert 'step.type==="core.variables.round"' in app
     assert 'Decimal places (negative rounds to tens/hundreds)' in app
     assert '"core.variables.round":{purpose:"Rounds a numeric execution variable to a chosen decimal precision."' in app
+
+
+def test_core_variable_clamp_is_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.clamp">Core · Clamp execution variable</option>' in html
+    assert 'type==="core.variables.clamp")config={name:value||"counter",minimum:0,maximum:100}' in app
+    assert 'step.type==="core.variables.clamp"' in app
+    assert 'Minimum cannot exceed maximum.' in app
+    assert '"core.variables.clamp":{purpose:"Constrains a numeric execution variable within inclusive minimum and maximum bounds."' in app
