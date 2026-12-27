@@ -7090,3 +7090,36 @@ class TwitchRaidChannelDisplayNameFilterTests(unittest.TestCase):
             "target_channel_login":"target_login","viewers":25})
         self.assertEqual(router.route(missing,[action("reject","channel.raid",
             config={"source_channel_name":"Source Name"})]),[])
+
+
+class TwitchShoutoutDisplayNameFilterTests(unittest.TestCase):
+    def make_event(self, event_type="channel.shoutout.create", delivery="shoutout-display-name"):
+        data={"broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
+            "broadcaster_user_name":"Broadcaster","viewer_count":12}
+        if event_type.endswith("create"):
+            data.update({"to_broadcaster_user_id":"456","to_broadcaster_user_login":"targetchannel",
+                "to_broadcaster_user_name":"Target Channel"})
+        else:
+            data.update({"from_broadcaster_user_id":"789","from_broadcaster_user_login":"sourcechannel",
+                "from_broadcaster_user_name":"Source Channel"})
+        return NormalizedEvent(provider="twitch",platform="twitch",event_type=event_type,
+            channel_id="123",account_id="123",actor_id=None,occurred_at="2026-12-27T00:00:00Z",
+            delivery_id=delivery,data=data)
+
+    def test_create_and_receive_display_names_match_case_insensitively(self):
+        router=NativeActionTriggerRouter()
+        for event,config in ((self.make_event(),{"to_broadcaster_user_name":"target channel"}),
+                (self.make_event("channel.shoutout.receive"),{"from_broadcaster_user_name":"SOURCE CHANNEL"})):
+            self.assertEqual(len(router.route(event,[action("match","channel.shoutout",config=config)])),1)
+
+    def test_display_name_filters_reject_mismatch_missing_and_invalid_values(self):
+        router=NativeActionTriggerRouter()
+        event=self.make_event()
+        for config in ({"to_broadcaster_user_name":"Different"},
+                {"to_broadcaster_user_name":""},{"from_broadcaster_user_name":None},
+                {"to_broadcaster_user_name":"x"*101}):
+            self.assertEqual(router.route(event,[action("reject","channel.shoutout",config=config)]),[])
+        missing=self.make_event()
+        missing.data.pop("to_broadcaster_user_name")
+        self.assertEqual(router.route(missing,[action("reject","channel.shoutout",
+            config={"to_broadcaster_user_name":"Target Channel"})]),[])
