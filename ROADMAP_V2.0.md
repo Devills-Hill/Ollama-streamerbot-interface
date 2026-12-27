@@ -1601,5 +1601,5 @@
 
 
 ## 2026-12-27 — Validate EventSub recovery diagnostics end-to-end
-- Added focused runtime tests for inactive sessions, successful adapter snapshots and adapter failures. Corrected dashboard timestamp handling to match the persisted EventSub checkpoint contract (Unix epoch seconds), rendering timestamps as local dates rather than rejecting valid diagnostics.
+- Added focused runtime tests for inactive sessions, successful adapter snapshots and adapter failures, plus adapter projection tests for bounded recovery summaries and cursor exclusion. Corrected dashboard timestamp handling to match the persisted EventSub checkpoint contract (Unix epoch seconds), rendering timestamps as local dates rather than rejecting valid diagnostics.
 - Tests added, not executed.
