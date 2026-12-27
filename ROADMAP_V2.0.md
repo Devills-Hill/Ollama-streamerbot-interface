@@ -1,3 +1,7 @@
+- 2026-12-27 — Sanitize malformed EventSub diagnostic enums
+- Adapter diagnostics now type-check worker state and shutdown-detail values before allowlist membership, converting malformed list/object snapshots to `unknown` rather than leaking `TypeError`. Added focused malformed-snapshot regressions.
+- Tests added but not executed.
+
 - 2026-12-27 — Fail closed on malformed AutoMod decision status types
 - Runtime-envelope mapping now rejects non-string and unhashable decision values with the documented validation error instead of leaking `TypeError`. Added regressions for null, numeric, list and object status values.
 - Tests added but not executed.
