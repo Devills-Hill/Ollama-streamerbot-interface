@@ -58,6 +58,43 @@ class DispatchGateTests(unittest.TestCase):
         self.assertEqual(gate.dispatch(p, {}, lambda _: "recovered", now=101),
                          (True, "dispatched", "recovered"))
 
+
+    def test_permission_resolver_cannot_mutate_dispatch_identity_or_context(self):
+        gate = DispatchGate()
+        p = profile(permission="moderator", per_user_cooldown_seconds=10)
+        context = {"user_id": "alice", "message": "!hello"}
+
+        def resolver(_permission, supplied):
+            supplied["user_id"] = "attacker"
+            supplied["message"] = "rewritten"
+            return True
+
+        seen = []
+        self.assertEqual(
+            gate.dispatch(p, context, lambda supplied: seen.append(dict(supplied)) or "ok",
+                          permission_resolver=resolver, now=10),
+            (True, "dispatched", "ok"),
+        )
+        self.assertEqual(context, {"user_id": "alice", "message": "!hello"})
+        self.assertEqual(seen, [{"user_id": "alice", "message": "!hello"}])
+        self.assertEqual(
+            gate.inspect(p, {"user_id": "alice"}, permission_resolver=resolver, now=11),
+            (False, "per_user_cooldown"),
+        )
+
+    def test_handler_receives_a_top_level_context_copy(self):
+        gate = DispatchGate()
+        context = {"user_id": "alice", "message": "original"}
+
+        def handler(supplied):
+            supplied["user_id"] = "changed"
+            supplied["message"] = "changed"
+            return "done"
+
+        self.assertEqual(gate.dispatch(profile(), context, handler, now=1),
+                         (True, "dispatched", "done"))
+        self.assertEqual(context, {"user_id": "alice", "message": "original"})
+
     def test_dispatch_rejects_non_callable_handler_without_reserving(self):
         gate = DispatchGate()
         p = profile()
