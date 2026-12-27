@@ -66,7 +66,7 @@ BROADCASTER_EVENTSUB_HEALTH_FAMILIES = (
     "shield_mode", "suspicious_users", "unban_requests", "warnings",
     "chat_clears", "chat_message_delete", "chat_message_moderation",
     "cheers", "hype_train", "polls", "predictions", "goals", "charity",
-    "stream_markers", "shared_chat", "shoutouts",
+    "stream_markers", "shared_chat", "shoutouts", "automod_messages",
 )
 
 SHOUTOUT_EVENT_TYPES = {"channel.shoutout.create", "channel.shoutout.receive"}
@@ -5005,6 +5005,18 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}}
                     for kind in sorted(CHAT_CLEAR_EVENT_TYPES)],
                 expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
+                "automod_messages", getattr(self.broadcaster_subscription_client, "subscribe_automod_messages", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[build_automod_message_subscription(
+                    event_type=kind, broadcaster_user_id=self.broadcaster_user_id,
+                    moderator_user_id=self.bot_user_id, session_id=session_id,
+                ) for kind in sorted(AUTOMOD_MESSAGE_EVENT_TYPES)],
+                expected_session_generation=session_generation,
+                moderator_user_id=self.bot_user_id, **common,
             )
             if self._stop.is_set():
                 return result
