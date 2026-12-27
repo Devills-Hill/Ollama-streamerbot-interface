@@ -2695,3 +2695,7 @@
 ## 2026-12-28 — Atomic native-action Save All
 - Replaced sequential per-action Save All writes with one revision-checked bulk endpoint. The store validates every draft and duplicate ID before a single atomic persistence operation; stale revisions and invalid drafts leave the entire saved collection untouched.
 - Dashboard Save All now submits one request, advances one store revision, reconciles edits made while the request is in flight, and reports revision conflicts separately from uncertain storage failures (prompting a refresh before retry). Added store and API/dashboard contract regressions. Tests added, not executed.
+
+## 2026-12-28 — Safe Commands & Redeems history export
+- Hardened dispatch-history CSV export against spreadsheet formula injection. Provider-derived and persisted text fields are now neutralized before CSV quoting, matching the Twitch redemption export safety boundary.
+- Added a focused dashboard contract test for formula neutralization and CSV quoting.
