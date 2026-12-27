@@ -2312,3 +2312,7 @@
 ## 2026-12-27 — Add native Core Variable Decrement
 - Added `core.variables.decrement` as a first-class Core Native Action using the same scoped, bounded numeric variable semantics as Increment. It supports a default decrement of one and explicit numeric amounts while rejecting booleans and preserving the value on invalid input.
 - Registered the action in the supported sub-action catalogue and added engine regressions for integer/fractional decrements and boolean rejection. Tests added, not executed.
+
+## 2026-12-27 — Add dashboard support for Core Variable Decrement
+- Added Variable Decrement to the action palette and reused the numeric variable editor with decrement-specific labels, preserving amount configuration on edit. Added discoverable help text and a default quick-add configuration.
+- Added dashboard source regression coverage. Test added, not executed.
