@@ -53,6 +53,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.moderator.remove": {"channel.moderator"},
     "channel.vip.add": {"channel.vip"},
     "channel.vip.remove": {"channel.vip"},
+    "channel.shield_mode.begin": {"channel.shield_mode"},
+    "channel.shield_mode.end": {"channel.shield_mode"},
     "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
@@ -218,7 +220,7 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
-        elif trigger.get("type") in {"channel.moderator", "channel.vip"}:
+        elif trigger.get("type") in {"channel.moderator", "channel.vip", "channel.shield_mode"}:
             allowed = common_keys | {"event_types", "user_id", "user_login"}
         elif trigger.get("type") == "channel.chat_settings":
             allowed = common_keys | {"emote_mode", "follower_mode", "follower_mode_duration_minutes",
@@ -692,16 +694,16 @@ class NativeActionTriggerRouter:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
                     return False
-        if trigger.get("type") in {"channel.moderator", "channel.vip"}:
+        if trigger.get("type") in {"channel.moderator", "channel.vip", "channel.shield_mode"}:
             if event.provider != "twitch":
                 return False
             event_types = config.get("event_types")
             if event_types is not None and (not isinstance(event_types, list) or not event_types
-                    or any(item not in {"add", "remove"} for item in event_types)):
+                    or any(item not in ({"begin", "end"} if trigger.get("type") == "channel.shield_mode" else {"add", "remove"}) for item in event_types)):
                 return False
             if event_types is not None and event.event_type.rsplit(".", 1)[-1] not in event_types:
                 return False
-            for key in ("user_id", "user_login"):
+            for key in (("moderator_user_id", "moderator_user_login") if trigger.get("type") == "channel.shield_mode" else ("user_id", "user_login")):
                 if key in config and (not isinstance(config[key], str) or not config[key]
                         or event.data.get(key) != config[key]):
                     return False
