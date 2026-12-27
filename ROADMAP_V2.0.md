@@ -2517,3 +2517,8 @@
 ## 2026-12-27 — Show sample values in event template field preview
 - Added concise illustrative values beside catalogue-backed event paths, including chat, Guest Star, Shared Chat, polls, stream lifecycle, moderation, rewards and runtime events. Unknown fields receive readable fallback examples; examples are explicitly marked as illustrative, never presented as live event data.
 - Added dashboard contract coverage for sample generation and its explanatory label. Test added, not executed.
+
+
+## 2026-12-27 — Add complete sample event payload previews
+- Added an expandable JSON preview for each enabled catalogue-backed trigger. The selected trigger's `template_fields` are assembled into nested objects and numeric array indexes, with representative typed values and prototype-pollution path guards. Switching the trigger refreshes the sample.
+- Clearly labels generated payloads as illustrative, not live captured events. Added dashboard contract coverage. Test added, not executed.
