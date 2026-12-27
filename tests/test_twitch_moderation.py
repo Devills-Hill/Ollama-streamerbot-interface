@@ -452,6 +452,25 @@ class TwitchSlowModeTransportTests(unittest.TestCase):
         self.assertEqual(self.client.add_blocked_term("").status, "rejected")
         self.assertEqual(self.client.remove_blocked_term("term-1").status, "permanent_failure")
 
+    def test_manage_automod_message_posts_decision_and_accepts_204(self):
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:automod")
+        response = FakeResponse(204, None)
+        self.session.post.return_value = response
+        result = self.client.manage_automod_message("held-123", "ALLOW")
+        self.assertEqual(result.status, "sent")
+        call = self.session.post.call_args
+        self.assertEqual(call.args[0], "https://api.twitch.tv/helix/moderation/automod/message")
+        self.assertEqual(call.kwargs["json"], {"user_id": "2002", "msg_id": "held-123", "action": "ALLOW"})
+        self.assertTrue(response.closed)
+
+    def test_manage_automod_message_rejects_bad_input_or_missing_scope(self):
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:automod")
+        self.assertEqual(self.client.manage_automod_message("", "ALLOW").status, "rejected")
+        self.assertEqual(self.client.manage_automod_message("held", "YES").status, "rejected")
+        self.session.post.assert_not_called()
+        self.oauth.store.status.return_value["scopes"].remove("moderator:manage:automod")
+        self.assertEqual(self.client.manage_automod_message("held", "DENY").status, "permanent_failure")
+
     def test_automod_settings_update_uses_scoped_put_and_verifies_response(self):
         self.oauth.store.status.return_value["scopes"].append("moderator:manage:automod_settings")
         settings = {"overall_level": 3}
