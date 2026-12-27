@@ -8663,7 +8663,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   reviewInvocationAcknowledge.disabled=true;
   try{
    const result=await api("/api/v1/actions/invocations/review",{method:"POST",body:JSON.stringify({operation:"acknowledge",references})});
-   if(reviewInvocationStatus)reviewInvocationStatus.textContent=result.acknowledged_count+" acknowledgement(s) durably recorded · replayed: no.";
+   if(reviewInvocationStatus)reviewInvocationStatus.textContent=result.acknowledged_count+" acknowledgement(s) durably recorded · replayed: no."+(result.audit_recorded===false?" · activity audit unavailable; operator review is still saved.":"");
    interruptedReviewCursors=[null];
    await refreshInterruptedInvocationReview(0);
   }catch(error){
