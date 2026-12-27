@@ -4490,3 +4490,40 @@ class TwitchModeratorVipMembershipContextTests(unittest.TestCase):
             self.assertNotIn(key, args)
         self.assertEqual(args["membershipType"], "moderator")
         self.assertEqual(args["membershipAction"], "add")
+
+
+class TwitchShieldModeLifecycleContextTests(unittest.TestCase):
+    def test_begin_and_end_expose_state_and_moderator(self):
+        router = NativeActionTriggerRouter()
+        for event_type, active in (
+            ("channel.shield_mode.begin", True),
+            ("channel.shield_mode.end", False),
+        ):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type=event_type,
+                channel_id="100", account_id="100", actor_id="300",
+                occurred_at=None, delivery_id="shield-" + event_type.rsplit(".", 1)[-1],
+                data={"broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                      "broadcaster_user_login": "channel", "moderator_user_id": "300",
+                      "moderator_user_name": "Mod", "moderator_user_login": "mod",
+                      "started_at": "2026-12-27T11:00:00Z"},
+            )
+            args = router.route(event, [action("shield", "channel.shield_mode")])[0][1].arguments
+            self.assertEqual(args["shieldModeActive"], active)
+            self.assertEqual(args["shieldModeAction"], event_type.rsplit(".", 1)[-1])
+            self.assertEqual(args["moderatorId"], "300")
+            self.assertEqual(args["moderatorLogin"], "mod")
+            self.assertEqual(args["shieldModeStartedAt"], "2026-12-27T11:00:00Z")
+
+    def test_shield_mode_suppresses_identity_when_channel_mismatches(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.shield_mode.begin",
+            channel_id="999", account_id="999", actor_id="300", occurred_at=None,
+            delivery_id="shield-mismatch",
+            data={"broadcaster_user_id": "100", "moderator_user_id": "300"},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("shield", "channel.shield_mode")])[0][1].arguments
+        self.assertNotIn("broadcastUserId", args)
+        self.assertNotIn("moderatorId", args)
+        self.assertTrue(args["shieldModeActive"])
