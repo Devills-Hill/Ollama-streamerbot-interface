@@ -4705,6 +4705,39 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_redemption_lookup_interpolates_exact_id_from_redemption_trigger_context(self):
+        from action_execution import ExecutionContext
+        calls = []
+        page = {"redemptions": [{
+            "id": "redemption-1", "reward_id": "reward-1", "status": "FULFILLED",
+        }], "next_cursor": None}
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: calls.append((args, kwargs)) or page,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123", "redemptionId": "redemption-1"},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemptions.get")(
+                    {"reward_id": "reward-1", "redemption_id": "{{redemptionId}}"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(calls, [(("123", "reward-1"), {
+                    "status": None, "first": 50, "after": None,
+                    "redemption_id": "redemption-1",
+                })])
+                self.assertTrue(context.variables.lookup("twitchRedemptionsFound").value)
+                self.assertEqual(
+                    context.variables.lookup("twitchRedemptionsRedemption").value,
+                    page["redemptions"][0],
+                )
+            finally:
+                service.shutdown()
+
     def test_redemption_lookup_rejects_oversized_or_malformed_provider_pages(self):
         from action_execution import ExecutionContext
         invalid_pages = (
