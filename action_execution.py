@@ -215,8 +215,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Target argument name must be 1-64 characters.")
         try:
             source = context.arguments.lookup(source_name)
-            if source.found:
-                context.arguments.set(target_name, source.value)
+            context.arguments.set(target_name, source.value if source.found else "")
         except (TypeError, ValueError):
             return StepExecutionOutcome("Argument copy is invalid.")
         return StepExecutionOutcome(result={
@@ -282,8 +281,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Target variable name must be 1-64 characters.")
         try:
             source = context.variables.lookup(source_name)
-            if source.found:
-                context.variables.set(target_name, source.value)
+            context.variables.set(target_name, source.value if source.found else "")
         except (TypeError, ValueError):
             return StepExecutionOutcome("Variable copy is invalid.")
         return StepExecutionOutcome(result={
