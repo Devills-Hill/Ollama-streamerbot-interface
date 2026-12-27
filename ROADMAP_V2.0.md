@@ -1,3 +1,6 @@
+## 2026-12-27 — Require verified broadcaster identity for Native Action chat replies
+- Tightened `chat.reply`: the normalized Twitch chat event must now carry a non-empty `broadcaster_user_id` that exactly matches the trigger envelope's `channel_id`. Missing identity no longer passes as a verified reply target. Updated the positive executor fixture to use the complete provider/channel/event contract; focused tests added/adjusted, not executed.
+
 ## 2026-12-27 — Publish native EventSub recovery status to the API
 - Added a bounded adapter/runtime diagnostics path for durable redemption recovery checkpoints.
 - Exposed read-only `GET /api/v1/twitch/eventsub/diagnostics` with aggregate interrupted/resumed counts and per-reward time windows; opaque pagination cursors are never returned.
