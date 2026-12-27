@@ -972,6 +972,39 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.variables.lookup("base").value, 2)
         self.assertEqual(context.variables.lookup("root").value, 16)
 
+    def test_core_variable_floor_and_ceiling_handle_positive_and_negative_fractions(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"positive": 2.8, "negative": -2.8, "whole": 4})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("floor-positive", "core.variables.floor", {"name": "positive"}),
+            step("floor-negative", "core.variables.floor", {"name": "negative"}),
+            step("ceil-positive", "core.variables.ceiling", {"name": "whole"}),
+            step("ceil-negative", "core.variables.ceiling", {"name": "negative"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("positive").value, 2)
+        self.assertEqual(context.variables.lookup("negative").value, -2)
+        self.assertEqual(context.variables.lookup("whole").value, 4)
+
+    def test_core_variable_floor_and_ceiling_reject_invalid_values_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"truth": True, "text": "2.5", "infinite": float("inf")})
+        for action_type, name in (
+            ("core.variables.floor", "truth"),
+            ("core.variables.ceiling", "text"),
+            ("core.variables.floor", "infinite"),
+            ("core.variables.ceiling", "missing"),
+        ):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("rounding-invalid", action_type, {"name": name}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIs(context.variables.lookup("truth").value, True)
+        self.assertEqual(context.variables.lookup("text").value, "2.5")
+        self.assertEqual(context.variables.lookup("infinite").value, float("inf"))
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
