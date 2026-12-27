@@ -926,6 +926,36 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("objectValues").value, ["keep"])
 
+    def test_core_json_object_size_counts_properties_and_preserves_source(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        source = {"first": 1, "second": {"nested": True}}
+        context = ExecutionContext(variables={"payload": source})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("size", "core.json.object-size", {
+                "source_name": "payload", "target_name": "objectSize",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("objectSize").value, 2)
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "payload", "target_name": "objectSize",
+            "count": 2, "size": 2,
+        })
+        self.assertEqual(context.lookup("payload").value, source)
+
+    def test_core_json_object_size_rejects_non_object_and_preserves_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": [], "objectSize": 9})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("size", "core.json.object-size", {
+                "source_name": "payload", "target_name": "objectSize",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("objectSize").value, 9)
+
     def test_core_json_get_path_reads_nested_object_and_array_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
