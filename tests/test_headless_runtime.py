@@ -6696,6 +6696,44 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime.native_action_service.shutdown()
 
 
+    def test_native_twitch_redemption_lookup_uses_active_broadcaster_and_page_cursor(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from provider_contracts import ProviderIdentity
+
+        runtime = self.make_runtime()
+        page = {"redemptions": [{"id": "redemption-1"}], "next_cursor": "cursor-next"}
+        lookup = Mock(return_value=page)
+        adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1",
+            list_custom_reward_redemptions_page=lookup,
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+
+        self.assertEqual(runtime.list_twitch_custom_reward_redemptions(
+            "channel-1", "reward-1", status="UNFULFILLED", first=25, after="cursor-prev",
+        ), page)
+        lookup.assert_called_once_with(
+            "reward-1", status="UNFULFILLED", first=25, after="cursor-prev",
+        )
+
+        with self.assertRaises(PermissionError):
+            runtime.list_twitch_custom_reward_redemptions(
+                "other-channel", "reward-1", status="UNFULFILLED", first=25,
+            )
+        self.assertEqual(lookup.call_count, 1)
+
+        runtime._active_provider_adapter_is_current = lambda candidate: False
+        with self.assertRaises(PermissionError):
+            runtime.list_twitch_custom_reward_redemptions(
+                "channel-1", "reward-1", status="UNFULFILLED", first=25,
+            )
+        self.assertEqual(lookup.call_count, 1)
+        runtime.native_action_service.shutdown()
+
+
     def test_native_twitch_reward_creation_requires_management_scope_and_matching_identity(self):
         from types import SimpleNamespace
         from provider_contracts import ProviderIdentity
