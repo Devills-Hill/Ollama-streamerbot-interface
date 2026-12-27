@@ -5,6 +5,10 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_core_text_transform_is_available_in_native_action_palette(self):
+        self.assertIn('value="core.text.transform"', self.html)
+        self.assertIn("Core · Transform text variable", self.html)
+
     def test_native_twitch_channel_mutations_and_media_actions_are_selectable(self):
         for action_type in (
             "twitch.channel.set_title", "twitch.channel.set_branded_content",
