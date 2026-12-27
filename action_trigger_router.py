@@ -331,7 +331,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.hype_train":
-            allowed = common_keys | {"event_types", "minimum_level", "maximum_level", "minimum_total", "maximum_total", "contribution_user_id", "contribution_type", "minimum_contribution_total"}
+            allowed = common_keys | {"event_types", "minimum_level", "maximum_level", "minimum_total", "maximum_total", "contribution_user_id", "contribution_user_name", "contribution_type", "minimum_contribution_total"}
         elif trigger.get("type") == "channel.poll":
             allowed = common_keys | {"event_types", "minimum_votes", "maximum_votes", "status", "choice_id", "choice_title_contains", "minimum_choice_votes", "maximum_choice_votes"}
         elif trigger.get("type") == "channel.prediction":
@@ -1380,16 +1380,28 @@ class NativeActionTriggerRouter:
                                or not 0 <= item["total"] <= 10_000_000_000
                                or (item.get("user_id") is not None
                                    and not _is_twitch_user_id(item.get("user_id")))
+                               or (item.get("user_name") is not None
+                                   and (not isinstance(item.get("user_name"), str)
+                                        or not item["user_name"].strip()
+                                        or len(item["user_name"]) > 100
+                                        or any(ord(char) < 32 or ord(char) == 127
+                                               for char in item["user_name"])))
                                for item in contributions)):
                     return False
-            contribution_filters = {"contribution_user_id", "contribution_type",
-                                    "minimum_contribution_total"} & set(config)
+            contribution_filters = {"contribution_user_id", "contribution_user_name",
+                                    "contribution_type", "minimum_contribution_total"} & set(config)
             if contribution_filters:
                 if not isinstance(contributions, list) or not contributions or len(contributions) > 1000:
                     return False
                 user_id = config.get("contribution_user_id")
+                contribution_name = config.get("contribution_user_name")
                 contribution_type = config.get("contribution_type")
                 minimum_contribution = config.get("minimum_contribution_total")
+                if "contribution_user_name" in config and (
+                        not isinstance(contribution_name, str) or not contribution_name.strip()
+                        or len(contribution_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in contribution_name)):
+                    return False
                 if "contribution_user_id" in config and not _is_twitch_user_id(user_id):
                     return False
                 if "contribution_type" in config and (
@@ -1415,6 +1427,9 @@ class NativeActionTriggerRouter:
                         return False
                     return (
                         ("contribution_user_id" not in config or item_user_id == user_id)
+                        and ("contribution_user_name" not in config
+                             or isinstance(item.get("user_name"), str)
+                             and item["user_name"].casefold() == contribution_name.casefold())
                         and ("contribution_type" not in config or item_type == contribution_type)
                         and ("minimum_contribution_total" not in config
                              or total >= minimum_contribution)
