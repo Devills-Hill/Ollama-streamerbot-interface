@@ -2441,3 +2441,8 @@
 ## 2026-12-27 — Fix Core Executor Registration Collision
 - Removed duplicate registrations for the absolute and power variable actions. The registry deliberately rejects duplicate keys, so these duplicate calls prevented the Core executor set from registering successfully.
 - Removed duplicate catalogue identifiers and added a regression test asserting the complete Core registry initializes with unique supported action types. Tests added, not executed.
+
+
+## 2026-12-27 — Expose native Twitch Guest Star events to runtime workflows
+- Added a provider-boundary mapping for Guest Star session begin/end, guest updates and settings updates. Runtime event envelopes now preserve the validated Guest Star payload, delivery identity and normalized event metadata, including settings events that legitimately have no session ID.
+- Added focused mapping regressions for guest lifecycle data, settings payloads and missing-session rejection. Tests added, not executed.
