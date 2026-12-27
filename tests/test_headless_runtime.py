@@ -941,9 +941,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
         adapter = SimpleNamespace(
             identity=SimpleNamespace(provider="twitch", platform="twitch", account_id="channel-1"),
             broadcaster_user_id="channel-1",
-            _moderation_oauth=SimpleNamespace(
+            broadcaster_oauth=SimpleNamespace(
                 store=SimpleNamespace(status=lambda: {
-                    "connected": True, "user_id": "moderator-1",
+                    "connected": True, "user_id": "channel-1",
+                    "scopes": ["channel:manage:raids"],
                 }),
             ),
             create_shoutout=Mock(return_value=DeliveryResult("twitch", "twitch", "sent")),
@@ -989,25 +990,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.provider_registry.get = lambda identity: adapter
 
         denied = runtime._create_native_twitch_raid(
-            "channel-1", "spoofed-moderator", "target-1", lambda: True,
+            "channel-1", "target-1", lambda: False,
         )
         self.assertEqual(denied.status, "permanent_failure")
         adapter.create_raid.assert_not_called()
 
         denied = runtime._create_native_twitch_raid(
-            "channel-1", "moderator-1", "target-1", lambda: False,
-        )
-        self.assertEqual(denied.status, "permanent_failure")
-        adapter.create_raid.assert_not_called()
-
-        denied = runtime._create_native_twitch_raid(
-            "wrong-channel", "moderator-1", "target-1", lambda: True,
+            "wrong-channel", "target-1", lambda: True,
         )
         self.assertEqual(denied.status, "permanent_failure")
         adapter.create_raid.assert_not_called()
 
         sent = runtime._create_native_twitch_raid(
-            "channel-1", "moderator-1", "target-1", lambda: True,
+            "channel-1", "target-1", lambda: True,
         )
         self.assertEqual(sent.status, "sent")
         adapter.create_raid.assert_called_once_with("target-1")

@@ -1,6 +1,6 @@
 ## 2026-12-27 — Native Twitch outgoing raid Action
-- Added `twitch.raid.create` with dedicated `moderator:manage:raids` authorization, explicit target validation, active broadcaster/moderator identity checks, final safety/emergency-stop interlocks, and ambiguous-outcome retry suppression. Wired the Helix transport through the provider and native Action executor; focused transport tests added.
-- Added executor coverage for explicit target dispatch, self-target rejection, cancellation and safety denial, plus runtime checks for broadcaster/moderator identity and final safety. Tests added, not executed.
+- Added `twitch.raid.create` with broadcaster `channel:manage:raids` authorization, explicit target validation, active broadcaster identity checks, final safety/emergency-stop interlocks, and ambiguous-outcome retry suppression. Wired the Helix transport through the provider and native Action executor; focused transport tests added.
+- Added executor coverage for explicit target dispatch, self-target rejection, cancellation and safety denial, plus runtime checks for broadcaster identity and final safety. Tests added, not executed.
 
 ## 2026-12-27 — Membership group lookup in native Actions
 - Added read-only membership.group.contains for the verified invoking viewer identity, exposing a boolean result and action variable; added the group picker/editor and focused positive, negative and unverified-identity tests. Tests added, not executed.

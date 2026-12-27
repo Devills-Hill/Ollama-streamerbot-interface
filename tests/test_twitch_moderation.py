@@ -46,8 +46,10 @@ class TwitchModerationClientTests(unittest.TestCase):
         return TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
 
-    def test_create_raid_uses_moderator_scope_and_target(self):
-        self.oauth.store.status.return_value["scopes"] = ["moderator:manage:raids"]
+    def test_create_raid_uses_broadcaster_scope_and_target(self):
+        self.oauth.store.status.return_value.update(
+            user_id="1001", scopes=["channel:manage:raids"],
+        )
         self.session.post.return_value = FakeResponse(200, {"data": [{
             "created_at": "2026-12-27T12:00:00Z", "is_mature": False
         }]})
@@ -57,19 +59,19 @@ class TwitchModerationClientTests(unittest.TestCase):
         self.assertEqual(args[0], "https://api.twitch.tv/helix/raids")
         self.assertEqual(kwargs["params"], {
             "from_broadcaster_id": "1001", "to_broadcaster_id": "3003",
-            "moderator_id": "2002",
         })
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer access-token")
         self.assertTrue(kwargs["stream"])
         self.assertTrue(self.session.post.return_value.closed)
 
     def test_create_raid_fails_closed_for_missing_scope_or_invalid_target(self):
-        self.oauth.store.status.return_value["scopes"] = []
+        self.oauth.store.status.return_value.update(user_id="1001", scopes=[])
         self.assertEqual(self.make_client().create_raid("3003").status, "permanent_failure")
         self.assertEqual(self.make_client().create_raid("not-an-id").status, "rejected")
         self.session.post.assert_not_called()
 
     def test_create_raid_rejects_self_raid_and_preserves_ambiguous_outcome(self):
-        self.oauth.store.status.return_value["scopes"] = ["moderator:manage:raids"]
+        self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
         self.assertEqual(self.make_client().create_raid("1001").status, "rejected")
         self.session.post.assert_not_called()
         import requests

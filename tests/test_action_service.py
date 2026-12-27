@@ -3275,7 +3275,7 @@ class TwitchChatDeletionActionTests(unittest.TestCase):
                 executor = service.executors.get("twitch.chat.message.delete")
                 safe = lambda: True
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    arguments={"broadcaster_id": "1001"},
                     metadata={"_native_action_safety_check": safe},
                 )
                 outcome = executor({"message_id": "3003"}, context, threading.Event())
@@ -3283,14 +3283,14 @@ class TwitchChatDeletionActionTests(unittest.TestCase):
                 self.assertEqual(outcome.result["operation"], "chat_message_delete")
                 self.assertEqual(outcome.result["messageId"], "3003")
                 self.assertEqual(len(calls), 1)
-                self.assertEqual(calls[0][:3], ("1001", "2002", "3003"))
-                self.assertTrue(calls[0][3]())
+                self.assertEqual(calls[0][:2], ("1001", "3003"))
+                self.assertTrue(calls[0][2]())
 
                 calls.clear()
                 denied = executor(
                     {"message_id": "3003"},
                     ExecutionContext(
-                        arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                        arguments={"broadcaster_id": "1001"},
                         metadata={"_native_action_safety_check": lambda: False},
                     ),
                     threading.Event(),
@@ -3312,7 +3312,7 @@ class TwitchChatDeletionActionTests(unittest.TestCase):
             try:
                 executor = service.executors.get("twitch.chat.message.delete")
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    arguments={"broadcaster_id": "1001"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 self.assertFalse(executor(
@@ -3340,7 +3340,7 @@ class TwitchSlowModeActionTests(unittest.TestCase):
             )
             try:
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    arguments={"broadcaster_id": "1001"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 executor = service.executors.get("twitch.chat.slow_mode.set")
@@ -3365,7 +3365,7 @@ class TwitchChatModeActionTests(unittest.TestCase):
                 twitch_chat_mode_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"),
                 twitch_blocked_term_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"))
             try:
-                context = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                context = ExecutionContext(arguments={"broadcaster_id": "1001"},
                     metadata={"_native_action_safety_check": lambda: True})
                 follower = service.executors.get("twitch.chat.follower_mode.set")
                 subscriber = service.executors.get("twitch.chat.subscriber_mode.set")
@@ -3413,7 +3413,7 @@ class TwitchAnnouncementActionTests(unittest.TestCase):
             )
             try:
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    arguments={"broadcaster_id": "1001"},
                     variables={"eventName": "Raiders"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
@@ -3439,7 +3439,7 @@ class TwitchAnnouncementActionTests(unittest.TestCase):
             )
             try:
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    arguments={"broadcaster_id": "1001"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 executor = service.executors.get("twitch.chat.announcement.send")
@@ -3471,7 +3471,7 @@ class TwitchRaidActionTests(unittest.TestCase):
             )
             try:
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    arguments={"broadcaster_id": "1001"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 outcome = service.executors.get("twitch.raid.create")(
@@ -3497,12 +3497,12 @@ class TwitchRaidActionTests(unittest.TestCase):
             try:
                 executor = service.executors.get("twitch.raid.create")
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    arguments={"broadcaster_id": "1001"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 self.assertFalse(executor({"user_id": "1001"}, context, threading.Event()).has_result)
                 unsafe = ExecutionContext(
-                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    arguments={"broadcaster_id": "1001"},
                     metadata={"_native_action_safety_check": lambda: False},
                 )
                 self.assertFalse(executor({"user_id": "3003"}, unsafe, threading.Event()).has_result)
