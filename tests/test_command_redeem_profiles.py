@@ -339,6 +339,18 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertEqual(imported["profiles"][0]["display_name"], "!changed")
             self.assertFalse(any(profile["enabled"] for profile in imported["profiles"]))
 
+    def test_bulk_profile_import_is_idempotent_when_profiles_are_unchanged(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            profile = {**self.profile(), "enabled": False}
+            first = store.import_disabled([profile], 0)
+            persisted = (Path(directory) / "profiles.json").read_bytes()
+            second = store.import_disabled([profile], first["revision"])
+            self.assertEqual(second["revision"], first["revision"])
+            self.assertEqual(second["profiles"], first["profiles"])
+            self.assertEqual((Path(directory) / "profiles.json").read_bytes(), persisted)
+
     def test_bulk_profile_import_rejects_duplicates_without_mutation(self):
         from command_redeem_profiles import ProfileStore
         with tempfile.TemporaryDirectory() as directory:
