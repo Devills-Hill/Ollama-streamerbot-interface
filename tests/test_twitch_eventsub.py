@@ -4947,6 +4947,45 @@ class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
         self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
         self.assertEqual(client.required_subscription_status["status"], "unavailable")
 
+    def test_required_chat_recovery_does_not_publish_success_after_stop_before_commit(self):
+        stop = threading.Event()
+        calls = {"count": 0}
+        def clock():
+            calls["count"] += 1
+            if calls["count"] == 2:
+                stop.set()
+            return 123.5
+
+        class Reconciler:
+            def reconcile_subscriptions(self, *args, **kwargs):
+                return {
+                    "matched": [{"subscription_id": "chat-subscription"}],
+                    "created": [], "missing": [],
+                }
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=Reconciler(), on_event=lambda event: True,
+            clock=clock,
+        )
+        client._stop = stop
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._required_chat_spec = {
+            "type": CHAT_MESSAGE_TYPE, "condition": {}, "transport": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_required_chat_subscription()
+
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
+        self.assertEqual(client._required_chat_retry_state["status"], "stopped")
+        self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+        self.assertEqual(client._required_chat_recovery_history, [])
+
     def test_optional_shutdown_releases_all_claimed_retries(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
