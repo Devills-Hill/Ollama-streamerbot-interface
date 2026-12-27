@@ -1,3 +1,6 @@
+## 2026-12-27 — Make exact redemption reconciliation status-agnostic
+- Exact-ID Native Action lookups now omit Twitch's optional status filter by default, so acknowledgement-loss recovery finds a redemption whether it remains unfulfilled, was fulfilled, or was canceled. Explicit status filters remain supported; ordinary paginated lookups still default to unfulfilled. Added focused action/runtime/adapter regressions; tests not executed.
+
 ## 2026-12-27 — Complete exact redemption lookup routing
 - Passed the Native Action exact-redemption filter through the headless runtime's broadcaster/session and OAuth-scope guarded read path into the adapter's existing Helix identity query. This closes a callback-signature gap that otherwise prevented the reconciliation action from reaching Twitch. Added focused runtime argument and identity-routing regressions; tests not executed.
 
