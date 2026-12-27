@@ -1401,6 +1401,42 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.connect()
             self.assertIsNone(adapter._broadcaster_subscription_client)
 
+    def test_overflow_recovery_does_not_advance_cursor_when_event_admission_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            def reject_event(_event):
+                raise RuntimeError("runtime admission unavailable")
+
+            adapter = self.make_adapter(root, callback=reject_event, broadcaster_user_id="123")
+            now = int(datetime.now().timestamp())
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {"notifications": {
+                "pending_admission_overflow_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": 1},
+                "pending_admission_overflow_first_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+                "pending_admission_overflow_last_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+            }}
+            adapter.list_custom_rewards = Mock(return_value=[
+                {"id": "456", "title": "Bonus", "cost": 100, "prompt": ""}])
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [{
+                    "id": "not-admitted", "user_id": "12345",
+                    "reward_title": "Bonus", "reward_prompt": "", "reward_cost": 100,
+                    "user_login": "viewer", "user_name": "Viewer", "user_input": "",
+                    "redeemed_at": datetime.now().astimezone().isoformat(),
+                }],
+                "next_cursor": "next-page",
+            })
+
+            with self.assertRaisesRegex(RuntimeError, "runtime admission unavailable"):
+                adapter.recover_overflowed_reward_redemptions()
+
+            adapter._websocket.set_redemption_recovery_progress.assert_not_called()
+            self.assertFalse(adapter._redemption_status_store.has_delivery(
+                "helix-recovery:" + __import__("hashlib").sha256(
+                    b"not-admitted").hexdigest()))
+
     def test_overflow_recovery_replays_only_unfulfilled_reward_history(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
