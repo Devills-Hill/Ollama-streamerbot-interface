@@ -73,7 +73,7 @@ def build_automod_message_subscription(*, event_type: str, broadcaster_user_id: 
                                        moderator_user_id: str, session_id: str) -> dict[str, Any]:
     versions = {AUTOMOD_MESSAGE_HOLD_TYPE: AUTOMOD_MESSAGE_HOLD_VERSION,
                 AUTOMOD_MESSAGE_UPDATE_TYPE: AUTOMOD_MESSAGE_UPDATE_VERSION}
-    if event_type not in versions:
+    if not isinstance(event_type, str) or event_type not in versions:
         raise ValueError("Unsupported Twitch AutoMod message event.")
     if (not _safe_twitch_user_id(broadcaster_user_id)
             or not _safe_twitch_user_id(moderator_user_id)
@@ -165,7 +165,7 @@ BAN_EVENT_VERSION = "1"
 def build_ban_subscription(*, event_type: str, broadcaster_user_id: str,
                             session_id: str) -> dict[str, Any]:
     """Build channel.ban/unban subscriptions using broadcaster authorization."""
-    if event_type not in BAN_EVENT_TYPES:
+    if not isinstance(event_type, str) or event_type not in BAN_EVENT_TYPES:
         raise ValueError("Unsupported Twitch moderation event.")
     if (not _safe_twitch_user_id(broadcaster_user_id)
             or not _safe_eventsub_text(session_id, maximum=256)):
@@ -935,7 +935,7 @@ def normalize_moderator_role_notification(frame: dict[str, Any], *, broadcaster_
 
 def build_chat_message_moderation_subscription(*, event_type: str, broadcaster_user_id: str,
                                                 user_id: str, session_id: str) -> dict[str, Any]:
-    if event_type not in CHAT_MESSAGE_MODERATION_EVENT_TYPES:
+    if not isinstance(event_type, str) or event_type not in CHAT_MESSAGE_MODERATION_EVENT_TYPES:
         raise ValueError("Unsupported Twitch chat message moderation event.")
     if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(user_id)
             or not _safe_eventsub_text(session_id, maximum=256)):

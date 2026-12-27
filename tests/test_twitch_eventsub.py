@@ -5575,6 +5575,11 @@ class TwitchModerationRevocationStatusTests(unittest.TestCase):
 
 
 class TwitchBanEventSubContractTests(unittest.TestCase):
+    def test_ban_subscription_builder_rejects_non_string_event_type(self):
+        from twitch_eventsub import build_ban_subscription
+        with self.assertRaises(ValueError):
+            build_ban_subscription(event_type=[],broadcaster_user_id="123",session_id="session-1")
+
     def test_ban_and_unban_subscriptions_use_broadcaster_only_condition(self):
         for event_type in ("channel.ban", "channel.unban"):
             with self.subTest(event_type=event_type):

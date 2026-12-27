@@ -298,3 +298,7 @@
 
 ## 2026-12-27 — Harden Twitch moderation status parsing
 - Unban-request resolution and suspicious-user notifications now validate status values as strings before enum membership checks, preventing malformed JSON arrays/objects from leaking `TypeError`. Added focused malformed-status regression tests. Tests added, not executed.
+
+
+## 2026-12-27 — Harden Twitch EventSub subscription builders
+- AutoMod, Ban/Unban and chat-message moderation subscription builders now reject non-string event types with their documented `ValueError` rather than leaking `TypeError` from dictionary/set membership. Added a malformed-input builder regression test. Tests added, not executed.
