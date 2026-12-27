@@ -2009,6 +2009,34 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("result").found)
 
+    def test_core_text_replace_supports_case_modes_and_single_or_all_replacement(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "Twitch twitch TWITCH"})
+        base = {"source_name": "source", "target_name": "result", "search": "twitch",
+                "replacement": "stream", "case_sensitive": False}
+        for replace_all, expected in ((False, "stream twitch TWITCH"),
+                                      (True, "stream stream stream")):
+            config = {**base, "replace_all": replace_all}
+            result = ActionExecutionEngine(registry).execute(action([
+                step("replace", "core.text.replace", config),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+            self.assertEqual(context.lookup("result").value, expected)
+
+    def test_core_text_replace_rejects_empty_search_and_oversized_output_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "x" * 100, "result": "keep"})
+        base = {"source_name": "source", "target_name": "result", "search": "x",
+                "replacement": "y" * 4096, "replace_all": True, "case_sensitive": True}
+        for config in ({**base, "search": ""}, base):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("replace", "core.text.replace", config),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+            self.assertEqual(context.lookup("result").value, "keep")
+
     def test_core_text_transform_supports_common_operations_and_bounded_output(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
