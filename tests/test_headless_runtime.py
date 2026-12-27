@@ -1507,11 +1507,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
                               "delivery_id": "online-1"},
                      "stream": {"broadcaster_user_id": "channel-1", "stream_id": "stream-1"}},
         }
-        with patch.object(runtime, "_dispatch_native_action_event") as dispatch:
-            runtime._handle_event(online, generation)
-        self.assertEqual(runtime.stream_state, "live")
-        self.assertEqual(runtime.stream_state_source, "native_twitch_event")
-        self.assertTrue(runtime.stream_live.is_set())
         offline = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "source": "Twitch", "type": "StreamOffline", "delivery_id": "offline-1",
@@ -1521,9 +1516,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }
         with patch.object(runtime, "_dispatch_native_action_event") as dispatch:
             runtime._handle_event(online, generation)
+            self.assertEqual(runtime.stream_state, "live")
+            self.assertEqual(runtime.stream_state_source, "native_twitch_event")
+            self.assertTrue(runtime.stream_live.is_set())
             runtime._handle_event(offline, runtime.session_generation)
-            self.assertEqual([call.args[0].event_type for call in dispatch.call_args_list], ["stream.online", "stream.offline"])
-            self.assertEqual([call.args[0].channel_id for call in dispatch.call_args_list], ["channel-1", "channel-1"])
+            self.assertEqual([call.args[0].event_type for call in dispatch.call_args_list],
+                             ["stream.online", "stream.offline"])
+            self.assertEqual([call.args[0].channel_id for call in dispatch.call_args_list],
+                             ["channel-1", "channel-1"])
             self.assertEqual(dispatch.call_args_list[0].args[0].data["stream_id"], "stream-1")
         self.assertEqual(runtime.stream_state, "offline")
         self.assertEqual(runtime.stream_state_source, "native_twitch_event")
