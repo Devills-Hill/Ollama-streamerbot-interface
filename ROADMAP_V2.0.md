@@ -6768,3 +6768,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added a headless-runtime regression proving an ad-break compatibility payload without the explicit native Twitch provider marker cannot reach Native Action dispatch. This protects the deliberate EventSub-only trust boundary while the native route bypasses generic event filtering.
 - Existing native ad-break test continues to cover authenticated dispatch and reaction flow.
 - Tests added; not executed in this connector-only session.
+
+
+## 2026-12-27 — Twitch reward EventSub subscription scope validation
+- Hardened the native reward-redemption add/update subscription boundary: broadcaster IDs must be verified ASCII Twitch IDs and session IDs must be bounded safe text before either Helix subscription request is attempted. Whitespace is normalized consistently across condition, transport and expected-session validation.
+- Added focused regressions proving malformed scopes fail before network activity and valid scopes produce both lifecycle subscriptions. Tests added; not executed in this connector-only session.
