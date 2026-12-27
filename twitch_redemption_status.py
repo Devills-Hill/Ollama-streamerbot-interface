@@ -383,9 +383,11 @@ class TwitchRedemptionStatusStore:
                         reward_id: str, status: str, delivery_id: str,
                         updated_at: str = "") -> None:
         """Validate a terminal update before any runtime side effect."""
-        for value in (broadcaster_id, reward_id, delivery_id):
+        for value in (broadcaster_id, reward_id):
             if not cls._identity(value):
                 raise ValueError("A canonical provider identity is required.")
+        if not cls._redemption_delivery_identity(delivery_id):
+            raise ValueError("A canonical redemption delivery identity is required.")
         if not cls._redemption_identity(redemption_id):
             raise ValueError("A canonical Twitch redemption identity is required.")
         if not cls._numeric_identity(broadcaster_id) or not cls._numeric_identity(reward_id):
