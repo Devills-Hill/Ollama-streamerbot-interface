@@ -1,3 +1,6 @@
+## 2026-12-27 — Twitch stream-offline Native Action replay coverage
+- Strengthened the offline lifecycle replay regression to include a `stream.offline` Native Action trigger and assert its queued job completes while the runtime transitions offline. This exercises the native offline dispatch path and its dedicated safety generation. Test added but not executed.
+
 ## 2026-12-27 — Twitch reward-redemption update replay coverage
 - Extended the normalized HeadlessRuntime replay matrix to exercise `channel.reward_redemption_update` (including a fulfilled redemption state) through Native Action trigger routing, alongside initial reward-redemption events. This covers the update dispatch path without invoking live provider transports. Test added but not executed.
 
