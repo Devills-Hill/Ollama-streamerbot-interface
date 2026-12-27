@@ -1148,3 +1148,7 @@
 
 ## 2026-12-27 — Validate optional Twitch poll choice payloads
 - Poll choices are now structurally validated whenever supplied, independent of configured choice filters. The collection must be a list of objects and present vote counters must be nonnegative integers (booleans excluded); omitted choices and optional vote counts remain supported. Added focused malformed-payload regression tests; execution pending.
+
+
+## 2026-12-27 — Validate Twitch subscription event tiers
+- Subscription events now validate any supplied tier against Twitch's canonical string values (1000/2000/3000), even when no tier filter is configured. Malformed, numeric, boolean, null, and unhashable values fail closed; legacy envelopes that omit tier remain supported. Added focused regression tests; execution pending.

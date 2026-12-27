@@ -1430,6 +1430,9 @@ class NativeActionTriggerRouter:
             if event.provider != "twitch":
                 return False
             tier = event.data.get("tier")
+            if "tier" in event.data and (
+                    not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}):
+                return False
             subscription_types = {
                 "channel.subscribe", "channel.subscription.gift",
                 "channel.subscription.message", "channel.subscription.end",

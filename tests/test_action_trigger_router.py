@@ -1938,6 +1938,37 @@ class TwitchPollOptionalChoicePayloadValidationTests(unittest.TestCase):
                 self.assertEqual(len(router.route(event, [action("match",
                     "channel.poll")])), 1)
 
+
+class TwitchSubscriptionEventTierValidationTests(unittest.TestCase):
+    def test_present_event_tier_requires_supported_string_value(self):
+        router = NativeActionTriggerRouter()
+        invalid_tiers = ("", "100", "4000", 1000, True, None, [], {})
+        for index, tier in enumerate(invalid_tiers):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.subscription", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"subscription-invalid-tier-{index}",
+                data={"event_type": "channel.subscription.message", "tier": tier})
+            with self.subTest(tier=repr(tier)):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.subscription")]), [])
+
+    def test_supported_event_tiers_and_omitted_legacy_tier_remain_valid(self):
+        router = NativeActionTriggerRouter()
+        for index, data in enumerate((
+            {"event_type": "channel.subscription.message", "tier": "1000"},
+            {"event_type": "channel.subscription.message", "tier": "2000"},
+            {"event_type": "channel.subscription.message", "tier": "3000"},
+            {"event_type": "channel.subscription"},
+        )):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.subscription", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"subscription-valid-tier-{index}", data=data)
+            with self.subTest(data=data):
+                self.assertEqual(len(router.route(event, [action("match",
+                    "channel.subscription")])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 
