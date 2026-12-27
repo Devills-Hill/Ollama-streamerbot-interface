@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate Unicode membership labels
+- Membership text validation now rejects C1 control characters and unpaired UTF-16 surrogate code points, in addition to C0/DEL controls. Invalid identity labels and group names fail at the input boundary rather than surfacing later as UTF-8 persistence errors. Added focused regressions; tests not executed.
+
 ## 2026-12-27 — Guard membership group revision exhaustion
 - Membership mutations and full-document imports now fail closed before changing persisted state when the optimistic revision reaches its supported maximum. Added regressions verifying both paths leave the original bytes untouched; tests not executed.
 
