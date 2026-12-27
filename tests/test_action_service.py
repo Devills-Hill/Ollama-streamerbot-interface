@@ -3256,3 +3256,73 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                     self.assertTrue(context.variables.lookup(prefix + "Found").value)
             finally:
                 service.shutdown()
+
+
+class TwitchChatDeletionActionTests(unittest.TestCase):
+    def test_chat_deletion_requires_runtime_identity_and_rechecks_safety(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_chat_message_delete=lambda *args: (
+                    calls.append(args) or DeliveryResult("twitch", "twitch", "sent")
+                ),
+            )
+            try:
+                executor = service.executors.get("twitch.chat.message.delete")
+                safe = lambda: True
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": safe},
+                )
+                outcome = executor({"message_id": "3003"}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result["operation"], "chat_message_delete")
+                self.assertEqual(outcome.result["messageId"], "3003")
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(calls[0][:3], ("1001", "2002", "3003"))
+                self.assertTrue(calls[0][3]())
+
+                calls.clear()
+                denied = executor(
+                    {"message_id": "3003"},
+                    ExecutionContext(
+                        arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                        metadata={"_native_action_safety_check": lambda: False},
+                    ),
+                    threading.Event(),
+                )
+                self.assertFalse(denied.has_result)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
+
+    def test_chat_deletion_rejects_invalid_message_id_and_cancelled_execution(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_chat_message_delete=lambda *args: calls.append(args),
+            )
+            try:
+                executor = service.executors.get("twitch.chat.message.delete")
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                self.assertFalse(executor(
+                    {"message_id": "bad-id"}, context, threading.Event(),
+                ).has_result)
+                cancelled = threading.Event()
+                cancelled.set()
+                self.assertFalse(executor(
+                    {"message_id": "3003"}, context, cancelled,
+                ).has_result)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
