@@ -1,3 +1,7 @@
+## 2026-12-28 — Fence retiring EventSub revocations during reconnect handoff
+
+- Revocations received from the retiring WebSocket are now ignored once a replacement session owns the client, preventing stale authorization revocations from stopping the new worker or corrupting its subscription health. Added stale/current-session regression coverage; tests not executed.
+
 ## 2026-12-28 — Match the Commands & Redeems history route exactly
 
 - Tightened the history GET route to match the parsed URL path exactly rather than accepting arbitrary suffixes such as `/history-extra`. Added a focused route contract regression; tests not executed.
