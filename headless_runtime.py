@@ -5469,6 +5469,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             lambda: self._get_native_twitch_helix_client().get_custom_rewards(
                 broadcaster_id, token, only_manageable_rewards=only_manageable_rewards,
             ),
+            pre_dispatch_check=lambda: (
+                self._native_twitch_broadcaster_grant_is_current(
+                    adapter, broadcaster_id, "channel:read:redemptions",
+                ) or self._native_twitch_broadcaster_grant_is_current(
+                    adapter, broadcaster_id, "channel:manage:redemptions",
+                )
+            ),
         )
 
     def _get_twitch_redemption_management_context(self, broadcaster_id: str) -> tuple[Any, str]:
