@@ -82,14 +82,15 @@ class TwitchHelixTests(unittest.TestCase):
 
     def test_get_streams_rejects_malformed_stream_identity_and_category_metadata(self):
         base = {
-            "user_id": "123", "id": "stream-1", "started_at": "2026-12-27T00:00:00Z",
+            "user_id": "123", "id": "987654321", "started_at": "2026-12-27T00:00:00Z",
             "viewer_count": 1, "user_login": "someuser", "user_name": "SomeUser",
             "game_id": "509658", "game_name": "Just Chatting", "title": "Live",
             "language": "en", "type": "live", "tags": [], "is_mature": False,
         }
         for changes in (
             {"id": "bad\\ud800id"}, {"game_id": "not-numeric"}, {"type": "vod"},
-            {"user_id": "999"},
+            {"user_id": "999"}, {"id": "not-numeric"},
+            {"user_login": "invalid login"}, {"user_login": "x" * 26},
         ):
             with self.subTest(changes=changes):
                 self.session.response = FakeResponse(payload={"data": [{**base, **changes}]})
@@ -97,15 +98,29 @@ class TwitchHelixTests(unittest.TestCase):
                     self.client.get_streams(user_ids=["123"])
                 self.assertTrue(self.session.response.closed)
 
+    def test_get_streams_rejects_malformed_broadcaster_login(self):
+        base = {
+            "user_id": "123", "id": "987654321", "started_at": "2026-12-27T00:00:00Z",
+            "viewer_count": 1, "user_login": "someuser", "user_name": "SomeUser",
+            "game_id": "", "game_name": "", "title": "Live", "language": "en",
+            "type": "live", "tags": [], "is_mature": False,
+        }
+        for login in ("", "two words", "a" * 26, "bad\\nlogin"):
+            with self.subTest(login=login):
+                self.session.response = FakeResponse(payload={"data": [{**base, "user_login": login}]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_streams(user_ids=["123"])
+                self.assertTrue(self.session.response.closed)
+
     def test_get_streams_accepts_valid_live_stream_metadata(self):
         self.session.response = FakeResponse(payload={"data": [{
-            "user_id": "123", "id": "stream-1", "started_at": "2026-12-27T00:00:00Z",
+            "user_id": "123", "id": "987654321", "started_at": "2026-12-27T00:00:00Z",
             "viewer_count": 12, "user_login": "someuser", "user_name": "SomeUser",
             "game_id": "509658", "game_name": "Just Chatting", "title": "Live",
             "language": "en", "type": "live", "tags": ["English"], "is_mature": False,
         }]})
         result = self.client.get_streams(user_ids=["123"])
-        self.assertEqual(result[0]["stream_id"], "stream-1")
+        self.assertEqual(result[0]["stream_id"], "987654321")
         self.assertEqual(result[0]["game_id"], "509658")
 
     def test_create_stream_marker_validates_acknowledgement_and_never_retries(self):
@@ -315,12 +330,12 @@ class TwitchHelixTests(unittest.TestCase):
 
     def test_get_streams_returns_only_validated_current_stream_fields(self):
         self.session.response = FakeResponse(payload={"data": [{
-            "id": "stream-1", "user_id": "123", "started_at": "2026-12-23T12:00:00Z",
+            "id": "987654321", "user_id": "123", "started_at": "2026-12-23T12:00:00Z",
             "user_login": "broadcaster", "title": "private extra fields are ignored",
         }]})
         streams = self.client.get_streams(user_ids=["123"])
         self.assertEqual(streams, [{
-            "user_id": "123", "stream_id": "stream-1",
+            "user_id": "123", "stream_id": "987654321",
             "started_at": "2026-12-23T12:00:00Z",
         }])
         url, call = self.session.calls[0]
@@ -338,7 +353,7 @@ class TwitchHelixTests(unittest.TestCase):
 
     def test_get_streams_rejects_mismatched_or_incomplete_records(self):
         self.session.response = FakeResponse(payload={"data": [{
-            "id": "stream-1", "user_id": "other", "started_at": "2026-12-23T12:00:00Z",
+            "id": "987654321", "user_id": "other", "started_at": "2026-12-23T12:00:00Z",
         }]})
         with self.assertRaises(TwitchHelixRequestError):
             self.client.get_streams(user_ids=["123"])
@@ -639,7 +654,7 @@ class TwitchHelixTests(unittest.TestCase):
 
     def test_stream_lookup_rejects_duplicate_broadcaster_records(self):
         self.session.response = FakeResponse(payload={"data": [
-            {"id": "stream-1", "user_id": "123", "started_at": "2026-12-23T12:00:00Z"},
+            {"id": "987654321", "user_id": "123", "started_at": "2026-12-23T12:00:00Z"},
             {"id": "stream-2", "user_id": "123", "started_at": "2026-12-23T12:01:00Z"},
         ]})
         with self.assertRaises(TwitchHelixRequestError):
@@ -677,7 +692,7 @@ class TwitchHelixTests(unittest.TestCase):
         for timestamp in ("not-a-timestamp", "2026-99-99T12:00:00Z", "2026-12-23T12:00:00", "2026-12-23 12:00:00Z"):
             with self.subTest(timestamp=timestamp):
                 self.session.response = FakeResponse(payload={"data": [{
-                    "id": "stream-1", "user_id": "123", "started_at": timestamp,
+                    "id": "987654321", "user_id": "123", "started_at": timestamp,
                 }]})
                 with self.assertRaises(TwitchHelixRequestError):
                     self.client.get_streams(user_ids=["123"])
