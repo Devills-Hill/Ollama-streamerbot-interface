@@ -658,3 +658,6 @@
 
 ## 2026-12-27 — Repair Twitch chat settings, deletion and AutoMod preview contracts
 - Corrected chat-settings duration field names and disabled-mode null values. Chat message deletion now uses the normalizer's target-user identity fields and no unsupported nested message. AutoMod hold previews now include the required moderation level and category. Tests not executed.
+
+## 2026-12-27 — Match Twitch role and appeal preview fixtures to normalized payloads
+- Moderator/VIP previews now contain only the broadcaster and affected-user identities required by their EventSub normalizers; Shield Mode previews use only broadcaster/moderator identities; unban-request creation previews use the exact request and participant fields. This removes misleading synthetic fields and makes fixture contracts easier to validate. Tests not executed.
