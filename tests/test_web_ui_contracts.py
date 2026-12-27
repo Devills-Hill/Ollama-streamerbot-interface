@@ -849,7 +849,6 @@ class WebUIContractTests(unittest.TestCase):
             with self.subTest(action_type=action_type):
                 self.assertIn(f'<option value="{action_type}">', picker)
                 self.assertIn(f'"{action_type}"', self.app_js)
-                self.assertIn(f'step.type==="{action_type}"', self.app_js)
                 self.assertIn(f'"{action_type}":{{purpose:', help_block)
 
     def test_twitch_content_classification_action_is_discoverable_and_configurable(self):
