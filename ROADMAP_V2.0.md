@@ -6757,3 +6757,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Twitch user lookup identity validation
 - Applied Twitch-native identity constraints to the general Helix user parser: numeric bounded user IDs and valid 1–25 character login names are required before constructing provider identities.
 - Added malformed-response regressions and verified response closure in the test contract. Tests added but not executed in this connector-only session.
+
+
+## 2026-12-27 — Native Twitch ad-break event admission
+- Fixed the headless event router so provider-authenticated `Twitch.AdBreakStarting` notifications are exempted from the generic unknown-event ignore path before dispatch. Previously the ad-break native flag was computed only after that early return, which could silently drop valid native ad-break triggers.
+- Tests not executed in this connector-only session.
