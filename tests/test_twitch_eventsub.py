@@ -5817,3 +5817,44 @@ class TwitchGoalEventSubTests(unittest.TestCase):
         del frame["payload"]["event"]["ended_at"]
         with self.assertRaises(TwitchEventSubError):
             normalize_goal_notification(frame,broadcaster_user_id="123")
+
+
+class TwitchCharityEventSubTests(unittest.TestCase):
+    def campaign_frame(self, event_type="channel.charity_campaign.progress"):
+        event={"broadcaster_user_id":"123","id":"campaign-1","charity_name":"Good Cause",
+            "charity_description":"Help out","charity_logo":"https://example.test/logo.png",
+            "charity_website":"https://example.test","charity_target_amount":{"value":100000,"decimal_places":2,"currency":"USD"},
+            "current_amount":{"value":25000,"decimal_places":2,"currency":"USD"},
+            "started_at":"2026-12-27T00:00:00Z"}
+        if event_type == "channel.charity_campaign.stop":
+            event["stopped_at"]="2026-12-27T01:00:00Z"
+        return {"metadata":{"message_id":"charity-delivery","message_type":"notification",
+                "subscription_type":event_type,"subscription_version":"1"},"payload":{"event":event}}
+
+    def test_campaign_progress_normalizes_currency_amounts(self):
+        from twitch_eventsub import normalize_charity_notification
+        event=normalize_charity_notification(self.campaign_frame(),broadcaster_user_id="123")
+        self.assertEqual(event.data["current_amount"]["value"],25000)
+        self.assertEqual(event.data["target_amount"]["currency"],"USD")
+
+    def test_campaign_stop_requires_stop_timestamp(self):
+        from twitch_eventsub import normalize_charity_notification, TwitchEventSubError
+        frame=self.campaign_frame("channel.charity_campaign.stop")
+        self.assertEqual(normalize_charity_notification(frame,broadcaster_user_id="123").event_type,
+                         "channel.charity_campaign.stop")
+        del frame["payload"]["event"]["stopped_at"]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_charity_notification(frame,broadcaster_user_id="123")
+
+    def test_donation_normalizes_donor_and_amount(self):
+        from twitch_eventsub import normalize_charity_notification
+        event={"broadcaster_user_id":"123","id":"donation-1","campaign_id":"campaign-1",
+            "user_id":"456","user_login":"viewer","user_name":"Viewer","charity_name":"Good Cause",
+            "amount":{"value":1234,"decimal_places":2,"currency":"USD"},
+            "created_at":"2026-12-27T00:30:00Z"}
+        frame={"metadata":{"message_id":"donation-delivery","message_type":"notification",
+            "subscription_type":"channel.charity_campaign.donate","subscription_version":"1"},
+            "payload":{"event":event}}
+        normalized=normalize_charity_notification(frame,broadcaster_user_id="123")
+        self.assertEqual(normalized.actor_id,"456")
+        self.assertEqual(normalized.data["amount"]["value"],1234)
