@@ -1,3 +1,7 @@
+- 2026-12-27 — Trigger matcher consolidation
+- Removed duplicate early subscription/redemption validation blocks that conflicted with the established provider-normalized lifecycle handlers. Kept canonical event-type filtering in the established subscription path and aligned new regression fixtures with supported anonymous-gift and actor semantics.
+- Tests adjusted but not executed.
+
 - 2026-12-27 — Stream Lifecycle payload scope validation
 - Require the event name to match the configured online/offline trigger and enforce broadcaster/channel identity. Online events require a stream ID; offline events reject online-only fields and validate optional end timestamps. Updated lifecycle fixtures and added two scope/event-routing regressions.
 - Tests added but not executed.
