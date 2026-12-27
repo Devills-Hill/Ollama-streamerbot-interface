@@ -612,3 +612,7 @@
 
 ## 2026-12-27 — Expose Twitch command viewer identity filters in editor
 - Added the exact Twitch user ID, login and display-name fields to the native chat-command trigger editor, completing the dashboard path from filter entry through serialization and router matching. Tests not executed.
+
+
+## 2026-12-27 — Fix Twitch redemption-update preview fixture
+- Redemption-update trigger previews now default to a valid terminal `fulfilled` status instead of the creation-only `unfulfilled` status. Explicitly configured statuses remain unchanged. Tests not executed.
