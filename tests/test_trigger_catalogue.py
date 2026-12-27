@@ -50,3 +50,12 @@ class NativeTriggerCatalogueTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GuestStarCatalogueDescriptionTests(unittest.TestCase):
+    def test_guest_star_catalogue_describes_only_documented_event_families(self):
+        import trigger_catalogue
+        entries = trigger_catalogue.get_trigger_catalogue()
+        guest_star = next(item for item in entries if item["type"] == "channel.guest_star")
+        self.assertIn("settings updates", guest_star["description"])
+        self.assertNotIn("session begin, update, end", guest_star["description"])
