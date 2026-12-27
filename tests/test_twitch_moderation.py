@@ -59,7 +59,7 @@ class TwitchModerationClientTests(unittest.TestCase):
         self.assertTrue(self.session.put.return_value.closed)
 
     def test_set_chat_color_fails_closed_for_scope_and_invalid_color(self):
-        client = self.make_client()
+        client = self.client
         self.assertEqual(client.set_chat_color("not-a-twitch-color").status, "rejected")
         self.assertEqual(self.session.put.call_count, 0)
         self.oauth.store.status.return_value.update(scopes=[])
@@ -69,7 +69,7 @@ class TwitchModerationClientTests(unittest.TestCase):
     def test_set_chat_color_marks_server_failure_as_unknown(self):
         self.oauth.store.status.return_value.update(scopes=["user:manage:chat_color"])
         self.session.put.return_value = FakeResponse(500)
-        result = self.make_client().set_chat_color("green")
+        result = self.client.set_chat_color("green")
         self.assertEqual(result.status, "unknown")
         self.assertTrue(self.session.put.return_value.closed)
 
@@ -80,7 +80,7 @@ class TwitchModerationClientTests(unittest.TestCase):
         self.session.post.return_value = FakeResponse(200, {"data": [{
             "created_at": "2026-12-27T12:00:00Z", "is_mature": False
         }]})
-        result = self.make_client().create_raid("3003")
+        result = self.client.create_raid("3003")
         self.assertEqual(result.status, "sent")
         args, kwargs = self.session.post.call_args
         self.assertEqual(args[0], "https://api.twitch.tv/helix/raids")
@@ -93,22 +93,22 @@ class TwitchModerationClientTests(unittest.TestCase):
 
     def test_create_raid_fails_closed_for_missing_scope_or_invalid_target(self):
         self.oauth.store.status.return_value.update(user_id="1001", scopes=[])
-        self.assertEqual(self.make_client().create_raid("3003").status, "permanent_failure")
-        self.assertEqual(self.make_client().create_raid("not-an-id").status, "rejected")
+        self.assertEqual(self.client.create_raid("3003").status, "permanent_failure")
+        self.assertEqual(self.client.create_raid("not-an-id").status, "rejected")
         self.session.post.assert_not_called()
 
     def test_create_raid_rejects_self_raid_and_preserves_ambiguous_outcome(self):
         self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
-        self.assertEqual(self.make_client().create_raid("1001").status, "rejected")
+        self.assertEqual(self.client.create_raid("1001").status, "rejected")
         self.session.post.assert_not_called()
         import requests
         self.session.post.side_effect = requests.Timeout()
-        self.assertEqual(self.make_client().create_raid("3003").status, "unknown")
+        self.assertEqual(self.client.create_raid("3003").status, "unknown")
 
     def test_cancel_raid_uses_broadcaster_identity_and_scope(self):
         self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
         self.session.delete.return_value = FakeResponse(204)
-        result = self.make_client().cancel_raid()
+        result = self.client.cancel_raid()
         self.assertEqual(result.status, "sent")
         self.assertEqual(self.session.delete.call_args.args[0], "https://api.twitch.tv/helix/raids")
         self.assertEqual(self.session.delete.call_args.kwargs["params"], {"broadcaster_id": "1001"})
@@ -116,26 +116,26 @@ class TwitchModerationClientTests(unittest.TestCase):
 
     def test_cancel_raid_rejects_wrong_identity_scope_and_missing_pending_raid(self):
         self.oauth.store.status.return_value.update(user_id="2002", scopes=["channel:manage:raids"])
-        self.assertEqual(self.make_client().cancel_raid().status, "permanent_failure")
+        self.assertEqual(self.client.cancel_raid().status, "permanent_failure")
         self.oauth.store.status.return_value.update(user_id="1001", scopes=[])
-        self.assertEqual(self.make_client().cancel_raid().status, "permanent_failure")
+        self.assertEqual(self.client.cancel_raid().status, "permanent_failure")
         self.session.delete.assert_not_called()
         self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
         self.session.delete.return_value = FakeResponse(404)
-        self.assertEqual(self.make_client().cancel_raid().status, "rejected")
+        self.assertEqual(self.client.cancel_raid().status, "rejected")
 
     def test_cancel_raid_preserves_ambiguous_transport_outcomes(self):
         import requests
         self.oauth.store.status.return_value.update(user_id="1001", scopes=["channel:manage:raids"])
         self.session.delete.side_effect = requests.Timeout()
-        self.assertEqual(self.make_client().cancel_raid().status, "unknown")
+        self.assertEqual(self.client.cancel_raid().status, "unknown")
 
 
     def test_timeout_requires_matching_success_acknowledgement(self):
         self.session.post.return_value = FakeResponse(200, {"data": [{
             "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"
         }]})
-        result = self.make_client().timeout_user("3003", 300, "rule")
+        result = self.client.timeout_user("3003", 300, "rule")
         self.assertEqual(result.status, "sent")
         kwargs = self.session.post.call_args.kwargs
         self.assertEqual(kwargs["json"]["data"], {"user_id": "3003", "duration": 300, "reason": "rule"})
@@ -145,20 +145,20 @@ class TwitchModerationClientTests(unittest.TestCase):
 
     def test_missing_scope_and_invalid_duration_fail_closed(self):
         self.oauth.store.status.return_value["scopes"] = []
-        self.assertEqual(self.make_client().timeout_user("3003", 60).status, "permanent_failure")
-        self.assertEqual(self.make_client().timeout_user("3003", 0).status, "rejected")
+        self.assertEqual(self.client.timeout_user("3003", 60).status, "permanent_failure")
+        self.assertEqual(self.client.timeout_user("3003", 0).status, "rejected")
         self.session.post.assert_not_called()
 
     def test_unverified_acknowledgement_is_unknown(self):
         self.session.post.return_value = FakeResponse(200, {"data": [{
             "broadcaster_id": "other", "moderator_id": "2002", "user_id": "3003"
         }]})
-        self.assertEqual(self.make_client().timeout_user("3003", 60).status, "unknown")
+        self.assertEqual(self.client.timeout_user("3003", 60).status, "unknown")
 
     def test_timeout_network_ambiguity_is_not_reported_as_success(self):
         import requests
         self.session.post.side_effect = requests.Timeout()
-        self.assertEqual(self.make_client().timeout_user("3003", 60).status, "unknown")
+        self.assertEqual(self.client.timeout_user("3003", 60).status, "unknown")
 
     def test_oversized_timeout_acknowledgement_is_unknown_without_json_parsing(self):
         response = FakeResponse(200, {"data": [{
@@ -167,7 +167,7 @@ class TwitchModerationClientTests(unittest.TestCase):
         response.content = b"x" * (16 * 1024 + 1)
         response.json = Mock(side_effect=AssertionError("oversized body must not be parsed"))
         self.session.post.return_value = response
-        self.assertEqual(self.make_client().timeout_user("3003", 60).status, "unknown")
+        self.assertEqual(self.client.timeout_user("3003", 60).status, "unknown")
 
 
 class TwitchPermanentBanTransportTests(unittest.TestCase):
@@ -883,7 +883,7 @@ class TwitchAnnouncementTransportTests(unittest.TestCase):
     def test_chat_message_scope_does_not_depend_on_banned_users_scope(self):
         self.oauth.store.status.return_value.update(scopes=["moderator:manage:chat_messages"])
         self.session.delete.return_value = FakeResponse(204)
-        result = self.make_client().delete_chat_message("987654")
+        result = self.client.delete_chat_message("987654")
         self.assertEqual(result.status, "sent")
         self.assertEqual(self.session.delete.call_args.kwargs["params"], {
             "broadcaster_id": "1001", "moderator_id": "2002", "message_id": "987654",
@@ -892,7 +892,7 @@ class TwitchAnnouncementTransportTests(unittest.TestCase):
     def test_shoutout_scope_does_not_depend_on_banned_users_scope(self):
         self.oauth.store.status.return_value.update(scopes=["moderator:manage:shoutouts"])
         self.session.post.return_value = FakeResponse(204)
-        result = self.make_client().create_shoutout("3003")
+        result = self.client.create_shoutout("3003")
         self.assertEqual(result.status, "sent")
         self.assertEqual(self.session.post.call_args.kwargs["params"], {
             "from_broadcaster_id": "1001", "to_broadcaster_id": "3003", "moderator_id": "2002",
