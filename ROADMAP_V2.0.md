@@ -1,3 +1,7 @@
+## 2026-12-27 — Validate unban-request trigger filters
+- Added persisted schema validation for appeal creation/resolution event selection, appeal and resolution text, appellant identity, and resolving moderator identity. Moderator filters are restricted to resolution events.
+- Added focused schema regression coverage. Tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Unban-request event type selection
 - Added dashboard event-type choices for appeal creation and resolution, completing the filter UI alongside appeal text and moderator identity fields.
 - Added a source regression test. Tests have not been executed in this remote-only session.
