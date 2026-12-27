@@ -1,3 +1,7 @@
+# 2026-12-27 — Strengthen native Channel Points deletion coverage
+- Extended runtime regression coverage for reward deletion to verify matching broadcaster identity, management scope enforcement, and the exact Helix callback/token contract.
+- Added action-level coverage proving an ambiguous reward-deletion transport failure is exposed as unknown and is never retried. Tests added, not executed.
+
 # 2026-12-27 — Cover Channel Points management dashboard workflows
 - Added dashboard contract coverage ensuring reward listing, reward creation/update, redemption fulfilment/cancellation, redemption paging and reward deletion remain available in the action palette and expose their editor configuration/help contracts. Tests added, not executed.
 
