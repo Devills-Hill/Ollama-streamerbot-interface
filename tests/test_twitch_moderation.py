@@ -487,11 +487,17 @@ class TwitchChatModeTransportTests(unittest.TestCase):
         self.assertEqual(self.session.patch.call_args.kwargs["json"], {"unique_chat_mode": True})
         self.assertEqual(self.client.set_chat_mode("emote", False).status, "sent")
         self.assertEqual(self.session.patch.call_args.kwargs["json"], {"emote_mode": False})
+        self.assertEqual(self.client.set_chat_mode("non_moderator_delay", True, 4).status, "sent")
+        self.assertEqual(self.session.patch.call_args.kwargs["json"], {"non_moderator_chat_delay": True, "non_moderator_chat_delay_duration": 4})
+        self.assertEqual(self.client.set_chat_mode("non_moderator_delay", False).status, "sent")
+        self.assertEqual(self.session.patch.call_args.kwargs["json"], {"non_moderator_chat_delay": False})
 
     def test_chat_modes_validate_scope_and_duration(self):
         self.assertEqual(self.client.set_chat_mode("unknown", True).status, "rejected")
         self.assertEqual(self.client.set_chat_mode("follower", True, -1).status, "rejected")
         self.assertEqual(self.client.set_chat_mode("follower", True, 129601).status, "rejected")
+        for invalid_delay in (0, 3, 7, True, "4"):
+            self.assertEqual(self.client.set_chat_mode("non_moderator_delay", True, invalid_delay).status, "rejected")
         self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
         self.assertEqual(self.client.set_chat_mode("subscriber", True).status, "permanent_failure")
         self.session.patch.assert_not_called()
