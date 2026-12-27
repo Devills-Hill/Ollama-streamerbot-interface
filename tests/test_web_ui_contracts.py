@@ -959,3 +959,18 @@ if __name__ == "__main__":
         self.assertIn('{match:/prediction/,label:"Prediction"', self.app_js)
         self.assertIn('if(!groups.length)details.append', self.app_js)
         self.assertIn('event_meta.channel_id', self.app_js)
+
+
+    def test_trigger_catalogue_supplies_template_field_metadata(self):
+        for trigger_type in (
+            "chat.message", "channel.guest_star", "channel.shared_chat",
+            "channel.poll", "channel.prediction", "channel.hype_train",
+            "channel.goal", "channel.charity", "channel.update",
+            "channel.shoutout", "channel.follow", "channel.subscription",
+        ):
+            marker = '"type":"' + trigger_type + '"'
+            entry = self.trigger_catalogue[self.trigger_catalogue.index(marker):]
+            self.assertIn('"template_fields"', entry[:entry.index("},") + 2])
+        self.assertIn("state.triggerCatalogue.find(item=>item.type===type)", self.app_js)
+        self.assertIn("entry.template_fields", self.app_js)
+        self.assertNotIn('{match:/guest_star/', self.app_js)
