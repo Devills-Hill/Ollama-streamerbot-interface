@@ -109,6 +109,24 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.claim("event")
 
+    def test_deeply_nested_json_store_fails_with_value_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            path.write_text("[" * 1500 + "0" + "]" * 1500, encoding="utf-8")
+            store = DurableDispatchDedupeStore(path)
+            with self.assertRaises(ValueError):
+                store.claim("event")
+            with self.assertRaises(ValueError):
+                store.snapshot()
+
+    def test_invalid_utf8_store_fails_with_value_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            path.write_bytes(b"\\xff")
+            store = DurableDispatchDedupeStore(path)
+            with self.assertRaises(ValueError):
+                store.claim("event")
+
     def test_boolean_schema_version_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "dedupe.json"
