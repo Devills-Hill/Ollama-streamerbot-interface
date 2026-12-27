@@ -1,3 +1,7 @@
+## 2026-12-27 — Add Twitch subscription display-name filtering
+
+- Native subscription triggers now support exact, case-insensitive subscriber display-name matching alongside ID/login filters. Missing or malformed event names and invalid configured names fail closed. Added focused regression tests; tests not executed.
+
 ## 2026-12-27 — Add Twitch follow display-name filtering
 
 - Native follow triggers now support exact, case-insensitive follower display-name matching alongside user ID/login filters. Invalid, missing or malformed names fail closed. Added focused matching and rejection regressions; tests not executed.
