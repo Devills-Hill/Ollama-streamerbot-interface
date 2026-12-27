@@ -1443,6 +1443,15 @@ class NativeActionTriggerRouter:
                     or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
                                         event.data["user_login"], flags=re.ASCII)):
                 return False
+            for counter_field in (
+                    "cumulative_months", "streak_months", "duration_months",
+                    "total", "cumulative_total"):
+                if counter_field in event.data:
+                    counter_value = event.data[counter_field]
+                    if (isinstance(counter_value, bool)
+                            or not isinstance(counter_value, int)
+                            or counter_value < 0):
+                        return False
             subscription_types = {
                 "channel.subscribe", "channel.subscription.gift",
                 "channel.subscription.message", "channel.subscription.end",

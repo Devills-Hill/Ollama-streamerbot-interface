@@ -1172,3 +1172,7 @@
 
 ## 2026-12-27 — Reject negative Twitch cheer payload amounts
 - Cheer event bits are now required to be a nonnegative integer regardless of configured thresholds. Previously a negative integer could pass when no minimum-bits filter was present. Added negative and zero-value regression tests; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch subscription counters
+- Subscription payload counters (cumulative/streak/duration months and gift totals) are now checked whenever present, independent of configured filters. Booleans, fractional values, strings, negative values, arrays and objects fail closed; zero and omitted optional values remain supported. Added focused regression tests; execution pending.

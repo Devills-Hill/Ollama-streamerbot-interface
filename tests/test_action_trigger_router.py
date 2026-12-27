@@ -2142,6 +2142,40 @@ class TwitchCheerUnfilteredPayloadValidationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [action("match",
             "channel.cheer")])), 1)
 
+
+class TwitchSubscriptionOptionalCounterPayloadValidationTests(unittest.TestCase):
+    def test_present_subscription_counters_are_nonnegative_integers(self):
+        router = NativeActionTriggerRouter()
+        fields = ("cumulative_months", "streak_months", "duration_months",
+                  "total", "cumulative_total")
+        invalid_values = (-1, True, 1.5, "2", [], {})
+        for field in fields:
+            for index, value in enumerate(invalid_values):
+                event = NormalizedEvent(provider="twitch", platform="twitch",
+                    event_type="channel.subscription", channel_id="100",
+                    account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id=f"subscription-counter-{field}-{index}",
+                    data={"event_type": "channel.subscription.message", field: value})
+                with self.subTest(field=field, value=repr(value)):
+                    self.assertEqual(router.route(event, [action("reject",
+                        "channel.subscription")]), [])
+
+    def test_zero_and_omitted_subscription_counters_remain_valid(self):
+        router = NativeActionTriggerRouter()
+        for index, data in enumerate((
+            {"event_type": "channel.subscription.message", "cumulative_months": 0,
+             "streak_months": 0, "duration_months": 0, "total": 0,
+             "cumulative_total": 0},
+            {"event_type": "channel.subscription.message"},
+        )):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.subscription", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"subscription-counter-valid-{index}", data=data)
+            with self.subTest(data=data):
+                self.assertEqual(len(router.route(event, [action("match",
+                    "channel.subscription")])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 
