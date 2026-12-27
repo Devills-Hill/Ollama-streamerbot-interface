@@ -6075,3 +6075,52 @@ class TwitchStreamMarkerAdBreakScopeRegressionTests(unittest.TestCase):
     def test_ad_break_accepts_valid_scoped_event(self):
         trigger = {"type": "channel.ad_break.begin", "config": {"minimum_duration_seconds": 30}}
         self.assertTrue(matches_trigger(trigger, self._ad_break()))
+
+
+class TwitchCheerRaidPayloadRegressionTests(unittest.TestCase):
+    def _cheer(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "cheerer", "user_name": "Cheerer", "bits": 100,
+            "message": "Cheer message", "is_anonymous": False}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.cheer",
+            channel_id=channel_id, data=payload)
+
+    def test_cheer_rejects_wrong_event_name(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        event = self._cheer()
+        event.event_type = "channel.cheer.other"
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_cheer_rejects_non_boolean_anonymous_flag(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._cheer({"is_anonymous": 1})))
+
+    def test_cheer_accepts_anonymous_cheer(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._cheer({
+            "user_id": None, "user_login": None, "user_name": None, "is_anonymous": True})))
+
+    def _raid(self, data=None, channel_id="100"):
+        payload = {"source_channel_id": "100", "source_channel_login": "source",
+            "source_channel_name": "Source", "target_channel_id": "200",
+            "target_channel_login": "target", "target_channel_name": "Target", "viewers": 50}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.raid",
+            channel_id=channel_id, data=payload)
+
+    def test_raid_requires_distinct_source_and_target_ids(self):
+        trigger = {"type": "channel.raid", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._raid({"target_channel_id": "100"})))
+
+    def test_raid_rejects_channel_outside_raid_pair(self):
+        trigger = {"type": "channel.raid", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._raid(), channel_id="999"))
+
+    def test_raid_accepts_valid_source_or_target_scoped_event(self):
+        trigger = {"type": "channel.raid", "config": {}}
+        self.assertTrue(matches_trigger(trigger, self._raid()))
+        self.assertTrue(matches_trigger(trigger, self._raid(channel_id="200")))
