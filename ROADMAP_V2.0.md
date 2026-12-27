@@ -1,3 +1,7 @@
+## 2026-12-27 — Validate Twitch chat moderation trigger filters
+- Added persisted, bounded filters for held/updated messages, message deletion, chat clearing and warning lifecycle events, including exact EventSub type selection and canonical Twitch user/message identifiers.
+- Added focused schema regressions for accepted filters and malformed/unsupported values. Tests were added but not executed in this remote-only session.
+
 ## 2026-12-27 — Include viewer membership groups in application backups
 - Confirmed the existing application-data backup inventory automatically captures the membership store without exporting model data or local security controls.
 - Added a backup/restore regression proving group membership survives a full snapshot restore and can be reopened by the store. Test added; execution is pending.
