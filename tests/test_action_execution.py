@@ -602,6 +602,51 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertIs(context.variables.lookup("enabled").value, True)
 
+    def test_core_variable_modulo_supports_integer_and_fractional_operands(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 17, "fraction": 5.5, "huge": 10 ** 400})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("modulo", "core.variables.modulo", {"name": "coins", "amount": 5}),
+            step("modulo-fraction", "core.variables.modulo", {
+                "name": "fraction", "amount": 2.0,
+            }),
+            step("modulo-huge", "core.variables.modulo", {"name": "huge", "amount": 7}),
+            step("modulo-default", "core.variables.modulo", {"name": "new-value"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("coins").value, 2)
+        self.assertEqual(context.variables.lookup("fraction").value, 1.5)
+        self.assertEqual(context.variables.lookup("huge").value, (10 ** 400) % 7)
+        self.assertEqual(context.variables.lookup("new-value").value, 0)
+
+    def test_core_variable_modulo_rejects_zero_non_finite_and_boolean_operands(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 17, "enabled": True})
+        for divisor in (0, 0.0, -0.0, float("nan"), float("inf")):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("modulo-invalid", "core.variables.modulo", {
+                    "name": "coins", "amount": divisor,
+                }),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+            self.assertEqual(context.variables.lookup("coins").value, 17)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("modulo-bool", "core.variables.modulo", {
+                "name": "coins", "amount": True,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.variables.lookup("coins").value, 17)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("modulo-bool-value", "core.variables.modulo", {
+                "name": "enabled", "amount": 2,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
