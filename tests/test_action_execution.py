@@ -559,6 +559,49 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertIs(context.variables.lookup("enabled").value, True)
 
+    def test_core_variable_divide_supports_default_and_fractional_divisors(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 12, "scale": 2.5})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("divide", "core.variables.divide", {"name": "coins", "amount": 3}),
+            step("divide-fraction", "core.variables.divide", {
+                "name": "scale", "amount": 0.5,
+            }),
+            step("divide-default", "core.variables.divide", {"name": "new-value"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("coins").value, 4)
+        self.assertEqual(context.variables.lookup("scale").value, 5.0)
+        self.assertEqual(context.variables.lookup("new-value").value, 0)
+
+    def test_core_variable_divide_rejects_zero_and_invalid_values_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 12, "enabled": True})
+        for divisor in (0, 0.0, -0.0):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("divide-zero", "core.variables.divide", {
+                    "name": "coins", "amount": divisor,
+                }),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+            self.assertEqual(context.variables.lookup("coins").value, 12)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("divide-bool", "core.variables.divide", {
+                "name": "coins", "amount": True,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.variables.lookup("coins").value, 12)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("divide-bool-value", "core.variables.divide", {
+                "name": "enabled", "amount": 2,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
