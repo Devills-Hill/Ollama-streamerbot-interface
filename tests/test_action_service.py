@@ -3471,7 +3471,8 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 service.membership_group_store.add_member(group["id"], member)
                 context = ExecutionContext(
                     arguments={"actor_identity":{"provider":"twitch","platform":"twitch",
-                        "account_id":"broadcaster-1","actor_id":"viewer-7"}},
+                        "account_id":"broadcaster-1","actor_id":"viewer-7",
+                        "key":"twitch:twitch:broadcaster-1:viewer-7"}},
                 )
                 outcome = service.executors.get("membership.group.contains")(
                     {"group_id":group["id"]}, context, threading.Event())
@@ -3479,7 +3480,8 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 self.assertTrue(outcome.result["contains"])
                 self.assertTrue(context.lookup("membershipGroupContains").value)
                 absent = ExecutionContext(arguments={"actor_identity":{
-                    "provider":"twitch","platform":"twitch","account_id":"broadcaster-1","actor_id":"viewer-8"}})
+                    "provider":"twitch","platform":"twitch","account_id":"broadcaster-1","actor_id":"viewer-8",
+                    "key":"twitch:twitch:broadcaster-1:viewer-8"}})
                 result = service.executors.get("membership.group.contains")(
                     {"group_id":group["id"]}, absent, threading.Event())
                 self.assertFalse(result.result["contains"])
