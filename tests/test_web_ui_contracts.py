@@ -1004,3 +1004,14 @@ if __name__ == "__main__":
         self.assertIn('Illustrative and are not captured from a live Twitch event.', self.app_js)
         self.assertIn('["__proto__","prototype","constructor"]', self.app_js)
         self.assertIn('payloadSelect.addEventListener("change",renderPayload)', self.app_js)
+
+
+    def test_event_template_tester_resolves_sample_paths_and_reports_unknowns(self):
+        self.assertIn('Test a template with sample event data', self.app_js)
+        self.assertIn('const resolveSamplePath=(root,path)=>', self.app_js)
+        self.assertIn('path.startsWith("event.")', self.app_js)
+        self.assertIn('path.startsWith("event_meta.")', self.app_js)
+        self.assertIn('Unknown sample field(s): ', self.app_js)
+        self.assertIn('non-sample or non-scalar value', self.app_js)
+        self.assertIn('testOutput.dataset.status="success"', self.app_js)
+        self.assertIn('testOutput.dataset.status="warning"', self.app_js)
