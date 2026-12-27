@@ -3327,6 +3327,32 @@ class TwitchChatDeletionActionTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+class TwitchSlowModeActionTests(unittest.TestCase):
+    def test_slow_mode_action_validates_and_rechecks_safety(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_chat_slow_mode_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                executor = service.executors.get("twitch.chat.slow_mode.set")
+                result = executor({"enabled": True, "wait_time": 20}, context, threading.Event())
+                self.assertTrue(result.has_result)
+                self.assertEqual(calls[0][:4], ("1001", "2002", True, 20))
+                self.assertTrue(calls[0][4]())
+                self.assertEqual(result.result["operation"], "chat_slow_mode")
+                self.assertFalse(executor({"enabled": "true"}, context, threading.Event()).has_result)
+            finally:
+                service.shutdown()
+
 
 class TwitchAnnouncementActionTests(unittest.TestCase):
     def test_announcement_action_interpolates_and_rechecks_safety(self):
