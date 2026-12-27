@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden redemption state-file reads
+- Redemption state reads now use a no-follow file descriptor, verify a regular single-link file, enforce owner-only POSIX permissions, and cap bytes before UTF-8 decoding. Added symlink and permission regression tests. Tests not executed.
+
 ## 2026-12-27 — Reject malformed redemption status filters safely
 - The redemption status store now type-checks optional status filters before set membership, converting arrays/objects and other malformed values into the documented `ValueError` instead of leaking `TypeError` from the dashboard/runtime boundary. Added focused regression coverage. Tests not executed.
 
