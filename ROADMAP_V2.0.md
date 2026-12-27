@@ -2224,3 +2224,8 @@
 ## 2026-12-27 — Require ASCII array indexes in Core JSON paths
 - Core JSON Get, Set and Delete Path now accept only canonical ASCII decimal array indexes. Unicode decimal lookalikes no longer resolve as array positions, keeping path syntax predictable across dashboard input and serialized workflows.
 - Added an engine regression covering read, update and delete behavior for a non-ASCII numeral. Test added, not executed.
+
+
+## 2026-12-27 — Clear missing Core copy destinations
+- Core Copy Argument and Copy Variable now clear their destination to an empty string when the source is missing, preventing stale values from surviving a reported unsuccessful copy.
+- Added engine-level regressions for both copy operations. Tests added, not executed.
