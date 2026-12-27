@@ -127,11 +127,15 @@ class TwitchChannelInfo:
         if type(self.delay) is not int or not 0 <= self.delay <= 900:
             raise ValueError("Twitch channel delay is invalid.")
         if (not isinstance(self.tags, tuple) or len(self.tags) > 100
-                or any(not isinstance(x, str) or len(x) > 64 for x in self.tags)):
+                or any(not isinstance(x, str) or len(x) > 64
+                       or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in x)
+                       for x in self.tags)):
             raise ValueError("Twitch channel tags are invalid.")
         if (not isinstance(self.content_classification_labels, tuple)
                 or len(self.content_classification_labels) > 100
-                or any(not isinstance(x, str) or len(x) > 64 for x in self.content_classification_labels)):
+                or any(not isinstance(x, str) or len(x) > 64
+                       or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in x)
+                       for x in self.content_classification_labels)):
             raise ValueError("Twitch channel classification labels are invalid.")
         if type(self.is_branded_content) is not bool:
             raise ValueError("Twitch branded-content flag is invalid.")
@@ -329,7 +333,9 @@ class TwitchHelixClient:
         tags, raw_labels = item.get("tags", []), item.get("content_classification_labels", [])
         if (not isinstance(tags, list) or not isinstance(raw_labels, list)
                 or len(tags) > 100 or len(raw_labels) > 100
-                or any(not isinstance(x, str) or len(x) > 64 for x in tags)):
+                or any(not isinstance(x, str) or len(x) > 64
+                       or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in x)
+                       for x in tags)):
             raise TwitchHelixRequestError("Twitch channel lookup returned invalid tag metadata.")
         # Helix returns ContentClassificationLabel objects (id/name), not strings.
         # Older cached/test payloads may contain IDs directly; normalize both forms
@@ -348,7 +354,7 @@ class TwitchHelixClient:
             else:
                 raise TwitchHelixRequestError("Twitch channel lookup returned invalid classification metadata.")
             if (not isinstance(label_id, str) or not label_id or len(label_id) > 64
-                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in label_id)
+                    or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in label_id)
                     or label_id in seen_labels):
                 raise TwitchHelixRequestError("Twitch channel lookup returned invalid classification metadata.")
             seen_labels.add(label_id)
