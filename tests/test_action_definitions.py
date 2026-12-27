@@ -76,6 +76,30 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(invalid)
 
+    def test_twitch_channel_category_validates_persisted_config(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "set-category", "type": "twitch.channel.set_category", "enabled": True,
+            "config": {"broadcaster_id": "123", "game": "Just Chatting"},
+        }]
+        normalized = validate_action_definition(item)
+        self.assertEqual(normalized["subactions"][0]["config"], {
+            "broadcaster_id": "123", "game": "Just Chatting",
+        })
+        for config in (
+            {"broadcaster_id": "bad", "game": "Just Chatting"},
+            {"broadcaster_id": "123", "game": "bad\nname"},
+            {"broadcaster_id": "123", "game": "x" * 101},
+            {"broadcaster_id": "123", "game": "Game", "extra": True},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "set-category", "type": "twitch.channel.set_category", "enabled": True,
+                "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_twitch_channel_title_update_validates_persisted_config(self):
         item = sample_action()
         item["subactions"] = [{
