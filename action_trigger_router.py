@@ -1371,15 +1371,27 @@ class NativeActionTriggerRouter:
                 or kind not in kinds
             ):
                 return False
-            amount = event.data.get("amount") if kind == "donate" else event.data.get("current_amount")
-            if amount is not None:
-                if (not isinstance(amount, Mapping)
-                        or isinstance(amount.get("value"), bool)
-                        or not isinstance(amount.get("value"), int)
-                        or not 0 <= amount["value"] <= 10_000_000_000
-                        or not isinstance(amount.get("currency"), str)
-                        or not re.fullmatch(r"[A-Z]{3}", amount["currency"], flags=re.ASCII)):
-                    return False
+            amount_key = "amount" if kind == "donate" else "current_amount"
+            amount = event.data.get(amount_key)
+            if not isinstance(amount, Mapping):
+                return False
+            if (isinstance(amount.get("value"), bool)
+                    or not isinstance(amount.get("value"), int)
+                    or not 0 <= amount["value"] <= 10_000_000_000
+                    or not isinstance(amount.get("currency"), str)
+                    or not re.fullmatch(r"[A-Z]{3}", amount["currency"], flags=re.ASCII)):
+                return False
+            for optional_amount_key in (("current_amount", "target_amount") if kind == "donate"
+                                         else ("target_amount",)):
+                if optional_amount_key in event.data:
+                    optional_amount = event.data[optional_amount_key]
+                    if (not isinstance(optional_amount, Mapping)
+                            or isinstance(optional_amount.get("value"), bool)
+                            or not isinstance(optional_amount.get("value"), int)
+                            or not 0 <= optional_amount["value"] <= 10_000_000_000
+                            or not isinstance(optional_amount.get("currency"), str)
+                            or not re.fullmatch(r"[A-Z]{3}", optional_amount["currency"], flags=re.ASCII)):
+                        return False
             if "currency" in config and (
                     not isinstance(config["currency"], str)
                     or not re.fullmatch(r"[A-Z]{3}", config["currency"], flags=re.ASCII)
