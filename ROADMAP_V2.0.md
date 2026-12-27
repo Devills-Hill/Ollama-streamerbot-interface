@@ -2461,3 +2461,8 @@
 ## 2026-12-27 — Expose Twitch Shared Chat lifecycle events to runtime workflows
 - Added provider-adapter mappings for Shared Chat begin, participant updates and end. Runtime payloads preserve validated session/host/participant data and attach canonical Twitch event metadata; end events correctly do not require a participant list.
 - Added focused mapping regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Expose Twitch channel lifecycle events to runtime workflows
+- Added runtime mappings for Hype Train, polls, predictions, goals and charity campaign lifecycle/donation notifications. The complete normalized event payload is preserved with canonical event metadata and delivery identity; broadcaster identity is checked at the adapter boundary.
+- Added focused mapping regressions for all five families and identity mismatch. Tests added, not executed.
