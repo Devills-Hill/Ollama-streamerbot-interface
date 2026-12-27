@@ -1102,7 +1102,7 @@ class TwitchEventSubTests(unittest.TestCase):
         result = client.subscribe_channel_subscriptions(
             broadcaster_user_id="channel-1", session_id="session-1",
         )
-        self.assertEqual(len(result), 4)
+        self.assertEqual(len(result), 5)
         self.assertEqual({call["headers"]["Authorization"] for call in session.calls},
                          {"Bearer broadcaster-user-token"})
         self.assertEqual({call["json"]["condition"]["broadcaster_user_id"] for call in session.calls},
@@ -7348,13 +7348,37 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
             broadcaster_user_id="123", moderator_user_id="456", session_id="session-1",
         )
         self.assertEqual(len(result), 4)
-        self.assertEqual(len(calls), 4)
+        self.assertEqual(len(calls), 5)
         for body, kwargs in calls:
             self.assertEqual(body["condition"], {
                 "broadcaster_user_id": "123", "moderator_user_id": "456",
             })
             self.assertEqual(body["transport"]["session_id"], "session-1")
             self.assertEqual(kwargs["session_id"], "session-1")
+
+    def test_guest_star_settings_update_normalizes_bounded_settings(self):
+        from twitch_eventsub import normalize_guest_star_notification
+        frame = self._frame("channel.guest_star_settings.update", {
+            "session_id": None, "guest_user_id": None,
+            "is_moderator_send_live_enabled": True,
+            "is_browser_source_audio_enabled": False,
+            "slot_count": 6, "group_layout": "screenshare",
+        })
+        event = normalize_guest_star_notification(frame, broadcaster_user_id="123")
+        self.assertNotIn("session_id", event.data)
+        self.assertEqual(event.data["slot_count"], 6)
+        self.assertEqual(event.data["group_layout"], "screenshare")
+
+    def test_guest_star_settings_update_rejects_invalid_settings(self):
+        from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
+        frame = self._frame("channel.guest_star_settings.update", {
+            "session_id": None, "guest_user_id": None,
+            "is_moderator_send_live_enabled": True,
+            "is_browser_source_audio_enabled": False,
+            "slot_count": 7, "group_layout": "screenshare",
+        })
+        with self.assertRaises(TwitchEventSubError):
+            normalize_guest_star_notification(frame, broadcaster_user_id="123")
 
     def test_guest_star_subscription_rejects_invalid_moderator_before_network(self):
         client = object.__new__(TwitchEventSubSubscriptionClient)
