@@ -6687,3 +6687,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Persisted sub-action type validation hardening
 - Hardened native action definition validation so malformed non-string sub-action types (including arrays and objects) produce the documented `ValueError` instead of leaking an unhandled `TypeError` during allowlist membership checks.
 - Added regression coverage for null, numeric, boolean, array and object values, plus a valid action-type case. Tests added but not executed in this connector-only session.
+
+ 
+## 2026-12-27 — Persisted trigger type validation hardening
+- Applied the same explicit string-type guard to persisted trigger definitions, ensuring malformed array/object trigger types return the documented ValueError rather than failing during set membership.
+- Added malformed-type and valid-trigger regression cases. Tests added but not executed in this connector-only session.
