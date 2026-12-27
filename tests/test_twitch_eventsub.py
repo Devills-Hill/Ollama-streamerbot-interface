@@ -6360,19 +6360,19 @@ class TwitchChatMessageModerationEventSubTests(unittest.TestCase):
                 broadcaster_user_id="100", user_id="200", session_id="session-1")
 
     def test_hold_and_review_update_are_normalized(self):
-        held = normalize_chat_message_moderation_notification(self._frame(), broadcaster_user_id="100")
+        held = normalize_chat_message_moderation_notification(self._frame(), broadcaster_user_id="100", bot_user_id="200")
         self.assertEqual(held.event_type, "channel.chat.user_message_hold")
         self.assertEqual(held.actor_id, "200")
         self.assertEqual(held.data["message"]["text"], "message awaiting review")
         updated = normalize_chat_message_moderation_notification(
-            self._frame("channel.chat.user_message_update", "approved"), broadcaster_user_id="100")
+            self._frame("channel.chat.user_message_update", "approved"), broadcaster_user_id="100", bot_user_id="200")
         self.assertEqual(updated.data["status"], "approved")
 
     def test_rejects_cross_channel_and_unknown_review_status(self):
         frame = self._frame()
         frame["payload"]["event"]["broadcaster_user_id"] = "101"
         with self.assertRaises(TwitchEventSubError):
-            normalize_chat_message_moderation_notification(frame, broadcaster_user_id="100")
+            normalize_chat_message_moderation_notification(frame, broadcaster_user_id="100", bot_user_id="200")
         frame = self._frame("channel.chat.user_message_update", "expired")
         with self.assertRaises(TwitchEventSubError):
             normalize_chat_message_moderation_notification(frame, broadcaster_user_id="100")

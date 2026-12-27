@@ -399,13 +399,14 @@ class NativeActionTriggerRouter:
             configured = config.get("event_types")
             if configured is not None and (not isinstance(configured, list) or not configured
                     or len(configured) > 2
-                    or any(item not in {"hold", "update"} for item in configured)
+                    or any(not isinstance(item, str) or item not in {"hold", "update"} for item in configured)
                     or len(set(configured)) != len(configured)):
                 return False
             kind = "hold" if event.event_type == "channel.chat.user_message_hold" else "update"
             if configured is not None and kind not in configured:
                 return False
-            if "status" in config and (kind != "update" or config["status"] not in {"approved", "denied", "invalid"}
+            if "status" in config and (kind != "update" or not isinstance(config["status"], str)
+                    or config["status"] not in {"approved", "denied", "invalid"}
                     or event.data.get("status") != config["status"]):
                 return False
             for key in ("user_id", "user_login"):

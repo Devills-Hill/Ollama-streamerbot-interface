@@ -934,12 +934,13 @@ def build_chat_message_moderation_subscription(*, event_type: str, broadcaster_u
 
 
 def normalize_chat_message_moderation_notification(frame: dict[str, Any], *,
-                                                    broadcaster_user_id: str) -> NormalizedEvent:
+                                                    broadcaster_user_id: str,
+                                                    bot_user_id: str) -> NormalizedEvent:
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
     if (metadata.get("message_type") != "notification"
-            or event_type not in CHAT_MESSAGE_MODERATION_EVENT_TYPES
+            or not isinstance(event_type, str) or event_type not in CHAT_MESSAGE_MODERATION_EVENT_TYPES
             or metadata.get("subscription_version") != CHAT_MESSAGE_MODERATION_VERSION):
         raise TwitchEventSubError("EventSub notification is not a supported chat message moderation event.")
     delivery_id = metadata.get("message_id")
@@ -947,8 +948,9 @@ def normalize_chat_message_moderation_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub delivery identity is invalid.")
     event = _object(_object(frame.get("payload"), "payload").get("event"), "chat message moderation event")
     if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(bot_user_id)
             or event.get("broadcaster_user_id") != broadcaster_user_id
-            or not _safe_twitch_user_id(event.get("user_id"))):
+            or event.get("user_id") != bot_user_id):
         raise TwitchEventSubError("EventSub chat message moderation identity is invalid.")
     data = {"broadcaster_user_id": broadcaster_user_id, "user_id": event["user_id"]}
     for key in ("broadcaster_user_login", "broadcaster_user_name", "user_login", "user_name"):
@@ -968,7 +970,7 @@ def normalize_chat_message_moderation_notification(frame: dict[str, Any], *,
     data["message"] = {"text": text, "fragments": copy.deepcopy(fragments)}
     if event_type == "channel.chat.user_message_update":
         status = event.get("status")
-        if status not in {"approved", "denied", "invalid"}:
+        if not isinstance(status, str) or status not in {"approved", "denied", "invalid"}:
             raise TwitchEventSubError("EventSub chat message moderation status is invalid.")
         data["status"] = status
     occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "chat message moderation")
@@ -3989,7 +3991,8 @@ class TwitchEventSubWebSocketClient:
             elif subscription_type in SHOUTOUT_EVENT_TYPES:
                 event = normalize_shoutout_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in CHAT_MESSAGE_MODERATION_EVENT_TYPES:
-                event = normalize_chat_message_moderation_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+                event = normalize_chat_message_moderation_notification(frame, broadcaster_user_id=self.broadcaster_user_id,
+                    bot_user_id=self.bot_user_id)
             elif subscription_type == CHAT_MESSAGE_DELETE_TYPE:
                 event = normalize_chat_message_delete_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in CHAT_CLEAR_EVENT_TYPES:
@@ -4794,7 +4797,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers", "channel_updates", "shoutouts", "shared_chat")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_message_moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers", "channel_updates", "shoutouts", "shared_chat")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
