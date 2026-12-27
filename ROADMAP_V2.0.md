@@ -1,3 +1,7 @@
+- 2026-12-27 — Native Twitch channel metadata trigger schemas
+- Added persisted validation for channel-update metadata filters and stream-marker description/position filters, including unique content-label lists and ordered bounded position ranges.
+- Added accepted/rejected configuration regressions. Tests have not been executed in this remote-only session.
+
 - 2026-12-27 — Native Twitch collaboration trigger schemas
 - Added persisted validation for shared-chat and shoutout filters: event kinds, Twitch broadcaster/participant/moderator identities, viewer/participant thresholds and bounded fields.
 - Added accepted/rejected schema regression coverage. Tests have not been executed in this remote-only session.
