@@ -6892,3 +6892,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Fair optional EventSub recovery scheduling
 - Added a rotating family cursor to the single-family retry scheduler. When several optional families are due, each scheduler turn starts after the previously serviced family, preventing an early registry entry from repeatedly consuming every turn and starving later families.
 - Added a focused regression proving three continuously due families each receive a turn in order. Tests added, not executed.
+
+## 2026-12-27 — Required chat recovery shutdown claim release
+- Fixed the required-chat recovery worker to raise the shutdown sentinel when stop is observed after provider reconciliation returns. Its existing shutdown handler now releases the claimed single-flight slot as `stopped` rather than silently returning with diagnostics stuck at `running`.
+- Tests not executed in this connector-only session.
+
