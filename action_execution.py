@@ -560,7 +560,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 for part in path.split("."):
                     if isinstance(value, Mapping) and part in value:
                         value = value[part]
-                    elif isinstance(value, list) and part.isdecimal() and (part == "0" or not part.startswith("0")):
+                    elif isinstance(value, list) and (part.isascii() and part.isdigit()) and (part == "0" or not part.startswith("0")):
                         index = int(part)
                         if index >= len(value):
                             found = False
@@ -605,7 +605,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                     if part not in current:
                         current[part] = {}
                     current = current[part]
-                elif isinstance(current, list) and part.isdecimal() and (part == "0" or not part.startswith("0")):
+                elif isinstance(current, list) and (part.isascii() and part.isdigit()) and (part == "0" or not part.startswith("0")):
                     index = int(part)
                     if index >= len(current):
                         return StepExecutionOutcome("Array path index is out of range.")
@@ -621,7 +621,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             leaf = parts[-1]
             if isinstance(current, dict):
                 current[leaf] = config["value"]
-            elif isinstance(current, list) and leaf.isdecimal() and (leaf == "0" or not leaf.startswith("0")):
+            elif isinstance(current, list) and (leaf.isascii() and leaf.isdigit()) and (leaf == "0" or not leaf.startswith("0")):
                 index = int(leaf)
                 if index >= len(current):
                     return StepExecutionOutcome("Array path index is out of range.")
@@ -662,7 +662,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                     return StepExecutionOutcome("Execution was cancelled.")
                 if isinstance(current, dict) and part in current:
                     current = current[part]
-                elif isinstance(current, list) and part.isdecimal() and (part == "0" or not part.startswith("0")) and int(part) < len(current):
+                elif isinstance(current, list) and (part.isascii() and part.isdigit()) and (part == "0" or not part.startswith("0")) and int(part) < len(current):
                     current = current[int(part)]
                 else:
                     return StepExecutionOutcome("Object path does not exist.")
@@ -673,7 +673,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 if leaf not in current:
                     return StepExecutionOutcome("Object path does not exist.")
                 del current[leaf]
-            elif isinstance(current, list) and leaf.isdecimal() and (leaf == "0" or not leaf.startswith("0")) and int(leaf) < len(current):
+            elif isinstance(current, list) and (leaf.isascii() and leaf.isdigit()) and (leaf == "0" or not leaf.startswith("0")) and int(leaf) < len(current):
                 current.pop(int(leaf))
             else:
                 return StepExecutionOutcome("Object path does not identify an existing object key or array index.")
