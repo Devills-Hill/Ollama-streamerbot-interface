@@ -1,3 +1,6 @@
+# 2026-12-27 — Add native Channel Points redemption discovery Action
+- Added a paginated native Action for reading a reward’s redemptions, with status/page-size/cursor configuration and output variables for records, count, and next cursor. Runtime delegates through the active broadcaster adapter, which enforces the redemption-read grant. Added focused definition and executor regressions; tests not executed.
+
 # 2026-12-27 — Normalize EventSub retry attempt counters
 - Centralized bounded retry-counter parsing and applied it across diagnostics, required recovery, optional recovery, and recovery-history records. Malformed, negative, non-finite, or oversized counters no longer break worker bookkeeping. Added focused regression coverage; tests added, not executed.
 

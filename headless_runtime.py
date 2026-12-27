@@ -244,6 +244,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_custom_reward_update=self.update_twitch_custom_reward,
             twitch_custom_reward_create=self.create_twitch_custom_reward,
             twitch_redemption_update=self.update_twitch_custom_reward_redemption,
+            twitch_redemptions_lookup=self.list_twitch_custom_reward_redemptions,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -5454,6 +5455,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before reward creation.")
         return self._get_native_twitch_helix_client().create_custom_reward(broadcaster_id, token, reward)
+
+    def list_twitch_custom_reward_redemptions(
+        self, broadcaster_id: str, reward_id: str, *, status: str = "UNFULFILLED",
+        first: int = 50, after: str | None = None,
+    ) -> dict[str, Any]:
+        """Read one bounded redemption page through the active broadcaster grant."""
+        adapter = self.native_twitch_adapter
+        if (adapter is None or not self._active_provider_adapter_is_current(adapter)
+                or broadcaster_id != adapter.broadcaster_user_id):
+            raise PermissionError("The active native Twitch broadcaster session is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active Twitch session changed before redemption lookup.")
+        return adapter.list_custom_reward_redemptions_page(
+            reward_id, status=status, first=first, after=after,
+        )
 
     def update_twitch_custom_reward_redemption(
         self, broadcaster_id: str, reward_id: str, redemption_id: str, status: str,

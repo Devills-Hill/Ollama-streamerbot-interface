@@ -1916,6 +1916,30 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(item)
 
+    def test_redemption_lookup_validates_page_and_output_configuration(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "redemptions", "type": "twitch.channel_points.redemptions.get",
+            "enabled": True, "config": {"reward_id": "reward-1", "status": "FULFILLED",
+            "first": 25, "after": "cursor", "variable_name": "history"}}]
+        config = validate_action_definition(item)["subactions"][0]["config"]
+        self.assertEqual(config["status"], "FULFILLED")
+        self.assertEqual(config["first"], 25)
+        self.assertEqual(config["variable_name"], "history")
+        for config in (
+            {"reward_id": ""},
+            {"reward_id": "reward-1", "status": "PENDING"},
+            {"reward_id": "reward-1", "first": 0},
+            {"reward_id": "reward-1", "first": True},
+            {"reward_id": "reward-1", "after": ""},
+            {"reward_id": "reward-1", "variable_name": "bad-name"},
+            {"reward_id": "reward-1", "extra": True},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{"id": "redemptions", "type": "twitch.channel_points.redemptions.get",
+                "enabled": True, "config": config}]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_reward_update_requires_reward_and_nonempty_updates(self):
         item = sample_action()
         item["subactions"] = [{"id": "edit", "type": "twitch.channel_points.reward.update",

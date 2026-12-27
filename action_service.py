@@ -139,6 +139,7 @@ class NativeActionService:
         twitch_custom_reward_update: Callable[..., Any] | None = None,
         twitch_custom_reward_create: Callable[..., Any] | None = None,
         twitch_redemption_update: Callable[..., Any] | None = None,
+        twitch_redemptions_lookup: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -275,13 +276,14 @@ class NativeActionService:
         if twitch_automod_message_manage is not None and not callable(twitch_automod_message_manage):
             raise ValueError("Twitch AutoMod message manager must be callable.")
         self.twitch_automod_message_manage = twitch_automod_message_manage
-        for _name, _callback in (("custom reward lookup", twitch_custom_rewards_lookup), ("custom reward updater", twitch_custom_reward_update), ("custom reward creator", twitch_custom_reward_create), ("redemption updater", twitch_redemption_update)):
+        for _name, _callback in (("custom reward lookup", twitch_custom_rewards_lookup), ("custom reward updater", twitch_custom_reward_update), ("custom reward creator", twitch_custom_reward_create), ("redemption updater", twitch_redemption_update), ("redemption lookup", twitch_redemptions_lookup)):
             if _callback is not None and not callable(_callback):
                 raise ValueError(f"Twitch {_name} must be callable.")
         self.twitch_custom_rewards_lookup = twitch_custom_rewards_lookup
         self.twitch_custom_reward_update = twitch_custom_reward_update
         self.twitch_custom_reward_create = twitch_custom_reward_create
         self.twitch_redemption_update = twitch_redemption_update
+        self.twitch_redemptions_lookup = twitch_redemptions_lookup
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -3396,6 +3398,44 @@ class NativeActionService:
             context.variables.set("twitchCustomRewardCreateOutcomeUnknown", False)
             return StepExecutionOutcome(result={"confirmed": True, "reward": result}, has_result=True)
 
+        def twitch_redemptions_lookup(config, context, cancellation):
+            if cancellation.is_set() or not callable(self.twitch_redemptions_lookup):
+                return StepExecutionOutcome("Twitch redemption lookup is unavailable or cancelled.")
+            args = context.arguments.snapshot()
+            bid = args.get("broadcaster_id") or args.get("channel_id")
+            reward_id = interpolate_template(config.get("reward_id", ""), context.arguments, context.variables)
+            after = interpolate_template(config["after"], context.arguments, context.variables) if config.get("after") is not None else None
+            status = config.get("status", "UNFULFILLED")
+            first = config.get("first", 50)
+            base = config.get("variable_name", "twitchRedemptions")
+            if (not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal()
+                    or not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
+                    or status not in ("UNFULFILLED", "FULFILLED", "CANCELED")
+                    or type(first) is not int or not 1 <= first <= 50
+                    or (after is not None and (not isinstance(after, str) or not after or len(after) > 512))
+                    or not isinstance(base, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", base)
+                    or set(config) - {"reward_id", "status", "first", "after", "variable_name"}):
+                return StepExecutionOutcome("Redemption lookup configuration is invalid.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Redemption lookup was cancelled.")
+            try:
+                page = self.twitch_redemptions_lookup(
+                    bid, reward_id.strip(), status=status, first=first, after=after,
+                )
+            except (PermissionError, ValueError, RuntimeError) as exc:
+                return StepExecutionOutcome(str(exc)[:300] or "Twitch redemption lookup failed.")
+            if (not isinstance(page, dict) or not isinstance(page.get("redemptions"), list)
+                    or (page.get("cursor") is not None and not isinstance(page.get("cursor"), str))):
+                return StepExecutionOutcome("Twitch returned an invalid redemption page.")
+            redemptions = page["redemptions"]
+            context.variables.set(base, redemptions)
+            context.variables.set(base + "Count", len(redemptions))
+            context.variables.set(base + "NextCursor", page.get("cursor") or "")
+            return StepExecutionOutcome(
+                result={"redemptions": redemptions, "count": len(redemptions), "cursor": page.get("cursor")},
+                has_result=True,
+            )
+
         def twitch_redemption_update(config, context, cancellation):
             if cancellation.is_set() or not callable(self.twitch_redemption_update):
                 return StepExecutionOutcome("Twitch redemption management is unavailable or cancelled.")
@@ -3530,6 +3570,7 @@ class NativeActionService:
             ("twitch.channel.schedule", twitch_stream_schedule),
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.channel_points.rewards.get", twitch_custom_rewards),
+            ("twitch.channel_points.redemptions.get", twitch_redemptions_lookup),
             ("twitch.channel_points.reward.update", twitch_custom_reward_update),
             ("twitch.channel_points.reward.create", twitch_custom_reward_create),
             ("twitch.channel_points.redemption.update", twitch_redemption_update),
