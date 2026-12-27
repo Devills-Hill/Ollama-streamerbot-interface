@@ -3155,12 +3155,17 @@ class NativeActionService:
                         result={"confirmed": False, "outcome_unknown": True}, has_result=True,
                     )
                 return StepExecutionOutcome("Twitch rejected the content-classification update.")
+            if result is not True:
+                context.variables.set("twitchContentClassificationLabelsOutcomeUnknown", True)
+                return StepExecutionOutcome(
+                    "Content-classification update outcome unknown. Read channel state before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                )
             context.variables.set("twitchContentClassificationLabelsUpdated", True)
-            values = {}
-            if isinstance(result, dict):
-                values.update(result)
-            values.update({"confirmed": True, "broadcaster_id": bid, "outcome_unknown": False})
-            return StepExecutionOutcome(result=values, has_result=True)
+            return StepExecutionOutcome(
+                result={"confirmed": True, "broadcaster_id": bid, "outcome_unknown": False},
+                has_result=True,
+            )
 
         def twitch_poll_end(config, context, cancellation):
             """Terminate one active poll with broadcaster identity and safety checks."""
