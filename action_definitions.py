@@ -1661,6 +1661,54 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 if type(value) is not int or not 0 <= value <= maximum:
                     raise ValueError(f"{trigger_type} {key} must be a bounded non-negative integer.")
         return config
+    if trigger_type in {"channel.shared_chat", "channel.shoutout"}:
+        if trigger_type == "channel.shared_chat":
+            supported = {"begin", "update", "end"}
+            allowed = common | {"event_types", "host_broadcaster_user_id",
+                "host_broadcaster_user_login", "participant_user_id",
+                "participant_user_login", "minimum_participants"}
+            identity_fields = ("host_broadcaster_user_id", "participant_user_id")
+            login_fields = ("host_broadcaster_user_login", "participant_user_login")
+            numeric_fields = ("minimum_participants",)
+        else:
+            supported = {"create", "receive"}
+            allowed = common | {"event_types", "minimum_viewers",
+                "from_broadcaster_user_id", "from_broadcaster_user_login",
+                "to_broadcaster_user_id", "to_broadcaster_user_login",
+                "moderator_user_id", "moderator_user_login"}
+            identity_fields = ("from_broadcaster_user_id", "to_broadcaster_user_id", "moderator_user_id")
+            login_fields = ("from_broadcaster_user_login", "to_broadcaster_user_login", "moderator_user_login")
+            numeric_fields = ("minimum_viewers",)
+        if set(config) - allowed:
+            raise ValueError(f"{trigger_type} trigger contains unsupported fields.")
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError(f"{trigger_type} event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in identity_fields:
+            if key in config:
+                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", 32)
+                if not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                    raise ValueError(f"{trigger_type} {key} must be a Twitch numeric ID.")
+        for key in login_fields:
+            if key in config:
+                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", 25)
+                if not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                    raise ValueError(f"{trigger_type} {key} must be a Twitch login.")
+        for key in numeric_fields:
+            if key in config:
+                value = config[key]
+                if type(value) is not int or not 0 <= value <= 10_000_000:
+                    raise ValueError(f"{trigger_type} {key} must be an integer from 0 to 10000000.")
+        if trigger_type == "channel.shared_chat" and "minimum_participants" in config and config["minimum_participants"] < 1:
+            raise ValueError("Shared chat minimum_participants must be at least 1.")
+        return config
     if trigger_type == "channel.chat_settings":
         allowed = common | {
             "emote_mode", "follower_mode", "follower_mode_duration_minutes",
