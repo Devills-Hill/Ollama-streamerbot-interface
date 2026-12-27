@@ -51,7 +51,7 @@ class FakeSession:
         self.calls = []
 
     def get(self, url, **kwargs):
-        self.calls.append(("GET", url, kwargs))
+        self.calls.append((url, kwargs))
         return self.response
 
     def patch(self, url, **kwargs):
