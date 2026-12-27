@@ -3158,7 +3158,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                twitch_channel_category_update=lambda broadcaster, game: calls.append((broadcaster, game)) or {"game_id": "509658"},
+                twitch_channel_category_update=lambda broadcaster, game: calls.append((broadcaster, game)) or True,
             )
             try:
                 context = ExecutionContext(arguments={"channel_id": "123"},
@@ -3166,22 +3166,58 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 outcome = service.executors.get("twitch.channel.set_category")(
                     {"game": "Just Chatting"}, context, threading.Event())
                 self.assertTrue(outcome.has_result)
-                self.assertEqual(outcome.result, {"confirmed": True, "broadcaster_id": "123", "game_id": "509658"})
+                self.assertEqual(outcome.result, {"confirmed": True, "broadcaster_id": "123", "outcome_unknown": False})
                 self.assertEqual(calls, [("123", "Just Chatting")])
                 self.assertTrue(context.variables.lookup("twitchChannelCategoryUpdated").value)
             finally:
                 service.shutdown()
+
+    def test_channel_metadata_mutations_require_explicit_transport_acknowledgement(self):
+        from action_execution import ExecutionContext
+        cases = [
+            ("twitch.channel.set_language", "twitch_channel_language_update",
+             {"language": "en"}, "twitchChannelLanguageUpdated", "twitchChannelLanguageOutcomeUnknown"),
+            ("twitch.channel.set_tags", "twitch_channel_tags_update",
+             {"tags": ["English"]}, "twitchChannelTagsUpdated", "twitchChannelTagsOutcomeUnknown"),
+            ("twitch.channel.set_category", "twitch_channel_category_update",
+             {"game": "Just Chatting"}, "twitchChannelCategoryUpdated", "twitchChannelCategoryOutcomeUnknown"),
+            ("twitch.channel.set_branded_content", "twitch_channel_branded_content_update",
+             {"enabled": True}, "twitchBrandedContentUpdated", "twitchBrandedContentOutcomeUnknown"),
+        ]
+        for action_name, callback_name, config, updated_name, unknown_name in cases:
+            for acknowledgement in (None, False, {}, {"confirmed": True}):
+                with self.subTest(action=action_name, acknowledgement=acknowledgement):
+                    with tempfile.TemporaryDirectory() as directory:
+                        service = NativeActionService(
+                            ActionDefinitionStore(Path(directory) / "actions.json"),
+                            ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                            **{callback_name: lambda *args, value=acknowledgement: value},
+                        )
+                        try:
+                            context = ExecutionContext(
+                                arguments={"channel_id": "123"},
+                                metadata={"_native_action_safety_check": lambda: True},
+                            )
+                            outcome = service.executors.get(action_name)(
+                                config, context, threading.Event())
+                            self.assertTrue(outcome.has_result)
+                            self.assertFalse(outcome.result["confirmed"])
+                            self.assertTrue(outcome.result["outcome_unknown"])
+                            self.assertFalse(context.lookup(updated_name).value)
+                            self.assertTrue(context.lookup(unknown_name).value)
+                        finally:
+                            service.shutdown()
 
     def test_twitch_branded_content_update_publishes_explicit_state(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
             calls=[]
             service=NativeActionService(ActionDefinitionStore(Path(directory)/"actions.json"),ActionExecutionHistoryStore(Path(directory)/"history.json"),
-                twitch_channel_branded_content_update=lambda bid,enabled: calls.append((bid,enabled)) or {"is_branded_content":enabled})
+                twitch_channel_branded_content_update=lambda bid,enabled: calls.append((bid,enabled)) or True)
             try:
                 context=ExecutionContext(arguments={"channel_id":"123"},metadata={"_native_action_safety_check":lambda:True})
                 outcome=service.executors.get("twitch.channel.set_branded_content")({"enabled":False},context,threading.Event())
-                self.assertEqual(outcome.result,{"confirmed":True,"broadcaster_id":"123","is_branded_content":False})
+                self.assertEqual(outcome.result,{"confirmed":True,"broadcaster_id":"123","is_branded_content":False,"outcome_unknown":False})
                 self.assertTrue(context.variables.lookup("twitchBrandedContentUpdated").value)
                 self.assertEqual(calls,[("123",False)])
             finally: service.shutdown()
