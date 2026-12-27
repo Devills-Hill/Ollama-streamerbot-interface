@@ -7853,6 +7853,11 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label",step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"?"Multiply amount":step.type==="core.variables.divide"?"Division amount":step.type==="core.variables.modulo"?"Modulo divisor":"Increment amount");
       row.append(make("label","Variable name"),variableName,make("label",step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"?"Multiply by":step.type==="core.variables.divide"?"Divide by":step.type==="core.variables.modulo"?"Modulo by":"Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(step.type==="core.variables.round"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
+      const digits=make("input");digits.type="number";digits.step="1";digits.min="-15";digits.max="15";digits.value=String(step.config.digits??0);digits.setAttribute("aria-label","Rounding decimal places");
+      row.append(make("label","Variable name"),variableName,make("label","Decimal places (negative rounds to tens/hundreds)"),digits);
+      readStepConfig=()=>{if(!digits.value.trim()||!Number.isInteger(Number(digits.value))||Number(digits.value)<-15||Number(digits.value)>15)throw new Error("Enter an integer precision from -15 to 15.");return {name:variableName.value,digits:Number(digits.value)}};
      }else if(step.type==="core.variables.toggle"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"enabled";variableName.setAttribute("aria-label","Boolean variable name");
       row.append(make("label","Boolean variable to toggle"),variableName);
@@ -8600,6 +8605,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "core.variables.modulo":{purpose:"Stores the remainder after dividing a numeric execution variable.",settings:"Variable name and numeric divisor (defaults to 1).",requirements:"Invocation-local only; existing value and divisor must be finite numeric values. Zero divisors and boolean values are rejected."},
   "core.variables.absolute":{purpose:"Replaces a numeric execution variable with its absolute value.",settings:"Variable name.",requirements:"Invocation-local only; variable must exist and contain a finite number. Boolean values are rejected."},
   "core.variables.power":{purpose:"Raises a numeric execution variable to a power.",settings:"Variable name and numeric exponent (defaults to 2).",requirements:"Invocation-local only; variable must exist and be finite. Exponents are limited to ±1024 and integer values/results have size limits; complex and non-finite results are rejected."},
+  "core.variables.round":{purpose:"Rounds a numeric execution variable to a chosen decimal precision.",settings:"Variable name and decimal places (defaults to 0; range -15 to 15).",requirements:"Invocation-local only; variable must exist and be finite. Uses Python round-to-even behavior; boolean values are rejected."},
   "core.variables.delete":{purpose:"Deletes the current execution-scope variable.",settings:"Variable name.",requirements:"Only the current scope is changed; inherited parent values become visible again."},
   "core.variables.clear":{purpose:"Clears all variables created in the current execution scope.",settings:"No configuration.",requirements:"Inherited parent variables remain intact and become visible again. Publishes the number of local variables removed."},
   "core.arguments.set-argument":{purpose:"Sets an argument for this action invocation.",settings:"Argument name and JSON value.",requirements:"Only the current argument frame is changed."},
@@ -8646,6 +8652,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="core.variables.increment"||type==="core.variables.decrement"||type==="core.variables.multiply"||type==="core.variables.divide"||type==="core.variables.modulo")config={name:value||"counter",amount:1};
   else if(type==="core.variables.absolute")config={name:value||"counter"};
   else if(type==="core.variables.power")config={name:value||"counter",amount:2};
+  else if(type==="core.variables.round")config={name:value||"counter",digits:0};
   else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
