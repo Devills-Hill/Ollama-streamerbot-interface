@@ -1969,6 +1969,38 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+    def test_redemption_exact_lookup_preserves_status_agnostic_configuration(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "lookup", "type": "twitch.channel_points.redemptions.get",
+            "enabled": True, "config": {"reward_id": "reward-1", "redemption_id": "redemption-1"}}]
+        config = validate_action_definition(item)["subactions"][0]["config"]
+        self.assertEqual(config["redemption_id"], "redemption-1")
+        self.assertNotIn("status", config)
+        self.assertEqual(config["first"], 50)
+        invalid = sample_action()
+        invalid["subactions"] = [{"id": "lookup", "type": "twitch.channel_points.redemptions.get",
+            "enabled": True, "config": {"reward_id": "reward-1", "redemption_id": "bad id"}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
+    def test_redemption_reconcile_requires_exact_identity_and_terminal_state(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "reconcile", "type": "twitch.channel_points.redemption.reconcile",
+            "enabled": True, "config": {"reward_id": "reward-1", "redemption_id": "redemption-1",
+                                       "status": "FULFILLED"}}]
+        config = validate_action_definition(item)["subactions"][0]["config"]
+        self.assertEqual(config["status"], "FULFILLED")
+        for config in (
+            {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "UNFULFILLED"},
+            {"reward_id": "reward-1", "redemption_id": "bad id", "status": "FULFILLED"},
+            {"reward_id": "reward-1", "status": "FULFILLED"},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{"id": "reconcile", "type": "twitch.channel_points.redemption.reconcile",
+                "enabled": True, "config": config}]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_redemption_update_only_accepts_terminal_status(self):
         item = sample_action()
         item["subactions"] = [{"id": "redeem", "type": "twitch.channel_points.redemption.update",
