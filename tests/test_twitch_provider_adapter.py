@@ -2873,3 +2873,40 @@ class NativeTwitchChatMessageDeleteIdentityValidationTests(unittest.TestCase):
             with self.subTest(field=key):
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(self._event(**{key: " "}))
+
+
+class NativeTwitchChatClearIdentityValidationTests(unittest.TestCase):
+    def _event(self, event_type, **overrides):
+        data = {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel"}
+        if event_type == "channel.chat.clear_user_messages":
+            data.update({"target_user_id": "200", "target_user_login": "viewer",
+                         "target_user_name": "Viewer"})
+        data.update(overrides)
+        return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100", occurred_at="2026-12-27T06:50:00Z",
+            delivery_id="chat-clear", data=data)
+
+    def test_full_chat_clear_requires_and_maps_broadcaster_identity(self):
+        mapped = normalized_twitch_event_to_runtime(self._event("channel.chat.clear"))
+        self.assertEqual(mapped["type"], "ChatCleared")
+        self.assertEqual(mapped["data"]["broadcaster_user_login"], "channel")
+
+    def test_user_message_clear_requires_and_maps_target_identity(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self._event("channel.chat.clear_user_messages"))
+        self.assertEqual(mapped["type"], "ChatMessagesCleared")
+        self.assertEqual(mapped["data"]["target_user_id"], "200")
+
+    def test_chat_clear_rejects_missing_broadcaster_or_target_identity(self):
+        cases = [
+            ("channel.chat.clear", {"broadcaster_user_name": ""}),
+            ("channel.chat.clear_user_messages", {"broadcaster_user_login": ""}),
+            ("channel.chat.clear_user_messages", {"target_user_id": ""}),
+            ("channel.chat.clear_user_messages", {"target_user_login": ""}),
+            ("channel.chat.clear_user_messages", {"target_user_name": ""}),
+        ]
+        for event_type, overrides in cases:
+            with self.subTest(event_type=event_type, overrides=overrides):
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(self._event(event_type, **overrides))

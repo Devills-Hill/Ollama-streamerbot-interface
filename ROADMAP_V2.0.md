@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate native Twitch chat-clear identities
+- Runtime mapping now requires complete broadcaster identity for chat-clear events and complete target-user identity for per-user clears; added positive and malformed-payload regressions. Tests added, not executed.
+
 ## 2026-12-27 — Validate native Twitch chat deletion identities
 - Tightened the runtime mapping boundary for message-delete events to require complete broadcaster, target-user and message identities; added focused positive and malformed-identity regressions. Tests added, not executed.
 

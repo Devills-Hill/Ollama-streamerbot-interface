@@ -221,9 +221,14 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in CHAT_CLEAR_EVENT_TYPES:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id:
-            raise ValueError("Normalized Twitch chat-clear event is incomplete.")
         is_user_clear = event.event_type == "channel.chat.clear_user_messages"
+        required = ["broadcaster_user_login", "broadcaster_user_name"]
+        if is_user_clear:
+            required.extend(("target_user_id", "target_user_login", "target_user_name"))
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in required)):
+            raise ValueError("Normalized Twitch chat-clear event has incomplete broadcaster or target identity.")
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChatMessagesCleared" if is_user_clear else "ChatCleared",
             "delivery_id": event.delivery_id,
