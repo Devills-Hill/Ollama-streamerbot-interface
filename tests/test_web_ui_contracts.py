@@ -863,6 +863,12 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('"Profanity"', self.app_js)
 
 
+    def test_eventsub_dashboard_exposes_pending_retry_queue_and_overflow(self):
+        self.assertIn('"Pending delivery retries: "+notificationCount("pending_admissions")', self.app_js)
+        self.assertIn('"Pending delivery overflow (not retained): "+notificationCount("pending_admission_overflow")', self.app_js)
+        self.assertIn('"Retry callbacks per socket turn: "+notificationCount("pending_admission_batch_size")', self.app_js)
+
+
 if __name__ == "__main__":
     unittest.main()
 
