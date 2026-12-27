@@ -6784,3 +6784,9 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added offline runtime replay coverage for native `channel.ban` and `channel.unban` trigger dispatch through the real intake queue and Native Action scheduler. Tests added but not executed.
 
 - Fixed a stale moderator-ID argument in session subscription-spec construction that would otherwise raise during moderation-family setup after the broadcaster-only contract change. Added session-wiring regression coverage to verify both moderation subscriptions are registered and reported enabled. Tests added, not executed.
+
+
+## 2026-12-27 — Twitch ban/unban payload contract alignment
+- Aligned native moderation normalization with Twitch's documented EventSub v1 schemas: ban events now require and validate `banned_at`, enforce permanent-ban versus timeout `ends_at` semantics, and accept the documented empty reason.
+- Unban events no longer fabricate a reason or permanent-ban status; Twitch explicitly says the event does not distinguish an unban from a timeout removal.
+- Added focused schema regressions for valid timeouts, contradictory permanence/end timestamps, invalid ban timestamps, and unban unknown fields. Tests added, not executed.
