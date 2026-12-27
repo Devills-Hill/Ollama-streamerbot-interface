@@ -628,6 +628,34 @@ class ActiveActionLookupTests(unittest.TestCase):
 
 
 
+    def test_idempotency_lookup_rejects_unhashable_lifecycle_status(self):
+        for invalid_status in ([], {}, ["completed"]):
+            with self.subTest(status=invalid_status):
+                class Journal:
+                    def __init__(self):
+                        self.record_calls = 0
+                    def find_by_idempotency_key(self, key):
+                        return {
+                            "idempotency_key": key, "action_id": "first",
+                            "queue_id": "default", "job_id": "job-1",
+                            "status": invalid_status,
+                        }
+                    def record(self, *args, **kwargs):
+                        self.record_calls += 1
+
+                journal = Journal()
+                scheduler = ActionQueueScheduler(invocation_journal=journal)
+                try:
+                    with self.assertRaisesRegex(OSError, "invalid idempotency record"):
+                        scheduler.submit(
+                            "first", lambda cancel: None,
+                            idempotency_key="event-unhashable-status",
+                        )
+                    self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+                    self.assertEqual(journal.record_calls, 0)
+                finally:
+                    scheduler.shutdown(wait=True, timeout=2)
+
     def test_idempotency_lookup_rejects_mismatched_identity_and_invalid_lifecycle(self):
         malformed_records = [
             {
