@@ -1904,6 +1904,12 @@ class TwitchShieldModeActionTriggerTests(unittest.TestCase):
             "event_types": ["begin"], "moderator_user_id": "moderator-1",
             "moderator_user_login": "mod"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        definition[0]["triggers"][0]["config"]["moderator_user_id"] = "other"
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+        definition[0]["triggers"][0]["config"] = {
+            "event_types": ["begin"], "moderator_user_id": "moderator-1",
+            "moderator_user_login": "mod",
+        }
         definition[0]["triggers"][0]["config"]["event_types"] = ["end"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
 

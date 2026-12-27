@@ -273,7 +273,9 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"event_types", "status", "user_id", "user_login", "message_contains", "resolution_contains"}
         elif trigger.get("type") == "channel.suspicious_user":
             allowed = common_keys | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
-        elif trigger.get("type") in {"channel.moderator", "channel.vip", "channel.shield_mode"}:
+        elif trigger.get("type") == "channel.shield_mode":
+            allowed = common_keys | {"event_types", "moderator_user_id", "moderator_user_login"}
+        elif trigger.get("type") in {"channel.moderator", "channel.vip"}:
             allowed = common_keys | {"event_types", "user_id", "user_login"}
         elif trigger.get("type") == "channel.chat_settings":
             allowed = common_keys | {"emote_mode", "follower_mode", "follower_mode_duration_minutes",

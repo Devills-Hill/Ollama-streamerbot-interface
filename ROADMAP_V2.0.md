@@ -435,3 +435,7 @@
  
 ## 2026-12-27 — Enforce Twitch provider isolation for native Action triggers
 - Twitch EventSub-specific Action trigger types now fail closed when presented with normalized events from another provider, while provider-neutral chat and custom triggers remain unchanged. Added focused cross-provider routing regressions. Tests added, not executed.
+
+ 
+## 2026-12-27 — Repair Shield Mode moderator trigger filters
+- Corrected the Shield Mode trigger's accepted configuration keys to match its existing moderator identity matching contract. The previously advertised moderator ID/login filters were rejected before matching; focused regression coverage now exercises matching and mismatch behavior. Tests added, not executed.
