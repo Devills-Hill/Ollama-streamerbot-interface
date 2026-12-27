@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch Predictions EventSub integration
+- Added begin/progress/lock/end EventSub normalization with validated outcomes, point/user totals, timestamps and winning outcome; wired optional broadcaster subscriptions, runtime `Prediction` envelopes, native lifecycle/outcome filters and `channel:read:predictions` consent. Added focused EventSub/router/catalogue tests (not executed).
+
 ## 2026-12-27 — Native Twitch Polls EventSub integration
 - Added begin/progress/end EventSub normalization with validated poll choices, vote counts, voting configuration and end-state winner metadata; wired optional broadcaster subscriptions, runtime `Poll` envelopes, native action filters and `channel:read:polls` consent. Added focused EventSub/router/catalogue tests (not executed).
 
