@@ -5809,6 +5809,14 @@ class HypeTrainEventSubTests(unittest.TestCase):
         self.assertEqual(event.event_type, "channel.hype_train.end")
 
 
+    def test_poll_rejects_non_string_subscription_type(self):
+        from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
+        frame = {"metadata":{"message_id":"poll-invalid","message_type":"notification",
+                "subscription_type":{"unexpected":"mapping"},"subscription_version":"1"},
+            "payload":{"event":{"broadcaster_user_id":"123"}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame, broadcaster_user_id="123")
+
 class TwitchPollEventSubTests(unittest.TestCase):
     def poll_frame(self, event_type="channel.poll.progress"):
         return {"metadata":{"message_id":"poll-delivery","message_type":"notification",

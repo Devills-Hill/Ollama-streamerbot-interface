@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden Twitch Poll EventSub type handling
+- Poll normalization now checks that subscription_type is a string before set membership, converting malformed object/list event types into TwitchEventSubError. Added a focused malformed-envelope regression; tests added, not executed.
+
 ## 2026-12-27 — Harden Hype Train EventSub malformed-type handling
 - Hype Train notification types and contribution kinds now validate string types before set membership, ensuring malformed list/dict payloads raise TwitchEventSubError rather than leaking TypeError. Added focused regressions; tests added, not executed.
 
