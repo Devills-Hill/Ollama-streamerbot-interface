@@ -4896,6 +4896,31 @@ class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
 
 
 class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
+    def test_retired_session_stops_initial_subscription_sequence(self):
+        client = None
+        class ReplacingReconciler:
+            def __init__(self):
+                self.calls = 0
+            def reconcile_subscriptions(self, specs, **kwargs):
+                self.calls += 1
+                client._session_generation += 1
+                return {
+                    "matched": [{"subscription_id": "chat-subscription"}],
+                    "created": [], "missing": [],
+                }
+
+        reconciler = ReplacingReconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=reconciler, on_event=lambda event: True,
+        )
+
+        result = client._subscribe("session-1")
+
+        self.assertEqual(result, {})
+        self.assertEqual(reconciler.calls, 1)
+        self.assertEqual(client._optional_subscription_specs, {})
+
     def test_stale_session_cannot_publish_broadcaster_aggregate_health(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
