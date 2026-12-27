@@ -2972,12 +2972,18 @@ class NativeActionService:
                 context.variables.set("twitchStreamMarkerOutcomeUnknown",unknown)
                 if unknown: return StepExecutionOutcome("Stream marker outcome unknown. Inspect VOD markers before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
                 return StepExecutionOutcome("Twitch rejected stream marker creation.")
+            marker_id = result.get("marker_id") if isinstance(result, dict) else None
+            marker_user_id = result.get("user_id") if isinstance(result, dict) else None
+            if (not isinstance(marker_id, str) or not marker_id or len(marker_id) > 128
+                    or marker_user_id != bid):
+                context.variables.set("twitchStreamMarkerOutcomeUnknown", True)
+                return StepExecutionOutcome(
+                    "Stream marker outcome unknown. Inspect VOD markers before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                )
             context.variables.set("twitchStreamMarkerCreated",True)
-            values={}
-            if isinstance(result,dict): values.update(result)
-            # Transport metadata may enrich the result, but cannot contradict
-            # the executor's confirmed mutation or its validated target.
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
+            values = {key: result[key] for key in ("marker_id", "created_at", "position_seconds", "description") if key in result}
+            values.update({"confirmed": True, "broadcaster_id": bid, "outcome_unknown": False})
             return StepExecutionOutcome(result=values,has_result=True)
 
         def twitch_clip_create(config,context,cancellation):
@@ -3000,11 +3006,20 @@ class NativeActionService:
                 context.variables.set("twitchClipOutcomeUnknown",unknown)
                 if unknown: return StepExecutionOutcome("Clip creation outcome unknown. Check Twitch Clips before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
                 return StepExecutionOutcome("Twitch rejected clip creation.")
+            clip_id = result.get("clip_id") if isinstance(result, dict) else None
+            returned_broadcaster_id = result.get("broadcaster_id") if isinstance(result, dict) else None
+            if (not isinstance(clip_id, str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", clip_id) is None
+                    or returned_broadcaster_id != bid):
+                context.variables.set("twitchClipOutcomeUnknown", True)
+                return StepExecutionOutcome(
+                    "Clip creation outcome unknown. Check Twitch Clips before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                )
             context.variables.set("twitchClipCreated",True)
-            values={}
-            if isinstance(result,dict): values.update(result)
-            # Keep authoritative execution state outside transport control.
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
+            values = {"clip_id": clip_id, "broadcaster_id": bid, "confirmed": True, "outcome_unknown": False}
+            edit_url = result.get("edit_url")
+            if isinstance(edit_url, str) and edit_url.startswith("https://clips.twitch.tv/") and len(edit_url) <= 2048:
+                values["edit_url"] = edit_url
             return StepExecutionOutcome(result=values,has_result=True)
 
         def twitch_channel_set_language(config,context,cancellation):
