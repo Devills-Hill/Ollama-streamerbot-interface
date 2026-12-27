@@ -4992,3 +4992,39 @@ class TwitchCheerPayloadBoundsRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.cheer",
             data={"bits": 10, "message": "cheer"})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchAdBreakPayloadBoundsRegressionTests(unittest.TestCase):
+    def test_ad_break_rejects_invalid_duration_without_filter(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+            data={"duration_seconds": 86401, "is_automatic": False})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_ad_break_rejects_non_boolean_automatic_flag_without_filter(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+            data={"duration_seconds": 30, "is_automatic": 1})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_ad_break_accepts_valid_unfiltered_payload(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+            data={"duration_seconds": 30, "is_automatic": True})
+        self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchRewardRedemptionCostBoundsRegressionTests(unittest.TestCase):
+    def test_redemption_rejects_oversized_reward_cost(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+            data={"reward": {"id": "reward", "title": "Reward", "cost": 10_000_001},
+                "status": "unfulfilled"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_redemption_rejects_oversized_configured_cost(self):
+        trigger = {"type": "channel.reward_redemption", "config": {"minimum_cost": 10_000_001}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+            data={"reward": {"id": "reward", "title": "Reward", "cost": 10},
+                "status": "unfulfilled"})
+        self.assertFalse(matches_trigger(trigger, event))
