@@ -1,3 +1,7 @@
+## 2026-12-27 — Separate Twitch warning message and reason filters
+- Fixed warning trigger matching so `message_contains` checks the warned message while `reason_contains` independently checks the moderator's reason; both filters can now be combined without cross-comparison.
+- Supports normalized nested message text and legacy message/text fields. Added focused regression coverage; tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Canonical Twitch moderation event matching
 - Fixed a mismatch where dashboard-saved full EventSub event names were rejected by runtime filters for message moderation, chat clearing and warnings; retained short aliases for older saved configurations.
 - Added focused router coverage for canonical dashboard values. Tests have not been executed in this remote-only session.
