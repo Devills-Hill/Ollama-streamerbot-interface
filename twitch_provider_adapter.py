@@ -265,7 +265,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 or any(not isinstance(data.get(key), str) or not data[key].strip()
                        for key in required)):
             raise ValueError("Normalized Twitch unban-request event has incomplete participant identity.")
-        if not is_create and data.get("status") not in {"approved", "denied"}:
+        if not is_create and (not isinstance(data.get("status"), str) or data["status"] not in {"approved", "denied"}):
             raise ValueError("Normalized Twitch unban-request resolution has an invalid status.")
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "UnbanRequestCreated" if is_create else "UnbanRequestResolved",
@@ -286,7 +286,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if (data.get("broadcaster_user_id") != event.channel_id
                 or any(not isinstance(data.get(key), str) or not data[key].strip()
                        for key in required)
-                or status not in allowed_statuses):
+                or not isinstance(status, str) or status not in allowed_statuses):
             raise ValueError("Normalized Twitch suspicious-user event has incomplete identity or status.")
         if is_message:
             message = data.get("message")
@@ -595,7 +595,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     or not isinstance(data.get("level"), int)
                     or not isinstance(data.get("category"), str)):
                 raise ValueError("Normalized Twitch AutoMod hold is incomplete.")
-        elif data.get("status") not in {"approved", "denied"}:
+        elif not isinstance(data.get("status"), str) or data["status"] not in {"approved", "denied"}:
             raise ValueError("Normalized Twitch AutoMod decision is invalid.")
         return {
             "timestamp": event.occurred_at, "source": "Twitch",

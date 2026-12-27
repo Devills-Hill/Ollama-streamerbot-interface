@@ -3108,3 +3108,57 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
     def test_chat_notification_does_not_infer_anonymous_when_state_is_absent(self):
         mapped = normalized_twitch_event_to_runtime(self.make_event(None))
         self.assertIsNone(mapped["data"]["chatter"]["isAnonymous"])
+
+
+class NativeTwitchMalformedStatusTypeTests(unittest.TestCase):
+    def _event(self, event_type, data):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100",
+            occurred_at="2026-12-27T07:30:00Z", delivery_id="malformed-status",
+            data=data,
+        )
+
+    def test_unban_request_resolution_rejects_non_string_status(self):
+        base = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "request_id": "request-1",
+            "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+            "moderator_user_id": "300", "moderator_user_login": "mod",
+            "moderator_user_name": "Moderator",
+        }
+        for status in (None, [], {}, 1):
+            with self.subTest(status=status):
+                data = {**base, "status": status}
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(
+                        self._event("channel.unban_request.resolve", data))
+
+    def test_suspicious_user_rejects_non_string_status(self):
+        base = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "user_id": "200",
+            "user_login": "viewer", "user_name": "Viewer",
+            "moderator_user_id": "300", "moderator_user_login": "mod",
+            "moderator_user_name": "Moderator",
+        }
+        for status in (None, [], {}, 1):
+            with self.subTest(status=status):
+                data = {**base, "low_trust_status": status}
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(
+                        self._event("channel.suspicious_user.update", data))
+
+    def test_automod_decision_rejects_non_string_status(self):
+        base = {
+            "broadcaster_user_id": "100", "moderator_user_id": "300",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+            "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+            "message_id": "message-1", "message": {"text": "hello"},
+        }
+        for status in (None, [], {}, 1):
+            with self.subTest(status=status):
+                data = {**base, "status": status}
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(
+                        self._event("automod.message.update", data))
