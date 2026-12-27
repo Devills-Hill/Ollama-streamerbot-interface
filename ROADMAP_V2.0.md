@@ -1,3 +1,6 @@
+## 2026-12-27 — Connect group points awards to the application membership store
+- Native Actions now supplies a default membership-group inventory resolver backed by its application-owned MembershipGroupStore, so points.award_group works without custom dependency injection while retaining explicit resolver overrides. Added an end-to-end executor regression for account-scoped group awards; tests not executed.
+
 ## 2026-12-27 — Exercise membership conditions after Twitch trigger routing
 - Strengthened the dispatch integration regression: the captured Twitch follow context now executes a real Native Action membership condition with a child step against the persisted group, asserting successful engine completion. This verifies event identity propagation, resolver wiring and condition-engine evaluation as one path; tests not executed.
 
