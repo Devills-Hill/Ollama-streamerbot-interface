@@ -390,3 +390,7 @@
 
 ## 2026-12-27 — Tighten Twitch redemption update lifecycle
 - Redemption update notifications now require a terminal status (fulfilled or canceled); unfulfilled/unknown states remain valid only for creation notifications. Added regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch cumulative gifted-sub totals
+- Gifted-sub notifications now reject a cumulative gift total lower than the number of gifts in the current event, while preserving valid equal and higher totals. Added regression coverage. Tests added, not executed.

@@ -468,6 +468,9 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
                 or not isinstance(data.get("total"), int)
                 or data["total"] < 1 or data["total"] > 10000000):
             raise TwitchEventSubError("EventSub gifted subscription details are incomplete.")
+        cumulative_total = data.get("cumulative_total")
+        if cumulative_total is not None and cumulative_total < data["total"]:
+            raise TwitchEventSubError("EventSub cumulative gift total cannot be below this event's gift total.")
         # Anonymous gifts must not expose partial gifter identity. Named
         # gifts require a complete, validated identity tuple.
         identity_fields = ("user_id", "user_login", "user_name")

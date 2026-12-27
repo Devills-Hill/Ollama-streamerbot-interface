@@ -1001,6 +1001,27 @@ class TwitchEventSubTests(unittest.TestCase):
                     invalid, broadcaster_user_id="channel-1",
                 )
 
+    def test_subscription_gift_cumulative_total_cannot_be_below_event_total(self):
+        from twitch_eventsub import normalize_subscription_notification
+        frame = {
+            "metadata": {"message_id": "gift-total-1", "message_type": "notification",
+                         "subscription_type": "channel.subscription.gift",
+                         "subscription_version": "1",
+                         "message_timestamp": "2026-12-26T12:00:00Z"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "gifter-1",
+                "user_login": "gifter", "user_name": "Gifter", "tier": "1000",
+                "is_anonymous": False, "total": 5, "cumulative_total": 5,
+            }},
+        }
+        event = normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.data["cumulative_total"], 5)
+        invalid = json.loads(json.dumps(frame))
+        invalid["payload"]["event"]["cumulative_total"] = 4
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(invalid, broadcaster_user_id="channel-1")
+
     def test_broadcaster_subscription_client_uses_its_own_user_token(self):
         class TokenProvider:
             def get_valid_access_token(self): return "broadcaster-user-token"
