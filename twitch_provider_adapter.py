@@ -1346,7 +1346,6 @@ class NativeTwitchProviderAdapter:
         else:
             self._websocket.broadcaster_subscription_client = broadcaster_subscription_client
         reporter = self._lifecycle_reporter
-        self._lifecycle_reporter = None
 
         def worker_status(state, detail=""):
             try:
@@ -1366,6 +1365,11 @@ class NativeTwitchProviderAdapter:
                          else ProviderLifecycleState.ERROR)
 
         self._websocket.start(on_status=worker_status)
+        # Keep the operation reporter if start() raises so the registry can
+        # observe a later retry; once the transport owns the callback, the
+        # closure becomes the sole reporter for this connection lifecycle.
+        if self._lifecycle_reporter is reporter:
+            self._lifecycle_reporter = None
         try:
             self._start_redemption_reconciliation()
         except BaseException as startup_error:
