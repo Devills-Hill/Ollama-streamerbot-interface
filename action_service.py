@@ -213,6 +213,8 @@ class NativeActionService:
         if twitch_chat_mode_update is not None and not callable(twitch_chat_mode_update):
             raise ValueError("Twitch chat mode updater must be callable.")
         self.twitch_chat_mode_update = twitch_chat_mode_update
+        if twitch_blocked_term_update is not None and not callable(twitch_blocked_term_update):
+            raise ValueError("Twitch blocked-term updater must be callable.")
         self.twitch_blocked_term_update = twitch_blocked_term_update
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
