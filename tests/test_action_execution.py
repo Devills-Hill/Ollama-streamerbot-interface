@@ -700,6 +700,37 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.variables.lookup("negative").value, -2)
         self.assertEqual(context.variables.lookup("large").value, 2)
 
+    def test_core_variable_round_supports_precision_and_negative_digits(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"price": 12.3456, "whole": 1267, "bankers": 2.5})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("round-price", "core.variables.round", {"name": "price", "digits": 2}),
+            step("round-whole", "core.variables.round", {"name": "whole", "digits": -2}),
+            step("round-bankers", "core.variables.round", {"name": "bankers"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("price").value, 12.35)
+        self.assertEqual(context.variables.lookup("whole").value, 1300)
+        self.assertEqual(context.variables.lookup("bankers").value, 2)
+
+    def test_core_variable_round_rejects_invalid_digits_and_non_numeric_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"price": 12.3456, "enabled": True})
+        for digits in (True, 1.5, 16, -16):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("round-invalid", "core.variables.round", {"name": "price", "digits": digits}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+            self.assertEqual(context.variables.lookup("price").value, 12.3456)
+        for name in ("missing", "enabled"):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("round-invalid-value", "core.variables.round", {"name": name}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
