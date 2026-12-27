@@ -2304,3 +2304,7 @@
 ## 2026-12-27 — Support worker-initiated graceful shutdown
 - `stop_workers()` now skips joining the calling consumer thread when invoked from a dispatch handler. It signals the normal drain, returns `False` while that consumer is still active, and allows a later external call to finalize lifecycle cleanup instead of raising Python's self-join `RuntimeError`.
 - Added a regression test that requests shutdown from inside a handler and verifies the worker exits and shutdown can subsequently be finalized. Test added, not executed.
+
+## 2026-12-27 — Preserve large integer support in JSON array sorting
+- Core Array Sort now applies finite-number validation only to floating-point values. Python integers are arbitrary precision and JSON-serializable within the action size limit; they no longer pass through `math.isfinite()`'s float conversion, which could overflow for valid large integers.
+- Added an engine regression test sorting positive and negative 401-digit integers. Test added, not executed.
