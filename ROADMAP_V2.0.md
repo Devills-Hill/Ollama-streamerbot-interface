@@ -1,3 +1,7 @@
+## 2026-12-27 — Unban-request moderator filters in dashboard
+- Extended the native moderation trigger editor with unban-request appeal text, resolution text, and resolving moderator ID/login filters; all fields persist through the existing trigger config serializer.
+- Added a dashboard source regression test. Tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Unban-request moderator identity filters
 - Added optional moderator user ID/login matching for unban-request resolution events; filters are case-insensitive for login and fail closed on create events or mismatches.
 - Added focused router regression coverage. Tests have not been executed in this remote-only session.
