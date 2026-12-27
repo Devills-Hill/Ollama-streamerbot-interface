@@ -6641,7 +6641,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Native Twitch channel title update
 - Added `twitch.channel.set_title` end-to-end: strict persisted config validation, dashboard editor/help, runtime executor, broadcaster identity/scope checks and Helix Modify Channel Information transport.
 - Requested `channel:manage:broadcast` as an optional broadcaster OAuth scope, preserving existing required broadcaster permissions. Mutation transport/5xx failures are explicitly treated as unknown outcomes and are never automatically retried.
-- The executor publishes confirmed/unknown outcome flags. Focused transport and action tests remain to be added; not executed in this connector-only session.
+- The executor publishes confirmed/unknown outcome flags. Added focused Helix transport, executor, persisted-config and dashboard contract regressions. Tests are not executed in this connector-only session.
 
 ## 2026-12-27 — Core JSON selector cancellation
 - Updated `core.json.object-pick` to poll cancellation while validating selector keys, rather than validating the entire selector array in one uninterruptible pass. Target variables remain unchanged when cancellation arrives during validation.
