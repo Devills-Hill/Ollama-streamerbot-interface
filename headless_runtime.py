@@ -208,6 +208,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_user_profile_lookup=self.get_twitch_user_profile,
             twitch_channel_info_lookup=self.get_twitch_channel_info,
             twitch_channel_title_update=self.set_twitch_channel_title,
+            twitch_channel_category_update=self.set_twitch_channel_category,
             twitch_viewer_count_lookup=self.get_twitch_channel_viewer_count,
             twitch_subscriber_count_lookup=self.get_twitch_channel_subscriber_count,
             twitch_follower_count_lookup=self.get_twitch_channel_follower_count,
@@ -4730,6 +4731,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
         token = oauth.get_valid_access_token()
         self._get_native_twitch_helix_client().update_channel_title(broadcaster_id, title, token)
+
+
+    def set_twitch_channel_category(self,broadcaster_id: str,game: str)->dict[str,str]:
+        """Change category using the matching broadcaster's explicit OAuth grant."""
+        adapter=self.native_twitch_adapter
+        oauth=getattr(adapter,"broadcaster_oauth",None) if adapter is not None else None
+        if oauth is None: raise PermissionError("A connected broadcaster account is required.")
+        status=oauth.store.status(); scopes=status.get("scopes") if isinstance(status,dict) else None
+        if not isinstance(status,dict) or status.get("connected") is not True or status.get("user_id")!=broadcaster_id or not isinstance(scopes,list) or "channel:manage:broadcast" not in scopes:
+            raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
+        helix=self._get_native_twitch_helix_client()
+        game_id=game if game.isdigit() else helix.resolve_game_id(game)["game_id"]
+        helix.update_channel_category(broadcaster_id,game_id,oauth.get_valid_access_token())
+        return {"game_id":game_id}
 
     def get_twitch_channel_info(self, broadcaster_id: str):
         """Return minimized public channel metadata when native viewer lookup is enabled."""
