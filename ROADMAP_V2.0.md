@@ -204,3 +204,6 @@
 
 ## 2026-12-27 — Correct Twitch chat-clear and message-delete trigger names
 - Fixed native EventSub suffix composition so cleared-user messages, full chat clear, and deleted-message envelopes emit the exact existing Action trigger identifiers instead of malformed doubled suffixes. Existing runtime dispatch matrix covers all three cases; tests not executed.
+
+## 2026-12-27 — Verify nested moderator identity from real EventSub envelope shape
+- Adjusted the native lifecycle dispatch matrix to model Shield Mode's nested moderator object rather than a synthetic flat ID, asserting the generic Action event carries the actual moderator actor. Test added, not executed.
