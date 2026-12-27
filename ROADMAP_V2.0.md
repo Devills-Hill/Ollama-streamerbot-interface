@@ -1,3 +1,7 @@
+- 2026-12-27 — Moderator, VIP and Shield Mode payload validation
+- Enforce broadcaster/channel scope and required affected-user or moderator identity, validate optional logins/display names and lifecycle timestamps, and reject unknown event suffixes. Added seven regression tests.
+- Tests added but not executed.
+
 - Follow-up correction — AutoMod EventSub message identity
 - Use Twitch's top-level `message_id` alongside nested `message.text`; the nested message object does not carry the message ID. Updated AutoMod regression fixtures to match the EventSub payload shape.
 
