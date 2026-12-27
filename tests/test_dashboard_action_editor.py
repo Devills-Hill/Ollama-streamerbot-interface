@@ -284,3 +284,13 @@ def test_core_variable_power_is_available_in_dashboard_editor():
     assert '<option value="core.variables.power">Core · Power execution variable</option>' in html
     assert 'type==="core.variables.power")config={name:value||"counter",amount:2}' in app
     assert '"core.variables.power":{purpose:"Raises a numeric execution variable to a power."' in app
+
+
+def test_core_variable_round_is_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.round">Core · Round execution variable</option>' in html
+    assert 'type==="core.variables.round")config={name:value||"counter",digits:0}' in app
+    assert 'step.type==="core.variables.round"' in app
+    assert 'Decimal places (negative rounds to tens/hundreds)' in app
+    assert '"core.variables.round":{purpose:"Rounds a numeric execution variable to a chosen decimal precision."' in app
