@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch chat sender fallback coverage
+- Added focused tests proving explicit fallback is used when the selected bot account lacks `user:write:chat`, and that fallback is still blocked when the alternate broadcaster account lacks the required scope. Both cases verify delivery/no-delivery and prevent accidental duplicate sends.
+- Tests added but not executed.
+
 - 2026-12-27 — Chat sender dashboard parity
 - Dashboard chat.send/chat.reply editor now applies Twitch's 500-character limit consistently. Added UI regression assertions for bot/broadcaster selection and explicit fallback controls, and aligned the stale platform assertion with the currently exposed Twitch-only sender UI.
 - Tests adjusted but not executed.
