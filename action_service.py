@@ -721,6 +721,10 @@ class NativeActionService:
                 if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
                         or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
                         or not isinstance(value, str) or not value.strip() or len(value) > 500
+                        or (operation == "delete" and (
+                            not value.isascii() or not value.isdecimal() or not 1 <= len(value) <= 64
+                        ))
+                        or (operation == "add" and any(ord(char) < 32 or ord(char) == 127 for char in value))
                         or not callable(safety_check) or not _safety_check_allows(safety_check)):
                     return StepExecutionOutcome("Blocked term or runtime authorization is invalid.")
                 final_safety_check = execution_safety_check(context, cancellation, safety_check)
