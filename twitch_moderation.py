@@ -715,7 +715,9 @@ class TwitchModerationClient:
 
     def manage_automod_message(self, message_id: str, action: str) -> DeliveryResult:
         """Approve or deny a held AutoMod message using the moderator grant."""
-        if (not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 256
+        if (not isinstance(message_id, str) or not message_id.isascii()
+                or not 1 <= len(message_id) <= 256
+                or any(ord(char) < 33 or ord(char) == 127 for char in message_id)
                 or not isinstance(action, str) or action not in ("ALLOW", "DENY")):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Held message ID or AutoMod decision is invalid.")
         scope = "moderator:manage:automod"
