@@ -171,6 +171,28 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 action("miss", "chat.command", config={"command": "!song", **config}),
             ]), [])
 
+    def test_chat_command_context_exposes_parsed_command_and_arguments(self):
+        router = NativeActionTriggerRouter()
+        event = self.event(text="!song play Daft Punk", delivery_id="command-context")
+        matches = router.route(event, [
+            action("command-context", "chat.command", config={"command": "!song"}),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["command"], "!song")
+        self.assertEqual(arguments["commandName"], "song")
+        self.assertEqual(arguments["arguments"], "play Daft Punk")
+        self.assertEqual(arguments["argumentCount"], 3)
+
+        ordinary_chat = self.event(text="hello there", delivery_id="ordinary-chat")
+        ordinary_matches = router.route(ordinary_chat, [
+            action("ordinary-chat", "chat.message"),
+        ])
+        self.assertEqual(len(ordinary_matches), 1)
+        ordinary_arguments = ordinary_matches[0][1].arguments.snapshot()
+        self.assertNotIn("command", ordinary_arguments)
+        self.assertNotIn("arguments", ordinary_arguments)
+
     def test_chat_command_argument_count_and_position_filters(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
