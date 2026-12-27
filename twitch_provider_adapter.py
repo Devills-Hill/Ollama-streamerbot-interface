@@ -1909,6 +1909,11 @@ class NativeTwitchProviderAdapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
         return self._moderation_client.delete_chat_message(message_id)
 
+    def set_shield_mode(self, enabled: bool) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.set_shield_mode(enabled)
+
     def set_slow_mode(self, enabled: bool, wait_time: int = 30) -> DeliveryResult:
         if self._moderation_client is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
