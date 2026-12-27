@@ -3602,13 +3602,26 @@ class NativeActionService:
                     or type(first) is not int or not 1 <= first <= 50
                     or (after is not None and (not isinstance(after, str) or not after or len(after) > 512))
                     or not isinstance(base, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", base)
-                    or set(config) - {"reward_id", "status", "first", "after", "variable_name"}):
+                    or (config.get("redemption_id") is not None and (
+                        not isinstance(config.get("redemption_id"), str)
+                        or not config["redemption_id"].strip()
+                        or len(config["redemption_id"]) > 256
+                        or not config["redemption_id"].isascii()
+                        or any(ord(char) < 33 or ord(char) > 126
+                               for char in config["redemption_id"])))
+                    or set(config) - {"reward_id", "redemption_id", "status", "first", "after", "variable_name"}):
                 return StepExecutionOutcome("Redemption lookup configuration is invalid.")
             if cancellation.is_set():
                 return StepExecutionOutcome("Redemption lookup was cancelled.")
             try:
+                lookup_options = {"status": status, "first": first, "after": after}
+                # Supplying redemption_id switches the Helix lookup to an
+                # exact identity query, making it suitable for reconciling an
+                # update whose PATCH acknowledgement was lost.
+                if config.get("redemption_id") is not None:
+                    lookup_options["redemption_id"] = config["redemption_id"].strip()
                 page = self.twitch_redemptions_lookup(
-                    bid, reward_id.strip(), status=status, first=first, after=after,
+                    bid, reward_id.strip(), **lookup_options,
                 )
             except (PermissionError, ValueError, RuntimeError, OSError) as exc:
                 return StepExecutionOutcome(str(exc)[:300] or "Twitch redemption lookup failed.")
