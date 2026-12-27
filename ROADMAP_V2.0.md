@@ -6671,3 +6671,9 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ### Native Twitch content-classification labels
 - Added `twitch.channel.set_content_classification_labels` to the persisted native action allowlist with strict supported-label and boolean-state validation.
 - Wired broadcaster identity/scope checks through the headless runtime and Native Actions executor; uncertain Helix writes are surfaced without retries.
+
+
+## 2026-12-27 — Native Twitch action discoverability contract
+- Audited the complete Native Twitch action help catalogue against the dashboard sub-action picker: all 13 implemented Twitch action types are selectable, including channel reads, follow-age lookup, channel mutations, clip creation and stream markers.
+- Added a regression contract that derives Twitch action types from the editor help catalogue and verifies picker options plus editor dispatch references, preventing future runtime/editor actions from silently becoming undiscoverable.
+- Bumped the dashboard app.js cache token. Tests added but not executed in this connector-only session.
