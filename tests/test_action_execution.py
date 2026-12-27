@@ -524,6 +524,41 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.variables.lookup("coins").value, 10)
 
+    def test_core_variable_multiply_supports_default_and_fractional_amounts(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 10, "scale": 2.5})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("multiply", "core.variables.multiply", {"name": "coins", "amount": 3}),
+            step("multiply-fraction", "core.variables.multiply", {
+                "name": "scale", "amount": 0.4,
+            }),
+            step("multiply-default", "core.variables.multiply", {"name": "new-value"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("coins").value, 30)
+        self.assertEqual(context.variables.lookup("scale").value, 1.0)
+        self.assertEqual(context.variables.lookup("new-value").value, 0)
+
+    def test_core_variable_multiply_rejects_boolean_and_non_numeric_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 10, "enabled": True})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("multiply", "core.variables.multiply", {
+                "name": "coins", "amount": True,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.variables.lookup("coins").value, 10)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("multiply", "core.variables.multiply", {
+                "name": "enabled", "amount": 2,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
