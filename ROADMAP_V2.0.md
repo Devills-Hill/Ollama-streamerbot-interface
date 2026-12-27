@@ -6913,3 +6913,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Optional recovery attempt history remains monotonic on success
 - Captured retry attempt state before subscription reconciliation so successful contract publication cannot erase the attempt count before the recovery history record is written.
 - Added regression coverage for recovery succeeding after three prior attempts. Tests added, not executed.
+
+
+## 2026-12-27 — Twitch chat subscription Unicode boundary
+- Hardened both native chat EventSub subscription builders to reject unpaired Unicode surrogates in broadcaster, bot and session identifiers before constructing provider requests.
+- Added a focused regression across both builders and all three identity fields. Tests added, not executed.
