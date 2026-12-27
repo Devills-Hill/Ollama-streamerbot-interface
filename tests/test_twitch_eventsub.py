@@ -4774,6 +4774,43 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         client._retry_unavailable_optional_subscriptions()
         self.assertEqual(client._optional_retry_state, {})
 
+    def test_optional_recovery_registration_preserves_healthy_sibling_contracts(self):
+        class Reconciler:
+            def reconcile_subscriptions(self, specs, **kwargs):
+                return {"matched": [{"type": specs[0]["type"]}]}
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        reconciler = Reconciler()
+        healthy = {
+            "type": "channel.follow", "version": "2",
+            "condition": {"broadcaster_user_id": "channel-1"},
+        }
+        recovering = {
+            "type": "channel.raid", "version": "1",
+            "condition": {"to_broadcaster_user_id": "channel-1"},
+        }
+        client._session_id = "session-1"
+        client._session_generation = 5
+        client._optional_subscription_specs = {
+            "broadcaster_events": (reconciler, [healthy, recovering]),
+        }
+
+        client._subscribe_optional(
+            "broadcaster_events", None, {},
+            desired_specs=[recovering], reconciliation_client=reconciler,
+            expected_session_generation=5, session_id="session-1",
+        )
+
+        registered = client._optional_subscription_specs["broadcaster_events"][1]
+        self.assertEqual(
+            {spec["type"] for spec in registered},
+            {"channel.follow", "channel.raid"},
+        )
+        self.assertEqual(registered[0], healthy)
+
     def test_stale_optional_setup_does_not_register_or_execute_contracts(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
