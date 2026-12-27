@@ -787,7 +787,9 @@ class TwitchModerationClient:
                             and isinstance(records[0], dict)
                             and records[0].get("text") == value
                             and isinstance(records[0].get("id"), str)
-                            and records[0]["id"]):
+                            and 1 <= len(records[0]["id"]) <= 64
+                            and records[0]["id"].isascii()
+                            and all(ch.isalnum() or ch in "_-" for ch in records[0]["id"])):
                         raise ValueError("ack")
                 except (ValueError, TypeError, json.JSONDecodeError, requests.RequestException):
                     return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term creation acknowledgement could not be verified.")
