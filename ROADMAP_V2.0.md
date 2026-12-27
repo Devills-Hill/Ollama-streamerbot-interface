@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch redemption identity consistency
+- Added a dedicated redemption-ID validator requiring bounded printable ASCII tokens. Applied it consistently to EventSub creation/update validation, persisted redemption keys, pending delivery journals, and reconciliation checkpoints so non-ASCII or whitespace-bearing IDs cannot enter durable state. Added creation/update regression cases.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch redemption mutation identity validation
 - Tightened both direct redemption updates and reconciliation: broadcaster IDs are bounded numeric Twitch IDs; reward and redemption IDs must be bounded printable ASCII tokens without whitespace or control characters. Invalid identifiers are rejected before any Helix mutation or exact-state lookup. Added regression coverage for malformed IDs and oversized broadcaster IDs.
 - Tests added but not executed.
