@@ -989,7 +989,7 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Chat mode or enabled flag is invalid.")
         if mode == "follower" and (isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 129600):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Follower-only duration must be between 0 and 129600 minutes.")
-        if mode == "non_moderator_delay" and (isinstance(duration, bool) or duration not in (2, 4, 6)):
+        if mode == "non_moderator_delay" and (isinstance(duration, bool) or not isinstance(duration, int) or duration not in (2, 4, 6)):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Non-moderator chat delay must be 2, 4 or 6 seconds.")
         moderator_id = _authorized_moderator_id_for_scope(self.oauth, "moderator:manage:chat_settings")
         if moderator_id is None:
