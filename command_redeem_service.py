@@ -493,7 +493,8 @@ class NativeDispatchService:
         ]
         if len(matches) != 1:
             return False, "unmatched_or_ambiguous"
-        if matches[0].get("mode") not in {"fixed_template", "ai_prompt", "built_in"}:
+        if (type(matches[0].get("mode")) is not str
+                or matches[0]["mode"] not in {"fixed_template", "ai_prompt", "built_in"}):
             return False, "unsupported_mode"
         event_context = {
             "channel": channel_id,
@@ -548,7 +549,8 @@ class NativeDispatchService:
         ]
         if len(matches) != 1:
             return False, "unmatched_or_ambiguous"
-        if matches[0].get("mode") not in {"fixed_template", "ai_prompt", "built_in"}:
+        if (type(matches[0].get("mode")) is not str
+                or matches[0]["mode"] not in {"fixed_template", "ai_prompt", "built_in"}):
             return False, "unsupported_mode"
         redemption_id = context.get("provider_redemption_id")
         # Preserve the provider's opaque redemption key exactly; it is also
