@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch Shield Mode
+- Added a guarded `twitch.shield_mode.set` action and moderator-authorized Helix Shield Mode activation/deactivation with strict response-state verification, active broadcaster/moderator checks, safety/emergency-stop interlocks and ambiguous-outcome retry suppression. Focused tests pending.
+
 - ## 2026-12-27 — Native Twitch non-moderator chat delay
 - Added moderator-scoped Helix non-moderator chat delay (2/4/6 seconds) with guarded native action registration, active-channel/moderator identity and safety checks through the existing runtime path. Added focused transport/action regression coverage (not executed).
 
