@@ -3950,3 +3950,59 @@ class NativeTwitchChatColorAdapterTests(unittest.TestCase):
         result = adapter.set_chat_color("blue")
         self.assertEqual(result.status, "permanent_failure")
         self.assertIn("Dedicated Twitch moderation authorization", result.detail)
+
+
+class NativeTwitchRedemptionRecoveryDashboardDiagnosticsTests(unittest.TestCase):
+    def make_adapter(self, root, socket):
+        credentials = Path(root) / "twitch-app-credentials.json"
+        credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+        credentials.chmod(0o600)
+        return NativeTwitchProviderAdapter(
+            data_dir=root, broadcaster_user_id="channel-1",
+            on_event=lambda event: None, oauth_client=FakeOAuth(),
+            websocket_client=socket, chat_sender=Mock(),
+        )
+
+    def test_diagnostics_publish_bounded_recovery_summary_without_cursor(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = Mock()
+            socket.state = "connected"
+            socket.diagnostics.return_value = {
+                "state": "connected",
+                "notifications": {
+                    "redemption_recovery_checkpoint_count": 1,
+                    "redemption_recovery_interrupted_count": 1,
+                    "redemption_recovery_resumed_count": 0,
+                    "redemption_recovery_progress": {
+                        "reward-1": {
+                            "cursor": "opaque-pagination-cursor",
+                            "first_seen": 1798365600,
+                            "last_seen": 1798365900,
+                            "interrupted": True,
+                        },
+                    },
+                },
+            }
+            adapter = self.make_adapter(root, socket)
+            result = adapter.diagnostics()
+            recovery = result["redemption_recovery"]
+            self.assertEqual(recovery["checkpoint_count"], 1)
+            self.assertEqual(recovery["interrupted_count"], 1)
+            self.assertEqual(recovery["resumed_count"], 0)
+            self.assertEqual(recovery["rewards"], [{
+                "reward_id": "reward-1", "first_seen": 1798365600,
+                "last_seen": 1798365900, "interrupted": True,
+            }])
+            self.assertNotIn("opaque-pagination-cursor", json.dumps(result))
+
+    def test_diagnostics_tolerate_missing_or_malformed_recovery_snapshot(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = Mock()
+            socket.state = "connected"
+            socket.diagnostics.return_value = {"state": "connected", "notifications": []}
+            adapter = self.make_adapter(root, socket)
+            result = adapter.diagnostics()
+            self.assertEqual(result["redemption_recovery"], {
+                "checkpoint_count": 0, "interrupted_count": 0,
+                "resumed_count": 0, "rewards": [],
+            })
