@@ -6951,6 +6951,13 @@ void initialiseDashboardAccess();
       row.append(make("label","Lookup by"),source,make("label","Twitch login"),login,make("label","Twitch user ID"),userId,make("label","Output variable prefix"),output,
        make("p","Enter exactly one Twitch login or numeric user ID. Requires Native Twitch viewer lookup and valid application credentials; private account data is not requested."));
       readStepConfig=()=>({[source.value]:source.value==="login"?login.value.trim():userId.value.trim(),variable_name:output.value.trim()||"twitchUser"});
+
+     }else if(step.type==="twitch.channel.goals"){
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional broadcaster ID";
+      const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchGoals";
+      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Output variable prefix"),output,
+       make("p","Reads active creator goals for the connected broadcaster. Requires the matching channel:read:goals OAuth grant; returns a list and count."));
+      readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),variable_name:output.value.trim()||"twitchGoals"});
      }else if(["twitch.channel.info","twitch.channel.viewer_count","twitch.channel.subscriber_count","twitch.channel.follower_count","twitch.channel.latest_follower"].includes(step.type)){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.title="Enter a numeric Twitch broadcaster ID, or leave blank to use the event channel.";broadcaster.placeholder="Optional numeric broadcaster ID";
       const defaults={"twitch.channel.info":"twitchChannel","twitch.channel.viewer_count":"twitchViewer","twitch.channel.subscriber_count":"twitchSubscribers","twitch.channel.follower_count":"twitchFollowers","twitch.channel.latest_follower":"twitchLatestFollower"};

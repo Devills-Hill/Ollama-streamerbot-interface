@@ -298,6 +298,58 @@ class TwitchHelixClient:
         return users
 
 
+
+    def get_creator_goals(self, broadcaster_id: str, access_token: str) -> list[dict[str, Any]]:
+        """Read active creator goals with the broadcaster's channel:read:goals grant."""
+        ids = self._values([broadcaster_id], "user ID")
+        if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if not isinstance(access_token, str) or not access_token.strip() or len(access_token) > 8192:
+            raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response = self._session.get(
+                "https://api.twitch.tv/helix/goals", params=[("broadcaster_id", ids[0])],
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch creator goals lookup could not reach the API.") from None
+        try:
+            status = response.status_code
+            if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:read:goals.")
+            if status == 429: raise TwitchHelixRateLimitError("Twitch creator goals lookup is rate limited.")
+            if status >= 500: raise TwitchHelixTransientError("Twitch creator goals are temporarily unavailable.")
+            if status != 200: raise TwitchHelixRequestError("Twitch creator goals lookup was rejected.")
+            try: payload = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixRequestError("Twitch creator goals response is invalid or oversized.") from None
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch creator goals response was interrupted.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list) or len(records) > 100:
+            raise TwitchHelixRequestError("Twitch creator goals response has an invalid data list.")
+        goals, seen = [], set()
+        for item in records:
+            if not isinstance(item, dict):
+                raise TwitchHelixRequestError("Twitch creator goals response contains an invalid goal.")
+            goal_id, kind = item.get("id"), item.get("type")
+            description, current, target = item.get("description", ""), item.get("current_amount"), item.get("target_amount")
+            created_at = item.get("created_at")
+            if (not isinstance(goal_id, str) or not goal_id or len(goal_id) > 128 or goal_id in seen
+                    or item.get("broadcaster_id") != ids[0]
+                    or kind not in {"follow", "subscription", "subscription_count", "new_subscription"}
+                    or not isinstance(description, str) or len(description) > 256
+                    or type(current) is not int or current < 0 or type(target) is not int or target < 1
+                    or not isinstance(created_at, str) or len(created_at) > 80):
+                raise TwitchHelixRequestError("Twitch creator goals response contains invalid fields.")
+            seen.add(goal_id)
+            goals.append({"id": goal_id, "type": kind, "description": description,
+                          "current_amount": current, "target_amount": target, "created_at": created_at})
+        return goals
+
     def get_channel_info(self, broadcaster_id: str) -> TwitchChannelInfo | None:
         """Fetch public metadata for one Twitch channel using an app access token."""
         ids = self._values([broadcaster_id], "user ID")

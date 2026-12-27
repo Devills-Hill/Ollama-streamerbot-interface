@@ -102,6 +102,7 @@ class NativeActionService:
         random_source_factory: Callable[[], Any] | None = None,
         twitch_user_profile_lookup: Callable[..., Any] | None = None,
         twitch_channel_info_lookup: Callable[..., Any] | None = None,
+        twitch_creator_goals_lookup: Callable[..., Any] | None = None,
         twitch_viewer_count_lookup: Callable[..., Any] | None = None,
         twitch_subscriber_count_lookup: Callable[..., Any] | None = None,
         twitch_follower_count_lookup: Callable[..., Any] | None = None,
@@ -193,6 +194,7 @@ class NativeActionService:
         if twitch_channel_info_lookup is not None and not callable(twitch_channel_info_lookup):
             raise ValueError("Twitch channel information lookup must be callable.")
         self.twitch_channel_info_lookup = twitch_channel_info_lookup
+        self.twitch_creator_goals_lookup = twitch_creator_goals_lookup
         if twitch_channel_title_update is not None and not callable(twitch_channel_title_update):
             raise ValueError("Twitch channel title updater must be callable.")
         self.twitch_channel_title_update = twitch_channel_title_update
@@ -2666,6 +2668,35 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch follow age could not be resolved.")
             return StepExecutionOutcome(result=values, has_result=True)
 
+
+        def twitch_creator_goals(config, context, cancellation):
+            base = config.get("variable_name", "twitchGoals")
+            context.variables.set(base + "Found", False)
+            if cancellation.is_set() or not callable(self.twitch_creator_goals_lookup):
+                return StepExecutionOutcome("Native Twitch creator goals lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch creator goals lookup.")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    lookup = context.arguments.lookup("broadcaster_id")
+                    channel = context.arguments.lookup("channel_id")
+                    broadcaster_id = lookup.value if lookup.found else channel.value if channel.found else None
+                if not isinstance(broadcaster_id, str) or not broadcaster_id.isdigit() or len(broadcaster_id) > 32:
+                    raise ValueError("A numeric broadcaster ID is required.")
+                goals = self.twitch_creator_goals_lookup(broadcaster_id)
+                context.variables.set(base, goals)
+                context.variables.set(base + "Count", len(goals))
+                context.variables.set(base + "Found", bool(goals))
+                context.variables.set("twitchGoals", goals)
+                context.variables.set("twitchGoalsCount", len(goals))
+                return StepExecutionOutcome(result=goals, has_result=True)
+            except (PermissionError, ValueError, LookupError, OSError, RuntimeError, ConnectionError) as exc:
+                return StepExecutionOutcome(str(exc) or "Twitch creator goals lookup failed.")
+
         def twitch_channel_info(config, context, cancellation):
             """Fetch public broadcaster channel metadata and publish execution-local outputs."""
             context.variables.set(config.get("variable_name", "twitchChannel") + "Found", False)
@@ -3131,6 +3162,7 @@ class NativeActionService:
             ("quote.count", quote_count),
             ("twitch.user.profile", twitch_user_profile),
             ("twitch.channel.info", twitch_channel_info),
+            ("twitch.channel.goals", twitch_creator_goals),
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.poll.create", twitch_poll_create),
             ("twitch.poll.end", twitch_poll_end),
