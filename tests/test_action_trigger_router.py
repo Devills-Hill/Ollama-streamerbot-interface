@@ -2924,6 +2924,24 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
         ]
         self.assertEqual(router.route(event, mismatched), [])
 
+    def test_hype_train_contribution_display_name_filter(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.hype_train.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-contribution-name",
+            data={"top_contributions": [
+                {"user_id": "viewer-a", "user_name": "Bits Viewer",
+                 "type": "bits", "total": 250},
+                {"user_id": "viewer-b", "user_name": "Sub Viewer",
+                 "type": "subscription", "total": 600}]})
+        router = NativeActionTriggerRouter()
+        matching = action("name-match", "channel.hype_train",
+            config={"contribution_user_name": "sub viewer"})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        self.assertEqual(router.route(event, [action("name-miss", "channel.hype_train",
+            config={"contribution_user_name": "Other Viewer"})]), [])
+        self.assertEqual(router.route(event, [action("invalid-name", "channel.hype_train",
+            config={"contribution_user_name": ""})]), [])
+
     def test_hype_train_contribution_filters_reject_malformed_or_missing_data(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.hype_train.progress", channel_id="123", actor_id=None,
