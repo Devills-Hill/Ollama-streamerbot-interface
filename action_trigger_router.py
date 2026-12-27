@@ -48,6 +48,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.shared_chat.begin": {"channel.shared_chat"},
     "channel.shared_chat.update": {"channel.shared_chat"},
     "channel.shared_chat.end": {"channel.shared_chat"},
+    "channel.chat_settings.update": {"channel.chat_settings"},
     "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
@@ -213,6 +214,9 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") == "channel.chat_settings":
+            allowed = common_keys | {"emote_mode", "follower_mode", "follower_mode_duration_minutes",
+                "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode", "unique_chat_mode"}
         elif trigger.get("type") == "channel.shared_chat":
             allowed = common_keys | {"event_types", "host_broadcaster_user_id", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
@@ -681,6 +685,19 @@ class NativeActionTriggerRouter:
             if "minimum_total" in config:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
+                    return False
+        if trigger.get("type") == "channel.chat_settings":
+            if event.provider != "twitch":
+                return False
+            for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode", "unique_chat_mode"):
+                if key in config and not isinstance(config[key], bool):
+                    return False
+                if key in config and event.data.get(key) is not config[key]:
+                    return False
+            for key in ("follower_mode_duration_minutes", "slow_mode_wait_time_seconds"):
+                if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
+                    return False
+                if key in config and event.data.get(key) != config[key]:
                     return False
         if trigger.get("type") == "channel.shared_chat":
             kind = event.event_type.rsplit(".", 1)[-1]
