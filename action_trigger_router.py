@@ -1354,6 +1354,8 @@ class NativeActionTriggerRouter:
                 if not any(choice_matches(choice) for choice in choices):
                     return False
         if trigger.get("type") == "channel.subscription":
+            if event.provider != "twitch":
+                return False
             tier = event.data.get("tier")
             subscription_types = {
                 "channel.subscribe", "channel.subscription.gift",
@@ -1393,6 +1395,8 @@ class NativeActionTriggerRouter:
                         config, event, "user_id", "user_login"):
                     return False
         if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+            if event.provider != "twitch":
+                return False
             reward = event.data.get("reward")
             if not isinstance(reward, Mapping):
                 return False

@@ -1092,3 +1092,7 @@
 
 ## 2026-12-27 — Enforce Twitch provider boundaries for channel triggers
 - Added explicit provider checks to raid, Hype Train, charity, poll, prediction, goal, shared-chat, and shoutout trigger matching. These Twitch EventSub routes now fail closed for non-Twitch envelopes even when no optional identity filter is configured. Added a focused provider-boundary regression test; execution pending.
+
+
+## 2026-12-27 — Close Twitch subscription and reward provider gaps
+- Subscription and Channel Points redemption trigger matching now enforce Twitch provider identity unconditionally, not only when optional user filters are present. Added regression tests for non-Twitch envelopes across subscription and redemption event types; execution pending.

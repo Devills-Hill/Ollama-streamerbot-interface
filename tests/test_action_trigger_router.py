@@ -1552,6 +1552,29 @@ class TwitchEventSubProviderBoundaryTests(unittest.TestCase):
             with self.subTest(event_type=event_type):
                 self.assertEqual(router.route(event, [action("reject", event_type)]), [])
 
+
+class TwitchSubscriptionAndRewardProviderBoundaryTests(unittest.TestCase):
+    def test_subscription_trigger_rejects_non_twitch_provider_without_identity_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="other", platform="other",
+            event_type="channel.subscription.end", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="subscription-provider-boundary",
+            data={"tier": "1000", "is_gift": False})
+        self.assertEqual(router.route(event, [action("reject",
+            "channel.subscription")]), [])
+
+    def test_reward_redemption_trigger_rejects_non_twitch_provider(self):
+        router = NativeActionTriggerRouter()
+        for event_type in ("channel.reward_redemption", "channel.reward_redemption_update"):
+            event = NormalizedEvent(provider="other", platform="other",
+                event_type=event_type, channel_id="100", account_id="100",
+                actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id="reward-provider-boundary-" + event_type.rsplit(".", 1)[-1],
+                data={"reward": {"id": "reward-1", "title": "Test", "cost": 100}})
+            with self.subTest(event_type=event_type):
+                self.assertEqual(router.route(event, [action("reject", event_type)]), [])
+
 if __name__ == "__main__":
     unittest.main()
 
