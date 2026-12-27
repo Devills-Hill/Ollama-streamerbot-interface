@@ -7230,6 +7230,20 @@ void initialiseDashboardAccess();
       const warning=make("p","Destructive: permanently deletes the selected application-owned group and its members.","muted");
       row.append(make("label","Membership group ID (from membership.group.list)"),group,warning);
       readStepConfig=()=>({group_id:group.value.trim()});
+     }else if(step.type==="membership.group.contains"){
+      const group=make("select");group.setAttribute("aria-label","Membership group to check");
+      const configuredGroupId=typeof step.config.group_id==="string"?step.config.group_id:"";
+      const placeholder=make("option","Loading membership groups…");placeholder.value="";group.append(placeholder);
+      void api("/api/v1/membership-groups",{feedback:false}).then(inventory=>{
+       if(!inventory||!Array.isArray(inventory.groups))throw new Error("Invalid membership group inventory.");
+       group.replaceChildren();const empty=make("option","Select a membership group…");empty.value="";group.append(empty);
+       inventory.groups.forEach(item=>{if(!item||typeof item.id!=="string"||typeof item.name!=="string"||!Array.isArray(item.members))return;const option=make("option",item.name+" ("+item.members.length+" members)");option.value=item.id;group.append(option)});
+       if(configuredGroupId&&!inventory.groups.some(item=>item.id===configuredGroupId)){const option=make("option","Unavailable group");option.value=configuredGroupId;group.append(option)}
+       group.value=configuredGroupId;
+      }).catch(()=>{group.replaceChildren();const option=make("option","Membership groups unavailable");option.value="";group.append(option)});
+      row.append(make("label","Check whether the invoking viewer belongs to"),group,
+       make("p","Requires a verified provider, broadcaster account and viewer identity. Result is available as membershipGroupContains.","muted"));
+      readStepConfig=()=>({group_id:group.value.trim()});
      }else if(step.type==="membership.group.clear"){
       const group=make("select");group.setAttribute("aria-label","Membership group to clear");
       const configuredGroupId=typeof step.config.group_id==="string"?step.config.group_id:"";

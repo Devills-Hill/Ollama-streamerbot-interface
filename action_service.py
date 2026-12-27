@@ -1923,6 +1923,31 @@ class NativeActionService:
         def membership_group_remove_member(config, context, cancellation):
             return membership_group_member_change(config, context, cancellation, "remove")
 
+        def membership_group_contains(config, context, cancellation):
+            """Query membership for the verified invoking user without mutating state."""
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            identity = global_user_identity(context)
+            if not all(isinstance(identity.get(key), str) and identity[key].strip()
+                       for key in ("provider", "platform", "account_id", "actor_id")):
+                return StepExecutionOutcome("Membership lookup requires a verified provider, account and invoking-user identity.")
+            member = {"provider": identity["provider"], "platform": identity["platform"],
+                      "account_id": identity["account_id"], "user_id": identity["actor_id"]}
+            try:
+                group_id = config["group_id"]
+                contains = self.membership_group_store.contains(group_id, member)
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Membership group lookup failed.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            context.variables.set("membershipGroupContains", contains)
+            context.variables.set("membershipGroupContainsFound", True)
+            return StepExecutionOutcome(result={
+                "groupId": group_id, "contains": contains,
+                "provider": identity["provider"], "platform": identity["platform"],
+                "accountId": identity["account_id"], "userId": identity["actor_id"],
+            }, has_result=True)
+
         def membership_group_clear(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -2905,6 +2930,7 @@ class NativeActionService:
             ("membership.group.delete", membership_group_delete),
             ("membership.group.add_member", membership_group_add_member),
             ("membership.group.remove_member", membership_group_remove_member),
+            ("membership.group.contains", membership_group_contains),
             ("membership.group.clear", membership_group_clear),
             ("sub_counter.get", sub_counter_get),
             ("sub_counter.set", sub_counter_set),

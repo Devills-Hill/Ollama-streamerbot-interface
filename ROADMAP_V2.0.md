@@ -1,3 +1,6 @@
+## 2026-12-27 — Membership group lookup in native Actions
+- Added read-only membership.group.contains for the verified invoking viewer identity, exposing a boolean result and action variable; added the group picker/editor and focused positive, negative and unverified-identity tests. Tests added, not executed.
+
 ## 2026-12-27 — Native Twitch chat AutoMod hold/review events
 - Added chat-user-scoped EventSub subscriptions and strict normalization for channel.chat.user_message_hold and channel.chat.user_message_update, including approved/denied/invalid outcomes. Wired optional session reconciliation, revocation recovery and aggregate health, runtime ChatMessageHeld/ChatMessageModerationUpdated envelopes, native Action filters and catalogue exposure using existing user:read:chat consent. Focused EventSub and router tests added, not executed.
 

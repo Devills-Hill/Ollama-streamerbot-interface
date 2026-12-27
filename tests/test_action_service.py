@@ -3454,3 +3454,52 @@ class TwitchAnnouncementActionTests(unittest.TestCase):
                 self.assertEqual(calls, [])
             finally:
                 service.shutdown()
+
+
+class MembershipGroupContainsActionTests(unittest.TestCase):
+    def test_contains_queries_verified_invoking_identity_and_publishes_result(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                group = service.membership_group_store.create_group("Regulars")
+                member = {"provider":"twitch","platform":"twitch",
+                    "account_id":"broadcaster-1","user_id":"viewer-7"}
+                service.membership_group_store.add_member(group["id"], member)
+                context = ExecutionContext(
+                    arguments={"actor_identity":{"provider":"twitch","platform":"twitch",
+                        "account_id":"broadcaster-1","actor_id":"viewer-7"}},
+                )
+                outcome = service.executors.get("membership.group.contains")(
+                    {"group_id":group["id"]}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["contains"])
+                self.assertTrue(context.lookup("membershipGroupContains").value)
+                absent = ExecutionContext(arguments={"actor_identity":{
+                    "provider":"twitch","platform":"twitch","account_id":"broadcaster-1","actor_id":"viewer-8"}})
+                result = service.executors.get("membership.group.contains")(
+                    {"group_id":group["id"]}, absent, threading.Event())
+                self.assertFalse(result.result["contains"])
+                self.assertFalse(absent.lookup("membershipGroupContains").value)
+            finally:
+                service.shutdown()
+
+    def test_contains_rejects_unverified_identity(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                group = service.membership_group_store.create_group("Regulars")
+                context = ExecutionContext(arguments={"actor_id":"forged"})
+                result = service.executors.get("membership.group.contains")(
+                    {"group_id":group["id"]}, context, threading.Event())
+                self.assertFalse(result.has_result)
+                self.assertIn("verified", result.message)
+            finally:
+                service.shutdown()
