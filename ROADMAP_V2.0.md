@@ -1088,3 +1088,7 @@
 
 ## 2026-12-27 — Harden Twitch moderation text filters
 - Unban-request message/resolution and suspicious-user message/classification filters now validate configured values and lengths before matching. Malformed configuration fails closed instead of raising attribute/type errors. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Enforce Twitch provider boundaries for channel triggers
+- Added explicit provider checks to raid, Hype Train, charity, poll, prediction, goal, shared-chat, and shoutout trigger matching. These Twitch EventSub routes now fail closed for non-Twitch envelopes even when no optional identity filter is configured. Added a focused provider-boundary regression test; execution pending.

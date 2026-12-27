@@ -1534,6 +1534,24 @@ class TwitchModerationTextFilterValidationTests(unittest.TestCase):
                     self.assertEqual(router.route(event, [action("invalid",
                         "channel.suspicious_user", config={key: invalid})]), [])
 
+
+class TwitchEventSubProviderBoundaryTests(unittest.TestCase):
+    def test_twitch_only_channel_triggers_reject_other_providers(self):
+        router = NativeActionTriggerRouter()
+        twitch_event_types = (
+            "channel.raid", "channel.hype_train", "channel.charity",
+            "channel.poll", "channel.prediction", "channel.goal",
+            "channel.shared_chat", "channel.shoutout",
+        )
+        for event_type in twitch_event_types:
+            event = NormalizedEvent(provider="other", platform="other",
+                event_type=event_type, channel_id="100", account_id="100",
+                actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id="provider-boundary-" + event_type.rsplit(".", 1)[-1],
+                data={})
+            with self.subTest(event_type=event_type):
+                self.assertEqual(router.route(event, [action("reject", event_type)]), [])
+
 if __name__ == "__main__":
     unittest.main()
 

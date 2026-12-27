@@ -893,6 +893,8 @@ class NativeActionTriggerRouter:
                 if index >= argument_count or argument_tokens[index].casefold() != config["argument_equals"].casefold():
                     return False
         if trigger.get("type") == "channel.raid":
+            if event.provider != "twitch":
+                return False
             viewers = event.data.get("viewers")
             if not _matches_twitch_identity_filter(
                     config, event, "source_channel_id", "source_channel_login"):
@@ -916,6 +918,8 @@ class NativeActionTriggerRouter:
             if "maximum_viewers" in config and viewers > config["maximum_viewers"]:
                 return False
         if trigger.get("type") == "channel.hype_train":
+            if event.provider != "twitch":
+                return False
             event_kind = event.event_type.rsplit(".", 1)[-1]
             event_types = config.get("event_types")
             if event_types is not None and (
@@ -1058,6 +1062,8 @@ class NativeActionTriggerRouter:
                 if key in config and event.data.get(key) != config[key]:
                     return False
         if trigger.get("type") == "channel.shared_chat":
+            if event.provider != "twitch":
+                return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
@@ -1097,6 +1103,8 @@ class NativeActionTriggerRouter:
                 if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1 or not isinstance(participants, list) or len(participants) < minimum:
                     return False
         if trigger.get("type") == "channel.shoutout":
+            if event.provider != "twitch":
+                return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
@@ -1182,6 +1190,8 @@ class NativeActionTriggerRouter:
                         and position > config["maximum_position_seconds"]):
                     return False
         if trigger.get("type") == "channel.charity":
+            if event.provider != "twitch":
+                return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
@@ -1204,6 +1214,8 @@ class NativeActionTriggerRouter:
                             config, event, "user_id", "user_login")):
                     return False
         if trigger.get("type") == "channel.goal":
+            if event.provider != "twitch":
+                return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
@@ -1226,6 +1238,8 @@ class NativeActionTriggerRouter:
                         or current * 100 < target * threshold):
                     return False
         if trigger.get("type") == "channel.prediction":
+            if event.provider != "twitch":
+                return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
@@ -1290,6 +1304,8 @@ class NativeActionTriggerRouter:
                 if not any(outcome_matches(outcome) for outcome in outcomes):
                     return False
         if trigger.get("type") == "channel.poll":
+            if event.provider != "twitch":
+                return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
