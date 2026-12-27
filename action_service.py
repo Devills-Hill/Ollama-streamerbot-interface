@@ -2402,7 +2402,14 @@ class NativeActionService:
                     if operation != "update" and amount < 0: raise ValueError("Points amount cannot be negative.")
                     if operation == "award":
                         if not allowed(): raise PermissionError("Runtime safety policy changed.")
-                        balance = self.points_store.award_with_multipliers(definition_id, platform, user_id, amount, reason="native action award")
+                        arguments = context.arguments.snapshot()
+                        group_names = self._resolve_points_membership_group_names(
+                            arguments.get("provider"), platform, arguments.get("account_id"), user_id,
+                        )
+                        balance = self.points_store.award_with_multipliers(
+                            definition_id, platform, user_id, amount, group_names=group_names,
+                            reason="native action award",
+                        )
                     elif operation == "spend":
                         if not allowed(): raise PermissionError("Runtime safety policy changed.")
                         try:
@@ -2466,8 +2473,23 @@ class NativeActionService:
                 # either awards every selected member or none of them.
                 if not allowed():
                     raise PermissionError("Runtime safety policy changed.")
+                membership_snapshot = self.membership_group_store.snapshot()
+                group_names_by_member = {}
+                for member_platform, member_user_id in members:
+                    group_names_by_member[(member_platform, member_user_id)] = [
+                        candidate["name"]
+                        for candidate in membership_snapshot["groups"]
+                        if any(
+                            stored.get("provider") == provider
+                            and stored.get("platform") == platform
+                            and stored.get("account_id") == account_id
+                            and stored.get("user_id") == member_user_id
+                            for stored in candidate["members"]
+                        )
+                    ]
                 awarded = self.points_store.award_many(
                     config["definition_id"], members, amount,
+                    group_names_by_member=group_names_by_member,
                     reason="native action membership group award",
                 )
                 context.variables.set(config.get("variable_name", "pointsAwardedUsers"), awarded)
@@ -3810,6 +3832,25 @@ class NativeActionService:
         ):
             if self.executors.get(kind) is None:
                 self.executors.register(kind, executor)
+
+    def _resolve_points_membership_group_names(
+        self, provider: str, platform: str, account_id: str, user_id: str,
+    ) -> list[str]:
+        """Resolve points multiplier groups from the canonical account-scoped group store."""
+        if not all(type(value) is str and value.strip() for value in (provider, platform, account_id, user_id)):
+            raise ValueError("Verified account and viewer identity are required for points multipliers.")
+        snapshot = self.membership_group_store.snapshot()
+        return [
+            group["name"]
+            for group in snapshot["groups"]
+            if any(
+                member.get("provider") == provider
+                and member.get("platform") == platform
+                and member.get("account_id") == account_id
+                and member.get("user_id") == user_id
+                for member in group["members"]
+            )
+        ]
 
     def _resolve_membership_group_members(self, group_id: str) -> list[dict[str, Any]]:
         """Return a detached, bounded inventory from the application-owned group store."""
