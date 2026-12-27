@@ -1,3 +1,6 @@
+## 2026-12-27 — Enforce RFC3339 date-time separator across EventSub timestamps
+- The shared EventSub timestamp validator now rejects ISO-like timestamps with a space separator while retaining lowercase `t` support. This closes malformed-time acceptance across normalizers using the shared boundary. Added focused format and compatibility tests. Tests added, not executed.
+
 ## 2026-12-27 — Enforce RFC3339 separator for Twitch follow timestamps\n- Follow EventSub timestamps now reject ISO-like values using a space instead of the required date-time separator; lowercase RFC3339 `t` remains accepted. Added a focused malformed timestamp regression. Tests added, not executed.\n\n## 2026-12-27 — Enforce Twitch subscription lifecycle field boundaries
 - Subscription, gift, end and message notifications now reject fields belonging exclusively to sibling lifecycle schemas, preventing mixed EventSub payloads from being misclassified. Added focused cross-schema regression cases; tests added, not executed.
 

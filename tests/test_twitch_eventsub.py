@@ -4355,6 +4355,18 @@ class TwitchEventSubMissingDeliveryIdentityTests(unittest.TestCase):
 
 
 
+class TwitchEventSubTimestampFormatTests(unittest.TestCase):
+    def test_shared_timestamp_validator_rejects_space_separator(self):
+        from twitch_eventsub import _validated_eventsub_timestamp
+        with self.assertRaises(TwitchEventSubError):
+            _validated_eventsub_timestamp("2026-12-24 12:00:00+00:00", "test")
+
+    def test_shared_timestamp_validator_accepts_lowercase_rfc3339_separator(self):
+        from twitch_eventsub import _validated_eventsub_timestamp
+        value = "2026-12-24t12:00:00+00:00"
+        self.assertEqual(_validated_eventsub_timestamp(value, "test"), value)
+
+
 class TwitchFollowDeliveryIdentityBoundaryTests(unittest.TestCase):
     def test_follow_notification_rejects_control_characters_in_delivery_identity(self):
         frame = {

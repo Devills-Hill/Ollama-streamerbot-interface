@@ -146,6 +146,8 @@ def _validated_eventsub_timestamp(value: Any, label: str, *, optional: bool = Fa
     if (not isinstance(value, str) or not value.strip() or len(value) > 80
             or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
         raise TwitchEventSubError(f"EventSub {label} timestamp is invalid.")
+    if "T" not in value and "t" not in value:
+        raise TwitchEventSubError(f"EventSub {label} timestamp must use an RFC3339 date-time separator.")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
