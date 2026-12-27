@@ -1022,6 +1022,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             moderation_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-moderation-user-token.json",
                 required_scopes=frozenset({"moderator:manage:banned_users", "moderator:read:moderators"}),
+                authorization_scopes=frozenset({
+                    "moderator:manage:banned_users", "moderator:read:moderators",
+                    "moderator:manage:shoutouts",
+                }),
             ),
             on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
             on_status=lambda state, detail="": self._native_twitch_status(
