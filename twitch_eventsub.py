@@ -44,6 +44,8 @@ CHEER_EVENT_TYPE = "channel.cheer"
 CHEER_EVENT_VERSION = "1"
 HYPE_TRAIN_EVENT_TYPES = {"channel.hype_train.begin", "channel.hype_train.progress", "channel.hype_train.end"}
 HYPE_TRAIN_EVENT_VERSION = "1"
+POLL_EVENT_TYPES = {"channel.poll.begin", "channel.poll.progress", "channel.poll.end"}
+POLL_EVENT_VERSION = "1"
 
 AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
 AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
@@ -682,6 +684,63 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
         occurred_at=started_at, delivery_id=delivery_id, data=data)
+
+
+def normalize_poll_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification" or event_type not in POLL_EVENT_TYPES
+            or metadata.get("subscription_version") != POLL_EVENT_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported poll event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "poll event")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub poll notification is for a different broadcaster.")
+    poll_id, title, status = event.get("id"), event.get("title"), event.get("status")
+    if (not _safe_eventsub_text(poll_id, maximum=256) or not _safe_eventsub_text(title, maximum=500)
+            or status not in {"ACTIVE", "COMPLETED", "ARCHIVED"}):
+        raise TwitchEventSubError("EventSub poll identity, title or status is invalid.")
+    choices = event.get("choices")
+    if not isinstance(choices, list) or not 2 <= len(choices) <= 5:
+        raise TwitchEventSubError("EventSub poll choices are invalid.")
+    normalized, ids, total = [], set(), 0
+    for choice in choices:
+        choice = _object(choice, "poll choice")
+        cid, ctitle = choice.get("id"), choice.get("title")
+        if not _safe_eventsub_text(cid, maximum=256) or cid in ids or not _safe_eventsub_text(ctitle, maximum=100):
+            raise TwitchEventSubError("EventSub poll choice identity is invalid.")
+        ids.add(cid)
+        item = {"id": cid, "title": ctitle}
+        for field in ("votes", "channel_points_votes", "bits_votes"):
+            value = choice.get(field, 0)
+            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000000:
+                raise TwitchEventSubError("EventSub poll vote count is invalid.")
+            item[field] = value
+        total += item["votes"]
+        normalized.append(item)
+    data = {"broadcaster_user_id": broadcaster_user_id, "id": poll_id, "title": title,
+            "status": status, "choices": normalized, "total_votes": total}
+    for field in ("bits_voting", "channel_points_voting"):
+        voting = _object(event.get(field), field)
+        enabled, amount = voting.get("is_enabled"), voting.get("amount_per_vote")
+        if not isinstance(enabled, bool) or isinstance(amount, bool) or not isinstance(amount, int) or not 0 <= amount <= 1000000:
+            raise TwitchEventSubError("EventSub poll voting configuration is invalid.")
+        data[field] = {"is_enabled": enabled, "amount_per_vote": amount}
+    for field in ("started_at", "ends_at"):
+        data[field] = _validated_eventsub_timestamp(event.get(field), "poll " + field)
+    if event_type == "channel.poll.end":
+        data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "poll end")
+        winner = event.get("winning_vote_id")
+        if winner is not None and (not _safe_eventsub_text(winner, maximum=256) or winner not in ids):
+            raise TwitchEventSubError("EventSub poll winning choice is invalid.")
+        data["winning_vote_id"] = winner
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
+        occurred_at=data.get("ended_at") if event_type == "channel.poll.end" else data["started_at"],
+        delivery_id=delivery_id, data=data)
 
 
 def normalize_cheer_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -1726,6 +1785,13 @@ class TwitchEventSubSubscriptionClient:
         results = {}
         for event_type in sorted(HYPE_TRAIN_EVENT_TYPES):
             body = {"type": event_type, "version": HYPE_TRAIN_EVENT_VERSION, "condition": {"broadcaster_user_id": broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}}
+            results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
+        return results
+
+    def subscribe_polls(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        results = {}
+        for event_type in sorted(POLL_EVENT_TYPES):
+            body = {"type": event_type, "version": POLL_EVENT_VERSION, "condition": {"broadcaster_user_id": broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}}
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
@@ -2888,6 +2954,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_cheer_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in HYPE_TRAIN_EVENT_TYPES:
                 event = normalize_hype_train_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in POLL_EVENT_TYPES:
+                event = normalize_poll_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
                 event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == REWARD_REDEMPTION_TYPE:
@@ -3439,6 +3507,14 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             self._subscribe_optional(
+                "polls", getattr(self.broadcaster_subscription_client, "subscribe_polls", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": kind, "version": POLL_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(POLL_EVENT_TYPES)],
+                expected_session_generation=session_generation, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
                 "ad_breaks",
                 getattr(self.broadcaster_subscription_client, "subscribe_ad_break_begin", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
@@ -3466,7 +3542,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
