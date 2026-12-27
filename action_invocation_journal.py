@@ -727,6 +727,8 @@ class ActionInvocationJournal:
             raise ValueError("Invalid invocation journal transition.")
         with self._guard():
             doc = self._read()
+            if doc["revision"] >= 2**63 - 1:
+                raise OSError("Invocation journal revision is exhausted.")
             existing = next((r for r in doc["records"] if r["job_id"] == job_id), None)
             now = _now()
             if idempotency_key is not None:
@@ -954,6 +956,9 @@ class ActionInvocationJournal:
         """Mark prior pending/running work interrupted; never replay it."""
         with self._guard():
             doc = self._read()
+            if (doc["revision"] >= 2**63 - 1
+                    and any(item["status"] in {"pending", "running"} for item in doc["records"])):
+                raise OSError("Invocation journal revision is exhausted.")
             interrupted = []
             now = _now()
             for item in doc["records"]:
