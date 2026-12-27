@@ -709,10 +709,10 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
+            channel_id="123456", account_id="123456", actor_id="actor-1",
             occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-variable-delivery",
             data={
-                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_id": "123456",
                 "broadcaster_user_login": "channel_login",
                 "broadcaster_user_name": "Channel Display",
                 "user_id": "actor-1", "user_login": "viewer_login",
@@ -725,6 +725,10 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         matches = router.route(event, [action("reward", "channel.reward_redemption")])
         self.assertEqual(len(matches), 1)
         context = matches[0][1]
+        self.assertEqual(context.lookup("provider").value, "twitch")
+        self.assertEqual(context.lookup("platform").value, "twitch")
+        self.assertEqual(context.lookup("account_id").value, "123456")
+        self.assertEqual(context.lookup("channel_id").value, "123456")
         expected = {
             "rewardId": "reward-1", "rewardName": "VIP", "rewardPrompt": "Choose",
             "rewardCost": 250, "redemptionId": "redeem-1",
@@ -737,7 +741,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             "user_input": "hello", "twitchRedemptionUserInput": "hello",
             "rewardStatus": "unfulfilled", "rawInput": "hello",
             "broadcastUser": "Channel Display", "broadcastUserName": "channel_login",
-            "broadcastUserId": "channel-1", "user": "Viewer Display",
+            "broadcastUserId": "123456", "user": "Viewer Display",
             "userName": "viewer_login", "userId": "actor-1", "userType": "twitch",
         }
         for key, value in expected.items():
