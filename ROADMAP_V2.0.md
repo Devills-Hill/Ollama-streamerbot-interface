@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch Cheer identity payload validation
+- Enforce broadcaster/channel scope and validate optional cheerer IDs/logins/display names even without identity filters, while retaining anonymous cheer support. Added four regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch Shoutout payload validation
 - Validate viewer counts and broadcaster/channel scope for every shoutout, validate supplied source/target/moderator identities and display names, and validate optional start timestamps regardless of filters. Added five regression tests.
 - Tests added but not executed.
