@@ -169,7 +169,8 @@ class TwitchRedemptionStatusStore:
             if (not self._identity(delivery_id) or type(pending) is not dict
                     or set(pending) != {"kind", "broadcaster_id", "redemption_id",
                                         "reward_id", "status", "updated_at"}
-                    or pending.get("kind") not in {"creation", "update"}
+                    or type(pending.get("kind")) is not str
+                    or pending["kind"] not in {"creation", "update"}
                     or not self._identity(pending.get("redemption_id"))
                     or not self._numeric_identity(pending.get("broadcaster_id"))
                     or not self._numeric_identity(pending.get("reward_id"))
