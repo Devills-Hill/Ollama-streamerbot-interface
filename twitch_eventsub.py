@@ -3795,7 +3795,7 @@ class TwitchEventSubWebSocketClient:
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
-                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "moderator_roles", "vips", "chat_settings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train"}:
+                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "moderator_roles", "vips", "shield_mode", "suspicious_users", "chat_settings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
                         for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users")
@@ -4794,7 +4794,7 @@ class TwitchEventSubWebSocketClient:
                 # without reconnecting. Keep the aggregate health and error in
                 # sync with the per-family state just as initial setup does.
                 broadcaster_families = (
-                    "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "shield_mode", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
+                    "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
                 )
                 if name in broadcaster_families:
                     broadcaster_states = [
