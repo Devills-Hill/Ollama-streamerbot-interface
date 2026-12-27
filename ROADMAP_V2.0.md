@@ -1,3 +1,6 @@
+## 2026-12-27 — Clear stale Channel Points mutation flags before execution
+- Reward create/update/delete and redemption update now reset their success and unknown-outcome variables at the start of every attempt. Cancelled or rejected later attempts can no longer inherit a prior success/uncertainty flag. Added a focused cancellation regression covering all four mutations; tests not executed.
+
 ## 2026-12-27 — Cover Twitch reward mutation session replacement outcomes
 - Added regression coverage for reward create, update and delete acknowledgements arriving after the active broadcaster session changes. Each operation is asserted to report an unknown outcome and invoke Helix exactly once. Tests added, not executed.
 

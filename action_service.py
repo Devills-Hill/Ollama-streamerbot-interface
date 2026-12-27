@@ -3342,6 +3342,8 @@ class NativeActionService:
             return StepExecutionOutcome(result={"rewards": result, "count": len(result)}, has_result=True)
 
         def twitch_custom_reward_update(config, context, cancellation):
+            context.variables.set("twitchCustomRewardUpdated", False)
+            context.variables.set("twitchCustomRewardOutcomeUnknown", False)
             if cancellation.is_set() or not callable(self.twitch_custom_reward_update):
                 return StepExecutionOutcome("Twitch custom reward editing is unavailable or cancelled.")
             args = context.arguments.snapshot()
@@ -3369,6 +3371,8 @@ class NativeActionService:
             return StepExecutionOutcome(result={"confirmed": True, "reward": result}, has_result=True)
 
         def twitch_custom_reward_delete(config, context, cancellation):
+            context.variables.set("twitchCustomRewardDeleted", False)
+            context.variables.set("twitchCustomRewardDeleteOutcomeUnknown", False)
             if cancellation.is_set() or not callable(self.twitch_custom_reward_delete):
                 return StepExecutionOutcome("Twitch custom reward deletion is unavailable or cancelled.")
             args = context.arguments.snapshot()
@@ -3397,6 +3401,8 @@ class NativeActionService:
             return StepExecutionOutcome(result=values, has_result=True)
 
         def twitch_custom_reward_create(config, context, cancellation):
+            context.variables.set("twitchCustomRewardCreated", False)
+            context.variables.set("twitchCustomRewardCreateOutcomeUnknown", False)
             if cancellation.is_set() or not callable(self.twitch_custom_reward_create):
                 return StepExecutionOutcome("Twitch custom reward creation is unavailable or cancelled.")
             args = context.arguments.snapshot()
@@ -3471,6 +3477,8 @@ class NativeActionService:
             )
 
         def twitch_redemption_update(config, context, cancellation):
+            context.variables.set("twitchRedemptionUpdated", False)
+            context.variables.set("twitchRedemptionOutcomeUnknown", False)
             if cancellation.is_set() or not callable(self.twitch_redemption_update):
                 return StepExecutionOutcome("Twitch redemption management is unavailable or cancelled.")
             args = context.arguments.snapshot()

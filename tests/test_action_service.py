@@ -4515,3 +4515,48 @@ class NativeActionPermanentModerationContextTests(unittest.TestCase):
                 self.assertEqual([call[0] for call in calls], ["ban", "unban"])
             finally:
                 service.shutdown()
+
+
+
+    def test_channel_points_mutations_clear_stale_flags_when_cancelled(self):
+        from action_execution import ExecutionContext
+        cases = (
+            ("twitch.channel_points.reward.update",
+             {"reward_id": "reward-1", "updates": {"cost": 200}},
+             ("twitchCustomRewardUpdated", "twitchCustomRewardOutcomeUnknown")),
+            ("twitch.channel_points.reward.delete",
+             {"reward_id": "reward-1"},
+             ("twitchCustomRewardDeleted", "twitchCustomRewardDeleteOutcomeUnknown")),
+            ("twitch.channel_points.reward.create",
+             {"reward": {"title": "Bonus", "cost": 100}},
+             ("twitchCustomRewardCreated", "twitchCustomRewardCreateOutcomeUnknown")),
+            ("twitch.channel_points.redemption.update",
+             {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+             ("twitchRedemptionUpdated", "twitchRedemptionOutcomeUnknown")),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_custom_reward_update=lambda *args: self.fail("cancelled update called"),
+                twitch_custom_reward_delete=lambda *args: self.fail("cancelled delete called"),
+                twitch_custom_reward_create=lambda *args: self.fail("cancelled create called"),
+                twitch_redemption_update=lambda *args: self.fail("cancelled redemption update called"),
+            )
+            try:
+                for action_type, config, flags in cases:
+                    with self.subTest(action_type=action_type):
+                        context = ExecutionContext(
+                            arguments={"broadcaster_id": "123"},
+                            metadata={"_native_action_safety_check": lambda: True},
+                        )
+                        for name in flags:
+                            context.variables.set(name, True)
+                        outcome = service.executors.get(action_type)(
+                            config, context, threading.Event()
+                        )
+                        self.assertFalse(outcome.has_result)
+                        for name in flags:
+                            self.assertFalse(context.variables.lookup(name).value)
+            finally:
+                service.shutdown()
