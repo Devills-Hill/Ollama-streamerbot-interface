@@ -654,8 +654,8 @@ class NativeActionService:
             broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
             raw_message, color = config.get("message"), config.get("color", "primary")
             safety_check = context.metadata.get("_native_action_safety_check")
-            if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
-                    or not isinstance(moderator_id, str) or not moderator_id.strip()
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                    or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
                     or not isinstance(raw_message, str) or not raw_message.strip() or len(raw_message) > 500
                     or color not in {"primary", "blue", "green", "orange", "purple"}
                     or not callable(safety_check) or not _safety_check_allows(safety_check)):
@@ -685,8 +685,8 @@ class NativeActionService:
             broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
             enabled, wait_time = config.get("enabled"), config.get("wait_time", 30)
             safety_check = context.metadata.get("_native_action_safety_check")
-            if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
-                    or not isinstance(moderator_id, str) or not moderator_id.strip()
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                    or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
                     or not isinstance(enabled, bool)
                     or isinstance(wait_time, bool) or not isinstance(wait_time, int)
                     or not 3 <= wait_time <= 120
@@ -718,8 +718,8 @@ class NativeActionService:
                 broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
                 value = config.get("term" if operation == "add" else "term_id")
                 safety_check = context.metadata.get("_native_action_safety_check")
-                if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
-                        or not isinstance(moderator_id, str) or not moderator_id.strip()
+                if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                        or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
                         or not isinstance(value, str) or not value.strip() or len(value) > 500
                         or not callable(safety_check) or not _safety_check_allows(safety_check)):
                     return StepExecutionOutcome("Blocked term or runtime authorization is invalid.")
@@ -748,8 +748,8 @@ class NativeActionService:
             broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
             message_id, decision = config.get("message_id"), config.get("decision")
             safety_check = context.metadata.get("_native_action_safety_check")
-            if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
-                    or not isinstance(moderator_id, str) or not moderator_id.strip()
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                    or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
                     or not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 256
                     or decision not in ("ALLOW", "DENY")
                     or not callable(safety_check) or not _safety_check_allows(safety_check)):
@@ -775,8 +775,8 @@ class NativeActionService:
             settings = config.get("settings")
             fields = {"overall_level", "disability", "aggression", "sexuality_sex_or_gender",
                       "misogyny", "bullying", "swearing", "race_ethnicity_or_religion", "sex_based_terms"}
-            if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
-                    or not isinstance(moderator_id, str) or not moderator_id.strip()
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                    or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
                     or not isinstance(settings, Mapping) or not settings or set(settings) - fields
                     or any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 4 for v in settings.values())
                     or (("overall_level" in settings and len(settings) != 1)
@@ -830,8 +830,8 @@ class NativeActionService:
                 broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
                 enabled, duration = config.get("enabled"), config.get("duration", 0)
                 safety_check = context.metadata.get("_native_action_safety_check")
-                if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
-                        or not isinstance(moderator_id, str) or not moderator_id.strip()
+                if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                        or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
                         or not isinstance(enabled, bool)
                         or isinstance(duration, bool) or not isinstance(duration, int)
                         or (mode == "follower" and not 0 <= duration <= 129600)
