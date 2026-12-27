@@ -425,7 +425,8 @@ class NativeDispatchService:
         return self.submit(provider_delivery_id.strip(), profile, context)
 
     def submit_twitch_chat_command_event(self, provider_delivery_id: str, message: Any,
-                                          context: Any, profiles: Any) -> tuple[bool, str]:
+                                          context: Any, profiles: Any, *,
+                                          command_prefix: str = "!") -> tuple[bool, str]:
         """Resolve a native Twitch chat command by exact saved command label.
 
         Twitch EventSub message IDs are the delivery identity. Command resource
@@ -433,6 +434,10 @@ class NativeDispatchService:
         """
         if not _valid_delivery_identity(provider_delivery_id):
             return False, "delivery_identity_missing"
+        if (type(command_prefix) is not str or not 1 <= len(command_prefix) <= 8
+                or any(not 33 <= ord(char) <= 126 or char.isalnum()
+                       for char in command_prefix)):
+            return False, "invalid_command_prefix"
         if (type(message) is not str or not message.strip() or len(message) > 500
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in message)):
@@ -441,7 +446,7 @@ class NativeDispatchService:
             return False, "invalid_profiles"
         parts = message.strip().split(None, 1)
         command = parts[0]
-        if not command.startswith("!") or len(command) > 160:
+        if not command.startswith(command_prefix) or len(command) > 160:
             return False, "not_a_command"
         if type(context) is not dict:
             return False, "invalid_context"
@@ -471,7 +476,7 @@ class NativeDispatchService:
         if (runtime_generation is not None
                 and (type(runtime_generation) is not int or not 0 <= runtime_generation <= 2_147_483_647)):
             return False, "invalid_runtime_generation"
-        command_key = command[1:].casefold()
+        command_key = command[len(command_prefix):].casefold()
         if not re.fullmatch(r"[a-z0-9_-]{1,120}", command_key):
             return False, "invalid_command_name"
         canonical_id = f"twitch:{channel_id}:command:{command_key}"
