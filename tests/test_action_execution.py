@@ -831,6 +831,41 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
             self.assertEqual(context.variables.lookup("roll").value, 42)
 
+    def test_core_variable_percentage_increase_and_decrease(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"score": 200, "fraction": 12.5, "negative": -80})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("increase", "core.variables.increase-percentage", {"name": "score", "amount": 15}),
+            step("decrease", "core.variables.decrease-percentage", {"name": "score", "amount": 20}),
+            step("fraction", "core.variables.increase-percentage", {"name": "fraction", "amount": 10}),
+            step("negative", "core.variables.decrease-percentage", {"name": "negative", "amount": 25}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("score").value, 184)
+        self.assertEqual(context.variables.lookup("fraction").value, 13.75)
+        self.assertEqual(context.variables.lookup("negative").value, -60)
+
+    def test_core_variable_percentage_rejects_invalid_values_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"score": 200, "enabled": True})
+        invalid = (
+            ("core.variables.increase-percentage", {"name": "score", "amount": -1}),
+            ("core.variables.decrease-percentage", {"name": "score", "amount": float("inf")}),
+            ("core.variables.increase-percentage", {"name": "score", "amount": True}),
+            ("core.variables.decrease-percentage", {"name": "missing", "amount": 5}),
+            ("core.variables.increase-percentage", {"name": "enabled", "amount": 5}),
+            ("core.variables.increase-percentage", {"name": "score", "amount": 1000001}),
+        )
+        for action_type, config in invalid:
+            result = ActionExecutionEngine(registry).execute(action([
+                step("percentage-invalid", action_type, config),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+            self.assertEqual(context.variables.lookup("score").value, 200)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
