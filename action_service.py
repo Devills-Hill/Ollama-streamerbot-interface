@@ -109,6 +109,7 @@ class NativeActionService:
         twitch_follower_count_lookup: Callable[..., Any] | None = None,
         twitch_latest_follower_lookup: Callable[..., Any] | None = None,
         twitch_follow_age_lookup: Callable[..., Any] | None = None,
+        twitch_recent_followers_lookup: Callable[..., Any] | None = None,
         twitch_channel_title_update: Callable[..., Any] | None = None,
         twitch_poll_create: Callable[..., Any] | None = None,
         twitch_poll_end: Callable[..., Any] | None = None,
@@ -309,6 +310,9 @@ class NativeActionService:
         if twitch_follow_age_lookup is not None and not callable(twitch_follow_age_lookup):
             raise ValueError("Twitch follow-age lookup must be callable.")
         self.twitch_follow_age_lookup = twitch_follow_age_lookup
+        if twitch_recent_followers_lookup is not None and not callable(twitch_recent_followers_lookup):
+            raise ValueError("Twitch recent-followers lookup must be callable.")
+        self.twitch_recent_followers_lookup = twitch_recent_followers_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
         self.file_watcher_scheduler = NativeActionFileWatcherScheduler(self.definitions, self.file_root, self.submit, registry=file_watcher_registry)
@@ -2805,6 +2809,80 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch latest follower could not be resolved.")
             return StepExecutionOutcome(result=values, has_result=True)
 
+        def twitch_recent_followers(config, context, cancellation):
+            """Read one bounded page of followers and publish workflow variables."""
+            base = config.get("variable_name", "twitchRecentFollowers")
+            context.variables.set(base + "Found", False)
+            if cancellation.is_set() or not callable(self.twitch_recent_followers_lookup):
+                return StepExecutionOutcome("Native Twitch recent-follower lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch follower lookup.")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    b = context.arguments.lookup("broadcaster_id")
+                    ch = context.arguments.lookup("channel_id")
+                    broadcaster_id = b.value if b.found else ch.value if ch.found else None
+                if not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("A configured Twitch broadcaster ID is required.")
+                first = config.get("first", 20)
+                if type(first) is str and first.isdecimal():
+                    first = int(first)
+                if type(first) is not int or not 1 <= first <= 100:
+                    raise ValueError("Follower page size must be from 1 to 100.")
+                cursor = config.get("after")
+                if cursor:
+                    cursor = interpolate_template(cursor, context.arguments, context.variables)
+                else:
+                    cursor = None
+                if cursor is not None and (
+                    not isinstance(cursor, str) or not 1 <= len(cursor) <= 512
+                    or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
+                ):
+                    raise ValueError("A valid Twitch pagination cursor is required.")
+                page = self.twitch_recent_followers_lookup(broadcaster_id, first=first, after=cursor)
+                if (not isinstance(page, Mapping) or not isinstance(page.get("followers"), list)
+                        or len(page["followers"]) > first or type(page.get("total")) is not int
+                        or page["total"] < len(page["followers"])):
+                    raise ValueError("Twitch recent-follower response is invalid.")
+                followers = []
+                for item in page["followers"]:
+                    if not isinstance(item, Mapping):
+                        raise ValueError("Twitch follower record is invalid.")
+                    user_id, login, name, followed_at = (
+                        item.get("user_id"), item.get("login"), item.get("name"), item.get("followed_at")
+                    )
+                    if (not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
+                            or not isinstance(login, str) or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
+                            or not isinstance(name, str) or not 1 <= len(name) <= 100
+                            or not isinstance(followed_at, str) or len(followed_at) > 64):
+                        raise ValueError("Twitch follower record is invalid.")
+                    followers.append({
+                        "userId": user_id, "login": login, "name": name, "followedAt": followed_at,
+                    })
+                next_cursor = page.get("next_cursor")
+                if next_cursor is not None and (
+                    not isinstance(next_cursor, str) or not 1 <= len(next_cursor) <= 512
+                ):
+                    raise ValueError("Twitch pagination cursor is invalid.")
+                values = {"followers": followers, "count": len(followers),
+                          "total": page["total"], "nextCursor": next_cursor or ""}
+                context.variables.set(base, values)
+                context.variables.set(base + "Followers", followers)
+                context.variables.set(base + "Count", len(followers))
+                context.variables.set(base + "Total", page["total"])
+                context.variables.set(base + "NextCursor", next_cursor or "")
+                context.variables.set(base + "Found", True)
+                context.variables.set("twitchRecentFollowersFound", True)
+                return StepExecutionOutcome(result=values, has_result=True)
+            except PermissionError:
+                return StepExecutionOutcome("Native Twitch follower lookup is disabled or unauthorized.")
+            except (LookupError, TypeError, ValueError, OSError, RuntimeError, ConnectionError):
+                return StepExecutionOutcome("Twitch recent followers could not be resolved.")
+
         def twitch_follow_age(config, context, cancellation):
             """Resolve a target and publish deterministic Twitch follow-age outputs."""
             context.variables.set(config.get("variable_name", "followAge") + "Found", False)
@@ -3946,6 +4024,7 @@ class NativeActionService:
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
             ("twitch.channel.latest_follower", twitch_latest_follower),
+            ("twitch.channel.recent_followers", twitch_recent_followers),
             ("twitch.channel.follow_age", twitch_follow_age),
             ("points.definition.create", points_define),
             ("points.definition.get", points_definition_get),
