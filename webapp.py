@@ -106,6 +106,17 @@ QUEUE_POLICY_STORE = QueuePolicyStore(DATA_DIR / "native_action_queue_policies.j
 QUEUE_POLICY_LOCK = threading.RLock()
 INVOCATION_JOURNAL_RESTORE_LOCK = threading.RLock()
 
+
+def _append_activity_audit_best_effort(event: str, details: dict[str, Any] | None = None) -> bool:
+    """Record secondary activity metadata without reversing a committed operation."""
+    try:
+        append_audit_event(event, details)
+        return True
+    except Exception:
+        LOG.exception("Operation committed but its activity audit failed: %s", event)
+        return False
+
+
 def _commands_redeems_migration_targets() -> tuple[set[tuple[str, str]], list[dict[str, str]]]:
     """Return only currently discovered, provider-owned identities safe to migrate into."""
     with RUNTIME_LOCK:
@@ -4915,21 +4926,21 @@ class Handler(BaseHTTPRequestHandler):
                         if set(payload) != {"name", "expected_revision"}:
                             raise ValueError("Group creation requires a name and expected revision.")
                         group = MEMBERSHIP_GROUP_STORE.create_group(payload["name"], expected_revision=payload["expected_revision"])
-                        append_audit_event("membership_group_created", {"group_id": group["id"]})
-                        self.send_json(201, {"group": group, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"]})
+                        audit_recorded = _append_activity_audit_best_effort("membership_group_created", {"group_id": group["id"]})
+                        self.send_json(201, {"group": group, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"], "audit_recorded": audit_recorded})
                     elif self.path == "/api/v1/membership-groups/rename":
                         if set(payload) != {"group_id", "name", "expected_revision"}:
                             raise ValueError("Group rename fields are invalid.")
                         group = MEMBERSHIP_GROUP_STORE.rename_group(payload["group_id"], payload["name"], payload["expected_revision"])
-                        append_audit_event("membership_group_renamed", {"group_id": group["id"]})
+                        audit_recorded = _append_activity_audit_best_effort("membership_group_renamed", {"group_id": group["id"]})
                         self.send_json(200, {"group": group, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"]})
                     elif self.path == "/api/v1/membership-groups/delete":
                         if set(payload) != {"group_id", "expected_revision"}:
                             raise ValueError("Group deletion fields are invalid.")
                         deleted = MEMBERSHIP_GROUP_STORE.delete_group(payload["group_id"], payload["expected_revision"])
                         if deleted:
-                            append_audit_event("membership_group_deleted", {"group_id": payload["group_id"]})
-                        self.send_json(200, {"deleted": deleted, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"]})
+                            audit_recorded = _append_activity_audit_best_effort("membership_group_deleted", {"group_id": payload["group_id"]})
+                        self.send_json(200, {"deleted": deleted, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"], "audit_recorded": audit_recorded if deleted else True})
                     elif self.path in {"/api/v1/membership-groups/members/add", "/api/v1/membership-groups/members/remove"}:
                         if set(payload) != {"group_id", "member", "expected_revision"}:
                             raise ValueError("Membership update fields are invalid.")
@@ -4937,8 +4948,8 @@ class Handler(BaseHTTPRequestHandler):
                         changed = (MEMBERSHIP_GROUP_STORE.add_member if operation == "add" else MEMBERSHIP_GROUP_STORE.remove_member)(
                             payload["group_id"], payload["member"], payload["expected_revision"])
                         if changed:
-                            append_audit_event("membership_member_" + operation, {"group_id": payload["group_id"]})
-                        self.send_json(200, {"changed": changed, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"]})
+                            audit_recorded = _append_activity_audit_best_effort("membership_member_" + operation, {"group_id": payload["group_id"]})
+                        self.send_json(200, {"changed": changed, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"], "audit_recorded": audit_recorded if changed else True})
                     elif self.path == "/api/v1/membership-groups/members/clear":
                         if (set(payload) != {"group_id", "expected_revision", "confirmation"}
                                 or payload["confirmation"] != "CLEAR GROUP MEMBERS"):
@@ -4946,12 +4957,13 @@ class Handler(BaseHTTPRequestHandler):
                         removed = MEMBERSHIP_GROUP_STORE.clear_members(
                             payload["group_id"], payload["expected_revision"])
                         if removed:
-                            append_audit_event("membership_group_members_cleared", {
+                            audit_recorded = _append_activity_audit_best_effort("membership_group_members_cleared", {
                                 "group_id": payload["group_id"], "member_count": removed,
                             })
                         self.send_json(200, {
                             "cleared": removed > 0, "removed_count": removed,
                             "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"],
+                            "audit_recorded": audit_recorded if removed else True,
                         })
                     elif self.path == "/api/v1/membership-groups/import/preview":
                         if set(payload) != {"document"}:
@@ -4961,8 +4973,8 @@ class Handler(BaseHTTPRequestHandler):
                         if set(payload) != {"document", "expected_revision", "confirmation"} or payload["confirmation"] != "REPLACE MEMBERSHIP GROUPS":
                             raise ValueError("Import requires the explicit replacement confirmation.")
                         imported = MEMBERSHIP_GROUP_STORE.import_document(payload["document"], payload["expected_revision"])
-                        append_audit_event("membership_groups_imported", {"group_count": len(imported["groups"])})
-                        self.send_json(200, {"imported": True, "revision": imported["revision"], "group_count": len(imported["groups"])})
+                        audit_recorded = _append_activity_audit_best_effort("membership_groups_imported", {"group_count": len(imported["groups"])})
+                        self.send_json(200, {"imported": True, "revision": imported["revision"], "group_count": len(imported["groups"]), "audit_recorded": audit_recorded})
                     else:
                         self.send_json(404, {"error": "Unknown membership group operation."})
                 except MembershipConflict as exc:
