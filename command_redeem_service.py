@@ -636,6 +636,11 @@ class NativeDispatchService:
             return False, "duplicate"
         if result == "stale":
             return True, "stale_update_ignored"
+        if result == "unordered":
+            # The store retained a newer timestamped state and recorded this
+            # delivery for deduplication. Acknowledge it rather than retrying
+            # an event whose ordering cannot be established.
+            return True, "unordered_update_ignored"
         if result != "applied":
             return False, "redemption_status_storage_unavailable"
         return True, "status_synchronized"

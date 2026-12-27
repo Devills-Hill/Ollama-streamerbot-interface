@@ -1,3 +1,6 @@
+## 2026-12-27 — Acknowledge unordered Twitch redemption status updates
+- Native status synchronization now treats a safely ignored update with an unorderable timestamp as handled, while retaining the last timestamped status and recording the delivery for deduplication. Added a focused service regression; tests not executed.
+
 ## 2026-12-27 — Add command aliases and viewer-role gates to dashboard
 - Chat-command editor now supports comma-separated aliases plus required/excluded broadcaster, moderator, VIP, subscriber and founder roles. Empty role selections are omitted, and alias/role arrays round-trip into the existing validated trigger contract. Added editor regression coverage; tests not executed.
 

@@ -45,6 +45,28 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 "eventsub-update-1", reward, context, store),
                 (False, "duplicate"))
 
+    def test_unordered_twitch_status_update_is_acknowledged_without_regression(self):
+        from twitch_redemption_status import TwitchRedemptionStatusStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "redemptions.json")
+            service = NativeDispatchService()
+            self.assertEqual(store.apply_update(
+                broadcaster_id="123", redemption_id="r-1", reward_id="456",
+                status="fulfilled", delivery_id="delivery-newer",
+                updated_at="2026-12-26T10:05:00Z"), "applied")
+            result = service.sync_twitch_reward_status(
+                "delivery-unordered", {"id": "456"},
+                {"channel": "123", "provider_redemption_id": "r-1",
+                 "status": "canceled", "updated_at": ""}, store)
+            self.assertEqual(result, (True, "unordered_update_ignored"))
+            self.assertEqual(store.get("123", "r-1"), {
+                "reward_id": "456", "status": "fulfilled",
+                "updated_at": "2026-12-26T10:05:00Z",
+            })
+            self.assertTrue(store.has_delivery("delivery-unordered"))
+            self.assertEqual(service.queue.size, 0)
+
     def test_twitch_status_update_rejects_creation_status(self):
         from twitch_redemption_status import TwitchRedemptionStatusStore
 
