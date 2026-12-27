@@ -209,6 +209,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_channel_info_lookup=self.get_twitch_channel_info,
             twitch_channel_title_update=self.set_twitch_channel_title,
             twitch_channel_branded_content_update=self.set_twitch_channel_branded_content,
+            twitch_content_classification_labels_update=self.set_twitch_content_classification_labels,
             twitch_channel_category_update=self.set_twitch_channel_category,
             twitch_stream_marker_create=self.create_twitch_stream_marker,
             twitch_clip_create=self.create_twitch_clip,
@@ -4731,6 +4732,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
         self._get_native_twitch_helix_client().update_channel_branded_content(broadcaster_id,enabled,oauth.get_valid_access_token())
         return {"is_branded_content":enabled}
+
+    def set_twitch_content_classification_labels(self, broadcaster_id: str, labels: dict[str, bool]) -> dict[str, Any]:
+        """Update classification labels using the matching broadcaster OAuth grant."""
+        adapter = self.native_twitch_adapter
+        oauth = getattr(adapter, "broadcaster_oauth", None) if adapter is not None else None
+        if oauth is None:
+            raise PermissionError("A connected broadcaster account is required.")
+        status = oauth.store.status()
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id
+                or not isinstance(scopes, list) or "channel:manage:broadcast" not in scopes):
+            raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
+        self._get_native_twitch_helix_client().update_channel_content_classification_labels(
+            broadcaster_id, labels, oauth.get_valid_access_token()
+        )
+        return {"content_classification_labels": [
+            {"id": key, "is_enabled": value} for key, value in labels.items()
+        ]}
+
 
     def set_twitch_channel_title(self, broadcaster_id: str, title: str) -> None:
         """Apply one title update using the matching broadcaster's explicit OAuth grant."""
