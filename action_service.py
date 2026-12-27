@@ -113,6 +113,7 @@ class NativeActionService:
         twitch_channel_category_update: Callable[..., Any] | None = None,
         twitch_clip_create: Callable[..., Any] | None = None,
         twitch_stream_marker_create: Callable[..., Any] | None = None,
+        twitch_shoutout_create: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -192,6 +193,9 @@ class NativeActionService:
         self.twitch_clip_create = twitch_clip_create
         if twitch_stream_marker_create is not None and not callable(twitch_stream_marker_create): raise ValueError("Twitch stream marker creator must be callable.")
         self.twitch_stream_marker_create = twitch_stream_marker_create
+        if twitch_shoutout_create is not None and not callable(twitch_shoutout_create):
+            raise ValueError("Twitch shoutout creator must be callable.")
+        self.twitch_shoutout_create = twitch_shoutout_create
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -311,6 +315,45 @@ class NativeActionService:
 
         def moderation_unban(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             return moderation_action("unban", config, context, cancellation)
+
+        def twitch_shoutout(config: Mapping[str, Any], context: ExecutionContext,
+                            cancellation: threading.Event):
+            """Send a Twitch shoutout through the runtime's authenticated API adapter."""
+            if cancellation.is_set() or not callable(self.twitch_shoutout_create):
+                return StepExecutionOutcome("Twitch shoutout is unavailable or execution was cancelled.")
+            arguments = context.arguments.snapshot()
+            broadcaster_id = arguments.get("broadcaster_id")
+            moderator_id = arguments.get("moderator_id")
+            target_user_id = config.get("user_id")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
+                    or len(broadcaster_id) > 256
+                    or not isinstance(moderator_id, str) or not moderator_id.strip()
+                    or len(moderator_id) > 256
+                    or not isinstance(target_user_id, str) or not target_user_id.strip()
+                    or len(target_user_id) > 256 or target_user_id in {broadcaster_id, moderator_id}
+                    or not callable(safety_check) or not _safety_check_allows(safety_check)):
+                return StepExecutionOutcome("Shoutout target or runtime authorization is unavailable.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
+            try:
+                if not final_safety_check():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit shoutouts.")
+                result = self.twitch_shoutout_create(
+                    broadcaster_id, moderator_id, target_user_id, final_safety_check,
+                )
+            except BaseException as exc:
+                return StepExecutionOutcome(
+                    "Twitch shoutout outcome is unknown "
+                    f"({type(exc).__name__}); do not retry automatically."
+                )
+            if not isinstance(result, DeliveryResult) or result.status != "sent":
+                detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
+                return StepExecutionOutcome(detail or "Twitch did not confirm the shoutout.")
+            return StepExecutionOutcome(result={
+                "provider": result.provider, "platform": result.platform,
+                "status": result.status, "deliveryId": result.delivery_id,
+                "operation": "shoutout", "targetUserId": target_user_id,
+            }, has_result=True)
 
         def file_presence(kind: str, config: Mapping[str, Any], context: ExecutionContext,
                           cancellation: threading.Event):
@@ -2573,6 +2616,7 @@ class NativeActionService:
             ("twitch.channel.set_category", twitch_channel_set_category),
             ("twitch.clip.create", twitch_clip_create),
             ("twitch.stream_marker.create", twitch_stream_marker_create),
+            ("twitch.shoutout.create", twitch_shoutout),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
