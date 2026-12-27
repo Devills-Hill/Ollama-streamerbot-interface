@@ -2142,6 +2142,32 @@ class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
         self.assertEqual(result["stale-family"], {"status": "enabled"})
         self.assertNotIn("stale-family", client.optional_subscription_status)
 
+    def test_shutdown_during_optional_reconciliation_cannot_publish_capability(self):
+        client = None
+        class StoppingReconciler:
+            def reconcile_subscriptions(self, specs, *, session_id):
+                client._stop.set()
+                return {"matched": [{"id": "sub-1"}], "created": [], "missing": []}
+
+        reconciler = StoppingReconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_generation = 3
+        result = {}
+        client._subscribe_optional(
+            "follows", None, result,
+            desired_specs=[{
+                "type": "channel.follow", "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+            }],
+            reconciliation_client=reconciler, session_id="session-1",
+            expected_session_generation=3,
+        )
+        self.assertNotIn("follows", client.optional_subscription_status)
+        self.assertNotIn(("follows", "channel.follow"), client._optional_retry_state)
+
 
 class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
     def test_revocation_updates_aggregate_to_partial_when_sibling_family_remains_enabled(self):
