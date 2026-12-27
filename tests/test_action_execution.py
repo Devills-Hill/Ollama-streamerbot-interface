@@ -1126,6 +1126,18 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "source_name": "items", "target_name": "updatedItems", "length": 3,
         })
 
+    def test_core_json_array_append_rejects_oversized_result_without_mutating_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [], "updated": ["preserve"]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("append", "core.json.array-append", {
+                "source_name": "items", "target_name": "updated", "value": "x" * 16_384,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("updated").value, ["preserve"])
+
     def test_core_json_array_append_rejects_non_array_and_invalid_config(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
