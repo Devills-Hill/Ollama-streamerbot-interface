@@ -539,6 +539,42 @@ class TwitchHelixClient:
             key: item[key] for key in allowed if key in item
         }}
 
+    def delete_custom_reward(
+        self, broadcaster_id: str, reward_id: str, access_token: str,
+    ) -> dict[str, str]:
+        """Delete one broadcaster-owned Channel Points reward exactly once."""
+        ids = self._values([broadcaster_id, reward_id], "reward identity")
+        if (len(ids) != 2 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None
+                or not ids[1] or len(ids[1]) > 128):
+            raise ValueError("Valid broadcaster and reward IDs are required.")
+        if (not isinstance(access_token, str) or not access_token.strip()
+                or len(access_token) > 8192
+                or any(ord(ch) < 33 or ord(ch) == 127 for ch in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response = self._session.delete(
+                CUSTOM_REWARDS_URL,
+                params=[("broadcaster_id", ids[0]), ("id", ids[1])],
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False,
+            )
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError(
+                "Twitch may have deleted the custom reward; verify its state before retrying."
+            ) from None
+        try:
+            status = response.status_code
+            if status == 401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:redemptions.")
+            if status == 429: raise TwitchHelixRateLimitError("Twitch reward deletion is rate limited; no automatic retry was made.")
+            if status >= 500: raise TwitchHelixMutationUnknownError("Twitch may have deleted the reward; verify before retrying.")
+            if status != 204: raise TwitchHelixRequestError("Twitch rejected the custom reward deletion.")
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have deleted the reward; verify before retrying.") from None
+        finally:
+            response.close()
+        return {"id": ids[1], "broadcaster_id": ids[0], "deleted": "true"}
+
     def update_custom_reward_redemption(
         self, broadcaster_id: str, reward_id: str, redemption_id: str,
         status: str, access_token: str,

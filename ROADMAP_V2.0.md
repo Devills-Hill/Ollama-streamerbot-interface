@@ -1,3 +1,6 @@
+# 2026-12-27 — Add safe native Twitch reward deletion transport
+- Added a one-shot Helix DELETE for broadcaster-owned Channel Points rewards with strict identity/token validation, explicit 204 acknowledgement, grant/rate-limit classification, response cleanup, and unknown-outcome handling. Added focused transport regressions; tests not executed.
+
 # 2026-12-27 — Add native Channel Points redemption discovery Action
 - Added a paginated native Action for reading a reward’s redemptions, with status/page-size/cursor configuration and output variables for records, count, and next cursor. Runtime delegates through the active broadcaster adapter, which enforces the redemption-read grant. Added focused definition and executor regressions; tests not executed.
 

@@ -1276,6 +1276,31 @@ class TwitchUserIdentityParserValidationTests(unittest.TestCase):
                     self.client.update_custom_reward("123", "reward-1", "token", updates)
         self.assertEqual(self.session.calls, [])
 
+    def test_delete_custom_reward_uses_exact_identity_and_no_body(self):
+        self.response.status_code = 204
+        result = self.client.delete_custom_reward("123", "reward-1", "broadcaster-token")
+        self.assertEqual(result, {"id": "reward-1", "broadcaster_id": "123", "deleted": "true"})
+        method, url, kwargs = self.session.calls[0]
+        self.assertEqual(method, "DELETE")
+        self.assertEqual(url, "https://api.twitch.tv/helix/channel_points/custom_rewards")
+        self.assertEqual(kwargs["params"], [("broadcaster_id", "123"), ("id", "reward-1")])
+        self.assertNotIn("json", kwargs)
+        self.assertTrue(self.response.closed)
+
+    def test_delete_custom_reward_rejects_invalid_identity_before_request(self):
+        for args in (("abc", "reward-1", "token"), ("123", "", "token"),
+                     ("123", "reward-1", ""), ("123", "x" * 129, "token")):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.client.delete_custom_reward(*args)
+        self.assertEqual(self.session.calls, [])
+
+    def test_delete_custom_reward_does_not_retry_ambiguous_server_outcome(self):
+        self.response.status_code = 503
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.delete_custom_reward("123", "reward-1", "token")
+        self.assertTrue(self.response.closed)
+        self.assertEqual(len(self.session.calls), 1)
+
     def test_update_custom_reward_redemption_fulfills_or_cancels_exact_redemption(self):
         self.response.payload = {"data": [{
             "id": "redemption-1", "broadcaster_id": "123", "status": "FULFILLED",
