@@ -7063,11 +7063,11 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       readStepConfig=()=>({reward_id:reward.value.trim(),...(redemption.value.trim()?{redemption_id:redemption.value.trim()}:{}),
        ...(status.value?{status:status.value}:{}),first:Number(first.value),...(after.value.trim()?{after:after.value.trim()}:{}),variable_name:output.value.trim()||"twitchRedemptions"});
      }else if(step.type==="twitch.channel_points.redemption.reconcile"){
-      const reward=make("input");reward.maxLength=256;reward.value=step.config.reward_id||"";reward.placeholder="Twitch custom reward ID";
-      const redemption=make("input");redemption.maxLength=256;redemption.value=step.config.redemption_id||"";redemption.placeholder="Twitch redemption ID";
+      const reward=make("input");reward.maxLength=256;reward.value=step.config.reward_id||"";reward.placeholder="{{rewardId}} or Twitch custom reward ID";
+      const redemption=make("input");redemption.maxLength=256;redemption.value=step.config.redemption_id||"";redemption.placeholder="{{redemptionId}} or Twitch redemption ID";
       const status=make("select");[["FULFILLED","Fulfilled"],["CANCELED","Canceled"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;status.append(option)});status.value=step.config.status==="CANCELED"?"CANCELED":"FULFILLED";
       row.append(make("label","Reward ID"),reward,make("label","Redemption ID"),redemption,make("label","Desired final state"),status,
-       make("p","Safely reconciles an exact redemption: verifies its current Twitch state, treats an already-matching state as complete, and only updates an Unfulfilled redemption. If an acknowledgement is uncertain, run this step again to verify before retrying. Requires channel:manage:redemptions."));
+       make("p","Safely reconciles an exact redemption: verifies its current Twitch state, treats an already-matching state as complete, and only updates an Unfulfilled redemption. Use {{rewardId}} and {{redemptionId}} to take identities from a Twitch redemption trigger. If an acknowledgement is uncertain, run this step again to verify before retrying. Requires channel:manage:redemptions."));
       readStepConfig=()=>({reward_id:reward.value.trim(),redemption_id:redemption.value.trim(),status:status.value});
      }else if(step.type==="twitch.channel_points.rewards.get"){
       const manageable=make("input");manageable.type="checkbox";manageable.checked=step.config.manageable_only===true;
@@ -7103,11 +7103,11 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        make("p","Permanently deletes this broadcaster's custom reward. Existing reward redemptions remain subject to Twitch's rules. Requires channel:manage:redemptions. If the result is ambiguous, verify the reward in Twitch before retrying."));
       readStepConfig=()=>({reward_id:reward.value.trim()});
      }else if(step.type==="twitch.channel_points.redemption.update"){
-      const reward=make("input");reward.maxLength=128;reward.value=step.config.reward_id||"";reward.placeholder="Twitch custom reward ID";
-      const redemption=make("input");redemption.maxLength=128;redemption.value=step.config.redemption_id||"";redemption.placeholder="Twitch redemption ID";
+      const reward=make("input");reward.maxLength=128;reward.value=step.config.reward_id||"";reward.placeholder="{{rewardId}} or Twitch custom reward ID";
+      const redemption=make("input");redemption.maxLength=128;redemption.value=step.config.redemption_id||"";redemption.placeholder="{{redemptionId}} or Twitch redemption ID";
       const status=make("select");[["FULFILLED","Fulfilled"],["CANCELED","Canceled"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;status.append(option)});status.value=step.config.status==="CANCELED"?"CANCELED":"FULFILLED";
       row.append(make("label","Reward ID"),reward,make("label","Redemption ID"),redemption,make("label","Final status"),status,
-       make("p","Sets a redemption to Fulfilled or Canceled. Requires channel:manage:redemptions; verify Twitch before retrying an ambiguous outcome."));
+       make("p","Sets a redemption to Fulfilled or Canceled. Use {{rewardId}} and {{redemptionId}} to target the redemption that fired the Twitch trigger. Requires channel:manage:redemptions; verify Twitch before retrying an ambiguous outcome."));
       readStepConfig=()=>({reward_id:reward.value.trim(),redemption_id:redemption.value.trim(),status:status.value});
 
      }else if(step.type==="twitch.stream_marker.create"){
