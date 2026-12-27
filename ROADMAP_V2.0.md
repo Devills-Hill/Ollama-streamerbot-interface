@@ -1,3 +1,7 @@
+- 2026-12-27 — Chat Settings payload validation
+- Enforce the Twitch chat-settings update event and broadcaster/channel scope; validate supplied moderator identity, exact boolean mode flags and bounded integer durations before applying configured filters. Added five regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Moderator, VIP and Shield Mode payload validation
 - Enforce broadcaster/channel scope and required affected-user or moderator identity, validate optional logins/display names and lifecycle timestamps, and reject unknown event suffixes. Added seven regression tests.
 - Tests added but not executed.
