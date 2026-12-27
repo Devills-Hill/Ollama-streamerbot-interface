@@ -1,3 +1,8 @@
+## 2026-12-27 — Add Core Text Starts With
+
+- Added `core.text.starts-with` for literal prefix checks with optional case-sensitive matching, writing a boolean into an execution variable. Inputs are bounded and invalid requests preserve the existing destination.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
 ## 2026-12-27 — Add Core Text Slice
 
 - Added `core.text.slice` to extract a character-indexed range from an invocation text variable. Start/end are validated as bounded non-negative integers, the end is exclusive, and invalid ranges preserve the destination.
