@@ -65,7 +65,7 @@ from provider_contracts import NormalizedEvent
 from trigger_catalogue import get_trigger_catalogue
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
 from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
-from twitch_user_oauth import (OPTIONAL_BROADCASTER_SCOPES, OPTIONAL_MODERATOR_SCOPES, REQUESTED_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError)
+from twitch_user_oauth import (OPTIONAL_BROADCASTER_SCOPES, REQUESTED_MODERATOR_SCOPES, REQUESTED_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError)
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler, stop_backup_scheduler)
 from diagnostics import build_diagnostics
@@ -233,13 +233,7 @@ TWITCH_MODERATION_OAUTH = TwitchUserOAuthClient(
     DATA_DIR, token_file="twitch-moderation-user-token.json",
     # Native Actions enforce their own scopes; a partial grant must remain connectable.
     required_scopes=frozenset(),
-    authorization_scopes=frozenset({
-        "moderator:manage:banned_users", "moderator:read:moderators",
-        "moderator:manage:shoutouts", "moderator:manage:chat_messages",
-        "moderator:manage:announcements", "moderator:manage:chat_settings",
-        "moderator:manage:shield_mode", "moderator:manage:blocked_terms",
-        "moderator:manage:automod_settings", "moderator:manage:automod",
-    }) | OPTIONAL_MODERATOR_SCOPES,
+    authorization_scopes=REQUESTED_MODERATOR_SCOPES,
 )
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"

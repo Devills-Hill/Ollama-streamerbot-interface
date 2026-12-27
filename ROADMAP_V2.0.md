@@ -1,3 +1,6 @@
+## 2026-12-27 — Centralize native Twitch moderator OAuth grants
+- Defined one shared requested-scope set for dashboard and headless runtime OAuth clients, eliminating duplicated lists that could silently drift. Added a focused scope-set regression; tests added, not executed.
+
 ## 2026-12-27 — Strengthen Twitch permanent-unban transport regressions
 - Added focused coverage for timeout and connection-loss ambiguity, strict target-ID rejection before network access, and rate-limit classification without internal retries. Tests added, not executed.
 

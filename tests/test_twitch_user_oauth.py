@@ -549,5 +549,17 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertIsNotNone(self.client.store.read())
 
 
+    def test_requested_moderator_scope_set_includes_every_native_grant(self):
+        from twitch_user_oauth import OPTIONAL_MODERATOR_SCOPES, REQUESTED_MODERATOR_SCOPES
+        self.assertTrue(OPTIONAL_MODERATOR_SCOPES.issubset(REQUESTED_MODERATOR_SCOPES))
+        self.assertEqual(REQUESTED_MODERATOR_SCOPES - OPTIONAL_MODERATOR_SCOPES, frozenset({
+            "moderator:manage:banned_users", "moderator:read:moderators",
+            "moderator:manage:shoutouts", "moderator:manage:chat_messages",
+            "moderator:manage:announcements", "moderator:manage:chat_settings",
+            "moderator:manage:shield_mode", "moderator:manage:blocked_terms",
+            "moderator:manage:automod_settings", "moderator:manage:automod",
+        }))
+
+
 if __name__ == "__main__":
     unittest.main()

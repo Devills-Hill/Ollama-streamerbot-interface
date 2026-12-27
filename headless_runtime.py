@@ -102,7 +102,7 @@ from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twit
 from provider_registry import ProviderRegistry
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage, ProviderLifecycleState
 from twitch_credentials import read_twitch_credentials
-from twitch_user_oauth import OPTIONAL_MODERATOR_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchUserOAuthClient
+from twitch_user_oauth import REQUESTED_MODERATOR_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchUserOAuthClient
 from twitch_app_token import TwitchAppTokenProvider
 from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import EventRollStore, ProfileStore, render_template
@@ -1049,17 +1049,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.data_dir, token_file="twitch-moderation-user-token.json",
                 # Each Native Action checks its own scope; do not make unrelated grants mandatory.
                 required_scopes=frozenset(),
-                authorization_scopes=frozenset({
-                    "moderator:manage:banned_users", "moderator:read:moderators",
-                    "moderator:manage:shoutouts",
-                    "moderator:manage:chat_messages",
-                    "moderator:manage:announcements",
-                    "moderator:manage:chat_settings",
-                    "moderator:manage:shield_mode",
-                    "moderator:manage:blocked_terms",
-                    "moderator:manage:automod_settings",
-                    "moderator:manage:automod",
-                }) | OPTIONAL_MODERATOR_SCOPES,
+                authorization_scopes=REQUESTED_MODERATOR_SCOPES,
             ),
             on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
             on_status=lambda state, detail="": self._native_twitch_status(
