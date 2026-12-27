@@ -613,7 +613,7 @@ class NativeActionTriggerRouter:
                     not isinstance(event.data["held_at"], str)
                     or len(event.data["held_at"]) > 64
                     or not re.fullmatch(
-                        r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z",
+                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
                         event.data["held_at"], flags=re.ASCII)):
                 return False
             configured = config.get("event_types")
