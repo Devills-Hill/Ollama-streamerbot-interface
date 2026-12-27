@@ -498,6 +498,32 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertTrue(context.lookup("keep").found)
 
+    def test_core_variable_decrement_supports_default_and_explicit_amount(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 10, "fraction": 2.5})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("decrement", "core.variables.decrement", {"name": "coins"}),
+            step("decrement-fraction", "core.variables.decrement", {
+                "name": "fraction", "amount": 0.75,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("coins").value, 9)
+        self.assertEqual(context.variables.lookup("fraction").value, 1.75)
+
+    def test_core_variable_decrement_rejects_boolean_amount_without_mutating(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 10})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("decrement", "core.variables.decrement", {
+                "name": "coins", "amount": True,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.variables.lookup("coins").value, 10)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
