@@ -1280,6 +1280,39 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable rounding is invalid.")
         return None
 
+    def clamp_variable(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) - {"name", "minimum", "maximum"} or not {"name", "minimum", "maximum"}.issubset(config):
+            return StepExecutionOutcome("Clamp Variable configuration is invalid.")
+        name = config.get("name")
+        minimum = config.get("minimum")
+        maximum = config.get("maximum")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        for label, bound in (("Minimum", minimum), ("Maximum", maximum)):
+            if isinstance(bound, bool) or not isinstance(bound, (int, float)):
+                return StepExecutionOutcome(f"{label} bound must be numeric.")
+            if isinstance(bound, float) and not math.isfinite(bound):
+                return StepExecutionOutcome(f"{label} bound must be finite.")
+        try:
+            if minimum > maximum:
+                return StepExecutionOutcome("Minimum bound cannot exceed maximum bound.")
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            value = current.value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(value, float) and not math.isfinite(value):
+                return StepExecutionOutcome("Variable value must be finite.")
+            result = min(max(value, minimum), maximum)
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Variable clamp operation is invalid.")
+        return None
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1366,6 +1399,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.absolute", absolute_variable)
     registry.register("core.variables.power", power_variable)
     registry.register("core.variables.round", round_variable)
+    registry.register("core.variables.clamp", clamp_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
