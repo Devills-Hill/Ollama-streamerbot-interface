@@ -1,3 +1,9 @@
+## 2026-12-27 — Publish native EventSub recovery status to the API
+- Added a bounded adapter/runtime diagnostics path for durable redemption recovery checkpoints.
+- Exposed read-only `GET /api/v1/twitch/eventsub/diagnostics` with aggregate interrupted/resumed counts and per-reward time windows; opaque pagination cursors are never returned.
+- Runtime-inactive and diagnostics-unavailable states return explicit safe status.
+- API/UI integration tests still to be added and run.
+
 ## 2026-12-27 — Make redemption recovery diagnostics lock-safe and actionable
 - Snapshot durable redemption recovery checkpoints under their owning status lock rather than the unrelated notification-admission lock.
 - Expose total checkpoint and resumed-checkpoint counts alongside interrupted count for API/dashboard consumers.
