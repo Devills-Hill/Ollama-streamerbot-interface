@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize Twitch ban/unban login filters
+- Ban and unban action triggers now compare Twitch login names case-insensitively while retaining exact numeric user-ID matching. Login and ID filters are validated against Twitch identity formats at dispatch time; added regression coverage for mixed-case matches, mismatches and malformed identities. Tests not executed.
+
 ## 2026-12-27 — Add Twitch ban/unban action trigger filters
 - Added first-class moderation actor/target identity filters for ban and unban triggers, plus reason and permanence filters for ban events. Unban events do not fabricate ban-only metadata.
 - Added focused router regression coverage. Tests not executed.

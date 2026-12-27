@@ -573,10 +573,20 @@ class NativeActionTriggerRouter:
         if trigger.get("type") in {"channel.ban", "channel.unban"}:
             if event.provider != "twitch" or event.event_type != trigger.get("type"):
                 return False
-            for key in ("user_id", "user_login", "moderator_user_id", "moderator_user_login"):
+            for key in ("user_id", "moderator_user_id"):
                 if key in config and (
                     not isinstance(config[key], str) or not config[key]
-                    or len(config[key]) > 256 or event.data.get(key) != config[key]
+                    or len(config[key]) > 32
+                    or not _is_twitch_user_id(config[key])
+                    or event.data.get(key) != config[key]
+                ):
+                    return False
+            for key in ("user_login", "moderator_user_login"):
+                if key in config and (
+                    not isinstance(config[key], str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII)
+                    or not isinstance(event.data.get(key), str)
+                    or event.data[key].casefold() != config[key].casefold()
                 ):
                     return False
             if "reason_contains" in config:

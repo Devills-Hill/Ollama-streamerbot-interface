@@ -2742,3 +2742,43 @@ class TwitchStreamMarkerPositionRangeTests(unittest.TestCase):
             with self.subTest(config=config):
                 self.assertEqual(router.route(event, [action("marker-reject",
                     "channel.stream_marker", config=config)]), [])
+
+
+class TwitchBanLoginCaseInsensitiveTests(unittest.TestCase):
+    def test_ban_and_unban_logins_match_case_insensitively(self):
+        router = NativeActionTriggerRouter()
+        for event_type in ("channel.ban", "channel.unban"):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type=event_type,
+                channel_id="100", account_id="100", actor_id="300",
+                occurred_at="2026-12-27T12:00:00Z", delivery_id=f"{event_type}-login-case",
+                data={"user_id": "200", "user_login": "SomeViewer",
+                      "moderator_user_id": "300", "moderator_user_login": "ModName",
+                      **({"reason": "Rule violation", "is_permanent": True}
+                         if event_type == "channel.ban" else {})},
+            )
+            trigger = action("case-insensitive-login", event_type, config={
+                "user_login": "someviewer", "moderator_user_login": "MODNAME"})
+            with self.subTest(event_type=event_type):
+                self.assertEqual(len(router.route(event, [trigger])), 1)
+
+    def test_ban_and_unban_login_filters_reject_invalid_logins_and_identity_mismatches(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ban",
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="ban-login-invalid",
+            data={"user_id": "200", "user_login": "viewer",
+                  "moderator_user_id": "300", "moderator_user_login": "moderator",
+                  "reason": "Rule violation", "is_permanent": True},
+        )
+        router = NativeActionTriggerRouter()
+        for config in (
+            {"user_login": "other"},
+            {"moderator_user_login": "other"},
+            {"user_login": "invalid login"},
+            {"moderator_user_login": "x" * 26},
+            {"user_id": "２00"},
+            {"moderator_user_id": "300x"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("reject-login", "channel.ban", config=config)]), [])
