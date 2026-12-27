@@ -4598,6 +4598,18 @@ class HeadlessRuntimeTests(unittest.TestCase):
             finally:
                 runtime.native_action_service.shutdown()
 
+    def test_native_twitch_viewer_count_rejects_malformed_broadcaster_before_token_lookup(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
+        native = Mock()
+        with patch.object(runtime, "_get_native_twitch_helix_client", return_value=native):
+            for broadcaster_id in ("", "broadcaster-1", "12 34", "1" * 33, None, 123):
+                with self.subTest(broadcaster_id=broadcaster_id):
+                    with self.assertRaises(ValueError):
+                        runtime.get_twitch_channel_viewer_count(broadcaster_id)
+        native.get_streams.assert_not_called()
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_viewer_lookup_uses_helix_without_compatibility_connection(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}

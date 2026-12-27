@@ -5245,6 +5245,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         settings = self.settings_provider()
         if settings.get("native_twitch_viewer_lookup_enabled") is not True:
             raise PermissionError("Native Twitch viewer lookup is disabled.")
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None):
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
         streams = self._get_native_twitch_helix_client().get_streams(user_ids=[broadcaster_id])
         if not streams:
             return {
