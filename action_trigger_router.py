@@ -1047,6 +1047,11 @@ class NativeActionTriggerRouter:
                         or len(needle) > 500 or not isinstance(resolution, str)
                         or needle.casefold() not in resolution.casefold()):
                     return False
+            moderator_filter_keys = ("moderator_user_id", "moderator_user_login")
+            if any(key in config for key in moderator_filter_keys):
+                if kind != "resolve" or not _matches_twitch_identity_filter(
+                        config, event, "moderator_user_id", "moderator_user_login"):
+                    return False
         if trigger.get("type") == "channel.suspicious_user":
             if event.provider != "twitch":
                 return False
