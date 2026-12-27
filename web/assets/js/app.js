@@ -8197,6 +8197,14 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const caseSensitive=make("input");caseSensitive.type="checkbox";caseSensitive.checked=step.config.case_sensitive!==false;caseSensitive.setAttribute("aria-label","Case-sensitive prefix matching");
       row.append(make("label","Source variable"),source,make("label","Destination boolean variable"),target,make("label","Prefix to check"),prefix,make("label","Case-sensitive"),caseSensitive);
       readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),prefix:prefix.value,case_sensitive:caseSensitive.checked});
+     }else if(step.type==="core.text.pad"){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"output";target.setAttribute("aria-label","Destination text variable");
+      const width=make("input");width.type="number";width.min="0";width.max="4096";width.step="1";width.value=String(step.config.width??0);width.setAttribute("aria-label","Target text width");
+      const side=make("select");for(const value of ["left","right"]){const option=make("option",value==="left"?"Pad left":"Pad right");option.value=value;side.append(option);}side.value=step.config.side==="right"?"right":"left";side.setAttribute("aria-label","Padding side");
+      const padCharacter=make("input");padCharacter.maxLength=2;padCharacter.value=step.config.pad_character??" ";padCharacter.setAttribute("aria-label","Padding character");
+      row.append(make("label","Source text variable"),source,make("label","Destination text variable"),target,make("label","Target width (0–4096)"),width,make("label","Padding side"),side,make("label","Single padding character"),padCharacter);
+      readStepConfig=()=>{if(!width.value.trim())throw new Error("Enter a target width.");if([...padCharacter.value].length!==1)throw new Error("Enter exactly one padding character.");return {source_name:source.value.trim(),target_name:target.value.trim(),width:Number(width.value),side:side.value,pad_character:padCharacter.value}};
      }else if(step.type==="core.text.slice"){
       const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
       const target=make("input");target.maxLength=64;target.value=step.config.target_name||"output";target.setAttribute("aria-label","Destination text variable");
