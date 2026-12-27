@@ -637,6 +637,8 @@ class TwitchHelixClient:
         ids = self._values(user_ids, "user ID")
         if not ids or len(ids) > 100:
             raise ValueError("Between 1 and 100 Twitch user IDs are required.")
+        if any(re.fullmatch(r"[0-9]{1,32}", user_id) is None for user_id in ids):
+            raise ValueError("Twitch stream lookup requires numeric broadcaster IDs.")
         try:
             token = self._tokens.get_access_token()
             response = self._session.get(
@@ -698,7 +700,9 @@ class TwitchHelixClient:
             if (not isinstance(user_id, str) or user_id not in ids
                     or user_id in seen_user_ids
                     or not isinstance(stream_id, str)
-                    or re.fullmatch(r"[^\x00-\x20\x7f]{1,256}", stream_id) is None
+                    or len(stream_id) > 256 or not stream_id
+                    or any(ord(char) < 32 or ord(char) == 127
+                           or 0xD800 <= ord(char) <= 0xDFFF for char in stream_id)
                     or not timestamp_valid
                     or type(viewer_count) is not int or not 0 <= viewer_count <= 100_000_000):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
@@ -717,6 +721,10 @@ class TwitchHelixClient:
                         or (required and not value)):
                     raise TwitchHelixRequestError("Twitch stream lookup returned invalid metadata.")
                 normalized[field] = value
+            if normalized["game_id"] and re.fullmatch(r"[0-9]{1,32}", normalized["game_id"]) is None:
+                raise TwitchHelixRequestError("Twitch stream lookup returned invalid category metadata.")
+            if normalized["type"] not in {"live", ""}:
+                raise TwitchHelixRequestError("Twitch stream lookup returned an unsupported stream type.")
             tags = item.get("tags", [])
             is_mature = item.get("is_mature", False)
             if (not isinstance(tags, list) or len(tags) > 100
