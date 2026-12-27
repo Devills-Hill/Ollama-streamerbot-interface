@@ -1642,7 +1642,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                          ("user_input_contains", 500), ("user_input_equals", 500),
                          ("user_input_starts_with", 500), ("user_input_ends_with", 500),
                          ("user_id", 32),
-                         ("user_login", 256), ("user_name", 256)):
+                         ("user_login", 25), ("user_name", 25)):
         if key in config:
             config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
     if "status" in config and (not isinstance(config["status"], str)
@@ -1650,6 +1650,8 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         raise ValueError("Reward redemption status filter is unsupported.")
     if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"]):
         raise ValueError("Reward redeemer user_id must be an ASCII decimal Twitch ID.")
+    if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+        raise ValueError("Reward redeemer login must be a valid Twitch login.")
     for key in ("minimum_cost", "maximum_cost"):
         if key in config:
             number = config[key]
