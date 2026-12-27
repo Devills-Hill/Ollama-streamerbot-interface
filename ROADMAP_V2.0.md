@@ -2266,3 +2266,6 @@
 
 ## 2026-12-27 — Fix Commands & Redeems CSV exports
 - Corrected double-escaped BOM and CRLF sequences in redemption page export, full redemption export, and profile history export. Downloads now receive a real UTF-8 BOM and actual CSV row separators instead of literal backslash text.
+
+## 2026-12-27 — Validate profile backup identities before import
+- Commands & Redeems backup import now rejects malformed profile objects, blank or whitespace-padded identities/names, and duplicate case-insensitive identities within a backup before making the API request. This prevents ambiguous replacement order and gives immediate actionable feedback.
