@@ -1,3 +1,6 @@
+## 2026-12-27 — Recover reward redemptions from Twitch history after EventSub overflow
+- Added a targeted recovery path for overflow of `channel.channel_points_custom_reward_redemption.add`. When that exact subscription type has recorded overflow, the provider scans a bounded set of application-managed rewards and their current UNFULFILLED redemption history, then admits missing records through the existing normalized event and durable redemption ledger path. Recovery uses stable synthetic delivery IDs and skips already tracked redemption IDs. It does not claim replay support for other EventSub event types or redemptions already terminal in Twitch. Added an audited API endpoint and operator dashboard control, plus focused adapter tests. Tests added, not executed.
+
 ## 2026-12-27 — Attribute EventSub retry overflow by subscription type
 - Connection-history schema v6 persists a bounded per-subscription overflow counter map (maximum 32 keys), validates it on load, and restores it across restarts. When a delivery cannot be retained, its EventSub subscription type is counted, with excess distinct types grouped under `__other__`. Dashboard diagnostics now identify which event families experienced unretained delivery pressure. Added focused bounded-map and attribution tests. Tests added, not executed.
 
