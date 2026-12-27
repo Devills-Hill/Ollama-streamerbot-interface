@@ -1534,6 +1534,8 @@ class NativeActionTriggerRouter:
                         or len(expected_redemption_id) > 64
                         or actual_redemption_id != expected_redemption_id):
                     return False
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+                return False
             if "user_name" in config:
                 expected_user_name = config["user_name"]
                 actual_user_name = event.data.get("user_name")
