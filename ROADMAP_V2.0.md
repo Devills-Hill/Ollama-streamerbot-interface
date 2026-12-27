@@ -1,3 +1,6 @@
+## 2026-12-27 — Operator-triggered retry for retained EventSub deliveries
+- Added a bounded manual recovery path for notifications already retained in the durable EventSub retry queue. The dashboard enables a dedicated control only when retained work exists; the endpoint accepts no caller-supplied event data, retries one batch of up to eight, and audits the result. Runtime and provider adapter enforce active-session ownership. Unretained overflow remains explicitly reported and requires Twitch/provider redelivery; this control does not claim to recover payloads that were never retained. Added dashboard contract coverage. Tests added, not executed.
+
 ## 2026-12-27 — Surface EventSub retry overflow in dashboard
 - Native Twitch EventSub diagnostics now display the pending retry queue depth/capacity, callbacks processed per socket turn, and the count of notifications that could not be retained because the durable queue was full or the event exceeded storage bounds. This makes retry backlog pressure and potential delivery loss visible in the existing dashboard recovery panel. Added a UI contract regression test. Tests added, not executed.
 
