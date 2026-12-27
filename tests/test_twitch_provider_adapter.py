@@ -651,6 +651,66 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(restarted._redemption_status_store.get(
                 "123", "retry-redemption")["status"], "fulfilled")
 
+    def test_concurrent_reconciliation_calls_are_serialized(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="concurrent-redemption",
+                reward_id="456", status="unfulfilled", delivery_id="concurrent-seed",
+            )
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            active = 0
+            maximum_active = 0
+            calls = 0
+            guard = threading.Lock()
+            def get_response(*args, **kwargs):
+                nonlocal active, maximum_active, calls
+                with guard:
+                    active += 1
+                    calls += 1
+                    maximum_active = max(maximum_active, active)
+                try:
+                    time.sleep(0.05)
+                    response = Mock()
+                    response.status_code = 200
+                    response.iter_content.return_value = [json.dumps({"data": [{
+                        "id": "concurrent-redemption", "status": "UNFULFILLED",
+                        "reward": {"id": "456"},
+                    }]}).encode()]
+                    return response
+                finally:
+                    with guard:
+                        active -= 1
+            results = []
+            errors = []
+            start = threading.Barrier(3)
+            def run():
+                try:
+                    start.wait()
+                    results.append(adapter.reconcile_reward_redemptions())
+                except Exception as exc:
+                    errors.append(exc)
+            with patch("twitch_provider_adapter.requests.get", side_effect=get_response):
+                workers = [threading.Thread(target=run) for _ in range(2)]
+                for worker in workers:
+                    worker.start()
+                start.wait()
+                for worker in workers:
+                    worker.join(timeout=3)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertEqual(errors, [])
+            self.assertEqual(len(results), 2)
+            self.assertEqual(calls, 2)
+            self.assertEqual(maximum_active, 1)
+            self.assertIsNone(adapter._redemption_status_store.reconciliation_checkpoint())
+
     def test_helix_reconciliation_recovers_missed_redemption_status_update(self):
         import json
         with tempfile.TemporaryDirectory() as root:
