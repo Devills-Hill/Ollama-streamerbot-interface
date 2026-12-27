@@ -549,6 +549,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 or len(redemption_id) > 64
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in redemption_id)
+                or not isinstance(status, str)
                 or status not in {"unfulfilled", "fulfilled", "canceled"}
                 or not isinstance(user_input, str) or len(user_input) > 500):
             raise ValueError("Normalized Twitch reward redemption lifecycle data is invalid.")
