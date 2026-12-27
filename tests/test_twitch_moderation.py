@@ -49,7 +49,7 @@ class TwitchModerationClientTests(unittest.TestCase):
     def test_set_chat_color_uses_connected_user_scope_and_put(self):
         self.oauth.store.status.return_value.update(scopes=["user:manage:chat_color"])
         self.session.put.return_value = FakeResponse(204)
-        result = self.make_client().set_chat_color("blue_violet")
+        result = self.client.set_chat_color("blue_violet")
         self.assertEqual(result.status, "sent")
         args, kwargs = self.session.put.call_args
         self.assertEqual(args[0], "https://api.twitch.tv/helix/chat/color")
