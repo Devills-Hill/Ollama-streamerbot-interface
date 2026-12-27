@@ -235,3 +235,14 @@ def test_core_variable_decrement_is_available_and_round_trips_editor_configurati
     assert 'step.type==="core.variables.decrement"?"Decrement by":"Increment by"' in app
     assert '"core.variables.decrement":{purpose:"Decrements a numeric execution variable."' in app
     assert 'type==="core.variables.decrement")config={name:value||"counter",amount:1}' in app
+
+
+def test_core_variable_multiply_is_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.multiply">Core · Multiply execution variable</option>' in html
+    assert 'step.type==="core.variables.multiply"' in app
+    assert 'step.type==="core.variables.multiply"?"Multiply amount":"Increment amount"' in app
+    assert 'step.type==="core.variables.multiply"?"Multiply by":"Increment by"' in app
+    assert '"core.variables.multiply":{purpose:"Multiplies a numeric execution variable."' in app
+    assert 'type==="core.variables.multiply")config={name:value||"counter",amount:1}' in app
