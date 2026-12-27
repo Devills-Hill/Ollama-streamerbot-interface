@@ -71,7 +71,7 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         required = frozenset({
             "moderator:manage:banned_users", "moderator:read:moderators",
         })
-        requested = required | {"moderator:manage:shoutouts"}
+        requested = required | {"moderator:manage:shoutouts", "moderator:manage:chat_messages"}
         client = TwitchUserOAuthClient(
             self.root, required_scopes=required, authorization_scopes=frozenset(requested),
         )
