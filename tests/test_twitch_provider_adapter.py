@@ -80,6 +80,39 @@ class NativeTwitchAdBreakMappingTests(unittest.TestCase):
 
 
 
+class NativeTwitchGoalMappingTests(unittest.TestCase):
+    def make_event(self, **overrides):
+        data = {
+            "broadcaster_user_id": "channel-1",
+            "id": "goal-1",
+            "current_amount": 25,
+            "target_amount": 100,
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.goal.progress", channel_id="channel-1",
+            account_id="channel-1", occurred_at="2026-12-27T05:00:00Z",
+            delivery_id="goal-delivery-1", data=data,
+        )
+
+    def test_goal_maps_valid_nonnegative_amounts(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event())
+        self.assertEqual(mapped["type"], "Goal")
+        self.assertEqual(mapped["data"]["current_amount"], 25)
+        self.assertEqual(mapped["data"]["target_amount"], 100)
+
+    def test_goal_rejects_blank_id_and_negative_current_amount(self):
+        for overrides in ({"id": "  "}, {"current_amount": -1}):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**overrides))
+
+    def test_goal_rejects_zero_target_and_boolean_amounts(self):
+        for overrides in ({"target_amount": 0}, {"current_amount": True}, {"target_amount": False}):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**overrides))
+
+
 class NativeTwitchShoutoutMappingTests(unittest.TestCase):
     def make_event(self, viewer_count=12):
         return NormalizedEvent(

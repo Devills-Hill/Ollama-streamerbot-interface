@@ -350,10 +350,13 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                                   "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in GOAL_EVENT_TYPES:
         data = event.data
-        if (data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("id"), str)
-                or isinstance(data.get("current_amount"), bool) or not isinstance(data.get("current_amount"), int)
-                or isinstance(data.get("target_amount"), bool) or not isinstance(data.get("target_amount"), int)):
-            raise ValueError("Normalized Twitch goal event is incomplete.")
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or not isinstance(data.get("id"), str) or not data["id"].strip()
+                or isinstance(data.get("current_amount"), bool)
+                or not isinstance(data.get("current_amount"), int) or data["current_amount"] < 0
+                or isinstance(data.get("target_amount"), bool)
+                or not isinstance(data.get("target_amount"), int) or data["target_amount"] <= 0):
+            raise ValueError("Normalized Twitch goal event has invalid identity or amounts.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "Goal",
                 "delivery_id": event.delivery_id,
                 "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
