@@ -1433,9 +1433,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 adapter.recover_overflowed_reward_redemptions()
 
             adapter._websocket.set_redemption_recovery_progress.assert_not_called()
-            self.assertFalse(adapter._redemption_status_store.has_delivery(
-                "helix-recovery:" + __import__("hashlib").sha256(
-                    b"not-admitted").hexdigest()))
+            self.assertIsNone(adapter._redemption_status_store.get(
+                "123", "not-admitted"))
 
     def test_overflow_recovery_replays_only_unfulfilled_reward_history(self):
         with tempfile.TemporaryDirectory() as root:
