@@ -240,6 +240,34 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(context.arguments.lookup("viewer").value, "bob")
 
+    def test_core_get_argument_clears_destination_when_source_is_missing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"result": "stale"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("get-missing", "core.arguments.get-argument",
+                 {"name": "absent", "variable_name": "result"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("result").value, "")
+        self.assertEqual(context.lookup("last_result").value, {
+            "name": "absent", "found": False, "value": None,
+        })
+
+    def test_core_get_variable_clears_destination_when_source_is_missing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"result": "stale"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("get-missing", "core.variables.get-variable",
+                 {"name": "absent", "variable_name": "result"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("result").value, "")
+        self.assertEqual(context.lookup("last_result").value, {
+            "name": "absent", "found": False, "value": None,
+        })
+
     def test_core_set_argument_rejects_malformed_config_without_mutation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
