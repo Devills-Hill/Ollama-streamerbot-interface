@@ -18,9 +18,9 @@
 
 ## Existing native capabilities and limits
 
-- `twitch_helix.py` provides bounded user/profile lookup, viewer identity resolution and read-only public channel metadata via `GET /helix/channels`. It supports channel title/category updates and exact-name game catalogue lookup; clip creation and stream markers remain outstanding.
+- `twitch_helix.py` provides bounded user/profile lookup, viewer identity resolution and read-only public channel metadata via `GET /helix/channels`. It supports channel title/category updates and exact-name game catalogue lookup; clip creation and stream marker creation are now implemented.
 - `twitch_eventsub.py` normalizes provider events, including raid events with a raid-specific viewer count. That event field must not be reused as a live-channel concurrent viewer count.
-- `action_definitions.py` now exposes read-only `twitch.channel.viewer_count` and `twitch.channel.info` operations. Clip creation, stream markers and branded-content mutation remain outstanding; channel category and title mutations are now registered native actions.
+- `action_definitions.py` now exposes read-only `twitch.channel.viewer_count` and `twitch.channel.info` operations. Branded-content mutation remains outstanding; channel category/title mutations, native clip creation and stream markers are now registered actions.
 - The inspected action engine remains a sequential allowlisted executor and explicitly is not wired to HTTP/provider events/queues/chat output. A transport or schema addition alone would not prove executable support.
 
 ## Contract and safety requirements
@@ -37,7 +37,7 @@
 
 1. Add a reusable, bounded Helix channel/stream read layer with explicit broadcaster identity and offline semantics.
 2. Implement viewer-count retrieval as a read-only capability and test online/offline/mismatched/duplicate response cases.
-3. Implemented channel category mutation with canonical game-ID resolution, broadcaster authorization and unknown-outcome handling. Channel-title mutation is also implemented. Native clip creation is implemented with `clips:edit` and unknown-outcome protection.
+3. Implemented channel category mutation with canonical game-ID resolution, broadcaster authorization and unknown-outcome handling. Channel-title mutation is also implemented. Native clip and stream-marker creation are implemented with broadcaster authorization and unknown-outcome protection. Native clip creation is implemented with `clips:edit` and unknown-outcome protection.
 4. Add clip and marker creation as distinct side-effecting capabilities with duplicate-creation protections and output-variable contracts.
 5. Add branded-content state only after the current-state read and toggle concurrency semantics are defined.
 6. Register each executor and publish editor support only after end-to-end tests prove schema, identity, transport, outputs and failure handling.
