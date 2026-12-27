@@ -7346,7 +7346,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const message=make("textarea");message.rows=3;message.maxLength=step.type==="chat.reply"?500:1000;message.value=step.config.message||"";message.setAttribute("aria-label","Chat message template");row.append(make("label","Message (supports ${variable} interpolation)"),message);
       let platform=null;
       if(step.type==="chat.send"){
-       platform=make("select");[["twitch","Twitch"],["youtube","YouTube"],["kick","Kick"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform"),platform);
+       platform=make("select");[[ "twitch","Twitch (native runtime)"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;platform.append(option)});platform.value=step.config.platform||"twitch";row.append(make("label","Platform (currently supported)"),platform);
       }else{
        row.append(make("p","Replies use the verified message ID from the triggering Twitch chat event."));
       }
