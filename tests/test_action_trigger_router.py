@@ -4073,3 +4073,56 @@ class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
         self.assertTrue(args["subscriptionEnded"])
         self.assertEqual(args["subscriptionTier"], 3000)
         self.assertEqual(args["subscriptionEventType"], "channel.subscription.end")
+
+
+class TwitchChatNotificationActionVariableTests(unittest.TestCase):
+    def test_notification_exposes_broadcaster_chatter_and_message_context(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="notice-action-vars-1",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "200",
+                "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                "chatter_is_anonymous": False, "notice_type": "sub",
+                "system_message": "Viewer subscribed at Tier 1.",
+                "message": {"text": "Thanks for the support!"},
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("notice-vars", "channel.chat.notification")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["broadcastUserId"], "100")
+        self.assertEqual(args["userId"], "200")
+        self.assertEqual(args["user"], "Viewer")
+        self.assertEqual(args["userName"], "viewer")
+        self.assertEqual(args["noticeType"], "sub")
+        self.assertEqual(args["systemMessage"], "Viewer subscribed at Tier 1.")
+        self.assertEqual(args["message"], "Thanks for the support!")
+        self.assertEqual(args["rawInput"], args["message"])
+        self.assertFalse(args["isAnonymous"])
+
+    def test_anonymous_notification_does_not_publish_chatter_identity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="notice-action-vars-2",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                "broadcaster_user_login": "channel", "chatter_is_anonymous": True,
+                "notice_type": "sub_gift", "system_message": "An anonymous user gifted a sub.",
+                "message": {"text": ""},
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("anonymous-notice", "channel.chat.notification")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertTrue(args["isAnonymous"])
+        self.assertNotIn("userId", args)
+        self.assertNotIn("user", args)
+        self.assertNotIn("userName", args)
