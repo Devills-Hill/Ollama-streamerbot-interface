@@ -2273,7 +2273,28 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock rejected raid cancellation.")
         except BaseException: return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter: return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before raid cancellation.")
-        return self._run_native_twitch_adapter_mutation(adapter, "raid cancellation", adapter.cancel_raid, pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+        def pre_dispatch_check() -> bool:
+            if self.native_twitch_adapter is not adapter:
+                return False
+            try:
+                current = adapter.broadcaster_oauth.store.status()
+            except BaseException:
+                return False
+            current_scopes = current.get("scopes") if isinstance(current, dict) else None
+            return (
+                isinstance(current, dict)
+                and current.get("connected") is True
+                and current.get("user_id") == broadcaster_id
+                and isinstance(current_scopes, list)
+                and "channel:manage:raids" in current_scopes
+                and final_safety_check() is True
+                and not emergency_stop_active(self.data_dir)
+            )
+
+        return self._run_native_twitch_adapter_mutation(
+            adapter, "raid cancellation", adapter.cancel_raid,
+            pre_dispatch_check=pre_dispatch_check,
+        )
 
 
     def _delete_native_twitch_chat_message(
