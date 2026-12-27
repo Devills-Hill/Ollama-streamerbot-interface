@@ -209,6 +209,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_channel_info_lookup=self.get_twitch_channel_info,
             twitch_channel_title_update=self.set_twitch_channel_title,
             twitch_channel_category_update=self.set_twitch_channel_category,
+            twitch_stream_marker_create=self.create_twitch_stream_marker,
             twitch_clip_create=self.create_twitch_clip,
             twitch_viewer_count_lookup=self.get_twitch_channel_viewer_count,
             twitch_subscriber_count_lookup=self.get_twitch_channel_subscriber_count,
@@ -4758,7 +4759,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The matching broadcaster grant lacks clips:edit.")
         return self._get_native_twitch_helix_client().create_clip(broadcaster_id,oauth.get_valid_access_token(),has_delay=has_delay)
 
-    def get_twitch_channel_info(self, broadcaster_id: str):
+
+    def create_twitch_stream_marker(self,broadcaster_id: str,description: str="")->dict[str,Any]:
+        """Create a marker using the same broadcaster's channel-management grant."""
+        adapter=self.native_twitch_adapter
+        oauth=getattr(adapter,"broadcaster_oauth",None) if adapter is not None else None
+        if oauth is None: raise PermissionError("A connected broadcaster account is required.")
+        status=oauth.store.status(); scopes=status.get("scopes") if isinstance(status,dict) else None
+        if not isinstance(status,dict) or status.get("connected") is not True or status.get("user_id")!=broadcaster_id or not isinstance(scopes,list) or "channel:manage:broadcast" not in scopes:
+            raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
+        return self._get_native_twitch_helix_client().create_stream_marker(broadcaster_id,oauth.get_valid_access_token(),description)
+
+
         """Return minimized public channel metadata when native viewer lookup is enabled."""
         settings = self.settings_provider()
         if settings.get("native_twitch_viewer_lookup_enabled") is not True:
