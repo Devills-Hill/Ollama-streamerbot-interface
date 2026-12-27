@@ -1,3 +1,7 @@
+## 2026-12-28 — Validate command/redeem dispatch gate capacity
+
+- DispatchGate now validates its clock callback and bounds profile/user state capacities at construction, preventing invalid or unbounded retention settings. Added constructor regression tests; tests not executed.
+
 ## 2026-12-28 — Harden command/redeem profile API input types\n\n- ProfileStore get, enable/disable and delete operations now type-check profile kind and state before set membership. Malformed list/dict values return the documented ValueError instead of leaking TypeError through API handlers. Added focused regression coverage; tests not executed.\n\n## 2026-12-27 — Add Twitch cheer display-name filter
 
 - Native cheer triggers now support exact, case-insensitive cheerer display-name matching. Missing/malformed event names and invalid configured names fail closed. Added focused regression coverage; tests not executed.
