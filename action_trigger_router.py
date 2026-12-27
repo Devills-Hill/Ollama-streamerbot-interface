@@ -30,6 +30,10 @@ EVENT_TRIGGER_TYPES = {
     "channel.poll.begin": {"channel.poll"},
     "channel.poll.progress": {"channel.poll"},
     "channel.poll.end": {"channel.poll"},
+    "channel.prediction.begin": {"channel.prediction"},
+    "channel.prediction.progress": {"channel.prediction"},
+    "channel.prediction.lock": {"channel.prediction"},
+    "channel.prediction.end": {"channel.prediction"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -200,6 +204,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"event_types", "minimum_level", "minimum_total"}
         elif trigger.get("type") == "channel.poll":
             allowed = common_keys | {"event_types", "minimum_votes", "status"}
+        elif trigger.get("type") == "channel.prediction":
+            allowed = common_keys | {"event_types", "minimum_points", "minimum_users", "winning_outcome_id"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
@@ -647,6 +653,21 @@ class NativeActionTriggerRouter:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
                     return False
+        if trigger.get("type") == "channel.prediction":
+            kind = event.event_type.rsplit(".", 1)[-1]
+            kinds = config.get("event_types")
+            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(not isinstance(v, str) or v not in {"begin","progress","lock","end"} for v in kinds) or kind not in kinds):
+                return False
+            if "winning_outcome_id" in config and (kind != "end" or event.data.get("winning_outcome_id") != config["winning_outcome_id"]):
+                return False
+            for key, field in (("minimum_points", "channel_points"), ("minimum_users", "users")):
+                if key in config:
+                    minimum = config[key]
+                    totals = [item.get(field) for item in event.data.get("outcomes", []) if isinstance(item, Mapping)]
+                    if (isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0
+                            or not totals or any(isinstance(v, bool) or not isinstance(v, int) for v in totals)
+                            or max(totals) < minimum):
+                        return False
         if trigger.get("type") == "channel.poll":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
