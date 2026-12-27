@@ -790,6 +790,29 @@ class TwitchChannelMetadataControlCharacterTests(unittest.TestCase):
                     self.client.get_channel_info("123")
                 self.assertTrue(self.session.response.closed)
 
+    def test_channel_info_dataclass_requires_canonical_broadcaster_identity(self):
+        from twitch_helix import TwitchChannelInfo
+        common = dict(
+            broadcaster_id="123", broadcaster_name="SomeUser",
+            broadcaster_language="", game_id="", game_name="", title="",
+            delay=0, tags=(), content_classification_labels=(), is_branded_content=False,
+        )
+        for field, value in (("broadcaster_id", "not-numeric"),
+                             ("broadcaster_id", "9" * 33),
+                             ("broadcaster_name", "")):
+            with self.subTest(field=field, value=value):
+                with self.assertRaises(ValueError):
+                    TwitchChannelInfo(**{**common, field: value})
+
+    def test_get_channel_info_rejects_unpaired_surrogate_in_classification_name(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "broadcaster_id": "123", "broadcaster_name": "SomeUser",
+            "content_classification_labels": [{"id": "Profanity", "name": "Bad\\ud800Name"}],
+        }]})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_channel_info("123")
+        self.assertTrue(self.session.response.closed)
+
     def test_channel_info_dataclass_rejects_control_characters_in_metadata(self):
         from twitch_helix import TwitchChannelInfo
         common = dict(
