@@ -5384,11 +5384,20 @@ class Handler(BaseHTTPRequestHandler):
                 action_id, trigger_id, sample = payload["action_id"], payload["trigger_id"], payload["event"]
                 if (not isinstance(action_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:_-]{0,127}", action_id)
                         or not isinstance(trigger_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:_-]{0,127}", trigger_id)
-                        or not isinstance(sample, dict) or set(sample) != {"provider", "platform", "event_type", "channel_id", "actor_id", "data"}):
+                        or not isinstance(sample, dict)
+                        or set(sample) not in (
+                            {"provider", "platform", "event_type", "channel_id", "actor_id", "data"},
+                            {"provider", "platform", "event_type", "channel_id", "actor_id", "data", "account_id"},
+                        )):
                     raise ValueError("Trigger test event has an invalid structure.")
+                if "account_id" in sample and (
+                        not isinstance(sample["account_id"], str) or not sample["account_id"]
+                        or len(sample["account_id"]) > 256):
+                    raise ValueError("Trigger test account_id must be bounded non-empty text.")
                 event = NormalizedEvent(
                     provider=sample["provider"], platform=sample["platform"],
                     event_type=sample["event_type"], channel_id=sample["channel_id"],
+                    account_id=sample.get("account_id"),
                     actor_id=sample["actor_id"], occurred_at=None, delivery_id=None,
                     data=sample["data"])
                 snapshot = ACTION_DEFINITION_STORE.snapshot()
