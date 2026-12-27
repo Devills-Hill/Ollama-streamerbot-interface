@@ -668,3 +668,7 @@
 
 ## 2026-12-27 — Complete dashboard palette for native Twitch channel controls
 - Added the existing native channel-tag and broadcast-language setters, raid cancellation, and poll/prediction lifecycle Actions to the workflow palette. Their existing dedicated editors, persisted-definition validation and runtime executors are reused; no new permission or execution path was introduced. Tests not executed.
+
+
+## 2026-12-27 — Finish Twitch channel read-action palette
+- Exposed Twitch creator-goal and stream-schedule read Actions in the workflow palette. Both already have dedicated dashboard editors, persisted-definition allowlisting and native runtime executors. Tests not executed.
