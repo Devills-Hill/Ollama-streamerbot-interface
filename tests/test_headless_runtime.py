@@ -7036,12 +7036,17 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         from types import SimpleNamespace
 
         runtime = self.make_runtime()
-        adapter = SimpleNamespace()
+        adapter = Mock()
+        adapter.broadcaster_user_id = "broadcaster-1"
+        adapter.broadcaster_oauth.store.status.return_value = {
+            "connected": True, "user_id": "broadcaster-1",
+            "scopes": ["channel:manage:broadcast"],
+        }
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
         dispatch = Mock(return_value={"confirmed": True})
 
-        result = runtime._run_native_twitch_helix_mutation(adapter, "test mutation", dispatch)
+        result = runtime._run_native_twitch_helix_mutation(adapter, "channel title update", dispatch)
 
         self.assertEqual(result, {"confirmed": True})
         dispatch.assert_called_once_with()
@@ -7051,13 +7056,18 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         from types import SimpleNamespace
 
         runtime = self.make_runtime()
-        adapter = SimpleNamespace()
+        adapter = Mock()
+        adapter.broadcaster_user_id = "broadcaster-1"
+        adapter.broadcaster_oauth.store.status.return_value = {
+            "connected": True, "user_id": "broadcaster-1",
+            "scopes": ["channel:manage:broadcast"],
+        }
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: False
         dispatch = Mock()
 
         with self.assertRaises(PermissionError):
-            runtime._run_native_twitch_helix_mutation(adapter, "test mutation", dispatch)
+            runtime._run_native_twitch_helix_mutation(adapter, "channel title update", dispatch)
 
         dispatch.assert_not_called()
         runtime.native_action_service.shutdown()
@@ -7066,7 +7076,12 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         from types import SimpleNamespace
 
         runtime = self.make_runtime()
-        adapter = SimpleNamespace()
+        adapter = Mock()
+        adapter.broadcaster_user_id = "broadcaster-1"
+        adapter.broadcaster_oauth.store.status.return_value = {
+            "connected": True, "user_id": "broadcaster-1",
+            "scopes": ["channel:manage:broadcast"],
+        }
         runtime.native_twitch_adapter = adapter
         state = {"current": True}
 
@@ -7079,7 +7094,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         )
 
         with self.assertRaises(RuntimeError) as raised:
-            runtime._run_native_twitch_helix_mutation(adapter, "test mutation", dispatch)
+            runtime._run_native_twitch_helix_mutation(adapter, "channel title update", dispatch)
 
         self.assertIs(raised.exception.outcome_unknown, True)
         runtime.native_action_service.shutdown()
