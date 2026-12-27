@@ -1,3 +1,8 @@
+## 2026-12-27 — Add Core Text Replace
+
+- Added `core.text.replace` for literal, optionally case-insensitive replacement with first-match or replace-all behavior. Source, search and replacement sizes are bounded; output overflow, invalid configuration and missing/non-text sources fail without mutating the destination.
+- Registered the action in the supported catalogue and dashboard palette; added focused engine and UI contract tests. Tests added, not executed.
+
 ## 2026-12-27 — Add Core Text Transform Native Action
 - Added `core.text.transform` for trim, lowercase, uppercase, title case, capitalization and reverse operations. It reads/writes invocation-scoped variables, enforces a 16 KiB UTF-8 limit, checks cancellation before mutation and leaves destinations unchanged on invalid inputs.
 - Registered the action in the definition allowlist and added focused engine regressions for all operations, invalid source/operation and cancellation. Tests added, not executed.
