@@ -16,7 +16,7 @@ from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, Out
 from twitch_chat_sender import TwitchChatSender
 from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient,
                              STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE,
-                             AD_BREAK_BEGIN_TYPE)
+                             AD_BREAK_BEGIN_TYPE, CHEER_EVENT_TYPE)
 from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_credentials import read_twitch_credentials
 from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
@@ -142,6 +142,30 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                          "channel_id": event.channel_id, "account_id": event.account_id},
             },
         }
+    if event.event_type == CHEER_EVENT_TYPE:
+        data = event.data
+        bits, message, anonymous = data.get("bits"), data.get("message"), data.get("is_anonymous")
+        if (data.get("broadcaster_user_id") != event.channel_id or isinstance(bits, bool)
+                or not isinstance(bits, int) or not 1 <= bits <= 10000000
+                or not isinstance(message, str) or not isinstance(anonymous, bool)):
+            raise ValueError("Normalized Twitch cheer event is incomplete or invalid.")
+        user_id, login, name = data.get("user_id"), data.get("user_login"), data.get("user_name")
+        if anonymous:
+            if any(value is not None for value in (user_id, login, name)):
+                raise ValueError("Anonymous Twitch cheer contains a user identity.")
+            user = None
+        else:
+            if not all(isinstance(value, str) and value.strip() for value in (user_id, login, name)):
+                raise ValueError("Twitch cheer has incomplete cheerer identity.")
+            user = {"userId": user_id, "userLogin": login, "userName": name}
+            identity = _runtime_actor_identity(event, user_id)
+            if identity is not None:
+                user["identity"] = identity
+        return {"timestamp": event.occurred_at, "source": "Twitch", "type": "Cheer",
+                "delivery_id": event.delivery_id,
+                "data": {"user": user, "bits": bits, "message": message, "is_anonymous": anonymous,
+                         "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                                  "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == "channel.raid":
         data = event.data
         if data.get("to_broadcaster_user_id") != event.channel_id:
