@@ -83,7 +83,7 @@ class DispatchGate:
             if permission_resolver is None:
                 return False, "permission_unverified", None
             try:
-                allowed = permission_resolver(permission, context)
+                allowed = permission_resolver(permission, dict(context))
             except BaseException:
                 # Permission lookup is an authorization boundary: even fatal
                 # resolver failures must deny dispatch rather than escape.
@@ -181,7 +181,7 @@ class DispatchGate:
             if permission_resolver is None:
                 return False, "permission_unverified"
             try:
-                if permission_resolver(permission, context) is not True:
+                if permission_resolver(permission, dict(context)) is not True:
                     return False, "permission_denied"
             except BaseException:
                 # Inspection is also fail-closed; do not let resolver control
@@ -289,7 +289,7 @@ class DispatchGate:
         if not accepted:
             return False, reason, None
         try:
-            result = handler(context)
+            result = handler(dict(context))
         except Exception:
             self.release(token)
             return False, "handler_failed", None
