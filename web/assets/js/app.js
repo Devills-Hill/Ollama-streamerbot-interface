@@ -7853,6 +7853,10 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label",step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"?"Multiply amount":step.type==="core.variables.divide"?"Division amount":step.type==="core.variables.modulo"?"Modulo divisor":"Increment amount");
       row.append(make("label","Variable name"),variableName,make("label",step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"?"Multiply by":step.type==="core.variables.divide"?"Divide by":step.type==="core.variables.modulo"?"Modulo by":"Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(step.type==="core.variables.power"||step.type==="core.variables.square-root"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
+      row.append(make("label","Variable name"),variableName);
+      if(step.type==="core.variables.power"){const exponent=make("input");exponent.type="number";exponent.step="any";exponent.min="-10000";exponent.max="10000";exponent.value=String(step.config.exponent??2);exponent.setAttribute("aria-label","Exponent");row.append(make("label","Exponent"),exponent);readStepConfig=()=>{if(!exponent.value.trim()||!Number.isFinite(Number(exponent.value))||Math.abs(Number(exponent.value))>10000)throw new Error("Enter a finite exponent between -10,000 and 10,000.");return {name:variableName.value,exponent:Number(exponent.value)}};}else{readStepConfig=()=>({name:variableName.value})}
      }else if(step.type==="core.variables.absolute"||step.type==="core.variables.negate"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
       row.append(make("label","Variable name"),variableName);
@@ -8708,6 +8712,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="core.variables.increase-percentage"||type==="core.variables.decrease-percentage")config={name:value||"counter",amount:10};
   else if(type==="core.variables.percentage-of")config={name:value||"result",percent:10,reference:100};
   else if(type==="core.variables.absolute"||type==="core.variables.negate")config={name:value||"counter"};
+  else if(type==="core.variables.power")config={name:value||"counter",exponent:2};
+  else if(type==="core.variables.square-root")config={name:value||"counter"};
   else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
