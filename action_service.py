@@ -120,6 +120,7 @@ class NativeActionService:
         twitch_chat_mode_update: Callable[..., Any] | None = None,
         twitch_blocked_term_update: Callable[..., Any] | None = None,
         twitch_automod_settings_update: Callable[..., Any] | None = None,
+        twitch_automod_message_manage: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -220,6 +221,9 @@ class NativeActionService:
         if twitch_automod_settings_update is not None and not callable(twitch_automod_settings_update):
             raise ValueError("Twitch AutoMod settings updater must be callable.")
         self.twitch_automod_settings_update = twitch_automod_settings_update
+        if twitch_automod_message_manage is not None and not callable(twitch_automod_message_manage):
+            raise ValueError("Twitch AutoMod message manager must be callable.")
+        self.twitch_automod_message_manage = twitch_automod_message_manage
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -510,6 +514,32 @@ class NativeActionService:
                     "status": result.status, "operation": f"blocked_term_{operation}",
                 }, has_result=True)
             return execute
+
+        def twitch_automod_message(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set() or not callable(self.twitch_automod_message_manage):
+                return StepExecutionOutcome("Twitch AutoMod message control is unavailable or execution was cancelled.")
+            arguments = context.arguments.snapshot()
+            broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
+            message_id, decision = config.get("message_id"), config.get("decision")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
+                    or not isinstance(moderator_id, str) or not moderator_id.strip()
+                    or not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 256
+                    or decision not in ("ALLOW", "DENY")
+                    or not callable(safety_check) or not _safety_check_allows(safety_check)):
+                return StepExecutionOutcome("Held AutoMod message or runtime authorization is invalid.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
+            try:
+                if not final_safety_check():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit AutoMod decisions.")
+                result = self.twitch_automod_message_manage(broadcaster_id, moderator_id, message_id, decision, final_safety_check)
+            except BaseException as exc:
+                return StepExecutionOutcome(f"AutoMod decision outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+            if not isinstance(result, DeliveryResult) or result.status != "sent":
+                detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
+                return StepExecutionOutcome(detail or "Twitch did not confirm the AutoMod decision.")
+            return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
+                "status": result.status, "operation": "automod_message", "decision": decision}, has_result=True)
 
         def twitch_automod_settings(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set() or not callable(self.twitch_automod_settings_update):
@@ -2854,6 +2884,7 @@ class NativeActionService:
             ("twitch.moderation.blocked_term.add", twitch_blocked_term("add")),
             ("twitch.moderation.blocked_term.remove", twitch_blocked_term("remove")),
             ("twitch.moderation.automod_settings.set", twitch_automod_settings),
+            ("twitch.moderation.automod_message.manage", twitch_automod_message),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
