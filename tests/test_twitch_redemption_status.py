@@ -69,6 +69,24 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             restarted.clear_reconciliation_checkpoint()
             self.assertEqual(restarted.reconciliation_cursor("456"), 12)
 
+    def test_schema_v4_migrates_with_empty_last_reward_cursor(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_text(json.dumps({
+                "schema_version": 4, "revision": 9, "redemptions": {},
+                "deliveries": [], "pending": {}, "reconcile_pending": None,
+                "reconcile_cursors": {},
+            }), encoding="utf-8")
+            store = TwitchRedemptionStatusStore(path)
+            self.assertIsNone(store.reconciliation_last_reward_id())
+            store.save_reconciliation_checkpoint(
+                reward_id="456", redemption_ids=["reward-cursor"],
+                last_reward_id="456",
+            )
+            restarted = TwitchRedemptionStatusStore(path)
+            self.assertEqual(restarted.reconciliation_last_reward_id(), "456")
+
     def test_schema_v3_migrates_with_empty_reconciliation_cursors(self):
         import json
         with tempfile.TemporaryDirectory() as directory:
