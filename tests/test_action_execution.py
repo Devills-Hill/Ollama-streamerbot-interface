@@ -739,6 +739,19 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "order": "ascending", "length": 3, "sorted": True,
         })
 
+    def test_core_json_array_sort_supports_large_finite_integers(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        large = 10 ** 400
+        context = ExecutionContext(variables={"items": [large, 2, -large]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("sort", "core.json.array-sort", {
+                "source_name": "items", "target_name": "sorted", "order": "ascending",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("sorted").value, [-large, 2, large])
+
     def test_core_json_array_sort_rejects_mixed_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
