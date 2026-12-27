@@ -80,6 +80,30 @@ class NativeTwitchAdBreakMappingTests(unittest.TestCase):
 
 
 
+class NativeTwitchShoutoutMappingTests(unittest.TestCase):
+    def make_event(self, viewer_count=12):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.shoutout.create", channel_id="channel-1",
+            account_id="channel-1", occurred_at="2026-12-27T05:00:00Z",
+            delivery_id="shoutout-delivery-1",
+            data={"broadcaster_user_id": "channel-1", "viewer_count": viewer_count},
+        )
+
+    def test_shoutout_maps_nonnegative_viewer_count(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event())
+        self.assertEqual(mapped["type"], "Shoutout")
+        self.assertEqual(mapped["data"]["viewer_count"], 12)
+
+    def test_shoutout_rejects_negative_viewer_count(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self.make_event(-1))
+
+    def test_shoutout_rejects_boolean_viewer_count(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self.make_event(True))
+
+
 class NativeTwitchStreamMarkerMappingTests(unittest.TestCase):
     def make_event(self, **overrides):
         data = {

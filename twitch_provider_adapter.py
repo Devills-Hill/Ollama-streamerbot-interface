@@ -321,7 +321,10 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                                   "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SHOUTOUT_EVENT_TYPES:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id or isinstance(data.get("viewer_count"), bool) or not isinstance(data.get("viewer_count"), int):
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or isinstance(data.get("viewer_count"), bool)
+                or not isinstance(data.get("viewer_count"), int)
+                or data["viewer_count"] < 0):
             raise ValueError("Normalized Twitch shoutout event is incomplete.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "Shoutout", "delivery_id": event.delivery_id,
                 "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
