@@ -1477,6 +1477,34 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.shared_chat":
             if event.provider != "twitch":
                 return False
+            if event.event_type not in {
+                    "channel.shared_chat.begin", "channel.shared_chat.update",
+                    "channel.shared_chat.end"}:
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for key in ("broadcaster_user_login", "host_broadcaster_user_login"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value, flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "host_broadcaster_user_name"):
+                value = event.data.get(key)
+                if value is not None and (not isinstance(value, str) or not value.strip()
+                        or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    return False
+            if "host_broadcaster_user_id" in event.data and not _is_twitch_user_id(
+                    event.data["host_broadcaster_user_id"]):
+                return False
+            if "started_at" in event.data and (
+                    not isinstance(event.data["started_at"], str) or len(event.data["started_at"]) > 64
+                    or not re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                        event.data["started_at"], flags=re.ASCII)):
+                return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
             if kinds is not None and (
