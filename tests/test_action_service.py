@@ -3497,7 +3497,7 @@ class TwitchPredictionActionRuntimeTests(unittest.TestCase):
                     {"title": "Will it happen?", "outcomes": ["Yes", "No"], "prediction_window": 90},
                     context, threading.Event())
                 self.assertTrue(created.has_result)
-                self.assertEqual(created.result["id"], "prediction-1")
+                self.assertEqual(created.result["prediction_id"], "prediction-1")
                 self.assertTrue(context.variables.lookup("twitchPredictionCreated").value)
 
                 resolved = service.executors.get("twitch.prediction.resolve")(
