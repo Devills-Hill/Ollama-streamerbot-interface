@@ -1,3 +1,7 @@
+- 2026-12-27 — Stream Marker and Ad Break payload scope validation
+- Require the canonical Twitch stream-marker event and broadcaster/channel scope; ad-break events now require broadcaster scope and validate supplied automatic/requester fields. Added seven regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Poll, Prediction and Goal payload scope validation
 - Enforce exact Twitch lifecycle event names and broadcaster/channel identity consistency for poll, prediction and goal triggers before evaluating existing payload thresholds. Added nine regression tests.
 - Tests added but not executed.
