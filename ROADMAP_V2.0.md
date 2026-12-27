@@ -2352,3 +2352,7 @@
 ## 2026-12-27 — Add Core Variable Random
 - Added `core.variables.random` with finite ordered bounds, inclusive integer mode and fractional mode. Integer mode requires integer bounds and bounds integer size; fractional output must remain finite. Invalid settings fail without replacing an existing variable.
 - Registered the action in the supported catalogue and added dashboard palette, range/mode editor, client validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Percentage Actions
+- Added `core.variables.increase-percentage` and `core.variables.decrease-percentage` to update existing finite numeric variables by a percentage of their current value. Percentages are bounded from 0 to 1,000,000; values above 100% decrease are supported and may cross zero. Missing variables, booleans, invalid amounts and non-finite results fail without mutation.
+- Registered both actions in the supported catalogue and added dashboard palette entries, shared percentage editor, client validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
