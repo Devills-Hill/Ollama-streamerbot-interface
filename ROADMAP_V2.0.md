@@ -1,3 +1,7 @@
+- 2026-12-27 — Single-record reconciliation identity parity
+- Corrected the remaining single-record Helix reconciliation path to use the dedicated canonical redemption-ID validator rather than the generic provider identity validator. All direct and batch reconciliation paths now enforce the same printable-ASCII token rule. Added regression coverage for malformed IDs.
+- Tests added but not executed.
+
 - 2026-12-27 — Redemption identity validation parity
 - Extended the canonical printable-ASCII redemption-ID rule to all remaining persistence paths: reconciliation checkpoint writes, Helix batch reconciliation, confirmed-state writes, and direct state reads. This closes gaps where malformed IDs could bypass the stricter EventSub/persisted-state validation. Added focused path-parity regression tests.
 - Tests added but not executed.
