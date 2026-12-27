@@ -270,7 +270,8 @@ class ActionQueueScheduler:
                                 or not isinstance(retained.get("job_id"), str)
                                 or not retained.get("job_id")
                                 or len(retained["job_id"]) > MAX_JOB_ID_LENGTH
-                                or retained.get("status") not in {
+                                or not isinstance(retained.get("status"), str)
+                                or retained["status"] not in {
                                     "pending", "running", "completed", "failed",
                                     "cancelled", "timed_out", "unsupported",
                                     "not_enabled", "interrupted",
