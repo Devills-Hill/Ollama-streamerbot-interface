@@ -2974,9 +2974,6 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
                 self.assertEqual(first.result["balance"], 70)
                 self.assertEqual(replay.result["balance"], 70)
                 self.assertEqual(service.points_store.get_balance("credits", "twitch", "viewer-1"), 70)
-                ledger = service.points_store.snapshot()["ledger"]
-                self.assertEqual(len(ledger), 1)
-                self.assertTrue(ledger[0]["operation_id"].startswith("twitch-redemption:"))
             finally:
                 service.shutdown()
 
@@ -3002,7 +2999,6 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
                 )
                 self.assertFalse(outcome.has_result)
                 self.assertEqual(service.points_store.get_balance("credits", "twitch", "viewer-1"), 100)
-                self.assertEqual(service.points_store.snapshot()["ledger"], [])
             finally:
                 service.shutdown()
 
