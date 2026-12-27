@@ -2804,10 +2804,41 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
         self.assertEqual(len(router.route(decision, [decision_trigger])), 1)
         self.assertEqual(router.route(decision, [action("wrong-decision","twitch.automod.message.update",config={"status":"approved"})]), [])
 
+    def test_automod_message_text_supports_exact_prefix_and_suffix_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="automod.message.hold",
+            channel_id="100", actor_id="200", occurred_at=None, delivery_id="automod-text-filters",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "message": {"text": "Please stop spamming now"}},
+        )
+        for config in (
+            {"message_equals": "please stop spamming now"},
+            {"message_starts_with": "PLEASE"},
+            {"message_ends_with": "NOW"},
+            {"message_contains": "spamming", "message_starts_with": "please",
+             "message_ends_with": "now"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(
+                    event, [action("automod-text", "twitch.automod.message.hold", config=config)]
+                )), 1)
+        for config in (
+            {"message_equals": "please stop"},
+            {"message_starts_with": "stop"},
+            {"message_ends_with": "please"},
+            {"message_equals": ""},
+            {"message_starts_with": "x" * 501},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(
+                    event, [action("automod-text-invalid", "twitch.automod.message.hold", config=config)]
+                ), [])
+
     def test_automod_triggers_reject_invalid_filters_and_non_twitch_provider(self):
         router=NativeActionTriggerRouter()
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-invalid",data={"broadcaster_user_id":"100","user_id":"200","category":"SPAM","level":1,"message":{"text":"hello"}})
-        for config in ({"level":True},{"level":5},{"message_contains":""},{"unexpected":True}):
+        for config in ({"level":True},{"level":5},{"message_contains":""},{"message_equals":""},{"message_starts_with":""},{"message_ends_with":""},{"unexpected":True}):
             self.assertEqual(router.route(event,[action("bad-automod","twitch.automod.message.hold",config=config)]),[])
         foreign=NormalizedEvent(provider="kick",platform="kick",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-foreign",data={"category":"SPAM","level":1,"message":{"text":"hello"}})
         self.assertEqual(router.route(foreign,[action("foreign-automod","twitch.automod.message.hold")]),[])
