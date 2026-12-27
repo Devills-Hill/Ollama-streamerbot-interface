@@ -1,3 +1,6 @@
+## 2026-12-27 — Recover redemption ledger failures without duplicate dispatch
+- The adapter now retains a bounded in-memory copy of a redemption EventSub payload after runtime admission if the durable status-ledger write fails. A retry with the same delivery ID completes persistence from the original payload without re-enqueueing or trusting a changed retry body. Callback failures still clear the reservation so Twitch can safely retry admission. Added persistence-failure/retry regression coverage. Tests added, not executed.
+
 ## 2026-12-27 — Validate Twitch redemption lifecycle before dispatch
 - Added shared creation/update validators to the durable redemption ledger and invoked them in the provider adapter before runtime callback admission. Malformed lifecycle status, identity or timestamp now fails before a command/action can be queued; the delivery remains unclaimed for corrected retry. Added adapter regression coverage for invalid creation and update states. Tests added, not executed.
 
