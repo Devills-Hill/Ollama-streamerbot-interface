@@ -37,7 +37,7 @@
 
 1. Add a reusable, bounded Helix channel/stream read layer with explicit broadcaster identity and offline semantics.
 2. Implement viewer-count retrieval as a read-only capability and test online/offline/mismatched/duplicate response cases.
-3. Implemented channel category mutation with canonical game-ID resolution, broadcaster authorization and unknown-outcome handling. Channel-title mutation is also implemented.
+3. Implemented channel category mutation with canonical game-ID resolution, broadcaster authorization and unknown-outcome handling. Channel-title mutation is also implemented. Native clip creation is implemented with `clips:edit` and unknown-outcome protection.
 4. Add clip and marker creation as distinct side-effecting capabilities with duplicate-creation protections and output-variable contracts.
 5. Add branded-content state only after the current-state read and toggle concurrency semantics are defined.
 6. Register each executor and publish editor support only after end-to-end tests prove schema, identity, transport, outputs and failure handling.
