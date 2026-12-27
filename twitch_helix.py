@@ -375,6 +375,35 @@ class TwitchHelixClient:
         if len(matches)!=1: raise LookupError("Twitch category name was not found uniquely; use its canonical game ID.")
         return matches[0]
 
+
+    def create_clip(self,broadcaster_id: str,access_token: str,*,has_delay: bool=False)->dict[str,str]:
+        """Create one Twitch clip; never retry a potentially accepted request."""
+        ids=self._values([broadcaster_id],"user ID")
+        if len(ids)!=1 or re.fullmatch(r"[0-9]{1,32}",ids[0]) is None: raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if not isinstance(access_token,str) or not access_token or len(access_token)>8192 or any(ord(c)<33 or ord(c)==127 for c in access_token): raise ValueError("A valid broadcaster access token is required.")
+        if not isinstance(has_delay,bool): raise ValueError("Clip delay must be a boolean.")
+        try:
+            response=self._session.post("https://api.twitch.tv/helix/clips",params=[("broadcaster_id",ids[0]),("has_delay","true" if has_delay else "false")],headers={"Authorization":f"Bearer {access_token}","Client-Id":self._client_id},timeout=_TIMEOUT,stream=True,allow_redirects=False)
+        except requests.RequestException: raise TwitchHelixMutationUnknownError("Twitch may have accepted the clip request; check your Clips dashboard before trying again.") from None
+        try:
+            status=response.status_code
+            if status==401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status==403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks clips:edit.")
+            if status==429: raise TwitchHelixRateLimitError("Twitch clip creation is rate limited; no automatic retry was made.")
+            if status>=500: raise TwitchHelixMutationUnknownError("Twitch may have accepted the clip request; check your Clips dashboard before trying again.")
+            if status!=202: raise TwitchHelixRequestError("Twitch rejected the clip creation request.")
+            try: payload=read_bounded_json(response,max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError,TypeError): raise TwitchHelixMutationUnknownError("Twitch accepted a clip request but its acknowledgement was unreadable; check your Clips dashboard.") from None
+        except requests.RequestException: raise TwitchHelixMutationUnknownError("Twitch may have accepted the clip request; check your Clips dashboard.") from None
+        finally: response.close()
+        data=payload.get("data") if isinstance(payload,dict) else None
+        if not isinstance(data,list) or len(data)!=1 or not isinstance(data[0],dict):
+            raise TwitchHelixMutationUnknownError("Twitch accepted a clip request but returned no usable clip identity; check your Clips dashboard.")
+        item=data[0]; clip_id=item.get("id"); edit_url=item.get("edit_url")
+        if not isinstance(clip_id,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",clip_id) or not isinstance(edit_url,str) or len(edit_url)>2048 or not edit_url.startswith("https://clips.twitch.tv/"):
+            raise TwitchHelixMutationUnknownError("Twitch accepted a clip request but returned an invalid clip identity; check your Clips dashboard.")
+        return {"clip_id":clip_id,"edit_url":edit_url,"broadcaster_id":ids[0]}
+
     def update_channel_category(self,broadcaster_id: str,game_id: str,access_token: str)->bool:
         """Submit one category mutation; ambiguous outcomes are never retried."""
         ids=self._values([broadcaster_id],"user ID")
