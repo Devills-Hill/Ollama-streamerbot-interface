@@ -602,11 +602,9 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution was cancelled.")
                 if isinstance(current, dict):
-                    child = current.get(part)
-                    if child is None:
-                        child = {}
-                        current[part] = child
-                    current = child
+                    if part not in current:
+                        current[part] = {}
+                    current = current[part]
                 elif isinstance(current, list) and part.isdecimal() and (part == "0" or not part.startswith("0")):
                     index = int(part)
                     if index >= len(current):
