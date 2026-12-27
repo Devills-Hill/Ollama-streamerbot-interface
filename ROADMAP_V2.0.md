@@ -2512,3 +2512,8 @@
 ## 2026-12-27 — Add searchable event-field preview to action templates
 - Replaced the long insert-button list with a searchable live field preview showing each field's group, human-readable description and exact nested path. Filtering matches path, description and trigger group; insertion retains the existing selection-aware template behavior and accessible button labels.
 - Added a dashboard contract regression. Test added, not executed.
+
+
+## 2026-12-27 — Show sample values in event template field preview
+- Added concise illustrative values beside catalogue-backed event paths, including chat, Guest Star, Shared Chat, polls, stream lifecycle, moderation, rewards and runtime events. Unknown fields receive readable fallback examples; examples are explicitly marked as illustrative, never presented as live event data.
+- Added dashboard contract coverage for sample generation and its explanatory label. Test added, not executed.
