@@ -2821,6 +2821,39 @@ class TwitchCheerIdentityFilterTests(unittest.TestCase):
                     "channel.cheer", config=config)]), [])
 
 
+class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
+    def test_moderator_vip_and_shield_identity_filters_use_twitch_login_rules(self):
+        cases = (
+            ("channel.moderator.add", "channel.moderator", "user_id", "user_login"),
+            ("channel.vip.add", "channel.vip", "user_id", "user_login"),
+            ("channel.shield_mode.begin", "channel.shield_mode",
+             "moderator_user_id", "moderator_user_login"),
+        )
+        for event_type, trigger_type, id_key, login_key in cases:
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type=event_type, channel_id="100", account_id="100",
+                actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"identity-{trigger_type}",
+                data={id_key: "200", login_key: "SomeUser"})
+            router = NativeActionTriggerRouter()
+            self.assertEqual(len(router.route(event, [action("match", trigger_type,
+                config={id_key: "200", login_key: "someuser"})])), 1)
+            self.assertEqual(router.route(event, [action("invalid", trigger_type,
+                config={id_key: "２00"})]), [])
+
+    def test_warning_identity_filters_use_twitch_login_rules(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.warning.send", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="warning-identity-case",
+            data={"user_id": "200", "user_login": "SomeUser", "reason": "warning"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match", "channel.warning",
+            config={"user_id": "200", "user_login": "someuser"})])), 1)
+        self.assertEqual(router.route(event, [action("invalid", "channel.warning",
+            config={"user_login": "invalid login"})]), [])
+
+
 class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
     def test_follow_login_filter_matches_case_insensitively(self):
         event = NormalizedEvent(

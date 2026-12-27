@@ -186,6 +186,24 @@ def _is_twitch_user_id(value: Any) -> bool:
     return type(value) is str and 1 <= len(value) <= 32 and all("0" <= char <= "9" for char in value)
 
 
+
+
+def _matches_twitch_identity_filter(config: Mapping[str, Any], event: NormalizedEvent,
+                                    id_key: str, login_key: str) -> bool:
+    """Validate Twitch identity filters and compare login names case-insensitively."""
+    if id_key in config and (
+            not _is_twitch_user_id(config[id_key])
+            or event.data.get(id_key) != config[id_key]):
+        return False
+    if login_key in config and (
+            not isinstance(config[login_key], str)
+            or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[login_key], flags=re.ASCII)
+            or not isinstance(event.data.get(login_key), str)
+            or event.data[login_key].casefold() != config[login_key].casefold()):
+        return False
+    return True
+
+
 def _safe_event_data(value: Any) -> Any:
     """Detach event payloads while excluding credentials and diagnostic internals."""
     if isinstance(value, Mapping):
@@ -625,9 +643,8 @@ class NativeActionTriggerRouter:
             kind = "send" if event.event_type == "channel.warning.send" else "acknowledge"
             if configured is not None and kind not in configured:
                 return False
-            for key in ("user_id", "user_login"):
-                if key in config and (not isinstance(config[key], str) or not config[key] or len(config[key]) > 256 or config[key] != event.data.get(key)):
-                    return False
+            if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
+                return False
             needle = config.get("message_contains", config.get("reason_contains"))
             if needle is not None:
                 reason = event.data.get("reason")
@@ -1031,10 +1048,13 @@ class NativeActionTriggerRouter:
                 return False
             if event_types is not None and event.event_type.rsplit(".", 1)[-1] not in event_types:
                 return False
-            for key in (("moderator_user_id", "moderator_user_login") if trigger.get("type") == "channel.shield_mode" else ("user_id", "user_login")):
-                if key in config and (not isinstance(config[key], str) or not config[key]
-                        or event.data.get(key) != config[key]):
-                    return False
+            id_key, login_key = (
+                ("moderator_user_id", "moderator_user_login")
+                if trigger.get("type") == "channel.shield_mode"
+                else ("user_id", "user_login")
+            )
+            if not _matches_twitch_identity_filter(config, event, id_key, login_key):
+                return False
         if trigger.get("type") == "channel.chat_settings":
             if event.provider != "twitch":
                 return False
@@ -1096,14 +1116,11 @@ class NativeActionTriggerRouter:
                 minimum, viewers = config["minimum_viewers"], event.data.get("viewer_count")
                 if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0 or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < minimum:
                     return False
-            for key in ("from_broadcaster_user_id", "from_broadcaster_user_login",
-                        "to_broadcaster_user_id", "to_broadcaster_user_login",
-                        "moderator_user_id", "moderator_user_login"):
-                if key in config and (
-                        not isinstance(config[key], str) or not config[key]
-                        or len(config[key]) > 256
-                        or any(ord(char) < 32 or ord(char) == 127 for char in config[key])
-                        or event.data.get(key) != config[key]):
+            for id_key, login_key in (
+                    ("from_broadcaster_user_id", "from_broadcaster_user_login"),
+                    ("to_broadcaster_user_id", "to_broadcaster_user_login"),
+                    ("moderator_user_id", "moderator_user_login")):
+                if not _matches_twitch_identity_filter(config, event, id_key, login_key):
                     return False
         if trigger.get("type") == "channel.update":
             for key in ("category_id", "category_name", "language"):
