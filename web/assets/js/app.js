@@ -6696,8 +6696,8 @@ void initialiseDashboardAccess();
     };
    }else if(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update"){
     const draft={...trigger.config};
-    const field=(label,key,type="text",placeholder="")=>{
-     const wrap=make("label",label);const input=make("input");input.type=type;input.maxLength=type==="text"?500:undefined;
+    const field=(label,key,type="text",placeholder="",maximumLength=500)=>{
+     const wrap=make("label",label);const input=make("input");input.type=type;input.maxLength=type==="text"?maximumLength:undefined;
      if(type==="number"){input.min="0";input.max="10000000";input.step="1"}
      input.value=draft[key]===undefined?"":String(draft[key]);if(placeholder)input.placeholder=placeholder;
      input.addEventListener("input",()=>{draft[key]=type==="number"?(input.value===""?undefined:Number(input.value)):input.value});
@@ -6715,9 +6715,9 @@ void initialiseDashboardAccess();
     field("User input equals (case-insensitive)","user_input_equals");
     field("User input starts with (case-insensitive)","user_input_starts_with");
     field("User input ends with (case-insensitive)","user_input_ends_with");
-    field("Redeemer Twitch user ID (exact)","user_id");
-    field("Redeemer login (exact)","user_login");
-    field("Redeemer display name (exact)","user_name");
+    field("Redeemer Twitch user ID (exact)","user_id","text","",32);
+    field("Redeemer login (exact)","user_login","text","",25);
+    field("Redeemer display name (exact)","user_name","text","",25);
     readConfig=()=>{
      const result={};
      ["reward_id","redemption_id","reward_title","status","minimum_cost","maximum_cost","user_input_contains","user_input_equals","user_input_starts_with","user_input_ends_with","user_id","user_login","user_name"].forEach(key=>{
