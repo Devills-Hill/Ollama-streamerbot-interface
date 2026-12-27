@@ -115,6 +115,7 @@ class NativeActionService:
         twitch_stream_marker_create: Callable[..., Any] | None = None,
         twitch_shoutout_create: Callable[..., Any] | None = None,
         twitch_raid_create: Callable[..., Any] | None = None,
+        twitch_raid_cancel: Callable[..., Any] | None = None,
         twitch_chat_message_delete: Callable[..., Any] | None = None,
         twitch_chat_announcement_send: Callable[..., Any] | None = None,
         twitch_chat_slow_mode_update: Callable[..., Any] | None = None,
@@ -207,6 +208,8 @@ class NativeActionService:
         if twitch_raid_create is not None and not callable(twitch_raid_create):
             raise ValueError("Twitch raid creator must be callable.")
         self.twitch_raid_create = twitch_raid_create
+        if twitch_raid_cancel is not None and not callable(twitch_raid_cancel): raise ValueError("Twitch raid canceller must be callable.")
+        self.twitch_raid_cancel = twitch_raid_cancel
         if twitch_chat_message_delete is not None and not callable(twitch_chat_message_delete):
             raise ValueError("Twitch chat-message deleter must be callable.")
         self.twitch_chat_message_delete = twitch_chat_message_delete
@@ -422,6 +425,24 @@ class NativeActionService:
                 "status": result.status, "deliveryId": result.delivery_id,
                 "operation": "raid", "targetUserId": target_user_id,
             }, has_result=True)
+
+        def twitch_raid_cancel(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            """Cancel the active broadcaster's pending Twitch raid."""
+            if cancellation.is_set() or not callable(self.twitch_raid_cancel): return StepExecutionOutcome("Twitch raid cancellation is unavailable or execution was cancelled.")
+            broadcaster_id = context.arguments.snapshot().get("broadcaster_id")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32 or not callable(safety_check) or not _safety_check_allows(safety_check):
+                return StepExecutionOutcome("Raid broadcaster or runtime authorization is unavailable.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
+            try:
+                if not final_safety_check(): return StepExecutionOutcome("Runtime safety interlocks no longer permit raid cancellation.")
+                result = self.twitch_raid_cancel(broadcaster_id, final_safety_check)
+            except BaseException as exc: return StepExecutionOutcome(f"Raid cancellation outcome is unknown ({type(exc).__name__}); check Twitch before retrying.")
+            if not isinstance(result, DeliveryResult) or result.status != "sent":
+                detail = result.detail if isinstance(result, DeliveryResult) else "No verified cancellation result."
+                return StepExecutionOutcome(detail or "Twitch did not confirm raid cancellation.")
+            return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform, "status": result.status, "deliveryId": result.delivery_id, "operation": "raid_cancelled"}, has_result=True)
+
 
         def twitch_chat_message_delete(config: Mapping[str, Any], context: ExecutionContext,
                                      cancellation: threading.Event):
@@ -2938,6 +2959,7 @@ class NativeActionService:
             ("twitch.stream_marker.create", twitch_stream_marker_create),
             ("twitch.shoutout.create", twitch_shoutout),
             ("twitch.raid.create", twitch_raid),
+            ("twitch.raid.cancel", twitch_raid_cancel),
             ("twitch.chat.message.delete", twitch_chat_message_delete),
             ("twitch.chat.announcement.send", twitch_chat_announcement_send),
             ("twitch.chat.slow_mode.set", twitch_chat_slow_mode),

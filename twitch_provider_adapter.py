@@ -2184,6 +2184,12 @@ class NativeTwitchProviderAdapter:
                                   detail="Twitch broadcaster authorization is not connected.")
         return self._raid_client.create_raid(target_user_id)
 
+    def cancel_raid(self) -> DeliveryResult:
+        if self._raid_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch broadcaster authorization is not connected.")
+        return self._raid_client.cancel_raid()
+
+
     def send_announcement(self, message: str, color: str = "primary") -> DeliveryResult:
         if self._moderation_client is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
