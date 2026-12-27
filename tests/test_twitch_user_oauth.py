@@ -66,6 +66,25 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         with self.assertRaises(TwitchUserOAuthTransientError):
             client.get_valid_access_token()
 
+    def test_optional_moderator_scope_is_requested_without_becoming_required(self):
+        from urllib.parse import parse_qs, urlsplit
+        required = frozenset({
+            "moderator:manage:banned_users", "moderator:read:moderators",
+        })
+        requested = required | {"moderator:manage:shoutouts"}
+        client = TwitchUserOAuthClient(
+            self.root, required_scopes=required, authorization_scopes=frozenset(requested),
+        )
+        url = client.authorization_url(
+            redirect_uri="http://localhost/callback",
+            state="s" * 32, code_challenge="c" * 43,
+        )
+        scopes = set(parse_qs(urlsplit(url).query)["scope"][0].split())
+        self.assertIn("moderator:manage:shoutouts", scopes)
+        status = client.store.status()
+        self.assertEqual(status["missing_required_scopes"], sorted(required))
+        self.assertNotIn("moderator:manage:shoutouts", status["missing_required_scopes"])
+
     def test_follow_scope_is_included_in_authorization_request(self):
         from urllib.parse import parse_qs, urlsplit
         self.assertIn("moderator:read:followers", REQUIRED_CHAT_SCOPES)
