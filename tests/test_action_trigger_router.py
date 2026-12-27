@@ -4366,3 +4366,76 @@ class TwitchModerationActionVariableTests(unittest.TestCase):
         args = matches[0][1].arguments
         for key in ("broadcastUserId", "userId", "moderatorId"):
             self.assertNotIn(key, args)
+
+
+class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
+    def test_automod_hold_projects_scoped_user_message_and_category(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="automod.message.hold",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="automod-context-hold",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                "broadcaster_user_login": "channel", "user_id": "200",
+                "user_name": "Viewer", "user_login": "viewer",
+                "message_id": "held-1", "category": "SUSPICIOUS",
+                "level": 2, "message": {"text": "potentially unsafe text"},
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("automod-context", "twitch.automod.message.hold")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["broadcastUserId"], "100")
+        self.assertEqual(args["userId"], "200")
+        self.assertEqual(args["automodCategory"], "SUSPICIOUS")
+        self.assertEqual(args["automodLevel"], 2)
+        self.assertEqual(args["messageId"], "held-1")
+
+    def test_suspicious_user_update_and_unban_request_context(self):
+        suspicious = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.update", channel_id="100",
+            account_id="100", actor_id="200", occurred_at=None,
+            delivery_id="suspicious-context-update",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "low_trust_status": "restricted",
+                  "shared_ban_channel_ids": ["300", "301"],
+                  "types": ["spam", "ban_evader"]},
+        )
+        args = NativeActionTriggerRouter().route(
+            suspicious, [action("suspicious-context", "channel.suspicious_user")])[0][1].arguments
+        self.assertEqual(args["lowTrustStatus"], "restricted")
+        self.assertEqual(args["sharedBanChannelIds"], ["300", "301"])
+        self.assertEqual(args["suspiciousUserTypes"], ["spam", "ban_evader"])
+
+        request = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.unban_request.create", channel_id="100",
+            account_id="100", actor_id="200", occurred_at=None,
+            delivery_id="unban-request-context",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "id": "request-1", "text": "Please review my appeal",
+                  "status": "pending"},
+        )
+        args = NativeActionTriggerRouter().route(
+            request, [action("request-context", "channel.unban_request")])[0][1].arguments
+        self.assertEqual(args["unbanRequestId"], "request-1")
+        self.assertEqual(args["unbanRequestStatus"], "pending")
+        self.assertEqual(args["rawInput"], "Please review my appeal")
+
+    def test_wrong_channel_never_projects_auto_moderation_identity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="automod.message.update",
+            channel_id="999", account_id="999", actor_id="200", occurred_at=None,
+            delivery_id="automod-context-mismatch",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "status": "denied", "level": 1},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("automod-mismatch", "twitch.automod.message.update")])[0][1].arguments
+        for key in ("broadcastUserId", "userId", "userName"):
+            self.assertNotIn(key, args)
+        self.assertEqual(args["automodStatus"], "denied")
