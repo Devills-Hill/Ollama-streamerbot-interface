@@ -1,3 +1,7 @@
+- 2026-12-27 — Native chat sub-action schema parity
+- Strictly validate chat.send/chat.reply platform, Twitch message length, sender-account and explicit fallback booleans, and reject unsupported fields. Persist normalized defaults so runtime sender selection receives a complete validated configuration. Threaded reply sub-actions are restricted to Twitch.
+- Added/extended focused schema regression cases; tests not executed.
+
 - 2026-12-27 — Native Twitch sender reply-parent validation
 - Enforce bounded printable-ASCII reply parent IDs at the transport boundary as well as in Native Actions, preventing direct provider callers from sending malformed thread references. Added five invalid-ID cases that assert rejection before HTTP.
 - Tests added but not executed.
