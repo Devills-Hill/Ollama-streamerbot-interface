@@ -1,3 +1,6 @@
+## 2026-12-27 — Deduplicate Twitch redemption point charges
+- Native Action `points.spend` now derives a stable, bounded transaction ID from the verified Twitch broadcaster account, redemption ID, platform and points definition. Redelivered/retried redemption workflows therefore reuse the same ledger operation instead of charging again. Redemption-triggered spending fails closed when the broadcaster identity is missing or malformed; non-redemption spends retain their existing behavior. Added service-level replay and identity-validation regressions; tests not executed.
+
 ## 2026-12-27 — Protect points transfer idempotency
 - Points transfers now validate both ledger legs against the original definition, source/target identities, amount and transfer reason before accepting a retry. Reusing either transfer operation ID for a different recipient or amount is rejected; exact retries return the original pair of balances. Added focused regression coverage; tests not executed.
 
