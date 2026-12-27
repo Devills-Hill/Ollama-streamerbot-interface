@@ -932,6 +932,41 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TwitchBlockedTermIdentifierValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "2002",
+            "scopes": ["moderator:manage:blocked_terms"],
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_remove_rejects_malformed_term_ids_before_dispatch(self):
+        for term_id in ("", "abc", "１２３", "١٢٣", "123 ", " 123", "1\n2", "9" * 65):
+            with self.subTest(term_id=repr(term_id)):
+                self.assertEqual(self.client.remove_blocked_term(term_id).status, "rejected")
+        self.session.delete.assert_not_called()
+
+    def test_remove_accepts_bounded_ascii_decimal_term_id(self):
+        self.session.delete.return_value = FakeResponse(204)
+        result = self.client.remove_blocked_term("123456789")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(
+            self.session.delete.call_args.kwargs["params"],
+            {"broadcaster_id": "1001", "moderator_id": "2002", "id": "123456789"},
+        )
+
+    def test_add_still_accepts_multiword_term_text(self):
+        self.session.post.return_value = FakeResponse(200, {"data": [{"text": "spam phrase", "id": "123"}]})
+        result = self.client.add_blocked_term("spam phrase")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.post.call_args.kwargs["json"], {"text": "spam phrase"})
+
+
 class TwitchAutoModMessageIdentifierValidationTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
