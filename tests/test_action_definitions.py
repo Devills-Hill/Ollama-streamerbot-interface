@@ -608,8 +608,8 @@ class ActionDefinitionTests(unittest.TestCase):
         action = sample_action()
         action["triggers"] = [{
             "id": "reward-trigger", "type": "channel.reward_redemption", "enabled": True,
-            "config": {"reward_id": "reward-1", "status": "unfulfilled",
-                       "minimum_cost": 100, "maximum_cost": 500,
+            "config": {"reward_id": "reward-1", "redemption_id": "redemption-123",
+                       "status": "unfulfilled", "minimum_cost": 100, "maximum_cost": 500,
                        "user_input_contains": "hello",
                        "user_input_equals": "Hello world",
                        "user_input_starts_with": "Hello",
@@ -617,6 +617,7 @@ class ActionDefinitionTests(unittest.TestCase):
         }]
         normalized = validate_action_definition(action)
         self.assertEqual(normalized["triggers"][0]["config"]["minimum_cost"], 100)
+        self.assertEqual(normalized["triggers"][0]["config"]["redemption_id"], "redemption-123")
         action["triggers"][0]["config"] = {
             "user_id": "123456789", "user_login": "sample_viewer",
             "user_name": "Sample Viewer",
@@ -637,6 +638,8 @@ class ActionDefinitionTests(unittest.TestCase):
             {"maximum_cost": 10_000_001},
             {"minimum_cost": 501, "maximum_cost": 500},
             {"reward_id": ""},
+            {"redemption_id": ""},
+            {"redemption_id": "r" * 257},
             {"unknown_filter": "x"},
         ):
             action["triggers"][0]["config"] = config
