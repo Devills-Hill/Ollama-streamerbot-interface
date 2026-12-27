@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch chat notification trigger schema
+- Added persisted validation for notice type, chatter-message/system-message contains filters, and anonymous-chatter matching; arbitrary bounded notice types remain supported rather than hard-coding Twitch notice taxonomy.
+- Added accepted/rejected schema regression tests. Tests have not been executed.
+
 - 2026-12-27 — Native Twitch follow, raid and cheer filters
 - Persisted trigger validation now supports follower and cheer user identity filters, plus raid source/target broadcaster IDs and logins alongside viewer thresholds.
 - Added accepted/rejected schema regression coverage; tests have not been executed in this remote-only session.
