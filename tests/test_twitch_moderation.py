@@ -664,6 +664,16 @@ class TwitchSlowModeTransportTests(unittest.TestCase):
         self.assertEqual(removed.status, "sent")
         self.assertEqual(self.session.delete.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002", "id": "term-1"})
 
+        response = FakeResponse(204, chunks=[b"unexpected"])
+        self.session.delete.return_value = response
+        self.assertEqual(self.client.remove_blocked_term("term-1").status, "unknown")
+        self.assertTrue(response.closed)
+
+        response = FakeResponse(204)
+        self.session.delete.return_value = response
+        self.assertEqual(self.client.remove_blocked_term("term-1").status, "sent")
+        self.assertTrue(response.closed)
+
     def test_blocked_term_requires_scope_and_validates_input(self):
         self.assertEqual(self.client.add_blocked_term("bad").status, "permanent_failure")
         self.assertEqual(self.client.add_blocked_term("").status, "rejected")
