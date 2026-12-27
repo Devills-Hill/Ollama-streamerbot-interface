@@ -1188,6 +1188,32 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "retried": 0, "pending": 0, "reason": "recovery_unavailable",
         }
 
+    def native_twitch_eventsub_diagnostics(self) -> dict[str, Any]:
+        """Return bounded native EventSub diagnostics for the operator dashboard."""
+        with self._lock:
+            adapter = self.native_twitch_adapter
+            active = not self.stop_event.is_set() and adapter is not None
+        if not active:
+            return {"available": False, "reason": "session_not_active",
+                    "state": self.native_twitch_state, "redemption_recovery": {
+                        "checkpoint_count": 0, "interrupted_count": 0,
+                        "resumed_count": 0, "rewards": [],
+                    }}
+        reader = getattr(adapter, "diagnostics", None)
+        if not callable(reader):
+            return {"available": False, "reason": "diagnostics_unavailable"}
+        try:
+            snapshot = reader()
+        except Exception:
+            return {"available": False, "reason": "diagnostics_unavailable"}
+        if not isinstance(snapshot, dict):
+            return {"available": False, "reason": "diagnostics_unavailable"}
+        return {"available": True, "state": snapshot.get("state", "unknown"),
+                "redemption_recovery": snapshot.get("redemption_recovery", {
+                    "checkpoint_count": 0, "interrupted_count": 0,
+                    "resumed_count": 0, "rewards": [],
+                })}
+
     def recover_native_twitch_overflowed_redemptions(self) -> dict[str, Any]:
         """Reconcile reward-redemption EventSub overflow against Twitch Helix history."""
         with self._lock:
