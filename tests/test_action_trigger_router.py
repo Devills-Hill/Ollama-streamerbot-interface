@@ -3641,6 +3641,33 @@ class TwitchChatMessageModerationTriggerTests(unittest.TestCase):
             action("approved", "channel.chat.message_moderation", config={"status": "approved"})]), [])
 
 
+    def test_moderation_display_name_filter_matches_case_insensitively_and_fails_closed(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="moderation-display-name",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "SomeViewer", "user_name": "Some Viewer",
+                  "broadcaster_user_name": "Streamer", "message_id": "held-1",
+                  "message": {"text": "held"}})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("display-match",
+            "channel.chat.message_moderation", config={"user_name": "some viewer"})])), 1)
+        for config in ({"user_name": "Another Viewer"}, {"user_name": ""},
+                       {"user_name": None}, {"user_name": "x" * 101}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("display-miss",
+                    "channel.chat.message_moderation", config=config)]), [])
+        missing = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="moderation-display-name-missing",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "SomeViewer", "message_id": "held-2",
+                  "message": {"text": "held"}})
+        self.assertEqual(router.route(missing, [action("display-required",
+            "channel.chat.message_moderation", config={"user_name": "Some Viewer"})]), [])
+
     def test_identity_filters_validate_ids_and_match_logins_case_insensitively(self):
         held = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.user_message_hold", channel_id="100", account_id="100",
