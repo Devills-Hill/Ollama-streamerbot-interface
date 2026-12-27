@@ -1707,3 +1707,5 @@
 ## 2026-12-27 — Configure paginated followers in the Actions editor
 - Added the recent-follower sub-action to the editor catalogue and a dedicated configuration panel for broadcaster ID, bounded page size, pagination cursor and output prefix.
 - Added save-time page-size/cursor validation and guidance for the required viewer-lookup setting and broadcaster scope. Added a focused dashboard wiring regression; test not executed.
+
+- Added the sub-action Help and requirements entry describing output variables, pagination handoff and broadcaster OAuth prerequisites.
