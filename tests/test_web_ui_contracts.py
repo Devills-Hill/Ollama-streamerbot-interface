@@ -13,6 +13,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('value="core.text.replace"', self.index_html)
         self.assertIn('value="core.text.split"', self.index_html)
         self.assertIn('value="core.text.join"', self.index_html)
+        self.assertIn('value="core.text.contains"', self.index_html)
         self.assertIn("Core · Replace text in variable", self.index_html)
 
     def test_core_text_actions_have_structured_dashboard_editors(self):
@@ -20,7 +21,8 @@ class WebUIContractTests(unittest.TestCase):
             "Text transformation", "Source text variable", "Destination text variable",
             "Find literal text", "Replacement text", "Replace all matches",
             "Case-sensitive matching", "Maximum parts (1–256)", "Destination array variable", "Source array variable",
-            "Join delimiter", "Skip empty items",
+            "Join delimiter", "Skip empty items", "Destination boolean variable",
+            "Text to find",
         ):
             self.assertIn(label, self.app_js)
 
