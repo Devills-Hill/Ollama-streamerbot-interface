@@ -2812,6 +2812,41 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [trigger]), [])
 
 
+class TwitchAutoModIdentityFilterTests(unittest.TestCase):
+    def test_automod_hold_broadcaster_and_user_identity_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="automod.message.hold", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="automod-identities",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer Display",
+                  "category": "SUGGESTIVE", "level": 2, "message": {"text": "hello"}})
+        router = NativeActionTriggerRouter()
+        for config in (
+            {"broadcaster_user_id": "100"},
+            {"broadcaster_user_login": "STREAMER"},
+            {"broadcaster_user_name": "streamer display"},
+            {"user_id": "200"},
+            {"user_login": "VIEWER"},
+            {"user_name": "viewer display"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [action("identity-match",
+                    "twitch.automod.message.hold", config=config)])), 1)
+        for config in (
+            {"broadcaster_user_id": "101"},
+            {"broadcaster_user_login": "other"},
+            {"broadcaster_user_name": "Other"},
+            {"user_id": "201"},
+            {"user_login": "other"},
+            {"user_name": "Other Viewer"},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("identity-miss",
+                    "twitch.automod.message.hold", config=config)]), [])
+
+
 class TwitchAutoModTriggerTests(unittest.TestCase):
     def test_automod_hold_and_decision_triggers_match_native_event_contract(self):
         router = NativeActionTriggerRouter()
