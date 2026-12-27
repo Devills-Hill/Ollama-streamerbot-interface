@@ -661,3 +661,6 @@
 
 ## 2026-12-27 — Match Twitch role and appeal preview fixtures to normalized payloads
 - Moderator/VIP previews now contain only the broadcaster and affected-user identities required by their EventSub normalizers; Shield Mode previews use only broadcaster/moderator identities; unban-request creation previews use the exact request and participant fields. This removes misleading synthetic fields and makes fixture contracts easier to validate. Tests not executed.
+
+## 2026-12-27 — Expose native Twitch chat moderation actions in the dashboard
+- Added dedicated editor entries for clearing chat and sending colored chat announcements. Chat clearing requires an explicit confirmation checkbox and persists the exact `confirm` flag validated by the action-definition layer; announcements expose message and supported color options. Existing runtime safety checks and OAuth scopes remain authoritative. Tests not executed.

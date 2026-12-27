@@ -7138,6 +7138,16 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        row.append(make("label","Output variable prefix"),output,make("p",step.type==="twitch.chat.unpin"?"Unpins the specified message.":"Pins the message or updates the current pin duration. Requires moderator:manage:chat_messages. A timeout is ambiguous; read the current pinned message before retrying."));
        readStepConfig=()=>({message_id:messageId.value.trim(),...(step.type==="twitch.chat.unpin"?{}:{duration_seconds:duration.value.trim()?Number(duration.value):null}),variable_name:output.value.trim()||"twitchPinnedMessage"});
       }
+     }else if(step.type==="twitch.chat.clear"){
+      const confirmed=make("input");confirmed.type="checkbox";confirmed.checked=step.config.confirm===true;
+      const label=make("label","I explicitly authorize clearing the broadcaster's entire chat");label.prepend(confirmed);
+      row.append(label,make("p","High-impact moderation action. Requires the connected broadcaster/moderator identity and moderator:manage:chat_messages. Save is rejected unless this confirmation is enabled."));
+      readStepConfig=()=>({confirm:confirmed.checked});
+     }else if(step.type==="twitch.chat.announcement.send"){
+      const message=make("textarea");message.rows=3;message.maxLength=500;message.value=step.config.message||"";message.placeholder="Announcement for your Twitch chat";
+      const color=make("select");[["primary","Default"],["blue","Blue"],["green","Green"],["orange","Orange"],["purple","Purple"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;color.append(option)});color.value=step.config.color||"primary";
+      row.append(make("label","Announcement message (up to 500 characters)"),message,make("label","Announcement color"),color,make("p","Sends a highlighted Twitch chat announcement. Requires moderator:manage:announcements. An ambiguous timeout must be checked in chat before retrying."));
+      readStepConfig=()=>({message:message.value,color:color.value});
      }else if(step.type==="twitch.channel.set_language"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional broadcaster ID";
       const language=make("input");language.maxLength=3;language.minLength=2;language.pattern="[a-z]{2,3}";language.value=step.config.language||"en";language.placeholder="Language code, e.g. en";
