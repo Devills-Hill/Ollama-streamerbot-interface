@@ -266,3 +266,6 @@
 
 ## 2026-12-27 — Validate native Twitch unban-request identities
 - Unban-request create events now require complete broadcaster and requester identity; resolution events additionally require complete moderator identity and an approved/denied status. Added positive and malformed-payload adapter regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Validate native Twitch suspicious-user payloads\n- Runtime mapping now enforces complete broadcaster/affected-user identity, moderator identity for status updates, allowed low-trust statuses, and message identity for suspicious-user messages. Added focused positive and malformed-payload regressions. Tests added, not executed.\n

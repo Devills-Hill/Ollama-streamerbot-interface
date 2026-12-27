@@ -275,9 +275,26 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                         "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SUSPICIOUS_USER_EVENT_TYPES:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("user_id"), str):
-            raise ValueError("Normalized Twitch suspicious-user event is incomplete.")
         is_message = event.event_type.endswith(".message")
+        required = ("broadcaster_user_login", "broadcaster_user_name",
+                    "user_id", "user_login", "user_name")
+        if not is_message:
+            required += ("moderator_user_id", "moderator_user_login", "moderator_user_name")
+        status = data.get("low_trust_status")
+        allowed_statuses = {"active_monitoring", "restricted"} if is_message else {
+            "active_monitoring", "restricted", "no_treatment"}
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in required)
+                or status not in allowed_statuses):
+            raise ValueError("Normalized Twitch suspicious-user event has incomplete identity or status.")
+        if is_message:
+            message = data.get("message")
+            if (not isinstance(message, dict)
+                    or not isinstance(message.get("message_id"), str)
+                    or not message["message_id"].strip()
+                    or not isinstance(message.get("text"), str)):
+                raise ValueError("Normalized Twitch suspicious-user message is incomplete.")
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "SuspiciousUserMessage" if is_message else "SuspiciousUserUpdate",
                 "delivery_id": event.delivery_id,

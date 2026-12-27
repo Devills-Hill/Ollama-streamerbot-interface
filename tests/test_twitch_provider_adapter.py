@@ -2995,3 +2995,53 @@ class NativeTwitchUnbanRequestIdentityValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(
                         self._event(event_type, **overrides))
+
+
+class NativeTwitchSuspiciousUserIdentityValidationTests(unittest.TestCase):
+    def _event(self, event_type, **overrides):
+        data = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "user_id": "200",
+            "user_login": "viewer", "user_name": "Viewer",
+            "low_trust_status": "restricted",
+        }
+        if event_type.endswith(".update"):
+            data.update({"moderator_user_id": "300", "moderator_user_login": "mod",
+                         "moderator_user_name": "Moderator"})
+        else:
+            data["message"] = {"message_id": "message-1", "text": "hello"}
+        data.update(overrides)
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type=event_type, channel_id="100", account_id="100",
+            occurred_at="2026-12-27T07:20:00Z", delivery_id="suspicious-user",
+            data=data)
+
+    def test_suspicious_user_update_maps_moderator_and_status(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self._event("channel.suspicious_user.update"))
+        self.assertEqual(mapped["type"], "SuspiciousUserUpdate")
+        self.assertEqual(mapped["data"]["moderator_user_id"], "300")
+        self.assertEqual(mapped["data"]["low_trust_status"], "restricted")
+
+    def test_suspicious_user_message_maps_message_identity(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self._event("channel.suspicious_user.message"))
+        self.assertEqual(mapped["type"], "SuspiciousUserMessage")
+        self.assertEqual(mapped["data"]["message"]["message_id"], "message-1")
+
+    def test_suspicious_user_events_reject_incomplete_identity_and_status(self):
+        cases = [
+            ("channel.suspicious_user.update", {"broadcaster_user_login": ""}),
+            ("channel.suspicious_user.update", {"user_name": ""}),
+            ("channel.suspicious_user.update", {"moderator_user_id": ""}),
+            ("channel.suspicious_user.update", {"low_trust_status": "unknown"}),
+            ("channel.suspicious_user.message", {"user_login": ""}),
+            ("channel.suspicious_user.message", {"low_trust_status": "no_treatment"}),
+            ("channel.suspicious_user.message", {"message": None}),
+            ("channel.suspicious_user.message", {"message": {"message_id": "", "text": "x"}}),
+        ]
+        for event_type, overrides in cases:
+            with self.subTest(event_type=event_type, overrides=overrides):
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(
+                        self._event(event_type, **overrides))
