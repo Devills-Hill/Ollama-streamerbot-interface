@@ -29,7 +29,7 @@ _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
 _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
-    "channel.follow", "channel.subscription", "channel.raid", "twitch.automod.message.hold", "twitch.automod.message.update",
+    "channel.follow", "channel.subscription", "channel.raid", "channel.cheer", "twitch.automod.message.hold", "twitch.automod.message.update",
     "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "channel.ban", "channel.unban", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed", "manual",
     "obs.connected", "obs.disconnected", "obs.streaming.started", "obs.streaming.stopped", "obs.recording.started", "obs.recording.stopped", "obs.scene.changed", "obs.event", "obs.vendor_event",
 }
@@ -1075,6 +1075,21 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if ("minimum_viewers" in config and "maximum_viewers" in config
                 and config["minimum_viewers"] > config["maximum_viewers"]):
             raise ValueError("Raid minimum viewers cannot exceed maximum viewers.")
+        return config
+    if trigger_type == "channel.cheer":
+        allowed = common | {"minimum_bits", "maximum_bits", "message_contains"}
+        if set(config) - allowed:
+            raise ValueError("Cheer trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("minimum_bits", "maximum_bits"):
+            if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int) or not 1 <= config[key] <= 10000000):
+                raise ValueError(f"Cheer {key} must be an integer from 1 to 10000000.")
+        if "minimum_bits" in config and "maximum_bits" in config and config["minimum_bits"] > config["maximum_bits"]:
+            raise ValueError("Cheer minimum bits cannot exceed maximum bits.")
+        if "message_contains" in config:
+            config["message_contains"] = _bounded_text(config["message_contains"], "Cheer message filter", 500)
         return config
     if trigger_type == "channel.subscription":
         allowed = common | {"tier", "is_gift", "event_types"}
