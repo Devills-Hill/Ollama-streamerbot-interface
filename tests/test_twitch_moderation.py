@@ -690,6 +690,12 @@ class TwitchSlowModeTransportTests(unittest.TestCase):
         self.assertEqual(call.kwargs["json"], {"user_id": "2002", "msg_id": "held-123", "action": "ALLOW"})
         self.assertTrue(response.closed)
 
+        response = FakeResponse(204, chunks=[b"unexpected"])
+        self.session.post.return_value = response
+        result = self.client.manage_automod_message("held-123", "DENY")
+        self.assertEqual(result.status, "unknown")
+        self.assertTrue(response.closed)
+
     def test_manage_automod_message_rejects_bad_input_or_missing_scope(self):
         self.oauth.store.status.return_value["scopes"].append("moderator:manage:automod")
         self.assertEqual(self.client.manage_automod_message("", "ALLOW").status, "rejected")
