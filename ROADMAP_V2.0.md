@@ -1,3 +1,6 @@
+# 2026-12-27 — Detect Twitch session replacement after Channel Points mutations
+- Reward create/update/delete and redemption updates now revalidate the active adapter after Helix returns. If the session changed in flight, the runtime raises an explicitly unknown outcome rather than publishing stale-session confirmation; added a focused redemption-update regression. Tests added, not executed.
+
 # 2026-12-27 — Bound Channel Points redemption page responses
 - Redemption lookup now rejects provider pages containing more records than requested, non-object entries, or oversized pagination cursors before publishing action variables. Added focused malformed-page regressions; tests added, not executed.
 

@@ -6696,6 +6696,43 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime.native_action_service.shutdown()
 
 
+    def test_native_twitch_redemption_update_marks_session_switch_as_unknown(self):
+        from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
+
+        runtime = self.make_runtime()
+        oauth = SimpleNamespace(
+            store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:manage:redemptions"],
+            }),
+            get_valid_access_token=lambda: "broadcaster-token",
+        )
+        adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+        )
+        runtime.native_twitch_adapter = adapter
+        state = {"active": True}
+        runtime._active_provider_adapter_is_current = lambda candidate: state["active"] and candidate is adapter
+
+        def update(*args):
+            state["active"] = False
+            return {"status": "FULFILLED"}
+
+        helix = SimpleNamespace(update_custom_reward_redemption=Mock(side_effect=update))
+        runtime._get_native_twitch_helix_client = lambda: helix
+        with self.assertRaises(RuntimeError) as raised:
+            runtime.update_twitch_custom_reward_redemption(
+                "channel-1", "reward-1", "redemption-1", "FULFILLED",
+            )
+        self.assertIs(raised.exception.outcome_unknown, True)
+        helix.update_custom_reward_redemption.assert_called_once_with(
+            "channel-1", "reward-1", "redemption-1", "FULFILLED", "broadcaster-token",
+        )
+        runtime.native_action_service.shutdown()
+
+
     def test_native_twitch_redemption_lookup_uses_active_broadcaster_and_page_cursor(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
