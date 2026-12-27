@@ -44,6 +44,21 @@ def runtime_native_event_fixtures():
     return [
         runtime_chat_event(),
         {
+            "provider": "twitch", "platform": "twitch", "event_type": "channel.ad_break.begin",
+            "channel_id": "channel-1", "actor_id": "channel-1", "delivery_id": "ad-break-1",
+            "data": {
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "requester_user_id": "channel-1",
+                "requester_user_login": "channel",
+                "requester_user_name": "Channel",
+                "duration_seconds": 90,
+                "started_at": "2026-12-24T00:00:00Z",
+                "is_automatic": True,
+            },
+        },
+        {
             "provider": "twitch", "platform": "twitch", "event_type": "channel.follow",
             "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "follow-1",
             "data": {
@@ -234,7 +249,7 @@ class OfflineEventReplayTests(unittest.TestCase):
     def test_runtime_replay_routes_supported_native_event_families(self):
         events = runtime_native_event_fixtures()
         trigger_types = [
-            "chat.message", "channel.follow", "channel.raid",
+            "chat.message", "channel.follow", "channel.raid", "channel.ad_break.begin",
             "channel.subscription", "channel.reward_redemption", "stream.online",
         ]
         definitions = [runtime_action_for_trigger(kind) for kind in trigger_types]
@@ -245,7 +260,7 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual({job["status"] for job in result["jobs"]}, {"completed"})
         expected_action_ids = {
             "runtime-chat-message", "runtime-channel-follow", "runtime-channel-raid",
-            "runtime-channel-subscription", "runtime-channel-reward_redemption",
+            "runtime-channel-ad_break-begin", "runtime-channel-subscription", "runtime-channel-reward_redemption",
             "runtime-stream-online",
         }
         self.assertEqual({job["action_id"] for job in result["jobs"]}, expected_action_ids)
