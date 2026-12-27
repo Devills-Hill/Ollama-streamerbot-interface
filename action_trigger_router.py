@@ -2481,8 +2481,25 @@ class NativeActionTriggerRouter:
             )
         if not isinstance(definitions, list):
             raise ValueError("Action definitions must be a list.")
+        # EventSub's provider adapter and the trigger router both expose the
+        # same canonical metadata contract. The router is fed NormalizedEvent
+        # objects directly, so attach metadata here as well rather than relying
+        # on a separate provider-to-legacy-envelope conversion.
+        event_payload = dict(event.data)
+        existing_meta = event_payload.get("meta")
+        event_meta = dict(existing_meta) if isinstance(existing_meta, Mapping) else {}
+        event_meta.update({
+            "provider": event.provider,
+            "platform": event.platform,
+            "event_type": event.event_type,
+            "delivery_id": event.delivery_id,
+            "channel_id": event.channel_id,
+            "account_id": event.account_id,
+        })
+        event_payload["meta"] = event_meta
         arguments = {
-            "event": dict(event.data),
+            "event": event_payload,
+            "event_meta": dict(event_meta),
             "event_type": event.event_type,
             "platform": event.platform,
             "provider": event.provider,
