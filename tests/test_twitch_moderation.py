@@ -665,10 +665,17 @@ class TwitchSlowModeTransportTests(unittest.TestCase):
         self.assertEqual(added.status, "sent")
         self.assertEqual(self.session.post.call_args.kwargs["json"], {"text": "bad phrase"})
         self.assertEqual(self.session.post.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002"})
-        self.session.delete.return_value = FakeResponse(200, {})
+        response = FakeResponse(200)
+        self.session.delete.return_value = response
         removed = self.client.remove_blocked_term("term-1")
         self.assertEqual(removed.status, "sent")
+        self.assertTrue(response.closed)
         self.assertEqual(self.session.delete.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002", "id": "term-1"})
+
+        response = FakeResponse(200, {"data": []})
+        self.session.delete.return_value = response
+        self.assertEqual(self.client.remove_blocked_term("term-1").status, "unknown")
+        self.assertTrue(response.closed)
 
         response = FakeResponse(204, chunks=[b"unexpected"])
         self.session.delete.return_value = response
