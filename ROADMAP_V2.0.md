@@ -1,6 +1,7 @@
 ## 2026-12-27 — Durable Twitch redemption reconciliation checkpoints
 - Added schema v3 migration and a validated persistent checkpoint for the exact reward/ID batch being reconciled. The adapter saves the selected batch before Helix I/O, retries that same batch after request/API/response failures and across process restarts, and clears the checkpoint only after the entire response has been validated and applied. Added store persistence/migration and adapter restart-after-timeout coverage. Tests added, not executed.
 
+- Retry handling preserves the full persisted batch even if a subsequent caller supplies a smaller batch-size preference; this prevents partial processing followed by accidental checkpoint deletion.
 ## 2026-12-27 — Durable Twitch redemption delivery recovery
 - Upgraded the redemption ledger to schema v2 with a bounded pending-delivery journal and backward-compatible v1 reads. After runtime admission, the adapter journals the canonical lifecycle record before updating the status ledger; startup recovery completes interrupted writes without re-enqueueing. Duplicate EventSub retries also finish pending persistence without trusting altered payloads. Added store migration/journal and adapter restart-recovery tests. Tests added, not executed.
 
