@@ -351,7 +351,11 @@ class PointsStore:
             if definition_id not in d["definitions"]:
                 raise KeyError("Points definition not found.")
             if op_id and op_id in d["operation_ids"]:
-                return d["balances"].get(key, d["definitions"][definition_id]["starting_balance"]), False
+                prior = next(entry for entry in d["ledger"] if entry["operation_id"] == op_id)
+                if (prior["definition_id"] != definition_id or prior["platform"].casefold() != platform.casefold()
+                        or prior["user_id"] != user_id or prior["delta"] != delta or prior["reason"] != reason):
+                    raise ValueError("Operation ID was already used for a different points mutation.")
+                return prior["balance"], False
             old = d["balances"].get(key, d["definitions"][definition_id]["starting_balance"])
             new = old + delta
             if delta < 0 and new < 0:
