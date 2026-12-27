@@ -13,7 +13,7 @@
 | Create Clip | Optional title; duration 5–60 seconds (default 30); success, clip ID, creation time and URL outputs. | No clip-creation action, Helix clips transport or equivalent output contract identified. |
 | Create Stream Marker | Optional description; success, marker ID, creation time, description and VOD position outputs. Requires VOD availability. | No stream-marker action or Helix marker transport identified. |
 | Set Channel Branded Content | Enabled/Disabled/Toggle state; success output. | No channel branded-content action or transport identified. |
-| Set Channel Game | String or selected game source; resolve game name/ID/box art; success and game outputs. | Native Helix client currently resolves viewer identities and reads channel metadata; no game catalogue lookup or channel-category mutation identified. |
+| Set Channel Game | String or selected game source; resolve game name/ID/box art; success and game outputs. | Implemented `twitch.channel.set_category` with exact-name/canonical-ID resolution, broadcaster identity/scope, Helix mutation and unknown-outcome protection. |
 | Set Channel Title | New title; success output. | Implemented as `twitch.channel.set_title` using the matching broadcaster's optional `channel:manage:broadcast` grant and Helix Modify Channel Information. Confirmed and unknown outcomes are exposed separately; ambiguous writes are never retried automatically. Focused regressions added; execution pending. |
 
 ## Existing native capabilities and limits
