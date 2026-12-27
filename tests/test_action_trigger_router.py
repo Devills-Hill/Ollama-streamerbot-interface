@@ -4187,3 +4187,77 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
                     "gifterId", "gifter", "recipientId", "recipientLogin",
                     "charityAmount", "charityCurrency"):
             self.assertNotIn(key, args)
+
+
+class TwitchShoutoutActionVariableTests(unittest.TestCase):
+    def test_shoutout_create_exposes_target_moderator_and_viewer_context(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.shoutout.create", channel_id="100",
+            account_id="100", actor_id="900",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-create-vars",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "source",
+                "broadcaster_user_name": "Source",
+                "to_broadcaster_user_id": "200", "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target",
+                "moderator_user_id": "900", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator", "viewer_count": 42,
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("shoutout-create", "channel.shoutout")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["broadcastUserId"], "100")
+        self.assertEqual(args["shoutoutTargetId"], "200")
+        self.assertEqual(args["shoutoutTargetLogin"], "target")
+        self.assertEqual(args["userId"], "200")
+        self.assertEqual(args["user"], "Target")
+        self.assertEqual(args["moderatorId"], "900")
+        self.assertEqual(args["moderatorLogin"], "mod")
+        self.assertEqual(args["viewers"], 42)
+
+    def test_shoutout_receive_exposes_broadcaster_and_stream_start(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.shoutout.receive", channel_id="200",
+            account_id="200", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-receive-vars",
+            data={
+                "broadcaster_user_id": "200", "broadcaster_user_login": "target",
+                "broadcaster_user_name": "Target",
+                "moderator_user_id": "900", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator",
+                "started_at": "2026-12-27T11:59:00Z",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("shoutout-receive", "channel.shoutout")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["broadcastUserId"], "200")
+        self.assertEqual(args["broadcastUser"], "Target")
+        self.assertEqual(args["moderatorId"], "900")
+        self.assertEqual(args["startedAt"], "2026-12-27T11:59:00Z")
+        self.assertNotIn("shoutoutTargetId", args)
+
+    def test_shoutout_identity_is_not_published_for_mismatched_channel(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.shoutout.create", channel_id="999",
+            account_id="999", actor_id="900",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-mismatch",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_name": "Source",
+                "to_broadcaster_user_id": "200", "to_broadcaster_user_name": "Target",
+                "moderator_user_id": "900", "viewer_count": 42,
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("shoutout-mismatch", "channel.shoutout")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        for key in ("broadcastUserId", "shoutoutTargetId", "userId", "moderatorId"):
+            self.assertNotIn(key, args)
+        self.assertNotIn("viewers", args)
