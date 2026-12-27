@@ -1,3 +1,6 @@
+## 2026-12-27 — Keep status-agnostic redemption validation strict
+- Exact-ID queries now accept any legitimate Twitch redemption state while still rejecting missing or unsupported status values in the API response. Added malformed-status regression coverage; tests not executed.
+
 ## 2026-12-27 — Validate status-agnostic Helix redemption results
 - Fixed adapter response validation so exact-ID queries without a status filter accept the redemption's actual current status rather than rejecting every non-null status. Added a focused Helix request/response regression covering a fulfilled redemption returned without the optional status query parameter; tests not executed.
 
