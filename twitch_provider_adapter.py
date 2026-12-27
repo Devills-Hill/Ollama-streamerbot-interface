@@ -1899,6 +1899,11 @@ class NativeTwitchProviderAdapter:
         return self._moderation_client.create_shoutout(target_user_id)
 
 
+    def delete_chat_message(self, message_id: str) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.delete_chat_message(message_id)
+
     def timeout_user(self, user_id: str, duration_seconds: int, reason: str = "") -> DeliveryResult:
         if self._moderation_client is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure",
