@@ -810,6 +810,45 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "path": "user.profile.city", "updated": True,
         })
 
+    def test_core_json_path_updates_fail_closed_on_excessively_deep_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        deeply_nested = {}
+        cursor = deeply_nested
+        for _ in range(1100):
+            child = {}
+            cursor["child"] = child
+            cursor = child
+        context = ExecutionContext(variables={"payload": deeply_nested})
+        for operation, config in (
+            ("core.json.set-path", {"value": "new"}),
+            ("core.json.delete-path", {}),
+        ):
+            with self.subTest(operation=operation):
+                step_config = {
+                    "source_name": "payload", "target_name": "result", "path": "child",
+                    **config,
+                }
+                result = ActionExecutionEngine(registry).execute(action([
+                    step("path", operation, step_config),
+                ]), context=context)
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertFalse(context.lookup("result").found)
+
+    def test_core_json_delete_path_honors_cancellation_before_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"user": {"name": "Ada"}}})
+        cancellation = threading.Event()
+        cancellation.set()
+        result = ActionExecutionEngine(registry).execute(action([
+            step("delete", "core.json.delete-path", {
+                "source_name": "payload", "target_name": "updated", "path": "user.name",
+            }),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
+        self.assertFalse(context.lookup("updated").found)
+
     def test_core_json_set_path_updates_existing_nested_array_indexes(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
