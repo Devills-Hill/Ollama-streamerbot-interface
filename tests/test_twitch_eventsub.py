@@ -5126,6 +5126,10 @@ class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
         client._session_generation = 2
         client._session_ready = True
         self.assertTrue(client._session_is_ready("session-2"))
+        self.assertTrue(client._session_is_ready("session-2", expected_generation=2))
+        # A matching session ID is insufficient when a later generation has
+        # taken ownership (session IDs can be reused by adapters/test doubles).
+        self.assertFalse(client._session_is_ready("session-2", expected_generation=1))
         self.assertFalse(client._session_is_ready("session-1"))
         client._session_ready = False
         self.assertFalse(client._session_is_ready("session-2"))
