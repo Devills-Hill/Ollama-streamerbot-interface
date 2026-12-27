@@ -1143,6 +1143,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
         try:
             runtime._handle_event(event, runtime.session_generation)
             self.assertEqual(runtime.command_redeem_dispatch.queue.size, 1)
+            # EventSub retries carry the same delivery ID and must not enqueue
+            # a second execution even while the original is still pending.
+            runtime._handle_event(event, runtime.session_generation)
+            self.assertEqual(runtime.command_redeem_dispatch.queue.size, 1)
             received = []
             self.assertEqual(
                 runtime.command_redeem_dispatch.run_one(received.append),
@@ -1161,6 +1165,58 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "data": {**event["data"], "message": {"text": "!hello"}},
             }, runtime.session_generation)
             self.assertEqual(runtime.command_redeem_dispatch.queue.size, 0)
+        finally:
+            runtime.native_action_service.shutdown()
+            runtime.command_redeem_dispatch.stop_workers(timeout=0)
+
+    def test_native_twitch_command_permission_is_rechecked_before_handler(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "offline_mode": False, "twitch_command_prefix": "!",
+        }
+        runtime._runtime_start_settings = {
+            "provider_mode": "native_twitch", "twitch_broadcaster_user_id": "12345",
+        }
+        class ConnectedAdapter:
+            is_connected = True
+        runtime.native_twitch_adapter = ConnectedAdapter()
+        profile = {
+            "schema_version": 1, "id": "twitch:12345:command:staff",
+            "kind": "command", "display_name": "!staff", "enabled": True,
+            "mode": "fixed_template", "template": "Staff command",
+            "cooldown_seconds": 0, "per_user_cooldown_seconds": 0,
+            "rate_limit_per_minute": 3, "permission": "moderator",
+            "random_values": [],
+        }
+        runtime.command_redeem_profile_store.snapshot = Mock(
+            return_value={"profiles": [profile]})
+        event = {
+            "source": "Twitch", "type": "ChatMessage", "delivery_id": "permission-event-1",
+            "data": {
+                "meta": {"provider": "twitch", "channel_id": "12345"},
+                "message": {"text": "!staff"},
+                "user": {"userId": "234567", "userName": "Viewer", "roles": []},
+            },
+        }
+        try:
+            runtime._handle_event(event, runtime.session_generation)
+            self.assertEqual(runtime.command_redeem_dispatch.queue.size, 1)
+            delivered = []
+            self.assertEqual(
+                runtime.command_redeem_dispatch.run_one(
+                    delivered.append,
+                    permission_resolver=runtime._resolve_native_command_permission,
+                ),
+                (True, "permission_denied"),
+            )
+            self.assertEqual(delivered, [])
+            # A role-bearing actor from the configured broadcaster can pass
+            # the same runtime permission resolver; cross-channel badges cannot.
+            base = {"kind": "command", "channel": "12345",
+                    "user_id": "234567", "roles": ["moderator"]}
+            self.assertTrue(runtime._resolve_native_command_permission("moderator", base))
+            self.assertFalse(runtime._resolve_native_command_permission(
+                "moderator", {**base, "channel": "99999"}))
         finally:
             runtime.native_action_service.shutdown()
             runtime.command_redeem_dispatch.stop_workers(timeout=0)
