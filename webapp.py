@@ -6633,8 +6633,16 @@ class Handler(BaseHTTPRequestHandler):
                             cursor=payload.get("cursor"))
                     elif operation == "acknowledge" and set(payload) == {"operation", "references"}:
                         result = service.acknowledge_interrupted_invocations(payload["references"])
-                        append_audit_event("native_action_interrupted_invocations_acknowledged", {
-                            "count": result["acknowledged_count"], "replayed": False})
+                        try:
+                            append_audit_event("native_action_interrupted_invocations_acknowledged", {
+                                "count": result["acknowledged_count"], "replayed": False})
+                            result["audit_recorded"] = True
+                        except Exception:
+                            # The journal acknowledgement is already durable. Do not
+                            # report it as failed and invite a duplicate client retry
+                            # merely because the secondary activity audit is unavailable.
+                            LOG.exception("Invocation review acknowledgement committed but its activity audit failed.")
+                            result["audit_recorded"] = False
                     else:
                         self.send_json(400, {"error": "Use operation=list with optional page/page_size or cursor, or operation=acknowledge with references."})
                         return
