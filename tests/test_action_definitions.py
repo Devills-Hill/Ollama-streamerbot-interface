@@ -2284,3 +2284,43 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
                        {"user_login": "invalid login"}, {"user_login": "x" * 26}):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 self._validate("channel.subscription", config)
+
+    def test_native_moderation_triggers_validate_exact_event_and_identity_filters(self):
+        cases = (
+            ("channel.chat.message_moderation", {
+                "event_types": ["channel.chat.user_message_hold"],
+                "status": "approved", "user_id": "123", "user_login": "Viewer",
+                "message_contains": "blocked",
+            }),
+            ("channel.chat.message_delete", {
+                "target_user_id": "456", "target_user_login": "Target", "message_id": "msg_123",
+            }),
+            ("channel.chat.clear", {
+                "event_types": ["channel.chat.clear_user_messages"], "target_user_id": "456",
+            }),
+            ("channel.warning", {
+                "event_types": ["channel.warning.send"], "user_id": "789",
+                "reason_contains": "spam",
+            }),
+        )
+        for trigger_type, config in cases:
+            item = sample_action()
+            item["triggers"] = [{"id": "moderation", "type": trigger_type,
+                                 "enabled": True, "config": config}]
+            normalized = validate_action_definition(item)
+            self.assertEqual(normalized["triggers"][0]["config"], config)
+        invalid_cases = (
+            ("channel.chat.message_moderation", {"event_types": ["channel.chat.ban"]}),
+            ("channel.chat.message_moderation", {"status": "pending"}),
+            ("channel.chat.message_delete", {"target_user_id": "not-numeric"}),
+            ("channel.chat.message_delete", {"message_id": "bad id"}),
+            ("channel.chat.clear", {"event_types": ["channel.warning.send"]}),
+            ("channel.warning", {"event_types": ["channel.warning.ack"]}),
+            ("channel.warning", {"user_login": "not a login"}),
+        )
+        for trigger_type, config in invalid_cases:
+            item = sample_action()
+            item["triggers"] = [{"id": "moderation", "type": trigger_type,
+                                 "enabled": True, "config": config}]
+            with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)
