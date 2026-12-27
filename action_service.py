@@ -3634,13 +3634,31 @@ class NativeActionService:
                              or len(page["next_cursor"]) > 512))):
                 return StepExecutionOutcome("Twitch returned an invalid redemption page.")
             redemptions = page["redemptions"]
+            exact_lookup = redemption_id is not None
+            if exact_lookup:
+                # Helix exact-ID queries should return at most one record.
+                # Verify both immutable identities before exposing it to a
+                # workflow that may use the result to decide whether to debit
+                # points or retry a fulfilment mutation.
+                if len(redemptions) > 1:
+                    return StepExecutionOutcome("Twitch returned multiple records for an exact redemption lookup.")
+                if redemptions and (
+                    redemptions[0].get("id") != redemption_id.strip()
+                    or redemptions[0].get("reward_id") != reward_id.strip()
+                ):
+                    return StepExecutionOutcome("Twitch exact redemption lookup returned a mismatched identity.")
+            found = bool(redemptions) if exact_lookup else None
+            redemption = redemptions[0] if exact_lookup and redemptions else None
             context.variables.set(base, redemptions)
             context.variables.set(base + "Count", len(redemptions))
             context.variables.set(base + "NextCursor", page.get("next_cursor") or "")
-            return StepExecutionOutcome(
-                result={"redemptions": redemptions, "count": len(redemptions), "cursor": page.get("next_cursor")},
-                has_result=True,
-            )
+            if exact_lookup:
+                context.variables.set(base + "Found", found)
+                context.variables.set(base + "Redemption", redemption or {})
+            result = {"redemptions": redemptions, "count": len(redemptions), "cursor": page.get("next_cursor")}
+            if exact_lookup:
+                result.update({"found": found, "redemption": redemption})
+            return StepExecutionOutcome(result=result, has_result=True)
 
         def twitch_redemption_update(config, context, cancellation):
             context.variables.set("twitchRedemptionUpdated", False)
