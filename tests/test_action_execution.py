@@ -647,6 +647,32 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertIs(context.variables.lookup("enabled").value, True)
 
+    def test_core_variable_absolute_supports_negative_integer_float_and_large_integer(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": -17, "fraction": -2.5, "huge": -(10 ** 400)})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("absolute", "core.variables.absolute", {"name": "coins"}),
+            step("absolute-fraction", "core.variables.absolute", {"name": "fraction"}),
+            step("absolute-huge", "core.variables.absolute", {"name": "huge"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("coins").value, 17)
+        self.assertEqual(context.variables.lookup("fraction").value, 2.5)
+        self.assertEqual(context.variables.lookup("huge").value, 10 ** 400)
+
+    def test_core_variable_absolute_rejects_missing_boolean_and_non_finite_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"enabled": True, "bad": float("inf")})
+        for name in ("missing", "enabled", "bad"):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("absolute-invalid", "core.variables.absolute", {"name": name}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+        self.assertEqual(context.variables.lookup("bad").value, float("inf"))
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
