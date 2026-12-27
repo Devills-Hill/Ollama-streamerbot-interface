@@ -24,6 +24,9 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
     "channel.cheer": {"channel.cheer"},
+    "channel.hype_train.begin": {"channel.hype_train"},
+    "channel.hype_train.progress": {"channel.hype_train"},
+    "channel.hype_train.end": {"channel.hype_train"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -190,6 +193,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains"}
+        elif trigger.get("type") == "channel.hype_train":
+            allowed = common_keys | {"event_types", "minimum_level", "minimum_total"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
@@ -618,6 +623,25 @@ class NativeActionTriggerRouter:
                 return False
             if "maximum_viewers" in config and viewers > config["maximum_viewers"]:
                 return False
+        if trigger.get("type") == "channel.hype_train":
+            event_kind = event.event_type.rsplit(".", 1)[-1]
+            event_types = config.get("event_types")
+            if event_types is not None and (not isinstance(event_types, list) or not event_types
+                    or any(value not in {"begin", "progress", "end"} for value in event_types)
+                    or event_kind not in event_types):
+                return False
+            for key in ("minimum_level", "minimum_total"):
+                value = config.get(key)
+                if key in config and (isinstance(value, bool) or not isinstance(value, int) or value < 1):
+                    return False
+            if "minimum_level" in config:
+                level = event.data.get("level")
+                if isinstance(level, bool) or not isinstance(level, int) or level < config["minimum_level"]:
+                    return False
+            if "minimum_total" in config:
+                total = event.data.get("total")
+                if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
+                    return False
         if trigger.get("type") == "channel.subscription":
             tier = event.data.get("tier")
             subscription_types = {
