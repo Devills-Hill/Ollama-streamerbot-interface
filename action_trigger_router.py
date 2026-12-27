@@ -651,6 +651,19 @@ class NativeActionTriggerRouter:
         if trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
             if event.provider != "twitch":
                 return False
+            # Recheck the broadcaster and affected viewer at the trigger boundary.
+            # Provider adapters validate these too, but normalized events can also
+            # be supplied by internal/test integrations and must remain channel-scoped.
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            user_id = event.data.get("user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or broadcaster_id != event.channel_id
+                    or not _is_twitch_user_id(user_id)
+                    or user_id != event.actor_id):
+                return False
+            if (trigger.get("type") == "twitch.automod.message.update"
+                    and event.data.get("status") not in {"approved", "denied"}):
+                return False
             for key in ("category", "status"):
                 if key in config and (not isinstance(config[key], str) or not config[key] or len(config[key]) > 128):
                     return False
