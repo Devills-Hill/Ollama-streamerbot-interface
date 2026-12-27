@@ -1280,3 +1280,5 @@
 - Hardened blocked-term creation acknowledgements by validating returned term IDs as bounded printable ASCII resource identifiers; malformed, whitespace/control-containing or oversized IDs now remain outcome-unknown. Added focused regression coverage. Tests added, not executed.
 
 - Hardened native pinned-chat reads against interrupted HTTP response streams: truncated transport reads now return a retryable result instead of escaping the adapter; added a focused regression test. Tests added, not executed.
+
+- Hardened native pinned-chat JSON parsing against excessive nesting: recursion failures now become a bounded permanent read failure rather than escaping the adapter; added a focused regression test. Tests added, not executed.
