@@ -6436,3 +6436,68 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
                     "operation": "list", "page": 2, "cursor": "4|2026-12-26T10:00:00Z|" + "a" * 64,
                 }).encode())
             self.assertTrue(captured["status"].startswith("400 "), body.decode())
+
+
+class TwitchEventSubDiagnosticsEndpointTests(unittest.TestCase):
+    def _server(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(worker.join, 2)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def _get(self, base):
+        request = urllib.request.Request(
+            base + "/api/v1/twitch/eventsub/diagnostics",
+            headers={"Authorization": "Bearer " + webapp.TOKEN},
+        )
+        with urllib.request.urlopen(request, timeout=2) as response:
+            return response.status, json.loads(response.read())
+
+    def test_requires_dashboard_authentication(self):
+        base = self._server()
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(base + "/api/v1/twitch/eventsub/diagnostics", timeout=2)
+        self.assertEqual(caught.exception.code, 401)
+
+    def test_returns_runtime_recovery_summary_without_pagination_cursor(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.native_twitch_eventsub_diagnostics.return_value = {
+            "available": True,
+            "state": "connected",
+            "redemption_recovery": {
+                "checkpoint_count": 2, "interrupted_count": 1, "resumed_count": 1,
+                "rewards": [{
+                    "reward_id": "reward-1", "first_seen": "2026-12-27T10:00:00Z",
+                    "last_seen": "2026-12-27T10:05:00Z", "interrupted": True,
+                }],
+            },
+        }
+        original = webapp.RUNTIME
+        webapp.RUNTIME = runtime
+        try:
+            with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+                status, payload = self._get(base)
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["redemption_recovery"]["checkpoint_count"], 2)
+            self.assertTrue(payload["redemption_recovery"]["rewards"][0]["interrupted"])
+            self.assertNotIn("cursor", json.dumps(payload).lower())
+        finally:
+            webapp.RUNTIME = original
+
+    def test_reports_inactive_runtime_without_failing(self):
+        base = self._server()
+        original = webapp.RUNTIME
+        webapp.RUNTIME = None
+        try:
+            with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+                status, payload = self._get(base)
+            self.assertEqual(status, 200)
+            self.assertFalse(payload["available"])
+            self.assertEqual(payload["redemption_recovery"]["checkpoint_count"], 0)
+        finally:
+            webapp.RUNTIME = original
