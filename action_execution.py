@@ -1210,6 +1210,45 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Absolute value operation is invalid.")
         return None
 
+    def power_variable(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) - {"name", "amount"} or "name" not in config:
+            return StepExecutionOutcome("Power Variable configuration is invalid.")
+        name = config.get("name")
+        exponent = config.get("amount", 2)
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if isinstance(exponent, bool) or not isinstance(exponent, (int, float)):
+            return StepExecutionOutcome("Power exponent must be numeric.")
+        if isinstance(exponent, float) and not math.isfinite(exponent):
+            return StepExecutionOutcome("Power exponent must be finite.")
+        if abs(exponent) > 1024:
+            return StepExecutionOutcome("Power exponent exceeds the supported limit.")
+        try:
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            base = current.value
+            if isinstance(base, bool) or not isinstance(base, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(base, float) and not math.isfinite(base):
+                return StepExecutionOutcome("Variable value must be finite.")
+            if isinstance(base, int) and base.bit_length() > 65536:
+                return StepExecutionOutcome("Variable integer exceeds the supported size.")
+            result = pow(base, exponent)
+            if isinstance(result, complex):
+                return StepExecutionOutcome("Power operation produced a complex value.")
+            if isinstance(result, float) and not math.isfinite(result):
+                return StepExecutionOutcome("Power result must be finite.")
+            if isinstance(result, int) and result.bit_length() > 1048576:
+                return StepExecutionOutcome("Power result exceeds the supported size.")
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError, ZeroDivisionError):
+            return StepExecutionOutcome("Variable power operation is invalid.")
+        return None
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1294,6 +1333,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.divide", divide_variable)
     registry.register("core.variables.modulo", modulo_variable)
     registry.register("core.variables.absolute", absolute_variable)
+    registry.register("core.variables.power", power_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
