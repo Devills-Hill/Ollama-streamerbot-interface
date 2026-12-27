@@ -3745,6 +3745,34 @@ class TwitchPredictionActionRuntimeTests(unittest.TestCase):
                 service.shutdown()
 
 
+    def test_poll_and_prediction_creation_reject_unsafe_resource_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_poll_create=lambda *args: {
+                    "poll_id": "poll\\n123", "broadcaster_id": "123",
+                    "title": "Choose", "status": "ACTIVE"},
+                twitch_prediction_create=lambda *args: {
+                    "prediction_id": "prediction/123", "broadcaster_id": "123",
+                    "title": "Question", "status": "ACTIVE",
+                    "outcomes": [{"id": "yes"}, {"id": "no"}]},
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                poll = service.executors.get("twitch.poll.create")(
+                    {"title": "Choose", "choices": ["A", "B"]}, context, threading.Event())
+                self.assertTrue(poll.result["outcome_unknown"])
+                self.assertFalse(context.variables.lookup("twitchPollCreated").value)
+                prediction = service.executors.get("twitch.prediction.create")(
+                    {"title": "Question", "outcomes": ["Yes", "No"]}, context, threading.Event())
+                self.assertTrue(prediction.result["outcome_unknown"])
+                self.assertFalse(context.variables.lookup("twitchPredictionCreated").value)
+            finally:
+                service.shutdown()
+
+
 
 class TwitchChatDeletionActionTests(unittest.TestCase):
     def test_chat_deletion_requires_runtime_identity_and_rechecks_safety(self):
