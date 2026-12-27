@@ -4135,3 +4135,46 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
                          patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
                         with self.assertRaises(RuntimeError):
                             adapter.get_recent_followers("channel-1", after="same" if "cursor" in payload["pagination"] else None)
+
+
+class NativeTwitchRecentSubscribersAdapterTests(unittest.TestCase):
+    def make_adapter(self, root):
+        credentials = Path(root) / "twitch-app-credentials.json"
+        credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+        credentials.chmod(0o600)
+        return NativeTwitchProviderAdapter(
+            data_dir=root, broadcaster_user_id="channel-1",
+            on_event=lambda event: None, oauth_client=FakeOAuth("channel-1"),
+            websocket_client=FakeSocket(), chat_sender=Mock(),
+        )
+
+    def test_recent_subscribers_returns_minimized_page_and_cursor(self):
+        payload = {"total": 42, "data": [
+            {"user_id": "123", "user_login": "viewer_1", "user_name": "Viewer",
+             "tier": "1000", "is_gift": False}],
+            "pagination": {"cursor": "opaque-cursor"}}
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            response = Mock(); response.status_code = 200
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as get, \\
+                 patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
+                result = adapter.get_recent_subscribers("channel-1", first=10, after="previous")
+            self.assertEqual(result, {"subscribers": [
+                {"user_id": "123", "login": "viewer_1", "name": "Viewer",
+                 "tier": "1000", "is_gift": False}],
+                "total": 42, "next_cursor": "opaque-cursor"})
+            self.assertEqual(get.call_args.kwargs["params"]["after"], "previous")
+            self.assertEqual(get.call_args.kwargs["params"]["first"], 10)
+            response.close.assert_called_once()
+
+    def test_recent_subscribers_rejects_bad_inputs_before_network(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with patch("twitch_provider_adapter.requests.get") as get:
+                for kwargs in ({"first": True}, {"first": 0}, {"first": 101},
+                               {"after": "bad cursor"}):
+                    with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                        adapter.get_recent_subscribers("channel-1", **kwargs)
+                get.assert_not_called()
+
+
