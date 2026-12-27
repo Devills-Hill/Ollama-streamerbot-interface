@@ -1,3 +1,8 @@
+## 2026-12-27 — Repair Native Action trigger preview event identity
+- Redemption previews now use Twitch provider identity so provider-gated matching works.
+- Trigger preview API now accepts an optional bounded account_id and passes it into NormalizedEvent, allowing account filters to be tested instead of sending a rejected payload.
+- Added dashboard/API regression assertions; tests not executed.
+
 ## 2026-12-27 — Fix Twitch redemption trigger preview matching
 - Dashboard synthetic previews now identify redemption and redemption-update events as Twitch events, satisfying the native router's provider gate. Added a focused dashboard source regression test; tests not executed.
 
