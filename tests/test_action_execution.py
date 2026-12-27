@@ -2064,6 +2064,30 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
             self.assertEqual(context.lookup("result").value, "keep")
 
+    def test_core_text_length_counts_characters_and_utf8_bytes(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "Aé🙂"})
+        config = {"source_name": "source", "target_name": "length", "unit": "characters"}
+        for unit, expected in (("characters", 3), ("bytes", 7)):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("length", "core.text.length", {**config, "unit": unit}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+            self.assertEqual(context.lookup("length").value, expected)
+
+    def test_core_text_length_rejects_invalid_unit_and_preserves_destination(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "hello", "length": 99})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("length", "core.text.length", {
+                "source_name": "source", "target_name": "length", "unit": "words",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("length").value, 99)
+
     def test_core_text_contains_supports_case_sensitive_and_insensitive_search(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
