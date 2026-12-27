@@ -3709,22 +3709,39 @@ class TwitchEventSubWebSocketClient:
             )
 
     def _serve(self, sock):
+        # A socket is owned by the session generation that completed its
+        # reconciliation. Once a replacement session takes ownership, this
+        # reader must stop processing frames and must not run its recovery
+        # scheduler against the replacement's registries.
+        with self._status_lock:
+            session_id = self._session_id
+            session_generation = self._session_generation
         self._last_activity = self._clock()
         next_retry_check = self._clock() + 1.0
         prefer_required = True
         while not self._stop.is_set():
+            if not self._session_matches(session_id, session_generation):
+                return
             now = self._clock()
             self._retry_pending_connection_history(now)
             if now - self._last_activity > self._keepalive_timeout:
                 raise TwitchEventSubTransientError("Twitch EventSub keepalive deadline expired.")
             frame = self._read_json(sock)
+            # Reading may block while a reconnect publishes a new generation.
+            # Re-check before admitting the decoded frame to application code.
+            if not self._session_matches(session_id, session_generation):
+                return
             if frame is not None:
                 self._handle_frame(frame)
+            if not self._session_matches(session_id, session_generation):
+                return
             with self._status_lock:
                 manual_retry = self._optional_retry_wakeup.is_set()
                 if manual_retry:
                     self._optional_retry_wakeup.clear()
             now = self._clock()
+            if not self._session_matches(session_id, session_generation):
+                return
             required_due = self._required_chat_retry_due(now)
             optional_due = self._optional_subscription_retry_due(now)
             if not (manual_retry or required_due or optional_due or now >= next_retry_check):
