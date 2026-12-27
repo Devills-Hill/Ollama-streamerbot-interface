@@ -2608,3 +2608,39 @@ class NativeTwitchAdModerationRewardTriggerSchemaTests(unittest.TestCase):
             with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
                 self._validate(trigger_type, config)
 
+
+class NativeTwitchFollowRaidCheerSchemaTests(unittest.TestCase):
+    def _validate(self, trigger_type, config):
+        item = sample_action()
+        item["triggers"] = [{"id": "native", "type": trigger_type,
+                             "enabled": True, "config": config}]
+        return validate_action_definition(item)
+
+    def test_follow_raid_cheer_identity_filters(self):
+        cases = [
+            ("channel.follow", {"user_id": "123", "user_login": "follower"}),
+            ("channel.raid", {"minimum_viewers": 2, "maximum_viewers": 100,
+             "source_channel_id": "123", "source_channel_login": "source",
+             "target_channel_id": "456", "target_channel_login": "target"}),
+            ("channel.cheer", {"minimum_bits": 10, "maximum_bits": 100,
+             "message_contains": "gg", "user_id": "789", "user_login": "gifter"}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type):
+                self.assertEqual(self._validate(trigger_type, config)["triggers"][0]["config"], config)
+
+    def test_follow_raid_cheer_reject_invalid_identity_and_bounds(self):
+        cases = [
+            ("channel.follow", {"user_id": "not-numeric"}),
+            ("channel.follow", {"user_login": "invalid login"}),
+            ("channel.raid", {"source_channel_id": "abc"}),
+            ("channel.raid", {"target_channel_login": "invalid login"}),
+            ("channel.raid", {"minimum_viewers": 100, "maximum_viewers": 10}),
+            ("channel.cheer", {"user_id": "bad"}),
+            ("channel.cheer", {"user_login": "bad login"}),
+            ("channel.cheer", {"minimum_bits": True}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
+                self._validate(trigger_type, config)
+
