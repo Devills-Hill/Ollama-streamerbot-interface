@@ -1,3 +1,6 @@
+## 2026-12-27 — Preserve committed pending cancellations on audit failure
+- Pending-action cancellation now reports its committed result even if the secondary activity audit fails, with `audit_recorded` indicating audit status. Dashboard surfaces the warning instead of presenting a successful cancellation as failed. Added endpoint regressions; tests not executed.
+
 ## 2026-12-27 — Surface invocation review audit warnings in dashboard
 - Dashboard now distinguishes a durable operator acknowledgement from a failed secondary activity-audit write, so operators are not told the acknowledgement failed after it committed. Added a focused frontend-source regression; tests not executed.
 
