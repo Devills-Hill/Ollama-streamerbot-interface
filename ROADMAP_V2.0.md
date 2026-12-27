@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch chat-to-command runtime regression
+- Added an end-to-end runtime regression from a normalized Twitch `ChatMessage` event through configured-prefix matching, profile resolution, bounded native dispatch admission and handler delivery. It also checks that the default `!` prefix is not hard-coded when `?` is configured. Test added, not executed (no local checkout).
+
 ## 2026-12-27 — Native command identity fixture alignment
 - Updated legacy command-admission test fixtures to use Twitch numeric user IDs, matching the production admission contract. This ensures tests reach profile resolution/mode validation instead of failing earlier at actor-identity validation. Tests adjusted, not executed.
 
