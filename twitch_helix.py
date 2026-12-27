@@ -21,6 +21,7 @@ USERS_URL = "https://api.twitch.tv/helix/users"
 STREAMS_URL = "https://api.twitch.tv/helix/streams"
 GAMES_URL = "https://api.twitch.tv/helix/games"
 CHANNELS_URL = "https://api.twitch.tv/helix/channels"
+CUSTOM_REWARDS_URL = "https://api.twitch.tv/helix/channel_points/custom_rewards"
 _TIMEOUT = (5, 15)
 _MAX_LOOKUPS = 100
 _MAX_RESPONSE_BYTES = 1_048_576
@@ -298,6 +299,93 @@ class TwitchHelixClient:
         return users
 
 
+
+    def get_custom_rewards(self, broadcaster_id: str, access_token: str, *,
+                           only_manageable_rewards: bool = False) -> list[dict[str, Any]]:
+        """Read a broadcaster's Channel Points rewards with their user grant."""
+        ids = self._values([broadcaster_id], "user ID")
+        if re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if (not isinstance(access_token, str) or not access_token.strip()
+                or len(access_token) > 8192
+                or any(ord(ch) < 33 or ord(ch) == 127 for ch in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
+        if type(only_manageable_rewards) is not bool:
+            raise ValueError("The manageable-rewards filter must be a boolean.")
+        try:
+            response = self._session.get(
+                CUSTOM_REWARDS_URL,
+                params=[("broadcaster_id", ids[0]),
+                        ("only_manageable_rewards", str(only_manageable_rewards).lower())],
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch custom reward lookup could not reach the API.") from None
+        try:
+            status = response.status_code
+            if status == 401:
+                raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError("The broadcaster grant lacks Channel Points reward-read access.")
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch custom reward lookup is rate limited.")
+            if status >= 500:
+                raise TwitchHelixTransientError("Twitch custom reward lookup is temporarily unavailable.")
+            if status != 200:
+                raise TwitchHelixRequestError("Twitch custom reward lookup was rejected.")
+            try:
+                payload = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixRequestError("Twitch custom reward lookup returned invalid or oversized JSON.") from None
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch custom reward response was interrupted.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list) or len(records) > 50:
+            raise TwitchHelixRequestError("Twitch custom reward response has an invalid data list.")
+        rewards, seen = [], set()
+        for item in records:
+            if not isinstance(item, dict):
+                raise TwitchHelixRequestError("Twitch custom reward response contains an invalid record.")
+            reward_id, title = item.get("id"), item.get("title")
+            prompt, cost = item.get("prompt", ""), item.get("cost")
+            if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 128
+                    or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in reward_id)
+                    or reward_id in seen or item.get("broadcaster_id") != ids[0]
+                    or not isinstance(title, str) or not 1 <= len(title) <= 45
+                    or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in title)
+                    or not isinstance(prompt, str) or len(prompt) > 200
+                    or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in prompt)
+                    or type(cost) is not int or not 1 <= cost <= 1_000_000_000):
+                raise TwitchHelixRequestError("Twitch custom reward response contains invalid identity or text fields.")
+            boolean_fields = ("is_enabled", "is_paused", "is_in_stock", "is_user_input_required",
+                              "should_redemptions_skip_request_queue", "is_max_per_stream_enabled",
+                              "is_max_per_user_per_stream_enabled", "is_global_cooldown_enabled")
+            if any(type(item.get(field)) is not bool for field in boolean_fields):
+                raise TwitchHelixRequestError("Twitch custom reward response contains invalid state flags.")
+            color = item.get("background_color")
+            if not isinstance(color, str) or re.fullmatch(r"#[0-9A-Fa-f]{6}", color) is None:
+                raise TwitchHelixRequestError("Twitch custom reward response contains an invalid background color.")
+            limits = {}
+            for field, maximum in (("max_per_stream", 100_000_000),
+                                   ("max_per_user_per_stream", 100_000_000),
+                                   ("global_cooldown_seconds", 31_536_000)):
+                value = item.get(field, 0)
+                if type(value) is not int or not 0 <= value <= maximum:
+                    raise TwitchHelixRequestError("Twitch custom reward response contains invalid numeric settings.")
+                limits[field] = value
+            seen.add(reward_id)
+            rewards.append({
+                "id": reward_id, "broadcaster_id": ids[0], "title": title,
+                "prompt": prompt, "cost": cost, "background_color": color,
+                **{field: item[field] for field in boolean_fields},
+                **limits,
+                "redemptions_redeemed_current_stream": item.get("redemptions_redeemed_current_stream"),
+                "cooldown_expires_at": item.get("cooldown_expires_at"),
+            })
+        return rewards
 
     def get_creator_goals(self, broadcaster_id: str, access_token: str) -> list[dict[str, Any]]:
         """Read active creator goals with the broadcaster's channel:read:goals grant."""

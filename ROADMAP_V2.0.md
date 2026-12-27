@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch Channel Points reward discovery
+- Added a broadcaster-token Helix read path for custom reward discovery, including manageable-only filtering, broadcaster identity checks, bounded response parsing, strict reward/limit validation and sanitized error mapping. Added focused client regressions. Requires the matching broadcaster grant with `channel:read:redemptions` or `channel:manage:redemptions`; tests not executed.
+
 ## 2026-12-27 — Acknowledge unordered Twitch redemption status updates
 - Native status synchronization now treats a safely ignored update with an unorderable timestamp as handled, while retaining the last timestamped status and recording the delivery for deduplication. Added a focused service regression; tests not executed.
 

@@ -928,6 +928,79 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(self.session.calls, [])
 
 
+    def test_get_custom_rewards_returns_broadcaster_scoped_validated_records(self):
+        reward = {
+            "id": "reward-1", "broadcaster_id": "123", "title": "Hydrate",
+            "prompt": "Take a drink", "cost": 500, "background_color": "#9147FF",
+            "is_enabled": True, "is_paused": False, "is_in_stock": True,
+            "is_user_input_required": False, "should_redemptions_skip_request_queue": False,
+            "is_max_per_stream_enabled": True, "max_per_stream": 10,
+            "is_max_per_user_per_stream_enabled": False, "max_per_user_per_stream": 0,
+            "is_global_cooldown_enabled": False, "global_cooldown_seconds": 0,
+            "redemptions_redeemed_current_stream": 2, "cooldown_expires_at": None,
+            "private_field": "must not escape",
+        }
+        self.response.payload = {"data": [reward]}
+        result = self.client.get_custom_rewards("123", "broadcaster-token",
+                                                only_manageable_rewards=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["id"], "reward-1")
+        self.assertEqual(result[0]["title"], "Hydrate")
+        self.assertNotIn("private_field", result[0])
+        url, kwargs = self.session.calls[0]
+        self.assertEqual(url, "https://api.twitch.tv/helix/channel_points/custom_rewards")
+        self.assertEqual(kwargs["params"], [("broadcaster_id", "123"),
+                                             ("only_manageable_rewards", "true")])
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertTrue(self.response.closed)
+
+    def test_get_custom_rewards_rejects_bad_identity_and_filter_before_request(self):
+        for broadcaster_id, token, manageable in (
+            ("abc", "token", False), ("123", "", False), ("123", "token", 1),
+        ):
+            with self.subTest(broadcaster_id=broadcaster_id, manageable=manageable):
+                with self.assertRaises(ValueError):
+                    self.client.get_custom_rewards(broadcaster_id, token,
+                                                    only_manageable_rewards=manageable)
+        self.assertEqual(self.session.calls, [])
+
+    def test_get_custom_rewards_rejects_malformed_or_cross_channel_records(self):
+        valid = {
+            "id": "reward-1", "broadcaster_id": "123", "title": "Hydrate",
+            "prompt": "", "cost": 1, "background_color": "#9147FF",
+            "is_enabled": True, "is_paused": False, "is_in_stock": True,
+            "is_user_input_required": False, "should_redemptions_skip_request_queue": False,
+            "is_max_per_stream_enabled": False, "max_per_stream": 0,
+            "is_max_per_user_per_stream_enabled": False, "max_per_user_per_stream": 0,
+            "is_global_cooldown_enabled": False, "global_cooldown_seconds": 0,
+        }
+        invalid = (
+            [{**valid, "broadcaster_id": "999"}],
+            [{**valid, "cost": True}],
+            [{**valid, "background_color": "purple"}],
+            [{**valid, "is_enabled": 1}],
+            [valid, valid],
+        )
+        for records in invalid:
+            with self.subTest(records=records):
+                self.response.payload = {"data": records}
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_custom_rewards("123", "broadcaster-token")
+
+    def test_get_custom_rewards_maps_broadcaster_authorization_errors(self):
+        for status, error in (
+            (401, TwitchHelixAuthenticationError),
+            (403, TwitchHelixAuthorizationError),
+            (429, TwitchHelixRateLimitError),
+            (503, TwitchHelixTransientError),
+        ):
+            with self.subTest(status=status):
+                self.response.status_code = status
+                with self.assertRaises(error):
+                    self.client.get_custom_rewards("123", "broadcaster-token")
+                self.assertTrue(self.response.closed)
+        self.response.status_code = 200
+
     def test_get_creator_goals_returns_validated_minimal_goal_records(self):
         goal = {
             "id": "goal-1", "broadcaster_id": "123", "type": "follower",
