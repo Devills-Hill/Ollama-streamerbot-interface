@@ -128,7 +128,7 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
         occurred_at = held_at
     else:
         status = event.get("status")
-        if status not in {"approved", "denied"}:
+        if not isinstance(status, str) or status not in {"approved", "denied"}:
             raise TwitchEventSubError("EventSub AutoMod decision status is invalid.")
         data["status"] = status
         occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "AutoMod decision")

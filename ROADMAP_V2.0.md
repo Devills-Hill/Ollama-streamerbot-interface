@@ -306,3 +306,7 @@
 
 ## 2026-12-27 — Harden Twitch Prediction outcome validation
 - Prediction outcome colors are now type-checked before enum membership, ensuring malformed array/object payloads produce `TwitchEventSubError` instead of leaking `TypeError`. Added a focused malformed-color regression test. Tests added, not executed.
+
+
+## 2026-12-27 — Harden Twitch AutoMod decision status
+- AutoMod decision status is now type-checked before enum membership, containing malformed JSON arrays/objects as `TwitchEventSubError`. Added a focused regression test. Tests added, not executed.
