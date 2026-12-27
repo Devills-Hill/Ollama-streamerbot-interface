@@ -46,6 +46,16 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
                     self.configured,
                 )
 
+    def test_malformed_profile_modes_do_not_crash_subscription_planning(self):
+        for mode in ([], {}, {"unexpected": True}, None, 1, True):
+            with self.subTest(mode=mode):
+                result = plan_native_command_subscriptions(
+                    self.configured,
+                    [{"kind": "command", "enabled": True, "mode": mode}],
+                    self.catalog,
+                )
+                self.assertEqual(result, self.configured)
+
     def test_unadvertised_event_does_not_add_subscription(self):
         result = plan_native_command_subscriptions(
             self.configured,
