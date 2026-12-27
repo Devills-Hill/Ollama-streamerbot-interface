@@ -1702,6 +1702,41 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable name is invalid.")
         return None
 
+    def transform_text(config: Mapping[str, Any], context: ExecutionContext,
+                       cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name", "operation"}:
+            return StepExecutionOutcome("Text Transform configuration is invalid.")
+        source_name, target_name, operation = config.get("source_name"), config.get("target_name"), config.get("operation")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if not isinstance(operation, str) or operation not in {"trim", "lower", "upper", "title", "capitalize", "reverse"}:
+            return StepExecutionOutcome("Text Transform operation is unsupported.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, str):
+            return StepExecutionOutcome("Source variable must contain text.")
+        if len(source.value.encode("utf-8")) > 16_384:
+            return StepExecutionOutcome("Source text exceeds the supported size.")
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        transforms = {
+            "trim": str.strip, "lower": str.lower, "upper": str.upper,
+            "title": str.title, "capitalize": str.capitalize,
+            "reverse": lambda value: value[::-1],
+        }
+        try:
+            value = transforms[operation](source.value)
+            if len(value.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Transformed text exceeds the supported size.")
+            context.variables.set(target_name, value)
+        except (TypeError, ValueError, UnicodeError):
+            return StepExecutionOutcome("Text Transform could not update the destination.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "operation": operation, "length": len(value)}, has_result=True)
+
+    registry.register("core.text.transform", transform_text)
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
