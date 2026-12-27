@@ -1,3 +1,6 @@
+## 2026-12-27 — Bind Twitch redemption debits to the Twitch ledger
+- Hardened redemption-triggered `points.spend` so a Twitch redemption identity can only create an idempotency operation against the Twitch points platform. A mismatched platform now fails closed before touching any balance, preventing a configuration mismatch from splitting one redemption across platform ledgers. Added a focused regression; not executed in this session.
+
 ## 2026-12-27 — Surface trigger templates in redemption lookup
 - The redemption lookup editor now documents and suggests `{{rewardId}}` and `{{redemptionId}}`, matching the executor's existing interpolation support. This lets a workflow inspect the redemption that fired its Twitch trigger without manually copying IDs. Tests not executed in this session.
 
