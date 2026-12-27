@@ -973,3 +973,6 @@
 
 ## 2026-12-27 — Consolidate broadcast metadata and capture mutation dispatch
 - Channel title, language, tags, clip creation and stream-marker creation now share the Helix pre/post session-fencing helper, reducing divergent mutation handling while preserving operation-specific results. Tests not executed.
+
+## 2026-12-27 — Complete follow-age OAuth read fencing
+- Follow-age relationship reads now use the shared Helix read interlock and revalidate the active broadcaster identity plus `moderator:read:followers` immediately before dispatch. Session replacement during the request discards the result. Added a regression proving missing scope blocks dispatch and a current grant permits it. Tests added; execution pending.
