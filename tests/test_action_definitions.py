@@ -2644,3 +2644,31 @@ class NativeTwitchFollowRaidCheerSchemaTests(unittest.TestCase):
             with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
                 self._validate(trigger_type, config)
 
+
+class TwitchChatNotificationTriggerSchemaTests(unittest.TestCase):
+    def _validate(self, config):
+        item = sample_action()
+        item["triggers"] = [{"id": "notice", "type": "channel.chat.notification",
+                             "enabled": True, "config": config}]
+        return validate_action_definition(item)
+
+    def test_notification_filters_accept_valid_values(self):
+        config = {"notice_type": "sub", "message_contains": "thanks",
+                  "system_message_contains": "subscribed", "anonymous": False}
+        result = self._validate(config)
+        self.assertEqual(result["triggers"][0]["config"], config)
+
+    def test_notification_filters_reject_invalid_values(self):
+        cases = [
+            {"notice_type": ""},
+            {"notice_type": "x" * 65},
+            {"message_contains": ""},
+            {"message_contains": "x" * 501},
+            {"system_message_contains": ""},
+            {"anonymous": 1},
+            {"unknown_filter": True},
+        ]
+        for config in cases:
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                self._validate(config)
+
