@@ -1168,3 +1168,7 @@
 
 ## 2026-12-27 — Validate optional Twitch subscription actor identities
 - Subscription payload user IDs and logins are now validated whenever present, even when no identity filter is configured. IDs must be canonical ASCII decimal Twitch IDs and logins must follow Twitch's ASCII login syntax; omitted legacy identity fields remain supported. Added malformed and valid payload regression tests; execution pending.
+
+
+## 2026-12-27 — Reject negative Twitch cheer payload amounts
+- Cheer event bits are now required to be a nonnegative integer regardless of configured thresholds. Previously a negative integer could pass when no minimum-bits filter was present. Added negative and zero-value regression tests; execution pending.

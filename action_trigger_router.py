@@ -456,7 +456,8 @@ class NativeActionTriggerRouter:
             if "message_contains" in config and (not isinstance(config["message_contains"], str) or not config["message_contains"] or len(config["message_contains"]) > 500):
                 return False
             bits, message = event.data.get("bits"), event.data.get("message")
-            if (isinstance(bits, bool) or not isinstance(bits, int) or ("minimum_bits" in config and bits < config["minimum_bits"])
+            if (isinstance(bits, bool) or not isinstance(bits, int) or bits < 0
+                    or ("minimum_bits" in config and bits < config["minimum_bits"])
                     or ("maximum_bits" in config and bits > config["maximum_bits"]) or not isinstance(message, str)
                     or ("message_contains" in config and config["message_contains"].casefold() not in message.casefold())):
                 return False

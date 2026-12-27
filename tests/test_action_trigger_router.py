@@ -2118,6 +2118,30 @@ class TwitchSubscriptionActorPayloadValidationTests(unittest.TestCase):
                 self.assertEqual(len(router.route(event, [action("match",
                     "channel.subscription")])), 1)
 
+
+class TwitchCheerUnfilteredPayloadValidationTests(unittest.TestCase):
+    def test_negative_bits_rejected_even_without_threshold_filter(self):
+        router = NativeActionTriggerRouter()
+        for index, bits in enumerate((-1, -100)):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.cheer", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"cheer-negative-bits-{index}",
+                data={"bits": bits, "message": "cheer"})
+            with self.subTest(bits=bits):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.cheer")]), [])
+
+    def test_zero_bits_remains_valid_without_threshold_filter(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.cheer", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="cheer-zero-bits",
+            data={"bits": 0, "message": ""})
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.cheer")])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 
