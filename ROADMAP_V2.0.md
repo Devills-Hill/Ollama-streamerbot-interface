@@ -1253,3 +1253,5 @@
 - Twitch announcement, slow-mode, blocked-term, AutoMod message/settings and chat-mode actions now require bounded ASCII decimal broadcaster and moderator IDs (1–32 digits) before dispatch, rejecting Unicode numerals and malformed identities consistently with other native Helix actions.
 - Runtime change committed; focused tests not run because no local repository checkout is available.
 - AutoMod held-message decisions also reject non-ASCII, whitespace and control-character message IDs before dispatch, preventing malformed provider identifiers from reaching moderation operations.
+
+- Blocked-term deletion now requires a bounded ASCII decimal term ID (1–64 digits); term creation rejects ASCII control characters while retaining valid multi-word terms. Invalid inputs are rejected before provider dispatch.
