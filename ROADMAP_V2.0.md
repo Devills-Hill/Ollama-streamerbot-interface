@@ -1285,3 +1285,6 @@
 
 ## 2026-12-27 — Reject unsafe native Twitch chat command text
 - Native chat-command admission now rejects control characters, DEL and unpaired surrogates before parsing or queueing, preventing multiline/control payloads from entering command templates and AI context. Added focused regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Bound recursive command/redeem context serialization
+- The dispatch admission boundary now catches excessive JSON nesting as `invalid_context` rather than leaking `RecursionError` to provider callbacks. Added a deep-context regression test and confirmed the event is not queued. Test added, not executed.
