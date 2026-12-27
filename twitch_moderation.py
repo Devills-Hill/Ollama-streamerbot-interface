@@ -278,6 +278,32 @@ class TwitchModerationClient:
             _close_response(response)
 
 
+    def cancel_raid(self) -> DeliveryResult:
+        """Cancel the active broadcaster's pending outgoing raid request."""
+        try: status = self.oauth.store.status()
+        except Exception: status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(status, dict) or status.get("connected") is not True or status.get("user_id") != self.broadcaster_user_id or not isinstance(scopes, list) or "channel:manage:raids" not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="The active broadcaster OAuth grant with channel:manage:raids is required.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None: return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None: return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Broadcaster access token is unavailable.")
+            response = self.session.delete("https://api.twitch.tv/helix/raids", params={"broadcaster_id": self.broadcaster_user_id},
+                headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]}, timeout=_TIMEOUT, stream=True)
+        except requests.Timeout: return DeliveryResult("twitch", "twitch", "unknown", detail="Raid cancellation outcome is unknown; check Twitch before retrying.")
+        except requests.RequestException: return DeliveryResult("twitch", "twitch", "unknown", detail="Raid cancellation outcome is unknown; check Twitch before retrying.")
+        try:
+            if response.status_code == 204: return DeliveryResult("twitch", "twitch", "sent", detail="Pending Twitch raid request cancelled.")
+            if response.status_code in (401, 403): return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected broadcaster raid cancellation authorization.")
+            if response.status_code == 404: return DeliveryResult("twitch", "twitch", "rejected", detail="No cancellable pending raid was found; check whether the raid has already started.")
+            if response.status_code == 429: return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch raid cancellation rate limit is active.")
+            if response.status_code >= 500: return DeliveryResult("twitch", "twitch", "unknown", detail="Raid cancellation outcome is unknown; check Twitch before retrying.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the raid cancellation request.")
+        finally: _close_response(response)
+
+
     def send_announcement(self, message: str, color: str = "primary") -> DeliveryResult:
         """Publish a moderator announcement to the active Twitch channel."""
         scope = "moderator:manage:announcements"
