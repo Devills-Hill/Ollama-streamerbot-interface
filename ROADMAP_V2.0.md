@@ -1,3 +1,7 @@
+- 2026-12-27 — Reward redemption cost validation correction
+- Corrected runtime redemption validation so incoming reward costs and configured minimum/maximum thresholds enforce the same 10-million ceiling even when no cost filter is present. Added upper-bound and rejection regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Ad break and reward redemption payload bounds
 - Validate supplied ad-break duration and automatic flag even without filters; enforce 0–86,400 seconds and exact booleans. Align reward redemption costs and configured thresholds with the 10-million schema ceiling. Added focused regression tests.
 - Tests added but not executed.
