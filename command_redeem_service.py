@@ -21,6 +21,8 @@ from command_redeem_runtime import DispatchGate
 from command_redeem_history import CommandRedeemHistoryStore
 from command_redeem_dedupe import DurableDispatchDedupeStore
 
+MAX_COMMAND_REDEEM_PROFILES = 2000
+
 def _valid_delivery_identity(value: Any) -> bool:
     """Accept only canonical, bounded UTF-8 provider delivery identities."""
     return (
@@ -411,7 +413,7 @@ class NativeDispatchService:
         """
         if not _valid_delivery_identity(provider_delivery_id):
             return False, "delivery_identity_missing"
-        if not isinstance(profiles, list):
+        if type(profiles) is not list or len(profiles) > MAX_COMMAND_REDEEM_PROFILES:
             return False, "invalid_profiles"
         try:
             profile = resolve_discovered_command_profile(
@@ -444,7 +446,7 @@ class NativeDispatchService:
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in message)):
             return False, "invalid_message"
-        if not isinstance(profiles, list):
+        if type(profiles) is not list or len(profiles) > MAX_COMMAND_REDEEM_PROFILES:
             return False, "invalid_profiles"
         parts = message.strip().split(None, 1)
         command = parts[0]
@@ -531,7 +533,7 @@ class NativeDispatchService:
             return False, "invalid_reward_title"
         if (type(reward_cost) is not int or not 1 <= reward_cost <= 2_147_483_647):
             return False, "invalid_reward_cost"
-        if not isinstance(profiles, list):
+        if type(profiles) is not list or len(profiles) > MAX_COMMAND_REDEEM_PROFILES:
             return False, "invalid_profiles"
         if type(context) is not dict:
             return False, "invalid_context"
