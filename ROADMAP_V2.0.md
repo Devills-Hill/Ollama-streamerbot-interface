@@ -634,3 +634,7 @@
 
 ## 2026-12-27 — Repair native Twitch trigger preview fixtures
 - Expanded synthetic Hype Train, poll, prediction, stream-marker, shoutout, shared-chat and moderation payloads so match previews include the normalized identity, lifecycle and participant fields expected by the native event contracts. Poll choices and prediction outcomes now contain representative per-option data; shared chat is no longer previewed with an invalid empty participant list. Tests not executed.
+
+
+## 2026-12-27 — Complete Twitch goal, charity and channel-update preview contracts
+- Added required goal identity/start timestamp, charity campaign identity and nested target-currency amount, plus the complete channel-update broadcaster/category/label shape. Synthetic match previews now reflect the normalized event payloads rather than abbreviated placeholders. Tests not executed.
