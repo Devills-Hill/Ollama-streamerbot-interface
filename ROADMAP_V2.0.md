@@ -1,3 +1,8 @@
+## 2026-12-27 — Fence broadcaster-scoped Twitch read results
+- Added a shared Helix read interlock and applied it to creator-goal, custom-reward and stream-schedule lookups. Results are discarded if the broadcaster adapter changes while a request is in flight.
+- Follow-age relationship lookup now performs the same post-request session check.
+- Tests not executed.
+
 ## 2026-12-27 — Add direct regression coverage for Helix mutation fencing
 - Added focused tests for successful Helix dispatch, stale-session rejection before dispatch, and unknown outcomes when the broadcaster session is replaced during an in-flight request.
 - Tests added; execution pending.

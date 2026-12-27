@@ -5310,6 +5310,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "The native Twitch provider changed during follow-age lookup; retry the request."
             )
         relationship = adapter.get_follow_info(broadcaster_id, profile.user_id)
+        if (adapter is not self.native_twitch_adapter
+                or not self._active_provider_adapter_is_current(adapter)):
+            raise ConnectionError(
+                "The native Twitch provider changed during follow-age lookup; the result was discarded."
+            )
         if relationship is None:
             return {"is_following": False, "user_id": profile.user_id,
                     "login": profile.login, "name": profile.display_name, "followed_at": None}
@@ -5386,7 +5391,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The broadcaster access token is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before creator goals lookup.")
-        return self._get_native_twitch_helix_client().get_creator_goals(broadcaster_id, token)
+        return self._run_native_twitch_helix_read(
+            adapter, "creator goals lookup",
+            lambda: self._get_native_twitch_helix_client().get_creator_goals(broadcaster_id, token),
+        )
 
     def get_twitch_custom_rewards(
         self, broadcaster_id: str, *, only_manageable_rewards: bool = False,
@@ -5418,8 +5426,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The broadcaster access token is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before custom rewards lookup.")
-        return self._get_native_twitch_helix_client().get_custom_rewards(
-            broadcaster_id, token, only_manageable_rewards=only_manageable_rewards,
+        return self._run_native_twitch_helix_read(
+            adapter, "custom rewards lookup",
+            lambda: self._get_native_twitch_helix_client().get_custom_rewards(
+                broadcaster_id, token, only_manageable_rewards=only_manageable_rewards,
+            ),
         )
 
     def _get_twitch_redemption_management_context(self, broadcaster_id: str) -> tuple[Any, str]:
@@ -5519,7 +5530,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         token=oauth.get_valid_access_token()
         if not isinstance(token,str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
         if not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active Twitch session changed before stream schedule lookup.")
-        return self._get_native_twitch_helix_client().get_stream_schedule(broadcaster_id,token,cursor)
+        return self._run_native_twitch_helix_read(
+            adapter, "stream schedule lookup",
+            lambda: self._get_native_twitch_helix_client().get_stream_schedule(
+                broadcaster_id, token, cursor,
+            ),
+        )
+
+    def _run_native_twitch_helix_read(
+        self, adapter: Any, operation: str, dispatch: Callable[[], Any],
+    ) -> Any:
+        """Discard Helix read results if the broadcaster session changes in flight."""
+        if adapter is not self.native_twitch_adapter or not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError(f"The active Twitch session changed before {operation}.")
+        result = dispatch()
+        if adapter is not self.native_twitch_adapter or not self._active_provider_adapter_is_current(adapter):
+            raise ConnectionError(f"The active Twitch session changed during {operation}; the result was discarded.")
+        return result
 
     def _run_native_twitch_adapter_mutation(
         self, adapter: Any, operation: str, dispatch: Callable[[], Any],
