@@ -174,3 +174,6 @@
 
 ## 2026-12-27 — Twitch schedule runtime pagination coverage
 - Added runtime regression coverage for active broadcaster OAuth identity, required schedule-read scope, access-token use and forwarding opaque page cursors to Helix. Tests added, not executed.
+
+## 2026-12-27 — Twitch channel tag mutation transport
+- Added broadcaster-authorized Helix channel tag replacement with strict list, uniqueness and per-tag bounds; confirmed 204 handling and explicit ambiguous-outcome classification to prevent blind retries. Focused transport validation and failure tests added; not executed. Native Action/runtime/dashboard exposure remains next.

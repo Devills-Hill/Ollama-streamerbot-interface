@@ -229,6 +229,35 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(len(self.session.calls),1)
         self.assertTrue(self.session.response.closed)
 
+    def test_update_channel_tags_uses_broadcaster_token_and_replaces_tags(self):
+        self.session.response = FakeResponse(status=204)
+        self.assertTrue(self.client.update_channel_tags("123", ["English", "Cozy"], "broadcaster-token"))
+        method, url, call = self.session.calls[0]
+        self.assertEqual((method, url), ("PATCH", "https://api.twitch.tv/helix/channels"))
+        self.assertEqual(call["params"], [("broadcaster_id", "123")])
+        self.assertEqual(call["json"], {"tags": ["English", "Cozy"]})
+        self.assertEqual(call["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertFalse(call["allow_redirects"])
+        self.assertTrue(self.session.response.closed)
+
+    def test_update_channel_tags_rejects_invalid_values_before_request(self):
+        invalid = [
+            "English", [" "], ["x" * 26], ["one", "ONE"], ["tag"] * 11,
+            ["bad\\nvalue"], None,
+        ]
+        for tags in invalid:
+            with self.subTest(tags=tags):
+                with self.assertRaises(ValueError):
+                    self.client.update_channel_tags("123", tags, "broadcaster-token")
+        self.assertEqual(self.session.calls, [])
+
+    def test_update_channel_tags_marks_server_failure_unknown(self):
+        self.session.response = FakeResponse(status=503)
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.update_channel_tags("123", ["English"], "broadcaster-token")
+        self.assertEqual(len(self.session.calls), 1)
+        self.assertTrue(self.session.response.closed)
+
     def test_update_channel_category_uses_game_id_and_broadcaster_token(self):
         self.session.response = FakeResponse(status=204)
         self.assertTrue(self.client.update_channel_category("123", "509658", "broadcaster-token"))

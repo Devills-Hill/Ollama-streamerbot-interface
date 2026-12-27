@@ -809,6 +809,54 @@ class TwitchHelixClient:
         return {"poll_id": poll_id, "broadcaster_id": ids[0], "status": "TERMINATED"}
 
 
+    def update_channel_tags(self, broadcaster_id: str, tags: Iterable[str], access_token: str) -> bool:
+        """Replace broadcaster channel tags using channel:manage:broadcast."""
+        ids = self._values([broadcaster_id], "user ID")
+        if re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if isinstance(tags, (str, bytes, bytearray, Mapping)):
+            raise ValueError("Twitch channel tags must be supplied as a list of strings.")
+        try:
+            values = list(tags)
+        except TypeError:
+            raise ValueError("Twitch channel tags must be supplied as a list of strings.") from None
+        if len(values) > 10 or any(
+            not isinstance(tag, str) or not tag.strip() or len(tag.strip()) > 25
+            or any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in tag)
+            for tag in values
+        ):
+            raise ValueError("Twitch channel tags must contain at most 10 non-empty strings of up to 25 characters.")
+        normalized = [tag.strip() for tag in values]
+        if len({tag.casefold() for tag in normalized}) != len(normalized):
+            raise ValueError("Duplicate Twitch channel tags are not allowed.")
+        if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) == 127 for char in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response = self._session.patch(
+                CHANNELS_URL, params=[("broadcaster_id", ids[0])], json={"tags": normalized},
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True, allow_redirects=False,
+            )
+        except requests.RequestException:
+            raise TwitchHelixMutationUnknownError("Twitch may have applied the channel tags; verify before retrying.") from None
+        try:
+            status = response.status_code
+            if status == 204:
+                return True
+            if status == 401:
+                raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch channel tag update is rate limited; no automatic retry was made.")
+            if status >= 500:
+                raise TwitchHelixMutationUnknownError("Twitch may have applied the channel tags; verify before retrying.")
+            raise TwitchHelixRequestError("Twitch rejected the channel tag update.")
+        finally:
+            response.close()
+
+
     def update_channel_category(self,broadcaster_id: str,game_id: str,access_token: str)->bool:
         """Submit one category mutation; ambiguous outcomes are never retried."""
         ids=self._values([broadcaster_id],"user ID")
