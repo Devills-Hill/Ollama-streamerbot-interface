@@ -616,3 +616,7 @@
 
 ## 2026-12-27 — Fix Twitch redemption-update preview fixture
 - Redemption-update trigger previews now default to a valid terminal `fulfilled` status instead of the creation-only `unfulfilled` status. Explicitly configured statuses remain unchanged. Tests not executed.
+
+
+## 2026-12-27 — Make Twitch chat trigger previews filter-aware
+- Chat-message previews now include configured identity, role, first-message and bits conditions, and use configured text matchers. Chat-command previews select the configured alias/token and include identity, roles and a representative argument payload. Tests not executed.
