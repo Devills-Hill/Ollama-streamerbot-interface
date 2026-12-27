@@ -2248,3 +2248,7 @@
 ## 2026-12-27 — Isolate values returned by execution lookups
 - Argument and variable lookups now return validated copies of compound JSON values. Executors can inspect or transform returned objects without mutating argument frames, local variables, or inherited parent scopes by reference.
 - Added regression coverage for nested mutation of local and inherited values. Tests added, not executed.
+
+## 2026-12-27 — Bound execution variable inheritance depth
+- Execution variable scopes now reject invalid parent objects and cap parent-chain depth at 12, preventing unbounded recursive lookup/snapshot traversal from manually constructed nested scopes.
+- Added regression coverage for the depth boundary and invalid parent type. Tests added, not executed.
