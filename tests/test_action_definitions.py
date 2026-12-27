@@ -2437,3 +2437,50 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
             with self.subTest(config=invalid_config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+
+class NativeTwitchEventTriggerSchemaTests(unittest.TestCase):
+    def _validate(self, trigger_type, config):
+        item = sample_action()
+        item["triggers"] = [{"id": "native", "type": trigger_type,
+                             "enabled": True, "config": config}]
+        return validate_action_definition(item)
+
+    def test_hype_train_poll_prediction_goal_and_charity_filters(self):
+        cases = [
+            ("channel.hype_train", {"event_types": ["begin", "progress"],
+             "minimum_level": 2, "minimum_total": 100, "contribution_user_id": "123",
+             "contribution_type": "bits", "minimum_contribution_total": 50}),
+            ("channel.poll", {"event_types": ["begin", "end"], "minimum_votes": 10,
+             "status": "ACTIVE", "choice_id": "choice-1", "choice_title_contains": "Yes",
+             "minimum_choice_votes": 3}),
+            ("channel.prediction", {"event_types": ["lock", "end"], "minimum_points": 100,
+             "minimum_users": 2, "winning_outcome_id": "outcome-1", "outcome_id": "outcome-2",
+             "outcome_title_contains": "Win", "minimum_outcome_points": 20,
+             "minimum_outcome_users": 1}),
+            ("channel.goal", {"event_types": ["begin", "progress"], "goal_type": "follower",
+             "minimum_amount": 10, "minimum_progress_percent": 50}),
+            ("channel.charity", {"event_types": ["start", "donate"], "currency": "USD",
+             "minimum_amount": 100, "user_id": "123", "user_login": "viewer_1"}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type):
+                self.assertEqual(self._validate(trigger_type, config)["triggers"][0]["config"], config)
+
+    def test_native_event_trigger_filters_reject_invalid_contracts(self):
+        cases = [
+            ("channel.hype_train", {"event_types": ["started"]}),
+            ("channel.hype_train", {"minimum_level": True}),
+            ("channel.hype_train", {"contribution_type": "unknown"}),
+            ("channel.poll", {"status": "active"}),
+            ("channel.poll", {"minimum_votes": -1}),
+            ("channel.prediction", {"event_types": ["progress", "progress"]}),
+            ("channel.prediction", {"minimum_users": True}),
+            ("channel.goal", {"minimum_progress_percent": 101}),
+            ("channel.charity", {"currency": "USDX"}),
+            ("channel.charity", {"user_login": "not valid"}),
+            ("channel.charity", {"unexpected": True}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
+                self._validate(trigger_type, config)
+
