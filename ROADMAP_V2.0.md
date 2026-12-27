@@ -1,3 +1,7 @@
+- 2026-12-27 — Poll and Prediction payload consistency
+- Validate poll status values independently of filters and reconcile total vote counts with complete choice vote totals. Validate prediction winner IDs as end-event-only fields and require the winner to appear in the outcomes list when supplied. Added six regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch Cheer identity payload validation
 - Enforce broadcaster/channel scope and validate optional cheerer IDs/logins/display names even without identity filters, while retaining anonymous cheer support. Added four regression tests.
 - Tests added but not executed.
