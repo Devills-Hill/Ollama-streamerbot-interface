@@ -88,6 +88,16 @@ def dispatch_worker_warnings(diagnostics: Any) -> list[str]:
         warnings.append("dispatch_worker_health_degraded")
     if errors:
         warnings.append("dispatch_worker_errors_observed")
+    # Full diagnostics snapshots also expose lifecycle/backlog state. Keep
+    # compatibility with older/minimal snapshots, but validate the pair when
+    # either field is supplied so a stopped consumer cannot hide queued work.
+    if "worker_status" in diagnostics or "queue_depth" in diagnostics:
+        status = diagnostics.get("worker_status")
+        depth = diagnostics.get("queue_depth")
+        if status not in {"running", "stopping", "stopped"} or type(depth) is not int or depth < 0:
+            return ["dispatch_worker_metrics_unavailable"]
+        if status == "stopped" and depth:
+            warnings.append("dispatch_workers_stopped_with_pending_events")
     return warnings
 
 
