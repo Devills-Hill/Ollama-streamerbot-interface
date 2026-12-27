@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch cheer events
+- Added `channel.cheer` EventSub v1 subscription and notification normalization, including bounded bit counts, timestamp/broadcaster validation, and anonymous identity handling. Wired broadcaster subscription activation and aggregate health, mapped runtime `Cheer` events, and added native action filters for bit ranges/message text. Added normalization regression coverage; tests not executed. Requires optional Twitch `bits:read` consent.
+
 ## 2026-12-27 — AutoMod EventSub runtime activation
 - Wired moderator-authorized hold/update subscriptions into broadcaster optional-subscription reconciliation using the connected bot/moderator identity; included the family in aggregate subscription health and revocation recovery.
 - Mapped normalized hold/decision notifications into native runtime envelopes and dispatched them through the guarded native action event path.
