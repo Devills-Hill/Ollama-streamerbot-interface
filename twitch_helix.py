@@ -1490,6 +1490,9 @@ class TwitchHelixClient:
         """Fetch public profile fields only; never request or retain email or deprecated view counts."""
         login_values = self._values(logins, "login")
         id_values = self._values(user_ids, "user ID")
+        if (any(re.fullmatch(r"[A-Za-z0-9_]{1,25}", value) is None for value in login_values)
+                or any(re.fullmatch(r"[0-9]{1,32}", value) is None for value in id_values)):
+            raise ValueError("Twitch user profile lookup requires valid logins and numeric user IDs.")
         if not login_values and not id_values:
             raise ValueError("At least one login or user ID is required.")
         if len(login_values) + len(id_values) > _MAX_LOOKUPS:

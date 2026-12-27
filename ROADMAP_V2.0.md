@@ -997,3 +997,7 @@
 
 ## 2026-12-27 — Validate Twitch Helix user lookup selectors before token access
 - Both batch user identity and public-profile lookup now enforce Twitch login syntax (1–25 ASCII letters/digits/underscores) and numeric 1–32 digit user IDs before requesting an application token. Added direct-client regressions for malformed, Unicode-lookalike and oversized selectors. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce profile selector validation before token access
+- Closed a direct-client gap where public profile batch lookups accepted malformed login and user-ID selectors through generic iterable validation. Profile lookups now enforce the same Twitch ASCII login and numeric ID grammar as identity lookups before requesting an application token. Existing focused tests cover malformed, Unicode-lookalike and oversized selectors; tests not executed.
