@@ -450,6 +450,23 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_unique_removes_duplicates_preserving_order(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [{"a": 1, "b": 2}, {"b": 2, "a": 1}, 3, 3]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("unique", "core.json.array-unique", {
+                "source_name": "items", "target_name": "uniqueItems",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("items").value, [{"a": 1, "b": 2}, {"b": 2, "a": 1}, 3, 3])
+        self.assertEqual(context.lookup("uniqueItems").value, [{"a": 1, "b": 2}, 3])
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "uniqueItems",
+            "length": 2, "removed_duplicates": 2, "unique": True,
+        })
+
     def test_core_json_array_filter_keeps_exact_json_matches(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
