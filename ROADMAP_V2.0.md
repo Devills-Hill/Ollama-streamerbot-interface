@@ -1,3 +1,6 @@
+## 2026-12-27 — Back off repeated redemption recovery failures
+- The background reconciliation worker now exponentially increases its retry delay after consecutive failures, capped at one hour, and resets to the configured interval after success. Added a focused scheduler regression test. Tests not executed.
+
 ## 2026-12-27 — Avoid idle redemption reconciliation authorization
 - Reconciliation now checks the local unresolved-redemption ledger before requesting broadcaster authorization. Empty queues return a zero-count result and clear stale reward cursors without network activity; added a focused regression test. Tests not executed.
 
