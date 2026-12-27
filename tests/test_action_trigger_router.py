@@ -2102,16 +2102,23 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
         ])), 1)
 
     def test_poll_rejects_duplicate_event_type_filters(self):
-        event = self.event(event_type="channel.poll.begin")
-        event.data["total_votes"] = 0
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.poll.begin",
+            channel_id="channel-1", actor_id="actor-1",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="poll-duplicate",
+            data={"total_votes": 0},
+        )
         self.assertFalse(NativeActionTriggerRouter._matches(
             {"type": "channel.poll", "config": {"event_types": ["begin", "begin"]}}, event
         ))
 
     def test_charity_rejects_duplicate_event_type_filters(self):
-        event = self.event(event_type="channel.charity_campaign.start")
-        event.data["current_amount"] = {"value": "1", "decimal_places": 0, "currency": "USD"}
-        event.data["target_amount"] = {"value": "10", "decimal_places": 0, "currency": "USD"}
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.charity_campaign.start",
+            channel_id="channel-1", actor_id="actor-1",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="charity-duplicate",
+            data={},
+        )
         self.assertFalse(NativeActionTriggerRouter._matches(
             {"type": "channel.charity", "config": {"event_types": ["start", "start"]}}, event
         ))
