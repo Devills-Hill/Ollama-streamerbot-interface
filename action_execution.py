@@ -1187,6 +1187,29 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable modulo operation is invalid.")
         return None
 
+    def absolute_variable(config: Mapping[str, Any], context: ExecutionContext,
+                           cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name"}:
+            return StepExecutionOutcome("Absolute Variable configuration is invalid.")
+        name = config.get("name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        try:
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            if isinstance(current.value, bool) or not isinstance(current.value, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(current.value, float) and not math.isfinite(current.value):
+                return StepExecutionOutcome("Variable value must be finite.")
+            result = abs(current.value)
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Absolute value operation is invalid.")
+        return None
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1270,6 +1293,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.multiply", multiply_variable)
     registry.register("core.variables.divide", divide_variable)
     registry.register("core.variables.modulo", modulo_variable)
+    registry.register("core.variables.absolute", absolute_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
