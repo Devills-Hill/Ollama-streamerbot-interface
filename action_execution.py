@@ -467,6 +467,39 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "index": index, "length": len(updated), "replaced": True}, has_result=True)
 
+    def unique_array(config: Mapping[str, Any], context: ExecutionContext,
+                      cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name"}:
+            return StepExecutionOutcome("Unique Array configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        try:
+            source = context.variables.lookup(source_name)
+            if not source.found or not isinstance(source.value, list):
+                return StepExecutionOutcome("Source variable must contain an array.")
+            updated, seen = [], set()
+            for item in source.value:
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                key = json.dumps(item, ensure_ascii=False, allow_nan=False,
+                                 separators=(",", ":"), sort_keys=True)
+                if key not in seen:
+                    seen.add(key)
+                    updated.append(item)
+            encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Unique JSON array exceeds the supported size.")
+            context.variables.set(target_name, updated)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Source array contains unsupported JSON values.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "length": len(updated), "removed_duplicates": len(source.value) - len(updated),
+            "unique": True}, has_result=True)
+
     def filter_array(config: Mapping[str, Any], context: ExecutionContext,
                       cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -779,6 +812,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.array-reverse", reverse_array)
     registry.register("core.json.array-sort", sort_array)
     registry.register("core.json.array-filter", filter_array)
+    registry.register("core.json.array-unique", unique_array)
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
