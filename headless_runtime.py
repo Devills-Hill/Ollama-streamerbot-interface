@@ -5559,8 +5559,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def list_twitch_custom_reward_redemptions(
         self, broadcaster_id: str, reward_id: str, *, status: str = "UNFULFILLED",
         first: int = 50, after: str | None = None,
+        redemption_id: str | None = None,
     ) -> dict[str, Any]:
-        """Read one bounded redemption page through the active broadcaster grant."""
+        """Read a bounded redemption page or one exact redemption identity."""
         if (not isinstance(broadcaster_id, str)
                 or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
                 or not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
@@ -5571,6 +5572,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or (after is not None and (
                     not isinstance(after, str) or not after or len(after) > 512
                     or any(ord(char) < 33 or ord(char) > 126 for char in after)
+                ))
+                or (redemption_id is not None and (
+                    not isinstance(redemption_id, str) or not redemption_id
+                    or len(redemption_id) > 256
+                    or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                 ))):
             raise ValueError("Reward redemption query is invalid.")
         adapter = self.native_twitch_adapter
@@ -5583,6 +5589,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             adapter, "reward redemption lookup",
             lambda: adapter.list_custom_reward_redemptions_page(
                 reward_id, status=status, first=first, after=after,
+                redemption_id=redemption_id,
             ),
             pre_dispatch_check=lambda: (
                 self._native_twitch_broadcaster_grant_is_current(
