@@ -254,9 +254,19 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in UNBAN_REQUEST_EVENT_TYPES:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("request_id"), str):
-            raise ValueError("Normalized Twitch unban-request event is incomplete.")
         is_create = event.event_type.endswith(".create")
+        required = ("broadcaster_user_login", "broadcaster_user_name",
+                    "user_id", "user_login", "user_name")
+        if not is_create:
+            required += ("moderator_user_id", "moderator_user_login", "moderator_user_name")
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or not isinstance(data.get("request_id"), str)
+                or not data["request_id"].strip()
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in required)):
+            raise ValueError("Normalized Twitch unban-request event has incomplete participant identity.")
+        if not is_create and data.get("status") not in {"approved", "denied"}:
+            raise ValueError("Normalized Twitch unban-request resolution has an invalid status.")
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "UnbanRequestCreated" if is_create else "UnbanRequestResolved",
                 "delivery_id": event.delivery_id,

@@ -262,3 +262,7 @@
 - Follow-up: VIP/moderator role events now also require complete broadcaster login/display-name identity before producing runtime payloads; added missing-broadcaster regression coverage.
 
 - Follow-up: Shield Mode begin/end mapping now requires complete broadcaster and moderator identities, preventing partially populated native actor payloads; added four malformed-identity regressions.
+
+
+## 2026-12-27 — Validate native Twitch unban-request identities
+- Unban-request create events now require complete broadcaster and requester identity; resolution events additionally require complete moderator identity and an approved/denied status. Added positive and malformed-payload adapter regressions. Tests added, not executed.

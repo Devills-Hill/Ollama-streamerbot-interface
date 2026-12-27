@@ -2949,3 +2949,49 @@ class NativeTwitchWarningIdentityValidationTests(unittest.TestCase):
             with self.subTest(event_type=event_type, overrides=overrides):
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(self._event(event_type, **overrides))
+
+
+class NativeTwitchUnbanRequestIdentityValidationTests(unittest.TestCase):
+    def _event(self, event_type, **overrides):
+        data = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "request_id": "request-1",
+            "user_id": "200", "user_login": "viewer", "user_name": "Viewer",
+        }
+        if event_type.endswith(".resolve"):
+            data.update({"moderator_user_id": "300", "moderator_user_login": "mod",
+                         "moderator_user_name": "Moderator", "status": "approved"})
+        data.update(overrides)
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type=event_type, channel_id="100", account_id="100",
+            occurred_at="2026-12-27T07:10:00Z", delivery_id="unban-request",
+            data=data)
+
+    def test_request_creation_maps_complete_broadcaster_and_requester(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self._event("channel.unban_request.create"))
+        self.assertEqual(mapped["type"], "UnbanRequestCreated")
+        self.assertEqual(mapped["data"]["user_id"], "200")
+
+    def test_request_resolution_maps_moderator_and_status(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self._event("channel.unban_request.resolve"))
+        self.assertEqual(mapped["type"], "UnbanRequestResolved")
+        self.assertEqual(mapped["data"]["moderator_user_id"], "300")
+        self.assertEqual(mapped["data"]["status"], "approved")
+
+    def test_request_events_reject_incomplete_required_identity(self):
+        cases = [
+            ("channel.unban_request.create", {"request_id": ""}),
+            ("channel.unban_request.create", {"broadcaster_user_login": ""}),
+            ("channel.unban_request.create", {"user_name": ""}),
+            ("channel.unban_request.resolve", {"moderator_user_id": ""}),
+            ("channel.unban_request.resolve", {"moderator_user_login": ""}),
+            ("channel.unban_request.resolve", {"status": "pending"}),
+            ("channel.unban_request.resolve", {"user_login": ""}),
+        ]
+        for event_type, overrides in cases:
+            with self.subTest(event_type=event_type, overrides=overrides):
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(
+                        self._event(event_type, **overrides))
