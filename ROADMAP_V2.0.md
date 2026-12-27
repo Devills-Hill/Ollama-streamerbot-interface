@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize malformed durable dedupe recovery failures
+- Durable dispatch dedupe reads now convert invalid UTF-8, malformed JSON, and excessive nesting into one controlled validation failure, keeping claim/release callers fail-closed without leaking parser recursion errors. Added focused regressions; tests not executed.
+
 ## 2026-12-27 — Bound native JSON path failures
 - Set/Delete Object Path now convert deeply nested JSON recursion failures into safe action failures rather than escaping the executor. Delete traversal now observes cancellation before continuing or publishing changes. Added focused regression coverage; tests not executed.
 
