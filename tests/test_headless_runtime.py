@@ -1266,6 +1266,39 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.data["user_id"], "affected-user")
         runtime.native_action_service.shutdown()
 
+    def test_native_suspicious_user_update_accepts_all_nested_moderator_actor_aliases(self):
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
+        runtime.native_action_service.dispatch_event = Mock()
+        generation = runtime.session_generation
+        for index, alias in enumerate(("requestor_user", "requester_user", "actor")):
+            runtime.native_action_service.dispatch_event.reset_mock()
+            event = {
+                "timestamp": "2026-12-27T12:15:00Z",
+                "source": "Twitch",
+                "type": "SuspiciousUserUpdate",
+                "delivery_id": f"suspicious-update-alias-{index}",
+                "data": {
+                    "event_type": "update",
+                    "user_id": "affected-user",
+                    alias: {"userId": f"moderator-{index}"},
+                    "meta": {"provider": "twitch", "channel_id": "channel-1",
+                             "account_id": "channel-1"},
+                },
+            }
+            runtime._handle_event(event, generation)
+            runtime.native_action_service.dispatch_event.assert_called_once()
+            normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+            self.assertIsInstance(normalized, NormalizedEvent)
+            self.assertEqual(normalized.event_type, "channel.suspicious_user.update")
+            self.assertEqual(normalized.actor_id, f"moderator-{index}")
+            self.assertEqual(normalized.data["user_id"], "affected-user")
+        runtime.native_action_service.shutdown()
+
     def test_native_ad_break_action_uses_requester_as_actor(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
