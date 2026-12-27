@@ -1,3 +1,7 @@
+## 2026-12-27 — Twitch live-stream record identity uniqueness
+- Enforced uniqueness of Helix stream IDs across a multi-broadcaster response, complementing per-broadcaster uniqueness so duplicate/misassociated stream records cannot flow into Native Actions.
+- Added a focused malformed-response regression. Tests added but not executed.
+
 ## 2026-12-27 — Twitch stream category metadata consistency
 - Enforced paired category ID/name values in Helix live-stream records, rejecting partial metadata instead of passing an inconsistent category to downstream Native Actions.
 - Added malformed-pair regressions and retained coverage for uncategorized streams. Tests added but not executed.
