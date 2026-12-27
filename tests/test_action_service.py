@@ -3389,10 +3389,10 @@ class TwitchChatModeActionTests(unittest.TestCase):
                 self.assertEqual(calls[5][2:5], ("shield_mode", True, 0))
                 automod = service.executors.get("twitch.moderation.automod_settings.set")
                 self.assertTrue(automod({"settings": {"overall_level": 3}}, context, threading.Event()).has_result)
-                self.assertEqual(calls[0][2], {"overall_level": 3})
+                self.assertEqual(calls[6][2], {"overall_level": 3})
                 blocked = service.executors.get("twitch.moderation.blocked_term.add")
                 self.assertTrue(blocked({"term": "bad phrase"}, context, threading.Event()).has_result)
-                self.assertEqual(calls[6][2:4], ("add", "bad phrase"))
+                self.assertEqual(calls[7][2:4], ("add", "bad phrase"))
                 self.assertFalse(automod({"settings": {"overall_level": 5}}, context, threading.Event()).has_result)
             finally:
                 service.shutdown()
