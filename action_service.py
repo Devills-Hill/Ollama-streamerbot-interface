@@ -108,6 +108,7 @@ class NativeActionService:
         twitch_latest_follower_lookup: Callable[..., Any] | None = None,
         twitch_follow_age_lookup: Callable[..., Any] | None = None,
         twitch_channel_title_update: Callable[..., Any] | None = None,
+        twitch_poll_create: Callable[..., Any] | None = None,
         twitch_channel_branded_content_update: Callable[..., Any] | None = None,
         twitch_content_classification_labels_update: Callable[..., Any] | None = None,
         twitch_channel_category_update: Callable[..., Any] | None = None,
@@ -192,6 +193,8 @@ class NativeActionService:
         if twitch_channel_title_update is not None and not callable(twitch_channel_title_update):
             raise ValueError("Twitch channel title updater must be callable.")
         self.twitch_channel_title_update = twitch_channel_title_update
+        if twitch_poll_create is not None and not callable(twitch_poll_create): raise ValueError("Twitch poll creator must be callable.")
+        self.twitch_poll_create = twitch_poll_create
         if twitch_channel_branded_content_update is not None and not callable(twitch_channel_branded_content_update): raise ValueError("Twitch branded-content updater must be callable.")
         self.twitch_channel_branded_content_update = twitch_channel_branded_content_update
         if twitch_content_classification_labels_update is not None and not callable(twitch_content_classification_labels_update): raise ValueError("Twitch content-classification updater must be callable.")
@@ -2851,6 +2854,52 @@ class NativeActionService:
                 values.update(result)
             return StepExecutionOutcome(result=values, has_result=True)
 
+        def twitch_poll_create(config, context, cancellation):
+            """Create a Twitch poll once, preserving ambiguous outcomes."""
+            context.variables.set("twitchPollCreated", False)
+            context.variables.set("twitchPollOutcomeUnknown", False)
+            if cancellation.is_set() or not callable(self.twitch_poll_create):
+                return StepExecutionOutcome("Native Twitch poll creation is unavailable.")
+            safety = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch poll creation.")
+            try:
+                b = context.arguments.lookup("broadcaster_id")
+                ch = context.arguments.lookup("channel_id")
+                bid = b.value if b.found else ch.value if ch.found else None
+                title = interpolate_template(config.get("title", ""), context.arguments, context.variables)
+                choices = [interpolate_template(choice, context.arguments, context.variables) for choice in config.get("choices", [])]
+                duration = config.get("duration_seconds", 60)
+                if not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal() or not 1 <= len(bid) <= 32:
+                    raise ValueError("A valid active Twitch broadcaster ID is required.")
+                if not isinstance(title, str) or not title.strip() or len(title.strip()) > 60:
+                    raise ValueError("Poll title must contain 1-60 characters.")
+                if (not isinstance(choices, list) or not 2 <= len(choices) <= 5
+                        or any(not isinstance(choice, str) or not choice.strip() or len(choice.strip()) > 25 for choice in choices)
+                        or len({choice.strip().casefold() for choice in choices}) != len(choices)):
+                    raise ValueError("A poll requires 2-5 distinct choices of 1-25 characters.")
+                if isinstance(duration, bool) or not isinstance(duration, int) or not 15 <= duration <= 1800:
+                    raise ValueError("Poll duration must be from 15 to 1800 seconds.")
+                if not execution_safety_check(context, cancellation, safety)():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit Twitch poll creation.")
+                result = self.twitch_poll_create(bid, title.strip(), choices, duration)
+            except PermissionError:
+                return StepExecutionOutcome("The broadcaster account is missing channel:manage:polls.")
+            except ValueError as exc:
+                return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown = getattr(exc, "outcome_unknown", False) is True
+                context.variables.set("twitchPollOutcomeUnknown", unknown)
+                if unknown:
+                    return StepExecutionOutcome("Poll creation outcome is unknown. Check Twitch before retrying.",
+                        result={"confirmed": False, "outcome_unknown": True}, has_result=True)
+                return StepExecutionOutcome("Twitch rejected poll creation.")
+            context.variables.set("twitchPollCreated", True)
+            values = {"confirmed": True, "broadcaster_id": bid}
+            if isinstance(result, dict): values.update(result)
+            return StepExecutionOutcome(result=values, has_result=True)
+
+
         def twitch_channel_set_title(config, context, cancellation):
             """Update the authenticated broadcaster title without retrying ambiguous writes."""
             context.variables.set("twitchChannelTitleUpdated", False)
@@ -2952,6 +3001,7 @@ class NativeActionService:
             ("twitch.user.profile", twitch_user_profile),
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.set_title", twitch_channel_set_title),
+            ("twitch.poll.create", twitch_poll_create),
             ("twitch.channel.set_branded_content", twitch_channel_set_branded_content),
             ("twitch.channel.set_content_classification_labels", twitch_channel_set_content_classification_labels),
             ("twitch.channel.set_category", twitch_channel_set_category),
