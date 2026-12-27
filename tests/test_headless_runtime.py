@@ -6108,12 +6108,13 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
 
     def test_native_twitch_poll_creation_requires_matching_broadcaster_scope(self):
         from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
             store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "channel-1",
                 "scopes": ["channel:manage:polls"]}),
             get_valid_access_token=lambda: "broadcaster-token")
-        adapter = SimpleNamespace(broadcaster_user_id="channel-1", broadcaster_oauth=oauth)
+        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"), broadcaster_user_id="channel-1", broadcaster_oauth=oauth)
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
         helix = SimpleNamespace(create_poll=Mock(return_value={"poll_id": "poll-123"}))
