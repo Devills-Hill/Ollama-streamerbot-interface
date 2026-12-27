@@ -1,3 +1,7 @@
+## 2026-12-27 — Cover stale Twitch read-result rejection
+- Added focused tests for successful Helix read fencing and discarding a result when the active broadcaster session changes during dispatch.
+- Tests added; execution pending.
+
 ## 2026-12-27 — Reject stale native Twitch adapter read results
 - Subscriber, follower and latest-follower counts now use the shared pre/post adapter-session read fence.
 - Pinned-chat reads and generic provider viewer resolution now discard results when their provider session changes in flight.

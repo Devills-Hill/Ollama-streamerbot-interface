@@ -6989,3 +6989,39 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
 
         self.assertIs(raised.exception.outcome_unknown, True)
         runtime.native_action_service.shutdown()
+
+    def test_native_twitch_helix_read_fence_returns_result_for_current_session(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace()
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        dispatch = Mock(return_value={"items": [1]})
+
+        result = runtime._run_native_twitch_helix_read(adapter, "test lookup", dispatch)
+
+        self.assertEqual(result, {"items": [1]})
+        dispatch.assert_called_once_with()
+        runtime.native_action_service.shutdown()
+
+    def test_native_twitch_helix_read_fence_discards_replaced_session(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace()
+        runtime.native_twitch_adapter = adapter
+        state = {"current": True}
+
+        def dispatch():
+            state["current"] = False
+            return {"stale": True}
+
+        runtime._active_provider_adapter_is_current = lambda candidate: (
+            candidate is adapter and state["current"]
+        )
+
+        with self.assertRaises(ConnectionError):
+            runtime._run_native_twitch_helix_read(adapter, "test lookup", dispatch)
+
+        runtime.native_action_service.shutdown()
