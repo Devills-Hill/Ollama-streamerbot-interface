@@ -8183,6 +8183,13 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const maxParts=make("input");maxParts.type="number";maxParts.min="1";maxParts.max="256";maxParts.step="1";maxParts.value=String(step.config.max_parts??256);maxParts.setAttribute("aria-label","Maximum number of parts");
       row.append(make("label","Source variable"),source,make("label","Destination variable (array)"),target,make("label","Delimiter"),delimiter,make("label","Maximum parts (1–256)"),maxParts);
       readStepConfig=()=>{if(!maxParts.value.trim())throw new Error("Enter a maximum part count.");return {source_name:source.value.trim(),target_name:target.value.trim(),delimiter:delimiter.value,max_parts:Number(maxParts.value)}};
+     }else if(step.type==="core.text.join"){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"parts";source.setAttribute("aria-label","Source text array variable");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"output";target.setAttribute("aria-label","Destination text variable");
+      const delimiter=make("input");delimiter.maxLength=4096;delimiter.value=step.config.delimiter??"";delimiter.setAttribute("aria-label","Join delimiter");
+      const skipEmpty=make("input");skipEmpty.type="checkbox";skipEmpty.checked=step.config.skip_empty===true;skipEmpty.setAttribute("aria-label","Skip empty text items");
+      row.append(make("label","Source array variable"),source,make("label","Destination text variable"),target,make("label","Join delimiter"),delimiter,make("label","Skip empty items"),skipEmpty);
+      readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),delimiter:delimiter.value,skip_empty:skipEmpty.checked});
      }else if(step.type==="core.text.replace"){
 
       const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
