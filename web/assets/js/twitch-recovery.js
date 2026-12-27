@@ -12,7 +12,7 @@ window.LocalCastTwitchRecovery = (() => {
   if (!summary) {
    const empty = document.createElement("p");
    empty.className = "configuration-overview-muted";
-   empty.textContent = "Recovery diagnostics are unavailable while the native Twitch EventSub runtime is inactive.";
+   empty.textContent = "No recovery diagnostics are currently available. Check the native Twitch EventSub connection and try again.";
    fragment.appendChild(empty);
    root.replaceChildren(fragment);
    return;
