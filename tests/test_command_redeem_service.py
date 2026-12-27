@@ -250,6 +250,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual([item.provider_event_id for item in received], ["queued-before-start"])
         self.assertTrue(service.stop_workers(timeout=1))
 
+    def test_worker_handler_can_request_shutdown_without_self_join_error(self):
+        service = NativeDispatchService()
+        completed = threading.Event()
+        outcomes = []
+
+        def handler(_envelope):
+            outcomes.append(service.stop_workers(timeout=1))
+            completed.set()
+
+        service.start_workers(handler)
+        self.assertEqual(service.submit(
+            "self-stop-delivery", valid_profile(), {"kind": "command"}), (True, "queued"))
+        self.assertTrue(completed.wait(1))
+        self.assertEqual(outcomes, [False])
+        deadline = time.monotonic() + 1
+        while service.worker_count and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(service.worker_count, 0)
+        self.assertTrue(service.stop_workers(timeout=1))
+        self.assertEqual(service.diagnostics_snapshot()["worker_status"], "stopped")
+
     def test_worker_shutdown_rejects_non_finite_and_invalid_timeouts(self):
         service = NativeDispatchService()
         for timeout in (True, -1, float("inf"), float("-inf"), float("nan"), "1"):
