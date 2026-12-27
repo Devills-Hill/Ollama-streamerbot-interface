@@ -10327,10 +10327,10 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
  };
  const identityObject=m=>({provider:m.provider,platform:m.platform,account_id:m.account_id,user_id:m.user_id,login:m.login??null,display_name:m.display_name??null});
  const refresh=async()=>{try{snapshot=await api("/api/v1/membership-groups",{feedback:false});if(!snapshot||!Array.isArray(snapshot.groups)||!Number.isInteger(snapshot.revision))throw new Error("Invalid membership response.");render();status("Loaded "+snapshot.groups.length+" groups · revision "+snapshot.revision)}catch(error){status("Could not load membership groups: "+error.message)}};
- const mutate=async(path,fields)=>{const payload={...fields,expected_revision:snapshot.revision};try{await request(path,payload);await refresh()}catch(error){if(error.status===409){status("Another change was saved. Refreshing the latest revision…");await refresh()}else status("Membership change failed: "+error.message)}};
+ const mutate=async(path,fields)=>{const payload={...fields,expected_revision:snapshot.revision};try{const result=await request(path,payload);await refresh();if(result.audit_recorded===false)status("Membership change saved; activity audit unavailable.")}catch(error){if(error.status===409){status("Another change was saved. Refreshing the latest revision…");await refresh()}else status("Membership change failed: "+error.message)}};
  $m("membership-groups-refresh")?.addEventListener("click",refresh);
  $m("membership-group-select")?.addEventListener("change",event=>{selected=event.target.value;render()});
- $m("membership-group-create")?.addEventListener("click",()=>{const name=$m("membership-group-new-name").value.trim();if(!name){status("Enter a group name.");return}void (async()=>{try{const result=await request("/create",{name,expected_revision:snapshot.revision});selected=result.group.id;$m("membership-group-new-name").value="";await refresh()}catch(error){status("Could not create group: "+error.message)}})()});
+ $m("membership-group-create")?.addEventListener("click",()=>{const name=$m("membership-group-new-name").value.trim();if(!name){status("Enter a group name.");return}void (async()=>{try{const result=await request("/create",{name,expected_revision:snapshot.revision});selected=result.group.id;$m("membership-group-new-name").value="";await refresh();if(result.audit_recorded===false)status("Group created; activity audit unavailable.")}catch(error){status("Could not create group: "+error.message)}})()});
  $m("membership-group-rename-button")?.addEventListener("click",()=>{const group=current();if(group)void mutate("/rename",{group_id:group.id,name:$m("membership-group-rename").value.trim()})});
  $m("membership-group-delete")?.addEventListener("click",()=>{const group=current();if(group&&window.confirm("Delete the group "+group.name+" and all its membership records?"))void mutate("/delete",{group_id:group.id})});
  $m("membership-member-add")?.addEventListener("click",()=>{const group=current();if(!group){status("Create or select a group first.");return}
@@ -10383,6 +10383,7 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
    clearPending();if(fileInput)fileInput.value="";
    setStatus("Restored "+result.group_count+" groups at revision "+result.revision+".");
    await byId("membership-groups-refresh")?.click();
+   if(result.audit_recorded===false)setStatus("Groups restored; activity audit unavailable.");
   }catch(error){
    if(error.status===409)setStatus("Import not applied: groups changed after preview. Select the backup again to create a fresh preview.");
    else setStatus("Import failed: "+error.message);
