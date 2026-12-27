@@ -2297,6 +2297,11 @@ class NativeTwitchProviderAdapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
         return self._moderation_client.delete_chat_message(message_id)
 
+    def clear_chat(self) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.clear_chat()
+
     def add_blocked_term(self, term: str) -> DeliveryResult:
         if self._moderation_client is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")

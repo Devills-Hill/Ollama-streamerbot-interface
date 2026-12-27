@@ -638,6 +638,45 @@ class TwitchChatModeTransportTests(unittest.TestCase):
         self.session.patch.assert_not_called()
 
 
+class TwitchChatClearTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "2002",
+            "scopes": [MODERATION_SCOPE, "moderator:manage:chat_messages"],
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_clear_chat_requires_scope_and_confirms_204(self):
+        response = FakeResponse(204)
+        self.session.delete.return_value = response
+        result = self.client.clear_chat()
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.delete.call_args.kwargs["params"], {
+            "broadcaster_id": "1001", "moderator_id": "2002",
+        })
+        self.assertTrue(response.closed)
+
+    def test_clear_chat_missing_scope_fails_before_transport(self):
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
+        self.assertEqual(self.client.clear_chat().status, "permanent_failure")
+        self.session.delete.assert_not_called()
+
+    def test_clear_chat_timeout_and_server_error_are_unknown_without_retry(self):
+        import requests
+        self.session.delete.side_effect = requests.Timeout()
+        self.assertEqual(self.client.clear_chat().status, "unknown")
+        self.session.delete.assert_called_once()
+        self.session.delete.side_effect = None
+        self.session.delete.return_value = FakeResponse(503)
+        self.assertEqual(self.client.clear_chat().status, "unknown")
+        self.assertEqual(self.session.delete.call_count, 2)
+
+
 class TwitchAnnouncementTransportTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())

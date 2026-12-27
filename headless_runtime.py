@@ -230,6 +230,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_raid_create=self._create_native_twitch_raid,
             twitch_raid_cancel=self._cancel_native_twitch_raid,
             twitch_chat_message_delete=self._delete_native_twitch_chat_message,
+            twitch_chat_clear=self._clear_native_twitch_chat,
             twitch_chat_announcement_send=self._send_native_twitch_chat_announcement,
             twitch_chat_slow_mode_update=self._set_native_twitch_slow_mode,
             twitch_chat_mode_update=self._set_native_twitch_chat_mode,
@@ -2206,6 +2207,35 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat deletion.")
         return adapter.delete_chat_message(message_id)
+
+    def _clear_native_twitch_chat(
+        self, broadcaster_id: str, moderator_id: str,
+        final_safety_check: Callable[[], bool],
+    ) -> DeliveryResult:
+        """Clear chat only for the active channel and connected moderator identity."""
+        adapter = self.native_twitch_adapter
+        if adapter is None or adapter is not self.provider_registry.get(adapter.identity):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch provider is no longer the active session.")
+        if broadcaster_id != adapter.broadcaster_user_id:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Chat-clear broadcaster does not match the active Twitch channel.")
+        try:
+            oauth = adapter._moderation_oauth
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            status = None
+        if not isinstance(status, dict) or status.get("connected") is not True or status.get("user_id") != moderator_id:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Chat-clear moderator does not match the connected moderator authorization.")
+        scopes = status.get("scopes")
+        if not isinstance(scopes, list) or "moderator:manage:chat_messages" not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Moderator chat-message management permission is not granted.")
+        try:
+            if final_safety_check() is not True or emergency_stop_active(self.data_dir):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock rejected chat clearing.")
+        except BaseException:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
+        if self.native_twitch_adapter is not adapter:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat clearing.")
+        return adapter.clear_chat()
 
     def _send_native_twitch_chat_announcement(
         self, broadcaster_id: str, moderator_id: str, message: str, color: str,

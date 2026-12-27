@@ -515,3 +515,6 @@
 
 ## 2026-12-27 — Expose native Twitch chat announcements as a validated action
 - Registered the existing guarded announcement executor in the action-definition allowlist and added strict message/color schema validation. Added focused definition regressions; tests not executed.
+
+## 2026-12-27 — Add explicitly confirmed native Twitch Clear Chat action
+- Added a destructive `twitch.chat.clear` action requiring `confirm: true`, dedicated moderator OAuth with `moderator:manage:chat_messages`, active-channel identity matching, and final runtime/emergency-stop safety checks. Helix timeout/server ambiguity is reported as unknown and never automatically retried; rate limits are not automatically retried because a later clear could remove new messages. Added focused transport and definition tests; not executed.

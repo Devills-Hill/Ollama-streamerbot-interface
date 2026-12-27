@@ -125,6 +125,7 @@ class NativeActionService:
         twitch_raid_create: Callable[..., Any] | None = None,
         twitch_raid_cancel: Callable[..., Any] | None = None,
         twitch_chat_message_delete: Callable[..., Any] | None = None,
+        twitch_chat_clear: Callable[..., Any] | None = None,
         twitch_chat_announcement_send: Callable[..., Any] | None = None,
         twitch_chat_slow_mode_update: Callable[..., Any] | None = None,
         twitch_chat_mode_update: Callable[..., Any] | None = None,
@@ -237,6 +238,9 @@ class NativeActionService:
         if twitch_chat_message_delete is not None and not callable(twitch_chat_message_delete):
             raise ValueError("Twitch chat-message deleter must be callable.")
         self.twitch_chat_message_delete = twitch_chat_message_delete
+        if twitch_chat_clear is not None and not callable(twitch_chat_clear):
+            raise ValueError("Twitch chat clearer must be callable.")
+        self.twitch_chat_clear = twitch_chat_clear
         if twitch_chat_announcement_send is not None and not callable(twitch_chat_announcement_send):
             raise ValueError("Twitch announcement sender must be callable.")
         self.twitch_chat_announcement_send = twitch_chat_announcement_send
@@ -503,6 +507,37 @@ class NativeActionService:
                 "provider": result.provider, "platform": result.platform,
                 "status": result.status, "deliveryId": result.delivery_id,
                 "operation": "chat_message_delete", "messageId": message_id,
+            }, has_result=True)
+
+        def twitch_chat_clear(config: Mapping[str, Any], context: ExecutionContext,
+                              cancellation: threading.Event):
+            """Clear channel chat only after an explicit destructive confirmation."""
+            if cancellation.is_set() or not callable(self.twitch_chat_clear):
+                return StepExecutionOutcome("Twitch chat clearing is unavailable or execution was cancelled.")
+            arguments = context.arguments.snapshot()
+            broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if (config.get("confirm") is not True
+                    or not isinstance(broadcaster_id, str) or not broadcaster_id.isascii()
+                    or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                    or not isinstance(moderator_id, str) or not moderator_id.isascii()
+                    or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
+                    or not callable(safety_check) or not _safety_check_allows(safety_check)):
+                return StepExecutionOutcome("Chat clear requires explicit confirmation and valid runtime moderator authorization.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
+            try:
+                if not final_safety_check():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit chat clearing.")
+                result = self.twitch_chat_clear(broadcaster_id, moderator_id, final_safety_check)
+            except BaseException as exc:
+                return StepExecutionOutcome(f"Twitch chat clear outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+            if not isinstance(result, DeliveryResult) or result.status != "sent":
+                detail = result.detail if isinstance(result, DeliveryResult) else "No verified clear result."
+                return StepExecutionOutcome(detail or "Twitch did not confirm chat clearing.")
+            return StepExecutionOutcome(result={
+                "provider": result.provider, "platform": result.platform,
+                "status": result.status, "deliveryId": result.delivery_id,
+                "operation": "chat_clear",
             }, has_result=True)
 
         def twitch_chat_announcement_send(config: Mapping[str, Any], context: ExecutionContext,
@@ -3263,6 +3298,7 @@ class NativeActionService:
             ("twitch.raid.create", twitch_raid),
             ("twitch.raid.cancel", twitch_raid_cancel),
             ("twitch.chat.message.delete", twitch_chat_message_delete),
+            ("twitch.chat.clear", twitch_chat_clear),
             ("twitch.chat.announcement.send", twitch_chat_announcement_send),
             ("twitch.chat.slow_mode.set", twitch_chat_slow_mode),
             ("twitch.chat.follower_mode.set", twitch_follower_mode),

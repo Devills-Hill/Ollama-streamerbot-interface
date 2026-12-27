@@ -1696,6 +1696,26 @@ class TwitchChannelTagsDefinitionTests(unittest.TestCase):
                 validate_action_definition(invalid)
 
 
+class TwitchChatClearDefinitionTests(unittest.TestCase):
+    def test_chat_clear_requires_explicit_confirmation(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "clear-chat", "type": "twitch.chat.clear", "enabled": True,
+            "config": {"confirm": True},
+        }]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"], {"confirm": True})
+
+    def test_chat_clear_rejects_missing_or_malformed_confirmation(self):
+        for config in ({}, {"confirm": False}, {"confirm": 1}, {"confirm": True, "extra": "x"}):
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "clear-chat", "type": "twitch.chat.clear", "enabled": True,
+                "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)
+
+
 class TwitchChatAnnouncementDefinitionTests(unittest.TestCase):
     def test_announcement_accepts_message_and_supported_color(self):
         item = sample_action()
