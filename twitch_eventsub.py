@@ -2632,9 +2632,19 @@ class TwitchEventSubWebSocketClient:
 
     def _handle_frame(self, frame, *, update_activity=True, expected_session_id=None, expected_session_generation=None):
         kind = frame["metadata"]["message_type"]
-        if update_activity:
-            self._last_activity = self._clock()
         if kind == "session_keepalive":
+            if update_activity:
+                # A retired reader must not refresh the replacement session's
+                # keepalive deadline. Serialize this write with generation swaps.
+                with self._notification_lock:
+                    with self._status_lock:
+                        if (self._stop.is_set()
+                                or (expected_session_id is not None and (
+                                    self._session_id != expected_session_id
+                                    or self._session_generation != expected_session_generation
+                                ))):
+                            return
+                        self._last_activity = self._clock()
             return
         if kind == "notification":
             subscription_type = frame["metadata"].get("subscription_type")
@@ -2681,6 +2691,8 @@ class TwitchEventSubWebSocketClient:
                                 or self._session_generation != expected_session_generation
                             ))):
                         return
+                    if update_activity:
+                        self._last_activity = self._clock()
                 delivery_key = event.deduplication_key
                 # Events without an authoritative provider delivery identity
                 # cannot be safely deduplicated. In particular, None must not
@@ -3741,7 +3753,10 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return
             if frame is not None:
-                self._handle_frame(frame)
+                self._handle_frame(
+                    frame, expected_session_id=session_id,
+                    expected_session_generation=session_generation,
+                )
             if not self._session_matches(session_id, session_generation):
                 return
             with self._status_lock:
