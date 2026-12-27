@@ -810,6 +810,41 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "path": "user.profile.city", "updated": True,
         })
 
+    def test_core_json_set_path_updates_existing_nested_array_indexes(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"users": [{"name": "Ada"}, {"name": "Lin"}]}})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("set-path", "core.json.set-path", {
+                "source_name": "payload", "target_name": "updated",
+                "path": "users.1.name", "value": "Grace",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("payload").value["users"][1]["name"], "Lin")
+        self.assertEqual(context.lookup("updated").value["users"][1]["name"], "Grace")
+
+    def test_core_json_set_path_supports_array_root_and_rejects_out_of_range_indexes(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": [{"name": "Ada"}]})
+        updated = ActionExecutionEngine(registry).execute(action([
+            step("set-path", "core.json.set-path", {
+                "source_name": "payload", "target_name": "updated",
+                "path": "0.name", "value": "Grace",
+            }),
+        ]), context=context)
+        self.assertEqual(updated.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("updated").value, [{"name": "Grace"}])
+        invalid = ActionExecutionEngine(registry).execute(action([
+            step("set-path", "core.json.set-path", {
+                "source_name": "payload", "target_name": "invalid",
+                "path": "2.name", "value": "Lin",
+            }),
+        ]), context=context)
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("invalid").found)
+
     def test_core_json_set_path_rejects_non_object_parent_and_honors_cancellation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
