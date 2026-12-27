@@ -1560,8 +1560,12 @@ def normalize_poll_notification(frame: dict[str, Any], *, broadcaster_user_id: s
         data[field] = {"is_enabled": enabled, "amount_per_vote": amount}
     for field in ("started_at", "ends_at"):
         data[field] = _validated_eventsub_timestamp(event.get(field), "poll " + field)
+    if data["ends_at"] < data["started_at"]:
+        raise TwitchEventSubError("Poll end deadline cannot precede its start.")
     if event_type == "channel.poll.end":
         data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "poll end")
+        if data["ended_at"] < data["started_at"]:
+            raise TwitchEventSubError("Poll end timestamp cannot precede its start.")
         winner = event.get("winning_vote_id")
         if winner is not None and (not _safe_eventsub_text(winner, maximum=256) or winner not in ids):
             raise TwitchEventSubError("EventSub poll winning choice is invalid.")

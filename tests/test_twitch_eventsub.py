@@ -5915,6 +5915,23 @@ class TwitchPollEventSubTests(unittest.TestCase):
             3,
         )
 
+    def test_poll_rejects_inconsistent_lifecycle_timestamps(self):
+        from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
+        frame = self.poll_frame()
+        frame["payload"]["event"]["ends_at"] = "2026-12-26T23:59:00Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame, broadcaster_user_id="123")
+        frame = self.poll_frame("channel.poll.end")
+        frame["payload"]["event"].update({"status":"COMPLETED",
+            "ended_at":"2026-12-26T23:59:00Z","winning_vote_id":"a"})
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame, broadcaster_user_id="123")
+        frame["payload"]["event"]["ended_at"] = "2026-12-27T00:01:00Z"
+        self.assertEqual(
+            normalize_poll_notification(frame, broadcaster_user_id="123").data["ended_at"],
+            "2026-12-27T00:01:00Z",
+        )
+
     def test_poll_end_requires_valid_winner_and_end_timestamp(self):
         from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
         frame=self.poll_frame("channel.poll.end")

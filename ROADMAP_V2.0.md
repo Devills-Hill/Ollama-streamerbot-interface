@@ -354,3 +354,7 @@
 
 ## 2026-12-27 — Enforce Twitch EventSub lifecycle timestamp ordering
 - Goal end times must not precede their start; prediction lock deadlines must follow start, lock notifications must not predate the deadline, and end times must follow locking. Added regression coverage for reversed lifecycle timestamps. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch poll lifecycle timestamp ordering
+- Poll end deadlines and end notifications must not predate poll start; added regression coverage including an early-but-valid poll closure. Tests added, not executed.
