@@ -2893,6 +2893,27 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
 
 
 class TwitchHypeTrainTriggerTests(unittest.TestCase):
+    def test_hype_train_broadcaster_identity_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.hype_train.progress", channel_id="100", actor_id=None,
+            occurred_at="2026-12-27T00:05:00Z", delivery_id="hype-broadcaster-identity",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display",
+                  "id": "train-1", "level": 3, "total": 900})
+        router = NativeActionTriggerRouter()
+        for config in ({"broadcaster_user_id": "100"},
+                       {"broadcaster_user_login": "STREAMER"},
+                       {"broadcaster_user_name": "streamer display"}):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [action("identity-match",
+                    "channel.hype_train", config=config)])), 1)
+        for config in ({"broadcaster_user_id": "101"},
+                       {"broadcaster_user_login": "other"},
+                       {"broadcaster_user_name": "Other"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("identity-miss",
+                    "channel.hype_train", config=config)]), [])
+
     def test_hype_train_event_and_threshold_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.hype_train.progress", channel_id="100", actor_id=None, occurred_at=None, delivery_id="hype-router-1", data={"broadcaster_user_id":"100","id":"train-1","level":3,"total":900,"progress":500})
         router = NativeActionTriggerRouter()
@@ -3131,11 +3152,34 @@ class TwitchPredictionTriggerTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("invalid-outcome", "channel.prediction", config=config)]), [])
 
 
+class TwitchGoalBroadcasterIdentityFilterTests(unittest.TestCase):
+    def test_goal_broadcaster_identity_filters_and_payload_fixture(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.goal.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:05:00Z", delivery_id="goal-broadcaster-identity",
+            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display",
+                  "type": "follower", "current_amount": 75, "target_amount": 100})
+        router = NativeActionTriggerRouter()
+        for config in ({"broadcaster_user_id": "123"},
+                       {"broadcaster_user_login": "STREAMER"},
+                       {"broadcaster_user_name": "streamer display"}):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [action("identity-match",
+                    "channel.goal", config=config)])), 1)
+        for config in ({"broadcaster_user_id": "124"},
+                       {"broadcaster_user_login": "other"},
+                       {"broadcaster_user_name": "Other"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("identity-miss",
+                    "channel.goal", config=config)]), [])
+
+
 class TwitchGoalTriggerTests(unittest.TestCase):
     def test_goal_progress_percentage_and_type_filters(self):
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.goal.progress",
             channel_id="123",actor_id=None,occurred_at="2026-12-27T00:05:00Z",
-            delivery_id="goal-route",data={"type":"follower","current_amount":75,"target_amount":100})
+            delivery_id="goal-route",data={"broadcaster_user_id":"123","type":"follower","current_amount":75,"target_amount":100})
         router=NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event,[action("goal","channel.goal",config={
             "event_types":["progress"],"goal_type":"follower","minimum_progress_percent":70})])),1)
