@@ -1143,6 +1143,10 @@ class NativeActionTriggerRouter:
                     not isinstance(config["participant_user_login"], str)
                     or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["participant_user_login"], flags=re.ASCII)):
                 return False
+            if "participants" in event.data:
+                participants_payload = event.data["participants"]
+                if not isinstance(participants_payload, list) or len(participants_payload) > 6:
+                    return False
             if "participant_user_id" in config or "participant_user_login" in config:
                 participants = event.data.get("participants")
                 if not isinstance(participants, list):
