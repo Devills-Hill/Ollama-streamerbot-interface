@@ -1,3 +1,5 @@
+
+- Hardened manual Twitch EventSub recovery wakeups: scheduling and worker consumption now share the status lock, preventing a concurrent retry request from being lost during `Event.clear()`.
 ## 2026-12-27 — Native Twitch moderation runtime and triggers
 - Connected the moderation subscription family to the active broadcaster EventSub session and its revocation/recovery tracking. Added provider-envelope mapping regression coverage for ban notifications.
 - Mapped normalized ban/unban notifications into the native Twitch runtime envelope, admitted them only with the explicit provider marker, and dispatched them through the session-generation safety fence into Native Actions. Added persisted trigger allowlist, trigger router mappings, and dashboard trigger choices for both moderation lifecycle events.
