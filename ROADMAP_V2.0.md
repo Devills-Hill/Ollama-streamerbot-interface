@@ -1,3 +1,7 @@
+- 2026-12-27 — Poll, Prediction and Goal payload scope validation
+- Enforce exact Twitch lifecycle event names and broadcaster/channel identity consistency for poll, prediction and goal triggers before evaluating existing payload thresholds. Added nine regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Hype Train payload scope validation
 - Enforce known Twitch Hype Train lifecycle event names, broadcaster/channel identity consistency and valid lifecycle timestamps. Added four regression tests.
 - Tests added but not executed.
