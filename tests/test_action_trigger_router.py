@@ -4952,3 +4952,23 @@ class TwitchSharedChatPayloadLimitRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
             data={"participants": [{} for _ in range(6)]})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchStreamMarkerPayloadBoundsRegressionTests(unittest.TestCase):
+    def test_stream_marker_rejects_oversized_description_without_filter(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"description": "x" * 501, "position_seconds": 10})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_stream_marker_rejects_invalid_position_without_filter(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"position_seconds": 86401})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_stream_marker_accepts_valid_unfiltered_payload(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"description": "Chapter", "position_seconds": 86400})
+        self.assertTrue(matches_trigger(trigger, event))
