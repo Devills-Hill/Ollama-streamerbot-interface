@@ -292,7 +292,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.chat.clear":
             allowed = common_keys | {"event_types", "target_user_id", "target_user_login"}
         elif trigger.get("type") == "channel.warning":
-            allowed = common_keys | {"event_types", "user_id", "user_login", "message_contains", "reason_contains"}
+            allowed = common_keys | {"event_types", "user_id", "user_login", "message_contains", "reason_contains", "reason_not_contains", "reason_equals", "reason_starts_with", "reason_ends_with"}
         elif trigger.get("type") == "channel.unban_request":
             allowed = common_keys | {"event_types", "status", "user_id", "user_login", "message_contains", "resolution_contains", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.suspicious_user":
@@ -830,6 +830,11 @@ class NativeActionTriggerRouter:
                     config, event, "target_user_id", "target_user_login"):
                 return False
         if trigger.get("type") == "channel.warning":
+            for key in ("reason_contains", "reason_not_contains", "reason_equals",
+                        "reason_starts_with", "reason_ends_with"):
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key] or len(config[key]) > 500):
+                    return False
             if event.provider != "twitch":
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
@@ -889,12 +894,27 @@ class NativeActionTriggerRouter:
                         or not isinstance(message, str)
                         or needle.casefold() not in message.casefold()):
                     return False
-            if "reason_contains" in config:
-                needle = config["reason_contains"]
+            reason_filter_keys = ("reason_contains", "reason_not_contains",
+                                  "reason_equals", "reason_starts_with", "reason_ends_with")
+            if any(key in config for key in reason_filter_keys):
                 reason = event.data.get("reason")
-                if (not isinstance(needle, str) or not needle or len(needle) > 500
-                        or not isinstance(reason, str)
-                        or needle.casefold() not in reason.casefold()):
+                if not isinstance(reason, str):
+                    return False
+                folded_reason = reason.casefold()
+                if ("reason_contains" in config
+                        and config["reason_contains"].casefold() not in folded_reason):
+                    return False
+                if ("reason_not_contains" in config
+                        and config["reason_not_contains"].casefold() in folded_reason):
+                    return False
+                if ("reason_equals" in config
+                        and folded_reason != config["reason_equals"].casefold()):
+                    return False
+                if ("reason_starts_with" in config
+                        and not folded_reason.startswith(config["reason_starts_with"].casefold())):
+                    return False
+                if ("reason_ends_with" in config
+                        and not folded_reason.endswith(config["reason_ends_with"].casefold())):
                     return False
         checks = {
             "platform": event.platform,
