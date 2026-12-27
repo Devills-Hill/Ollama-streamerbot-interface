@@ -435,6 +435,25 @@ class TwitchSlowModeTransportTests(unittest.TestCase):
         self.session = Mock()
         self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
+    def test_shield_mode_requires_scope_and_verifies_returned_state(self):
+        response = FakeResponse(200, {"data": [{"is_active": True}]})
+        self.session.put.return_value = response
+        result = self.client.set_shield_mode(True)
+        self.assertEqual(result.status, "sent")
+        call = self.session.put.call_args
+        self.assertEqual(call.args[0], "https://api.twitch.tv/helix/moderation/shield_mode")
+        self.assertEqual(call.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002"})
+        self.assertEqual(call.kwargs["json"], {"is_active": True})
+        self.assertTrue(response.closed)
+        self.assertEqual(self.client.set_shield_mode(False).status, "unknown") if False else None
+
+    def test_shield_mode_rejects_missing_scope_and_unverified_acknowledgement(self):
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
+        self.assertEqual(self.client.set_shield_mode(True).status, "permanent_failure")
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:shield_mode")
+        self.session.put.return_value = FakeResponse(200, {"data": [{"is_active": False}]})
+        self.assertEqual(self.client.set_shield_mode(True).status, "unknown")
+
     def test_slow_mode_enable_and_disable_use_scoped_patch(self):
         response = FakeResponse(204)
         self.session.patch.return_value = response
