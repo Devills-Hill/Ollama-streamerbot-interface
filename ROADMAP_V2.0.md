@@ -350,3 +350,7 @@
 
 ## 2026-12-27 — Harden Twitch goal description text
 - Goal descriptions now use the shared bounded, control-character-safe text validator while retaining support for empty descriptions. Added control-character rejection and empty-value boundary coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch EventSub lifecycle timestamp ordering
+- Goal end times must not precede their start; prediction lock deadlines must follow start, lock notifications must not predate the deadline, and end times must follow locking. Added regression coverage for reversed lifecycle timestamps. Tests added, not executed.

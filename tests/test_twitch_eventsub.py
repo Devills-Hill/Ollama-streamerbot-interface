@@ -5957,6 +5957,18 @@ class TwitchPredictionEventSubTests(unittest.TestCase):
             2,
         )
 
+    def test_prediction_rejects_inconsistent_timestamps(self):
+        from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
+        frame = self.prediction_frame()
+        frame["payload"]["event"]["locks_at"] = "2026-12-26T23:59:00Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_prediction_notification(frame, broadcaster_user_id="123")
+        frame = self.prediction_frame("channel.prediction.end")
+        frame["payload"]["event"].update({"locked_at":"2026-12-27T00:04:00Z",
+            "ended_at":"2026-12-27T00:03:00Z","winning_outcome_id":"blue"})
+        with self.assertRaises(TwitchEventSubError):
+            normalize_prediction_notification(frame, broadcaster_user_id="123")
+
     def test_prediction_progress_normalizes_outcomes(self):
         from twitch_eventsub import normalize_prediction_notification
         event=normalize_prediction_notification(self.prediction_frame(),broadcaster_user_id="123")
@@ -5993,6 +6005,13 @@ class TwitchGoalEventSubTests(unittest.TestCase):
             normalize_goal_notification(frame, broadcaster_user_id="123").data["description"],
             "",
         )
+
+    def test_goal_end_timestamp_cannot_precede_start(self):
+        from twitch_eventsub import normalize_goal_notification, TwitchEventSubError
+        frame = self.goal_frame("channel.goal.end")
+        frame["payload"]["event"]["ended_at"] = "2026-12-26T23:59:59Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_goal_notification(frame, broadcaster_user_id="123")
 
     def test_goal_progress_normalizes_amounts(self):
         from twitch_eventsub import normalize_goal_notification

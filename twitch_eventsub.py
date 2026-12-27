@@ -1421,6 +1421,10 @@ def normalize_goal_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     data["started_at"] = _validated_eventsub_timestamp(event.get("started_at"), "goal started_at")
     if event_type == "channel.goal.end":
         data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "goal ended_at")
+        started = datetime.fromisoformat(data["started_at"].replace("Z", "+00:00"))
+        ended = datetime.fromisoformat(data["ended_at"].replace("Z", "+00:00"))
+        if ended < started:
+            raise TwitchEventSubError("EventSub goal end timestamp precedes its start.")
     occurred_at = data.get("ended_at", data["started_at"])
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
@@ -1466,10 +1470,20 @@ def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user
             "title": title, "outcomes": normalized}
     for field in ("started_at", "locks_at"):
         data[field] = _validated_eventsub_timestamp(event.get(field), "prediction " + field)
+    started = datetime.fromisoformat(data["started_at"].replace("Z", "+00:00"))
+    locks = datetime.fromisoformat(data["locks_at"].replace("Z", "+00:00"))
+    if locks < started:
+        raise TwitchEventSubError("EventSub prediction lock time precedes its start.")
     if event_type in {"channel.prediction.lock", "channel.prediction.end"}:
         data["locked_at"] = _validated_eventsub_timestamp(event.get("locked_at"), "prediction locked_at")
+        locked = datetime.fromisoformat(data["locked_at"].replace("Z", "+00:00"))
+        if locked < started or locked < locks:
+            raise TwitchEventSubError("EventSub prediction lock timestamp is inconsistent.")
     if event_type == "channel.prediction.end":
         data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "prediction ended_at")
+        ended = datetime.fromisoformat(data["ended_at"].replace("Z", "+00:00"))
+        if ended < locked:
+            raise TwitchEventSubError("EventSub prediction end timestamp precedes its lock.")
         winning = event.get("winning_outcome_id")
         if winning is not None and (not _safe_eventsub_text(winning, maximum=256) or winning not in outcome_ids):
             raise TwitchEventSubError("EventSub prediction winning outcome is invalid.")
