@@ -289,7 +289,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.hype_train":
             allowed = common_keys | {"event_types", "minimum_level", "minimum_total"}
         elif trigger.get("type") == "channel.poll":
-            allowed = common_keys | {"event_types", "minimum_votes", "status"}
+            allowed = common_keys | {"event_types", "minimum_votes", "status", "choice_id", "choice_title_contains", "minimum_choice_votes"}
         elif trigger.get("type") == "channel.prediction":
             allowed = common_keys | {"event_types", "minimum_points", "minimum_users", "winning_outcome_id"}
         elif trigger.get("type") == "channel.goal":
@@ -1086,6 +1086,41 @@ class NativeActionTriggerRouter:
             if "minimum_votes" in config:
                 minimum, total = config["minimum_votes"], event.data.get("total_votes")
                 if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0 or isinstance(total, bool) or not isinstance(total, int) or total < minimum:
+                    return False
+            choice_filters = {"choice_id", "choice_title_contains", "minimum_choice_votes"} & set(config)
+            if choice_filters:
+                choices = event.data.get("choices")
+                if not isinstance(choices, list) or not choices:
+                    return False
+                choice_id = config.get("choice_id")
+                title_contains = config.get("choice_title_contains")
+                minimum_choice_votes = config.get("minimum_choice_votes")
+                if "choice_id" in config and (
+                        not isinstance(choice_id, str) or not choice_id or len(choice_id) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in choice_id)):
+                    return False
+                if "choice_title_contains" in config and (
+                        not isinstance(title_contains, str) or not title_contains or len(title_contains) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in title_contains)):
+                    return False
+                if "minimum_choice_votes" in config and (
+                        isinstance(minimum_choice_votes, bool) or not isinstance(minimum_choice_votes, int)
+                        or minimum_choice_votes < 0):
+                    return False
+                def choice_matches(choice):
+                    if not isinstance(choice, Mapping):
+                        return False
+                    votes = choice.get("votes")
+                    return (
+                        ("choice_id" not in config or choice.get("id") == choice_id)
+                        and ("choice_title_contains" not in config
+                             or isinstance(choice.get("title"), str)
+                             and title_contains.casefold() in choice["title"].casefold())
+                        and ("minimum_choice_votes" not in config
+                             or isinstance(votes, int) and not isinstance(votes, bool)
+                             and votes >= minimum_choice_votes)
+                    )
+                if not any(choice_matches(choice) for choice in choices):
                     return False
         if trigger.get("type") == "channel.subscription":
             tier = event.data.get("tier")

@@ -1724,6 +1724,48 @@ class TwitchPollTriggerTests(unittest.TestCase):
         self.assertEqual(router.route(event,[action("poll-no","channel.poll",config={"minimum_votes":13})]),[])
 
 
+
+    def test_poll_choice_filters_match_same_choice_and_threshold(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.poll.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:05:00Z", delivery_id="poll-choice-filters",
+            data={"total_votes": 18, "choices": [
+                {"id": "red", "title": "Red Team", "votes": 4},
+                {"id": "blue", "title": "Blue Team", "votes": 14},
+            ]})
+        router = NativeActionTriggerRouter()
+        matching = action("blue-choice", "channel.poll", config={
+            "choice_id": "blue", "choice_title_contains": "BLUE", "minimum_choice_votes": 10})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        mismatched = [
+            action("split-choice", "channel.poll", config={
+                "choice_id": "red", "choice_title_contains": "Blue"}),
+            action("low-choice", "channel.poll", config={
+                "choice_id": "blue", "minimum_choice_votes": 15}),
+            action("wrong-id", "channel.poll", config={"choice_id": "green"}),
+        ]
+        self.assertEqual(router.route(event, mismatched), [])
+
+    def test_poll_choice_filters_reject_malformed_values_or_missing_choices(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.poll.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:05:00Z", delivery_id="poll-choice-invalid",
+            data={"total_votes": 18, "choices": [{"id": "blue", "title": "Blue", "votes": 14}]})
+        router = NativeActionTriggerRouter()
+        for config in ({"choice_id": ""}, {"choice_id": []},
+                       {"choice_title_contains": "bad\\ntext"},
+                       {"minimum_choice_votes": True}, {"minimum_choice_votes": -1}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("invalid-choice", "channel.poll", config=config)]), [])
+        missing = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.poll.progress", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:05:00Z", delivery_id="poll-choice-no-list",
+            data={"total_votes": 18})
+        self.assertEqual(router.route(missing, [
+            action("choice-needs-list", "channel.poll", config={"choice_id": "blue"})
+        ]), [])
+
+
 class TwitchPredictionTriggerTests(unittest.TestCase):
     def test_prediction_lifecycle_and_outcome_thresholds(self):
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.prediction.end",
