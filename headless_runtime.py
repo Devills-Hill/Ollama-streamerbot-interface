@@ -210,6 +210,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_channel_title_update=self.set_twitch_channel_title,
             twitch_poll_create=self.create_twitch_poll,
             twitch_poll_end=self.end_twitch_poll,
+            twitch_prediction_create=self.create_twitch_prediction,
+            twitch_prediction_end=self.end_twitch_prediction,
             twitch_channel_branded_content_update=self.set_twitch_channel_branded_content,
             twitch_content_classification_labels_update=self.set_twitch_content_classification_labels,
             twitch_channel_category_update=self.set_twitch_channel_category,
@@ -5128,6 +5130,43 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             broadcaster_id, title, choices, duration_seconds, token
         )
 
+
+
+    def create_twitch_prediction(self, broadcaster_id: str, title: str, outcomes: list[str], prediction_window: int) -> dict[str, Any]:
+        """Create a prediction using the active broadcaster's scoped grant."""
+        adapter = self.native_twitch_adapter
+        if adapter is None or not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active native Twitch broadcaster session is unavailable.")
+        oauth = getattr(adapter, "broadcaster_oauth", None)
+        try: status = oauth.store.status() if oauth is not None else None
+        except Exception: status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True or status.get("user_id") != broadcaster_id
+                or broadcaster_id != adapter.broadcaster_user_id or not isinstance(scopes, list)
+                or "channel:manage:predictions" not in scopes):
+            raise PermissionError("The matching broadcaster grant lacks channel:manage:predictions.")
+        token = oauth.get_valid_access_token()
+        if not isinstance(token, str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active Twitch session changed before prediction creation.")
+        return self._get_native_twitch_helix_client().create_prediction(broadcaster_id, title, outcomes, prediction_window, token)
+
+    def end_twitch_prediction(self, broadcaster_id: str, prediction_id: str, winning_outcome_id: str | None, cancel: bool = False) -> dict[str, Any]:
+        """Resolve or cancel a prediction through the active broadcaster's scoped grant."""
+        adapter = self.native_twitch_adapter
+        if adapter is None or not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active native Twitch broadcaster session is unavailable.")
+        oauth = getattr(adapter, "broadcaster_oauth", None)
+        try: status = oauth.store.status() if oauth is not None else None
+        except Exception: status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True or status.get("user_id") != broadcaster_id
+                or broadcaster_id != adapter.broadcaster_user_id or not isinstance(scopes, list)
+                or "channel:manage:predictions" not in scopes):
+            raise PermissionError("The matching broadcaster grant lacks channel:manage:predictions.")
+        token = oauth.get_valid_access_token()
+        if not isinstance(token, str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active Twitch session changed before prediction update.")
+        return self._get_native_twitch_helix_client().resolve_prediction(broadcaster_id, prediction_id, winning_outcome_id, token, cancel=cancel)
 
     def set_twitch_channel_branded_content(self,broadcaster_id: str,enabled: bool)->dict[str,Any]:
         """Set disclosure using the matching broadcaster's explicit OAuth grant."""

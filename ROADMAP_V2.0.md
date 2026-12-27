@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch prediction Actions
+- Wired prediction creation, resolution and cancellation through broadcaster OAuth with channel:manage:predictions, active-session checks, final Action safety interlocks, strict validation and ambiguous-outcome reporting. Added dashboard editors and allowed Action types. Focused tests remain to be added/run.
+
 ## 2026-12-27 — Twitch prediction Helix mutation primitives
 - Added bounded, identity-checked Helix transport for creating predictions and resolving/canceling active predictions. Validates title/outcome/window constraints, verifies returned prediction identity/status, and classifies ambiguous mutation outcomes to prevent blind retries. Broadcaster OAuth now requests channel:manage:predictions. Action/runtime/dashboard exposure remains the next implementation step.
 

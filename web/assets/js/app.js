@@ -6966,6 +6966,20 @@ void initialiseDashboardAccess();
       const description=make("input");description.maxLength=140;description.value=step.config.description||"";description.placeholder="Optional marker description";
       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Marker description (optional)"),description,make("p","Creates a marker on the broadcaster's current live stream. Requires the matching channel:manage:broadcast grant. A timeout may still have created a marker; inspect VOD markers before retrying."));
       readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),description:description.value.trim()});
+
+     }else if(step.type==="twitch.prediction.create"){
+      const title=make("input");title.maxLength=45;title.value=step.config.title||"";title.placeholder="Prediction question";
+      const outcomes=make("textarea");outcomes.rows=5;outcomes.maxLength=260;outcomes.value=Array.isArray(step.config.outcomes)?step.config.outcomes.join("\\n"):"";outcomes.placeholder="One outcome per line (2-10)";
+      const window=make("input");window.type="number";window.min="30";window.max="1800";window.value=step.config.prediction_window||300;
+      row.append(make("label","Prediction question"),title,make("label","Outcomes (one per line)"),outcomes,make("label","Prediction window in seconds (30-1800)"),window,make("p","Creates a prediction using broadcaster channel:manage:predictions. Save the returned outcome IDs for the resolution Action. Check Twitch before retrying ambiguous results."));
+      readStepConfig=()=>({title:title.value.trim(),outcomes:outcomes.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),prediction_window:Number(window.value)});
+     }else if(step.type==="twitch.prediction.resolve"||step.type==="twitch.prediction.cancel"){
+      const pid=make("input");pid.maxLength=128;pid.value=step.config.prediction_id||"";pid.placeholder="Twitch prediction ID";
+      const outcome=make("input");outcome.maxLength=128;outcome.value=step.config.winning_outcome_id||"";outcome.placeholder="Winning outcome ID";
+      row.append(make("label","Prediction ID"),pid);
+      if(step.type==="twitch.prediction.resolve")row.append(make("label","Winning outcome ID"),outcome);
+      row.append(make("p",step.type==="twitch.prediction.cancel"?"Cancels an active prediction.":"Resolves an active prediction with the selected winning outcome. Requires channel:manage:predictions; inspect Twitch before retrying an ambiguous result."));
+      readStepConfig=()=>({prediction_id:pid.value.trim(),...(step.type==="twitch.prediction.resolve"?{winning_outcome_id:outcome.value.trim()}: {})});
      }else if(step.type==="twitch.poll.end"){
       const pollId=make("input");pollId.maxLength=128;pollId.value=step.config.poll_id||"";pollId.placeholder="Twitch poll ID";
       row.append(make("label","Poll ID"),pollId,make("p","Terminates an active poll on the triggering broadcaster's channel. Requires channel:manage:polls; check Twitch before retrying an ambiguous result."));

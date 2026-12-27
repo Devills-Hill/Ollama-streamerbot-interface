@@ -110,6 +110,8 @@ class NativeActionService:
         twitch_channel_title_update: Callable[..., Any] | None = None,
         twitch_poll_create: Callable[..., Any] | None = None,
         twitch_poll_end: Callable[..., Any] | None = None,
+        twitch_prediction_create: Callable[..., Any] | None = None,
+        twitch_prediction_end: Callable[..., Any] | None = None,
         twitch_channel_branded_content_update: Callable[..., Any] | None = None,
         twitch_content_classification_labels_update: Callable[..., Any] | None = None,
         twitch_channel_category_update: Callable[..., Any] | None = None,
@@ -198,6 +200,11 @@ class NativeActionService:
         self.twitch_poll_create = twitch_poll_create
         if twitch_poll_end is not None and not callable(twitch_poll_end): raise ValueError("Twitch poll terminator must be callable.")
         self.twitch_poll_end = twitch_poll_end
+        for _name, _callback in (("prediction creator", twitch_prediction_create), ("prediction resolver", twitch_prediction_end)):
+            if _callback is not None and not callable(_callback):
+                raise ValueError(f"Twitch {_name} must be callable.")
+        self.twitch_prediction_create = twitch_prediction_create
+        self.twitch_prediction_end = twitch_prediction_end
         if twitch_channel_branded_content_update is not None and not callable(twitch_channel_branded_content_update): raise ValueError("Twitch branded-content updater must be callable.")
         self.twitch_channel_branded_content_update = twitch_channel_branded_content_update
         if twitch_content_classification_labels_update is not None and not callable(twitch_content_classification_labels_update): raise ValueError("Twitch content-classification updater must be callable.")
@@ -2943,6 +2950,87 @@ class NativeActionService:
             return StepExecutionOutcome(result=values, has_result=True)
 
 
+
+        def twitch_prediction_create(config, context, cancellation):
+            context.variables.set("twitchPredictionCreated", False)
+            context.variables.set("twitchPredictionOutcomeUnknown", False)
+            if cancellation.is_set() or not callable(self.twitch_prediction_create):
+                return StepExecutionOutcome("Native Twitch prediction creation is unavailable.")
+            safety = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit prediction creation.")
+            try:
+                b = context.arguments.lookup("broadcaster_id"); ch = context.arguments.lookup("channel_id")
+                bid = b.value if b.found else ch.value if ch.found else None
+                title = interpolate_template(config.get("title", ""), context.arguments, context.variables)
+                outcomes = [interpolate_template(x, context.arguments, context.variables) for x in config.get("outcomes", [])]
+                window = config.get("prediction_window", 300)
+                if not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal() or not 1 <= len(bid) <= 32:
+                    raise ValueError("A valid active Twitch broadcaster ID is required.")
+                if not isinstance(title, str) or not title.strip() or len(title.strip()) > 45:
+                    raise ValueError("Prediction title must contain 1-45 characters.")
+                if (not isinstance(outcomes, list) or not 2 <= len(outcomes) <= 10
+                    or any(not isinstance(x, str) or not x.strip() or len(x.strip()) > 25 for x in outcomes)
+                    or len({x.strip().casefold() for x in outcomes}) != len(outcomes)):
+                    raise ValueError("A prediction requires 2-10 distinct outcomes of 1-25 characters.")
+                if isinstance(window, bool) or not isinstance(window, int) or not 30 <= window <= 1800:
+                    raise ValueError("Prediction window must be from 30 to 1800 seconds.")
+                if not execution_safety_check(context, cancellation, safety)():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit prediction creation.")
+                result = self.twitch_prediction_create(bid, title.strip(), outcomes, window)
+            except PermissionError:
+                return StepExecutionOutcome("The broadcaster account is missing channel:manage:predictions.")
+            except ValueError as exc:
+                return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown = getattr(exc, "outcome_unknown", False) is True
+                context.variables.set("twitchPredictionOutcomeUnknown", unknown)
+                if unknown:
+                    return StepExecutionOutcome("Prediction creation outcome is unknown. Check Twitch before retrying.", result={"confirmed": False, "outcome_unknown": True}, has_result=True)
+                return StepExecutionOutcome("Twitch rejected prediction creation.")
+            context.variables.set("twitchPredictionCreated", True)
+            values = {"confirmed": True, "broadcaster_id": bid}
+            if isinstance(result, dict): values.update(result)
+            return StepExecutionOutcome(result=values, has_result=True)
+
+        def twitch_prediction_end(config, context, cancellation):
+            context.variables.set("twitchPredictionEnded", False)
+            context.variables.set("twitchPredictionOutcomeUnknown", False)
+            if cancellation.is_set() or not callable(self.twitch_prediction_end):
+                return StepExecutionOutcome("Native Twitch prediction resolution/cancellation is unavailable.")
+            safety = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit prediction update.")
+            try:
+                b = context.arguments.lookup("broadcaster_id"); ch = context.arguments.lookup("channel_id")
+                bid = b.value if b.found else ch.value if ch.found else None
+                pid = interpolate_template(config.get("prediction_id", ""), context.arguments, context.variables)
+                cancel = config.get("cancel") is True
+                outcome_id = interpolate_template(config.get("winning_outcome_id", ""), context.arguments, context.variables)
+                if not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal() or not 1 <= len(bid) <= 32:
+                    raise ValueError("A valid active Twitch broadcaster ID is required.")
+                if not isinstance(pid, str) or not pid.strip() or len(pid) > 128:
+                    raise ValueError("A valid Twitch prediction ID is required.")
+                if not cancel and (not isinstance(outcome_id, str) or not outcome_id.strip() or len(outcome_id) > 128):
+                    raise ValueError("A winning outcome ID is required to resolve the prediction.")
+                if not execution_safety_check(context, cancellation, safety)():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit prediction update.")
+                result = self.twitch_prediction_end(bid, pid.strip(), outcome_id.strip() if not cancel else None, cancel)
+            except PermissionError:
+                return StepExecutionOutcome("The broadcaster account is missing channel:manage:predictions.")
+            except ValueError as exc:
+                return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown = getattr(exc, "outcome_unknown", False) is True
+                context.variables.set("twitchPredictionOutcomeUnknown", unknown)
+                if unknown:
+                    return StepExecutionOutcome("Prediction update outcome is unknown. Check Twitch before retrying.", result={"confirmed": False, "outcome_unknown": True}, has_result=True)
+                return StepExecutionOutcome("Twitch rejected the prediction update.")
+            context.variables.set("twitchPredictionEnded", True)
+            values = {"confirmed": True, "broadcaster_id": bid}
+            if isinstance(result, dict): values.update(result)
+            return StepExecutionOutcome(result=values, has_result=True)
+
         def twitch_channel_set_title(config, context, cancellation):
             """Update the authenticated broadcaster title without retrying ambiguous writes."""
             context.variables.set("twitchChannelTitleUpdated", False)
@@ -3046,6 +3134,9 @@ class NativeActionService:
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.poll.create", twitch_poll_create),
             ("twitch.poll.end", twitch_poll_end),
+            ("twitch.prediction.create", twitch_prediction_create),
+            ("twitch.prediction.resolve", twitch_prediction_end),
+            ("twitch.prediction.cancel", lambda config, context, cancellation: twitch_prediction_end({**config, "cancel": True}, context, cancellation)),
             ("twitch.channel.set_branded_content", twitch_channel_set_branded_content),
             ("twitch.channel.set_content_classification_labels", twitch_channel_set_content_classification_labels),
             ("twitch.channel.set_category", twitch_channel_set_category),
