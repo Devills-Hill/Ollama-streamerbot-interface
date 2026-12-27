@@ -2821,14 +2821,16 @@ class TwitchEventSubWebSocketClient:
             # registry while this worker is between registration and requests.
             desired_specs = copy.deepcopy(list(desired_specs))
         with self._status_lock:
-            if (expected_session_generation is not None
-                    and expected_session_generation != self._session_generation):
+            if (self._stop.is_set()
+                    or (expected_session_generation is not None
+                        and expected_session_generation != self._session_generation)):
                 return
         if desired_specs is not None and callable(
                 getattr(reconciliation_client, "reconcile_subscriptions", None)):
             with self._status_lock:
-                if (expected_session_generation is not None
-                        and expected_session_generation != self._session_generation):
+                if (self._stop.is_set()
+                        or (expected_session_generation is not None
+                            and expected_session_generation != self._session_generation)):
                     return
                 # Recovery passes only currently due contracts. Merge those
                 # replacements into the session's full family registry rather
@@ -2942,16 +2944,18 @@ class TwitchEventSubWebSocketClient:
                 reason = type(exc).__name__
                 result[name] = {"status": "unavailable", "reason": reason}
                 with self._status_lock:
-                    if (expected_session_generation is None
-                            or expected_session_generation == self._session_generation):
+                    if (not self._stop.is_set()
+                            and (expected_session_generation is None
+                                 or expected_session_generation == self._session_generation)):
                         self.optional_subscription_status[name] = {
                             "status": "unavailable", "reason": reason,
                         }
                 return
 
         with self._status_lock:
-            if (expected_session_generation is not None
-                    and expected_session_generation != self._session_generation):
+            if (self._stop.is_set()
+                    or (expected_session_generation is not None
+                        and expected_session_generation != self._session_generation)):
                 return
             if (isinstance(value, dict) and value
                     and all(isinstance(item, dict)
