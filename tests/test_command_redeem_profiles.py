@@ -324,42 +324,39 @@ class CommandRedeemProfileTests(unittest.TestCase):
         self.assertEqual(validate_profile({**base, "handler": "greet_user"})["handler"],
                          "greet_user")
 
+    def test_bulk_profile_import_is_atomic_merges_and_forces_disabled(self):
+            from command_redeem_profiles import ProfileStore
+            with tempfile.TemporaryDirectory() as directory:
+                store = ProfileStore(Path(directory) / "profiles.json")
+                first = self.profile()
+                saved = store.save(first, 0)
+                changed = {**first, "display_name": "!changed", "enabled": True}
+                second = {**first, "id": "twitch:123:command:other", "display_name": "!other",
+                          "enabled": True}
+                imported = store.import_disabled([changed, second], saved["revision"])
+                self.assertEqual(imported["revision"], saved["revision"] + 1)
+                self.assertEqual(len(imported["profiles"]), 2)
+                self.assertEqual(imported["profiles"][0]["display_name"], "!changed")
+                self.assertFalse(any(profile["enabled"] for profile in imported["profiles"]))
 
+        def test_bulk_profile_import_rejects_duplicates_without_mutation(self):
+            from command_redeem_profiles import ProfileStore
+            with tempfile.TemporaryDirectory() as directory:
+                store = ProfileStore(Path(directory) / "profiles.json")
+                profile = self.profile()
+                with self.assertRaisesRegex(ValueError, "duplicate"):
+                    store.import_disabled([profile, profile], 0)
+                self.assertEqual(store.snapshot()["revision"], 0)
+                self.assertEqual(store.snapshot()["profiles"], [])
 
+        def test_bulk_profile_import_rejects_stale_revision_without_mutation(self):
+            from command_redeem_profiles import ProfileStore
+            with tempfile.TemporaryDirectory() as directory:
+                store = ProfileStore(Path(directory) / "profiles.json")
+                store.save(self.profile(), 0)
+                with self.assertRaises(RuntimeError):
+                    store.import_disabled([self.profile()], 0)
+                self.assertEqual(store.snapshot()["revision"], 1)
 
 if __name__ == "__main__":
     unittest.main()
-
-    def test_bulk_profile_import_is_atomic_merges_and_forces_disabled(self):
-        from command_redeem_profiles import ProfileStore
-        with tempfile.TemporaryDirectory() as directory:
-            store = ProfileStore(Path(directory) / "profiles.json")
-            first = self.profile()
-            saved = store.save(first, 0)
-            changed = {**first, "display_name": "!changed", "enabled": True}
-            second = {**first, "id": "twitch:123:command:other", "display_name": "!other",
-                      "enabled": True}
-            imported = store.import_disabled([changed, second], saved["revision"])
-            self.assertEqual(imported["revision"], saved["revision"] + 1)
-            self.assertEqual(len(imported["profiles"]), 2)
-            self.assertEqual(imported["profiles"][0]["display_name"], "!changed")
-            self.assertFalse(any(profile["enabled"] for profile in imported["profiles"]))
-
-    def test_bulk_profile_import_rejects_duplicates_without_mutation(self):
-        from command_redeem_profiles import ProfileStore
-        with tempfile.TemporaryDirectory() as directory:
-            store = ProfileStore(Path(directory) / "profiles.json")
-            profile = self.profile()
-            with self.assertRaisesRegex(ValueError, "duplicate"):
-                store.import_disabled([profile, profile], 0)
-            self.assertEqual(store.snapshot()["revision"], 0)
-            self.assertEqual(store.snapshot()["profiles"], [])
-
-    def test_bulk_profile_import_rejects_stale_revision_without_mutation(self):
-        from command_redeem_profiles import ProfileStore
-        with tempfile.TemporaryDirectory() as directory:
-            store = ProfileStore(Path(directory) / "profiles.json")
-            store.save(self.profile(), 0)
-            with self.assertRaises(RuntimeError):
-                store.import_disabled([self.profile()], 0)
-            self.assertEqual(store.snapshot()["revision"], 1)
