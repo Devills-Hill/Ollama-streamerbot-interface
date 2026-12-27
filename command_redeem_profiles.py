@@ -539,7 +539,7 @@ class ProfileStore:
             return self._read()
 
     def get(self, kind: Any, profile_id: Any) -> dict[str, Any] | None:
-        if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+        if type(kind) is not str or kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
             raise ValueError("A valid profile kind and identity are required.")
         with self._guard():
             document = self._read()
@@ -592,7 +592,7 @@ class ProfileStore:
         """Atomically enable, disable or toggle one stable provider-scoped profile."""
         if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
             raise ValueError("A valid profile kind and identity are required.")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
+        if type(state) is not str or state not in {"Enabled", "Disabled", "Toggle"}:
             raise ValueError("Profile state must be Enabled, Disabled or Toggle.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
