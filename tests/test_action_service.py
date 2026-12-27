@@ -3354,6 +3354,29 @@ class TwitchSlowModeActionTests(unittest.TestCase):
                 service.shutdown()
 
 
+class TwitchChatModeActionTests(unittest.TestCase):
+    def test_follower_and_subscriber_mode_actions_dispatch_validated_values(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_chat_mode_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"))
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                follower = service.executors.get("twitch.chat.follower_mode.set")
+                subscriber = service.executors.get("twitch.chat.subscriber_mode.set")
+                self.assertTrue(follower({"enabled": True, "duration": 30}, context, threading.Event()).has_result)
+                self.assertTrue(subscriber({"enabled": True}, context, threading.Event()).has_result)
+                self.assertEqual(calls[0][2:5], ("follower", True, 30))
+                self.assertEqual(calls[1][2:5], ("subscriber", True, 0))
+                self.assertFalse(follower({"enabled": True, "duration": 129601}, context, threading.Event()).has_result)
+            finally:
+                service.shutdown()
+
+
 class TwitchAnnouncementActionTests(unittest.TestCase):
     def test_announcement_action_interpolates_and_rechecks_safety(self):
         from action_execution import ExecutionContext
