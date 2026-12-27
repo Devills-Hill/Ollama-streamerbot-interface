@@ -4261,3 +4261,38 @@ class TwitchShoutoutActionVariableTests(unittest.TestCase):
         for key in ("broadcastUserId", "shoutoutTargetId", "userId", "moderatorId"):
             self.assertNotIn(key, args)
         self.assertNotIn("viewers", args)
+
+
+class TwitchRaidActionVariableTests(unittest.TestCase):
+    def test_raid_context_validates_both_channels_and_bounded_viewer_count(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="200", account_id="200", actor_id="100",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="raid-action-vars",
+            data={
+                "from_broadcaster_user_id": "100", "from_broadcaster_user_login": "raider",
+                "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "200",
+                "to_broadcaster_user_login": "target", "to_broadcaster_user_name": "Target",
+                "viewers": 35,
+            },
+        )
+        matches = router.route(event, [action("raid-vars", "channel.raid")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["broadcastUserId"], "200")
+        self.assertEqual(args["userId"], "100")
+        self.assertEqual(args["userName"], "raider")
+        self.assertEqual(args["viewers"], 35)
+
+        for invalid_count in (True, -1, 2_147_483_648, "35"):
+            malformed = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.raid",
+                channel_id="200", account_id="200", actor_id="100",
+                occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"raid-invalid-{invalid_count!s}",
+                data={**event.data, "viewers": invalid_count},
+            )
+            routed = router.route(malformed, [action("raid-invalid", "channel.raid")])
+            self.assertEqual(len(routed), 1)
+            self.assertNotIn("viewers", routed[0][1].arguments)
