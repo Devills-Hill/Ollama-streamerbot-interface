@@ -491,14 +491,19 @@ class NativeActionTriggerRouter:
             if event.provider != "twitch":
                 return False
             configured = config.get("event_types")
+            event_type_aliases = {
+                "channel.chat.user_message_hold": {"hold", "channel.chat.user_message_hold"},
+                "channel.chat.user_message_update": {"update", "channel.chat.user_message_update"},
+            }
             if configured is not None and (not isinstance(configured, list) or not configured
                     or len(configured) > 2
-                    or any(not isinstance(item, str) or item not in {"hold", "update"} for item in configured)
+                    or any(not isinstance(item, str) or item not in {"hold", "update",
+                        "channel.chat.user_message_hold", "channel.chat.user_message_update"} for item in configured)
                     or len(set(configured)) != len(configured)):
                 return False
-            kind = "hold" if event.event_type == "channel.chat.user_message_hold" else "update"
-            if configured is not None and kind not in configured:
+            if configured is not None and not (event_type_aliases.get(event.event_type, set()) & set(configured)):
                 return False
+            kind = "hold" if event.event_type == "channel.chat.user_message_hold" else "update"
             if "status" in config and (kind != "update" or not isinstance(config["status"], str)
                     or config["status"] not in {"approved", "denied", "invalid"}
                     or event.data.get("status") != config["status"]):
@@ -611,10 +616,11 @@ class NativeActionTriggerRouter:
             if event.provider != "twitch":
                 return False
             event_types = config.get("event_types")
+            supported_clear_types = {"clear", "clear_user_messages",
+                "channel.chat.clear", "channel.chat.clear_user_messages"}
             if event_types is not None and (
-                    not _valid_unique_string_options(
-                        event_types, {"clear", "clear_user_messages"})
-                    or event.event_type.rsplit(".", 1)[-1] not in event_types):
+                    not _valid_unique_string_options(event_types, supported_clear_types)
+                    or not ({event.event_type, event.event_type.rsplit(".", 1)[-1]} & set(event_types))):
                 return False
             if not _matches_twitch_identity_filter(
                     config, event, "target_user_id", "target_user_login"):
@@ -623,11 +629,13 @@ class NativeActionTriggerRouter:
             if event.provider != "twitch":
                 return False
             configured = config.get("event_types")
+            supported_warning_types = {"send", "acknowledge",
+                "channel.warning.send", "channel.warning.acknowledge"}
             if configured is not None and not _valid_unique_string_options(
-                    configured, {"send", "acknowledge"}):
+                    configured, supported_warning_types):
                 return False
             kind = "send" if event.event_type == "channel.warning.send" else "acknowledge"
-            if configured is not None and kind not in configured:
+            if configured is not None and not ({kind, event.event_type} & set(configured)):
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
