@@ -1068,3 +1068,7 @@
 
 ## 2026-12-27 — Normalize Twitch suspicious-user trigger identities
 - Suspicious-user EventSub filters now share the strict numeric user-ID and canonical, case-insensitive Twitch login matcher used by other native triggers. Added focused regression coverage for mixed-case login matching and malformed/mismatched identity rejection. Tests added; execution pending.
+
+
+## 2026-12-27 — Enforce Twitch chat deletion and clear target filters
+- Chat-message deletion now matches and validates target user ID/login filters and optional message ID. Chat-clear triggers now honor clear versus clear-user-messages event selection and validate/match target identities; full-channel clears cannot satisfy target-user filters. Added focused regression tests. Tests added; execution pending.

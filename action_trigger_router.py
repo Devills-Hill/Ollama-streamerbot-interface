@@ -594,6 +594,30 @@ class NativeActionTriggerRouter:
                 permanent = event.data.get("is_permanent")
                 if type(permanent) is not bool or config["is_permanent"] is not permanent:
                     return False
+        if trigger.get("type") == "channel.chat.message_delete":
+            if event.provider != "twitch":
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "target_user_id", "target_user_login"):
+                return False
+            if "message_id" in config:
+                message_id = config["message_id"]
+                if (not isinstance(message_id, str) or not message_id
+                        or len(message_id) > 128
+                        or event.data.get("message_id") != message_id):
+                    return False
+        if trigger.get("type") == "channel.chat.clear":
+            if event.provider != "twitch":
+                return False
+            event_types = config.get("event_types")
+            if event_types is not None and (
+                    not _valid_unique_string_options(
+                        event_types, {"clear", "clear_user_messages"})
+                    or event.event_type.rsplit(".", 1)[-1] not in event_types):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "target_user_id", "target_user_login"):
+                return False
         if trigger.get("type") == "channel.warning":
             if event.provider != "twitch":
                 return False

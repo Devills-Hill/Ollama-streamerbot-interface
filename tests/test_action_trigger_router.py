@@ -1395,6 +1395,46 @@ class TwitchSuspiciousUserIdentityNormalizationTests(unittest.TestCase):
                 self.assertEqual(router.route(event, [action("reject",
                     "channel.suspicious_user", config=config)]), [])
 
+
+class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
+    def test_message_delete_filters_target_identity_and_message_id(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.message_delete", channel_id="100",
+            account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="chat-message-delete-target",
+            data={"target_user_id": "200", "target_user_login": "TargetViewer",
+                  "message_id": "message-1"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.chat.message_delete", config={"target_user_id": "200",
+            "target_user_login": "targetviewer", "message_id": "message-1"})])), 1)
+        for config in ({"target_user_id": "２00"}, {"target_user_id": "201"},
+                       {"target_user_login": "invalid login"},
+                       {"target_user_login": "other"},
+                       {"message_id": "message-2"}, {"message_id": ""}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.chat.message_delete", config=config)]), [])
+
+    def test_clear_user_messages_filters_target_identity_and_event_kind(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.clear_user_messages", channel_id="100",
+            account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="chat-clear-user-target",
+            data={"target_user_id": "200", "target_user_login": "TargetViewer"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.chat.clear", config={"event_types": ["clear_user_messages"],
+            "target_user_id": "200", "target_user_login": "targetviewer"})])), 1)
+        self.assertEqual(router.route(event, [action("reject",
+            "channel.chat.clear", config={"target_user_id": "201"})]), [])
+        full_clear = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.clear", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="chat-clear-full", data={})
+        self.assertEqual(router.route(full_clear, [action("reject",
+            "channel.chat.clear", config={"target_user_id": "200"})]), [])
+
 if __name__ == "__main__":
     unittest.main()
 
