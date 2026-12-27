@@ -3769,6 +3769,15 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         self.assertNotIn("next_retry_in", retry)
         self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
 
+    def test_retry_attempt_normalization_handles_malformed_counters(self):
+        normalize = TwitchEventSubWebSocketClient._safe_retry_attempts
+        self.assertEqual(normalize({"attempts": "bad"}), 0)
+        self.assertEqual(normalize({"attempts": float("nan")}), 0)
+        self.assertEqual(normalize({"attempts": float("inf")}), 0)
+        self.assertEqual(normalize({"attempts": -4}), 0)
+        self.assertEqual(normalize({"attempts": 99}), 5)
+        self.assertEqual(normalize({"attempts": 3}, maximum=4), 3)
+
     def test_retry_diagnostics_tolerate_malformed_retry_metadata(self):
         client = self.make_client()
         client._session_id = "session-1"

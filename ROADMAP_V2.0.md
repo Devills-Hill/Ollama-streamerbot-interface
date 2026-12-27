@@ -1,3 +1,6 @@
+# 2026-12-27 — Normalize EventSub retry attempt counters
+- Centralized bounded retry-counter parsing and applied it across diagnostics, required recovery, optional recovery, and recovery-history records. Malformed, negative, non-finite, or oversized counters no longer break worker bookkeeping. Added focused regression coverage; tests added, not executed.
+
 # 2026-12-27 — Align required retry claim with scheduler deadline validation
 - Required-chat recovery now uses the same safe deadline check when claiming its single-flight slot as the scheduler uses when deciding work is due. Malformed persisted/in-memory deadlines can no longer pass the scheduler and then crash the socket worker during claim. Added focused regression coverage; tests added, not executed.
 

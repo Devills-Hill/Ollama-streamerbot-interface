@@ -3664,7 +3664,7 @@ class TwitchEventSubWebSocketClient:
                 if retry_status not in {"scheduled", "manual_pending", "running", "exhausted", "blocked", "stopped"}:
                     retry_status = "scheduled"
                 try:
-                    retry_attempts = int(retry.get("attempts", 0))
+                    retry_attempts = self._safe_retry_attempts(retry)
                 except (TypeError, ValueError, OverflowError):
                     retry_attempts = 0
                 retry_detail = {
@@ -5020,7 +5020,7 @@ class TwitchEventSubWebSocketClient:
                 "session_generation": session_generation,
                 "event_type": CHAT_MESSAGE_TYPE,
                 "result": "recovered",
-                "attempt": min(5, int(retry.get("attempts", 0)) + 1),
+                "attempt": min(5, self._safe_retry_attempts(retry) + 1),
                 "reason": "",
                 "at": round(completed_at, 3),
             }
@@ -5072,7 +5072,7 @@ class TwitchEventSubWebSocketClient:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
                     return
-            attempts = min(5, int(retry.get("attempts", 0)) + 1)
+            attempts = min(5, self._safe_retry_attempts(retry) + 1)
             delay = min(30.0 * (2 ** attempts), 900.0)
             recovery_record = {
                 "session_generation": session_generation,
@@ -5235,7 +5235,7 @@ class TwitchEventSubWebSocketClient:
                                 "family": name,
                                 "event_type": event_type,
                                 "result": "blocked",
-                                "attempt": min(max_attempts, int(retry.get("attempts", 0)) + 1),
+                                "attempt": min(max_attempts, self._safe_retry_attempts(retry, max_attempts) + 1),
                                 "reason": type(exc).__name__,
                                 "at": round(self._clock(), 3),
                                 "recorded_at": round(time.time(), 3),
@@ -5328,7 +5328,7 @@ class TwitchEventSubWebSocketClient:
                         "family": name,
                         "event_type": event_type,
                         "result": "recovered" if recovered else "failed",
-                        "attempt": min(max_attempts, int(claimed_retry.get("attempts", 0)) + 1),
+                        "attempt": min(max_attempts, self._safe_retry_attempts(claimed_retry, max_attempts) + 1),
                         "reason": "" if recovered else (
                             str(outcome.get("reason", "RecoveryUnavailable"))[:80]
                             if isinstance(outcome, dict) else "RecoveryUnavailable"
@@ -5406,6 +5406,15 @@ class TwitchEventSubWebSocketClient:
                     self._optional_retry_family_cursor = name
             if processed_families >= max(1, int(max_families)):
                 return
+
+    @staticmethod
+    def _safe_retry_attempts(retry, maximum=5):
+        """Normalize retry counters from mutable diagnostic/scheduler state."""
+        try:
+            attempts = int(retry.get("attempts", 0))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return 0
+        return max(0, min(int(maximum), attempts))
 
     @staticmethod
     def _retry_deadline_reached(now, retry, default_deadline):
