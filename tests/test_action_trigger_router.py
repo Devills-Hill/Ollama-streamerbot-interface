@@ -4440,6 +4440,44 @@ class TwitchModerationActionVariableTests(unittest.TestCase):
             self.assertNotIn(key, args)
 
 
+    def test_chat_message_moderation_supports_complete_text_filter_set(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.user_message_hold", channel_id="100",
+            account_id="100", actor_id="200", occurred_at=None,
+            delivery_id="moderation-text-filter-set",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "message_id": "held-1", "message": {"text": "Please stop spamming now"}},
+        )
+        configs = (
+            {"message_equals": "please stop spamming now"},
+            {"message_starts_with": "PLEASE"},
+            {"message_ends_with": "NOW"},
+            {"message_not_contains": "blocked"},
+            {"message_contains": "spamming", "message_not_contains": "blocked",
+             "message_starts_with": "please", "message_ends_with": "now"},
+        )
+        for index, config in enumerate(configs):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(
+                    event, [action(f"moderation-text-{index}",
+                                   "channel.chat.message_moderation", config=config)]
+                )), 1)
+        for config in (
+            {"message_equals": "different"},
+            {"message_starts_with": "stop"},
+            {"message_ends_with": "please"},
+            {"message_not_contains": "SPAMMING"},
+            {"message_not_contains": ""},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(
+                    event, [action("moderation-text-miss", "channel.chat.message_moderation",
+                                   config=config)]
+                ), [])
+
+
 class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
     def test_automod_hold_projects_scoped_user_message_and_category(self):
         event = NormalizedEvent(
