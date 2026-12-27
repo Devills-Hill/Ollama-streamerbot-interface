@@ -47,6 +47,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             client = object.__new__(TwitchEventSubWebSocketClient)
             client._connection_history_path = path
             client._notification_pending_admission_limit = 64
+        client._notification_pending_admission_batch_size = 8
             client._notification_persisted_deduplication_limit = 512
             client._load_connection_history()
             self.assertEqual(client._connection_history_storage_status, "healthy")
@@ -94,6 +95,35 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertIn("a" * 64, client._notification_persisted_fingerprints)
         self.assertEqual(client._notification_admitted, 1)
         self.assertEqual(attempts, [event, event])
+
+    def test_retry_work_is_bounded_per_socket_turn(self):
+        attempts = []
+        client = self.make_client(lambda item: attempts.append(item) or True)
+        for index in range(10):
+            client._notification_pending_admissions[f"delivery-{index}"] = (
+                {"index": index}, f"{index:064x}",
+            )
+
+        self.assertEqual(client._retry_pending_notification_admissions(
+            session_id="session-1", session_generation=3), 8)
+        self.assertEqual([item["index"] for item in attempts], list(range(8)))
+        self.assertEqual(list(client._notification_pending_admissions), [
+            "delivery-8", "delivery-9",
+        ])
+
+    def test_shutdown_preserves_pending_delivery_without_callback(self):
+        event = {"event": {"user_id": "42"}}
+        callback = Mock(return_value=True)
+        client = self.make_client(callback)
+        client._stop.set()
+        client._notification_pending_admissions["delivery-shutdown"] = (
+            event, "a" * 64,
+        )
+
+        self.assertEqual(client._retry_pending_notification_admissions(
+            session_id="session-1", session_generation=3), 0)
+        callback.assert_not_called()
+        self.assertIn("delivery-shutdown", client._notification_pending_admissions)
 
     def test_stale_session_cannot_retry_pending_delivery(self):
         event = Mock()
