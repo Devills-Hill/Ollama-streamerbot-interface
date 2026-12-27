@@ -620,3 +620,8 @@
 
 ## 2026-12-27 — Make Twitch chat trigger previews filter-aware
 - Chat-message previews now include configured identity, role, first-message and bits conditions, and use configured text matchers. Chat-command previews select the configured alias/token and include identity, roles and a representative argument payload. Tests not executed.
+
+
+## 2026-12-27 — Align Twitch subscription, raid and redemption previews
+- Subscription previews preserve an explicitly configured gifted/non-gifted filter and use the configured actor ID and tier. Raid previews now choose a representative viewer count compatible with either configured bound. Redemption previews select sample cost and input values from configured filters so the preview exercises the intended conditions.
+- Tests not executed.
