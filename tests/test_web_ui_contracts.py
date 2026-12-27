@@ -108,6 +108,18 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('twitch-redemptions-', source)
         self.assertIn('Export this page (CSV)', source)
 
+    def test_commands_redeems_history_csv_export_pages_consistent_snapshot(self):
+        source = self.commands_redeems_js
+        start = source.index('export.onclick=async()=>')
+        end = source.index('};controls.append(exportCsv)', start)
+        exporter = source[start:end]
+        self.assertIn('limit:"200",offset:String(exportOffset)', exporter)
+        self.assertIn('exportRevision===null', exporter)
+        self.assertIn('exported.revision!==exportRevision', exporter)
+        self.assertIn('History changed during export.', exporter)
+        self.assertIn('records.length<exportMatching', exporter)
+        self.assertIn('Export stopped before all matching retained records', exporter)
+
     def test_commands_redeems_history_csv_export_is_formula_safe(self):
         source = self.commands_redeems_js
         start = source.index('const columns=["occurred_at","outcome","event_fingerprint"]')
