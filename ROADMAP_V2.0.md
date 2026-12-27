@@ -1,3 +1,7 @@
+- 2026-12-27 — Validate Native Action reward-role selector types
+- Twitch reward permission resolution now rejects non-string role selectors before allowlist membership, returning a safe denial for malformed list/object inputs instead of leaking `TypeError`. Added focused regression coverage.
+- Tests added but not executed.
+
 - 2026-12-27 — Sanitize malformed EventSub diagnostic enums
 - Adapter diagnostics now type-check worker state and shutdown-detail values before allowlist membership, converting malformed list/object snapshots to `unknown` rather than leaking `TypeError`. Added focused malformed-snapshot regressions.
 - Tests added but not executed.
