@@ -4777,6 +4777,45 @@ class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
         self.assertEqual(args["automodStatus"], "denied")
 
 
+class TwitchModeratorVipDisplayNameFilterTests(unittest.TestCase):
+    def test_moderator_vip_and_shield_filters_match_display_names(self):
+        cases = (
+            ("channel.moderator.add", "channel.moderator", "user_name", "user_name"),
+            ("channel.vip.remove", "channel.vip", "user_name", "user_name"),
+            ("channel.shield_mode.begin", "channel.shield_mode",
+             "moderator_user_name", "moderator_user_name"),
+        )
+        for event_type, trigger_type, config_key, event_key in cases:
+            with self.subTest(trigger=trigger_type):
+                is_shield = trigger_type == "channel.shield_mode"
+                identity_id = "300" if is_shield else "200"
+                identity_login_key = "moderator_user_login" if is_shield else "user_login"
+                data = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                        "broadcaster_user_name": "Streamer", "user_id": identity_id,
+                        identity_login_key: "SomeUser", event_key: "Some Display Name"}
+                if is_shield:
+                    data["moderator_user_id"] = identity_id
+                    data["moderator_user_name"] = "Some Display Name"
+                    data["moderator_user_login"] = "SomeUser"
+                event = NormalizedEvent(provider="twitch", platform="twitch",
+                    event_type=event_type, channel_id="100", account_id="100",
+                    actor_id=identity_id, occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id="display-" + trigger_type, data=data)
+                router = NativeActionTriggerRouter()
+                self.assertEqual(len(router.route(event, [action("match", trigger_type,
+                    config={config_key: "some display name"})])), 1)
+                self.assertEqual(router.route(event, [action("miss", trigger_type,
+                    config={config_key: "Other Name"})]), [])
+                malformed = dict(data)
+                malformed.pop(event_key, None)
+                missing = NormalizedEvent(provider="twitch", platform="twitch",
+                    event_type=event_type, channel_id="100", account_id="100",
+                    actor_id=identity_id, occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id="missing-" + trigger_type, data=malformed)
+                self.assertEqual(router.route(missing, [action("missing", trigger_type,
+                    config={config_key: "Some Display Name"})]), [])
+
+
 class TwitchModeratorVipMembershipContextTests(unittest.TestCase):
     def test_moderator_and_vip_lifecycle_variables(self):
         router = NativeActionTriggerRouter()
