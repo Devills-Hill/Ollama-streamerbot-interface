@@ -4896,6 +4896,25 @@ class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
 
 
 class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
+    def test_new_session_clears_previous_optional_retry_registry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "old-session"
+        client._session_generation = 4
+        client._optional_subscription_specs = {
+            "retired_family": (object(), [
+                {"type": "retired.event", "version": "1", "condition": {}},
+            ]),
+        }
+        client._stop.set()
+
+        self.assertEqual(client._subscribe("new-session"), {})
+        self.assertEqual(client._session_id, "new-session")
+        self.assertEqual(client._session_generation, 5)
+        self.assertEqual(client._optional_subscription_specs, {})
+
     def test_required_shutdown_releases_claimed_retry(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
