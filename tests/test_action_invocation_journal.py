@@ -3145,6 +3145,8 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
             first_refs = {item["reference"] for item in first["records"]}
             self.assertTrue(first["has_more"])
             self.assertIsInstance(first["next_cursor"], str)
+            self.assertEqual(first["next_cursor"].count("|"), 2)
+            self.assertTrue(first["next_cursor"].startswith("1|"))
 
             doc = journal._read()
             doc["revision"] += 1
