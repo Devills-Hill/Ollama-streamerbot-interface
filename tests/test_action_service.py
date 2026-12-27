@@ -3397,6 +3397,99 @@ class TwitchPollCreationActionTests(unittest.TestCase):
             finally: service.shutdown()
 
 
+class TwitchPredictionActionRuntimeTests(unittest.TestCase):
+    def test_prediction_create_resolve_and_cancel_dispatch_with_verified_context(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_prediction_create=lambda *args: calls.append(("create", args)) or {"id": "prediction-1", "outcomes": [{"id": "yes-1"}]},
+                twitch_prediction_end=lambda *args: calls.append(("end", args)) or {"id": args[1], "status": "RESOLVED" if args[2] else "CANCELED"},
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                created = service.executors.get("twitch.prediction.create")(
+                    {"title": "Will it happen?", "outcomes": ["Yes", "No"], "prediction_window": 90},
+                    context, threading.Event())
+                self.assertTrue(created.has_result)
+                self.assertEqual(created.result["id"], "prediction-1")
+                self.assertTrue(context.variables.lookup("twitchPredictionCreated").value)
+
+                resolved = service.executors.get("twitch.prediction.resolve")(
+                    {"prediction_id": "prediction-1", "winning_outcome_id": "yes-1"},
+                    context, threading.Event())
+                self.assertTrue(resolved.has_result)
+                self.assertEqual(resolved.result["status"], "RESOLVED")
+                canceled = service.executors.get("twitch.prediction.cancel")(
+                    {"prediction_id": "prediction-2", "cancel": True},
+                    context, threading.Event())
+                self.assertTrue(canceled.has_result)
+                self.assertEqual(canceled.result["status"], "CANCELED")
+                self.assertEqual(calls, [
+                    ("create", ("123", "Will it happen?", ["Yes", "No"], 90)),
+                    ("end", ("123", "prediction-1", "yes-1", False)),
+                    ("end", ("123", "prediction-2", None, True)),
+                ])
+            finally:
+                service.shutdown()
+
+    def test_prediction_mutations_recheck_safety_and_reject_invalid_payloads(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_prediction_create=lambda *args: calls.append(("create", args)) or {},
+                twitch_prediction_end=lambda *args: calls.append(("end", args)) or {},
+            )
+            try:
+                denied = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                self.assertFalse(service.executors.get("twitch.prediction.create")(
+                    {"title": "Question", "outcomes": ["A", "B"]}, denied, threading.Event()).has_result)
+                self.assertFalse(service.executors.get("twitch.prediction.resolve")(
+                    {"prediction_id": "p1", "winning_outcome_id": "o1"}, denied, threading.Event()).has_result)
+                safe = ExecutionContext(arguments={"broadcaster_id": "not-numeric"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                self.assertFalse(service.executors.get("twitch.prediction.create")(
+                    {"title": "Question", "outcomes": ["A", "B"]}, safe, threading.Event()).has_result)
+                self.assertFalse(service.executors.get("twitch.prediction.cancel")(
+                    {"prediction_id": "p1", "cancel": True}, safe, threading.Event()).has_result)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
+
+    def test_prediction_ambiguous_mutation_is_exposed_without_retry(self):
+        from action_execution import ExecutionContext
+        class UnknownOutcome(RuntimeError):
+            outcome_unknown = True
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            def create(*args):
+                calls.append(args)
+                raise UnknownOutcome("transport lost")
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_prediction_create=create,
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.prediction.create")(
+                    {"title": "Question", "outcomes": ["A", "B"]}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchPredictionOutcomeUnknown").value)
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()
+
+
 class TwitchChatDeletionActionTests(unittest.TestCase):
     def test_chat_deletion_requires_runtime_identity_and_rechecks_safety(self):
         from action_execution import ExecutionContext

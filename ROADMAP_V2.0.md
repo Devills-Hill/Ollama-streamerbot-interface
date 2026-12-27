@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden native Twitch prediction execution regressions
+- Added runtime coverage for prediction creation, resolution and cancellation callback contracts, broadcaster identity validation, safety denial, result variables, and ambiguous mutation outcomes without retries. Tests added but not executed.
+
 ## 2026-12-27 — Expose Twitch blocked-term and AutoMod moderation Actions
 - Added validated workflow support and dashboard editors for adding/removing blocked terms, updating AutoMod settings (overall or complete category levels), and allowing/denying held AutoMod messages. Existing native executors retain their broadcaster/moderator authorization and safety checks. Added focused persisted-definition tests; not executed.
 
