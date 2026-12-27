@@ -3632,6 +3632,7 @@ class TwitchEventSubWebSocketClient:
                 "callback_errors": self._notification_callback_errors,
                 "duplicates_suppressed": self._notification_duplicate_count,
                 "pending_admission_overflow": self._notification_pending_admission_overflow,
+                "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
                 "pending_admissions": len(self._notification_pending_admissions),
                 "pending_admission_limit": self._notification_pending_admission_limit,
                 "pending_admission_batch_size": self._notification_pending_admission_batch_size,
