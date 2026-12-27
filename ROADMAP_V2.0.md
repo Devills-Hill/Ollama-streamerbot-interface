@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch shoutout EventSub
+- Added strict `channel.shoutout.create` and `channel.shoutout.receive` v1 normalization, optional moderator-authorized subscription reconciliation and health reporting, runtime `Shoutout` envelopes, and a native action trigger with lifecycle, viewer-count and participant filters. Added optional `moderator:read:shoutouts` consent and focused tests (not executed). Twitch currently documents these two EventSub shoutout types; there is no separate `channel.shoutout.send` event.
+
 ## 2026-12-27 — Twitch stream lifecycle schema correction and filters
 - Corrected `stream.offline` v1 normalization to match Twitch’s actual payload (stream ID and broadcaster identity; no online-only `type` or `started_at`). Offline event time now uses the EventSub message timestamp; `stream.online` retains validated stream type and start time. Added stream ID filters for both lifecycle triggers and stream-type filters for online actions, with catalogue fields and focused regression coverage.
 
