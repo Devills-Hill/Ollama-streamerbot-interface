@@ -2260,3 +2260,6 @@
 ## 2026-12-27 — Report undrained command/redeem work on shutdown
 - `stop_workers()` no longer reports success when the service has queued events but no consumers have been started. It returns `False` until those admitted events are processed, while preserving clean success for an empty queue.
 - Added a regression proving pre-start queued work is reported as undrained, can subsequently be consumed, and then shuts down cleanly. Test added, not executed.
+
+## 2026-12-27 — Restore Commands & Redeems dashboard initialization
+- Fixed literal escaped newline sequences in the profile import/export and state-filter initialization block. They were emitted as JavaScript source characters instead of line breaks, which could prevent the dashboard script from parsing and stop the page workflow from initializing.
