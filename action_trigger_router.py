@@ -340,7 +340,7 @@ class NativeActionTriggerRouter:
             elif trigger.get("type") == "obs.vendor_event":
                 allowed |= {"vendor_name", "vendor_event_type"}
         elif trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
-            reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
+            reward_keys = {"reward_id", "redemption_id", "reward_title", "status", "minimum_cost",
                            "maximum_cost", "user_input_contains", "user_input_equals",
                            "user_input_starts_with", "user_input_ends_with", "user_id",
                            "user_login", "user_name"}
@@ -531,7 +531,7 @@ class NativeActionTriggerRouter:
                             or not isinstance(actual, str) or needle.casefold() not in actual.casefold()):
                         return False
         if trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
-            for key in ("reward_id", "reward_title", "status", "user_input_contains",
+            for key in ("reward_id", "redemption_id", "reward_title", "status", "user_input_contains",
                         "user_input_equals", "user_input_starts_with", "user_input_ends_with",
                         "user_id", "user_login", "user_name"):
                 limit = 500 if key.startswith("user_input_") else 256
@@ -546,6 +546,12 @@ class NativeActionTriggerRouter:
                     return False
             if "user_name" in config and event.data.get("user_name") != config["user_name"]:
                 return False
+            if "redemption_id" in config:
+                redemption_id = event.data.get("redemption_id")
+                if (not isinstance(redemption_id, str) or not redemption_id
+                        or len(redemption_id) > 256
+                        or redemption_id != config["redemption_id"]):
+                    return False
         if trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
             if event.provider != "twitch":
                 return False
