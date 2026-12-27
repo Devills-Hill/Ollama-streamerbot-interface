@@ -32,6 +32,7 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertEqual(context["user_id"], "viewer-1")
         self.assertEqual(context["user_name"], "viewer")
         self.assertEqual(context["user_type"], "twitch")
+        self.assertEqual(context["command_resource_id"], "command-resource-id")
         self.assertEqual(context["input"], "hello there")
         self.assertEqual(context["random_values"], {"roll": 8})
         self.assertIsNone(context["first_message_timestamp"])
