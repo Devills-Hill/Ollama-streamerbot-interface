@@ -31,6 +31,18 @@ class MembershipGroupTests(unittest.TestCase):
   target=Path(self.tmp.name)/"target"; target.write_text('{"schema_version":1,"revision":0,"groups":{}}')
   self.path.symlink_to(target)
   with self.assertRaisesRegex(ValueError,"unsafe"): MembershipGroupStore(self.path)
+ def test_legacy_mapping_calls_and_group_lifecycle(self):
+  member=self.ident(login="viewer")
+  self.assertEqual(self.store.add_member("regulars",member),"added")
+  self.assertTrue(self.store.contains("regulars",member))
+  renamed=self.store.rename_group("regulars","Community")
+  self.assertEqual(renamed["name"],"Community")
+  self.assertEqual(self.store.clear_members("regulars"),1)
+  self.assertEqual(self.store.clear_members("regulars"),0)
+  self.assertFalse(self.store.contains("regulars",member))
+  self.assertTrue(self.store.delete_group("regulars"))
+  with self.assertRaises(KeyError): self.store.rename_group("regulars","Missing")
+
  def test_unknown_group(self):
   with self.assertRaises(KeyError): self.store.contains("missing",**self.ident())
 
