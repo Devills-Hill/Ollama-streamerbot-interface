@@ -518,6 +518,18 @@ class NativeDispatchServiceTests(unittest.TestCase):
             profiles), (False, "invalid_profiles"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_native_twitch_chat_command_rejects_unhashable_profile_modes(self):
+        for mode in ([], {}, {"unexpected": True}):
+            with self.subTest(mode=mode):
+                service = NativeDispatchService()
+                profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+                profile["mode"] = mode
+                self.assertEqual(service.submit_twitch_chat_command_event(
+                    "eventsub-malformed-mode", "!hello",
+                    {"user_id": "123456", "user": "Viewer", "channel": "12345"},
+                    [profile]), (False, "unsupported_mode"))
+                self.assertEqual(service.queue.size, 0)
+
     def test_native_twitch_chat_command_supports_configured_prefix(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="?hello")
@@ -656,6 +668,23 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["redeemer_login"], "viewer_login")
         self.assertEqual(received[0].context["redeemer_display_name"], "Viewer")
         self.assertEqual(received[0].context["redeemed_at"], "2026-12-24T12:00:00Z")
+
+    def test_native_twitch_reward_rejects_unhashable_profile_modes(self):
+        for mode in ([], {}, {"unexpected": True}):
+            with self.subTest(mode=mode):
+                service = NativeDispatchService()
+                profile = valid_profile(
+                    id="twitch:12345:redeem:42000", kind="redeem",
+                    display_name="Hydrate", template="Hydrate {user}!",
+                )
+                profile["mode"] = mode
+                self.assertEqual(service.submit_twitch_reward_event(
+                    "eventsub-reward-malformed-mode",
+                    {"id": "42000", "title": "Hydrate", "cost": 100},
+                    {"channel": "12345", "provider_redemption_id": "redemption-uuid",
+                     "redeemer_user_id": "234567"},
+                    [profile]), (False, "unsupported_mode"))
+                self.assertEqual(service.queue.size, 0)
 
     def test_native_twitch_reward_dedupes_by_redemption_across_transport_redeliveries(self):
         with tempfile.TemporaryDirectory() as directory:
