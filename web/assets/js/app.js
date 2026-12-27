@@ -7451,6 +7451,12 @@ void initialiseDashboardAccess();
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"mergedObject";targetName.setAttribute("aria-label","Destination merged object variable");
       row.append(make("label","Base object variable"),sourceName,make("label","Overlay object variable"),overlayName,make("label","Store merged object in"),targetName);
       readStepConfig=()=>({source_name:sourceName.value,overlay_name:overlayName.value,target_name:targetName.value});
+     }else if(step.type==="core.json.object-pick"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON object variable");
+      const keysName=make("input");keysName.maxLength=64;keysName.value=step.config.keys_name||"selectedKeys";keysName.setAttribute("aria-label","Property names array variable");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"pickedObject";targetName.setAttribute("aria-label","Destination picked object variable");
+      row.append(make("label","Source object variable"),sourceName,make("label","Property names array variable"),keysName,make("label","Store selected object in"),targetName);
+      readStepConfig=()=>({source_name:sourceName.value,keys_name:keysName.value,target_name:targetName.value});
      }else if(step.type==="core.json.get-path"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON variable");
       const path=make("input");path.maxLength=256;path.value=step.config.path||"";path.setAttribute("aria-label","Object path");
@@ -8010,6 +8016,7 @@ void initialiseDashboardAccess();
   "core.json.object-size":{purpose:"Counts the properties in a JSON object.",settings:"Source object variable and destination number variable.",requirements:"Source must contain a JSON object. Stores the number of own properties without modifying the source."},
   "core.json.object-has-key":{purpose:"Checks whether a JSON object contains a property.",settings:"Source object variable, property key and destination boolean variable.",requirements:"Source must contain a JSON object. An empty property name is valid; missing properties store false."},
   "core.json.object-merge":{purpose:"Creates a merged JSON object from two source objects.",settings:"Base object variable, overlay object variable and destination variable.",requirements:"Both sources must be JSON objects. Overlay values replace matching base keys; the 16 KB output limit applies and neither source is modified."},
+  "core.json.object-pick":{purpose:"Creates an object containing only selected properties.",settings:"Source object variable, array variable containing property names, and destination variable.",requirements:"The source must be a JSON object and the selector must be an array of strings. Missing keys are ignored; output retains source-object order and is limited to 16 KB."},
   "core.json.get-path":{purpose:"Reads a nested value from an object or array stored in an execution variable.",settings:"Source variable, dot-separated object keys/array indexes, and destination variable.",requirements:"Array indexes are zero-based. Missing paths do not overwrite the destination; publishes found/value metadata."},
   "core.json.delete-path":{purpose:"Removes a nested object property or array item from a copied JSON value.",settings:"Source object/array variable, destination variable and dot-separated path.",requirements:"The path must identify an existing key or zero-based array index. Source remains unchanged; publishes deletion metadata."},
   "core.json.set-path":{purpose:"Sets a value at a nested path in a JSON object and stores the updated copy in a destination variable.",settings:"Source object variable, destination variable, dot-separated object path and JSON value.",requirements:"Creates missing intermediate object keys; parent segments must be objects. Source remains unchanged; publishes update metadata."},
