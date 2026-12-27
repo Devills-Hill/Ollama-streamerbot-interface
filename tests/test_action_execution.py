@@ -620,6 +620,32 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertFalse(context.lookup("found").found)
 
+    def test_core_json_array_filter_and_contains_bound_excessive_nesting(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        deeply_nested = []
+        current = deeply_nested
+        for _ in range(1100):
+            child = []
+            current.append(child)
+            current = child
+        context = ExecutionContext(variables={"items": [deeply_nested]})
+        for action_id, config in (
+            ("core.json.array-contains", {
+                "source_name": "items", "target_name": "found", "value": "safe",
+            }),
+            ("core.json.array-filter", {
+                "source_name": "items", "target_name": "filtered",
+                "match_value": "safe", "keep_matches": True,
+            }),
+        ):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("bounded", action_id, config),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("found").found)
+        self.assertFalse(context.lookup("filtered").found)
+
     def test_core_json_array_contains_uses_structural_json_equality(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
