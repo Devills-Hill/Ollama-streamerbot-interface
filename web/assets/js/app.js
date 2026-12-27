@@ -7337,6 +7337,12 @@ void initialiseDashboardAccess();
       const value=make("textarea");value.rows=3;value.value=JSON.stringify(step.config.value??null,null,2);value.setAttribute("aria-label","JSON value to append");
       row.append(make("label","Source array variable"),sourceName,make("label","Store updated array in"),targetName,make("label","Value to append (valid JSON)"),value);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value,value:JSON.parse(value.value)});
+     }else if(step.type==="core.json.array-index-of"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"items";sourceName.setAttribute("aria-label","Source array variable");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"itemIndex";targetName.setAttribute("aria-label","Destination index variable");
+      const value=make("textarea");value.rows=3;value.value=JSON.stringify(step.config.value??null,null,2);value.setAttribute("aria-label","JSON value to find");
+      row.append(make("label","Source array"),sourceName,make("label","Store first matching index in"),targetName,make("label","JSON value to find"),value);
+      readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value,value:JSON.parse(value.value)});
      }else if(step.type==="core.json.array-count"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"items";sourceName.setAttribute("aria-label","Source array variable");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"matchCount";targetName.setAttribute("aria-label","Destination count variable");
@@ -7975,6 +7981,7 @@ void initialiseDashboardAccess();
   "core.json.get-path":{purpose:"Reads a nested value from an object or array stored in an execution variable.",settings:"Source variable, dot-separated object keys/array indexes, and destination variable.",requirements:"Array indexes are zero-based. Missing paths do not overwrite the destination; publishes found/value metadata."},
   "core.json.delete-path":{purpose:"Removes a nested object property or array item from a copied JSON value.",settings:"Source object/array variable, destination variable and dot-separated path.",requirements:"The path must identify an existing key or zero-based array index. Source remains unchanged; publishes deletion metadata."},
   "core.json.set-path":{purpose:"Sets a value at a nested path in a JSON object and stores the updated copy in a destination variable.",settings:"Source object variable, destination variable, dot-separated object path and JSON value.",requirements:"Creates missing intermediate object keys; parent segments must be objects. Source remains unchanged; publishes update metadata."},
+  "core.json.array-index-of":{purpose:"Finds the first exact JSON value in an array and stores its zero-based index, or -1 when absent.",settings:"Source array variable, JSON value to find and destination index variable.",requirements:"Uses structural JSON equality with object keys sorted. Source remains unchanged."},
   "core.json.array-count":{purpose:"Counts exact occurrences of a JSON value in an array and stores the integer count.",settings:"Source array variable, JSON value to count and destination number variable.",requirements:"Uses structural JSON equality with object keys sorted. Source remains unchanged."},
   "core.json.array-contains":{purpose:"Checks whether an array contains an exact JSON value and stores the boolean result.",settings:"Source array variable, JSON value to find and destination boolean variable.",requirements:"Uses structural JSON equality with object keys sorted. Source remains unchanged."},
   "core.json.array-unique":{purpose:"Removes duplicate JSON values while preserving the first occurrence order.",settings:"Source array variable and destination variable.",requirements:"Uniqueness uses compact JSON serialization with sorted object keys. Source remains unchanged; output is limited to 16 KB."},
