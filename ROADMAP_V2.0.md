@@ -1,3 +1,6 @@
+## 2026-12-27 — Use application membership groups for points multipliers
+- Native Action points awards now resolve group membership from the application-owned, broadcaster-scoped MembershipGroupStore instead of requiring a separately maintained points membership list. Individual awards resolve the viewer's groups; group awards resolve every recipient's complete group set before the atomic bulk mutation. The PointsStore retains its legacy membership fallback for direct callers. Added focused store tests for explicit authoritative group resolution; tests not executed.
+
 ## 2026-12-27 — Apply points multipliers to Native Action awards
 - Individual `points.award` now uses an atomic PointsStore operation that combines the viewer multiplier with every matching platform-scoped points group multiplier before writing the ledger. Multipliers and balance mutation are read/committed under one lock; repeated operation IDs remain idempotent. Added tests for combined multipliers, platform isolation, idempotent retry and per-recipient bulk awards; tests not executed. Membership-group `points.award_group` inherits the same per-user multiplier calculation through its atomic bulk award.
 
