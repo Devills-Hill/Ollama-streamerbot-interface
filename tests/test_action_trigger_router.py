@@ -3157,6 +3157,27 @@ class TwitchCharityTriggerTests(unittest.TestCase):
         ]
         self.assertEqual(router.route(event, rejected), [])
 
+    def test_charity_donation_matches_donor_display_name(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity_campaign.donate", channel_id="123",
+            actor_id="456", occurred_at="2026-12-27T00:30:00Z",
+            delivery_id="charity-donor-name",
+            data={"broadcaster_user_id": "123", "user_id": "456",
+                  "user_login": "generousviewer", "user_name": "Generous Viewer",
+                  "amount": {"value": 2500, "decimal_places": 2, "currency": "USD"}})
+        router = NativeActionTriggerRouter()
+        matching = action("donor-name", "channel.charity",
+            config={"event_types": ["donate"], "user_name": "generous viewer"})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        self.assertEqual(router.route(event, [action("wrong-name", "channel.charity",
+            config={"user_name": "Another Viewer"})]), [])
+        missing = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type=event.event_type, channel_id="123", actor_id="456",
+            occurred_at=event.occurred_at, delivery_id="charity-donor-name-missing",
+            data={"broadcaster_user_id": "123", "user_id": "456",
+                  "amount": {"value": 2500, "decimal_places": 2, "currency": "USD"}})
+        self.assertEqual(router.route(missing, [matching]), [])
+
     def test_charity_donor_filters_only_match_donation_events(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.charity_campaign.progress", channel_id="123",
