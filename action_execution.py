@@ -1435,6 +1435,52 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         return percentage_variable(config, context, cancellation, increase=False)
 
+    def percentage_of_variable(config: Mapping[str, Any], context: ExecutionContext,
+                               cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        allowed = {"name", "percent", "reference", "reference_variable"}
+        if not isinstance(config, Mapping) or set(config) - allowed or not {"name", "percent"}.issubset(config):
+            return StepExecutionOutcome("Percentage Of configuration is invalid.")
+        if ("reference" in config) == ("reference_variable" in config):
+            return StepExecutionOutcome("Provide exactly one numeric reference or reference variable.")
+        name = config.get("name")
+        percent = config.get("percent")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Destination variable name must be 1-64 characters.")
+        if isinstance(percent, bool) or not isinstance(percent, (int, float)):
+            return StepExecutionOutcome("Percentage must be numeric.")
+        if isinstance(percent, float) and not math.isfinite(percent):
+            return StepExecutionOutcome("Percentage must be finite.")
+        if percent < 0 or percent > 1000000:
+            return StepExecutionOutcome("Percentage must be between 0 and 1,000,000.")
+        try:
+            if "reference_variable" in config:
+                reference_name = config.get("reference_variable")
+                if not isinstance(reference_name, str) or not reference_name or len(reference_name) > 64:
+                    return StepExecutionOutcome("Reference variable name must be 1-64 characters.")
+                reference_result = context.variables.lookup(reference_name)
+                if not reference_result.found:
+                    return StepExecutionOutcome("Reference variable does not exist.")
+                reference = reference_result.value
+            else:
+                reference = config.get("reference")
+            if isinstance(reference, bool) or not isinstance(reference, (int, float)):
+                return StepExecutionOutcome("Reference value must be numeric.")
+            if isinstance(reference, float) and not math.isfinite(reference):
+                return StepExecutionOutcome("Reference value must be finite.")
+            result = reference * (percent / 100)
+            if isinstance(result, float) and not math.isfinite(result):
+                return StepExecutionOutcome("Percentage result must be finite.")
+            if isinstance(result, int) and result.bit_length() > 1048576:
+                return StepExecutionOutcome("Percentage result exceeds the supported size.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Percentage Of operation is invalid.")
+        return None
+
     def toggle_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1527,6 +1573,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.random", random_variable)
     registry.register("core.variables.increase-percentage", increase_percentage_variable)
     registry.register("core.variables.decrease-percentage", decrease_percentage_variable)
+    registry.register("core.variables.percentage-of", percentage_of_variable)
     registry.register("core.variables.delete", delete_variable)
     registry.register("core.variables.clear", clear_variables)
 
