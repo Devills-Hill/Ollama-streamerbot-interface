@@ -1,3 +1,7 @@
+- 2026-12-27 — Ad Break payload validation
+- Require a bounded integer duration on every Twitch ad-break begin event; validate optional broadcaster/channel scope, requester/broadcaster identity strings and start timestamp. Added four regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Follow and Reward Redemption payload validation
 - Validate optional follow timestamps and enforce broadcaster/channel scope for reward redemption events. Validate supplied broadcaster/redeemer identities, display names and redemption timestamps. Added six regression tests.
 - Tests added but not executed.
