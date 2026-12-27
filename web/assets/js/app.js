@@ -6886,7 +6886,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "channel.moderator":{...identity,action:"add"},
   "channel.vip":{...identity,action:"add"},
   "channel.shield_mode":{...identity,moderator_user_id:moderatorId,moderator_user_login:"sample_moderator",moderator_user_name:"Sample Moderator",started_at:"2026-12-27T12:00:00Z"},
-  "channel.suspicious_user":{...identity,low_trust_status:"active_monitoring",shared_ban_channel_ids:[],reason:"sample"},
+  "channel.suspicious_user":{...identity,low_trust_status:"active_monitoring",message:{message_id:"sample-message",text:"Sample suspicious message"},shared_ban_channel_ids:[],types:["ban_evasion_suspected"],ban_evasion_evaluation:"unknown"},
   "channel.unban_request":{...identity,id:"sample-unban-request",text:"Sample appeal",status:"pending",created_at:"2026-12-27T12:00:00Z"},
   "channel.warning":{...identity,reason:"Sample warning",chat_rules_cited:["Be respectful"]},
   "channel.chat.clear":{...identity},

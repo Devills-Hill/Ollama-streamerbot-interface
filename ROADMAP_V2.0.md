@@ -650,3 +650,7 @@
 
 ## 2026-12-27 — Align Twitch chat moderation preview identity contracts
 - Corrected the chat message moderation preview to represent the authenticated bot identity required by the EventSub normalizer, and supplied the required message fragments array. Removed unrelated actor/moderator identity fields from the chat notification fixture so its payload mirrors the normalized event shape. Tests not executed.
+
+
+## 2026-12-27 — Complete suspicious-user message preview payload
+- Added the required message identity/text and classification list to suspicious-user message previews, plus the optional ban-evasion evaluation field. The fixture now matches the normalizer's message-event contract rather than using an unrelated reason field. Tests not executed.
