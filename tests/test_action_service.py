@@ -149,6 +149,37 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_group_points_award_uses_application_membership_store_by_default(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                group = service.membership_group_store.create_group("VIP")
+                service.membership_group_store.add_member(group["id"], {
+                    "provider": "twitch", "platform": "twitch",
+                    "account_id": "broadcaster-1", "user_id": "viewer-7",
+                    "login": "viewer", "display_name": "Viewer",
+                })
+                awarded = []
+                service.points_store.award_many = lambda definition_id, members, amount, reason: (
+                    awarded.append((definition_id, members, amount, reason)) or len(members)
+                )
+                context = ExecutionContext(
+                    arguments={"provider": "twitch", "platform": "twitch", "account_id": "broadcaster-1"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("points.award_group")(
+                    {"group_id": group["id"], "definition_id": "credits", "amount": "5"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(awarded[0][0:3], ("credits", [("twitch", "viewer-7")], 5))
+            finally:
+                service.shutdown()
+
     def test_membership_group_member_change_rejects_unverified_identity(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
