@@ -72,8 +72,9 @@ BROADCASTER_EVENTSUB_HEALTH_FAMILIES = (
 GUEST_STAR_EVENT_TYPES = {
     "channel.guest_star_session.begin", "channel.guest_star_session.update",
     "channel.guest_star_session.end", "channel.guest_star_guest.update",
+    "channel.guest_star_settings.update",
 }
-GUEST_STAR_EVENT_VERSION = "1"
+GUEST_STAR_EVENT_VERSION = "beta"
 
 
 SHOUTOUT_EVENT_TYPES = {"channel.shoutout.create", "channel.shoutout.receive"}
@@ -851,16 +852,36 @@ def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user
     if (not _safe_twitch_user_id(broadcaster_user_id)
             or event.get("broadcaster_user_id") != broadcaster_user_id):
         raise TwitchEventSubError("EventSub Guest Star notification is for a different broadcaster.")
+    settings_update = event_type == "channel.guest_star_settings.update"
     session_id = event.get("session_id")
-    if not _safe_eventsub_text(session_id, maximum=256):
-        raise TwitchEventSubError("EventSub Guest Star session identity is invalid.")
-    data = {"broadcaster_user_id": broadcaster_user_id, "session_id": session_id}
+    if settings_update:
+        data = {"broadcaster_user_id": broadcaster_user_id}
+    else:
+        if not _safe_eventsub_text(session_id, maximum=256):
+            raise TwitchEventSubError("EventSub Guest Star session identity is invalid.")
+        data = {"broadcaster_user_id": broadcaster_user_id, "session_id": session_id}
     for key in ("broadcaster_user_login", "broadcaster_user_name"):
         value = event.get(key)
         if value is not None:
             if not _safe_eventsub_text(value, maximum=256):
                 raise TwitchEventSubError("EventSub Guest Star broadcaster details are invalid.")
             data[key] = value
+    if settings_update:
+        for key in ("is_moderator_send_live_enabled", "is_browser_source_audio_enabled"):
+            value = event.get(key)
+            if type(value) is not bool:
+                raise TwitchEventSubError("EventSub Guest Star settings boolean is invalid.")
+            data[key] = value
+        slot_count = event.get("slot_count")
+        if isinstance(slot_count, bool) or not isinstance(slot_count, int) or not 1 <= slot_count <= 6:
+            raise TwitchEventSubError("EventSub Guest Star slot count is invalid.")
+        data["slot_count"] = slot_count
+        layout = event.get("group_layout")
+        if not isinstance(layout, str) or layout not in {
+                "tiled", "screenshare", "horizontal_top", "horizontal_bottom",
+                "vertical_left", "vertical_right"}:
+            raise TwitchEventSubError("EventSub Guest Star layout is invalid.")
+        data["group_layout"] = layout
     guest_id = event.get("guest_user_id")
     if guest_id is not None:
         if not _safe_twitch_user_id(guest_id):
