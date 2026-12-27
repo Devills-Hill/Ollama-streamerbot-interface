@@ -2672,3 +2672,30 @@ class TwitchChatNotificationTriggerSchemaTests(unittest.TestCase):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 self._validate(config)
 
+
+class TwitchStreamLifecycleTriggerSchemaTests(unittest.TestCase):
+    def _validate(self, trigger_type, config):
+        item = sample_action()
+        item["triggers"] = [{"id": "stream", "type": trigger_type,
+                             "enabled": True, "config": config}]
+        return validate_action_definition(item)
+
+    def test_stream_lifecycle_filters_accept_valid_values(self):
+        for trigger_type in ("stream.online", "stream.offline"):
+            config = {"stream_id": "stream_123", "stream_type": "live"}
+            with self.subTest(trigger_type=trigger_type):
+                self.assertEqual(self._validate(trigger_type, config)["triggers"][0]["config"], config)
+
+    def test_stream_lifecycle_filters_reject_invalid_values(self):
+        cases = [
+            {"stream_id": ""},
+            {"stream_id": "bad stream id"},
+            {"stream_type": "unknown"},
+            {"stream_type": "x" * 17},
+            {"unexpected": True},
+        ]
+        for trigger_type in ("stream.online", "stream.offline"):
+            for config in cases:
+                with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
+                    self._validate(trigger_type, config)
+
