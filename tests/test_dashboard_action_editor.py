@@ -135,6 +135,15 @@ def test_chat_command_editor_accepts_full_custom_prefix_command_length():
     assert 'field("Command token (for example !hello or ?hello)","command");' in app
 
 
+def test_chat_command_editor_validates_command_tokens_and_aliases_before_save():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'const tokenPattern=/^[^A-Za-z0-9_\\\\s]{1,8}[A-Za-z0-9_-]{1,120}$/' in app
+    assert 'draft.commands.length>25' in app
+    assert 'new Set(draft.commands.map(token=>token.toLowerCase())).size!==draft.commands.length' in app
+    assert 'Enter 1–25 unique command aliases.' in app
+    assert 'Enter a command token with a punctuation prefix' in app
+
+
 def test_chat_command_editor_exposes_argument_matching_and_count_filters():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     for field in (
