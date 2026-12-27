@@ -1779,3 +1779,18 @@ class NativeShoutoutTriggerTests(unittest.TestCase):
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.shoutout.create",channel_id="123",account_id="123",actor_id="123",occurred_at="2026-12-27T00:00:00Z",delivery_id="shoutout-trigger-1",data={"viewer_count":50,"to_broadcaster_user_id":"456"})
         self.assertEqual(len(router.route(event,[action("match","channel.shoutout",config={"event_types":["create"],"minimum_viewers":40,"to_broadcaster_user_id":"456"})])),1)
         self.assertEqual(router.route(event,[action("wrong-viewers","channel.shoutout",config={"minimum_viewers":51}),action("wrong-kind","channel.shoutout",config={"event_types":["receive"]}),action("wrong-target","channel.shoutout",config={"to_broadcaster_user_id":"789"})]),[])
+
+
+class NativeSharedChatTriggerTests(unittest.TestCase):
+    def test_shared_chat_lifecycle_host_and_participant_filters(self):
+        router=NativeActionTriggerRouter()
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.shared_chat.update",
+            channel_id="123",account_id="123",actor_id=None,occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="shared-chat-1",data={"host_broadcaster_user_id":"456","participants":[{},{}]})
+        matching=action("match","channel.shared_chat",config={"event_types":["update"],
+            "host_broadcaster_user_id":"456","minimum_participants":2})
+        self.assertEqual(len(router.route(event,[matching])),1)
+        rejected=[action("kind","channel.shared_chat",config={"event_types":["begin"]}),
+                  action("host","channel.shared_chat",config={"host_broadcaster_user_id":"789"}),
+                  action("count","channel.shared_chat",config={"minimum_participants":3})]
+        self.assertEqual(router.route(event,rejected),[])
