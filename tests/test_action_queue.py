@@ -628,6 +628,45 @@ class ActiveActionLookupTests(unittest.TestCase):
 
 
 
+    def test_idempotency_lookup_rejects_mismatched_identity_and_invalid_lifecycle(self):
+        malformed_records = [
+            {
+                "idempotency_key": "different-event", "action_id": "first",
+                "queue_id": "default", "job_id": "job-1", "status": "completed",
+            },
+            {
+                "idempotency_key": "event-malformed", "action_id": "first",
+                "queue_id": "default", "job_id": "x" * 65, "status": "completed",
+            },
+            {
+                "idempotency_key": "event-malformed", "action_id": "first",
+                "queue_id": "default", "job_id": "job-1", "status": "unknown",
+            },
+        ]
+        for record in malformed_records:
+            with self.subTest(record=record):
+                class Journal:
+                    def __init__(self, value):
+                        self.value = value
+                        self.record_calls = 0
+                    def find_by_idempotency_key(self, key):
+                        return self.value
+                    def record(self, *args, **kwargs):
+                        self.record_calls += 1
+
+                journal = Journal(record)
+                scheduler = ActionQueueScheduler(invocation_journal=journal)
+                try:
+                    with self.assertRaisesRegex(OSError, "invalid idempotency record"):
+                        scheduler.submit(
+                            "first", lambda cancel: None,
+                            idempotency_key="event-malformed",
+                        )
+                    self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+                    self.assertEqual(journal.record_calls, 0)
+                finally:
+                    scheduler.shutdown(wait=True, timeout=2)
+
     def test_malformed_idempotency_lookup_record_degrades_and_blocks_admission(self):
         class MalformedJournal:
             def __init__(self):
