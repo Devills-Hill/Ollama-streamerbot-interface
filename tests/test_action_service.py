@@ -5352,7 +5352,7 @@ class TwitchRedemptionExactRecoveryLookupTests(unittest.TestCase):
     def test_lookup_can_target_one_redemption_for_reconciliation(self):
         from action_execution import ExecutionContext
         calls = []
-        page = {"redemptions": [{"id": "redemption-1", "status": "FULFILLED"}], "next_cursor": None}
+        page = {"redemptions": [{"id": "redemption-1", "reward_id": "reward-1", "status": "FULFILLED"}], "next_cursor": None}
         with tempfile.TemporaryDirectory() as directory:
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
