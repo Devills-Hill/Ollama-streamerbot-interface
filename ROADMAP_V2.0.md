@@ -1,3 +1,6 @@
+- ## 2026-12-27 — Native Twitch non-moderator chat delay
+- Added moderator-scoped Helix non-moderator chat delay (2/4/6 seconds) with guarded native action registration, active-channel/moderator identity and safety checks through the existing runtime path. Added focused transport/action regression coverage (not executed).
+
 - ## 2026-12-27 — Native Twitch emote-only and unique-chat modes
 - Added moderator-scoped Helix emote-only and unique-chat settings using the existing chat-settings transport, generic guarded action executor and runtime identity/safety controls. Added focused transport and action regression coverage (not executed).
 
