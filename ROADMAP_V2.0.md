@@ -1603,3 +1603,6 @@
 ## 2026-12-27 — Validate EventSub recovery diagnostics end-to-end
 - Added focused runtime tests for inactive sessions, successful adapter snapshots and adapter failures, plus adapter projection tests for bounded recovery summaries and cursor exclusion. Corrected dashboard timestamp handling to match the persisted EventSub checkpoint contract (Unix epoch seconds), rendering timestamps as local dates rather than rejecting valid diagnostics.
 - Tests added, not executed.
+
+## 2026-12-27 — Preserve overflow recovery progress on admission failure
+- Added a regression test proving a failed runtime admission aborts the recovery page before its pagination cursor advances or the recovered redemption is committed. This protects replayability when the runtime queue is unavailable. Test added, not executed.
