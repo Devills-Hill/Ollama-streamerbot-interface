@@ -7488,3 +7488,31 @@ class TwitchEventSubRetiringSessionRevocationTests(unittest.TestCase):
         }, expected_session_id="active-session", expected_session_generation=3)
         self.assertTrue(client._stop.is_set())
         self.assertEqual(client.state, "authorization_revoked")
+
+
+class TwitchEventSubRevocationShutdownAtomicityTests(unittest.TestCase):
+    def test_authorization_revocation_keeps_session_lock_through_stop_request(self):
+        from twitch_eventsub import TwitchEventSubWebSocketClient, FOLLOW_EVENT_TYPE
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        client._session_id = "active-session"
+        client._session_generation = 2
+        client._session_ready = True
+        lock_observations = []
+        original_request_stop = client._request_stop
+
+        def observe_stop():
+            lock_observations.append(client._status_lock._is_owned())
+            original_request_stop()
+
+        client._request_stop = observe_stop
+        client._handle_frame({
+            "metadata": {"message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "authorization_revoked",
+            }},
+        }, expected_session_id="active-session", expected_session_generation=2)
+        self.assertEqual(lock_observations, [True])
+        self.assertTrue(client._stop.is_set())
