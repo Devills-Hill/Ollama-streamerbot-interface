@@ -2293,3 +2293,6 @@
 ## 2026-12-27 — Surface stalled command/redeem dispatch backlogs
 - Worker readiness diagnostics now report `dispatch_workers_stopped_with_pending_events` when the service has queued work but no active consumers. A stopping worker is not flagged while it is draining; empty stopped queues remain healthy.
 - Added regression coverage for stopped, stopping and empty-queue lifecycle states. Tests added, not executed.
+
+## 2026-12-27 — Surface stalled dispatch queues in Commands & Redeems
+- The dashboard dispatch-health panel now distinguishes a stopped worker pool with pending events from ordinary worker downtime and gives a direct restart instruction. During graceful shutdown, queued events are described as waiting for workers to finish draining rather than being misreported as abandoned.
