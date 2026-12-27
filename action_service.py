@@ -108,6 +108,7 @@ class NativeActionService:
         twitch_latest_follower_lookup: Callable[..., Any] | None = None,
         twitch_follow_age_lookup: Callable[..., Any] | None = None,
         twitch_channel_title_update: Callable[..., Any] | None = None,
+        twitch_channel_branded_content_update: Callable[..., Any] | None = None,
         twitch_channel_category_update: Callable[..., Any] | None = None,
         twitch_clip_create: Callable[..., Any] | None = None,
         twitch_stream_marker_create: Callable[..., Any] | None = None,
@@ -180,6 +181,8 @@ class NativeActionService:
         if twitch_channel_title_update is not None and not callable(twitch_channel_title_update):
             raise ValueError("Twitch channel title updater must be callable.")
         self.twitch_channel_title_update = twitch_channel_title_update
+        if twitch_channel_branded_content_update is not None and not callable(twitch_channel_branded_content_update): raise ValueError("Twitch branded-content updater must be callable.")
+        self.twitch_channel_branded_content_update = twitch_channel_branded_content_update
         if twitch_channel_category_update is not None and not callable(twitch_channel_category_update): raise ValueError("Twitch channel category updater must be callable.")
         self.twitch_channel_category_update = twitch_channel_category_update
         if twitch_clip_create is not None and not callable(twitch_clip_create): raise ValueError("Twitch clip creator must be callable.")
@@ -2392,6 +2395,34 @@ class NativeActionService:
             if isinstance(result,dict): values.update(result)
             return StepExecutionOutcome(result=values,has_result=True)
 
+
+        def twitch_channel_set_branded_content(config,context,cancellation):
+            context.variables.set("twitchBrandedContentUpdated",False)
+            context.variables.set("twitchBrandedContentOutcomeUnknown",False)
+            if cancellation.is_set() or not callable(self.twitch_channel_branded_content_update): return StepExecutionOutcome("Native Twitch branded-content update is unavailable.")
+            safety=context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context,cancellation,safety)(): return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch channel updates.")
+            try:
+                bid=config.get("broadcaster_id")
+                if bid: bid=interpolate_template(bid,context.arguments,context.variables)
+                else:
+                    b=context.arguments.lookup("broadcaster_id"); ch=context.arguments.lookup("channel_id"); bid=b.value if b.found else ch.value if ch.found else None
+                enabled=config.get("enabled")
+                if not isinstance(bid,str) or not bid.isdigit() or len(bid)>32: raise ValueError("A configured Twitch broadcaster ID is required.")
+                if type(enabled) is not bool: raise ValueError("Branded-content state must be explicitly enabled or disabled.")
+                result=self.twitch_channel_branded_content_update(bid,enabled)
+            except PermissionError: return StepExecutionOutcome("The broadcaster account is missing channel:manage:broadcast.")
+            except ValueError as exc: return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown=getattr(exc,"outcome_unknown",False) is True
+                context.variables.set("twitchBrandedContentOutcomeUnknown",unknown)
+                if unknown: return StepExecutionOutcome("Branded-content update outcome unknown. Read the channel state before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
+                return StepExecutionOutcome("Twitch rejected the branded-content update.")
+            context.variables.set("twitchBrandedContentUpdated",True)
+            values={"confirmed":True,"broadcaster_id":bid,"is_branded_content":enabled}
+            if isinstance(result,dict): values.update(result)
+            return StepExecutionOutcome(result=values,has_result=True)
+
         def twitch_channel_set_title(config, context, cancellation):
             """Update the authenticated broadcaster title without retrying ambiguous writes."""
             context.variables.set("twitchChannelTitleUpdated", False)
@@ -2493,6 +2524,7 @@ class NativeActionService:
             ("twitch.user.profile", twitch_user_profile),
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.set_title", twitch_channel_set_title),
+            ("twitch.channel.set_branded_content", twitch_channel_set_branded_content),
             ("twitch.channel.set_category", twitch_channel_set_category),
             ("twitch.clip.create", twitch_clip_create),
             ("twitch.stream_marker.create", twitch_stream_marker_create),
