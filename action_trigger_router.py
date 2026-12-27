@@ -535,9 +535,12 @@ class NativeActionTriggerRouter:
                     return False
             if "status" in config and config["status"] not in {"unfulfilled", "fulfilled", "canceled"}:
                 return False
-            for key in ("user_id", "user_login", "user_name"):
-                if key in config and event.data.get(key) != config[key]:
+            if "user_id" in config or "user_login" in config:
+                if not _matches_twitch_identity_filter(
+                        config, event, "user_id", "user_login"):
                     return False
+            if "user_name" in config and event.data.get("user_name") != config["user_name"]:
+                return False
         if trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
             if event.provider != "twitch":
                 return False

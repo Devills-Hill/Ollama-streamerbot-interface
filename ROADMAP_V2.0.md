@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize reward redemption identities
+- Reward redemption user ID/login filters now use the shared Twitch identity matcher, while display-name matching remains exact. Added mixed-case and malformed-identity regression coverage. Tests not executed.
+
 ## 2026-12-27 — Harden shared Twitch identity boundary
 - The shared identity matcher now explicitly rejects non-Twitch provider events. Removed redundant permissive raid identity pre-validation; strict checks are centralized in the matcher. Added a provider-boundary regression test. Tests not executed.
 
