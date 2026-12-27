@@ -6901,3 +6901,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Fixed the required-chat recovery worker to raise the shutdown sentinel when stop is observed after provider reconciliation returns. Its existing shutdown handler now releases the claimed single-flight slot as `stopped` rather than silently returning with diagnostics stuck at `running`.
 - Added a regression for stop racing with a successful reconciliation; tests added but not executed in this connector-only session.
 
+\n- EventSub reconnects now clear the prior session's optional recovery registry atomically with the generation reset, preventing retired contracts/clients from being scheduled in a replacement session; added a focused regression.\n
