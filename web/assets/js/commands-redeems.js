@@ -572,10 +572,26 @@ async function loadHistory(profileId,offset=0){
  exportCsv.onclick=async()=>{
   if(busy)return;const exportToken=historyLoadToken;exportCsv.disabled=true;
   try{
-   const exportQuery=new URLSearchParams({profile_id:profileId,limit:"2000",offset:"0"});if(historyOutcome)exportQuery.set("outcome",historyOutcome);
-   const exported=await api("/api/v1/commands-redeems/history?"+exportQuery.toString());
-   if(exportToken!==historyLoadToken)return;
-   const records=Array.isArray(exported.records)?exported.records:[];
+   const records=[];let exportOffset=0,exportRevision=null,exportMatching=null;
+   // Page through the retained result set rather than assuming the API accepts
+   // the entire retention limit in one request. A revision change means pages
+   // may describe different snapshots, so abort instead of producing a mixed CSV.
+   while(records.length<2000){
+    const exportQuery=new URLSearchParams({profile_id:profileId,limit:"200",offset:String(exportOffset)});
+    if(historyOutcome)exportQuery.set("outcome",historyOutcome);
+    const exported=await api("/api/v1/commands-redeems/history?"+exportQuery.toString());
+    if(exportToken!==historyLoadToken)return;
+    if(!Array.isArray(exported.records))throw new Error("The history response did not contain a record list.");
+    if(exportRevision===null){exportRevision=exported.revision;exportMatching=exported.matching;}
+    else if(exported.revision!==exportRevision||exported.matching!==exportMatching)
+     throw new Error("History changed during export. Retry to capture a consistent snapshot.");
+    records.push(...exported.records);
+    if(!exported.has_more)break;
+    if(exported.records.length===0)throw new Error("History pagination made no progress.");
+    exportOffset+=exported.records.length;
+   }
+   if(exportMatching!==null&&records.length<exportMatching)
+    throw new Error("Export stopped before all matching retained records were retrieved.");
    const columns=["occurred_at","outcome","event_fingerprint"];
    // History values may originate from provider events or persisted profiles.
    // Neutralize spreadsheet formulas before CSV quoting, just like redemption exports.
@@ -588,7 +604,7 @@ async function loadHistory(profileId,offset=0){
    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
    const link=document.createElement("a");link.href=url;link.download="commands-redeems-history-"+new Date().toISOString().replace(/[:.]/g,"-")+".csv";
    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-   status("Exported "+records.length+" of "+(Number.isSafeInteger(exported.matching)?exported.matching:records.length)+" matching history record(s).");
+   status("Exported "+records.length+" of "+(Number.isSafeInteger(exportMatching)?exportMatching:records.length)+" matching history record(s).");
   }catch(error){if(exportToken===historyLoadToken)status("History export failed: "+error.message);}
   finally{exportCsv.disabled=false;}
  };controls.append(exportCsv);panel.append(controls);
