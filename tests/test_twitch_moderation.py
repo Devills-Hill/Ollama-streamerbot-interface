@@ -910,6 +910,14 @@ class TwitchPinnedChatTransportTests(unittest.TestCase):
         self.assertEqual(self.client.get_pinned_chat_message(), {"found": False, "broadcaster_id": "1001"})
         self.assertEqual(self.session.get.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002"})
 
+    def test_get_pinned_message_rejects_excessively_nested_json_safely(self):
+        self.oauth.store.status.return_value["scopes"] = ["moderator:read:chat_messages"]
+        response = FakeResponse(200, chunks=[b"[" * 1200 + b"0" + b"]" * 1200])
+        self.session.get.return_value = response
+        result = self.client.get_pinned_chat_message()
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertTrue(response.closed)
+
     def test_get_pinned_message_classifies_interrupted_response_stream_as_retryable(self):
         import requests
         self.oauth.store.status.return_value["scopes"] = ["moderator:read:chat_messages"]
