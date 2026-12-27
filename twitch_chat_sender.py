@@ -71,13 +71,11 @@ class TwitchChatSender:
             alternate_bot = not requested_bot
             alternate = self.token_provider if alternate_bot else self.broadcaster_token_provider
             selections.append((alternate_bot, alternate))
-        bot_identity, token_provider = selections[0]
+        selected_index = 1 if len(selections) > 1 else 0
+        bot_identity, token_provider = selections[selected_index]
         account_label = "bot" if bot_identity else "broadcaster"
         if token_provider is None:
-            if len(selections) == 1:
-                return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"The Twitch {account_label} account is not connected for chat sending.")
-            bot_identity, token_provider = selections[1]
-            account_label = "bot" if bot_identity else "broadcaster"
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"The Twitch {account_label} account is not connected for chat sending.")
         try:
             status = token_provider.store.status()
             if not isinstance(status, dict):
