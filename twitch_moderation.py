@@ -147,6 +147,71 @@ class TwitchModerationClient:
             _close_response(response)
 
 
+    def create_shoutout(self, target_user_id: str) -> DeliveryResult:
+        """Send a Twitch shoutout using the dedicated moderator grant."""
+        scope = "moderator:manage:shoutouts"
+        if not _valid_twitch_user_id(target_user_id):
+            return DeliveryResult("twitch", "twitch", "rejected",
+                                  detail="A numeric Twitch shoutout target ID is required.")
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Dedicated moderator authorization or identity is unavailable.")
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(scopes, list) or scope not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Moderator shoutout permission is not granted.")
+        if target_user_id == self.broadcaster_user_id:
+            return DeliveryResult("twitch", "twitch", "rejected",
+                                  detail="A channel cannot shout itself out.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Twitch application credentials are unavailable.")
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                      detail="Dedicated moderator access token is unavailable.")
+            response = self.session.post(
+                "https://api.twitch.tv/helix/chat/shoutouts",
+                params={"from_broadcaster_id": self.broadcaster_user_id,
+                        "to_broadcaster_id": target_user_id,
+                        "moderator_id": moderator_id},
+                headers={"Authorization": "Bearer " + token,
+                         "Client-Id": credentials["client_id"]},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "unknown",
+                                  detail="Shoutout outcome is unknown; automatic retry is unsafe.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "unknown",
+                                  detail="Shoutout request outcome is unknown; automatic retry is unsafe.")
+        try:
+            if response.status_code == 204:
+                return DeliveryResult("twitch", "twitch", "sent", detail="Shoutout confirmed by Twitch.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                      detail="Twitch rejected moderator shoutout authorization.")
+            if response.status_code in (400, 404, 422):
+                return DeliveryResult("twitch", "twitch", "rejected",
+                                      detail="Twitch rejected the shoutout target or request.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                      detail="Twitch shoutout cooldown or rate limit is active.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown",
+                                      detail="Shoutout outcome is unknown; automatic retry is unsafe.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Twitch rejected the shoutout request.")
+        finally:
+            _close_response(response)
+
     def ban_user(self, user_id: str, reason: str = "") -> DeliveryResult:
         return self._permanent_ban_operation("ban", user_id, reason)
 
