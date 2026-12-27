@@ -5955,3 +5955,46 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             runtime.event_queue.task_done()
         finally:
             runtime.native_action_service.shutdown()
+
+
+    def test_native_twitch_chat_deletion_checks_active_channel_moderator_and_safety(self):
+        from types import SimpleNamespace
+        from provider_contracts import DeliveryResult, ProviderIdentity
+
+        runtime = self.make_runtime()
+        delete = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
+        adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1",
+            _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "moderator-1",
+            })),
+            delete_chat_message=delete,
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.get = lambda identity: adapter
+
+        denied = runtime._delete_native_twitch_chat_message(
+            "channel-1", "spoofed-moderator", "message-1", lambda: True,
+        )
+        self.assertEqual(denied.status, "permanent_failure")
+        delete.assert_not_called()
+
+        denied = runtime._delete_native_twitch_chat_message(
+            "wrong-channel", "moderator-1", "message-1", lambda: True,
+        )
+        self.assertEqual(denied.status, "permanent_failure")
+        delete.assert_not_called()
+
+        denied = runtime._delete_native_twitch_chat_message(
+            "channel-1", "moderator-1", "message-1", lambda: False,
+        )
+        self.assertEqual(denied.status, "permanent_failure")
+        delete.assert_not_called()
+
+        sent = runtime._delete_native_twitch_chat_message(
+            "channel-1", "moderator-1", "message-1", lambda: True,
+        )
+        self.assertEqual(sent.status, "sent")
+        delete.assert_called_once_with("message-1")
+        runtime.native_action_service.shutdown()
