@@ -1239,3 +1239,8 @@
 ## 2026-12-27 — Reject unsafe Twitch poll and prediction resource IDs
 - Poll and prediction creation acknowledgements now require bounded ASCII resource identifiers containing only letters, digits, underscores or hyphens. Control characters, whitespace and path-like values are treated as ambiguous post-dispatch outcomes rather than confirmed success.
 - Added focused regression coverage for newline-containing poll IDs and slash-containing prediction IDs. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch poll and prediction termination inputs
+- Poll IDs, prediction IDs and winning outcome IDs now use the same bounded safe identifier format enforced on creation acknowledgements. Invalid values are rejected before dispatch, avoiding malformed or ambiguous mutation requests.
+- Added regression coverage proving unsafe IDs never reach the provider callbacks. Tests added, not executed.
