@@ -2522,3 +2522,8 @@
 ## 2026-12-27 — Add complete sample event payload previews
 - Added an expandable JSON preview for each enabled catalogue-backed trigger. The selected trigger's `template_fields` are assembled into nested objects and numeric array indexes, with representative typed values and prototype-pollution path guards. Switching the trigger refreshes the sample.
 - Clearly labels generated payloads as illustrative, not live captured events. Added dashboard contract coverage. Test added, not executed.
+
+
+## 2026-12-27 — Add interactive sample event template tester
+- Added a tester beside the sample payload preview for chat/log/file templates. It resolves bounded dotted paths and numeric array indexes against the selected illustrative event payload and event metadata, formats scalar values like the runtime, and reports unknown or unsupported paths without silently substituting empty values.
+- Test output distinguishes complete sample results from incomplete previews and labels results as illustrative. Added dashboard contract regression. Test added, not executed.
