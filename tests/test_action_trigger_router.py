@@ -7054,3 +7054,39 @@ class TwitchCharityMaximumAmountTests(unittest.TestCase):
         for config in ({"maximum_amount":49},{"minimum_amount":60,"maximum_amount":50},
                        {"maximum_amount":True}):
             self.assertEqual(router.route(event,[action("reject","channel.charity",config=config)]),[])
+
+
+class TwitchRaidChannelDisplayNameFilterTests(unittest.TestCase):
+    def make_event(self, delivery="raid-display-name"):
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.raid", channel_id="200", account_id="200",
+            actor_id="100", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id=delivery, data={"source_channel_id":"100",
+                "source_channel_login":"source_login", "source_channel_name":"Source Name",
+                "target_channel_id":"200", "target_channel_login":"target_login",
+                "target_channel_name":"Target Name", "viewers":25})
+
+    def test_source_and_target_display_names_match_case_insensitively(self):
+        router=NativeActionTriggerRouter()
+        for config in ({"source_channel_name":"source name"},
+                       {"target_channel_name":"TARGET NAME"},
+                       {"source_channel_name":"SOURCE NAME","target_channel_name":"target name"}):
+            self.assertEqual(len(router.route(self.make_event(),
+                [action("match","channel.raid",config=config)])),1)
+
+    def test_display_name_filters_reject_mismatch_missing_and_invalid_values(self):
+        router=NativeActionTriggerRouter()
+        event=self.make_event()
+        for config in ({"source_channel_name":"Other"},
+                       {"target_channel_name":"Other"},
+                       {"source_channel_name":""},
+                       {"target_channel_name":None},
+                       {"source_channel_name":"x"*101}):
+            self.assertEqual(router.route(event,[action("reject","channel.raid",config=config)]),[])
+        missing=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.raid",
+            channel_id="200",account_id="200",actor_id="100",occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="raid-display-name-missing",data={"source_channel_id":"100",
+            "source_channel_login":"source_login","target_channel_id":"200",
+            "target_channel_login":"target_login","viewers":25})
+        self.assertEqual(router.route(missing,[action("reject","channel.raid",
+            config={"source_channel_name":"Source Name"})]),[])
