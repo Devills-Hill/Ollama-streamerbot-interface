@@ -314,3 +314,7 @@
 
 ## 2026-12-27 — Validate Twitch charity campaign URLs
 - Charity campaign logo and website fields now accept null or bounded HTTPS URLs only, rejecting malformed types, credentials, fragments and non-default ports before native events reach runtime consumers. Added focused malformed-URL regressions; tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch charity amount consistency
+- Charity campaign progress/stop events now reject current and target amounts that disagree on currency or decimal precision, preventing downstream totals from being compared or displayed using incompatible units. Added focused regression coverage; tests added, not executed.

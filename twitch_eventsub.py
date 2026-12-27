@@ -1376,6 +1376,11 @@ def normalize_charity_notification(frame: dict[str, Any], *, broadcaster_user_id
                 "target_amount": amount(event.get("charity_target_amount"), "charity target amount")}
         if event_type != "channel.charity_campaign.start":
             data["current_amount"] = amount(event.get("current_amount"), "charity current amount")
+            target_amount = data["target_amount"]
+            current_amount = data["current_amount"]
+            if (target_amount["currency"] != current_amount["currency"]
+                    or target_amount["decimal_places"] != current_amount["decimal_places"]):
+                raise TwitchEventSubError("EventSub charity campaign amounts use inconsistent currencies.")
         occurred_at = _validated_eventsub_timestamp(event.get("started_at") if event_type == "channel.charity_campaign.start" else event.get("stopped_at") if event_type == "channel.charity_campaign.stop" else event.get("started_at"), "charity campaign timestamp")
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id,

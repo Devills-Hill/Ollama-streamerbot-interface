@@ -5976,6 +5976,16 @@ class TwitchCharityEventSubTests(unittest.TestCase):
                 with self.assertRaises(TwitchEventSubError):
                     normalize_charity_notification(frame, broadcaster_user_id="123")
 
+    def test_campaign_rejects_mismatched_amount_currency_or_precision(self):
+        from twitch_eventsub import normalize_charity_notification, TwitchEventSubError
+        for field, key, value in (("current_amount", "currency", "EUR"),
+                                  ("current_amount", "decimal_places", 0)):
+            frame = self.campaign_frame()
+            frame["payload"]["event"][field][key] = value
+            with self.subTest(key=key, value=value):
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_charity_notification(frame, broadcaster_user_id="123")
+
     def test_campaign_progress_normalizes_currency_amounts(self):
         from twitch_eventsub import normalize_charity_notification
         event=normalize_charity_notification(self.campaign_frame(),broadcaster_user_id="123")
