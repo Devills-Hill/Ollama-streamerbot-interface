@@ -4279,6 +4279,39 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             "RuntimeError",
         )
 
+    def test_optional_recovery_history_uses_one_based_attempt_numbers(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def fail_provider(*args, **kwargs):
+            raise RuntimeError("temporary provider failure")
+
+        client._subscribe_optional = fail_provider
+        client._retry_unavailable_optional_subscriptions()
+
+        history = client.diagnostics()["optional_recovery_history"]
+        self.assertEqual(history[0]["result"], "failed")
+        self.assertEqual(history[0]["attempt"], 1)
+
     def test_optional_recovery_recomputes_broadcaster_aggregate_health(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
