@@ -5670,7 +5670,7 @@ class TwitchAutoModSuspiciousUserPayloadValidationRegressionTests(unittest.TestC
         payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
             "broadcaster_user_name": "Streamer", "user_id": "200",
             "user_login": "target", "user_name": "Target",
-            "message": {"id": "message-1", "text": "held message"},
+            "message_id": "message-1", "message": {"text": "held message"},
             "held_at": "2026-12-27T12:00:00Z", "status": "approved"}
         if data:
             payload.update(data)
@@ -5683,7 +5683,7 @@ class TwitchAutoModSuspiciousUserPayloadValidationRegressionTests(unittest.TestC
 
     def test_automod_requires_message_identity_and_text(self):
         trigger = {"type": "channel.chat.message_moderation", "config": {}}
-        self.assertFalse(matches_trigger(trigger, self._automod({"message": {"text": "missing id"}})))
+        self.assertFalse(matches_trigger(trigger, self._automod({"message_id": None})))
 
     def test_automod_rejects_invalid_held_timestamp(self):
         trigger = {"type": "channel.chat.message_moderation", "config": {}}
