@@ -625,3 +625,8 @@
 ## 2026-12-27 — Align Twitch subscription, raid and redemption previews
 - Subscription previews preserve an explicitly configured gifted/non-gifted filter and use the configured actor ID and tier. Raid previews now choose a representative viewer count compatible with either configured bound. Redemption previews select sample cost and input values from configured filters so the preview exercises the intended conditions.
 - Tests not executed.
+
+
+## 2026-12-27 — Expand native Twitch trigger preview coverage
+- Added synthetic preview event mappings and representative payloads for cheers, Hype Train, polls, predictions, goals, charity campaigns, channel updates, stream markers, shoutouts, shared chat, bans and unbans. These previously surfaced as unsupported preview types despite being part of the native trigger catalog. Synthetic payloads remain editable before matching and never execute actions.
+- Tests not executed.
