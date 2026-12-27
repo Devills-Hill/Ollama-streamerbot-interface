@@ -1104,3 +1104,35 @@ class TwitchAutoModMessageIdentifierValidationTests(unittest.TestCase):
         self.assertEqual(result.status, "sent")
         self.assertEqual(self.session.post.call_args.kwargs["json"]["msg_id"], "held-message_123")
 
+
+
+class TwitchChatSettingsAcknowledgementTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "2002",
+            "scopes": ["moderator:manage:chat_settings", "user:manage:chat_color"],
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_chat_settings_mutations_require_empty_204_acknowledgements(self):
+        operations = (
+            (self.client.set_slow_mode, (True, 30), "patch"),
+            (self.client.set_chat_color, ("blue",), "put"),
+            (self.client.set_chat_mode, ("follower", True, 10), "patch"),
+        )
+        for operation, args, method in operations:
+            with self.subTest(operation=operation.__name__):
+                response = FakeResponse(204)
+                getattr(self.session, method).return_value = response
+                self.assertEqual(operation(*args).status, "sent")
+                self.assertTrue(response.closed)
+
+                response = FakeResponse(204, chunks=[b"unexpected"])
+                getattr(self.session, method).return_value = response
+                self.assertEqual(operation(*args).status, "unknown")
+                self.assertTrue(response.closed)
