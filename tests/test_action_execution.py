@@ -1056,6 +1056,37 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("picked").value, {"keep": True})
 
+    def test_core_json_object_entries_lists_key_value_pairs_in_source_order(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        source = {"alpha": 1, "beta": {"enabled": True}, "gamma": None}
+        context = ExecutionContext(variables={"payload": source})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("entries", "core.json.object-entries", {
+                "source_name": "payload", "target_name": "objectEntries",
+            }),
+        ]), context=context)
+        expected = [["alpha", 1], ["beta", {"enabled": True}], ["gamma", None]]
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("objectEntries").value, expected)
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "payload", "target_name": "objectEntries",
+            "entries": expected, "count": 3, "listed": True,
+        })
+        self.assertEqual(context.lookup("payload").value, source)
+
+    def test_core_json_object_entries_rejects_non_object_and_preserves_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": [1], "objectEntries": ["keep"]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("entries", "core.json.object-entries", {
+                "source_name": "payload", "target_name": "objectEntries",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("objectEntries").value, ["keep"])
+
     def test_core_json_get_path_reads_nested_object_and_array_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
