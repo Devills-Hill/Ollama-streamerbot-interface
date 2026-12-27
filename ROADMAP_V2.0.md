@@ -2372,3 +2372,7 @@
 ## 2026-12-27 — Add Core Variable Floor and Ceiling
 - Added `core.variables.floor` and `core.variables.ceiling` to round existing finite numeric variables toward negative and positive infinity respectively. Missing variables, booleans, non-numeric values and non-finite values fail without mutation; bounded integer input avoids unbounded conversion work.
 - Registered both actions in the supported catalogue and added dashboard palette entries, variable-name editors, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Truncate
+- Added `core.variables.truncate` to remove fractional digits toward zero, keeping behavior distinct from floor and ceiling for negative values. Missing variables, booleans, non-numeric values and non-finite values fail without mutation; bounded integer input avoids unbounded conversion work.
+- Registered the action in the supported catalogue and added dashboard palette entry, variable-name editor, quick-add default and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
