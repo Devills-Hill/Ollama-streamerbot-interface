@@ -5200,11 +5200,11 @@ class TwitchEventSubWebSocketClient:
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[{"type": kind, "version": GUEST_STAR_EVENT_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id,
-                                  "moderator_user_id": self.bot_user_id},
+                                  "moderator_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id}}
                     for kind in sorted(GUEST_STAR_EVENT_TYPES)],
                 expected_session_generation=session_generation,
-                moderator_user_id=self.bot_user_id, **common,
+                moderator_user_id=self.broadcaster_user_id, **common,
             )
             if self._stop.is_set():
                 return result
