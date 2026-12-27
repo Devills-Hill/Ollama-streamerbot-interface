@@ -300,7 +300,9 @@ class NativeActionTriggerRouter:
                 "resolution_not_contains", "resolution_equals", "resolution_starts_with",
                 "resolution_ends_with", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.suspicious_user":
-            allowed = common_keys | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
+            allowed = common_keys | {"event_types", "low_trust_status", "user_id", "user_login",
+                "message_contains", "message_not_contains", "message_equals",
+                "message_starts_with", "message_ends_with", "classification"}
         elif trigger.get("type") == "channel.shield_mode":
             allowed = common_keys | {"event_types", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") in {"channel.moderator", "channel.vip"}:
@@ -1506,17 +1508,36 @@ class NativeActionTriggerRouter:
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
-            if "message_contains" in config:
+            message_filter_keys = (
+                "message_contains", "message_not_contains", "message_equals",
+                "message_starts_with", "message_ends_with",
+            )
+            if any(key in config for key in message_filter_keys):
                 message = event.data.get("message")
                 if isinstance(message, Mapping):
                     message = message.get("text")
                 if message is None:
                     message = event.data.get("message_text", event.data.get("text"))
-                needle = config["message_contains"]
-                if (not isinstance(needle, str) or not needle or len(needle) > 500
-                        or not isinstance(message, str)
-                        or needle.casefold() not in message.casefold()):
+                if (not isinstance(message, str) or len(message) > 5000
+                        or any(not isinstance(config[key], str) or not config[key]
+                               or len(config[key]) > 500 for key in message_filter_keys
+                               if key in config)):
                     return False
+                folded_message = message.casefold()
+                for key in message_filter_keys:
+                    if key not in config:
+                        continue
+                    needle = config[key].casefold()
+                    if key == "message_contains" and needle not in folded_message:
+                        return False
+                    if key == "message_not_contains" and needle in folded_message:
+                        return False
+                    if key == "message_equals" and folded_message != needle:
+                        return False
+                    if key == "message_starts_with" and not folded_message.startswith(needle):
+                        return False
+                    if key == "message_ends_with" and not folded_message.endswith(needle):
+                        return False
             if "classification" in config:
                 classification = config["classification"]
                 classifications = event.data.get("types")
