@@ -651,6 +651,44 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(restarted._redemption_status_store.get(
                 "123", "retry-redemption")["status"], "fulfilled")
 
+    def test_malformed_later_record_does_not_partially_apply_helix_page(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            for redemption_id in ("page-first", "page-second"):
+                adapter._redemption_status_store.apply_update(
+                    broadcaster_id="123", redemption_id=redemption_id,
+                    reward_id="456", status="unfulfilled",
+                    delivery_id="seed-" + redemption_id,
+                )
+            adapter._redemption_status_store.save_reconciliation_checkpoint(
+                reward_id="456", redemption_ids=["page-first", "page-second"],
+            )
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": [
+                {"id": "page-first", "status": "FULFILLED", "reward": {"id": "456"}},
+                {"id": "page-second", "status": "FULFILLED", "reward": {"id": "wrong"}},
+            ]}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                with self.assertRaisesRegex(RuntimeError, "mismatched redemption"):
+                    adapter.reconcile_reward_redemptions()
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "page-first")["status"], "unfulfilled")
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "page-second")["status"], "unfulfilled")
+            self.assertEqual(adapter._redemption_status_store.reconciliation_checkpoint(), {
+                "reward_id": "456", "redemption_ids": ["page-first", "page-second"],
+            })
+
     def test_concurrent_reconciliation_calls_are_serialized(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
