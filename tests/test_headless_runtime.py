@@ -4557,7 +4557,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         try:
             for kwargs in (
                 {"first": 0}, {"first": 51}, {"first": True},
-                {"status": "PENDING"}, {"after": "bad cursor\n"},
+                {"status": "PENDING"}, {"status": None, "redemption_id": "redemption-1"},
+                {"after": "bad cursor\n"},
                 {"reward_id": ""},
             ):
                 with self.subTest(kwargs=kwargs):
@@ -6926,11 +6927,11 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
 
         self.assertEqual(runtime.list_twitch_custom_reward_redemptions(
-            "channel-1", "reward-1", status="UNFULFILLED", first=25, after="cursor-prev",
+            "channel-1", "reward-1", status=None, first=25, after="cursor-prev",
             redemption_id="redemption-42",
         ), page)
         lookup.assert_called_once_with(
-            "reward-1", status="UNFULFILLED", first=25, after="cursor-prev",
+            "reward-1", status=None, first=25, after="cursor-prev",
             redemption_id="redemption-42",
         )
 
