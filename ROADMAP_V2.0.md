@@ -1,3 +1,6 @@
+## 2026-12-27 — Core JSON array membership
+- Added `core.json.array-contains` to test exact JSON-value membership and publish a boolean destination variable plus structured result. Includes cancellation, strict config validation, persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
+
 ## 2026-12-27 — Core JSON array uniqueness
 - Added `core.json.array-unique` with stable first-occurrence ordering, JSON structural deduplication, bounded serialization, cancellation and structured duplicate counts. Integrated persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
 
