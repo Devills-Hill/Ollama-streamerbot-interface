@@ -630,3 +630,7 @@
 ## 2026-12-27 — Expand native Twitch trigger preview coverage
 - Added synthetic preview event mappings and representative payloads for cheers, Hype Train, polls, predictions, goals, charity campaigns, channel updates, stream markers, shoutouts, shared chat, bans and unbans. These previously surfaced as unsupported preview types despite being part of the native trigger catalog. Synthetic payloads remain editable before matching and never execute actions.
 - Tests not executed.
+
+
+## 2026-12-27 — Repair native Twitch trigger preview fixtures
+- Expanded synthetic Hype Train, poll, prediction, stream-marker, shoutout, shared-chat and moderation payloads so match previews include the normalized identity, lifecycle and participant fields expected by the native event contracts. Poll choices and prediction outcomes now contain representative per-option data; shared chat is no longer previewed with an invalid empty participant list. Tests not executed.
