@@ -14,7 +14,7 @@
 | Create Stream Marker | Optional description; success, marker ID, creation time, description and VOD position outputs. Requires VOD availability. | No stream-marker action or Helix marker transport identified. |
 | Set Channel Branded Content | Enabled/Disabled/Toggle state; success output. | No channel branded-content action or transport identified. |
 | Set Channel Game | String or selected game source; resolve game name/ID/box art; success and game outputs. | Native Helix client currently resolves viewer identities and reads channel metadata; no game catalogue lookup or channel-category mutation identified. |
-| Set Channel Title | New title; success output. | No channel-information update action or transport identified. |
+| Set Channel Title | New title; success output. | Implemented as `twitch.channel.set_title` using the matching broadcaster's optional `channel:manage:broadcast` grant and Helix Modify Channel Information. Confirmed and unknown outcomes are exposed separately; ambiguous writes are never retried automatically. Focused regressions added; execution pending. |
 
 ## Existing native capabilities and limits
 
@@ -37,7 +37,7 @@
 
 1. Add a reusable, bounded Helix channel/stream read layer with explicit broadcaster identity and offline semantics.
 2. Implement viewer-count retrieval as a read-only capability and test online/offline/mismatched/duplicate response cases.
-3. Add channel-title and category mutations with canonical ID resolution, authorization, verified acknowledgement and unknown-outcome handling.
+3. Add category mutation with canonical game-ID resolution, broadcaster authorization, verified acknowledgement and unknown-outcome handling. Channel-title mutation is now implemented.
 4. Add clip and marker creation as distinct side-effecting capabilities with duplicate-creation protections and output-variable contracts.
 5. Add branded-content state only after the current-state read and toggle concurrency semantics are defined.
 6. Register each executor and publish editor support only after end-to-end tests prove schema, identity, transport, outputs and failure handling.
@@ -54,3 +54,11 @@
 - Current `action_definitions.py`, `action_execution.py`, `twitch_helix.py`, `twitch_eventsub.py` and `provider_contracts.py` on `develop`.
 
 The public channel metadata read path is implemented as `twitch.channel.info`; current live viewer count is implemented as `twitch.channel.viewer_count`. Both are wired through `HeadlessChatbotRuntime` and `NativeActionService`, validated in action definitions, and exposed in the Actions editor. Both remain untested. Viewer count closes the Add Viewer Count read operation only; the remaining channel mutation/clip/marker operations are still outstanding. Official endpoint contract: https://dev.twitch.tv/docs/api/reference/channels. No tests were executed.
+
+
+## 2026-12-27 implementation update
+
+- Added `twitch.channel.set_title` across Helix transport, broadcaster OAuth scope request, runtime identity/scope gate, Native Actions executor, persisted definition validation and dashboard editor/catalogue.
+- The action requires the token's Twitch user ID to match the requested broadcaster and `channel:manage:broadcast` to be present. The scope is optional at authorization time, so existing broadcaster grants remain valid; users must reconnect to grant it before using the action.
+- A transport failure or HTTP 5xx is surfaced as an unknown outcome and must be manually verified before retry. HTTP 204 is the only success acknowledgement.
+- Focused Helix, executor, definition and UI regressions were added but not executed in this connector-only session.
