@@ -216,3 +216,5 @@
 
 ## 2026-12-27 — Preserve moderator identity as actor on moderation decisions
 - Native Twitch warning and unban-request resolution dispatch now prefer the moderator identity over the affected user when deriving the shared Action actor_id. Expanded the runtime dispatch fixture to assert the warning actor/target distinction. Tests not executed.
+\n\n## 2026-12-27 — Preserve moderator actor on native ban/unban Actions
+- Corrected dedicated Twitch Ban/Unban dispatch to identify the moderator as the event actor while retaining the affected user in `user_id`. Added a focused runtime regression for both event types. Tests added, not executed.

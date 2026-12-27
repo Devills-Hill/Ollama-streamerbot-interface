@@ -4737,7 +4737,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._dispatch_native_action_event(NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.ban" if event_type.casefold() == "ban" else "channel.unban",
                     channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
-                    actor_id=user.get("userId") if isinstance(user.get("userId"), str) else None,
+                    actor_id=moderator.get("userId") if isinstance(moderator.get("userId"), str) else None,
                     occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                     delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                     data={"broadcaster_user_id": data["meta"].get("channel_id"), "user_id": user.get("userId"),

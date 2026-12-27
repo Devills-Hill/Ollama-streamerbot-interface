@@ -1231,6 +1231,41 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertNotIn("meta", normalized.data)
         runtime.native_action_service.shutdown()
 
+    def test_native_ban_and_unban_actions_use_moderator_as_actor(self):
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
+        runtime.native_action_service.dispatch_event = Mock()
+        generation = runtime.session_generation
+        for event_type, expected in (("Ban", "channel.ban"), ("Unban", "channel.unban")):
+            runtime.native_action_service.dispatch_event.reset_mock()
+            event = {
+                "timestamp": "2026-12-27T12:15:00Z",
+                "source": "Twitch",
+                "type": event_type,
+                "delivery_id": f"{event_type.lower()}-delivery",
+                "data": {
+                    "user": {"userId": "affected-user", "userName": "Affected"},
+                    "moderator": {"userId": "moderator-actor", "userName": "Moderator"},
+                    "meta": {
+                        "provider": "twitch", "channel_id": "channel-1",
+                        "account_id": "channel-1",
+                    },
+                },
+            }
+            runtime._handle_event(event, generation)
+            runtime.native_action_service.dispatch_event.assert_called_once()
+            normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+            self.assertIsInstance(normalized, NormalizedEvent)
+            self.assertEqual(normalized.event_type, expected)
+            self.assertEqual(normalized.actor_id, "moderator-actor")
+            self.assertEqual(normalized.data["user_id"], "affected-user")
+            self.assertEqual(normalized.data["moderator_user_id"], "moderator-actor")
+        runtime.native_action_service.shutdown()
+
     def test_native_reward_redemption_dispatches_to_action_triggers(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
