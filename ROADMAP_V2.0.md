@@ -1,4 +1,5 @@
 
+- Synchronized Twitch EventSub scheduler run/alternation metrics with the status lock so dashboard snapshots cannot race unsynchronized counter updates.
 - Hardened manual Twitch EventSub recovery wakeups: scheduling and worker consumption now share the status lock, preventing a concurrent retry request from being lost during `Event.clear()`.
 ## 2026-12-27 — Native Twitch moderation runtime and triggers
 - Connected the moderation subscription family to the active broadcaster EventSub session and its revocation/recovery tracking. Added provider-envelope mapping regression coverage for ban notifications.
