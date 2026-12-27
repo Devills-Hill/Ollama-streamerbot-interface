@@ -1665,3 +1665,13 @@ class TwitchAutoModTriggerTests(unittest.TestCase):
             self.assertEqual(router.route(event,[action("bad-automod","twitch.automod.message.hold",config=config)]),[])
         foreign=NormalizedEvent(provider="kick",platform="kick",event_type="automod.message.hold",channel_id="100",actor_id="200",occurred_at=None,delivery_id="automod-foreign",data={"category":"SPAM","level":1,"message":{"text":"hello"}})
         self.assertEqual(router.route(foreign,[action("foreign-automod","twitch.automod.message.hold")]),[])
+
+
+class TwitchHypeTrainTriggerTests(unittest.TestCase):
+    def test_hype_train_event_and_threshold_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.hype_train.progress", channel_id="100", actor_id=None, occurred_at=None, delivery_id="hype-router-1", data={"broadcaster_user_id":"100","id":"train-1","level":3,"total":900,"progress":500})
+        router = NativeActionTriggerRouter()
+        matching = action("hype", "channel.hype_train", config={"event_types":["progress"],"minimum_level":2,"minimum_total":800})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        self.assertEqual(router.route(event, [action("hype-no", "channel.hype_train", config={"event_types":["end"]})]), [])
+        self.assertEqual(router.route(event, [action("hype-invalid", "channel.hype_train", config={"minimum_level":True})]), [])
