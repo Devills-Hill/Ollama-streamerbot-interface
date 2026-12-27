@@ -1,3 +1,8 @@
+## 2026-12-27 — Bind Shield Mode actor to moderator identity
+
+- Native Twitch Shield Mode triggers now require the normalized event actor ID to equal the validated EventSub moderator ID, in addition to broadcaster scope and moderator filters.
+- Added regression coverage for mismatched and matching actor identities. Tests added, not executed.
+
 ## 2026-12-27 — Add suspicious-user classification set filters
 
 - Native Twitch suspicious-user triggers now support any/all/none matching across the event's classification list, while retaining the existing exact single-classification filter.
