@@ -3118,7 +3118,7 @@ class TwitchEventSubWebSocketClient:
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
             if (isinstance(schema_version, bool) or not isinstance(schema_version, int)
-                    or schema_version not in {1, 2, 3, 4}
+                    or schema_version not in {1, 2, 3, 4, 5}
                     or not isinstance(records, list) or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
@@ -3157,6 +3157,28 @@ class TwitchEventSubWebSocketClient:
                         or any(character not in "0123456789abcdef" for character in fingerprint)):
                     raise ValueError("invalid_document")
                 validated_fingerprints.append(fingerprint)
+            pending_admissions = document.get("pending_notification_admissions", []) if schema_version >= 5 else []
+            if not isinstance(pending_admissions, list) or len(pending_admissions) > self._notification_pending_admission_limit:
+                raise ValueError("invalid_document")
+            validated_pending_admissions = []
+            seen_delivery_ids = set()
+            for item in pending_admissions:
+                if not isinstance(item, dict):
+                    raise ValueError("invalid_record")
+                delivery_id, fingerprint, event = item.get("delivery_id"), item.get("fingerprint"), item.get("event")
+                if (not isinstance(delivery_id, str) or not 1 <= len(delivery_id) <= 256
+                        or not delivery_id.isascii()
+                        or any(ord(char) < 33 or ord(char) > 126 for char in delivery_id)
+                        or delivery_id in seen_delivery_ids
+                        or not isinstance(fingerprint, str) or len(fingerprint) != 64
+                        or any(char not in "0123456789abcdef" for char in fingerprint)
+                        or not isinstance(event, dict)):
+                    raise ValueError("invalid_record")
+                encoded_event = json.dumps(event, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                if len(encoded_event) > 16384:
+                    raise ValueError("invalid_record")
+                seen_delivery_ids.add(delivery_id)
+                validated_pending_admissions.append((delivery_id, event, fingerprint))
             recovery_history = document.get("optional_recovery_history_archive", []) if schema_version >= 4 else []
             if not isinstance(recovery_history, list) or len(recovery_history) > 128:
                 raise ValueError("invalid_document")
@@ -3193,6 +3215,10 @@ class TwitchEventSubWebSocketClient:
             self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
             self._notification_persisted_fingerprints = OrderedDict(
                 (fingerprint, None) for fingerprint in validated_fingerprints
+            )
+            self._notification_pending_admissions = OrderedDict(
+                (delivery_id, (event, fingerprint))
+                for delivery_id, event, fingerprint in validated_pending_admissions
             )
             self._optional_recovery_history_archive = validated_recovery_history
             # Rehydrate the session-facing window from durable records too.
@@ -3240,7 +3266,7 @@ class TwitchEventSubWebSocketClient:
                 if path.is_symlink():
                     raise ValueError("unsafe_file")
                 document = {
-                    "schema_version": 4,
+                    "schema_version": 5,
                     "transition_count": self._connection_transition_count,
                     "records": self._connection_history[-64:],
                     "notification_metrics": {
@@ -3250,6 +3276,10 @@ class TwitchEventSubWebSocketClient:
                         "duplicates_suppressed": self._notification_duplicate_count,
                     },
                     "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
+                    "pending_notification_admissions": [
+                        {"delivery_id": delivery_id, "event": event, "fingerprint": fingerprint}
+                        for delivery_id, (event, fingerprint) in self._notification_pending_admissions.items()
+                    ],
                     "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
                 }
                 encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
