@@ -1,3 +1,6 @@
+## 2026-12-27 — Verify redemption retry recovery
+- Added regression coverage for clearing the exponential retry penalty after a successful reconciliation, alongside the first-failure delay test. Tests not executed.
+
 ## 2026-12-27 — Back off repeated redemption recovery failures
 - The background reconciliation worker now exponentially increases its retry delay after consecutive failures, capped at one hour, and resets to the configured interval after success. Added a focused scheduler regression test. Tests not executed.
 
