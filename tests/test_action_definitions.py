@@ -1583,3 +1583,29 @@ class MalformedTriggerTypeDefinitionTests(unittest.TestCase):
             "enabled": True, "config": {},
         }]
         self.assertEqual(validate_action_definition(definition)["triggers"][0]["type"], "chat.message")
+
+
+class TwitchStreamScheduleDefinitionTests(unittest.TestCase):
+    def test_schedule_action_validates_optional_cursor_and_output_prefix(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "schedule", "type": "twitch.channel.schedule", "enabled": True,
+            "config": {"broadcaster_id": "123", "cursor": "opaque-cursor_1",
+                       "variable_name": "nextSchedule"},
+        }]
+        normalized = validate_action_definition(item)
+        self.assertEqual(normalized["subactions"][0]["config"]["cursor"], "opaque-cursor_1")
+        self.assertEqual(normalized["subactions"][0]["config"]["variable_name"], "nextSchedule")
+        for config in (
+            {"broadcaster_id": "abc"},
+            {"cursor": "contains whitespace"},
+            {"cursor": "x" * 513},
+            {"unexpected": True},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "bad-schedule", "type": "twitch.channel.schedule", "enabled": True,
+                "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)

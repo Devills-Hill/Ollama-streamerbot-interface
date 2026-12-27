@@ -479,6 +479,26 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
 
 
 
+        if kind == "twitch.channel.schedule":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            cursor = config.get("cursor")
+            if cursor is not None:
+                cursor = _bounded_text(cursor, "Twitch schedule pagination cursor", 512)
+                if not cursor.isascii() or any(ord(ch) < 33 or ord(ch) > 126 for ch in cursor):
+                    raise ValueError("Twitch schedule cursor must contain printable non-space ASCII characters.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchSchedule"), "Twitch schedule output variable", 48)
+            if set(config) - {"broadcaster_id", "cursor", "variable_name"}:
+                raise ValueError("Twitch stream schedule contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            if cursor is not None:
+                config["cursor"] = cursor
+            config["variable_name"] = variable_name
+
         if kind == "twitch.stream_marker.create":
             bid=config.get("broadcaster_id")
             if bid is not None:
