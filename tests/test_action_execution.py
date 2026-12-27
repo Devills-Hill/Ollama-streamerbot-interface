@@ -2064,6 +2064,36 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
             self.assertEqual(context.lookup("result").value, "keep")
 
+    def test_core_text_join_joins_text_items_and_can_skip_empty_items(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"parts": ["alpha", "", "beta"]})
+        config = {"source_name": "parts", "target_name": "joined",
+                  "delimiter": " | ", "skip_empty": True}
+        result = ActionExecutionEngine(registry).execute(action([
+            step("join", "core.text.join", config),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("joined").value, "alpha | beta")
+
+    def test_core_text_join_rejects_non_text_and_oversized_results_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"parts": ["ok", 7], "joined": "keep"})
+        config = {"source_name": "parts", "target_name": "joined",
+                  "delimiter": ",", "skip_empty": False}
+        result = ActionExecutionEngine(registry).execute(action([
+            step("join", "core.text.join", config),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("joined").value, "keep")
+        context.variables.set("parts", ["x" * 9000, "y" * 9000])
+        result = ActionExecutionEngine(registry).execute(action([
+            step("join", "core.text.join", config),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("joined").value, "keep")
+
     def test_core_text_transform_supports_common_operations_and_bounded_output(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
