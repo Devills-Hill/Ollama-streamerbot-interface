@@ -1245,12 +1245,46 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(kinds, {"create", "receive"})
                     or kind not in kinds):
                 return False
+            viewers = event.data.get("viewer_count")
+            if (isinstance(viewers, bool) or not isinstance(viewers, int)
+                    or not 0 <= viewers <= 10_000_000):
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for id_key, login_key in (
+                    ("broadcaster_user_id", "broadcaster_user_login"),
+                    ("from_broadcaster_user_id", "from_broadcaster_user_login"),
+                    ("to_broadcaster_user_id", "to_broadcaster_user_login"),
+                    ("moderator_user_id", "moderator_user_login")):
+                if id_key in event.data and not _is_twitch_user_id(event.data[id_key]):
+                    return False
+                if login_key in event.data and (
+                        not isinstance(event.data[login_key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
+                                            event.data[login_key], flags=re.ASCII)):
+                    return False
+            for name_key in ("broadcaster_user_name", "from_broadcaster_user_name",
+                             "to_broadcaster_user_name", "moderator_user_name"):
+                if name_key in event.data:
+                    display_name = event.data[name_key]
+                    if (not isinstance(display_name, str) or not display_name.strip()
+                            or len(display_name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
+                        return False
+            if "started_at" in event.data and (
+                    not isinstance(event.data["started_at"], str)
+                    or len(event.data["started_at"]) > 64
+                    or not re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                        event.data["started_at"], flags=re.ASCII)):
+                return False
             if "minimum_viewers" in config:
-                minimum, viewers = config["minimum_viewers"], event.data.get("viewer_count")
+                minimum = config["minimum_viewers"]
                 if (isinstance(minimum, bool) or not isinstance(minimum, int)
-                        or not 0 <= minimum <= 10_000_000
-                        or isinstance(viewers, bool) or not isinstance(viewers, int)
-                        or not 0 <= viewers <= 10_000_000 or viewers < minimum):
+                        or not 0 <= minimum <= 10_000_000 or viewers < minimum):
                     return False
             for id_key, login_key in (
                     ("from_broadcaster_user_id", "from_broadcaster_user_login"),
