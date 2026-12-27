@@ -433,7 +433,9 @@ class NativeDispatchService:
         """
         if not _valid_delivery_identity(provider_delivery_id):
             return False, "delivery_identity_missing"
-        if not isinstance(message, str) or not message.strip() or len(message) > 500:
+        if (type(message) is not str or not message.strip() or len(message) > 500
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in message)):
             return False, "invalid_message"
         if not isinstance(profiles, list):
             return False, "invalid_profiles"
