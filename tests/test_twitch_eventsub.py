@@ -5541,7 +5541,7 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
             client._session_generation = 4
         client._keepalive_timeout = 60
         dispatched = []
-        client._handle_frame = lambda frame: dispatched.append(frame)
+        client._handle_frame = lambda frame, **kwargs: dispatched.append((frame, kwargs))
 
         def read_then_replace(_sock):
             with client._status_lock:
@@ -5552,6 +5552,9 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
         client._read_json = read_then_replace
         client._serve(object())
 
+        self.assertEqual(dispatched, [])
+        # The reader must carry the generation it captured into the final
+        # admission boundary; a pre-dispatch check alone is not sufficient.
         self.assertEqual(dispatched, [])
     def test_retired_generation_is_rejected_at_notification_admission(self):
         client = TwitchEventSubWebSocketClient(
