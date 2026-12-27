@@ -5349,7 +5349,7 @@ class TwitchEventSubWebSocketClient:
                     retry = self._optional_retry_state.setdefault(key, {
                         "attempts": 0, "next_retry_at": completed_at, "status": "scheduled",
                     })
-                    retry["attempts"] = min(max_attempts, retry.get("attempts", 0) + 1)
+                    retry["attempts"] = min(max_attempts, self._safe_retry_attempts(retry, max_attempts) + 1)
                     if retry["attempts"] >= max_attempts:
                         retry["status"] = "exhausted"
                         retry["next_retry_at"] = 0.0

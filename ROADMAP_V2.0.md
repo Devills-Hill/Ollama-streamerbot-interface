@@ -846,3 +846,7 @@
 
 ## 2026-12-27 — Harden Twitch chat-mode input validation
 - Chat-mode transport now rejects non-string mode values before dictionary membership checks, preventing malformed direct/provider calls from raising TypeError instead of returning a classified rejection. Added list/dict regression cases. Tests added; execution pending.
+
+
+## 2026-12-27 — Normalize optional retry attempt increments
+- Optional recovery now normalizes the stored attempt counter before incrementing it, preventing malformed persisted/in-memory retry metadata from raising during recovery bookkeeping. Existing safe bounds are preserved.
