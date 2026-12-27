@@ -673,6 +673,33 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertIs(context.variables.lookup("enabled").value, True)
         self.assertEqual(context.variables.lookup("bad").value, float("inf"))
 
+    def test_core_variable_power_supports_integer_fractional_and_negative_exponents(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"coins": 3, "fraction": 9.0, "negative": 2})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("power", "core.variables.power", {"name": "coins", "amount": 3}),
+            step("power-fraction", "core.variables.power", {"name": "fraction", "amount": 0.5}),
+            step("power-negative", "core.variables.power", {"name": "negative", "amount": -2}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("coins").value, 27)
+        self.assertEqual(context.variables.lookup("fraction").value, 3.0)
+        self.assertEqual(context.variables.lookup("negative").value, 0.25)
+
+    def test_core_variable_power_rejects_missing_boolean_complex_and_unbounded_results(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"enabled": True, "negative": -2, "large": 2})
+        for name, exponent in (("missing", 2), ("enabled", 2), ("negative", 0.5), ("large", 1025)):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("power-invalid", "core.variables.power", {"name": name, "amount": exponent}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+        self.assertEqual(context.variables.lookup("negative").value, -2)
+        self.assertEqual(context.variables.lookup("large").value, 2)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
