@@ -257,3 +257,14 @@ def test_core_variable_divide_is_available_in_dashboard_editor():
     assert 'step.type==="core.variables.divide"?"Divide by":"Increment by"' in app
     assert '"core.variables.divide":{purpose:"Divides a numeric execution variable."' in app
     assert 'type==="core.variables.divide")config={name:value||"counter",amount:1}' in app
+
+
+def test_core_variable_modulo_is_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.modulo">Core · Modulo execution variable</option>' in html
+    assert 'step.type==="core.variables.modulo"' in app
+    assert 'step.type==="core.variables.modulo"?"Modulo divisor":"Increment amount"' in app
+    assert 'step.type==="core.variables.modulo"?"Modulo by":"Increment by"' in app
+    assert '"core.variables.modulo":{purpose:"Stores the remainder after dividing a numeric execution variable."' in app
+    assert 'type==="core.variables.modulo")config={name:value||"counter",amount:1}' in app
