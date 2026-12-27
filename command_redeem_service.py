@@ -322,7 +322,9 @@ class NativeDispatchService:
         with self._worker_lock:
             workers = list(self._workers)
             if not workers:
-                return True
+                # Events may be admitted before consumers are started. Do not
+                # report a successful drain while those items remain queued.
+                return self.queue.size == 0
             self._worker_draining = True
             self._worker_stop.set()
         deadline = time.monotonic() + float(timeout)
