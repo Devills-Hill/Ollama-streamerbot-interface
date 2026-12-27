@@ -102,7 +102,7 @@ from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twit
 from provider_registry import ProviderRegistry
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage, ProviderLifecycleState
 from twitch_credentials import read_twitch_credentials
-from twitch_user_oauth import REQUIRED_BROADCASTER_SCOPES, TwitchUserOAuthClient
+from twitch_user_oauth import OPTIONAL_MODERATOR_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchUserOAuthClient
 from twitch_app_token import TwitchAppTokenProvider
 from twitch_helix import TwitchHelixClient
 from command_redeem_profiles import EventRollStore, ProfileStore, render_template
@@ -1058,7 +1058,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "moderator:manage:blocked_terms",
                     "moderator:manage:automod_settings",
                     "moderator:manage:automod",
-                }),
+                }) | OPTIONAL_MODERATOR_SCOPES,
             ),
             on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
             on_status=lambda state, detail="": self._native_twitch_status(

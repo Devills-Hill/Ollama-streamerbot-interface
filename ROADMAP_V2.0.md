@@ -768,3 +768,6 @@
 
 ## 2026-12-27 — Expose Twitch chat username color as a guarded Native Action
 - Wired named-color Helix transport through the native adapter, moderator-identity/scope/safety-checked runtime, Action executor, strict persisted-definition validation, dashboard editor and workflow palette. Added definition and runtime authorization regressions; tests added, not executed.
+
+## 2026-12-27 — Complete Twitch chat-color OAuth and Action coverage
+- Corrected scope placement: `user:manage:chat_color` is requested by the dedicated moderator grant, remains optional, and is not mixed into broadcaster OAuth scopes. Added Action executor success, safety/identity rejection and ambiguous-outcome tests, plus OAuth scope assertions. Tests added, not executed.

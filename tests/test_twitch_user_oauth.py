@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 from twitch_credentials import save_twitch_credentials
 from twitch_user_oauth import (
-    REQUIRED_CHAT_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
+    OPTIONAL_MODERATOR_SCOPES, OPTIONAL_BROADCASTER_SCOPES, REQUIRED_CHAT_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
     TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,
 )
 

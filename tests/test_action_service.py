@@ -4289,3 +4289,68 @@ class TwitchAutoModAndBlockedTermActionServiceTests(unittest.TestCase):
                 self.assertEqual(calls, [])
             finally:
                 service.shutdown()
+
+
+class TwitchChatColorActionTests(unittest.TestCase):
+    def test_chat_color_action_dispatches_only_with_moderator_identity_and_live_safety(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_chat_color_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                executor = service.executors.get("twitch.chat.color.set")
+                result = executor({"color": "hot_pink"}, context, threading.Event())
+                self.assertTrue(result.has_result)
+                self.assertEqual(calls[0][:2], ("2002", "hot_pink"))
+                self.assertTrue(calls[0][2]())
+                self.assertEqual(result.result["operation"], "chat_color")
+                self.assertEqual(result.result["color"], "hot_pink")
+
+                denied = ExecutionContext(
+                    arguments={"moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: False},
+                )
+                self.assertFalse(executor({"color": "blue"}, denied, threading.Event()).has_result)
+                missing_identity = ExecutionContext(
+                    arguments={}, metadata={"_native_action_safety_check": lambda: True},
+                )
+                self.assertFalse(executor({"color": "blue"}, missing_identity, threading.Event()).has_result)
+                self.assertFalse(executor({"color": "#ffffff"}, context, threading.Event()).has_result)
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()
+
+    def test_chat_color_action_marks_callback_exception_as_unknown_without_retry(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            def fail(*args):
+                calls.append(args)
+                raise TimeoutError("simulated uncertain transport")
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_chat_color_update=fail,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                result = service.executors.get("twitch.chat.color.set")(
+                    {"color": "blue"}, context, threading.Event(),
+                )
+                self.assertFalse(result.has_result)
+                self.assertIn("outcome is unknown", result.error.lower())
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()
