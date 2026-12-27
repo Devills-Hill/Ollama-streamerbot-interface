@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch blocked terms
+- Added guarded add/remove blocked-term actions backed by moderator-authorized Helix operations, strict creation/removal acknowledgement handling, active broadcaster/moderator checks, runtime safety and emergency-stop interlocks. Focused tests added; not executed.
+
 ## 2026-12-27 — Native Twitch Shield Mode
 - Added a guarded `twitch.shield_mode.set` action and moderator-authorized Helix Shield Mode activation/deactivation with strict response-state verification, active broadcaster/moderator checks, safety/emergency-stop interlocks and ambiguous-outcome retry suppression. Focused tests pending.
 
