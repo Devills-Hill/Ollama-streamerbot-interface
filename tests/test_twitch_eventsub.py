@@ -6048,3 +6048,19 @@ class TwitchModeratorRoleEventSubTests(unittest.TestCase):
             normalize_moderator_role_notification(
                 self._frame("channel.moderator.remove", dict(event, user_id="bad id")),
                 broadcaster_user_id="100")
+
+
+class TwitchVIPRoleEventSubTests(unittest.TestCase):
+    def test_normalizes_vip_added_and_removed(self):
+        from twitch_eventsub import normalize_vip_notification
+        event = {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "user_id": "300",
+            "user_login": "newvip", "user_name": "NewVIP"}
+        for event_type in ("channel.vip.add", "channel.vip.remove"):
+            normalized = normalize_vip_notification({
+                "metadata": {"message_id": "vip-role-1", "message_type": "notification",
+                    "message_timestamp": "2026-12-27T03:30:00Z",
+                    "subscription_type": event_type, "subscription_version": "1"},
+                "payload": {"event": event}}, broadcaster_user_id="100")
+            self.assertEqual(normalized.event_type, event_type)
+            self.assertEqual(normalized.actor_id, "300")
