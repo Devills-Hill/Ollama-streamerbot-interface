@@ -1195,3 +1195,70 @@ class TwitchUserIdentityParserValidationTests(unittest.TestCase):
                 with self.assertRaises(TwitchHelixRequestError):
                     self.client.get_users(logins=["someuser"])
                 self.assertTrue(self.session.response.closed)
+ 
+    def test_update_custom_reward_sends_validated_patch_and_returns_minimal_result(self):
+        self.response.payload = {"data": [{
+            "id": "reward-1", "broadcaster_id": "123", "title": "New title",
+            "cost": 250,
+        }]}
+        result = self.client.update_custom_reward(
+            "123", "reward-1", "broadcaster-token", {"title": "New title", "cost": 250})
+        self.assertEqual(result, {
+            "id": "reward-1", "broadcaster_id": "123", "title": "New title", "cost": 250,
+        })
+        method, url, kwargs = self.session.calls[0]
+        self.assertEqual(method, "PATCH")
+        self.assertEqual(url, "https://api.twitch.tv/helix/channel_points/custom_rewards")
+        self.assertEqual(kwargs["json"], {"title": "New title", "cost": 250})
+        self.assertTrue(self.response.closed)
+
+    def test_update_custom_reward_rejects_invalid_fields_before_request(self):
+        for updates in ({}, {"title": "x" * 46}, {"cost": True}, {"is_enabled": 1},
+                        {"unknown": "value"}, {"background_color": "purple"}):
+            with self.subTest(updates=updates):
+                with self.assertRaises(ValueError):
+                    self.client.update_custom_reward("123", "reward-1", "token", updates)
+        self.assertEqual(self.session.calls, [])
+
+    def test_update_custom_reward_redemption_fulfills_or_cancels_exact_redemption(self):
+        self.response.payload = {"data": [{
+            "id": "redemption-1", "broadcaster_id": "123", "status": "FULFILLED",
+            "reward": {"id": "reward-1"},
+        }]}
+        result = self.client.update_custom_reward_redemption(
+            "123", "reward-1", "redemption-1", "FULFILLED", "broadcaster-token")
+        self.assertEqual(result, {
+            "id": "redemption-1", "reward_id": "reward-1",
+            "broadcaster_id": "123", "status": "FULFILLED",
+        })
+        method, url, kwargs = self.session.calls[0]
+        self.assertEqual(method, "PATCH")
+        self.assertEqual(url, "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions")
+        self.assertEqual(kwargs["params"], [
+            ("broadcaster_id", "123"), ("reward_id", "reward-1"), ("id", "redemption-1")])
+        self.assertEqual(kwargs["json"], {"status": "FULFILLED"})
+        self.assertTrue(self.response.closed)
+
+    def test_update_custom_reward_redemption_rejects_invalid_status_and_identity(self):
+        for args in (
+            ("abc", "reward-1", "redemption-1", "FULFILLED", "token"),
+            ("123", "reward-1", "redemption-1", "PENDING", "token"),
+            ("123", "reward-1", "redemption-1", "CANCELED", ""),
+        ):
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    self.client.update_custom_reward_redemption(*args)
+        self.assertEqual(self.session.calls, [])
+
+    def test_reward_mutations_do_not_retry_ambiguous_server_outcomes(self):
+        self.response.status_code = 503
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.update_custom_reward("123", "reward-1", "token", {"title": "Updated"})
+        self.assertTrue(self.response.closed)
+        self.response.status_code = 503
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.update_custom_reward_redemption(
+                "123", "reward-1", "redemption-1", "CANCELED", "token")
+        self.assertTrue(self.response.closed)
+        self.response.status_code = 200
+

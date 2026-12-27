@@ -565,3 +565,7 @@
 
 ## 2026-12-27 — Expose native Twitch custom reward discovery in runtime
 - Added a headless runtime boundary for custom reward discovery, requiring the active broadcaster session, matching broadcaster OAuth identity, and either redemption-read or redemption-management scope. Supports the manageable-only filter and rechecks session identity before the Helix call. Added focused scope, identity, filter and input regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Native Twitch reward and redemption mutations
+- Added Helix custom reward editing and single-redemption fulfil/cancel operations. Both validate identities, fields and statuses, require a single PATCH acknowledgement, map missing authorization/rate limits, and classify transport/5xx/unreadable acknowledgements as unknown outcomes to prevent blind retries. Added focused transport and validation tests. Not executed.
