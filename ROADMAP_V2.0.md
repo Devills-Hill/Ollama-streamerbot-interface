@@ -1,3 +1,6 @@
+## 2026-12-27 — Complete exact redemption ID trigger configuration
+- Added bounded redemption_id support to persisted Native Action trigger definitions, exposed it in the dashboard editor, and fed the configured ID into synthetic match previews. Added definition and editor regression coverage. Tests added, not executed.
+
 ## 2026-12-27 — Enforce Twitch redemption identity filters
 - Native reward-redemption triggers now enforce configured redemption IDs and redeemer display names instead of silently ignoring those filters; malformed or empty identity filters fail closed. Added matching, mismatch and invalid-value regression cases. Tests added, not executed.
 
