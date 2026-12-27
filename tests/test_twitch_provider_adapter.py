@@ -470,7 +470,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "fulfilled")
             self.assertEqual(request.call_args.kwargs["params"][-1], ("id", "redemption-1"))
-            self.assertIn(("status", "FULFILLED"), request.call_args.kwargs["params"])
+            self.assertNotIn("status", [key for key, _ in request.call_args.kwargs["params"]])
             response.close.assert_called_once()
 
 
@@ -746,7 +746,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "unfulfilled")
 
-    def test_helix_reconciliation_rotates_required_status_filter_and_rejects_mismatch(self):
+    def test_helix_reconciliation_fetches_any_status_for_known_redemption_ids(self):
         import json
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
@@ -777,15 +777,14 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                                     response_with("redemption-2", "CANCELED")]) as request:
                 adapter.reconcile_reward_redemptions(batch_size=1)
                 adapter.reconcile_reward_redemptions(batch_size=1)
-            queries = [call.kwargs["params"] for call in request.call_args_list]
-            self.assertIn(("status", "FULFILLED"), queries[0])
-            self.assertIn(("status", "CANCELED"), queries[1])
+            for call in request.call_args_list:
+                self.assertNotIn("status", [key for key, _ in call.kwargs["params"]])
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "fulfilled")
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-2")["status"], "canceled")
 
-    def test_helix_reconciliation_rejects_status_outside_requested_filter(self):
+    def test_helix_reconciliation_rejects_invalid_status_for_known_redemption_id(self):
         import json
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
