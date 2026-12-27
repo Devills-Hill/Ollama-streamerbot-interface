@@ -1224,3 +1224,8 @@
 ## 2026-12-27 — Require explicit Helix acknowledgement for channel metadata mutations
 - Channel language, tags, category and branded-content actions now require the native transport's explicit `True` acknowledgement (Helix HTTP 204 contract). Missing, false or malformed post-dispatch results are reported as outcome-unknown and never marked successful.
 - Added regression coverage for all four actions and updated successful callback fixtures. Tests added, not executed.
+
+
+## 2026-12-27 — Require explicit Helix acknowledgement for content-classification updates
+- Content-classification label mutations now require the transport's explicit `True` acknowledgement, matching the Helix HTTP 204 contract. Missing or malformed post-dispatch results are reported as outcome-unknown; arbitrary callback dictionaries can no longer manufacture success.
+- Added regression coverage for malformed acknowledgements and aligned success fixtures. Tests added, not executed.
