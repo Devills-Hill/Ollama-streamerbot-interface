@@ -312,5 +312,35 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             self.assertEqual(store.tracked(status="fulfilled"), [])
 
 
+    def test_state_reader_rejects_symlinked_state_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "outside.json"
+            target.write_text(
+                '{"schema_version":1,"revision":0,"redemptions":{},"deliveries":[]}',
+                encoding="utf-8",
+            )
+            link = root / "state.json"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symbolic links are unavailable on this platform.")
+            with self.assertRaisesRegex(ValueError, "state file is unsafe"):
+                TwitchRedemptionStatusStore(link).snapshot()
+
+    @unittest.skipUnless(__import__("os").name == "posix", "POSIX permission check")
+    def test_state_reader_rejects_group_or_world_accessible_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            store = TwitchRedemptionStatusStore(path)
+            store.record_creation(
+                broadcaster_id="123", redemption_id="r", reward_id="456",
+                status="unfulfilled", delivery_id="d",
+            )
+            path.chmod(0o644)
+            with self.assertRaisesRegex(ValueError, "permissions are unsafe"):
+                store.snapshot()
+
+
 if __name__ == "__main__":
     unittest.main()
