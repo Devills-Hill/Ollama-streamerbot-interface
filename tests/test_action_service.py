@@ -5319,3 +5319,50 @@ class TwitchRedemptionUpdateTimeoutTests(unittest.TestCase):
                 self.assertEqual(len(calls), 1)
             finally:
                 service.shutdown()
+
+
+class TwitchRedemptionExactRecoveryLookupTests(unittest.TestCase):
+    def test_lookup_can_target_one_redemption_for_reconciliation(self):
+        from action_execution import ExecutionContext
+        calls = []
+        page = {"redemptions": [{"id": "redemption-1", "status": "FULFILLED"}], "next_cursor": None}
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: calls.append((args, kwargs)) or page,
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"})
+                outcome = service.executors.get("twitch.channel_points.redemptions.get")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED", "first": 1},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result["redemptions"], page["redemptions"])
+                self.assertEqual(calls, [(("123", "reward-1"), {
+                    "status": "FULFILLED", "first": 1, "after": None,
+                    "redemption_id": "redemption-1",
+                })])
+            finally:
+                service.shutdown()
+
+    def test_exact_lookup_rejects_malformed_redemption_id_before_callback(self):
+        from action_execution import ExecutionContext
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: calls.append(args),
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"})
+                outcome = service.executors.get("twitch.channel_points.redemptions.get")(
+                    {"reward_id": "reward-1", "redemption_id": "bad\\nidentity"},
+                    context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
