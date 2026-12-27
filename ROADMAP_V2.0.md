@@ -2277,3 +2277,7 @@
 ## 2026-12-27 — Fail closed on malformed command subscription profiles
 - Native command subscription planning now type-checks profile mode values before set membership. Malformed JSON values such as arrays and objects are ignored safely instead of raising `TypeError` during runtime subscription reconciliation.
 - Added regression coverage for non-string, null, boolean, array and object mode values. Tests added, not executed.
+
+## 2026-12-27 — Bound command profile resolution work
+- Catalog-based command event resolution now requires a concrete profile list capped at 2,000 entries before scanning for canonical identities. Malformed or oversized inputs fail closed rather than triggering unbounded matching work on the event-delivery path.
+- Added regression coverage for non-list inputs and the maximum profile count. Test added, not executed.
