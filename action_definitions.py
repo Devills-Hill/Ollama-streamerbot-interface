@@ -453,7 +453,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
                     raise ValueError("Twitch broadcaster ID must be numeric.")
             target_source = config.get("target_source", "invoking_user")
-            if target_source not in {"invoking_user", "input_token", "variable"}:
+            if not isinstance(target_source, str) or target_source not in {"invoking_user", "input_token", "variable"}:
                 raise ValueError("Twitch follow-age target source is invalid.")
             target_variable = _bounded_text(config.get("target_variable", "targetUser"), "Twitch follow-age target variable", 64)
             variable_name = _bounded_text(config.get("variable_name", "followAge"), "Twitch follow-age output variable", 48)
