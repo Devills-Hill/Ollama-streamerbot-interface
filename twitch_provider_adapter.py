@@ -192,9 +192,17 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                     "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == CHANNEL_UPDATE_TYPE:
-        data = event.data
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("content_classification_labels"), list):
-            raise ValueError("Normalized Twitch channel update is incomplete.")
+        data = dict(event.data)
+        required_text = ("broadcaster_user_login", "broadcaster_user_name",
+                         "title", "language", "category_id", "category_name")
+        labels = data.get("content_classification_labels")
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in ("broadcaster_user_login", "broadcaster_user_name"))
+                or any(not isinstance(data.get(key), str) for key in required_text[2:])
+                or not isinstance(labels, list)
+                or any(not isinstance(label, str) or not label.strip() for label in labels)):
+            raise ValueError("Normalized Twitch channel update has incomplete broadcaster or channel metadata.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChannelUpdate",
                 "delivery_id": event.delivery_id,
                 "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,

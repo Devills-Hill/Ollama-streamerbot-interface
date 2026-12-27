@@ -2812,3 +2812,39 @@ class NativeTwitchShieldModeIdentityValidationTests(unittest.TestCase):
                 )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
+
+
+class NativeTwitchChannelUpdateMappingTests(unittest.TestCase):
+    def _event(self, **overrides):
+        data = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "title": "Live title",
+            "language": "en", "category_id": "20", "category_name": "Science",
+            "content_classification_labels": ["MatureGame"],
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.update",
+            channel_id="100", account_id="100",
+            occurred_at="2026-12-27T06:30:00Z", delivery_id="channel-update",
+            data=data,
+        )
+
+    def test_channel_update_maps_complete_broadcaster_and_metadata(self):
+        mapped = normalized_twitch_event_to_runtime(self._event())
+        self.assertEqual(mapped["type"], "ChannelUpdate")
+        self.assertEqual(mapped["data"]["broadcaster_user_login"], "channel")
+        self.assertEqual(mapped["data"]["title"], "Live title")
+        self.assertEqual(mapped["data"]["content_classification_labels"], ["MatureGame"])
+
+    def test_channel_update_rejects_missing_broadcaster_identity_and_metadata(self):
+        for key, value in (("broadcaster_user_login", ""), ("broadcaster_user_name", ""),
+                           ("title", None), ("language", None), ("category_id", None),
+                           ("category_name", None), ("content_classification_labels", None)):
+            with self.subTest(field=key):
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(self._event(**{key: value}))
+
+    def test_channel_update_rejects_invalid_label_entries(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self._event(content_classification_labels=["   "]))
