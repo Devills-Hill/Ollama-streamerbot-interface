@@ -6948,3 +6948,37 @@ class TwitchPredictionMaximumThresholdTests(unittest.TestCase):
                        {"maximum_outcome_points":True},
                        {"minimum_outcome_users":6,"maximum_outcome_users":5}):
             self.assertEqual(router.route(event,[action("reject","channel.prediction",config=config)]),[])
+
+
+class TwitchGoalMaximumThresholdTests(unittest.TestCase):
+    def make_event(self, current, target, delivery):
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.goal.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id=delivery,
+            data={"broadcaster_user_id":"100","type":"follower",
+                  "current_amount":current,"target_amount":target})
+
+    def test_amount_range_is_inclusive_and_rejects_outside(self):
+        router=NativeActionTriggerRouter()
+        config={"minimum_amount":40,"maximum_amount":60}
+        for amount in (40,60):
+            self.assertEqual(len(router.route(self.make_event(amount,100,f"goal-amount-{amount}"),
+                [action("match","channel.goal",config=config)])),1)
+        for amount in (39,61):
+            self.assertEqual(router.route(self.make_event(amount,100,f"goal-amount-{amount}"),
+                [action("reject","channel.goal",config=config)]),[])
+
+    def test_progress_range_and_invalid_ranges(self):
+        router=NativeActionTriggerRouter()
+        config={"minimum_progress_percent":40,"maximum_progress_percent":60}
+        self.assertEqual(len(router.route(self.make_event(50,100,"goal-progress-boundary"),
+            [action("match","channel.goal",config=config)])),1)
+        for current,delivery in ((39,"goal-progress-low"),(61,"goal-progress-high")):
+            self.assertEqual(router.route(self.make_event(current,100,delivery),
+                [action("reject","channel.goal",config=config)]),[])
+        for invalid in ({"minimum_amount":61,"maximum_amount":60},
+                        {"minimum_progress_percent":61,"maximum_progress_percent":60},
+                        {"maximum_amount":True},{"maximum_progress_percent":101}):
+            self.assertEqual(router.route(self.make_event(50,100,"goal-invalid-"+str(len(invalid))+str(list(invalid))),
+                [action("invalid","channel.goal",config=invalid)]),[])
