@@ -2413,7 +2413,29 @@ class NativeActionService:
                     elif operation == "spend":
                         if not allowed(): raise PermissionError("Runtime safety policy changed.")
                         try:
-                            balance = self.points_store.spend(definition_id, platform, user_id, amount, reason="native action spend")
+                            arguments = context.arguments.snapshot()
+                            redemption_id = arguments.get("redemption_id")
+                            operation_id = None
+                            if redemption_id is not None:
+                                provider = arguments.get("provider")
+                                account_id = arguments.get("account_id")
+                                if (provider != "twitch"
+                                        or not isinstance(account_id, str) or not account_id.isascii()
+                                        or not account_id.isdecimal()
+                                        or not isinstance(redemption_id, str) or not redemption_id.strip()
+                                        or len(redemption_id) > 256):
+                                    raise ValueError("Twitch redemption spending requires verified broadcaster and redemption identities.")
+                                transaction_identity = json.dumps(
+                                    [provider, platform.casefold(), account_id, redemption_id.strip(), definition_id],
+                                    ensure_ascii=True, separators=(",", ":"),
+                                )
+                                operation_id = "twitch-redemption:" + hashlib.sha256(
+                                    transaction_identity.encode("utf-8")
+                                ).hexdigest()
+                            balance = self.points_store.spend(
+                                definition_id, platform, user_id, amount,
+                                operation_id=operation_id, reason="native action spend",
+                            )
                         except InsufficientPointsError:
                             balance = self.points_store.get_balance(definition_id, platform, user_id)
                             context.variables.set(config.get("variable_name", "userPoints"), balance)
