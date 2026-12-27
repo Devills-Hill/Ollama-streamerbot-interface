@@ -582,3 +582,33 @@ class TwitchHelixTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+ 
+class TwitchChannelMetadataControlCharacterTests(unittest.TestCase):
+    def test_channel_info_rejects_control_and_unpaired_surrogate_metadata(self):
+        base = {"broadcaster_id": "123", "broadcaster_name": "SomeUser"}
+        invalid_cases = (
+            {"tags": ["bad\ntag"]},
+            {"tags": ["bad\ud800tag"]},
+            {"content_classification_labels": ["bad\x7flabel"]},
+            {"content_classification_labels": ["bad\udffflabel"]},
+        )
+        for metadata in invalid_cases:
+            with self.subTest(metadata=metadata):
+                self.session.response = FakeResponse(payload={"data": [{**base, **metadata}]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_channel_info("123")
+                self.assertTrue(self.session.response.closed)
+
+    def test_channel_info_dataclass_rejects_control_characters_in_metadata(self):
+        from twitch_helix import TwitchChannelInfo
+        common = dict(
+            broadcaster_id="123", broadcaster_name="SomeUser",
+            broadcaster_language="", game_id="", game_name="", title="",
+            delay=0, content_classification_labels=(), is_branded_content=False,
+        )
+        for field, value in (("tags", ("bad\ntag",)), ("tags", ("bad\ud800tag",)),
+                             ("content_classification_labels", ("bad\x7flabel",))):
+            with self.subTest(field=field, value=repr(value)):
+                with self.assertRaises(ValueError):
+                    TwitchChannelInfo(**{**common, "tags": (), field: value})
