@@ -3627,6 +3627,22 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
         self.assertEqual(mapped["type"], "AutoModMessageUpdate")
         self.assertEqual(mapped["data"]["automod"]["status"], "denied")
 
+    def test_automod_decision_rejects_non_string_and_unhashable_status_values(self):
+        base = {
+            "broadcaster_user_id": "100", "moderator_user_id": "200",
+            "user_id": "300", "message": {"text": "held content"},
+        }
+        for status in (None, 1, [], {}, ["approved"], {"status": "approved"}):
+            with self.subTest(status=status):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="automod.message.update",
+                    channel_id="100", account_id="100", actor_id="300",
+                    occurred_at="2026-12-27T02:01:00Z", delivery_id="delivery-invalid",
+                    data={**base, "status": status},
+                )
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)
+
 
 class NativeTwitchRoleEventMappingTests(unittest.TestCase):
     def test_role_events_reject_incomplete_participant_identity(self):
