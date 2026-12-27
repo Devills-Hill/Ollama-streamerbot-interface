@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch shared chat EventSub
+- Added `channel.shared_chat.begin`, `.update` and `.end` v1 normalization with strict broadcaster/host/participant validation, timestamping from EventSub metadata, optional subscription reconciliation and health reporting, and runtime `SharedChat` envelopes. Added native action filters for lifecycle, host and active participant count. These events require no additional OAuth scope. Focused EventSub/router/catalogue tests added, not executed.
+
 ## 2026-12-27 — Native Twitch shoutout EventSub
 - Added strict `channel.shoutout.create` and `channel.shoutout.receive` v1 normalization, optional moderator-authorized subscription reconciliation and health reporting, runtime `Shoutout` envelopes, and a native action trigger with lifecycle, viewer-count and participant filters. Added optional `moderator:read:shoutouts` consent and focused tests (not executed). Twitch currently documents these two EventSub shoutout types; there is no separate `channel.shoutout.send` event.
 
