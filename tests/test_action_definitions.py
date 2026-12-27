@@ -670,6 +670,7 @@ class ActionDefinitionTests(unittest.TestCase):
             {"message": "x" * 501, "platform": "twitch"},
             {"message": "hello", "platform": ["twitch"]},
             {"message": "hello", "platform": "discord"},
+            {"message": "hello", "platform": "twitch", "allow_sender_fallback": 1},
             {"message": "hello", "unknown": True},
             {"message": "hello", "bot": "false"},
             {"message": "hello", "allow_sender_fallback": "yes"},
@@ -692,6 +693,7 @@ class ActionDefinitionTests(unittest.TestCase):
         self.assertTrue(validate_action_definition(action)["subactions"][0]["config"]["allow_sender_fallback"])
         for config in ({"message": ""}, {"message": "x" * 501},
                        {"message": "hello", "reply_parent_message_id": "forged"},
+                       {"message": "hello", "platform": "youtube"},
                        {"message": "hello", "bot": 0},
                        {"message": "hello", "allow_sender_fallback": 1}):
             action["subactions"][0]["config"] = config
