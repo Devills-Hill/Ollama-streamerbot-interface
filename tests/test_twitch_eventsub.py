@@ -652,7 +652,7 @@ class TwitchEventSubTests(unittest.TestCase):
     def test_cheer_notification_validates_anonymous_and_named_cheers(self):
         frame = {
             "metadata": {"message_id": "cheer-1", "message_type": "notification",
-                         "subscription_type": "channel.cheer", "subscription_version": "1",
+                         "subscription_type": "channel.cheer", "subscription_version": "beta",
                          "message_timestamp": "2026-12-27T12:05:00Z"},
             "payload": {"event": {"broadcaster_user_id": "123", "broadcaster_user_login": "channel",
                 "broadcaster_user_name": "Channel", "is_anonymous": False, "user_id": "456",
