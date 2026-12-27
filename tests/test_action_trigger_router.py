@@ -5601,6 +5601,38 @@ class TwitchSuspiciousUserMessageCompatibilityTests(unittest.TestCase):
             "channel.suspicious_user", config={"message_contains": "suspicious text"})])), 1)
 
 
+class TwitchUnbanRequestModeratorDisplayNameFilterTests(unittest.TestCase):
+    def test_resolved_request_moderator_display_name_matches_case_insensitively(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.unban_request.resolve", channel_id="100",
+            account_id="100", actor_id="300", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="unban-moderator-display-name",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "moderator_user_id": "300",
+                  "moderator_user_login": "moderator",
+                  "moderator_user_name": "Moderator Display", "status": "approved",
+                  "resolution_text": "Approved"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.unban_request",
+            config={"moderator_user_name": "moderator display"})])), 1)
+        self.assertEqual(router.route(event, [action("miss",
+            "channel.unban_request",
+            config={"moderator_user_name": "Other Moderator"})]), [])
+
+    def test_create_event_cannot_match_resolver_display_name(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.unban_request.create", channel_id="100",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="unban-create-no-moderator",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "viewer", "text": "Please review"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(router.route(event, [action("resolver-only",
+            "channel.unban_request",
+            config={"moderator_user_name": "Moderator Display"})]), [])
+
+
 class TwitchUnbanRequestModeratorFilterTests(unittest.TestCase):
     def test_resolution_can_filter_moderator_identity(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
