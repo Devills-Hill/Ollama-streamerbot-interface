@@ -543,6 +543,39 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "source_name": "items", "target_name": "matches", "count": 2, "counted": True,
         })
 
+    def test_core_json_array_operations_use_json_numeric_equality(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={
+            "values": [1.0, {"score": 2.0, "active": True}, 1, {"score": 2, "active": 1}],
+        })
+        result = ActionExecutionEngine(registry).execute(action([
+            step("contains", "core.json.array-contains", {
+                "source_name": "values", "value": 1, "target_name": "contains",
+            }),
+            step("index", "core.json.array-index-of", {
+                "source_name": "values", "value": {"score": 2, "active": True}, "target_name": "index",
+            }),
+            step("count", "core.json.array-count", {
+                "source_name": "values", "value": 1.0, "target_name": "count",
+            }),
+            step("filter", "core.json.array-filter", {
+                "source_name": "values", "match_value": {"score": 2, "active": True},
+                "target_name": "filtered", "keep_matches": True,
+            }),
+            step("unique", "core.json.array-unique", {
+                "source_name": "values", "target_name": "unique",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertTrue(context.variables.lookup("contains").value)
+        self.assertEqual(context.variables.lookup("index").value, 1)
+        self.assertEqual(context.variables.lookup("count").value, 2)
+        self.assertEqual(context.variables.lookup("filtered").value, [{"score": 2.0, "active": True}])
+        self.assertEqual(context.variables.lookup("unique").value, [
+            1.0, {"score": 2.0, "active": True}, {"score": 2, "active": 1},
+        ])
+
     def test_core_json_array_contains_uses_structural_json_equality(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
