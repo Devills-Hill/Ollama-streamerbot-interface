@@ -1005,6 +1005,33 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.variables.lookup("text").value, "2.5")
         self.assertEqual(context.variables.lookup("infinite").value, float("inf"))
 
+    def test_core_variable_truncate_moves_fractional_values_toward_zero(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"positive": 3.9, "negative": -3.9, "whole": 4})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("truncate-positive", "core.variables.truncate", {"name": "positive"}),
+            step("truncate-negative", "core.variables.truncate", {"name": "negative"}),
+            step("truncate-whole", "core.variables.truncate", {"name": "whole"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("positive").value, 3)
+        self.assertEqual(context.variables.lookup("negative").value, -3)
+        self.assertEqual(context.variables.lookup("whole").value, 4)
+
+    def test_core_variable_truncate_rejects_invalid_values_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"truth": True, "text": "3.9", "infinite": float("inf")})
+        for name in ("truth", "text", "infinite", "missing"):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("truncate-invalid", "core.variables.truncate", {"name": name}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIs(context.variables.lookup("truth").value, True)
+        self.assertEqual(context.variables.lookup("text").value, "3.9")
+        self.assertEqual(context.variables.lookup("infinite").value, float("inf"))
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
