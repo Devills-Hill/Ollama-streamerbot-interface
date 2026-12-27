@@ -3803,6 +3803,34 @@ class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
             with self.subTest(config=config):
                 self.assertEqual(self.router.route(self.event, [action("malformed", "channel.subscription", config=config)]), [])
 
+    def test_subscription_display_name_filter_matches_case_insensitively(self):
+        named_event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-display-name",
+            data={**self.event.data, "broadcaster_user_id": "100", "user_name": "Subscriber"},
+        )
+        self.assertEqual(len(self.router.route(named_event, [
+            action("subscriber-name", "channel.subscription", config={"user_name": "sUBSCRIBER"}),
+        ])), 1)
+
+    def test_subscription_display_name_filter_rejects_mismatch_or_missing_name(self):
+        named_event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="subscription-display-name-reject",
+            data={**self.event.data, "broadcaster_user_id": "100", "user_name": "Subscriber"},
+        )
+        for config in ({"user_name": "other"}, {"user_name": ""},
+                       {"user_name": "x" * 101}, {"user_name": None}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(named_event, [
+                    action("subscriber-name-reject", "channel.subscription", config=config),
+                ]), [])
+        self.assertEqual(self.router.route(self.event, [
+            action("missing-name", "channel.subscription", config={"user_name": "Subscriber"}),
+        ]), [])
+
 
 class TwitchRaidSourceLoginFilterTests(unittest.TestCase):
     def setUp(self):
