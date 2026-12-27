@@ -7550,3 +7550,41 @@ class TwitchEventSubRetiringReconnectTests(unittest.TestCase):
         with self.assertRaises(_ReconnectRequested) as raised:
             client._handle_frame(frame)
         self.assertIn("reconnect=current", raised.exception.url)
+
+
+class TwitchEventSubManualRetryClockTests(unittest.TestCase):
+    def _client(self, clock):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=clock,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._session_ready = True
+        client._thread = threading.current_thread()
+        return client
+
+    def test_required_chat_manual_retry_fails_closed_when_clock_raises(self):
+        client = self._client(lambda: (_ for _ in ()).throw(RuntimeError("clock failed")))
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        self.assertEqual(client.retry_optional_subscriptions(required_chat=True), {
+            "scheduled": 0, "reason": "clock_unavailable",
+        })
+        self.assertEqual(client._required_chat_retry_state["status"], "idle")
+
+    def test_optional_manual_retry_rejects_non_finite_clock_value(self):
+        client = self._client(lambda: float("nan"))
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        self.assertEqual(client.retry_optional_subscriptions(family="channel_follows"), {
+            "scheduled": 0, "reason": "clock_unavailable",
+        })
+        self.assertEqual(client._optional_retry_state, {})
