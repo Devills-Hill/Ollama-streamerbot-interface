@@ -5938,3 +5938,21 @@ class TwitchStreamMarkerEventSubTests(unittest.TestCase):
         frame["payload"]["event"]["position_seconds"]=True
         with self.assertRaises(TwitchEventSubError):
             normalize_stream_marker_notification(frame,broadcaster_user_id="123")
+
+
+class TwitchShoutoutEventSubTests(unittest.TestCase):
+    def test_sent_shoutout_normalizes_target_and_viewer_count(self):
+        from twitch_eventsub import normalize_shoutout_notification
+        frame={"metadata":{"message_id":"shoutout-sent-1","message_type":"notification","subscription_type":"channel.shoutout.create","subscription_version":"1"},"payload":{"event":{"broadcaster_user_id":"123","broadcaster_user_login":"streamer","broadcaster_user_name":"Streamer","moderator_user_id":"123","moderator_user_login":"streamer","moderator_user_name":"Streamer","to_broadcaster_user_id":"456","to_broadcaster_user_login":"guest","to_broadcaster_user_name":"Guest","started_at":"2026-12-27T00:00:00Z","viewer_count":42}}}
+        event=normalize_shoutout_notification(frame,broadcaster_user_id="123")
+        self.assertEqual(event.actor_id,"123")
+        self.assertEqual(event.data["to_broadcaster_user_id"],"456")
+        self.assertEqual(event.data["viewer_count"],42)
+
+    def test_received_shoutout_and_invalid_viewer_count(self):
+        from twitch_eventsub import normalize_shoutout_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"shoutout-received-1","message_type":"notification","subscription_type":"channel.shoutout.receive","subscription_version":"1"},"payload":{"event":{"broadcaster_user_id":"123","broadcaster_user_login":"streamer","broadcaster_user_name":"Streamer","from_broadcaster_user_id":"456","from_broadcaster_user_login":"guest","from_broadcaster_user_name":"Guest","started_at":"2026-12-27T00:00:00Z","viewer_count":0}}}
+        event=normalize_shoutout_notification(frame,broadcaster_user_id="123")
+        self.assertEqual(event.actor_id,"456")
+        frame["payload"]["event"]["viewer_count"]=True
+        with self.assertRaises(TwitchEventSubError): normalize_shoutout_notification(frame,broadcaster_user_id="123")
