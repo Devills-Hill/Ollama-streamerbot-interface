@@ -8,13 +8,15 @@ from unittest.mock import patch
 from twitch_user_oauth import TwitchUserOAuthTransientError
 
 from twitch_eventsub import (
-    EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,\n    TwitchEventSubAuthenticationError,
+    EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
+    TwitchEventSubAuthenticationError,
     TwitchEventSubShutdownError,
     TwitchEventSubDeadlineError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     build_chat_notification_subscription, normalize_shared_chat_raid_notification,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
-    normalize_follow_notification, build_follow_subscription, normalize_ban_notification, build_ban_subscription,\n    build_automod_message_subscription, normalize_automod_message_notification,
+    normalize_follow_notification, build_follow_subscription, normalize_ban_notification, build_ban_subscription,
+    build_automod_message_subscription, normalize_automod_message_notification,
     build_ad_break_begin_subscription, normalize_ad_break_begin_notification,
     normalize_raid_notification, build_raid_subscription, normalize_cheer_notification,
     build_stream_lifecycle_subscription, parse_eventsub_frame,
