@@ -6805,13 +6805,22 @@ void initialiseDashboardAccess();
      field("Message contains (case-insensitive)","message_contains");
     }else{
      field("Command token (for example !hello)","command");
+     field("Arguments contain (case-insensitive)","arguments_contains");
+     field("Arguments equal (case-insensitive)","arguments_equals");
+     field("Arguments start with","arguments_starts_with");
+     field("Arguments end with","arguments_ends_with");
+     const numericField=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max="2048";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
+     numericField("Minimum argument count","minimum_arguments");
+     numericField("Maximum argument count","maximum_arguments");
+     numericField("Argument index (zero-based)","argument_index");
+     field("Argument at index equals (case-insensitive)","argument_equals");
      const sensitive=make("input");sensitive.type="checkbox";sensitive.checked=draft.case_sensitive===true;
      const sensitiveLabel=make("label","Case-sensitive command matching ");sensitiveLabel.prepend(sensitive);row.append(sensitiveLabel);
      sensitive.addEventListener("change",()=>{draft.case_sensitive=sensitive.checked});
     }
     readConfig=()=>{
-     const keys=trigger.type==="chat.message"?["platform","channel_id","actor_id","message_contains"]:["platform","channel_id","actor_id","command"];
-     const result={};keys.forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});
+     const keys=trigger.type==="chat.message"?["platform","channel_id","actor_id","message_contains"]:["platform","channel_id","actor_id","command","arguments_contains","arguments_equals","arguments_starts_with","arguments_ends_with","minimum_arguments","maximum_arguments","argument_index","argument_equals"];
+     const result={};keys.forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();else if(["minimum_arguments","maximum_arguments","argument_index"].includes(key)&&Number.isInteger(draft[key]))result[key]=draft[key]});
      if(trigger.type==="chat.command")result.case_sensitive=draft.case_sensitive===true;
      return result;
     };

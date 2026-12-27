@@ -120,3 +120,19 @@ def test_twitch_reward_redemption_editor_exposes_redeemer_identity_filters_and_p
     assert 'user_id:config.user_id||"sample-viewer-id"' in app
     assert 'user_login:config.user_login||"sample_viewer"' in app
     assert 'user_name:config.user_name||"Sample Viewer"' in app
+
+def test_chat_command_editor_exposes_argument_matching_and_count_filters():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    for field in (
+        'field("Arguments contain (case-insensitive)","arguments_contains")',
+        'field("Arguments equal (case-insensitive)","arguments_equals")',
+        'field("Arguments start with","arguments_starts_with")',
+        'field("Arguments end with","arguments_ends_with")',
+        'numericField("Minimum argument count","minimum_arguments")',
+        'numericField("Maximum argument count","maximum_arguments")',
+        'numericField("Argument index (zero-based)","argument_index")',
+        'field("Argument at index equals (case-insensitive)","argument_equals")',
+    ):
+        assert field in app
+    assert '"minimum_arguments","maximum_arguments","argument_index","argument_equals"' in app
+    assert 'Number.isInteger(draft[key])' in app

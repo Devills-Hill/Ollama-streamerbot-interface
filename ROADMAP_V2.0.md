@@ -1,3 +1,6 @@
+## 2026-12-27 — Expose native chat-command argument filters in dashboard
+- The command trigger editor now exposes argument substring/exact/prefix/suffix matching, minimum/maximum argument counts, and zero-based indexed argument matching. Numeric filters serialize as integers and empty fields are omitted, aligning with existing fail-closed router validation. Added editor regression coverage; tests not executed.
+
 ## 2026-12-27 — Expose Twitch reward redeemer filters in dashboard
 - Reward redemption and status-update trigger editors now expose exact redeemer ID, login, and display-name filters. Trigger-match preview events include matching sample identity fields, so editor previews exercise the new router filters. Added dashboard editor regression coverage; tests not executed.
 
