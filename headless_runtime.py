@@ -2480,7 +2480,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter or adapter is not self.provider_registry.get(adapter.identity):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat color update.")
-        return adapter.set_chat_color(color)
+        return self._run_native_twitch_adapter_mutation(adapter, "chat-color update", lambda: adapter.set_chat_color(color))
 
     def _native_action_safety_check(self, generation: int) -> bool:
         settings = self.settings_provider()

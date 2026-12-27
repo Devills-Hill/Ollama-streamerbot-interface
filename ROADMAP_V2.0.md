@@ -919,3 +919,7 @@
 
 ## 2026-12-27 — Fence adapter-backed Twitch mutations against session replacement
 - Added a shared dispatch wrapper that validates the active native adapter immediately before and after adapter-backed mutations. Applied it to shoutouts, raids, chat deletion/clear, pinned-message operations, announcements, slow mode, blocked terms, AutoMod decisions/settings, and chat modes. In-flight replacement now raises an explicit unknown-outcome error. Tests not executed.
+
+
+## 2026-12-27 — Complete adapter-backed chat mutation session fencing
+- Added the same pre/post active-session validation to native Twitch chat-color changes, closing the remaining adapter-backed mutation path identified in the runtime audit. Tests not executed.
