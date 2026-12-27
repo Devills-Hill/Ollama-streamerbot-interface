@@ -7848,10 +7848,10 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const variableValue=make("textarea");variableValue.rows=3;variableValue.value=JSON.stringify(step.config.value??"",null,2);variableValue.setAttribute("aria-label","Variable value as JSON");
       row.append(make("label","Variable name"),variableName,make("label","Value (valid JSON: strings, numbers, booleans, arrays, objects or null)"),variableValue);
       readStepConfig=()=>({name:variableName.value,value:JSON.parse(variableValue.value)});
-     }else if(step.type==="variable.increment"||step.type==="core.variables.increment"||step.type==="core.variables.decrement"){
+     }else if(step.type==="variable.increment"||step.type==="core.variables.increment"||step.type==="core.variables.decrement"||step.type==="core.variables.multiply"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
-      const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label",step.type==="core.variables.decrement"?"Decrement amount":"Increment amount");
-      row.append(make("label","Variable name"),variableName,make("label",step.type==="core.variables.decrement"?"Decrement by":"Increment by"),amount);
+      const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label",step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"?"Multiply amount":"Increment amount");
+      row.append(make("label","Variable name"),variableName,make("label",step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"?"Multiply by":"Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
      }else if(step.type==="core.variables.toggle"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"enabled";variableName.setAttribute("aria-label","Boolean variable name");
@@ -8595,6 +8595,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "core.variables.set":{purpose:"Sets a JSON-compatible execution variable.",settings:"Variable name and JSON value.",requirements:"Invocation-local only; no global storage is changed."},
   "core.variables.increment":{purpose:"Increments a numeric execution variable.",settings:"Variable name and finite numeric amount (defaults to 1).",requirements:"Invocation-local only; the existing value must be numeric."},
   "core.variables.decrement":{purpose:"Decrements a numeric execution variable.",settings:"Variable name and finite numeric amount (defaults to 1).",requirements:"Invocation-local only; the existing value must be numeric. Boolean amounts are rejected."},
+  "core.variables.multiply":{purpose:"Multiplies a numeric execution variable.",settings:"Variable name and numeric factor (defaults to 1).",requirements:"Invocation-local only; existing value and factor must be numeric. Boolean values are rejected."},
   "core.variables.delete":{purpose:"Deletes the current execution-scope variable.",settings:"Variable name.",requirements:"Only the current scope is changed; inherited parent values become visible again."},
   "core.variables.clear":{purpose:"Clears all variables created in the current execution scope.",settings:"No configuration.",requirements:"Inherited parent variables remain intact and become visible again. Publishes the number of local variables removed."},
   "core.arguments.set-argument":{purpose:"Sets an argument for this action invocation.",settings:"Argument name and JSON value.",requirements:"Only the current argument frame is changed."},
@@ -8638,7 +8639,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="comment")config={text:value||""};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
   else if(type==="core.variables.set"||type==="core.arguments.set-argument")config={name:value||(type==="core.arguments.set-argument"?"argument":"value"),value:""};
-  else if(type==="core.variables.increment"||type==="core.variables.decrement")config={name:value||"counter",amount:1};
+  else if(type==="core.variables.increment"||type==="core.variables.decrement"||type==="core.variables.multiply")config={name:value||"counter",amount:1};
   else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
