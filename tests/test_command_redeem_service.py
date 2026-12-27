@@ -412,6 +412,17 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["input"], "there viewer")
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-1")
 
+    def test_native_twitch_chat_command_rejects_control_and_surrogate_characters(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        context = {"user_id": "123456", "user": "Viewer", "channel": "12345"}
+        for suffix in ("line\\nbreak", "nul\\x00byte", "delete\\x7f", "surrogate\\ud800"):
+            with self.subTest(suffix=repr(suffix)):
+                self.assertEqual(service.submit_twitch_chat_command_event(
+                    "eventsub-invalid-text-" + str(len(suffix)), "!hello " + suffix,
+                    context, [profile]), (False, "invalid_message"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_native_twitch_chat_context_is_allowlisted_before_dispatch(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
