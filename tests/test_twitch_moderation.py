@@ -159,6 +159,22 @@ class TwitchModerationClientTests(unittest.TestCase):
         self.assertEqual(self.make_client().cancel_raid().status, "unknown")
 
 
+    def test_timeout_rejects_control_characters_in_reason_before_transport(self):
+        client = self.make_client()
+        for reason in ("bad\\nreason", "bad\\rreason", "bad\\x00reason", "bad\\x7freason", "x" * 501):
+            with self.subTest(reason=repr(reason)):
+                self.assertEqual(client.timeout_user("3003", 300, reason).status, "rejected")
+        self.session.post.assert_not_called()
+
+    def test_timeout_accepts_plain_text_reason(self):
+        self.session.post.return_value = FakeResponse(200, {"data": [{
+            "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"
+        }]})
+        result = self.make_client().timeout_user("3003", 300, "Please follow chat rules")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(self.session.post.call_args.kwargs["json"]["data"]["reason"],
+                         "Please follow chat rules")
+
     def test_timeout_requires_matching_success_acknowledgement(self):
         self.session.post.return_value = FakeResponse(200, {"data": [{
             "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"
