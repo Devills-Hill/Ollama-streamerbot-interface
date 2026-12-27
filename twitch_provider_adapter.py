@@ -2166,7 +2166,7 @@ class NativeTwitchProviderAdapter:
                 "user_name": user_name,
                 "user_login": user_login,
                 "user_input": user_input,
-                "status": status,
+                "status": item.get("status"),
                 "redeemed_at": redeemed_at,
             })
         return {"redemptions": result, "next_cursor": next_cursor}
