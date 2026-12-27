@@ -2715,3 +2715,9 @@
 ## 2026-12-28 — Preserve Twitch lifecycle reporting when EventSub startup fails
 
 - Keep the operation-bound ProviderRegistry reporter attached until EventSub successfully starts. A synchronous transport startup failure no longer drops the reporter before the registry can retry or surface the failed lifecycle operation. Added a focused regression test; not executed.
+
+
+## 2026-12-28 — Harden Twitch EventSub reconnect URL parsing
+
+- Restrict Twitch-provided reconnect URLs to printable ASCII before URL parsing and socket creation. This rejects Unicode whitespace and confusable path/host characters that can be interpreted inconsistently by URL and WebSocket libraries while retaining valid opaque Twitch query tokens.
+- Added focused regressions for Unicode whitespace and full-width path characters. Tests added, not executed.
