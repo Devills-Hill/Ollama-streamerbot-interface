@@ -4746,6 +4746,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         helix.update_channel_category(broadcaster_id,game_id,oauth.get_valid_access_token())
         return {"game_id":game_id}
 
+
+    def create_twitch_clip(self,broadcaster_id: str,has_delay: bool=False)->dict[str,str]:
+        """Create a clip with the matching broadcaster's explicit clips:edit grant."""
+        adapter=self.native_twitch_adapter
+        oauth=getattr(adapter,"broadcaster_oauth",None) if adapter is not None else None
+        if oauth is None: raise PermissionError("A connected broadcaster account is required.")
+        status=oauth.store.status(); scopes=status.get("scopes") if isinstance(status,dict) else None
+        if not isinstance(status,dict) or status.get("connected") is not True or status.get("user_id")!=broadcaster_id or not isinstance(scopes,list) or "clips:edit" not in scopes:
+            raise PermissionError("The matching broadcaster grant lacks clips:edit.")
+        return self._get_native_twitch_helix_client().create_clip(broadcaster_id,oauth.get_valid_access_token(),has_delay=has_delay)
+
     def get_twitch_channel_info(self, broadcaster_id: str):
         """Return minimized public channel metadata when native viewer lookup is enabled."""
         settings = self.settings_provider()
