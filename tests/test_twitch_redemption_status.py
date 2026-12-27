@@ -7,6 +7,22 @@ from twitch_redemption_status import TwitchRedemptionStatusStore
 
 
 class TwitchRedemptionStatusStoreTests(unittest.TestCase):
+    def test_redemption_ids_require_printable_ascii_tokens(self):
+        for redemption_id in ("rédeem", "redemption id", "redemption\\nforged", "x" * 257):
+            with self.subTest(redemption_id=redemption_id):
+                with self.assertRaisesRegex(ValueError, "redemption identity"):
+                    TwitchRedemptionStatusStore.validate_creation(
+                        broadcaster_id="123", redemption_id=redemption_id,
+                        reward_id="456", status="unfulfilled",
+                        delivery_id="delivery-1", created_at="",
+                    )
+                with self.assertRaisesRegex(ValueError, "redemption identity"):
+                    TwitchRedemptionStatusStore.validate_update(
+                        broadcaster_id="123", redemption_id=redemption_id,
+                        reward_id="456", status="fulfilled",
+                        delivery_id="delivery-2", updated_at="",
+                    )
+
     def test_pending_delivery_journal_survives_restart_and_can_be_cleared(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "state.json"
