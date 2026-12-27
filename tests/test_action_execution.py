@@ -2064,6 +2064,32 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
             self.assertEqual(context.lookup("result").value, "keep")
 
+    def test_core_text_starts_with_supports_case_sensitive_and_insensitive_matching(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "Hello Streamer.bot"})
+        config = {"source_name": "source", "target_name": "matched", "prefix": "hello"}
+        for case_sensitive, expected in ((False, True), (True, False)):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("starts", "core.text.starts-with",
+                     {**config, "case_sensitive": case_sensitive}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+            self.assertIs(context.lookup("matched").value, expected)
+
+    def test_core_text_starts_with_rejects_empty_prefix_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "hello", "matched": "keep"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("starts", "core.text.starts-with", {
+                "source_name": "source", "target_name": "matched",
+                "prefix": "", "case_sensitive": True,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("matched").value, "keep")
+
     def test_core_text_slice_extracts_character_range(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
