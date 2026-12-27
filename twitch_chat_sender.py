@@ -45,6 +45,15 @@ class TwitchChatSender:
         if len(message.message) > _MAX_MESSAGE_LENGTH:
             return DeliveryResult("twitch", "twitch", "rejected",
                                   detail="Twitch chat message exceeds the platform limit.")
+        parent_message_id = message.reply_parent_message_id
+        if parent_message_id is not None and (
+                not isinstance(parent_message_id, str)
+                or not parent_message_id
+                or len(parent_message_id) > 256
+                or not parent_message_id.isascii()
+                or any(ord(char) < 33 or ord(char) > 126 for char in parent_message_id)):
+            return DeliveryResult("twitch", "twitch", "rejected",
+                                  detail="Twitch reply parent message ID is invalid.")
         # Fallback is an explicit opt-in and is considered only for a
         # definitive pre-send account-unavailable condition. Once POST begins,
         # the selected identity is fixed and no second send is ever attempted.
