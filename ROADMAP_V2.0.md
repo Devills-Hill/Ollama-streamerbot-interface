@@ -1246,3 +1246,5 @@
 - Added regression coverage proving unsafe IDs never reach the provider callbacks. Tests added, not executed.
 
 - Twitch shoutout action now explicitly loads and validates the runtime moderator ID (alongside broadcaster and target IDs) before dispatch; malformed/missing identities are rejected before the Helix adapter is called.
+
+- Native pinned-chat actions now enforce bounded decimal broadcaster/moderator identities and reject non-ASCII, whitespace/control-containing message IDs before invoking the Twitch adapter; this aligns action-layer validation with the Helix adapter contract.
