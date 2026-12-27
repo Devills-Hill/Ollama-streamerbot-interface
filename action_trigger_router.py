@@ -1481,7 +1481,9 @@ class NativeActionTriggerRouter:
             cost = reward.get("cost")
             status = event.data.get("status")
             if (not isinstance(reward_id, str) or not reward_id.strip()
+                    or len(reward_id) > 64
                     or not isinstance(reward_title, str) or not reward_title.strip()
+                    or len(reward_title) > 45
                     or isinstance(cost, bool) or not isinstance(cost, int) or cost < 0
                     or not isinstance(status, str)
                     or status.casefold() not in {"unfulfilled", "fulfilled", "canceled"}):

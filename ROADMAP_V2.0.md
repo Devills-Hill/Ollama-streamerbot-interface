@@ -1160,3 +1160,7 @@
 
 ## 2026-12-27 — Validate Twitch reward redemption status and input
 - Redemption payloads now require a supported status (unfulfilled/fulfilled/canceled), compared case-insensitively with configured canonical status filters. Supplied user input must be a string no longer than 500 characters; empty input remains valid and omitted input remains optional. Added status/input regression tests; execution pending.
+
+
+## 2026-12-27 — Bound Twitch reward redemption identifiers and titles
+- Reward redemption payload validation now bounds reward IDs to 64 characters and titles to Twitch's 45-character title limit, in addition to the existing required/nonempty checks. Added over-limit rejection and exact-boundary acceptance regression tests; execution pending.

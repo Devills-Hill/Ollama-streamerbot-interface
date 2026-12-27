@@ -2053,6 +2053,35 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [action("match",
             "channel.reward_redemption", config={"status": "unfulfilled"})])), 1)
 
+
+class TwitchRewardRedemptionStringBoundaryTests(unittest.TestCase):
+    def test_reward_id_and_title_respect_provider_length_limits(self):
+        router = NativeActionTriggerRouter()
+        invalid_rewards = (
+            {"id": "r" * 65, "title": "Reward", "cost": 1},
+            {"id": "reward-1", "title": "T" * 46, "cost": 1},
+        )
+        for index, reward in enumerate(invalid_rewards):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"reward-overlong-string-{index}",
+                data={"reward": reward, "status": "unfulfilled"})
+            with self.subTest(reward_lengths=(len(reward["id"]), len(reward["title"]))):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.reward_redemption")]), [])
+
+    def test_maximum_reward_id_and_title_lengths_are_accepted(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="reward-maximum-string-lengths",
+            data={"reward": {"id": "r" * 64, "title": "T" * 45, "cost": 0},
+                  "status": "unfulfilled"})
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.reward_redemption")])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 
