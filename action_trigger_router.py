@@ -321,7 +321,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login"}
         elif trigger.get("type") == "channel.hype_train":
-            allowed = common_keys | {"event_types", "minimum_level", "minimum_total", "contribution_user_id", "contribution_type", "minimum_contribution_total"}
+            allowed = common_keys | {"event_types", "minimum_level", "maximum_level", "minimum_total", "maximum_total", "contribution_user_id", "contribution_type", "minimum_contribution_total"}
         elif trigger.get("type") == "channel.poll":
             allowed = common_keys | {"event_types", "minimum_votes", "status", "choice_id", "choice_title_contains", "minimum_choice_votes"}
         elif trigger.get("type") == "channel.prediction":
@@ -1304,19 +1304,25 @@ class NativeActionTriggerRouter:
                         or not isinstance(event_value, int)
                         or not 0 <= event_value <= 10_000_000_000):
                     return False
-            for key in ("minimum_level", "minimum_total"):
+            for key in ("minimum_level", "maximum_level", "minimum_total", "maximum_total"):
                 value = config.get(key)
                 if key in config and (isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10_000_000_000):
                     return False
-            if "minimum_level" in config:
-                level = event.data.get("level")
-                if (isinstance(level, bool) or not isinstance(level, int)
-                        or not 0 <= level <= 10_000_000_000 or level < config["minimum_level"]):
+            for minimum_key, maximum_key in (("minimum_level", "maximum_level"),
+                                             ("minimum_total", "maximum_total")):
+                if (minimum_key in config and maximum_key in config
+                        and config[minimum_key] > config[maximum_key]):
                     return False
-            if "minimum_total" in config:
-                total = event.data.get("total")
-                if (isinstance(total, bool) or not isinstance(total, int)
-                        or not 0 <= total <= 10_000_000_000 or total < config["minimum_total"]):
+            for field, minimum_key, maximum_key in (
+                    ("level", "minimum_level", "maximum_level"),
+                    ("total", "minimum_total", "maximum_total")):
+                if minimum_key not in config and maximum_key not in config:
+                    continue
+                value = event.data.get(field)
+                if (isinstance(value, bool) or not isinstance(value, int)
+                        or not 0 <= value <= 10_000_000_000
+                        or minimum_key in config and value < config[minimum_key]
+                        or maximum_key in config and value > config[maximum_key]):
                     return False
             contributions = event.data.get("top_contributions")
             if "top_contributions" in event.data:
