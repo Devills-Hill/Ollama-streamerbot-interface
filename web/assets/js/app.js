@@ -7508,55 +7508,10 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const intro=make("p","Use ${...} in templates. Start with event for the triggering payload; nested object keys use dots and array items use zero-based indexes. Available fields depend on the trigger.");
       details.append(intro);
       const triggerTypes=[...new Set((selected()?.triggers||[]).filter(item=>item.enabled!==false).map(item=>item.type))];
-      const fieldGroups=[
-       {match:/chat|message/,label:"Chat",fields:[
-        ["event.user_name","Chat author name"],["event.user_login","Chat author login"],
-        ["event.message","Chat message text"],["event.message_id","Chat message ID"],
-        ["event.reward_id","Reward ID (when present)"],["event.reply.parent_message_id","Reply parent ID"],
-       ]},
-       {match:/guest_star/,label:"Guest Star",fields:[
-        ["event.data.session_id","Guest Star session ID"],["event.data.guest_user_id","Guest user ID"],
-        ["event.data.guest_user_name","Guest name"],["event.data.guest_user_login","Guest login"],
-        ["event.data.slot_id","Guest slot ID"],["event.data.state","Guest state"],
-        ["event.data.group_layout","Guest Star layout"],["event.data.slot_count","Guest Star slot count"],
-       ]},
-       {match:/shared_chat/,label:"Shared Chat",fields:[
-        ["event.data.session_id","Shared Chat session ID"],
-        ["event.data.host_broadcaster_user_name","Host broadcaster"],
-        ["event.data.participants.0.broadcaster_user_name","First participant name"],
-        ["event.data.participants.0.broadcaster_user_id","First participant ID"],
-       ]},
-       {match:/poll/,label:"Poll",fields:[
-        ["event.data.id","Poll ID"],["event.data.title","Poll title"],
-        ["event.data.status","Poll status"],["event.data.choices.0.title","First poll choice"],
-       ]},
-       {match:/prediction/,label:"Prediction",fields:[
-        ["event.data.id","Prediction ID"],["event.data.title","Prediction title"],
-        ["event.data.status","Prediction status"],["event.data.outcomes.0.title","First outcome"],
-       ]},
-       {match:/hype_train/,label:"Hype Train",fields:[
-        ["event.data.id","Hype Train ID"],["event.data.level","Hype Train level"],
-        ["event.data.progress","Hype Train progress"],["event.data.goal","Hype Train goal"],
-       ]},
-       {match:/goal/,label:"Goal",fields:[
-        ["event.data.id","Goal ID"],["event.data.type","Goal type"],
-        ["event.data.current_amount","Current amount"],["event.data.target_amount","Target amount"],
-       ]},
-       {match:/charity/,label:"Charity",fields:[
-        ["event.data.id","Campaign ID"],["event.data.charity_name","Charity name"],
-        ["event.data.amount.value","Donation amount"],["event.data.amount.currency","Donation currency"],
-       ]},
-       {match:/channel.update/,label:"Channel update",fields:[
-        ["event.data.title","Stream title"],["event.data.language","Stream language"],
-        ["event.data.category_name","Category name"],
-       ]},
-       {match:/shoutout/,label:"Shoutout",fields:[
-        ["event.data.to_broadcaster_user_name","Target broadcaster"],
-        ["event.data.viewer_count","Viewer count"],
-       ]},
-      ];
-      const groups=fieldGroups.filter(group=>triggerTypes.some(type=>group.match.test(type)));
-      const suggestions=groups.flatMap(group=>group.fields.map(([path,label])=>({path,label,group:group.label})));
+      const catalogueEntries=triggerTypes.map(type=>state.triggerCatalogue.find(item=>item.type===type)).filter(Boolean);
+      const suggestions=catalogueEntries.flatMap(entry=>(Array.isArray(entry.template_fields)?entry.template_fields:[]).map(field=>({
+       path:field[0],label:field[1],group:entry.name||entry.category||entry.type
+      })));
       suggestions.push(
        {path:"event.meta.event_type",label:"Canonical Twitch EventSub type",group:"Event metadata"},
        {path:"event_meta.delivery_id",label:"Event delivery identifier",group:"Event metadata"},
@@ -7573,7 +7528,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        });
        details.append(button);
       });
-      if(!groups.length)details.append(make("p","No enabled event trigger is configured on this action yet. Add a trigger to see trigger-specific fields."));
+      if(!catalogueEntries.length)details.append(make("p","No enabled event trigger is configured on this action yet. Add a supported trigger to see its available template fields."));
 
       const note=make("p","Nested paths also support numeric array indexes, for example ${event.data.participants.0.broadcaster_user_id}. Missing fields fail interpolation rather than silently becoming empty text.");
       details.append(note);row.append(details);
