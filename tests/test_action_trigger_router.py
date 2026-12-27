@@ -5028,3 +5028,27 @@ class TwitchRewardRedemptionCostBoundsRegressionTests(unittest.TestCase):
             data={"reward": {"id": "reward", "title": "Reward", "cost": 10},
                 "status": "unfulfilled"})
         self.assertFalse(matches_trigger(trigger, event))
+
+
+class TwitchRewardRedemptionCostRegressionTests(unittest.TestCase):
+    def test_redemption_rejects_oversized_cost_without_cost_filter(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+            data={"reward": {"id": "r1", "title": "Reward", "cost": 10_000_001},
+                "status": "unfulfilled"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_redemption_rejects_oversized_configured_cost_threshold(self):
+        trigger = {"type": "channel.reward_redemption",
+            "config": {"minimum_cost": 10_000_001}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+            data={"reward": {"id": "r1", "title": "Reward", "cost": 10},
+                "status": "unfulfilled"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_redemption_accepts_cost_at_upper_bound(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.reward_redemption",
+            data={"reward": {"id": "r1", "title": "Reward", "cost": 10_000_000},
+                "status": "unfulfilled"})
+        self.assertTrue(matches_trigger(trigger, event))
