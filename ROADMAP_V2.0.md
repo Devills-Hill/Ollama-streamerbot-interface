@@ -1,3 +1,6 @@
+## 2026-12-27 — Bound native JSON path failures
+- Set/Delete Object Path now convert deeply nested JSON recursion failures into safe action failures rather than escaping the executor. Delete traversal now observes cancellation before continuing or publishing changes. Added focused regression coverage; tests not executed.
+
 ## 2026-12-27 — Support nested array updates in native JSON paths\n- Core Set Object Path now traverses object/array paths, updates existing array indexes (including array-root values), checks cancellation during traversal, and rejects invalid/out-of-range indexes without publishing partial output. Added focused regression tests; execution pending.\n\n## 2026-12-27 — Validate native action queue idempotency keys
 - Queue admission now rejects leading/trailing whitespace, control characters, surrogate code points, invalid types, and overlong idempotency keys before indexing or durable journal access. Valid Unicode keys remain byte-for-byte unchanged. Added focused admission tests; execution pending.
 
