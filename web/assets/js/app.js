@@ -7543,7 +7543,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        type:"sample",name:"SampleName",path:"/example/events.log",line:"Sample appended line",
        change_type:"modified",old_path:"/example/old-name.txt",old_value:"before",
        new_value:"after",operation:"updated",scope:"global",persisted:"true",
-       event_type:"sample.event",timestamp:"2026-12-27T12:00:00Z",author:"SampleAuthor",
+       timestamp:"2026-12-27T12:00:00Z",author:"SampleAuthor",
        text:"Sample text",tier:"1000",is_gift:"false",is_anonymous:"false",
        is_automatic:"false",started_at:"2026-12-27T12:00:00Z",arguments:"one two",
        command:"!example",quote_id:"42",connection_id:"obs-main",
@@ -7607,7 +7607,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
          let current=payload;
          for(let index=0;index<segments.length;index++){
           const segment=segments[index],last=index===segments.length-1,next=segments[index+1];
-          const numeric=/^(0|[1-9]\\d{0,5})$/.test(segment);
+          const numeric=/^(0|[1-9]\d{0,5})$/.test(segment);
           const key=numeric?Number(segment):segment;
           if(last){
            let value=sampleForPath(field[0]);
@@ -7615,7 +7615,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
            else if(/(count|seconds|bits|progress|level|cost|viewers|slot_count)$/.test(segment))value=Number(value)||1;
            if(Array.isArray(current))current[key]=value;else current[key]=value;
           }else{
-           const nextIsIndex=/^(0|[1-9]\\d{0,5})$/.test(next);
+           const nextIsIndex=/^(0|[1-9]\d{0,5})$/.test(next);
            if(Array.isArray(current))current[key]??=nextIsIndex?[]:{};
            else current[key]??=nextIsIndex?[]:{};
            current=current[key];
