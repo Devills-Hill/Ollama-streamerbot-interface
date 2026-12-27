@@ -2536,3 +2536,23 @@ class TwitchModerationCapabilityReportingTests(unittest.TestCase):
             capability = next(item for item in adapter.capabilities()
                               if item.name == "chat.moderation")
             self.assertEqual(capability.state, "supported")
+
+
+def test_native_moderation_event_maps_to_provider_marked_runtime_envelope():
+    from provider_contracts import NormalizedEvent
+    from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+    event = NormalizedEvent(
+        provider="twitch", platform="twitch", event_type="channel.ban",
+        channel_id="123", account_id="123", actor_id="789",
+        occurred_at="2026-12-27T00:00:00Z", delivery_id="delivery-ban",
+        data={"broadcaster_user_id": "123", "user_id": "789", "user_login": "viewer",
+              "user_name": "Viewer", "moderator_user_id": "456", "moderator_user_login": "mod",
+              "moderator_user_name": "Mod", "reason": "spam", "is_permanent": True, "ends_at": None},
+    )
+    mapped = normalized_twitch_event_to_runtime(event)
+    assert mapped["type"] == "Ban"
+    assert mapped["delivery_id"] == "delivery-ban"
+    assert mapped["data"]["meta"]["provider"] == "twitch"
+    assert mapped["data"]["user"]["userId"] == "789"
+    assert mapped["data"]["reason"] == "spam"
