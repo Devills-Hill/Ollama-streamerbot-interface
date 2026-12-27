@@ -5844,3 +5844,33 @@ class TwitchChatSettingsPayloadValidationRegressionTests(unittest.TestCase):
     def test_chat_settings_accepts_valid_update(self):
         trigger = {"type": "channel.chat_settings", "config": {"follower_mode": True}}
         self.assertTrue(matches_trigger(trigger, self._event()))
+
+
+class TwitchSharedChatPayloadScopeRegressionTests(unittest.TestCase):
+    def _event(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "host_broadcaster_user_id": "100",
+            "host_broadcaster_user_login": "streamer", "host_broadcaster_user_name": "Streamer",
+            "participants": [{"broadcaster_user_id": "200",
+                "broadcaster_user_login": "guest", "broadcaster_user_name": "Guest"}],
+            "started_at": "2026-12-27T12:00:00Z"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.shared_chat.begin",
+            channel_id=channel_id, data=payload)
+
+    def test_shared_chat_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_shared_chat_rejects_invalid_host_id(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"host_broadcaster_user_id": "bad"})))
+
+    def test_shared_chat_rejects_invalid_started_at(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"started_at": "soon"})))
+
+    def test_shared_chat_accepts_valid_begin_payload(self):
+        trigger = {"type": "channel.shared_chat", "config": {"minimum_participants": 1}}
+        self.assertTrue(matches_trigger(trigger, self._event()))
