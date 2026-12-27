@@ -2976,6 +2976,58 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_twitch_channel_title_update_publishes_confirmation_and_unknown_outcomes(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_title_update=lambda broadcaster, title: calls.append((broadcaster, title)),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.set_title")(
+                    {"title": "Launch night"}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result, {
+                    "confirmed": True, "broadcaster_id": "123", "title": "Launch night",
+                })
+                self.assertEqual(calls, [("123", "Launch night")])
+                self.assertTrue(context.variables.lookup("twitchChannelTitleUpdated").value)
+                self.assertFalse(context.variables.lookup("twitchChannelTitleOutcomeUnknown").value)
+            finally:
+                service.shutdown()
+
+    def test_twitch_channel_title_update_exposes_ambiguous_result_without_retry(self):
+        from action_execution import ExecutionContext
+        def ambiguous(_broadcaster, _title):
+            raise RuntimeError("Twitch may have applied the channel title change; verify before retrying.")
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_title_update=ambiguous,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.set_title")(
+                    {"title": "Launch night"}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["outcome_unknown"])
+                self.assertFalse(context.variables.lookup("twitchChannelTitleUpdated").value)
+                self.assertTrue(context.variables.lookup("twitchChannelTitleOutcomeUnknown").value)
+            finally:
+                service.shutdown()
+
     def test_twitch_lookup_results_are_published_for_following_action_steps(self):
         from action_execution import ExecutionContext, StepExecutionOutcome
         with tempfile.TemporaryDirectory() as directory:
