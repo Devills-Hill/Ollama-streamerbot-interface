@@ -1736,7 +1736,53 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "operation": operation, "length": len(value)}, has_result=True)
 
+    def replace_text(config: Mapping[str, Any], context: ExecutionContext,
+                     cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        required = {"source_name", "target_name", "search", "replacement", "replace_all", "case_sensitive"}
+        if not isinstance(config, Mapping) or set(config) != required:
+            return StepExecutionOutcome("Text Replace configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        search, replacement = config.get("search"), config.get("replacement")
+        replace_all, case_sensitive = config.get("replace_all"), config.get("case_sensitive")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if not isinstance(search, str) or not search or len(search.encode("utf-8")) > 4096:
+            return StepExecutionOutcome("Search text must contain 1-4096 UTF-8 bytes.")
+        if not isinstance(replacement, str) or len(replacement.encode("utf-8")) > 4096:
+            return StepExecutionOutcome("Replacement text exceeds the supported size.")
+        if not isinstance(replace_all, bool) or not isinstance(case_sensitive, bool):
+            return StepExecutionOutcome("Text Replace options must be booleans.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, str):
+            return StepExecutionOutcome("Source variable must contain text.")
+        if len(source.value.encode("utf-8")) > 16_384:
+            return StepExecutionOutcome("Source text exceeds the supported size.")
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        try:
+            if case_sensitive:
+                value = source.value.replace(search, replacement, -1 if replace_all else 1)
+            else:
+                pattern = re.compile(re.escape(search), re.IGNORECASE)
+                value = pattern.sub(lambda _match: replacement, source.value,
+                                    count=0 if replace_all else 1)
+            if len(value.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Replaced text exceeds the supported size.")
+            context.variables.set(target_name, value)
+        except (TypeError, ValueError, UnicodeError, re.error):
+            return StepExecutionOutcome("Text Replace could not update the destination.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "replacements": (len(re.findall(re.escape(search), source.value, re.IGNORECASE))
+                             if not case_sensitive else source.value.count(search))
+                             if replace_all else int((search.casefold() in source.value.casefold())
+                             if not case_sensitive else search in source.value)},
+            has_result=True)
+
     registry.register("core.text.transform", transform_text)
+    registry.register("core.text.replace", replace_text)
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
