@@ -5320,3 +5320,29 @@ class TwitchRaidPayloadValidationRegressionTests(unittest.TestCase):
             data={"viewers": 5, "source_channel_login": "source",
                 "target_channel_login": "target"})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchSharedChatIdentityPayloadRegressionTests(unittest.TestCase):
+    def test_shared_chat_rejects_malformed_participant_login(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+            data={"participants": [{"broadcaster_user_login": "bad login"}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_shared_chat_rejects_malformed_participant_id(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+            data={"participants": [{"broadcaster_user_id": "not numeric"}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_shared_chat_rejects_invalid_host_login(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+            data={"host_broadcaster_user_login": "bad login", "participants": []})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_shared_chat_accepts_legacy_empty_participant_objects(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+            data={"participants": [{}, {}]})
+        self.assertTrue(matches_trigger(trigger, event))
