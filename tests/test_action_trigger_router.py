@@ -879,6 +879,28 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 self.assertEqual(len(router._seen), 0)
 
 
+    def test_chat_command_supports_configurable_punctuation_prefixes(self):
+        router = NativeActionTriggerRouter()
+        definition = [action("custom-prefix", "chat.command", config={"command": "?song"})]
+        self.assertEqual(len(router.route(
+            self.event(text="?song play Daft Punk", delivery_id="custom-prefix-match"),
+            definition,
+        )), 1)
+        self.assertEqual(router.route(
+            self.event(text="!song play Daft Punk", delivery_id="custom-prefix-mismatch"),
+            definition,
+        ), [])
+        self.assertEqual(router.route(
+            self.event(text="??song play Daft Punk", delivery_id="custom-prefix-too-long"),
+            definition,
+        ), [])
+        chat_only = router.route(
+            self.event(text="?song play Daft Punk", delivery_id="custom-prefix-chat-only"),
+            [action("chat-only", "chat.message", config={"message_starts_with": "?"})],
+        )
+        self.assertEqual(len(chat_only), 1)
+        self.assertIsNone(chat_only[0][1].lookup("commandName").value)
+
     def test_chat_command_supports_exact_prefix_and_suffix_argument_filters(self):
         router = NativeActionTriggerRouter()
         definition = [
