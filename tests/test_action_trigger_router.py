@@ -2574,3 +2574,40 @@ class TwitchRaidTargetBroadcasterFilterTests(unittest.TestCase):
             with self.subTest(config=config):
                 self.assertEqual(router.route(event, [action("target-mismatch",
                     "channel.raid", config=config)]), [])
+
+
+class TwitchAdBreakActionFilterTests(unittest.TestCase):
+    def test_ad_break_duration_and_automatic_filters(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="ad-break-filter",
+            data={"broadcaster_user_id": "100", "duration_seconds": 90,
+                  "is_automatic": True},
+        )
+        router = NativeActionTriggerRouter()
+        matching = action("ad-break-match", "channel.ad_break.begin", config={
+            "minimum_duration_seconds": 60, "maximum_duration_seconds": 120,
+            "is_automatic": True})
+        self.assertEqual(len(router.route(event, [matching])), 1)
+        for config in (
+            {"minimum_duration_seconds": 91},
+            {"maximum_duration_seconds": 89},
+            {"is_automatic": False},
+            {"minimum_duration_seconds": True},
+            {"minimum_duration_seconds": 120, "maximum_duration_seconds": 60},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("ad-break-reject",
+                    "channel.ad_break.begin", config=config)]), [])
+
+    def test_ad_break_duration_filter_fails_closed_when_duration_missing(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="ad-break-no-duration",
+            data={"broadcaster_user_id": "100", "is_automatic": False},
+        )
+        trigger = action("ad-break-duration", "channel.ad_break.begin",
+                         config={"minimum_duration_seconds": 1})
+        self.assertEqual(NativeActionTriggerRouter().route(event, [trigger]), [])

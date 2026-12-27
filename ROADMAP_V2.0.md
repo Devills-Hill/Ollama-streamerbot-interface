@@ -1,3 +1,6 @@
+## 2026-12-27 — Add Twitch Ad Break Action filters
+- Native Ad Break Actions now support minimum/maximum duration and automatic-versus-manual filtering. Duration bounds are validated and missing duration data fails closed when a duration filter is configured. Added focused routing regressions; tests not executed.
+
 ## 2026-12-27 — Add target broadcaster filters to Twitch Raid Actions
 - Raid Actions now support exact target broadcaster ID and login filters alongside source identity and viewer-count filters. Missing, mismatched, or malformed target identity fails closed. Added focused regression coverage; tests not executed.
 

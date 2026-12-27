@@ -392,6 +392,31 @@ class NativeActionTriggerRouter:
             for key in ("connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"):
                 if key in config and not _valid_obs_identifier(config[key]):
                     return False
+        if trigger.get("type") == "channel.ad_break.begin":
+            for key in ("minimum_duration_seconds", "maximum_duration_seconds"):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int)
+                        or not 0 <= value <= 86400):
+                    return False
+            if ("minimum_duration_seconds" in config and "maximum_duration_seconds" in config
+                    and config["minimum_duration_seconds"] > config["maximum_duration_seconds"]):
+                return False
+            if "is_automatic" in config and type(config["is_automatic"]) is not bool:
+                return False
+            duration = event.data.get("duration_seconds")
+            if ("minimum_duration_seconds" in config or "maximum_duration_seconds" in config):
+                if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 86400:
+                    return False
+                if ("minimum_duration_seconds" in config
+                        and duration < config["minimum_duration_seconds"]):
+                    return False
+                if ("maximum_duration_seconds" in config
+                        and duration > config["maximum_duration_seconds"]):
+                    return False
+            if ("is_automatic" in config
+                    and event.data.get("is_automatic") is not config["is_automatic"]):
+                return False
         if trigger.get("type") == "channel.cheer":
             for key in ("minimum_bits", "maximum_bits"):
                 value = config.get(key)
