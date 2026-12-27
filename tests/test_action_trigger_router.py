@@ -5454,3 +5454,31 @@ class TwitchPollPredictionConsistencyRegressionTests(unittest.TestCase):
             data={"winning_outcome_id": "yes", "outcomes": [
                 {"id": "yes", "title": "Yes", "channel_points": 2, "users": 1}]})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchStreamMarkerIdentityPayloadRegressionTests(unittest.TestCase):
+    def test_stream_marker_rejects_malformed_marker_id(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"id": "bad\nid", "position_seconds": 10})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_stream_marker_rejects_malformed_user_id(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"user_id": "not numeric", "position_seconds": 10})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_stream_marker_rejects_invalid_timestamp(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"created_at": "yesterday", "position_seconds": 10})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_stream_marker_accepts_valid_optional_identity(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.stream_marker",
+            data={"id": "marker-1", "created_at": "2026-12-27T12:00:00Z",
+                "user_id": "123", "user_login": "streamer", "user_name": "Streamer",
+                "position_seconds": 10, "description": "Moment"})
+        self.assertTrue(matches_trigger(trigger, event))
