@@ -110,18 +110,27 @@ def normalize_ban_notification(frame: dict[str, Any], *, broadcaster_user_id: st
         data[key] = value
     if event_type == "channel.ban":
         reason = event.get("reason")
-        if not _safe_eventsub_text(reason, maximum=500):
+        if not _safe_eventsub_text(reason, maximum=500, allow_empty=True):
             raise TwitchEventSubError("EventSub ban reason is invalid.")
         data["reason"] = reason
         data["is_permanent"] = event.get("is_permanent")
         if not isinstance(data["is_permanent"], bool):
             raise TwitchEventSubError("EventSub ban permanence is invalid.")
         ends_at = event.get("ends_at")
-        data["ends_at"] = _validated_eventsub_timestamp(ends_at, "ban end", optional=True)
+        if data["is_permanent"]:
+            if ends_at is not None:
+                raise TwitchEventSubError("A permanent EventSub ban cannot have an end timestamp.")
+            data["ends_at"] = None
+        else:
+            data["ends_at"] = _validated_eventsub_timestamp(ends_at, "ban end")
+        data["banned_at"] = _validated_eventsub_timestamp(event.get("banned_at"), "ban start")
     else:
-        data["reason"] = ""
-        data["is_permanent"] = True
+        # channel.unban does not report whether a ban or timeout was removed.
+        # Do not manufacture ban-only fields or imply permanence.
+        data["reason"] = None
+        data["is_permanent"] = None
         data["ends_at"] = None
+        data["banned_at"] = None
     occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "moderation event")
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
