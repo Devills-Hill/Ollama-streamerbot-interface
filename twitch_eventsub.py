@@ -60,6 +60,74 @@ AD_BREAK_BEGIN_TYPE = "channel.ad_break.begin"
 AD_BREAK_BEGIN_VERSION = "1"
 
 
+
+BAN_EVENT_TYPES = {"channel.ban", "channel.unban"}
+BAN_EVENT_VERSION = "1"
+
+
+def build_ban_subscription(*, event_type: str, broadcaster_user_id: str,
+                            moderator_user_id: str, session_id: str) -> dict[str, Any]:
+    if event_type not in BAN_EVENT_TYPES:
+        raise ValueError("Unsupported Twitch moderation event.")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(moderator_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
+        raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
+    return {
+        "type": event_type, "version": BAN_EVENT_VERSION,
+        "condition": {"broadcaster_user_id": broadcaster_user_id.strip(),
+                      "moderator_user_id": moderator_user_id.strip()},
+        "transport": {"method": "websocket", "session_id": session_id.strip()},
+    }
+
+
+def normalize_ban_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if metadata.get("message_type") != "notification" or event_type not in BAN_EVENT_TYPES:
+        raise TwitchEventSubError("EventSub notification is not a moderation event.")
+    if metadata.get("subscription_version") != BAN_EVENT_VERSION:
+        raise TwitchEventSubError("EventSub moderation version is unsupported.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "moderation event")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub moderation notification is for a different broadcaster.")
+    for key in ("broadcaster_user_id", "moderator_user_id", "user_id"):
+        if not _safe_twitch_user_id(event.get(key)):
+            raise TwitchEventSubError("EventSub moderation identity is invalid.")
+    data = {"broadcaster_user_id": broadcaster_user_id,
+            "moderator_user_id": event["moderator_user_id"],
+            "user_id": event["user_id"]}
+    for key in ("broadcaster_user_login", "broadcaster_user_name",
+                "moderator_user_login", "moderator_user_name",
+                "user_login", "user_name"):
+        value = event.get(key)
+        if not _safe_eventsub_text(value, maximum=256):
+            raise TwitchEventSubError("EventSub moderation participant details are invalid.")
+        data[key] = value
+    if event_type == "channel.ban":
+        reason = event.get("reason")
+        if not _safe_eventsub_text(reason, maximum=500):
+            raise TwitchEventSubError("EventSub ban reason is invalid.")
+        data["reason"] = reason
+        data["is_permanent"] = event.get("is_permanent")
+        if not isinstance(data["is_permanent"], bool):
+            raise TwitchEventSubError("EventSub ban permanence is invalid.")
+        ends_at = event.get("ends_at")
+        data["ends_at"] = _validated_eventsub_timestamp(ends_at, "ban end", optional=True)
+    else:
+        data["reason"] = ""
+        data["is_permanent"] = True
+        data["ends_at"] = None
+    occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "moderation event")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=event["user_id"], occurred_at=occurred_at, delivery_id=delivery_id, data=data)
+
 def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id: str,
                                         session_id: str) -> dict[str, Any]:
     if not isinstance(event_type, str) or event_type not in STREAM_EVENT_TYPES:
@@ -1431,6 +1499,17 @@ class TwitchEventSubSubscriptionClient:
         body = build_raid_subscription(broadcaster_user_id=broadcaster_user_id, session_id=session_id)
         return self._create_subscription(body, expected_type=RAID_EVENT_TYPE, session_id=session_id)
 
+    def subscribe_moderation(self, *, broadcaster_user_id: str, moderator_user_id: str,
+                             session_id: str) -> dict[str, dict[str, str]]:
+        results = {}
+        for event_type in sorted(BAN_EVENT_TYPES):
+            body = build_ban_subscription(event_type=event_type,
+                broadcaster_user_id=broadcaster_user_id, moderator_user_id=moderator_user_id,
+                session_id=session_id)
+            results[event_type] = self._create_subscription(
+                body, expected_type=event_type, session_id=session_id.strip())
+        return results
+
     def subscribe_reward_redemptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
         """Subscribe to both new redemptions and subsequent status updates."""
         if (not _safe_twitch_user_id(broadcaster_user_id)
@@ -2554,6 +2633,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_ad_break_begin_notification(
                     frame, broadcaster_user_id=self.broadcaster_user_id,
                 )
+            elif subscription_type in BAN_EVENT_TYPES:
+                event = normalize_ban_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == FOLLOW_EVENT_TYPE:
                 event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == RAID_EVENT_TYPE:
@@ -2630,7 +2711,7 @@ class TwitchEventSubWebSocketClient:
             revoked_type = subscription.get("type")
             if not isinstance(revoked_type, str) or revoked_type not in {
                 CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, FOLLOW_EVENT_TYPE,
-                RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE,
+                RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, *BAN_EVENT_TYPES,
                 AD_BREAK_BEGIN_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES,
             }:
                 return
