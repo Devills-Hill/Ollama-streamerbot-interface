@@ -294,7 +294,11 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.warning":
             allowed = common_keys | {"event_types", "user_id", "user_login", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with", "reason_contains", "reason_not_contains", "reason_equals", "reason_starts_with", "reason_ends_with"}
         elif trigger.get("type") == "channel.unban_request":
-            allowed = common_keys | {"event_types", "status", "user_id", "user_login", "message_contains", "resolution_contains", "moderator_user_id", "moderator_user_login"}
+            allowed = common_keys | {"event_types", "status", "user_id", "user_login",
+                "message_contains", "message_not_contains", "message_equals",
+                "message_starts_with", "message_ends_with", "resolution_contains",
+                "resolution_not_contains", "resolution_equals", "resolution_starts_with",
+                "resolution_ends_with", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.suspicious_user":
             allowed = common_keys | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
         elif trigger.get("type") == "channel.shield_mode":
@@ -1417,19 +1421,36 @@ class NativeActionTriggerRouter:
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
-            if "message_contains" in config:
-                needle, message = config["message_contains"], event.data.get("text")
-                if (kind != "create" or not isinstance(needle, str) or not needle
-                        or len(needle) > 500 or not isinstance(message, str)
-                        or needle.casefold() not in message.casefold()):
-                    return False
-            if "resolution_contains" in config:
-                needle = config["resolution_contains"]
-                resolution = event.data.get("resolution_text")
-                if (kind != "resolve" or not isinstance(needle, str) or not needle
-                        or len(needle) > 500 or not isinstance(resolution, str)
-                        or needle.casefold() not in resolution.casefold()):
-                    return False
+            for prefix, field, expected_kind in (
+                    ("message", "text", "create"),
+                    ("resolution", "resolution_text", "resolve")):
+                filter_keys = tuple(prefix + suffix for suffix in (
+                    "_contains", "_not_contains", "_equals", "_starts_with", "_ends_with"))
+                for key in filter_keys:
+                    if key in config and (
+                            not isinstance(config[key], str) or not config[key]
+                            or len(config[key]) > 500):
+                        return False
+                if any(key in config for key in filter_keys):
+                    value = event.data.get(field)
+                    if (kind != expected_kind or not isinstance(value, str)
+                            or len(value) > 5000):
+                        return False
+                    normalized_value = value.casefold()
+                    for key in filter_keys:
+                        if key not in config:
+                            continue
+                        needle = config[key].casefold()
+                        if key.endswith("_contains") and needle not in normalized_value:
+                            return False
+                        if key.endswith("_not_contains") and needle in normalized_value:
+                            return False
+                        if key.endswith("_equals") and normalized_value != needle:
+                            return False
+                        if key.endswith("_starts_with") and not normalized_value.startswith(needle):
+                            return False
+                        if key.endswith("_ends_with") and not normalized_value.endswith(needle):
+                            return False
             moderator_filter_keys = ("moderator_user_id", "moderator_user_login")
             if any(key in config for key in moderator_filter_keys):
                 if kind != "resolve" or not _matches_twitch_identity_filter(
