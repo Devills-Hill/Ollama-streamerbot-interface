@@ -4178,6 +4178,32 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TwitchEventSubRevocationCoverageTests(unittest.TestCase):
+    def test_chat_clear_delete_and_warning_revocations_are_classified_as_optional(self):
+        from twitch_eventsub import (
+            CHAT_CLEAR_EVENT_TYPES, CHAT_MESSAGE_DELETE_TYPE, WARNING_EVENT_TYPES,
+            TwitchEventSubWebSocketClient,
+        )
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        for event_type in sorted(CHAT_CLEAR_EVENT_TYPES | WARNING_EVENT_TYPES | {CHAT_MESSAGE_DELETE_TYPE}):
+            frame = {
+                "metadata": {"message_type": "revocation"},
+                "payload": {"subscription": {"type": event_type, "status": "user_removed"}},
+            }
+            with self.subTest(event_type=event_type):
+                client._handle_frame(frame)
+                family = (
+                    "chat_clears" if event_type in CHAT_CLEAR_EVENT_TYPES else
+                    "warnings" if event_type in WARNING_EVENT_TYPES else
+                    "chat_message_delete"
+                )
+                self.assertIn(event_type, client.optional_subscription_status[family]["events"])
+                self.assertEqual(client.required_subscription_status["status"], "enabled")
+
+
 class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
     def test_connect_rejects_nonstandard_port_and_unexpected_path(self):
         calls = []
