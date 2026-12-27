@@ -1602,6 +1602,9 @@
 - Added focused coverage for a custom `?` prefix and invalid configuration. Tests added, not executed.
 
 
+## 2026-12-27 — Align Native Action command editor with custom prefixes
+- Updated the command-token editor to accept the full 128-character limit supported by trigger validation (up to 8 punctuation prefix characters plus a 120-character command name), and clarified that custom prefixes such as `?` are supported. Added focused editor regression coverage and corrected the stale parser comment. Tests added, not executed.
+
 ## 2026-12-27 — Align Native Action command triggers with configurable prefixes
 - Native Action `chat.command` definitions now accept bounded punctuation prefixes (including `?`) rather than hard-coding `!`; matching, argument extraction and template command variables use the configured command token. The default bang prefix remains compatible. Added focused regression coverage for matching, mismatched and malformed prefixes. Tests added, not executed.
 
