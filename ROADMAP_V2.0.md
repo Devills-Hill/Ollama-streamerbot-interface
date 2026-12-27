@@ -1,3 +1,7 @@
+## 2026-12-27 — Twitch channel identity and label validation
+- Tightened the normalized channel-info contract to require canonical numeric broadcaster IDs and a non-empty broadcaster display name; classification-label names now reject unpaired Unicode surrogates consistently with other Helix text fields.
+- Added focused dataclass and malformed-response regressions. Tests added but not executed.
+
 ## 2026-12-27 — Twitch channel category metadata consistency
 - Enforced numeric category IDs and paired category ID/name values in normalized channel information, preventing partial or malformed category state from reaching Native Actions and read-back workflows.
 - Added malformed Helix response regressions. Tests added but not executed.
