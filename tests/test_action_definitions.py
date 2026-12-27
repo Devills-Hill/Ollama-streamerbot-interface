@@ -2561,3 +2561,50 @@ class NativeTwitchChannelMetadataTriggerSchemaTests(unittest.TestCase):
             with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
                 self._validate(trigger_type, config)
 
+
+class NativeTwitchAdModerationRewardTriggerSchemaTests(unittest.TestCase):
+    def _validate(self, trigger_type, config):
+        item = sample_action()
+        item["triggers"] = [{"id": "native", "type": trigger_type,
+                             "enabled": True, "config": config}]
+        return validate_action_definition(item)
+
+    def test_ad_break_ban_and_reward_filters(self):
+        cases = [
+            ("channel.ad_break.begin", {"minimum_duration_seconds": 30,
+             "maximum_duration_seconds": 300, "is_automatic": False}),
+            ("channel.ban", {"user_id": "123", "user_login": "viewer",
+             "moderator_user_id": "456", "moderator_user_login": "mod",
+             "reason_contains": "spam", "is_permanent": True}),
+            ("channel.unban", {"user_id": "123", "reason_contains": "appeal"}),
+            ("channel.reward_redemption", {"reward_id": "reward-1",
+             "redemption_id": "redemption-1", "reward_title": "Hydrate",
+             "status": "UNFULFILLED", "minimum_cost": 10, "maximum_cost": 100,
+             "user_input_contains": "water", "user_input_equals": "yes",
+             "user_input_starts_with": "hello", "user_input_ends_with": "!",
+             "user_id": "789", "user_login": "viewer", "user_name": "Viewer"}),
+            ("channel.reward_redemption_update", {"status": "FULFILLED", "minimum_cost": 1}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type):
+                self.assertEqual(self._validate(trigger_type, config)["triggers"][0]["config"], config)
+
+    def test_ad_break_ban_and_reward_reject_invalid_filters(self):
+        cases = [
+            ("channel.ad_break.begin", {"minimum_duration_seconds": True}),
+            ("channel.ad_break.begin", {"minimum_duration_seconds": 400,
+             "maximum_duration_seconds": 100}),
+            ("channel.ad_break.begin", {"is_automatic": 1}),
+            ("channel.ban", {"user_id": "abc"}),
+            ("channel.unban", {"moderator_user_login": "bad login"}),
+            ("channel.ban", {"is_permanent": "yes"}),
+            ("channel.reward_redemption", {"status": "PENDING"}),
+            ("channel.reward_redemption", {"minimum_cost": True}),
+            ("channel.reward_redemption", {"minimum_cost": 100, "maximum_cost": 10}),
+            ("channel.reward_redemption", {"user_id": "abc"}),
+            ("channel.reward_redemption_update", {"unexpected": True}),
+        ]
+        for trigger_type, config in cases:
+            with self.subTest(trigger_type=trigger_type, config=config), self.assertRaises(ValueError):
+                self._validate(trigger_type, config)
+
