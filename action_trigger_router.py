@@ -2535,7 +2535,7 @@ class NativeActionTriggerRouter:
                     action_arguments.update({key: value for key, value in fields.items() if value is not None})
                 if event.provider == "twitch" and event.event_type in {
                     "channel.shield_mode.begin", "channel.shield_mode.end",
-                }
+                }:
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     moderator_id = event.data.get("moderator_user_id")
                     scope_valid = (
