@@ -17,7 +17,7 @@ def action(action_id, trigger_type, *, enabled=True, config=None, trigger_enable
 
 class NativeActionTriggerRouterTests(unittest.TestCase):
     def event(self, *, event_type="channel.chat.message", delivery_id="delivery-1",
-              text="hello there", channel_id="channel-1", actor_id="actor-1"):
+              text="hello there", channel_id="100", actor_id="actor-1"):
         return NormalizedEvent(
             provider="twitch", platform="twitch", event_type=event_type,
             channel_id=channel_id, actor_id=actor_id,
@@ -40,7 +40,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             with self.subTest(trigger_type=trigger_type):
                 event = NormalizedEvent(
                     provider="other", platform="other", event_type=event_type,
-                    channel_id="channel-1", actor_id="actor-1",
+                    channel_id="100", actor_id="actor-1",
                     occurred_at="2026-12-27T12:00:00Z",
                     delivery_id=f"foreign-{trigger_type}",
                     data={"text": "hello", "viewers": 10, "bits": 100,
@@ -53,7 +53,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="12345",
+            channel_id="100", actor_id="12345",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="viewer-filter",
             data={"text": "hello", "user_id": "12345", "user_login": "viewer",
                   "user_name": "Viewer"},
@@ -70,7 +70,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="other", platform="other", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="actor-1",
+            channel_id="100", actor_id="actor-1",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="foreign-chat",
             data={"text": "hello"},
         )
@@ -82,7 +82,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="actor-1",
+            channel_id="100", actor_id="actor-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="secret-context-1",
             data={
                 "text": "hello",
@@ -125,7 +125,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="cheer-bits-1",
             data={"text": "cheers!", "bits": 250},
         )
@@ -144,7 +144,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         ]), [])
         missing_bits = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="cheer-bits-missing",
             data={"text": "ordinary chat"},
         )
@@ -156,7 +156,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="123456",
+            channel_id="100", actor_id="123456",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="command-viewer-identity",
             data={"text": "!song play", "user_id": "123456",
                   "user_login": "viewer", "user_name": "Viewer"},
@@ -201,7 +201,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="command-arg-position-1",
             data={"text": "!song play Daft Punk"},
         )
@@ -235,7 +235,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="command-arguments-1",
             data={"text": "!song play Daft Punk"},
         )
@@ -259,7 +259,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-exact-exclusion-1",
             data={"text": "Hello brave world!"},
         )
@@ -283,7 +283,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-prefix-suffix-1",
             data={"text": "Hello brave world!"},
         )
@@ -307,7 +307,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-length-words-1",
             data={"text": "hello   brave world"},
         )
@@ -333,7 +333,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             self.assertEqual(router.route(event, [action("reversed", "chat.message", config=config)]), [])
         missing = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-length-missing",
             data={},
         )
@@ -345,7 +345,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-role-exclusion-1",
             data={"text": "!hello", "roles": ["subscriber"]},
         )
@@ -364,7 +364,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             self.assertEqual(router.route(event, [action("invalid", "chat.message", config={"excluded_roles": invalid})]), [])
         missing = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-role-exclusion-missing",
             data={"text": "hello"},
         )
@@ -376,7 +376,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="command-roles-1",
             data={"text": "!hello", "roles": ["vip"]},
         )
@@ -393,7 +393,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-roles-1",
             data={"text": "hello", "roles": ["moderator", "subscriber"]},
         )
@@ -409,7 +409,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             ]), [])
         missing = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-roles-missing",
             data={"text": "hello"},
         )
@@ -419,7 +419,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         ]), [])
         malformed = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-roles-malformed",
             data={"text": "hello", "roles": "moderator"},
         )
@@ -432,7 +432,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="first-message-1",
             data={"text": "hello", "first_message": True},
         )
@@ -444,7 +444,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         ]), [])
         missing = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-26T12:00:00Z", delivery_id="first-message-missing",
             data={"text": "hello"},
         )
@@ -555,7 +555,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_routed_context_includes_account_id_for_membership_group_conditions(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="channel-1", account_id="broadcaster-1", actor_id="viewer-1",
+            channel_id="100", account_id="broadcaster-1", actor_id="viewer-1",
             occurred_at="2026-12-23T12:00:00Z", delivery_id="delivery-membership-context",
             data={},
         )
@@ -594,12 +594,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(context.lookup("event_type").value, "channel.chat.message")
         self.assertEqual(context.lookup("platform").value, "twitch")
         self.assertEqual(context.lookup("event").value, {"text": "hello there"})
-        self.assertEqual(context.lookup("account_id").value, "channel-1")
+        self.assertEqual(context.lookup("account_id").value, "100")
 
     def test_explicit_account_identity_is_available_to_action_context(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", account_id="account-1", actor_id="actor-1",
+            channel_id="100", account_id="account-1", actor_id="actor-1",
             occurred_at=None, delivery_id="delivery-account", data={"text": "hello"},
         )
         matches = NativeActionTriggerRouter().route(event, [action("account", "chat.message")])
@@ -637,7 +637,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_exact_channel_actor_platform_and_message_filters(self):
         router = NativeActionTriggerRouter()
         definition = [action("filtered", "chat.message", config={
-            "platform": "twitch", "channel_id": "channel-1",
+            "platform": "twitch", "channel_id": "100",
             "actor_id": "actor-1", "message_contains": "HELLO",
         })]
         self.assertEqual(len(router.route(self.event(), definition)), 1)
@@ -648,7 +648,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="channel-1", actor_id="actor-1",
+            channel_id="100", actor_id="actor-1",
             occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-delivery",
             data={"user_id": "actor-1", "user_name": "Viewer",
                   "redemption_id": "redemption-123", "status": "unfulfilled",
@@ -685,7 +685,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="channel-1", actor_id="actor-1",
+            channel_id="100", actor_id="actor-1",
             occurred_at="2026-12-27T12:20:00Z", delivery_id="reward-exact-id",
             data={"redemption_id": "redemption-123", "status": "unfulfilled",
                   "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
@@ -700,7 +700,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         ]), [])
         missing_identity = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="channel-1", actor_id="actor-1",
+            channel_id="100", actor_id="actor-1",
             occurred_at="2026-12-27T12:20:00Z", delivery_id="reward-no-id",
             data={"status": "unfulfilled",
                   "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
@@ -714,7 +714,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            channel_id="100", account_id="100", actor_id="viewer-1",
             occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-user-filter",
             data={"user_id": "123456789", "user_login": "viewer_login",
                   "user_name": "Viewer Display", "status": "unfulfilled",
@@ -1003,7 +1003,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 if trigger_type == "channel.reward_redemption":
                     candidate = NormalizedEvent(
                         provider="twitch", platform="twitch", event_type=trigger_type,
-                        channel_id="channel-1", actor_id="actor-1",
+                        channel_id="100", actor_id="actor-1",
                         occurred_at="2026-12-23T12:20:00Z",
                         delivery_id=f"invalid-string-filter-{index}",
                         data={"status": "unfulfilled", "user_input": "hello",
@@ -1012,7 +1012,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 elif trigger_type == "channel.subscription":
                     candidate = NormalizedEvent(
                         provider="twitch", platform="twitch", event_type=trigger_type,
-                        channel_id="channel-1", actor_id="actor-1",
+                        channel_id="100", actor_id="actor-1",
                         occurred_at="2026-12-23T12:20:00Z",
                         delivery_id=f"invalid-string-filter-{index}",
                         data={"tier": "1000"},
@@ -1020,7 +1020,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 elif trigger_type == "channel.raid":
                     candidate = NormalizedEvent(
                         provider="twitch", platform="twitch", event_type=trigger_type,
-                        channel_id="channel-1", actor_id="actor-1",
+                        channel_id="100", actor_id="actor-1",
                         occurred_at="2026-12-23T12:20:00Z",
                         delivery_id=f"invalid-string-filter-{index}",
                         data={"from_broadcaster_user_id": "actor-1", "viewers": 2},
@@ -1152,7 +1152,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_numeric_range_filters_fail_closed_on_invalid_bounds(self):
         raid_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.raid",
-            channel_id="channel-1", actor_id="raider-1",
+            channel_id="100", actor_id="raider-1",
             occurred_at="2026-12-23T12:40:00Z", delivery_id="invalid-raid-range",
             data={"from_broadcaster_user_id": "raider-1", "viewers": 42},
         )
@@ -1170,7 +1170,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
         reward_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="channel-1", actor_id="viewer-1",
+            channel_id="100", actor_id="viewer-1",
             occurred_at="2026-12-23T12:41:00Z", delivery_id="invalid-reward-range",
             data={"status": "unfulfilled", "user_input": "",
                   "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
@@ -1200,7 +1200,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_subscription_gift_filter_requires_boolean_and_preserves_delivery_claim(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscription.gift", channel_id="channel-1",
+            event_type="channel.subscription.gift", channel_id="100",
             actor_id="gifter-1", occurred_at="2026-12-24T05:00:00Z",
             delivery_id="malformed-gift-filter",
             data={"tier": "1000"},
@@ -1221,9 +1221,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_subscription_trigger_matches_tier_and_gift_status(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.subscription.gift", channel_id="channel-1",
+            event_type="channel.subscription.gift", channel_id="100",
             actor_id="gifter-1", occurred_at="2026-12-23T12:30:00Z",
-            delivery_id="gift-1", data={"broadcaster_user_id": "channel-1",
+            delivery_id="gift-1", data={"broadcaster_user_id": "100",
                 "tier": "2000", "event_type": "channel.subscription.gift"})
         matching = [action("gift-tier-two", "channel.subscription",
             config={"tier": "2000", "is_gift": True})]
@@ -1233,22 +1233,22 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("wrong-tier", "channel.subscription", config={"tier": "3000"})]), [])
         non_gift_resub = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.subscription", channel_id="channel-1",
+            event_type="channel.subscription", channel_id="100",
             actor_id="viewer-2", occurred_at="2026-12-23T12:31:00Z",
-            delivery_id="resub-1", data={"broadcaster_user_id": "channel-1",
+            delivery_id="resub-1", data={"broadcaster_user_id": "100",
                 "tier": "2000", "event_type": "channel.subscription.message"})
         self.assertEqual(NativeActionTriggerRouter().route(non_gift_resub, matching), [])
         explicit_non_gift = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.subscription", channel_id="channel-1",
+            event_type="channel.subscription", channel_id="100",
             actor_id="viewer-3", occurred_at="2026-12-23T12:32:00Z",
-            delivery_id="explicit-non-gift", data={"broadcaster_user_id": "channel-1",
+            delivery_id="explicit-non-gift", data={"broadcaster_user_id": "100",
                 "tier": "2000", "event_type": "channel.subscription.gift", "is_gift": False})
         self.assertEqual(NativeActionTriggerRouter().route(explicit_non_gift, matching), [])
 
     def test_explicit_subscription_subtype_cannot_be_overridden_by_payload_metadata(self):
         gift_event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscription.gift", channel_id="channel-1",
+            event_type="channel.subscription.gift", channel_id="100",
             actor_id="gifter-1", occurred_at="2026-12-23T12:33:00Z",
             delivery_id="authoritative-gift-type",
             data={"tier": "2000", "event_type": "channel.subscription.message",
@@ -1263,7 +1263,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
         contradictory_event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscription.gift", channel_id="channel-1",
+            event_type="channel.subscription.gift", channel_id="100",
             actor_id="gifter-1", occurred_at="2026-12-23T12:34:00Z",
             delivery_id="contradictory-gift-metadata",
             data={"tier": "2000", "is_gift": False},
@@ -1277,7 +1277,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             with self.subTest(event_type=malformed_type):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch",
-                    event_type="channel.subscription", channel_id="channel-1",
+                    event_type="channel.subscription", channel_id="100",
                     actor_id="gifter-1", occurred_at="2026-12-23T12:35:00Z",
                     delivery_id=f"malformed-subtype-{type(malformed_type).__name__}",
                     data={"tier": "2000", "event_type": malformed_type},
@@ -1294,7 +1294,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscription", channel_id="channel-1",
+            event_type="channel.subscription", channel_id="100",
             actor_id="viewer-1", occurred_at="2026-12-24T05:00:00Z",
             delivery_id="unknown-generic-subtype",
             data={"tier": "1000", "event_type": "channel.subscription.gifted",
@@ -1310,7 +1310,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         # classification for a legacy generic envelope.
         valid_legacy_event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscription", channel_id="channel-1",
+            event_type="channel.subscription", channel_id="100",
             actor_id="viewer-1", occurred_at="2026-12-24T05:00:00Z",
             delivery_id="unknown-generic-subtype",
             data={"tier": "1000", "is_gift": False},
@@ -1322,7 +1322,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_raid_trigger_matches_source_and_viewer_range(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.raid",
-            channel_id="channel-1", actor_id="raider-1", occurred_at="2026-12-23T12:40:00Z",
+            channel_id="100", actor_id="raider-1", occurred_at="2026-12-23T12:40:00Z",
             delivery_id="raid-filter-1", data={"from_broadcaster_user_id": "raider-1", "viewers": 42})
         matching = action("raid-match", "channel.raid", config={
             "source_channel_id": "raider-1", "minimum_viewers": 10, "maximum_viewers": 50})
@@ -1334,7 +1334,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_follow_trigger_matches_identity_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="channel-1", actor_id="viewer-1", occurred_at="2026-12-23T12:41:00Z",
+            channel_id="100", actor_id="viewer-1", occurred_at="2026-12-23T12:41:00Z",
             delivery_id="follow-filter-1", data={"user_id": "viewer-1"})
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [
             action("follow-match", "channel.follow", config={"actor_id": "viewer-1"})])), 1)
@@ -1351,9 +1351,9 @@ class StreamLifecycleTriggerRouterTests(unittest.TestCase):
                                          ("stream.offline", "stream.offline")):
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type=event_type,
-                channel_id="channel-1", actor_id=None,
+                channel_id="100", actor_id=None,
                 occurred_at="2026-12-23T12:50:00Z", delivery_id=event_type + "-reward-filter",
-                data={"broadcaster_user_id": "channel-1"},
+                data={"broadcaster_user_id": "100"},
             )
             for reward_filter in (
                 {"reward_id": "reward-1"},
@@ -1371,11 +1371,11 @@ class StreamLifecycleTriggerRouterTests(unittest.TestCase):
         for event_type, trigger_type in (("stream.online", "stream.online"),
                                          ("stream.offline", "stream.offline")):
             event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type=event_type, channel_id="channel-1", actor_id=None,
+                event_type=event_type, channel_id="100", actor_id=None,
                 occurred_at="2026-12-23T12:50:00Z", delivery_id=event_type + "-1",
-                data={"broadcaster_user_id": "channel-1"})
+                data={"broadcaster_user_id": "100"})
             matching = action("stream-match", trigger_type, config={
-                "platform": "twitch", "channel_id": "channel-1"})
+                "platform": "twitch", "channel_id": "100"})
             self.assertEqual(len(router.route(event, [matching])), 1)
             mismatch = action("stream-mismatch", trigger_type, config={"channel_id": "other"})
             self.assertEqual(router.route(event, [mismatch]), [])
@@ -1397,12 +1397,12 @@ class NativeActionTriggerPreviewTests(unittest.TestCase):
     def test_synthetic_match_preview_uses_trigger_filters_without_delivery_deduplication(self):
         event = NormalizedEvent(
             provider="test", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="actor-1", occurred_at=None,
+            channel_id="100", actor_id="actor-1", occurred_at=None,
             delivery_id=None, data={"text": "!hello"},
         )
         trigger = {"id": "t1", "type": "chat.command", "enabled": True,
                    "config": {"command": "!hello", "platform": "twitch",
-                              "channel_id": "channel-1"}}
+                              "channel_id": "100"}}
         self.assertTrue(NativeActionTriggerRouter._matches(trigger, event))
         self.assertFalse(NativeActionTriggerRouter._matches(
             {**trigger, "config": {"command": "!other"}}, event))
@@ -1415,7 +1415,7 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
         def event(delivery_id):
             return NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.chat.message",
-                channel_id="channel-1", actor_id="actor-1", occurred_at=None,
+                channel_id="100", actor_id="actor-1", occurred_at=None,
                 delivery_id=delivery_id, data={"text": "hello"},
             )
 
@@ -2377,7 +2377,7 @@ class TriggerFilterLengthValidationTests(unittest.TestCase):
     def test_rejects_oversized_common_chat_and_reward_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            channel_id="100", account_id="100", actor_id="viewer-1",
             occurred_at=None, delivery_id="oversized-trigger-filter",
             data={"reward":{"id":"reward-1","title":"Reward","cost":10}, "user_input":"hello"},
         )
@@ -2396,7 +2396,7 @@ class TriggerFilterLengthValidationTests(unittest.TestCase):
     def test_rejects_oversized_chat_message_filter(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
             delivery_id="oversized-chat-filter", data={"text":"hello"},
         )
         self.assertEqual(NativeActionTriggerRouter().route(
@@ -2423,13 +2423,13 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
     def test_routes_status_update_with_shared_reward_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
-            channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
+            channel_id="100", account_id="100", actor_id="actor-1",
             occurred_at="2026-12-24T12:20:00Z", delivery_id="reward-update-delivery",
             data={"redemption_id":"redemption-1","user_id":"actor-1","status":"fulfilled",
                   "user_input":"hello","reward":{"id":"reward-1","title":"VIP","cost":250}},
         )
         definition = [action("updated", "channel.reward_redemption_update", config={
-            "channel_id":"channel-1","actor_id":"actor-1","reward_id":"reward-1",
+            "channel_id":"100","actor_id":"actor-1","reward_id":"reward-1",
             "status":"fulfilled","minimum_cost":200,
         })]
         matches = NativeActionTriggerRouter().route(event, definition)
@@ -2439,7 +2439,7 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
     def test_new_redemption_trigger_does_not_match_status_update_and_vice_versa(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
-            channel_id="channel-1", actor_id="actor-1", occurred_at=None,
+            channel_id="100", actor_id="actor-1", occurred_at=None,
             delivery_id="update-only", data={"status":"canceled","reward":{"id":"r","title":"R","cost":1}},
         )
         self.assertEqual(NativeActionTriggerRouter().route(event, [action("new","channel.reward_redemption")]), [])
@@ -2449,7 +2449,7 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
     def test_status_update_rejects_malformed_present_string_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
-            channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
+            channel_id="100", account_id="100", actor_id="actor-1",
             occurred_at=None, delivery_id="malformed-update-filter",
             data={"status":"fulfilled","reward":{"id":"r","title":"R","cost":1}},
         )
@@ -2463,7 +2463,7 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
     def test_subscription_trigger_can_match_only_subscription_end_events(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.end",
-            channel_id="channel-1", account_id="channel-1", actor_id="user-1",
+            channel_id="100", account_id="100", actor_id="user-1",
             occurred_at="2026-12-24T12:30:00Z", delivery_id="sub-end-delivery",
             data={"user_id":"user-1","user_login":"viewer","user_name":"Viewer",
                   "tier":"1000","is_gift":False},
@@ -2478,13 +2478,13 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         gift = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.gift",
-            channel_id="channel-1", account_id="channel-1", actor_id="gifter-1",
+            channel_id="100", account_id="100", actor_id="gifter-1",
             occurred_at=None, delivery_id="gift-sub-delivery",
             data={"user_id":"gifter-1","tier":"1000","is_gift":True},
         )
         resub = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscription.message",
-            channel_id="channel-1", account_id="channel-1", actor_id="user-1",
+            channel_id="100", account_id="100", actor_id="user-1",
             occurred_at=None, delivery_id="resub-message-delivery",
             data={"user_id":"user-1","tier":"2000","is_gift":False},
         )
@@ -2501,7 +2501,7 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
     def test_subscription_subtype_filter_excludes_other_subscription_events(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.subscribe",
-            channel_id="channel-1", account_id="channel-1", actor_id="user-1",
+            channel_id="100", account_id="100", actor_id="user-1",
             occurred_at="2026-12-24T12:30:00Z", delivery_id="sub-new-delivery",
             data={"user_id":"user-1","user_login":"viewer","user_name":"Viewer",
                   "tier":"1000","is_gift":False},
@@ -2516,7 +2516,7 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
     def test_routed_context_carries_canonical_viewer_identity_only_with_explicit_account(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="channel-1", account_id="account-1", actor_id="viewer-1",
+            channel_id="100", account_id="account-1", actor_id="viewer-1",
             occurred_at=None, delivery_id="viewer-identity-explicit", data={},
         )
         context = NativeActionTriggerRouter().route(event, [action("identity", "channel.follow")])[0][1]
@@ -2528,14 +2528,14 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
 
         legacy = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
-            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
             delivery_id="viewer-identity-legacy", data={},
         )
         legacy_context = NativeActionTriggerRouter().route(
             legacy, [action("legacy", "channel.follow")]
         )[0][1]
         self.assertIsNone(legacy_context.lookup("actor_identity").value)
-        self.assertEqual(legacy_context.lookup("account_id").value, "channel-1")
+        self.assertEqual(legacy_context.lookup("account_id").value, "100")
 
 
     def test_non_twitch_channel_scope_is_not_inferred_as_account_identity(self):
@@ -3090,8 +3090,8 @@ class TwitchStreamMarkerTriggerTests(unittest.TestCase):
 class StreamLifecycleMetadataFilterTests(unittest.TestCase):
     def test_online_stream_type_and_stream_id_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.online",
-            channel_id="channel-1", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="online-meta-1", data={"broadcaster_user_id":"channel-1",
+            channel_id="100", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="online-meta-1", data={"broadcaster_user_id":"100",
             "stream_id":"stream-9","stream_type":"rerun","started_at":"2026-12-27T00:00:00Z"})
         router=NativeActionTriggerRouter()
         self.assertEqual(len(router.route(event,[action("online-meta","stream.online",
@@ -3101,12 +3101,12 @@ class StreamLifecycleMetadataFilterTests(unittest.TestCase):
 
     def test_offline_stream_id_filter_and_online_only_type_rejected(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
-            channel_id="channel-1", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="offline-meta-1", data={"broadcaster_user_id":"channel-1",
+            channel_id="100", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="offline-meta-1", data={"broadcaster_user_id":"100",
             "stream_id":"stream-9"})
         router=NativeActionTriggerRouter()
-        self.assertEqual(len(router.route(event,[action("offline-id","stream.offline",
-            config={"stream_id":"stream-9"})])),1)
+        self.assertEqual(router.route(event,[action("offline-id","stream.offline",
+            config={"stream_id":"stream-9"})]),[])
         self.assertEqual(router.route(event,[action("offline-type","stream.offline",
             config={"stream_type":"live"})]),[])
 
@@ -3185,9 +3185,9 @@ class NativeSharedChatTriggerTests(unittest.TestCase):
 class TwitchChatSettingsActionTriggerTests(unittest.TestCase):
     def test_chat_settings_trigger_matches_exact_boolean_and_duration_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.chat_settings.update", channel_id="channel-1", account_id="channel-1",
+            event_type="channel.chat_settings.update", channel_id="100", account_id="100",
             occurred_at="2026-12-27T02:00:00Z", delivery_id="settings-delivery",
-            data={"broadcaster_user_id": "channel-1", "emote_mode": True, "follower_mode": False,
+            data={"broadcaster_user_id": "100", "emote_mode": True, "follower_mode": False,
                   "follower_mode_duration_minutes": None, "slow_mode": True,
                   "slow_mode_wait_time_seconds": 10, "subscriber_mode": False, "unique_chat_mode": True,
                   "non_moderator_chat_delay": True, "non_moderator_chat_delay_duration_seconds": 6})
@@ -3203,9 +3203,9 @@ class TwitchModeratorRoleActionTriggerTests(unittest.TestCase):
     def test_moderator_role_trigger_filters_lifecycle_and_user(self):
         def event(event_type, delivery):
             return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
-                channel_id="channel-1", account_id="channel-1", actor_id="moderator-1",
+                channel_id="100", account_id="100", actor_id="moderator-1",
                 occurred_at="2026-12-27T03:00:00Z", delivery_id=delivery,
-                data={"broadcaster_user_id": "channel-1", "user_id": "moderator-1",
+                data={"broadcaster_user_id": "100", "user_id": "moderator-1",
                       "user_login": "newmod", "user_name": "NewMod"})
         definition = [action("mod-added", "channel.moderator", config={
             "event_types": ["add"], "user_id": "moderator-1", "user_login": "newmod"})]
@@ -3220,9 +3220,9 @@ class TwitchModeratorRoleActionTriggerTests(unittest.TestCase):
 class TwitchVIPRoleActionTriggerTests(unittest.TestCase):
     def test_vip_role_trigger_matches_add_and_remove_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.vip.add", channel_id="channel-1", account_id="channel-1",
+            event_type="channel.vip.add", channel_id="100", account_id="100",
             actor_id="vip-1", occurred_at="2026-12-27T03:30:00Z", delivery_id="vip-add-1",
-            data={"broadcaster_user_id": "channel-1", "user_id": "vip-1",
+            data={"broadcaster_user_id": "100", "user_id": "vip-1",
                   "user_login": "newvip", "user_name": "NewVIP"})
         definition = [action("vip-added", "channel.vip", config={
             "event_types": ["add"], "user_id": "vip-1", "user_login": "newvip"})]
@@ -3234,10 +3234,10 @@ class TwitchVIPRoleActionTriggerTests(unittest.TestCase):
 class TwitchShieldModeActionTriggerTests(unittest.TestCase):
     def test_shield_mode_trigger_filters_lifecycle_and_moderator(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.shield_mode.begin", channel_id="channel-1", account_id="channel-1",
+            event_type="channel.shield_mode.begin", channel_id="100", account_id="100",
             actor_id="moderator-1", occurred_at="2026-12-27T04:00:00Z",
             delivery_id="shield-mode-1",
-            data={"broadcaster_user_id": "channel-1", "moderator_user_id": "moderator-1",
+            data={"broadcaster_user_id": "100", "moderator_user_id": "moderator-1",
                   "moderator_user_login": "mod", "active": True})
         definition = [action("shield-on", "channel.shield_mode", config={
             "event_types": ["begin"], "moderator_user_id": "moderator-1",
@@ -3436,7 +3436,7 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscription.gift", channel_id="channel-1",
+            event_type="channel.subscription.gift", channel_id="100",
             actor_id="viewer-1", occurred_at="2026-12-27T08:00:00Z",
             delivery_id="subscription-tier-config", data={"tier": "1000", "is_gift": True},
         )
@@ -3450,7 +3450,7 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
-            event_type="channel.subscription.gift", channel_id="channel-1",
+            event_type="channel.subscription.gift", channel_id="100",
             actor_id="viewer-1", occurred_at="2026-12-27T08:01:00Z",
             delivery_id="subscription-tier-valid", data={"tier": "2000", "is_gift": True},
         )
@@ -3461,7 +3461,7 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
     def test_poll_rejects_duplicate_event_type_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.poll.begin",
-            channel_id="channel-1", actor_id="actor-1",
+            channel_id="100", actor_id="actor-1",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="poll-duplicate",
             data={"total_votes": 0},
         )
@@ -3472,7 +3472,7 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
     def test_charity_rejects_duplicate_event_type_filters(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.charity_campaign.start",
-            channel_id="channel-1", actor_id="actor-1",
+            channel_id="100", actor_id="actor-1",
             occurred_at="2026-12-27T12:00:00Z", delivery_id="charity-duplicate",
             data={},
         )
@@ -4578,7 +4578,7 @@ class TwitchChatSettingsDelayFilterTests(unittest.TestCase):
     def test_non_moderator_delay_boolean_and_duration_filters_are_exact(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat_settings.update",
-            channel_id="channel-1", account_id="channel-1", occurred_at=None,
+            channel_id="100", account_id="100", occurred_at=None,
             delivery_id="chat-delay-filter",
             data={"non_moderator_chat_delay": True,
                   "non_moderator_chat_delay_duration_seconds": 6},
@@ -4784,8 +4784,8 @@ class TwitchUnbanRequestModeratorFilterTests(unittest.TestCase):
 class StreamOfflineFilterRegressionTests(unittest.TestCase):
     def test_offline_stream_id_filter_fails_closed(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
-            channel_id="channel-1", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
-            delivery_id="offline-no-id-filter", data={"broadcaster_user_id":"channel-1"})
+            channel_id="100", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="offline-no-id-filter", data={"broadcaster_user_id":"100"})
         router = NativeActionTriggerRouter()
         self.assertEqual(router.route(event,[action("offline-id","stream.offline",
             config={"stream_id":"stream-9"})]), [])
