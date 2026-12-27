@@ -76,6 +76,14 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(invalid)
 
+    def test_twitch_stream_marker_validates_persisted_config(self):
+        item=sample_action()
+        item["subactions"]=[{"id":"marker","type":"twitch.stream_marker.create","enabled":True,"config":{"broadcaster_id":"123","description":"Milestone"}}]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"]["description"],"Milestone")
+        for config in ({"broadcaster_id":"x"},{"description":"x"*141},{"description":"bad\ntext"},{"unexpected":True}):
+            invalid=sample_action();invalid["subactions"]=[{"id":"marker","type":"twitch.stream_marker.create","enabled":True,"config":config}]
+            with self.subTest(config=config),self.assertRaises(ValueError): validate_action_definition(invalid)
+
     def test_twitch_clip_create_validates_persisted_config(self):
         item=sample_action()
         item["subactions"]=[{"id":"clip","type":"twitch.clip.create","enabled":True,"config":{"broadcaster_id":"123","has_delay":True}}]
