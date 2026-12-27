@@ -3919,6 +3919,7 @@ class TwitchEventSubWebSocketClient:
                 "suspicious_users" if revoked_type in SUSPICIOUS_USER_EVENT_TYPES else
                 "unban_requests" if revoked_type in UNBAN_REQUEST_EVENT_TYPES else
                 "warnings" if revoked_type in WARNING_EVENT_TYPES else
+                "chat_clears" if revoked_type in CHAT_CLEAR_EVENT_TYPES else
                 "chat_settings" if revoked_type == CHAT_SETTINGS_UPDATE_TYPE else
                 "shared_chat" if revoked_type in SHARED_CHAT_EVENT_TYPES else
                 "shoutouts" if revoked_type in SHOUTOUT_EVENT_TYPES else
@@ -3978,10 +3979,10 @@ class TwitchEventSubWebSocketClient:
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
-                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "chat_settings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train"}:
+                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "chat_clears", "chat_settings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
-                        for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "warnings")
+                        for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "warnings", "chat_clears")
                     ]
                     self.broadcaster_subscriptions_status = (
                         "enabled" if all(item == "enabled" for item in broadcaster_states)
@@ -4454,6 +4455,17 @@ class TwitchEventSubWebSocketClient:
                     "transport": {"method": "websocket", "session_id": session_id}}
                     for kind in sorted(SHIELD_MODE_EVENT_TYPES)],
                 expected_session_generation=session_generation, moderator_user_id=self.bot_user_id, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
+                "chat_clears", getattr(self.broadcaster_subscription_client, "subscribe_chat_clear", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": kind, "version": CHAT_CLEAR_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id, "user_id": self.bot_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}
+                    for kind in sorted(CHAT_CLEAR_EVENT_TYPES)],
+                expected_session_generation=session_generation, user_id=self.bot_user_id, **common,
             )
             if self._stop.is_set():
                 return result
