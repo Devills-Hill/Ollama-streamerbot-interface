@@ -2510,6 +2510,23 @@ class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
 
 
 class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
+    def test_initial_health_inventory_includes_all_optional_broadcaster_families(self):
+        from twitch_eventsub import BROADCASTER_EVENTSUB_HEALTH_FAMILIES
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 1
+        for family in BROADCASTER_EVENTSUB_HEALTH_FAMILIES:
+            client.optional_subscription_status[family] = {"status": "enabled", "reason": ""}
+        client.optional_subscription_status["warnings"] = {"status": "unavailable", "reason": "missing_scope"}
+        result = client._publish_broadcaster_subscription_health("session-1", 1)
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+        self.assertEqual(result["reason"], "missing_scope")
+
+
     def test_revocation_updates_aggregate_to_partial_when_sibling_family_remains_enabled(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",

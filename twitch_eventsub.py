@@ -58,6 +58,17 @@ CHANNEL_UPDATE_VERSION = "2"
 STREAM_MARKER_TYPE = "channel.stream_marker"
 STREAM_MARKER_VERSION = "1"
 
+# Keep initial setup, revocation handling and in-session recovery on one
+# authoritative family inventory so capability health cannot drift by path.
+BROADCASTER_EVENTSUB_HEALTH_FAMILIES = (
+    "reward_redemptions", "channel_subscriptions", "channel_updates",
+    "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips",
+    "shield_mode", "suspicious_users", "unban_requests", "warnings",
+    "chat_clears", "chat_message_delete", "chat_message_moderation",
+    "cheers", "hype_train", "polls", "predictions", "goals", "charity",
+    "stream_markers", "shared_chat", "shoutouts",
+)
+
 SHOUTOUT_EVENT_TYPES = {"channel.shoutout.create", "channel.shoutout.receive"}
 SHOUTOUT_EVENT_VERSION = "1"
 SHARED_CHAT_EVENT_TYPES = {"channel.shared_chat.begin", "channel.shared_chat.update", "channel.shared_chat.end"}
@@ -4294,10 +4305,10 @@ class TwitchEventSubWebSocketClient:
                             "status": "scheduled",
                         }
                         self._optional_retry_wakeup.set()
-                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "warnings", "chat_clears", "chat_message_delete", "chat_message_moderation", "chat_settings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train"}:
+                if family in BROADCASTER_EVENTSUB_HEALTH_FAMILIES:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
-                        for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "unban_requests", "warnings", "chat_clears", "chat_message_delete", "chat_message_moderation", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers", "shared_chat", "shoutouts")
+                        for name in BROADCASTER_EVENTSUB_HEALTH_FAMILIES
                     ]
                     self.broadcaster_subscriptions_status = (
                         "enabled" if all(item == "enabled" for item in broadcaster_states)
@@ -4909,7 +4920,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_message_moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers", "channel_updates", "shoutouts", "shared_chat")
+        families = BROADCASTER_EVENTSUB_HEALTH_FAMILIES
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
@@ -5344,9 +5355,7 @@ class TwitchEventSubWebSocketClient:
                 # Recovery can restore the final missing broadcaster contract
                 # without reconnecting. Keep the aggregate health and error in
                 # sync with the per-family state just as initial setup does.
-                broadcaster_families = (
-                    "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "suspicious_users", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
-                )
+                broadcaster_families = BROADCASTER_EVENTSUB_HEALTH_FAMILIES
                 if name in broadcaster_families:
                     broadcaster_states = [
                         self.optional_subscription_status.get(family_name, {}).get("status")

@@ -1,3 +1,6 @@
+## 2026-12-27 — Unify EventSub aggregate-health family inventory
+- Centralized the broadcaster EventSub family inventory and reused it for initial health publication, revocation updates and in-session recovery. This closes inconsistent status calculations where some optional families were omitted depending on the lifecycle path. Added a focused health-publication regression. Tests added, not executed.
+
 ## 2026-12-27 — Include warning-event revocations in aggregate health
 - Fixed a missed family trigger: warning-event revocations updated per-family status but skipped broadcaster aggregate recomputation. Added a focused warning revocation regression alongside the broader EventSub health coverage. Tests added, not executed.
 
