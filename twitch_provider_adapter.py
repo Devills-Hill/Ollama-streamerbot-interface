@@ -525,6 +525,9 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             },
         }
     if event.event_type == "channel.reward_redemption_update":
+        update_status = event.data.get("status") if isinstance(event.data, dict) else None
+        if update_status not in {"fulfilled", "canceled"}:
+            raise ValueError("Twitch redemption updates must carry a terminal status.")
         mapped = normalized_twitch_event_to_runtime(NormalizedEvent(
             provider=event.provider, platform=event.platform,
             event_type="channel.reward_redemption", channel_id=event.channel_id,
