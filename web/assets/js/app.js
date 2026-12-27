@@ -7526,10 +7526,48 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const resultCount=make("p",uniqueSuggestions.length+" available field(s)");resultCount.className="event-template-result-count";
       const fieldList=make("div");fieldList.className="event-template-field-list";
       const fieldRows=[];
+      const sampleValues={
+       user_name:"SampleViewer",user_login:"sampleviewer",user_id:"123456789",
+       message:"Hello, chat!",message_id:"msg-01JEXAMPLE",session_id:"session-01JEXAMPLE",
+       guest_user_id:"987654321",guest_user_name:"GuestCreator",guest_user_login:"guestcreator",
+       slot_id:"2",state:"ready",group_layout:"tiled",slot_count:"4",
+       host_broadcaster_user_name:"ChannelHost",broadcaster_user_name:"PartnerChannel",
+       broadcaster_user_id:"246801357",title:"Community stream",status:"ACTIVE",
+       id:"event-01JEXAMPLE",event_type:"channel.guest_star_guest.update",
+       delivery_id:"delivery-01JEXAMPLE",channel_id:"123456789",
+       category_name:"Just Chatting",language:"en",level:"3",progress:"750",
+       goal:"1000",current_amount:"25",target_amount:"100",bits:"100",
+       viewer_count:"42",viewers:"42",duration_seconds:"30",position_seconds:"3600",
+       charity_name:"Example Charity",currency:"USD",value:"5.00",
+       to_broadcaster_user_name:"TargetChannel",description:"Sample event description",
+       type:"sample",name:"SampleName",path:"/example/events.log",line:"Sample appended line",
+       change_type:"modified",old_path:"/example/old-name.txt",old_value:"before",
+       new_value:"after",operation:"updated",scope:"global",persisted:"true",
+       event_type:"sample.event",timestamp:"2026-12-27T12:00:00Z",author:"SampleAuthor",
+       text:"Sample text",tier:"1000",is_gift:"false",is_anonymous:"false",
+       is_automatic:"false",started_at:"2026-12-27T12:00:00Z",arguments:"one two",
+       command:"!example",quote_id:"42",connection_id:"obs-main",
+       notice_type:"sub",system_message:"Sample system notice",user_input:"Sample input",
+       cost:"500",reward_id:"reward-123",parent_message_id:"msg-parent-01",
+       category:"spam",event_data:"{...sample OBS payload...}",payload:"{...sample payload...}",
+       choices:"[0] Example choice",outcomes:"[0] Example outcome",
+       participants:"[0] PartnerChannel"
+      };
+      const sampleForPath=path=>{
+       const leaf=path.split(".").pop();
+       if(/^\\d+$/.test(leaf))return leaf==="0"?"First item":"Example item";
+       if(Object.prototype.hasOwnProperty.call(sampleValues,leaf))return sampleValues[leaf];
+       if(leaf.endsWith("_id"))return "example-id";
+       if(leaf.startsWith("is_"))return "true";
+       if(leaf.includes("amount")||leaf.includes("count")||leaf.includes("seconds"))return "10";
+       return "Example "+leaf.replaceAll("_"," ");
+      };
       uniqueSuggestions.forEach(({path,label,group})=>{
        const item=make("div");item.className="event-template-field";
        const description=make("span",label||"Event field");description.className="event-template-field-description";
        const code=make("code",path);code.className="event-template-field-path";
+       const sample=make("span","Example: "+sampleForPath(path));sample.className="event-template-field-sample";
+       sample.setAttribute("title","Illustrative value only; actual event values depend on the trigger.");
        const button=make("button","Insert");button.type="button";button.className="secondary";
        button.setAttribute("aria-label","Insert ${"+path+"}");
        button.addEventListener("click",()=>{
@@ -7538,7 +7576,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
         target.setRangeText(token,start,end,"end");target.dispatchEvent(new Event("input",{bubbles:true}));target.focus();
        });
        const groupLabel=make("small",group||"Event");groupLabel.className="event-template-field-group";
-       item.append(groupLabel,description,code,button);fieldList.append(item);
+       item.append(groupLabel,description,code,sample,button);fieldList.append(item);
        fieldRows.push({element:item,path:path.toLowerCase(),label:(label||"").toLowerCase(),group:(group||"").toLowerCase()});
       });
       const filterFields=()=>{
