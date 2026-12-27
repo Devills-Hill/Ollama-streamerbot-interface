@@ -936,3 +936,16 @@ if __name__ == "__main__":
         self.assertIn('Partial recovery:', self.app_js)
         self.assertIn('recovery.partial_reasons', self.app_js)
         self.assertIn('recovery.pages_scanned', self.app_js)
+
+
+    def test_action_template_editors_offer_nested_event_field_insertion(self):
+        for path in (
+            "event.data.guest_user_name",
+            "event.data.participants.0.broadcaster_user_name",
+            "event.meta.event_type",
+            "event_meta.delivery_id",
+        ):
+            self.assertIn(path, self.app_js)
+        self.assertIn("Insert event fields (nested paths supported)", self.app_js)
+        self.assertIn('target.setRangeText(token,start,end,"end")', self.app_js)
+        self.assertIn("Available fields depend on the trigger.", self.app_js)
