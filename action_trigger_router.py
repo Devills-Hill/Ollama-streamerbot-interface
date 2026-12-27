@@ -2328,6 +2328,23 @@ class NativeActionTriggerRouter:
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
                     }
+                    moderation_fields["moderationEventType"] = event.event_type
+                    event_flags = {
+                        "channel.chat.message_delete": ("messageDeleted", True),
+                        "channel.chat.clear": ("chatCleared", True),
+                        "channel.chat.clear_user_messages": ("userMessagesCleared", True),
+                        "channel.warning.send": ("warningSent", True),
+                        "channel.warning.acknowledge": ("warningAcknowledged", True),
+                    }
+                    flag = event_flags.get(event.event_type)
+                    if flag:
+                        moderation_fields[flag[0]] = flag[1]
+                    warning_reason = event.data.get("reason")
+                    if event.event_type == "channel.warning.send" and isinstance(warning_reason, str) and len(warning_reason) <= 5000 and not any(ord(ch) == 0 for ch in warning_reason):
+                        moderation_fields["warningReason"] = warning_reason
+                    acknowledged = event.data.get("is_acknowledged")
+                    if event.event_type == "channel.warning.acknowledge" and type(acknowledged) is bool:
+                        moderation_fields["warningAcknowledged"] = acknowledged
                     target_id = event.data.get("user_id", event.data.get("target_user_id"))
                     target_valid = _is_twitch_user_id(target_id) and broadcaster_valid
                     if target_valid:
