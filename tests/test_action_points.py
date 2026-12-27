@@ -5,6 +5,46 @@ from action_points import PointsStore
 
 
 class PointsStoreValidationTests(unittest.TestCase):
+    def test_award_applies_user_and_all_matching_group_multipliers_atomically(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = PointsStore(Path(directory) / "points.json")
+            store.define("points", "Points", "Points", 10)
+            store.set_user_multiplier("points", "twitch", "viewer-1", 1.5)
+            store.set_group_members("twitch", "subscriber", ["viewer-1", "viewer-2"])
+            store.set_group_members("twitch", "vip", ["viewer-1"])
+            store.set_group_multiplier("points", "subscriber", 2)
+            store.set_group_multiplier("points", "vip", 0.5)
+
+            balance = store.award_with_multipliers(
+                "points", "twitch", "viewer-1", 10, operation_id="award-1",
+            )
+
+            # 10 * 1.5 * 2 * 0.5 = 15; opening balance is 10.
+            self.assertEqual(balance, 25)
+            self.assertEqual(store.get_balance("points", "twitch", "viewer-1"), 25)
+            self.assertEqual(store.award_with_multipliers(
+                "points", "twitch", "viewer-1", 10, operation_id="award-1",
+            ), 25)
+
+    def test_award_without_matching_group_uses_user_multiplier_only(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = PointsStore(Path(directory) / "points.json")
+            store.define("points", "Points", "Points", 0)
+            store.set_user_multiplier("points", "twitch", "viewer-1", 1.25)
+            store.set_group_members("youtube", "vip", ["viewer-1"])
+            store.set_group_multiplier("points", "vip", 10)
+
+            self.assertEqual(
+                store.award_with_multipliers("points", "twitch", "viewer-1", 8),
+                10,
+            )
+
     def test_unhashable_membership_record_is_rejected_as_invalid_store(self):
         document = PointsStore._empty()
         document["definitions"]["points"] = {
