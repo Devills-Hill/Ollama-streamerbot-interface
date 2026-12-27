@@ -1,3 +1,7 @@
+## 2026-12-27 — Twitch profile cache in-flight invalidation fence
+- Added a cache revision fence so a profile request already in flight cannot repopulate stale entries after an explicit clear or overwrite a cache populated by a newer request.
+- Added a threaded regression for clearing during an in-flight lookup. Tests added but not executed.
+
 ## 2026-12-27 — Twitch profile cache identity coherence
 - Profile refreshes now invalidate stale cache aliases when a broadcaster changes login or a login resolves to a different account. This prevents old login keys from returning a profile whose identity no longer matches the requested login.
 - Added focused regressions for renamed and reassigned login aliases. Tests added but not executed.
