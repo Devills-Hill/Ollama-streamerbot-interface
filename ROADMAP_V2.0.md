@@ -1,3 +1,7 @@
+## 2026-12-27 — Add Commands & Redeems profile status filters
+- Added dashboard filters for all, enabled, and disabled/draft profiles; filters compose with the existing command/redeem view and text search, without changing profile state.
+- Added focused markup/controller regression coverage. Tests not executed.
+
 ## 2026-12-27 — Add an atomic disable-all safety control
 - Added a revision-checked store operation and authenticated API route to disable every active local Commands & Redeems profile in one write; no-op requests preserve the revision.
 - Added a dashboard control with explicit confirmation and provider-state isolation messaging, plus focused stale-revision and no-op regression tests. Tests not executed.

@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let pageLoadToken=0, selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionStatus="UNFULFILLED", redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionEventRefreshTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionStatusLoadToken=0, redemptionLastListAt=0, activeView="all";
+let pageLoadToken=0, selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionStatus="UNFULFILLED", redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionEventRefreshTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionStatusLoadToken=0, redemptionLastListAt=0, activeView="all", activeState="all";
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 function renderDispatchHealth(snapshot){
  const node=$("commands-redeems-dispatch-health");if(!node)return;
@@ -71,9 +71,11 @@ function renderList(){
   ...profiles.filter(p=>p.kind==="command"&&!commands.some(c=>profileId(c).toLowerCase()===p.id.toLowerCase())).map(p=>({kind:"command",id:p.id,name:p.display_name,profile:p}))
  ];
  const scoped=rows.filter(x=>activeView==="all"||x.kind===activeView);
- const filtered=scoped.filter(x=>(x.kind+" "+x.name+" "+x.id).toLowerCase().includes(query));
+ const stateScoped=scoped.filter(x=>activeState==="all"||(activeState==="enabled"?!!x.profile?.enabled:!x.profile?.enabled));
+ const filtered=stateScoped.filter(x=>(x.kind+" "+x.name+" "+x.id).toLowerCase().includes(query));
  const scopeLabel=$("commands-redeems-search-scope");
- if(scopeLabel)scopeLabel.textContent=activeView==="all"?"commands and redeems":activeView==="command"?"commands":"redeems";
+ if(scopeLabel)scopeLabel.textContent=(activeView==="all"?"commands and redeems":activeView==="command"?"commands":"redeems")+(activeState==="all"?"":" · "+(activeState==="enabled"?"enabled":"disabled / drafts"));
+ for(const [state,id] of [["all","commands-redeems-state-all"],["enabled","commands-redeems-state-enabled"],["disabled","commands-redeems-state-disabled"]]){const button=$(id);if(button){button.setAttribute("aria-pressed",String(activeState===state));button.classList.toggle("secondary",activeState!==state);}}
  for(const [view,id] of [["all","commands-redeems-view-all"],["command","commands-redeems-view-commands"],["redeem","commands-redeems-view-redeems"]]){
   const button=$(id);if(button){button.setAttribute("aria-pressed",String(activeView===view));button.classList.toggle("secondary",activeView!==view);}
  }
@@ -633,7 +635,8 @@ async function load(forceRewardRefresh=false){
   $("commands-redeems-discovery-status").dataset.discoveryText=discoveryText;
   $("commands-redeems-discovery-status").textContent=discoveryText;
   startRedemptionStatusPolling();
-  const exportButton=$("commands-redeems-export-profiles"),importButton=$("commands-redeems-import-profiles"),importFile=$("commands-redeems-import-file");\n if(exportButton)exportButton.onclick=exportProfileBackup;\n if(importButton&&importFile){importButton.onclick=()=>importFile.click();importFile.onchange=()=>{const file=importFile.files?.[0];importFile.value="";if(file)importProfileBackup(file);};}\n initNativeRewardEditor();
+  const exportButton=$("commands-redeems-export-profiles"),importButton=$("commands-redeems-import-profiles"),importFile=$("commands-redeems-import-file");\n if(exportButton)exportButton.onclick=exportProfileBackup;\n if(importButton&&importFile){importButton.onclick=()=>importFile.click();importFile.onchange=()=>{const file=importFile.files?.[0];importFile.value="";if(file)importProfileBackup(file);};}\n for(const [state,id] of [["all","commands-redeems-state-all"],["enabled","commands-redeems-state-enabled"],["disabled","commands-redeems-state-disabled"]]){const button=$(id);if(button)button.addEventListener("click",()=>{activeState=state;renderList();});}
+ initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
   renderDispatchHealth(dispatchHealth);renderRedemptionReconciliationHealth(data.redemption_reconciliation);renderList();await loadMigrationInventory();
   if(currentLoad===pageLoadToken)status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");

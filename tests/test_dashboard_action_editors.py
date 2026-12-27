@@ -78,3 +78,14 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('enabled:false', source[source.index("async function importProfileBackup"):source.index("function init()")])
         self.assertIn('commands-redeems-export-profiles', palette)
         self.assertIn('commands-redeems-import-file', palette)
+
+
+class CommandsRedeemsStatusFilterMarkupTests(unittest.TestCase):
+    def test_profile_status_filter_controls_are_present(self):
+        from pathlib import Path
+        html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+        script = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        for control in ("commands-redeems-state-all", "commands-redeems-state-enabled", "commands-redeems-state-disabled"):
+            self.assertIn(control, html)
+            self.assertIn(control, script)
+        self.assertIn('activeState==="enabled"?!!x.profile?.enabled:!x.profile?.enabled', script)
