@@ -6558,3 +6558,47 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             runtime.set_twitch_channel_tags("channel-1", ["English"])
         self.assertEqual(helix.update_channel_tags.call_count, 1)
         runtime.native_action_service.shutdown()
+ 
+    def test_native_twitch_custom_reward_discovery_requires_matching_redemption_scope(self):
+        from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
+
+        runtime = self.make_runtime()
+        oauth = SimpleNamespace(
+            store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:read:redemptions"],
+            }),
+            get_valid_access_token=lambda: "broadcaster-token",
+        )
+        adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        helix = SimpleNamespace(get_custom_rewards=Mock(return_value=[{"id": "reward-1"}]))
+        runtime._get_native_twitch_helix_client = lambda: helix
+
+        self.assertEqual(runtime.get_twitch_custom_rewards("channel-1"), [{"id": "reward-1"}])
+        helix.get_custom_rewards.assert_called_once_with(
+            "channel-1", "broadcaster-token", only_manageable_rewards=False,
+        )
+        self.assertEqual(runtime.get_twitch_custom_rewards(
+            "channel-1", only_manageable_rewards=True), [{"id": "reward-1"}])
+        oauth.store.status = lambda: {
+            "connected": True, "user_id": "channel-1", "scopes": ["user:read:email"],
+        }
+        with self.assertRaises(PermissionError):
+            runtime.get_twitch_custom_rewards("channel-1")
+        oauth.store.status = lambda: {
+            "connected": True, "user_id": "other-channel",
+            "scopes": ["channel:manage:redemptions"],
+        }
+        with self.assertRaises(PermissionError):
+            runtime.get_twitch_custom_rewards("channel-1")
+        with self.assertRaises(ValueError):
+            runtime.get_twitch_custom_rewards("not-an-id")
+        self.assertEqual(helix.get_custom_rewards.call_count, 2)
+        runtime.native_action_service.shutdown()
+

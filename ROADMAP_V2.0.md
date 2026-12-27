@@ -561,3 +561,7 @@
 ## 2026-12-27 — Add native Twitch Get Pinned Chat Message
 - Added Helix GET /helix/chat/pins using moderator:read:chat_messages or moderator:manage:chat_messages, bounded response parsing, validated sender/pinner/message-fragment metadata and an explicit no-pin result. Exposed twitch.chat.pin.get through the native adapter/runtime and structured Action result. Added focused transport and definition tests; not executed.
 - Added configurable execution-variable prefixes for pinned-message reads and mutations, plus dashboard editors and palette entries for get/pin/update/unpin. Added editor contract coverage; not executed.
+
+
+## 2026-12-27 — Expose native Twitch custom reward discovery in runtime
+- Added a headless runtime boundary for custom reward discovery, requiring the active broadcaster session, matching broadcaster OAuth identity, and either redemption-read or redemption-management scope. Supports the manageable-only filter and rechecks session identity before the Helix call. Added focused scope, identity, filter and input regression coverage. Tests added, not executed.
