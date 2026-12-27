@@ -1207,3 +1207,7 @@
 
 ## 2026-12-27 — Treat malformed Twitch reward-create acknowledgements as ambiguous
 - The Native Action executor now marks malformed post-dispatch reward IDs as an unknown outcome and exposes an explicit verification warning instead of reporting a definitive failure that could prompt duplicate reward creation. Added regressions for empty, non-ASCII, nonnumeric and overlong IDs. Tests added, not executed.
+
+
+## 2026-12-27 — Validate native Twitch reward mutation acknowledgements
+- Reward edits now require the returned reward ID to match the requested resource; deletion requires an explicit boolean confirmation; redemption updates require a confirmed acknowledgement matching both redemption and reward IDs (while respecting newer EventSub state). Malformed or mismatched post-dispatch acknowledgements are exposed as unknown outcomes to prevent unsafe retries. Added focused regressions. Tests added, not executed.
