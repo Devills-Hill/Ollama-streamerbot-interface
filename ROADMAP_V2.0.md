@@ -1,3 +1,7 @@
+## 2026-12-27 — Native Twitch pending raid cancellation
+- Added broadcaster-authorized Helix raid cancellation via DELETE /helix/raids, strict active-channel OAuth identity and channel:manage:raids scope checks, and handling for confirmed cancellation, missing pending raid, rate limits and ambiguous transport outcomes.
+- Exposed guarded twitch.raid.cancel through the native adapter, runtime safety/emergency-stop boundary, Action executor and dashboard editor. Focused transport, action and runtime regression tests added; not executed.
+
 ## 2026-12-27 — Native Twitch outgoing raid Action
 - Added `twitch.raid.create` with the broadcaster's `channel:manage:raids` grant, explicit target validation, active broadcaster identity checks, final safety/emergency-stop interlocks, and ambiguous-outcome retry suppression. The Helix response means the raid request was queued; completion is confirmed separately through Channel Raid EventSub. Wired transport, provider, Action executor and dashboard editor.
 - Added executor coverage for explicit target dispatch, self-target rejection, cancellation and safety denial, plus runtime checks for broadcaster identity and final safety. Tests added, not executed.
