@@ -3081,6 +3081,7 @@ class TwitchEventSubWebSocketClient:
         self._notification_pending_admission_overflow_by_type = {}
         self._notification_pending_admission_overflow_first_seen_by_type = {}
         self._notification_pending_admission_overflow_last_seen_by_type = {}
+        self._redemption_recovery_progress = {}
         self._notification_callback_errors = 0
         # EventSub may redeliver the same provider message after reconnect.
         # Remember only successfully admitted deliveries and keep the cache bounded.
@@ -3123,7 +3124,7 @@ class TwitchEventSubWebSocketClient:
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
             if (isinstance(schema_version, bool) or not isinstance(schema_version, int)
-                    or schema_version not in {1, 2, 3, 4, 5, 6}
+                    or schema_version not in {1, 2, 3, 4, 5, 6, 7}
                     or not isinstance(records, list) or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
@@ -3198,6 +3199,25 @@ class TwitchEventSubWebSocketClient:
                         or not 0 <= timestamp <= 2**31 - 1):
                     raise ValueError("invalid_document")
                 validated_overflow_first_seen[event_type] = timestamp
+            recovery_progress = document.get("redemption_recovery_progress", {}) if schema_version >= 7 else {}
+            if not isinstance(recovery_progress, dict) or len(recovery_progress) > 20:
+                raise ValueError("invalid_document")
+            validated_recovery_progress = {}
+            for reward_id, progress in recovery_progress.items():
+                if (not isinstance(reward_id, str) or not reward_id.isdigit()
+                        or len(reward_id) > 64 or not isinstance(progress, dict)):
+                    raise ValueError("invalid_document")
+                cursor, window_start, window_end = (
+                    progress.get("cursor"), progress.get("first_seen"), progress.get("last_seen"))
+                if (not isinstance(cursor, str) or not 1 <= len(cursor) <= 512
+                        or not cursor.isascii()
+                        or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
+                        or isinstance(window_start, bool) or not isinstance(window_start, int)
+                        or isinstance(window_end, bool) or not isinstance(window_end, int)
+                        or window_start < 1 or window_end < window_start):
+                    raise ValueError("invalid_document")
+                validated_recovery_progress[reward_id] = {
+                    "cursor": cursor, "first_seen": window_start, "last_seen": window_end}
             pending_admissions = document.get("pending_notification_admissions", []) if schema_version >= 5 else []
             if not isinstance(pending_admissions, list) or len(pending_admissions) > self._notification_pending_admission_limit:
                 raise ValueError("invalid_document")
@@ -3269,6 +3289,7 @@ class TwitchEventSubWebSocketClient:
                 (delivery_id, (event, fingerprint))
                 for delivery_id, event, fingerprint in validated_pending_admissions
             )
+            self._redemption_recovery_progress = validated_recovery_progress
             self._optional_recovery_history_archive = validated_recovery_history
             # Rehydrate the session-facing window from durable records too.
             # The archive is the canonical cross-restart history; the smaller
@@ -3315,7 +3336,7 @@ class TwitchEventSubWebSocketClient:
                 if path.is_symlink():
                     raise ValueError("unsafe_file")
                 document = {
-                    "schema_version": 6,
+                    "schema_version": 7,
                     "transition_count": self._connection_transition_count,
                     "records": self._connection_history[-64:],
                     "notification_metrics": {
@@ -3329,6 +3350,10 @@ class TwitchEventSubWebSocketClient:
                         "pending_admission_overflow_last_seen_by_type": dict(self._notification_pending_admission_overflow_last_seen_by_type),
                     },
                     "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
+                    "redemption_recovery_progress": {
+                        reward_id: dict(progress)
+                        for reward_id, progress in self._redemption_recovery_progress.items()
+                    },
                     "pending_notification_admissions": [
                         {"delivery_id": delivery_id, "event": event, "fingerprint": fingerprint}
                         for delivery_id, (event, fingerprint) in self._notification_pending_admissions.items()
@@ -3651,6 +3676,34 @@ class TwitchEventSubWebSocketClient:
         finally:
             self._lifecycle_lock.release()
 
+    def set_redemption_recovery_progress(self, reward_id: str, progress: dict | None):
+        """Persist a bounded Helix cursor for resumable reward-history recovery."""
+        if (not isinstance(reward_id, str) or not reward_id.isdigit()
+                or len(reward_id) > 64):
+            return False
+        validated = None
+        if progress is not None:
+            cursor = progress.get("cursor") if isinstance(progress, dict) else None
+            first_seen = progress.get("first_seen") if isinstance(progress, dict) else None
+            last_seen = progress.get("last_seen") if isinstance(progress, dict) else None
+            if (not isinstance(cursor, str) or not 1 <= len(cursor) <= 512
+                    or not cursor.isascii()
+                    or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
+                    or isinstance(first_seen, bool) or not isinstance(first_seen, int)
+                    or isinstance(last_seen, bool) or not isinstance(last_seen, int)
+                    or first_seen < 1 or last_seen < first_seen):
+                return False
+            validated = {"cursor": cursor, "first_seen": first_seen, "last_seen": last_seen}
+        with self._status_lock:
+            if validated is None:
+                self._redemption_recovery_progress.pop(reward_id, None)
+            else:
+                if reward_id not in self._redemption_recovery_progress and len(self._redemption_recovery_progress) >= 20:
+                    return False
+                self._redemption_recovery_progress[reward_id] = validated
+        self._persist_connection_history()
+        return True
+
     def _notification_diagnostics_snapshot(self):
         """Return bounded notification admission counters without event payloads."""
         with self._notification_lock:
@@ -3663,6 +3716,10 @@ class TwitchEventSubWebSocketClient:
                 "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
                 "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
                 "pending_admission_overflow_last_seen_by_type": dict(self._notification_pending_admission_overflow_last_seen_by_type),
+                "redemption_recovery_progress": {
+                    reward_id: dict(progress)
+                    for reward_id, progress in self._redemption_recovery_progress.items()
+                },
                 "pending_admissions": len(self._notification_pending_admissions),
                 "pending_admission_limit": self._notification_pending_admission_limit,
                 "pending_admission_batch_size": self._notification_pending_admission_batch_size,
