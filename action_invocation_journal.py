@@ -1056,7 +1056,7 @@ class ActionInvocationJournal:
             selected = records[start:start + page_size]
             has_more = start + len(selected) < total
             next_cursor = (
-                selected[-1]["updated_at"] + "|" + selected[-1]["reference"]
+                str(doc["revision"]) + "|" + selected[-1]["updated_at"] + "|" + selected[-1]["reference"]
                 if has_more and selected else None
             )
             return {"status": "healthy", "revision": doc["revision"], "records": selected,
