@@ -1,3 +1,8 @@
+## 2026-12-27 — AutoMod EventSub runtime activation
+- Wired moderator-authorized hold/update subscriptions into broadcaster optional-subscription reconciliation using the connected bot/moderator identity; included the family in aggregate subscription health and revocation recovery.
+- Mapped normalized hold/decision notifications into native runtime envelopes and dispatched them through the guarded native action event path.
+- Added provider-adapter mapping tests; tests not executed.
+
 ## 2026-12-27 — Native Twitch AutoMod message EventSub
 - Added moderator-scoped AutoMod held-message and decision subscriptions (v2), strict notification normalization for hold/approve/deny events, notification dispatch, and revocation classification. Added focused contract tests; not executed. Runtime subscription activation still needs wiring to the active moderator identity.
 
