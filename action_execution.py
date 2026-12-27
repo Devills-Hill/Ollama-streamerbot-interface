@@ -709,7 +709,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Updated JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Array replacement value is invalid.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "index": index, "length": len(updated), "replaced": True}, has_result=True)
@@ -797,7 +797,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 if json_values_equal(item, config["value"]):
                     count += 1
             context.variables.set(target_name, count)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Array contains unsupported JSON values.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "count": count, "counted": True}, has_result=True)
@@ -842,7 +842,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                     found = True
                     break
             context.variables.set(target_name, found)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Array contains unsupported JSON values.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "found": found, "contains": True}, has_result=True)
@@ -877,7 +877,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Filtered JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Array contains unsupported JSON values.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "keep_matches": keep_matches, "length": len(updated), "filtered": True}, has_result=True)
@@ -912,7 +912,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Sorted JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Source array cannot be sorted.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "order": order, "length": len(updated), "sorted": True}, has_result=True)
@@ -936,7 +936,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Reversed JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Source array contains unsupported JSON values.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "length": len(updated), "reversed": True}, has_result=True)
@@ -967,7 +967,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Sliced JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Source array contains unsupported JSON values.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "start": start, "end": end, "length": len(updated), "sliced": True}, has_result=True)
@@ -996,7 +996,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Concatenated JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Source arrays contain unsupported JSON values.")
         return StepExecutionOutcome(result={"source_name": source_name, "other_source_name": other_name,
             "target_name": target_name, "length": len(updated), "concatenated": True}, has_result=True)
@@ -1026,7 +1026,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Updated JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Array removal value is invalid.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "index": index, "length": len(updated), "removed": True}, has_result=True)
@@ -1056,7 +1056,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Updated JSON array exceeds the supported size.")
             context.variables.set(target_name, updated)
-        except (TypeError, ValueError, OverflowError):
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return StepExecutionOutcome("Array insertion value is invalid.")
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "index": index, "length": len(updated), "inserted": True}, has_result=True)
