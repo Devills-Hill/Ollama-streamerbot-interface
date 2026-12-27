@@ -989,9 +989,15 @@ class ActionInvocationJournal:
             changed = False
             for item in selected:
                 if not item.get("acknowledged_at"):
-                    item["acknowledged_at"] = now
+                    item["acknowledged_at"] = (
+                        item["updated_at"]
+                        if _parse_utc_timestamp(now) < _parse_utc_timestamp(item["updated_at"])
+                        else now
+                    )
                     changed = True
             if changed:
+                if doc["revision"] >= 2**63 - 1:
+                    raise OSError("Invocation journal revision is exhausted.")
                 doc["revision"] += 1
                 self._write(doc)
             return {"acknowledged": [item["job_id"] for item in selected],
