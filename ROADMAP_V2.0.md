@@ -1,3 +1,7 @@
+- 2026-12-27 — Charity payload validation parity
+- Validate every supplied charity amount (not only when a minimum/currency filter is configured): require a bounded integer value and a three-letter uppercase currency code. Added positive and negative regression coverage.
+- Tests added but not executed.
+
 - 2026-12-27 — Goal amount bounds parity
 - Enforced the 10-billion ceiling for configured goal amount thresholds and incoming current/target amounts, including percentage-progress evaluation. Added regression tests.
 - Tests added but not executed.
