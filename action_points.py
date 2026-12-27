@@ -479,20 +479,37 @@ class PointsStore:
                 if entry_id in d["operation_ids"]:
                     continue
                 old = d["balances"].get(key, definition["starting_balance"])
-                new = old + amount
+                multiplier_key = self._multiplier_key(definition_id, platform, user_id)
+                multiplier = float(d["user_multipliers"].get(multiplier_key, 1.0))
+                platform_key = platform.casefold()
+                for membership_key, group_members in d["memberships"].items():
+                    try:
+                        member_platform, group_name = json.loads(membership_key)
+                    except (TypeError, ValueError):
+                        continue
+                    if member_platform != platform_key or user_id not in group_members:
+                        continue
+                    group_key = json.dumps([definition_id, group_name], separators=(",", ":"))
+                    multiplier *= float(d["group_multipliers"].get(group_key, 1.0))
+                    if not math.isfinite(multiplier):
+                        raise ValueError("Combined points multiplier is outside the supported range.")
+                adjusted_amount = math.floor(amount * multiplier)
+                if not 0 <= adjusted_amount <= MAX_BALANCE:
+                    raise ValueError("Adjusted points award is outside the supported range.")
+                new = old + adjusted_amount
                 if new > MAX_BALANCE:
                     raise ValueError("A recipient balance would exceed the supported range.")
-                changes.append((key, platform, user_id, entry_id, new))
+                changes.append((key, platform, user_id, entry_id, new, adjusted_amount))
             # Capacity is based only on genuinely new ledger entries. A fully
             # committed idempotent retry must remain a no-op even when the
             # ledger has since reached its capacity.
             if len(d["ledger"]) + len(changes) > MAX_LEDGER or len(d["operation_ids"]) + len(changes) > MAX_LEDGER:
                 raise ValueError("Points ledger capacity cannot record the entire bulk award.")
-            for key, platform, user_id, entry_id, new in changes:
+            for key, platform, user_id, entry_id, new, adjusted_amount in changes:
                 d["balances"][key] = new
                 d["ledger"].append({"operation_id": entry_id, "timestamp": datetime.now(timezone.utc).isoformat(),
                                     "definition_id": definition_id, "platform": platform, "user_id": user_id,
-                                    "delta": amount, "balance": new, "reason": reason})
+                                    "delta": adjusted_amount, "balance": new, "reason": reason})
                 d["operation_ids"].append(entry_id)
             return len(changes), bool(changes)
         return self._mutate(op)
