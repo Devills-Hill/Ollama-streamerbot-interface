@@ -1698,3 +1698,14 @@ class TwitchPredictionTriggerTests(unittest.TestCase):
         self.assertEqual(len(router.route(event,[action("prediction","channel.prediction",config={
             "event_types":["end"],"winning_outcome_id":"blue","minimum_points":100})])),1)
         self.assertEqual(router.route(event,[action("prediction-low","channel.prediction",config={"minimum_users":6})]),[])
+
+
+class TwitchGoalTriggerTests(unittest.TestCase):
+    def test_goal_progress_percentage_and_type_filters(self):
+        event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.goal.progress",
+            channel_id="123",actor_id=None,occurred_at="2026-12-27T00:05:00Z",
+            delivery_id="goal-route",data={"type":"follower","current_amount":75,"target_amount":100})
+        router=NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event,[action("goal","channel.goal",config={
+            "event_types":["progress"],"goal_type":"follower","minimum_progress_percent":70})])),1)
+        self.assertEqual(router.route(event,[action("goal-low","channel.goal",config={"minimum_progress_percent":80})]),[])
