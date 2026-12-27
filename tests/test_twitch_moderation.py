@@ -435,6 +435,23 @@ class TwitchSlowModeTransportTests(unittest.TestCase):
         self.session = Mock()
         self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
+    def test_blocked_term_add_and_remove_use_scoped_helix_requests(self):
+        self.oauth.store.status.return_value["scopes"].append("moderator:manage:blocked_terms")
+        self.session.post.return_value = FakeResponse(200, {"data": [{"id": "term-1", "text": "bad phrase"}]})
+        added = self.client.add_blocked_term("bad phrase")
+        self.assertEqual(added.status, "sent")
+        self.assertEqual(self.session.post.call_args.kwargs["json"], {"text": "bad phrase"})
+        self.assertEqual(self.session.post.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002"})
+        self.session.delete.return_value = FakeResponse(200, {})
+        removed = self.client.remove_blocked_term("term-1")
+        self.assertEqual(removed.status, "sent")
+        self.assertEqual(self.session.delete.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002", "id": "term-1"})
+
+    def test_blocked_term_requires_scope_and_validates_input(self):
+        self.assertEqual(self.client.add_blocked_term("bad").status, "permanent_failure")
+        self.assertEqual(self.client.add_blocked_term("").status, "rejected")
+        self.assertEqual(self.client.remove_blocked_term("term-1").status, "permanent_failure")
+
     def test_shield_mode_requires_scope_and_verifies_returned_state(self):
         response = FakeResponse(200, {"data": [{"is_active": True}]})
         self.session.put.return_value = response
