@@ -290,7 +290,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
             allowed = common_keys | {"category", "level", "status", "message_contains", "message_equals", "message_starts_with", "message_ends_with", "message_not_contains"}
         elif trigger.get("type") == "channel.subscription":
-            allowed = common_keys | {"tier", "is_gift", "event_types", "user_id", "user_login", "user_name"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "tier", "is_gift", "event_types", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "source_channel_name", "target_channel_id", "target_channel_login", "target_channel_name"}
         elif trigger.get("type") == "channel.chat.notification":
@@ -349,7 +349,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") == "channel.follow":
-            allowed = common_keys | {"user_id", "user_login", "user_name"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "user_id", "user_login", "user_name"}
         elif trigger.get("type") in {"channel.ban", "channel.unban"}:
             allowed = common_keys | {"user_id", "user_login", "moderator_user_id",
                 "moderator_user_login", "moderator_user_name", "reason_contains", "reason_not_contains",
@@ -551,6 +551,10 @@ class NativeActionTriggerRouter:
                             or len(display_name) > 100
                             or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
                         return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
+                return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
             if "user_name" in config:
@@ -2653,6 +2657,10 @@ class NativeActionTriggerRouter:
             if (not _is_twitch_user_id(broadcaster_id)
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
                 return False
             for identity_key in ("user_id", "gifter_user_id"):
                 if identity_key in event.data and not _is_twitch_user_id(event.data[identity_key]):
