@@ -2068,7 +2068,7 @@ class NativeTwitchProviderAdapter:
                 "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
                 params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
                         "first": first,
-                        "sort": sort,
+                        **({"sort": sort} if sort != "OLDEST" else {}),
                         **({"status": status} if status is not None else {}),
                         **({"after": after} if after else {}),
                         **({"id": redemption_id} if redemption_id else {})},
