@@ -454,6 +454,22 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
             raise TwitchEventSubError("EventSub subscription message is invalid.")
         data["message"] = {"text": text_value}
 
+    # Keep fields from one lifecycle schema out of sibling event types.
+    # This catches mixed/incorrect envelopes instead of silently publishing
+    # them as a different subscription event.
+    event_fields = {
+        "channel.subscribe": {"is_gift"},
+        "channel.subscription.end": {"is_gift"},
+        "channel.subscription.gift": {"is_anonymous", "total", "cumulative_total"},
+        "channel.subscription.message": {
+            "message", "cumulative_months", "streak_months", "duration_months",
+            "gifter_is_sub_tenure", "gifter_user_id", "gifter_user_login", "gifter_user_name",
+        },
+    }
+    for other_type, fields in event_fields.items():
+        if other_type != event_type and any(field in event for field in fields):
+            raise TwitchEventSubError("EventSub subscription fields do not match the lifecycle event.")
+
     # Validate the distinct EventSub schemas instead of accepting a partially
     # populated envelope as a real subscription lifecycle event.
     tier = data.get("tier")

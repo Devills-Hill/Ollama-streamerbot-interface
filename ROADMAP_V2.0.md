@@ -1,3 +1,6 @@
+## 2026-12-27 — Enforce Twitch subscription lifecycle field boundaries
+- Subscription, gift, end and message notifications now reject fields belonging exclusively to sibling lifecycle schemas, preventing mixed EventSub payloads from being misclassified. Added focused cross-schema regression cases; tests added, not executed.
+
 ## 2026-12-27 — Require positive Twitch subscription streak values
 - A supplied `streak_months` must now be a positive integer; Twitch's absent/null streak representation remains supported. Added a zero-streak regression alongside the existing cumulative-month upper-bound case. Tests added, not executed.
 

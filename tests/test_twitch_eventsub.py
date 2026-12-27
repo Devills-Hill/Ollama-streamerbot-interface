@@ -1001,6 +1001,39 @@ class TwitchEventSubTests(unittest.TestCase):
                     invalid, broadcaster_user_id="channel-1",
                 )
 
+    def test_subscription_rejects_fields_from_other_lifecycle_schemas(self):
+        from twitch_eventsub import normalize_subscription_notification
+        base = {
+            "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "user_id": "viewer-1",
+            "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+            "is_gift": False,
+        }
+        cases = (
+            ("channel.subscribe", "gifter_user_id", "gifter-1"),
+            ("channel.subscription.end", "message", {"text": "unexpected"}),
+            ("channel.subscription.gift", "is_gift", False),
+            ("channel.subscription.message", "is_anonymous", False),
+        )
+        for index, (event_type, field, value) in enumerate(cases):
+            event = dict(base)
+            if event_type == "channel.subscription.gift":
+                event.update({"is_anonymous": False, "total": 1})
+                event.pop("is_gift")
+            elif event_type == "channel.subscription.message":
+                event.update({"cumulative_months": 1, "message": {"text": ""}})
+                event.pop("is_gift")
+            event[field] = value
+            frame = {
+                "metadata": {"message_id": f"subscription-schema-{index}",
+                             "message_type": "notification", "subscription_type": event_type,
+                             "subscription_version": "1",
+                             "message_timestamp": "2026-12-26T12:00:00Z"},
+                "payload": {"event": event},
+            }
+            with self.subTest(event_type=event_type, field=field), self.assertRaises(TwitchEventSubError):
+                normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
     def test_subscription_gift_cumulative_total_cannot_be_below_event_total(self):
         from twitch_eventsub import normalize_subscription_notification
         frame = {
