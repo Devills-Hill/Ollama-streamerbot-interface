@@ -4551,6 +4551,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
             finally:
                 runtime.native_action_service.shutdown()
 
+    def test_follow_age_requires_current_broadcaster_follower_scope(self):
+        from types import SimpleNamespace
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
+        calls = []
+        status = {"connected": True, "user_id": "broadcaster-1", "scopes": []}
+        adapter = SimpleNamespace(
+            broadcaster_user_id="broadcaster-1",
+            broadcaster_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: dict(status))),
+            get_follow_info=lambda broadcaster_id, user_id: calls.append((broadcaster_id, user_id)),
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        profile = SimpleNamespace(user_id="viewer-42", login="viewer", display_name="Viewer")
+        with patch.object(runtime, "get_twitch_user_profile", return_value=profile):
+            try:
+                with self.assertRaises(PermissionError):
+                    runtime.get_twitch_follow_age("broadcaster-1", "viewer")
+                self.assertEqual(calls, [])
+                status["scopes"] = ["moderator:read:followers"]
+                result = runtime.get_twitch_follow_age("broadcaster-1", "viewer")
+                self.assertEqual(result["is_following"], True)
+                self.assertEqual(calls, [("broadcaster-1", "viewer-42")])
+            finally:
+                runtime.native_action_service.shutdown()
+
     def test_native_twitch_viewer_lookup_uses_helix_without_compatibility_connection(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}

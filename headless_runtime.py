@@ -5344,12 +5344,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ConnectionError(
                 "The native Twitch provider changed during follow-age lookup; retry the request."
             )
-        relationship = adapter.get_follow_info(broadcaster_id, profile.user_id)
-        if (adapter is not self.native_twitch_adapter
-                or not self._active_provider_adapter_is_current(adapter)):
-            raise ConnectionError(
-                "The native Twitch provider changed during follow-age lookup; the result was discarded."
-            )
+        relationship = self._run_native_twitch_helix_read(
+            adapter, "follow-age lookup",
+            lambda: adapter.get_follow_info(broadcaster_id, profile.user_id),
+            pre_dispatch_check=lambda: self._native_twitch_broadcaster_grant_is_current(
+                adapter, broadcaster_id, "moderator:read:followers",
+            ),
+        )
         if relationship is None:
             return {"is_following": False, "user_id": profile.user_id,
                     "login": profile.login, "name": profile.display_name, "followed_at": None}
