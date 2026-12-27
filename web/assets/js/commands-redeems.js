@@ -913,7 +913,9 @@ function init(){
   busy=true;$("commands-redeems-disable-all").disabled=true;
   try{
    const result=await api("/api/v1/commands-redeems/profile/disable-all",{method:"POST",body:JSON.stringify({expected_revision:revision})});
-   revision=result.revision;profiles=result.profiles||[];renderList();
+   revision=result.revision;profiles=result.profiles||[];
+   if(selected){const active=profiles.find(profile=>profile.kind===selected.kind&&profile.id.toLowerCase()===selected.id.toLowerCase());if(active)$("commands-redeems-enabled").checked=active.enabled;}
+   renderList();
    status("Disabled "+result.disabled_count+" local response profile(s). Provider commands and rewards were not changed.");
   }catch(error){status("No profiles were changed. Refresh and review the current profile state. "+error.message);}
   finally{busy=false;$("commands-redeems-disable-all").disabled=false;renderList();}
