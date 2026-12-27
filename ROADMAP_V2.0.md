@@ -1,3 +1,7 @@
+- 2026-12-27 — Atomic redemption recovery durability coverage
+- Extended atomic pending-delivery recovery coverage across process/store restarts and reward-identity conflicts. A committed delivery remains deduplicated after reopening the store; conflicting pending events remain journaled and do not mutate redemption state, allowing investigation/retry rather than silently discarding the event.
+- Tests added but not executed.
+
 - 2026-12-27 — Atomic Twitch redemption pending-delivery recovery
 - Added `commit_pending_delivery`: a recovery-safe operation that applies a staged creation/update, records its deduplication delivery ID, and removes the pending journal entry in one durable write. It preserves out-of-order timestamp protections, validates reward identity, and is idempotent on retries. This closes the crash window between state application and pending-journal acknowledgement. Added focused creation, stale-update and missing-delivery tests.
 - Tests added but not executed.
