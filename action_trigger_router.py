@@ -457,9 +457,11 @@ class NativeActionTriggerRouter:
             if "message_contains" in config and (not isinstance(config["message_contains"], str) or not config["message_contains"] or len(config["message_contains"]) > 500):
                 return False
             bits, message = event.data.get("bits"), event.data.get("message")
-            if (isinstance(bits, bool) or not isinstance(bits, int) or bits < 0
+            if (isinstance(bits, bool) or not isinstance(bits, int) or not 0 <= bits <= 10_000_000
+                    or not isinstance(message, str) or len(message) > 5000
+                    or any(ord(char) == 0 for char in message)
                     or ("minimum_bits" in config and bits < config["minimum_bits"])
-                    or ("maximum_bits" in config and bits > config["maximum_bits"]) or not isinstance(message, str)
+                    or ("maximum_bits" in config and bits > config["maximum_bits"])
                     or ("message_contains" in config and config["message_contains"].casefold() not in message.casefold())):
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
