@@ -69,6 +69,42 @@ class TwitchHelixTests(unittest.TestCase):
         self.session = FakeSession(self.response)
         self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
 
+    def test_update_channel_category_uses_game_id_and_broadcaster_token(self):
+        self.session.response = FakeResponse(status=204)
+        self.assertTrue(self.client.update_channel_category("123", "509658", "broadcaster-token"))
+        method, url, call = self.session.calls[0]
+        self.assertEqual((method, url), ("PATCH", "https://api.twitch.tv/helix/channels"))
+        self.assertEqual(call["params"], [("broadcaster_id", "123")])
+        self.assertEqual(call["json"], {"game_id": "509658"})
+        self.assertEqual(call["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertFalse(call["allow_redirects"])
+        self.assertTrue(self.session.response.closed)
+
+    def test_resolve_game_id_requires_one_exact_match(self):
+        self.session.response = FakeResponse(payload={"data": [
+            {"id": "509658", "name": "Just Chatting"},
+            {"id": "509659", "name": "Just Chatting Extra"},
+        ]})
+        self.assertEqual(self.client.resolve_game_id("just chatting"), {
+            "game_id": "509658", "game_name": "Just Chatting",
+        })
+        self.assertEqual(self.session.calls[0][0], "https://api.twitch.tv/helix/games")
+        self.assertEqual(self.session.calls[0][1]["params"], [("name", "just chatting")])
+
+    def test_resolve_game_id_rejects_ambiguous_exact_matches(self):
+        self.session.response = FakeResponse(payload={"data": [
+            {"id": "1", "name": "Game"}, {"id": "2", "name": "Game"},
+        ]})
+        with self.assertRaises(LookupError):
+            self.client.resolve_game_id("Game")
+
+    def test_update_channel_category_marks_server_failure_unknown_without_retry(self):
+        self.session.response = FakeResponse(status=503)
+        with self.assertRaises(TwitchHelixMutationUnknownError):
+            self.client.update_channel_category("123", "509658", "broadcaster-token")
+        self.assertEqual(len(self.session.calls), 1)
+        self.assertTrue(self.session.response.closed)
+
     def test_update_channel_title_uses_broadcaster_token_and_closes_response(self):
         self.session.response = FakeResponse(status=204)
         self.assertTrue(self.client.update_channel_title("123", "A new title", "broadcaster-token"))
