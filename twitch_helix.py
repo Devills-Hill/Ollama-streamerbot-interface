@@ -52,6 +52,8 @@ class TwitchHelixRequestError(TwitchHelixError):
 class TwitchHelixMutationUnknownError(TwitchHelixTransientError):
     """A mutation was submitted but its final remote outcome is unknown."""
 
+    outcome_unknown = True
+
 
 
 
@@ -359,7 +361,7 @@ class TwitchHelixClient:
                 CHANNELS_URL, params=[("broadcaster_id", ids[0])],
                 json={"title": title.strip()},
                 headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
-                timeout=_TIMEOUT, stream=True,
+                timeout=_TIMEOUT, stream=True, allow_redirects=False,
             )
         except requests.RequestException:
             raise TwitchHelixMutationUnknownError(
