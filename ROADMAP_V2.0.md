@@ -1,3 +1,7 @@
+- 2026-12-27 — Charity amount payload validation
+- Require a valid amount object for donation and campaign events, validate currency and bounded integer values, and validate optional target/current amount objects. Added four regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Goal and Prediction payload validation
 - Validate supplied Goal current/target amounts and goal type even without filters; require bounded integer amounts and a positive target. Validate Prediction outcome IDs/titles independently of configured outcome filters. Added six regression tests.
 - Tests added but not executed.
