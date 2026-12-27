@@ -2041,3 +2041,44 @@ class TwitchChatSlowModeDefinitionTests(unittest.TestCase):
             }]
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(item)
+
+
+class TwitchChatAccessModeDefinitionTests(unittest.TestCase):
+    def test_follower_mode_accepts_bounded_duration(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "followers", "type": "twitch.chat.follower_mode.set", "enabled": True,
+            "config": {"enabled": True, "duration": 60},
+        }]
+        self.assertEqual(
+            validate_action_definition(item)["subactions"][0]["config"],
+            {"enabled": True, "duration": 60},
+        )
+
+    def test_subscriber_and_shield_modes_accept_boolean_state(self):
+        for kind in ("twitch.chat.subscriber_mode.set", "twitch.shield_mode.set"):
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "mode", "type": kind, "enabled": True, "config": {"enabled": False},
+            }]
+            self.assertEqual(
+                validate_action_definition(item)["subactions"][0]["config"],
+                {"enabled": False},
+            )
+
+    def test_chat_access_modes_reject_invalid_configuration(self):
+        cases = [
+            ("twitch.chat.follower_mode.set", {"enabled": True, "duration": -1}),
+            ("twitch.chat.follower_mode.set", {"enabled": True, "duration": 129601}),
+            ("twitch.chat.follower_mode.set", {"enabled": True, "duration": True}),
+            ("twitch.chat.follower_mode.set", {"enabled": "yes", "duration": 10}),
+            ("twitch.chat.subscriber_mode.set", {"enabled": True, "duration": 0}),
+            ("twitch.shield_mode.set", {"enabled": 1}),
+        ]
+        for kind, config in cases:
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "mode", "type": kind, "enabled": True, "config": config,
+            }]
+            with self.subTest(kind=kind, config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)

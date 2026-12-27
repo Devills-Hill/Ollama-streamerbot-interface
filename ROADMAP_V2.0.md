@@ -1,4 +1,4 @@
-## 2026-12-27 — Expose native Twitch slow-mode Action
+## 2026-12-27 — Expose Twitch follower, subscriber and Shield Mode Actions\n- Added validated workflow palette entries and dedicated editors for follower-only mode (including its duration), subscriber-only mode and Shield Mode. Registered the existing native executors in the persisted-definition allowlist, and corrected the earlier message-delete/slow-mode registrations so their existing validators can now be reached. Focused validation tests added; tests not executed.\n\n## 2026-12-27 — Expose native Twitch slow-mode Action
 - Added the dedicated dashboard editor and palette entry for enabling/disabling slow mode and setting its 3–120 second interval. Persisted configuration validates the boolean state, bounded integer wait time and exact field set; the existing runtime keeps its broadcaster/moderator identity and safety interlocks. Focused validation tests added; tests not executed.
 
 ## 2026-12-27 — Expose native Twitch single-message deletion Action

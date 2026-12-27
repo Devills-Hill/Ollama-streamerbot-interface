@@ -7142,6 +7142,18 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        row.append(make("label","Output variable prefix"),output,make("p",step.type==="twitch.chat.unpin"?"Unpins the specified message.":"Pins the message or updates the current pin duration. Requires moderator:manage:chat_messages. A timeout is ambiguous; read the current pinned message before retrying."));
        readStepConfig=()=>({message_id:messageId.value.trim(),...(step.type==="twitch.chat.unpin"?{}:{duration_seconds:duration.value.trim()?Number(duration.value):null}),variable_name:output.value.trim()||"twitchPinnedMessage"});
       }
+     }else if(["twitch.chat.follower_mode.set","twitch.chat.subscriber_mode.set","twitch.shield_mode.set"].includes(step.type)){
+      const enabled=make("input");enabled.type="checkbox";enabled.checked=step.config.enabled===true;
+      const label=make("label",step.type==="twitch.chat.follower_mode.set"?"Enable follower-only mode":step.type==="twitch.chat.subscriber_mode.set"?"Enable subscriber-only mode":"Enable Shield Mode");label.prepend(enabled);
+      row.append(label);
+      if(step.type==="twitch.chat.follower_mode.set"){
+       const duration=make("input");duration.type="number";duration.min="0";duration.max="129600";duration.step="1";duration.value=step.config.duration??0;
+       row.append(make("label","Minimum account follow duration (minutes; 0 means any follower)"),duration);
+       readStepConfig=()=>({enabled:enabled.checked,duration:Number(duration.value||0)});
+      }else{
+       readStepConfig=()=>({enabled:enabled.checked});
+      }
+      row.append(make("p",step.type==="twitch.shield_mode.set"?"Enables or disables Twitch Shield Mode. Requires moderator:manage:shield_mode and a verified broadcaster/moderator identity.":"Changes channel chat access mode. Requires moderator:manage:chat_settings and a verified broadcaster/moderator identity."));
      }else if(step.type==="twitch.chat.slow_mode.set"){
       const enabled=make("input");enabled.type="checkbox";enabled.checked=step.config.enabled===true;
       const wait=make("input");wait.type="number";wait.min="3";wait.max="120";wait.step="1";wait.value=step.config.wait_time??30;
