@@ -1244,3 +1244,5 @@
 ## 2026-12-27 — Validate Twitch poll and prediction termination inputs
 - Poll IDs, prediction IDs and winning outcome IDs now use the same bounded safe identifier format enforced on creation acknowledgements. Invalid values are rejected before dispatch, avoiding malformed or ambiguous mutation requests.
 - Added regression coverage proving unsafe IDs never reach the provider callbacks. Tests added, not executed.
+
+- Twitch shoutout action now explicitly loads and validates the runtime moderator ID (alongside broadcaster and target IDs) before dispatch; malformed/missing identities are rejected before the Helix adapter is called.
