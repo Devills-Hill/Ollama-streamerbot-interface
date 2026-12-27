@@ -7,6 +7,37 @@ from twitch_redemption_status import TwitchRedemptionStatusStore
 
 
 class TwitchRedemptionStatusStoreTests(unittest.TestCase):
+    def test_pending_delivery_journal_survives_restart_and_can_be_cleared(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            store = TwitchRedemptionStatusStore(path)
+            store.stage_pending_delivery(
+                kind="creation", broadcaster_id="123", redemption_id="r-pending",
+                reward_id="456", status="unfulfilled", delivery_id="delivery-pending",
+                updated_at="2026-12-26T12:00:00Z",
+            )
+            restarted = TwitchRedemptionStatusStore(path)
+            self.assertEqual(restarted.pending_deliveries()["delivery-pending"], {
+                "kind": "creation", "broadcaster_id": "123",
+                "redemption_id": "r-pending", "reward_id": "456",
+                "status": "unfulfilled", "updated_at": "2026-12-26T12:00:00Z",
+            })
+            self.assertTrue(restarted.clear_pending_delivery("delivery-pending"))
+            self.assertFalse(restarted.clear_pending_delivery("delivery-pending"))
+            self.assertEqual(restarted.pending_deliveries(), {})
+
+    def test_schema_v1_state_migrates_with_empty_pending_journal(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": 2, "redemptions": {},
+                "deliveries": ["old-delivery"],
+            }), encoding="utf-8")
+            store = TwitchRedemptionStatusStore(path)
+            self.assertEqual(store.pending_deliveries(), {})
+            self.assertTrue(store.has_delivery("old-delivery"))
+
     def test_creation_tracking_is_deduplicated_and_reconcilable(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
