@@ -329,7 +329,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.shoutout":
             allowed = common_keys | {"event_types", "minimum_viewers", "maximum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name", "to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name", "moderator_user_id", "moderator_user_login", "moderator_user_name"}
         elif trigger.get("type") == "channel.cheer":
-            allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login", "user_name"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.hype_train":
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "event_types", "minimum_level", "maximum_level", "minimum_total", "maximum_total", "contribution_user_id", "contribution_user_name", "contribution_type", "minimum_contribution_total"}
         elif trigger.get("type") == "channel.poll":
