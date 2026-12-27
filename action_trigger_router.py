@@ -1479,13 +1479,20 @@ class NativeActionTriggerRouter:
             reward_id = reward.get("id")
             reward_title = reward.get("title")
             cost = reward.get("cost")
+            status = event.data.get("status")
             if (not isinstance(reward_id, str) or not reward_id.strip()
                     or not isinstance(reward_title, str) or not reward_title.strip()
-                    or isinstance(cost, bool) or not isinstance(cost, int) or cost < 0):
+                    or isinstance(cost, bool) or not isinstance(cost, int) or cost < 0
+                    or not isinstance(status, str)
+                    or status.casefold() not in {"unfulfilled", "fulfilled", "canceled"}):
+                return False
+            if "user_input" in event.data and (
+                    not isinstance(event.data["user_input"], str)
+                    or len(event.data["user_input"]) > 500):
                 return False
             for key, actual in (("reward_id", reward_id),
-                                ("reward_title", reward.get("title")),
-                                ("status", event.data.get("status"))):
+                                ("reward_title", reward_title),
+                                ("status", status.casefold())):
                 expected = config.get(key)
                 if expected is not None and expected != actual:
                     return False

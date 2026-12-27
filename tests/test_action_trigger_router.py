@@ -2005,6 +2005,54 @@ class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [action("match",
             "channel.reward_redemption")])), 1)
 
+
+class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
+    def test_status_is_required_and_must_be_a_supported_string(self):
+        router = NativeActionTriggerRouter()
+        invalid_statuses = (None, "", "pending", "unknown", 1, True, [], {})
+        for index, status in enumerate(invalid_statuses):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"reward-invalid-status-{index}",
+                data={"reward": {"id": "reward-1", "title": "Reward", "cost": 1},
+                      "status": status})
+            with self.subTest(status=repr(status)):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.reward_redemption")]), [])
+        missing = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="reward-missing-status",
+            data={"reward": {"id": "reward-1", "title": "Reward", "cost": 1}})
+        self.assertEqual(router.route(missing, [action("reject",
+            "channel.reward_redemption")]), [])
+
+    def test_user_input_must_be_string_and_within_provider_limit(self):
+        router = NativeActionTriggerRouter()
+        invalid_inputs = (None, 1, True, [], {}, "x" * 501)
+        for index, user_input in enumerate(invalid_inputs):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption", channel_id="100",
+                account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"reward-invalid-input-{index}",
+                data={"reward": {"id": "reward-1", "title": "Reward", "cost": 1},
+                      "status": "unfulfilled", "user_input": user_input})
+            with self.subTest(user_input=repr(user_input)[:40]):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.reward_redemption")]), [])
+
+    def test_status_matching_is_case_insensitive_and_empty_input_is_valid(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="reward-valid-status-input",
+            data={"reward": {"id": "reward-1", "title": "Reward", "cost": 0},
+                  "status": "UNFULFILLED", "user_input": ""})
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.reward_redemption", config={"status": "unfulfilled"})])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 

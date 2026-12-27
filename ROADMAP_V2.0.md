@@ -1156,3 +1156,7 @@
 
 ## 2026-12-27 — Validate Twitch reward redemption payloads
 - Reward redemption events now require a nonempty reward ID/title and a nonnegative integer cost, regardless of whether cost thresholds are configured. Booleans, fractional/numeric-string costs, missing fields, and empty identifiers fail closed. Added malformed/valid payload regression tests; execution pending.
+
+
+## 2026-12-27 — Validate Twitch reward redemption status and input
+- Redemption payloads now require a supported status (unfulfilled/fulfilled/canceled), compared case-insensitively with configured canonical status filters. Supplied user input must be a string no longer than 500 characters; empty input remains valid and omitted input remains optional. Added status/input regression tests; execution pending.
