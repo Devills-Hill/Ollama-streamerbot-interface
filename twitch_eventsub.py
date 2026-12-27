@@ -5554,7 +5554,8 @@ class TwitchEventSubWebSocketClient:
                     and all(33 <= ord(char) <= 126 for char in subscription_type)):
                 if subscription_type in self._notification_pending_admission_overflow_by_type:
                     self._notification_pending_admission_overflow_by_type[subscription_type] += 1
-                elif len(self._notification_pending_admission_overflow_by_type) < 32:
+                elif subscription_type != "__other__" and len(
+                        self._notification_pending_admission_overflow_by_type) < 31:
                     self._notification_pending_admission_overflow_by_type[subscription_type] = 1
                 else:
                     self._notification_pending_admission_overflow_by_type["__other__"] = (
