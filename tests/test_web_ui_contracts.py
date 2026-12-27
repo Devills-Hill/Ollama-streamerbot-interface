@@ -5,6 +5,16 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_native_twitch_channel_mutations_and_media_actions_are_selectable(self):
+        for action_type in (
+            "twitch.channel.set_title", "twitch.channel.set_branded_content",
+            "twitch.channel.set_content_classification_labels",
+            "twitch.channel.set_category", "twitch.clip.create",
+            "twitch.stream_marker.create",
+        ):
+            self.assertIn('value="' + action_type + '"', self.index_html)
+            self.assertIn('"' + action_type + '":{purpose:', self.app_js)
+
     def test_twitch_channel_title_update_is_selectable_and_documented(self):
         self.assertIn('value="twitch.channel.set_title"', self.index_html)
         self.assertIn('"twitch.channel.set_title":{purpose:', self.app_js)
