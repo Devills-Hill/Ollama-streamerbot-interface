@@ -1,3 +1,7 @@
+# 2026-12-27 — Harden paginated Channel Points redemption reads
+- Added runtime coverage for paginated redemption lookup, cursor forwarding, broadcaster matching, inactive-session rejection, and session replacement during an in-flight lookup.
+- Runtime now revalidates the active adapter after the Helix page returns, preventing results from a replaced Twitch session from reaching action execution. Tests added, not executed.
+
 # 2026-12-27 — Strengthen native Channel Points deletion coverage
 - Extended runtime regression coverage for reward deletion to verify matching broadcaster identity, management scope enforcement, and the exact Helix callback/token contract.
 - Added action-level coverage proving an ambiguous reward-deletion transport failure is exposed as unknown and is never retried. Tests added, not executed.
