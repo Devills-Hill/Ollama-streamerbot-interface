@@ -6707,3 +6707,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Twitch live-stream response validation
 - Tightened stream lookup to require numeric broadcaster IDs, reject malformed Unicode stream identities and non-numeric category IDs, and accept only the Helix live-stream type.
 - Added focused input and response-shape regressions. Tests added but not executed in this connector-only session.
+
+
+## 2026-12-27 — Twitch user-profile identity validation
+- Tightened the public profile model and Helix parser contract to require numeric Twitch user IDs and valid 1–25 character Twitch login names, rejecting malformed identity fields before profiles enter cache or Native Actions.
+- Added direct-model and response-parser regressions, including response closure checks. Tests added but not executed in this connector-only session.
