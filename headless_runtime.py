@@ -4828,8 +4828,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                      "requester", "requester_user", "actor", "target_user", "banned_user", "gifter", "subscriber",
                      "from_broadcaster", "to_broadcaster")
                     if moderator_is_actor else
-                    ("user", "chatter", "moderator", "requestor", "requester",
-                     "target_user", "banned_user", "gifter", "subscriber",
+                    ("user", "chatter", "moderator", "moderator_user", "requestor", "requestor_user",
+                     "requester", "requester_user", "actor", "target_user", "banned_user", "gifter", "subscriber",
                      "from_broadcaster", "to_broadcaster")
                 )
                 for identity_key in identity_keys:
