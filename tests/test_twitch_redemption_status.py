@@ -543,3 +543,36 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TwitchRedemptionIdentityPathParityTests(unittest.TestCase):
+    def test_batch_and_confirmed_state_reject_noncanonical_redemption_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for redemption_id in ("rédeem", "redemption id", "redemption\\nforged", "x" * 257):
+                with self.subTest(redemption_id=redemption_id):
+                    with self.assertRaises(ValueError):
+                        store.reconcile_status_batch(
+                            broadcaster_id="123", reward_id="456",
+                            records=[{"redemption_id": redemption_id,
+                                      "status": "fulfilled",
+                                      "updated_at": "2026-12-26T10:00:00Z"}],
+                        )
+                    with self.assertRaisesRegex(ValueError, "redemption identity"):
+                        store.record_confirmed_status(
+                            broadcaster_id="123", redemption_id=redemption_id,
+                            reward_id="456", status="fulfilled",
+                            updated_at="2026-12-26T10:00:00Z",
+                        )
+                    with self.assertRaises(ValueError):
+                        store.get("123", redemption_id)
+
+    def test_reconciliation_checkpoint_rejects_noncanonical_redemption_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for redemption_id in ("rédeem", "redemption id", "x" * 257):
+                with self.subTest(redemption_id=redemption_id):
+                    with self.assertRaises(ValueError):
+                        store.save_reconciliation_checkpoint(
+                            reward_id="456", redemption_ids=[redemption_id],
+                        )
