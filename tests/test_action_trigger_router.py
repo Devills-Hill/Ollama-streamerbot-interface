@@ -4938,3 +4938,17 @@ class TwitchCharityPayloadBoundsRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
             data={"amount": {"value": 10, "currency": "USD"}})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchSharedChatPayloadLimitRegressionTests(unittest.TestCase):
+    def test_shared_chat_rejects_more_than_six_participants(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+            data={"participants": [{} for _ in range(7)]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_shared_chat_accepts_six_participants(self):
+        trigger = {"type": "channel.shared_chat", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.shared_chat.update",
+            data={"participants": [{} for _ in range(6)]})
+        self.assertTrue(matches_trigger(trigger, event))
