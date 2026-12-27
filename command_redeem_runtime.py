@@ -202,7 +202,7 @@ class DispatchGate:
         try:
             timestamp = self._clock() if now is None else now
         except Exception:
-            return False, "invalid_policy", None
+            return False, "invalid_policy"
         cooldown = profile.get("cooldown_seconds", 0)
         per_user = profile.get("per_user_cooldown_seconds", 0)
         limit = profile.get("rate_limit_per_minute", 1)
