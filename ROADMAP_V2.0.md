@@ -1,3 +1,7 @@
+- 2026-12-27 — Redemption identity validation parity
+- Extended the canonical printable-ASCII redemption-ID rule to all remaining persistence paths: reconciliation checkpoint writes, Helix batch reconciliation, confirmed-state writes, and direct state reads. This closes gaps where malformed IDs could bypass the stricter EventSub/persisted-state validation. Added focused path-parity regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch redemption identity consistency
 - Added a dedicated redemption-ID validator requiring bounded printable ASCII tokens. Applied it consistently to EventSub creation/update validation, persisted redemption keys, pending delivery journals, and reconciliation checkpoints so non-ASCII or whitespace-bearing IDs cannot enter durable state. Added creation/update regression cases.
 - Tests added but not executed.
