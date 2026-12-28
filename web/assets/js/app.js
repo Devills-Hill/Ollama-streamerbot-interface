@@ -8544,6 +8544,23 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       row.append(make("label","Source object variable"),source,make("label","Existing property key"),key,make("label","New property key"),newKey,make("label","Destination object variable"),target);
       const note=make("p","Creates a renamed copy. The old key must exist and the new key must not already be present.");note.className="muted";row.append(note);
       readStepConfig=()=>({source_name:source.value.trim(),key:key.value,new_key:newKey.value,target_name:target.value.trim()});
+     }else if(["core.json.get-path","core.json.set-path","core.json.delete-path"].includes(step.type)){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"json";source.setAttribute("aria-label","Source JSON variable");
+      const path=make("input");path.maxLength=256;path.value=step.config.path||"";path.setAttribute("aria-label","JSON property path");
+      const target=make("input");target.maxLength=64;target.value=step.config.variable_name||step.config.target_name||(step.type==="core.json.get-path"?"pathValue":"updatedJson");target.setAttribute("aria-label",step.type==="core.json.get-path"?"Destination value variable":"Destination JSON variable");
+      row.append(make("label","Source JSON variable"),source,make("label","Property path (dot notation or /JSON Pointer)"),path);
+      if(step.type==="core.json.set-path"){
+       const value=make("textarea");value.rows=3;value.value=JSON.stringify(Object.prototype.hasOwnProperty.call(step.config,"value")?step.config.value:"",null,2);value.setAttribute("aria-label","Value to write as JSON");
+       row.append(make("label","Value to set (valid JSON)"),value,make("label","Destination JSON variable"),target);
+       readStepConfig=()=>({source_name:source.value.trim(),path:path.value,value:JSON.parse(value.value),target_name:target.value.trim()});
+      }else if(step.type==="core.json.get-path"){
+       row.append(make("label","Destination value variable"),target);
+       readStepConfig=()=>({source_name:source.value.trim(),path:path.value,variable_name:target.value.trim()});
+      }else{
+       row.append(make("label","Destination JSON variable"),target);
+       readStepConfig=()=>({source_name:source.value.trim(),path:path.value,target_name:target.value.trim()});
+      }
+      const note=make("p",step.type==="core.json.get-path"?"Reads a nested object property or array index. Missing paths store an empty string; inspect the step result's found flag.":step.type==="core.json.set-path"?"Creates a copy and writes the JSON value at the selected path; parent objects are created when needed.":"Creates a copy and removes the selected object property or array item.");note.className="muted";row.append(note);
      }else if(step.type==="core.text.replace"){
 
       const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
