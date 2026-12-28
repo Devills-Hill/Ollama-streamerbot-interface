@@ -5381,7 +5381,7 @@ class NativeTwitchSuspiciousUserIdentityValidationTests(unittest.TestCase):
 
 
 class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
-    def make_event(self, anonymous, notice_data=None):
+    def make_event(self, anonymous, notice_data=None, notice_type="announcement"):
         return NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.chat.notification", channel_id="channel-1",
@@ -5391,7 +5391,7 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             delivery_id="notice-delivery-1",
             data={
                 "broadcaster_user_id": "channel-1",
-                "notice_type": "announcement",
+                "notice_type": notice_type,
                 "system_message": "Announcement",
                 "notice_data": notice_data or {},
                 "chatter_user_id": None if anonymous is not False else "user-1",
@@ -5454,12 +5454,41 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             "is_prime": True,
         }
         mapped = normalized_twitch_event_to_runtime(
-            self.make_event(False, notice_data)
+            self.make_event(False, notice_data, notice_type="community_sub_gift")
         )
         details = mapped["data"]["notice_data"]["subscription"]
         self.assertEqual(details, notice_data)
         self.assertEqual(mapped["data"]["notice_data"]["sub_tier"], "1000")
         self.assertEqual(notice_data["cumulative_months"], 14)
+
+    def test_community_gift_aggregation_rejects_invalid_counts_and_flags(self):
+        invalid_fields = (
+            ("mass_gift_count", -1),
+            ("mass_gift_count", True),
+            ("sender_count", "2"),
+            ("total", 1.5),
+            ("gift_months", -2),
+            ("is_prime", 1),
+            ("gifter_is_anonymous", "false"),
+            ("sub_tier", ""),
+        )
+        for key, value in invalid_fields:
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(
+                    self.make_event(
+                        False, {key: value}, notice_type="community_sub_gift"
+                    )
+                )
+
+    def test_community_gift_aggregation_preserves_zero_counts(self):
+        details = {
+            "mass_gift_count": 0, "sender_count": 0, "total": 0,
+            "gifter_is_anonymous": False,
+        }
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(False, details, notice_type="community_sub_gift")
+        )
+        self.assertEqual(mapped["data"]["notice_data"]["subscription"], details)
 
     def test_non_subscription_notice_does_not_get_subscription_summary(self):
         mapped = normalized_twitch_event_to_runtime(
