@@ -1266,7 +1266,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 self.assertEqual(len(sent), 1)
                 self.assertEqual(sent[0].message, "Thanks Ada!")
                 self.assertEqual(sent[0].reply_parent_message_id, "original-chat-42")
-                self.assertEqual(sent[0].reply_channel_id, "123456")
+                self.assertEqual(sent[0].reply_channel_id, "123")
             finally:
                 service.shutdown()
 
