@@ -146,7 +146,8 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         self.assertEqual(len(list(self.root.glob("twitch-oauth-pending-*.json"))), 1)
         self.assertTrue(store.consume(state=created["state"], session_binding="a" * 48))
         created = store.create(session_binding="a" * 48)
-        self.clock.return_value = 2000
+        # The expiry instant itself is outside the valid transaction window.
+        self.clock.return_value = 1600
         with self.assertRaises(TwitchUserOAuthError):
             store.consume(state=created["state"], session_binding="a" * 48)
         self.assertEqual(list(self.root.glob("twitch-oauth-pending-*.json")), [])
