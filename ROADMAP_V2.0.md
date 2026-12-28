@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce native local signal executor contracts
+
+- `signal.send` now validates its name, boolean options, argument mapping and allowed fields before dispatch. `signal.wait` validates its name, bounded integer timeout (1–30,000 ms), overwrite flag and allowed fields before registering a waiter; it also exits immediately when already cancelled.
+- Malformed send requests cannot enqueue signals, and malformed wait requests cannot mutate timeout variables or block a worker. Added focused regression coverage. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Make local signal result delivery atomic
 
 - The native `signal.wait` action now stages incoming payload variables and its result markers together, then commits them through the execution variable scope's atomic `set_many` operation. A malformed payload can no longer leave some variables written while later assignments fail.
