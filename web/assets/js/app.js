@@ -2090,7 +2090,9 @@ async function refreshTwitchOAuthStatus(){
   $("twitch-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load Twitch account status: "+error.message}
 }
-async function connectTwitchOAuth(){
+async function connectTwitchOAuth(event){
+ event?.preventDefault();
+ event?.stopPropagation();
  if(!await ensureTwitchApplicationConfigured("twitch-oauth-status","/api/v1/twitch/oauth/status"))return;
  const button=$("twitch-oauth-connect"),status=$("twitch-oauth-status");
  button.disabled=true;status.textContent="Starting Twitch authorization…";
@@ -2109,7 +2111,14 @@ async function disconnectTwitchOAuth(){
   await refreshTwitchOAuthStatus();
  }catch(error){status.textContent="Could not disconnect Twitch account: "+error.message;button.disabled=false}
 }
-$("twitch-oauth-connect")?.addEventListener("click",connectTwitchOAuth);
+// Capture the OAuth button before any surrounding dashboard handlers can submit or navigate.
+document.addEventListener("click",event=>{
+ const target=event.target instanceof Element?event.target.closest("#twitch-oauth-connect"):null;
+ if(!target)return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ connectTwitchOAuth(event);
+},true);
 $("twitch-oauth-refresh")?.addEventListener("click",refreshTwitchOAuthStatus);
 $("twitch-oauth-disconnect")?.addEventListener("click",disconnectTwitchOAuth);
 async function saveTwitchCredentials(){
