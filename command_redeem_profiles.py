@@ -538,6 +538,14 @@ class ProfileStore:
         with self._guard():
             return self._read()
 
+    def export_document(self) -> dict[str, Any]:
+        """Return a portable, validated profile backup without store internals."""
+        with self._guard():
+            document = self._read()
+            profiles = [dict(profile) for profile in document["profiles"]]
+            return {"schema_version": 1, "profile_count": len(profiles),
+                    "profiles": profiles}
+
     def get(self, kind: Any, profile_id: Any) -> dict[str, Any] | None:
         if type(kind) is not str or kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
             raise ValueError("A valid profile kind and identity are required.")
