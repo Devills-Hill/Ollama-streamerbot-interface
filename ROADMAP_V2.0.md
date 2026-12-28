@@ -3964,3 +3964,8 @@
 
 - Twitch chat role normalization now accepts only exact built-in badge lists, dictionaries and string identity fields. Custom container/string subclasses are rejected before badge methods or values can influence permission roles.
 - Added regression coverage for hostile badge containers and identity subclasses. Tests added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Clean Native Action definition catalog
+
+- Removed repeated `core.json.object-values`, `core.arguments.to-variable`, and `core.variables.delete` entries from the allowed sub-action type catalog. The catalog now has one declaration per supported operation; runtime behavior is unchanged.
