@@ -408,3 +408,14 @@ def test_action_palette_covers_every_supported_leaf_subaction_type():
     # These are structural branch nodes, not independently selectable actions.
     structural = {"logic.case", "logic.default"}
     assert _ALLOWED_SUBACTION_TYPES - structural <= palette_types
+
+
+def test_core_reference_browser_is_separate_and_explicitly_non_executable():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'id="actions-core-reference"' in html
+    assert 'id="actions-core-reference-search"' in html
+    assert 'reference only, not executable' in html
+    assert '"/api/v1/actions/catalogue/core?"' in app
+    assert 'item.execution_status!=="reference_only"' in app
+    assert 'renderCoreReferenceResults(result.records)' in app
