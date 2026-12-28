@@ -1575,13 +1575,14 @@ class QueueFinalizingConcurrencyTests(unittest.TestCase):
             def __init__(self):
                 self.first_terminal = threading.Event()
                 self.release_first = threading.Event()
+                self.blocked_first_completion = False
             def record(self, job_id, action_id, queue_id, status):
-                if job_id == first_id[0] and status == "completed":
+                if status == "completed" and not self.blocked_first_completion:
+                    self.blocked_first_completion = True
                     self.first_terminal.set()
                     self.release_first.wait(2)
                 return {"job_id": job_id, "status": status}
 
-        first_id = [None]
         journal = BlockingTerminalJournal()
         scheduler = ActionQueueScheduler(
             default_capacity=4, default_workers=2, invocation_journal=journal,
