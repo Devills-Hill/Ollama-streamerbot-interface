@@ -6306,24 +6306,32 @@ class TwitchEventSubWebSocketClient:
 
     @staticmethod
     def _safe_retry_attempts(retry, maximum=5):
-        """Normalize retry counters from mutable diagnostic/scheduler state."""
-        try:
-            attempts = int(retry.get("attempts", 0))
-        except (AttributeError, TypeError, ValueError, OverflowError):
+        """Read only plain integer retry counters; malformed state starts at zero."""
+        if type(retry) is not dict:
             return 0
-        return max(0, min(int(maximum), attempts))
+        attempts = retry.get("attempts", 0)
+        if type(attempts) is not int:
+            return 0
+        if type(maximum) is not int or maximum < 0:
+            maximum = 5
+        return max(0, min(maximum, attempts))
 
     @staticmethod
     def _retry_deadline_reached(now, retry, default_deadline):
         """Treat malformed retry deadlines as immediately due, never as fatal."""
+        if type(retry) is not dict:
+            return True
+        deadline = retry.get("next_retry_at", default_deadline)
+        if type(deadline) not in (int, float):
+            return True
+        if type(now) not in (int, float):
+            return True
         try:
-            deadline = float(retry.get("next_retry_at", default_deadline))
-            current = float(now)
-        except (AttributeError, TypeError, ValueError, OverflowError):
+            if not math.isfinite(deadline) or not math.isfinite(now):
+                return True
+        except (TypeError, OverflowError):
             return True
-        if not math.isfinite(deadline) or not math.isfinite(current):
-            return True
-        return current >= deadline
+        return now >= deadline
 
     def _optional_subscription_retry_due(self, now):
         """Return whether any optional event contract is ready for recovery."""
