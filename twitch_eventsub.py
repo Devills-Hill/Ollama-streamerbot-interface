@@ -5944,6 +5944,31 @@ class TwitchEventSubWebSocketClient:
                     "EventSub required chat recovery stopped."
                 ) from exc
 
+    @staticmethod
+    def _validated_optional_recovery_outcomes(repaired, due_specs):
+        """Return bounded, fail-closed outcomes for the contracts just reconciled."""
+        if type(repaired) is not dict:
+            repaired = {}
+        outcomes = {}
+        for spec in due_specs:
+            if type(spec) is not dict or type(spec.get("type")) is not str:
+                continue
+            event_type = spec["type"]
+            raw = repaired.get(event_type)
+            if (type(raw) is dict and type(raw.get("status")) is str
+                    and raw["status"] in {"enabled", "unavailable"}):
+                reason = raw.get("reason", "")
+                outcomes[event_type] = {
+                    "status": raw["status"],
+                    "reason": reason[:80] if type(reason) is str else "",
+                }
+            else:
+                outcomes[event_type] = {
+                    "status": "unavailable",
+                    "reason": "InvalidRecoveryOutcome",
+                }
+        return outcomes
+
     def _retry_unavailable_optional_subscriptions(self, max_families=1):
         """Repair due optional contracts with single-flight, session ownership."""
         if type(max_families) is not int or not 1 <= max_families <= 16:
@@ -6209,8 +6234,7 @@ class TwitchEventSubWebSocketClient:
                     for spec in due
                 }
             merged = dict(before)
-            if isinstance(repaired, dict):
-                merged.update(repaired)
+            merged.update(self._validated_optional_recovery_outcomes(repaired, due))
             try:
                 completed_at = self._clock()
                 if (isinstance(completed_at, bool)
