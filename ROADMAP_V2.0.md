@@ -1,3 +1,8 @@
+## 2026-12-28 — Reject malformed Native Action step types safely
+
+- Runtime sequence execution now validates each step type as a bounded non-empty string before any set membership or executor lookup. Switch branch validation likewise checks the branch type before membership, so list/dict values produce a structured failed result instead of escaping as an unhandled type error.
+- Added focused regressions for unhashable root step and switch-branch types. Tests added, not executed in the remote-only workflow.
+
 ## 2026-12-28 — Require canonical ASCII redemption timestamps
 
 ## 2026-12-28 — Fail closed on malformed native action envelopes
