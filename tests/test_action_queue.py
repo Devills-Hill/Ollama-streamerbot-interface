@@ -1568,6 +1568,52 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
             scheduler.shutdown(wait=True)
 
 
+class QueueFinalizingConcurrencyTests(unittest.TestCase):
+    def test_finalizing_concurrent_action_still_consumes_action_worker_slot(self):
+        class BlockingTerminalJournal:
+            unavailable = False
+            def __init__(self):
+                self.first_terminal = threading.Event()
+                self.release_first = threading.Event()
+            def record(self, job_id, action_id, queue_id, status):
+                if job_id == first_id[0] and status == "completed":
+                    self.first_terminal.set()
+                    self.release_first.wait(2)
+                return {"job_id": job_id, "status": status}
+
+        first_id = [None]
+        journal = BlockingTerminalJournal()
+        scheduler = ActionQueueScheduler(
+            default_capacity=4, default_workers=2, invocation_journal=journal,
+        )
+        first_ran = threading.Event()
+        second_ran = threading.Event()
+        try:
+            first_id[0] = scheduler.submit(
+                "shared-action", lambda _cancel: first_ran.set(), allow_concurrent=True,
+            )
+            self.assertTrue(first_ran.wait(1))
+            self.assertTrue(journal.first_terminal.wait(1))
+            second_id = scheduler.submit(
+                "shared-action", lambda _cancel: second_ran.set(), allow_concurrent=True,
+            )
+            time.sleep(0.05)
+            self.assertFalse(second_ran.is_set())
+            journal.release_first.set()
+            self.assertTrue(second_ran.wait(1))
+            deadline = time.monotonic() + 1
+            while time.monotonic() < deadline:
+                jobs = {job["id"]: job for job in scheduler.snapshot(include_completed=True)["jobs"]}
+                if jobs.get(second_id, {}).get("status") == "completed":
+                    break
+                time.sleep(0.005)
+            self.assertEqual(jobs[first_id[0]]["status"], "completed")
+            self.assertEqual(jobs[second_id]["status"], "completed")
+        finally:
+            journal.release_first.set()
+            scheduler.shutdown(wait=True, timeout=2)
+
+
 class QueueTerminalJournalBoundaryTests(unittest.TestCase):
     def test_terminal_status_is_not_published_before_journal_commit(self):
         class BlockingTerminalJournal:
