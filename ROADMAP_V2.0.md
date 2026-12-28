@@ -5576,3 +5576,4 @@
 - Twitch OAuth connect now derives a fixed localhost callback from the browser's dashboard origin when no explicit callback override is configured. This supports a Docker-host browser without router port forwarding; LAN-origin auto-detection is rejected with actionable guidance because Twitch's non-localhost redirect rules differ.
 - Added focused resolver tests and updated `.env.example`. Tests not executed in this remote editing session.
 - Native Twitch redemption recovery now drains up to four durable-journal pages (4,096 records) per reconciliation cycle, while stopping on shutdown, failure, or lack of progress so large backlogs recover faster without unbounded work.
+- Added a focused regression test proving periodic reconciliation drains three durable-journal pages in one cycle and reports the aggregate recovered count.
