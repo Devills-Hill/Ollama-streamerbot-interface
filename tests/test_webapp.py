@@ -78,7 +78,7 @@ class StandaloneNativeTwitchSettingsTests(unittest.TestCase):
         self.assertEqual(result["model"], "kept-model")
         self.assertIs(result["native_twitch_viewer_lookup_enabled"], True)
         migrated = save.call_args.args[0]
-        self.assertEqual(migrated["provider_mode"], "native_twitch")
+        self.assertEqual(migrated["twitch_broadcaster_user_id"], "native_twitch")
         self.assertIs(migrated["native_twitch_viewer_lookup_enabled"], True)
         self.assertEqual(migrated["stream_url"], "ws://legacy:8080/")
 
@@ -2912,7 +2912,8 @@ class WebBackupCentreTests(unittest.TestCase):
     def test_settings_inventory_explains_apply_timing_for_each_setting(self):
         inventory = {item["key"]: item for item in webapp.settings_inventory()}
         self.assertEqual(set(inventory), set(webapp.SAFE_SETTINGS))
-        self.assertEqual(inventory["stream_url"]["apply_mode"], "runtime_restart")
+        self.assertNotIn("stream_url", inventory)
+        self.assertEqual(inventory["twitch_broadcaster_user_id"]["apply_mode"], "runtime_restart")
         self.assertEqual(inventory["temperature"]["apply_mode"], "next_inference")
         self.assertEqual(inventory["event_response_events_json"]["apply_mode"], "next_event")
         self.assertEqual(inventory["event_reaction_cooldowns_json"]["apply_mode"], "next_event")
@@ -2924,7 +2925,7 @@ class WebBackupCentreTests(unittest.TestCase):
     def test_configuration_overview_reports_profile_restart_hardware_and_model_overrides(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(webapp, "DATA_DIR", Path(directory)), \
-                 patch.object(webapp, "safe_settings", return_value={"temperature": 0.7, "stream_url": "ws://localhost:8080/"}), \
+                 patch.object(webapp, "safe_settings", return_value={"temperature": 0.7, "twitch_broadcaster_user_id": "123456789", "stream_events_json": "{}"}), \
                  patch.object(webapp, "list_profiles", return_value=[{"id": "abc123abc123", "name": "Quiet Stream", "active": True}]), \
                  patch.object(webapp, "hardware_dashboard_snapshot", return_value={
                      "desired": {"context_size": 8192}, "applied": {"context_size": 4096},
@@ -2933,11 +2934,11 @@ class WebBackupCentreTests(unittest.TestCase):
                      },
                  }), \
                  patch.object(webapp, "apply_model_parameters", return_value={
-                     "temperature": 0.5, "stream_url": "ws://localhost:8080/",
+                     "temperature": 0.5,
                  }):
                 result = webapp.configuration_overview()
         self.assertEqual(result["active_configuration"], "Quiet Stream")
-        self.assertEqual(result["restart_dependent_settings"], ["stream_url"])
+        self.assertEqual(result["restart_dependent_settings"], ["stream_events_json", "twitch_broadcaster_user_id"])
         self.assertTrue(result["hardware"]["restart_required"])
         self.assertEqual(result["selected_model"]["name"], "sample.gguf")
         self.assertEqual(result["model_effective_overrides"]["temperature"], {"global": 0.7, "effective": 0.5})
@@ -5242,14 +5243,13 @@ class SettingsBulkCompareAndSetConflictTests(unittest.TestCase):
             root = Path(directory)
             settings_path = root / "settings.json"
             settings_path.write_text(json.dumps({
-                "bot_login": "newer-login",
-                "stream_url": "ws://127.0.0.1:8080/",
+                "twitch_broadcaster_user_id": "987654321",
             }), encoding="utf-8")
             payload = {
-                "changes": {"bot_login": "draft-login"},
+                "changes": {"twitch_broadcaster_user_id": "123456789"},
                 "reset_keys": [],
                 "expected_values": {
-                    "bot_login": {"is_set": True, "value": "older-login"},
+                    "twitch_broadcaster_user_id": {"is_set": True, "value": "111111111"},
                 },
             }
             with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
@@ -5262,10 +5262,9 @@ class SettingsBulkCompareAndSetConflictTests(unittest.TestCase):
                 )
             self.assertTrue(captured["status"].startswith("409 "), body.decode())
             result = json.loads(body)
-            self.assertEqual(result["conflict_keys"], ["bot_login"])
+            self.assertEqual(result["conflict_keys"], ["twitch_broadcaster_user_id"])
             self.assertEqual(json.loads(settings_path.read_text(encoding="utf-8")), {
-                "bot_login": "newer-login",
-                "stream_url": "ws://127.0.0.1:8080/",
+                "twitch_broadcaster_user_id": "987654321",
             })
 
 
@@ -5275,10 +5274,10 @@ class SettingsBulkAuditMetadataTests(unittest.TestCase):
             audit = Path(directory) / "audit.jsonl"
             with patch.object(webapp, "AUDIT_FILE", audit), patch.object(webapp, "DATA_DIR", Path(directory)):
                 webapp.append_audit_event("settings_bulk_updated", {
-                    "changed_keys": ["provider_mode", "twitch_broadcaster_user_id"],
+                    "changed_keys": ["twitch_broadcaster_user_id", "twitch_command_prefix"],
                     "reset_keys": [],
                 })
-                webapp.append_audit_event("settings_reset", {"keys": ["provider_mode"]})
+                webapp.append_audit_event("settings_reset", {"keys": ["twitch_broadcaster_user_id"]})
             records = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(records[0]["metadata"]["changed_keys"],
                          ["provider_mode", "twitch_broadcaster_user_id"])
@@ -5293,7 +5292,7 @@ class SettingsBulkAuditMetadataTests(unittest.TestCase):
                     webapp.append_audit_event("settings_bulk_updated", {"changed_keys": ["secret_value"]})
                 with self.assertRaises(ValueError):
                     webapp.append_audit_event("settings_bulk_updated", {
-                        "changed_keys": ["provider_mode"] * 13,
+                        "changed_keys": ["twitch_broadcaster_user_id"] * 13,
                     })
 
 
