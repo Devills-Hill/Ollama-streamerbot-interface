@@ -829,10 +829,11 @@ class TwitchHelixClient:
         tags, raw_labels = item.get("tags", []), item.get("content_classification_labels", [])
         if (not isinstance(tags, list) or not isinstance(raw_labels, list)
                 or len(tags) > 100 or len(raw_labels) > 100
-                or any(not isinstance(x, str) or len(x) > 64
+                or any(not isinstance(x, str) or not x.strip() or len(x) > 64
                        or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in x)
-                       for x in tags)):
-            raise TwitchHelixRequestError("Twitch channel lookup returned invalid tag metadata.")
+                       for x in tags)
+                or len(set(tags)) != len(tags)):
+            raise TwitchHelixRequestError("Twitch channel lookup returned invalid or duplicate tag metadata.")
         # Helix returns ContentClassificationLabel objects (id/name), not strings.
         # Older cached/test payloads may contain IDs directly; normalize both forms
         # to stable IDs so Native Actions can reliably reconcile a prior label update.
@@ -844,13 +845,13 @@ class TwitchHelixClient:
             elif isinstance(label, dict):
                 label_id = label.get("id")
                 label_name = label.get("name", "")
-                if (not isinstance(label_name, str) or len(label_name) > 128
+                if (not isinstance(label_name, str) or not label_name.strip() or len(label_name) > 128
                         or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF
                                for ch in label_name)):
                     raise TwitchHelixRequestError("Twitch channel lookup returned invalid classification metadata.")
             else:
                 raise TwitchHelixRequestError("Twitch channel lookup returned invalid classification metadata.")
-            if (not isinstance(label_id, str) or not label_id or len(label_id) > 64
+            if (not isinstance(label_id, str) or not label_id.strip() or len(label_id) > 64
                     or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in label_id)
                     or label_id in seen_labels):
                 raise TwitchHelixRequestError("Twitch channel lookup returned invalid classification metadata.")
