@@ -1,3 +1,7 @@
+## 2026-12-28 — Stream-state lookup transport safety
+
+- Twitch Helix stream-state reconciliation now disables HTTP redirects, preventing an authenticated lookup from silently following an unexpected redirect. Added a focused transport regression test; tests not executed.
+
 ## 2026-12-28 — Consistent broadcaster-token policy
 
 - Normalized remaining channel mutation credential checks to printable ASCII, closing the same Unicode-token gap across language, tag, category, branded-content and related Helix mutations. Added regression coverage; tests not executed.
