@@ -288,6 +288,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
 
     def test_rejected_normalized_event_is_restored_before_retry_callback(self):
         import hashlib
+        import json
         from provider_contracts import NormalizedEvent
         from twitch_eventsub import _serialize_pending_event
 
@@ -301,8 +302,9 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         client = self.make_client(lambda item: callback_events.append(item) or True)
         delivery_key = event.deduplication_key
         fingerprint = hashlib.sha256(delivery_key.encode("utf-8")).hexdigest()
+        durable_record = json.loads(json.dumps(_serialize_pending_event(event)))
         self.assertTrue(client._store_pending_notification_admission(
-            delivery_key, _serialize_pending_event(event), fingerprint,
+            delivery_key, durable_record, fingerprint,
             subscription_type="channel.follow",
         ))
 
