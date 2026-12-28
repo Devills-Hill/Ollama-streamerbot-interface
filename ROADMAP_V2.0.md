@@ -1,3 +1,9 @@
+## 2026-12-28 — Guard manual redemption status verification
+
+- The per-redemption Verify action now captures the queue generation, selected reward and status category.
+- Late verification responses cannot overwrite a different queue or trigger a stale refresh; errors and control restoration are scoped to the original queue.
+- Updated dashboard script cache key. No browser tests executed.
+
 ## 2026-12-28 — Guard bulk redemption operations against stale queues
 
 - Bulk fulfil/cancel now captures the queue generation, broadcaster reward selection and queue status before processing.
