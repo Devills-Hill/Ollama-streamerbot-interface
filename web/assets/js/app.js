@@ -8502,6 +8502,20 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const skipEmpty=make("input");skipEmpty.type="checkbox";skipEmpty.checked=step.config.skip_empty===true;skipEmpty.setAttribute("aria-label","Skip empty text items");
       row.append(make("label","Source array variable"),source,make("label","Destination text variable"),target,make("label","Join delimiter"),delimiter,make("label","Skip empty items"),skipEmpty);
       readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),delimiter:delimiter.value,skip_empty:skipEmpty.checked});
+     }else if(["core.json.object-keys","core.json.object-values","core.json.object-size"].includes(step.type)){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"object";source.setAttribute("aria-label","Source object variable");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||(step.type==="core.json.object-size"?"size":step.type==="core.json.object-keys"?"keys":"values");target.setAttribute("aria-label","Destination variable");
+      const labels={"core.json.object-keys":["List object property names","Destination array variable"],"core.json.object-values":["List object property values","Destination array variable"],"core.json.object-size":["Count object properties","Destination number variable"]};
+      row.append(make("label","Source object variable"),source,make("label",labels[step.type][1]),target);
+      const note=make("p",labels[step.type][0]+". The source must be a JSON object; output is bounded by the native runtime.");note.className="muted";row.append(note);
+      readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim()});
+     }else if(step.type==="core.json.object-has-key"){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"object";source.setAttribute("aria-label","Source object variable");
+      const key=make("input");key.maxLength=256;key.value=step.config.key??"";key.setAttribute("aria-label","Object property key");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"hasKey";target.setAttribute("aria-label","Destination boolean variable");
+      row.append(make("label","Source object variable"),source,make("label","Property key (exact)"),key,make("label","Destination boolean variable"),target);
+      const note=make("p","Checks whether the exact property key exists, including when its value is null.");note.className="muted";row.append(note);
+      readStepConfig=()=>({source_name:source.value.trim(),key:key.value,target_name:target.value.trim()});
      }else if(step.type==="core.text.replace"){
 
       const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
