@@ -1670,6 +1670,28 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_native_delay_rejects_unknown_configuration_fields(self):
+        import threading
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                delay = service.executors.get("delay")
+                for config in (
+                    {"milliseconds": 0, "millseconds": 10},
+                    {"milliseconds": 0, "random": False, "to_milliseconds": 1},
+                    {"milliseconds": 0, "unexpected": True},
+                ):
+                    with self.subTest(config=config):
+                        outcome = delay(config, ExecutionContext(), threading.Event())
+                        self.assertIsNotNone(outcome)
+                        self.assertEqual(outcome.error, "Delay configuration is invalid.")
+            finally:
+                service.shutdown()
+
     def test_native_delay_honours_cancellation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
