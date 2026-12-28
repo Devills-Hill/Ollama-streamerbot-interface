@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import datetime
 from typing import Any
 
 MAX_TEXT = 500
@@ -55,6 +56,20 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
     for field, maximum in ROOT_STRINGS.items():
         if field in data:
             result[field] = _safe_text(data[field], field, maximum)
+    first_message_timestamp = result.get("FirstMessageTimestamp")
+    if first_message_timestamp is not None:
+        # This is a provider timestamp, not free-form viewer text. Require an
+        # explicit timezone so consumers cannot interpret a naive local time.
+        try:
+            parsed_timestamp = datetime.fromisoformat(
+                first_message_timestamp[:-1] + "+00:00"
+                if first_message_timestamp.endswith(("Z", "z"))
+                else first_message_timestamp
+            )
+        except ValueError as exc:
+            raise ValueError("FirstMessageTimestamp must be an ISO-8601 timestamp.") from exc
+        if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
+            raise ValueError("FirstMessageTimestamp must include a timezone.")
     for field in ROOT_INTEGERS:
         if field in data:
             value = data[field]
