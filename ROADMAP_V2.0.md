@@ -1,3 +1,8 @@
+## 2026-12-28 — Surface Twitch recovery failures in the dashboard
+
+- The Commands & Redeems reconciliation health panel now shows bounded, human-readable overflow and pending-delivery recovery outcomes and labels known degraded components. It uses fixed local labels and allowlists rather than rendering arbitrary callback text, making recovery diagnostics actionable without exposing untrusted strings.
+- Added a UI contract regression for the recovery issue labels and summary rendering. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Fence reconciliation cycle startup against shutdown
 
 - The worker now rechecks its stop signal while holding the reconciliation health lock immediately before publishing `syncing`. This closes the race where shutdown could publish `stopping` between the loop's initial stop check and the state transition, allowing a late `syncing` update or a new cycle attempt.
