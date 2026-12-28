@@ -2000,3 +2000,914 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
             raise ValueError("Moderator/VIP user_id must be a Twitch numeric ID.")
         if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Moderator/VIP user_login must be a Twitch login.")
+        return config
+    if trigger_type == "channel.shield_mode":
+        allowed = common | {"event_types", "moderator_user_id", "moderator_user_login"}
+        if set(config) - allowed:
+            raise ValueError("Shield Mode trigger contains unsupported fields.")
+        supported = {"channel.shield_mode.begin", "channel.shield_mode.end"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Shield Mode event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("moderator_user_id", 32),
+                             ("moderator_user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "moderator_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["moderator_user_id"], flags=re.ASCII):
+            raise ValueError("Shield Mode moderator_user_id must be a Twitch numeric ID.")
+        if "moderator_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["moderator_user_login"], flags=re.ASCII):
+            raise ValueError("Shield Mode moderator_user_login must be a Twitch login.")
+        return config
+    if trigger_type == "channel.unban_request":
+        allowed = common | {
+            "event_types", "user_id", "user_login", "message_contains",
+            "resolution_contains", "moderator_user_id", "moderator_user_login",
+        }
+        if set(config) - allowed:
+            raise ValueError("Unban-request trigger contains unsupported fields.")
+        supported = {"channel.unban_request.create", "channel.unban_request.resolve"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Unban-request event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500), ("resolution_contains", 500),
+                             ("moderator_user_id", 32), ("moderator_user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("user_id", "moderator_user_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Unban-request {key} must be a Twitch numeric ID.")
+        for key in ("user_login", "moderator_user_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Unban-request {key} must be a Twitch login.")
+        if "moderator_user_id" in config or "moderator_user_login" in config:
+            if "event_types" in config and "channel.unban_request.resolve" not in config["event_types"]:
+                raise ValueError("Unban-request moderator filters require the resolve event.")
+        return config
+    if trigger_type == "channel.warning":
+        allowed = common | {"event_types", "user_id", "user_login", "message_contains", "reason_contains"}
+        if set(config) - allowed:
+            raise ValueError("Warning trigger contains unsupported fields.")
+        supported = {"channel.warning.send", "channel.warning.acknowledge"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Warning event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500), ("reason_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Warning user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Warning user_login must be a Twitch login.")
+        return config
+    if trigger_type in {"global.variable.changed", "global.variable.created", "global.variable.updated",
+                        "global.variable.deleted", "user.global.variable.updated"}:
+        allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
+        if set(config) - allowed:
+            raise ValueError("Global-variable trigger config contains unsupported fields.")
+        if "name" in config:
+            config["name"] = _bounded_text(config["name"], "Global-variable name", 128)
+        if "scope" in config and config["scope"] not in {"global", "user"}:
+            raise ValueError("Global-variable scope must be global or user.")
+        if "operation" in config and config["operation"] not in {"created", "updated", "deleted"}:
+            raise ValueError("Global-variable operation must be created, updated or deleted.")
+        if "persisted" in config and not isinstance(config["persisted"], bool):
+            raise ValueError("Global-variable persisted filter must be a boolean.")
+        if "user_platform" in config:
+            config["user_platform"] = _bounded_text(config["user_platform"], "Global-variable user platform", 40)
+        if "user_id" in config:
+            config["user_id"] = _bounded_text(config["user_id"], "Global-variable user ID", 256)
+        if trigger_type == "user.global.variable.updated":
+            if config.get("scope", "user") != "user" or config.get("operation", "updated") != "updated":
+                raise ValueError("User global-variable updated trigger has a fixed user scope and updated operation.")
+            config["scope"] = "user"
+            config["operation"] = "updated"
+        elif trigger_type in {"global.variable.created", "global.variable.updated", "global.variable.deleted"}:
+            expected_operation = {
+                "global.variable.created": "created",
+                "global.variable.updated": "updated",
+                "global.variable.deleted": "deleted",
+            }[trigger_type]
+            if config.get("scope", "global") != "global" or config.get("operation", expected_operation) != expected_operation:
+                raise ValueError("Application global-variable trigger has a fixed global scope and operation.")
+            config["scope"] = "global"
+            config["operation"] = expected_operation
+            if "user_platform" in config or "user_id" in config:
+                raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
+        elif "user_platform" in config or "user_id" in config:
+            raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
+        return config
+    if trigger_type.startswith("obs."):
+        allowed = {"connection_id"}
+        if trigger_type == "obs.scene.changed":
+            allowed.add("scene_name")
+        elif trigger_type == "obs.event":
+            allowed |= {"event_name", "event_property", "event_value"}
+        elif trigger_type == "obs.vendor_event":
+            allowed |= {"vendor_name", "vendor_event_type"}
+        if set(config) - allowed:
+            raise ValueError("OBS trigger config contains unsupported fields.")
+        if "connection_id" in config:
+            config["connection_id"] = _bounded_text(config["connection_id"], "OBS connection ID", 256)
+        for key in ("scene_name", "event_name", "vendor_name", "vendor_event_type"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"OBS {key}", 256)
+        if trigger_type == "obs.event":
+            if "event_name" not in config:
+                raise ValueError("OBS event trigger requires an exact event name.")
+            if ("event_property" in config) != ("event_value" in config):
+                raise ValueError("OBS event property and value filters must be configured together.")
+            if "event_property" in config:
+                property_path = _bounded_text(config["event_property"], "OBS event property", 256)
+                parts = property_path.split(".")
+                if len(parts) > 8 or any(not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", part) for part in parts):
+                    raise ValueError("OBS event property must be a safe dotted property path.")
+                config["event_property"] = property_path
+                config["event_value"] = _bounded_text(config["event_value"], "OBS event property value", 512, allow_empty=True)
+        return config
+    if trigger_type == "channel.subscription.pay_it_forward":
+        if set(config) - common:
+            raise ValueError("Pay It Forward trigger accepts only common channel identity filters.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type == "sub_counter.rollover":
+        allowed = common | {"minimum_crossings", "maximum_crossings", "minimum_rollover_count"}
+        if set(config) - allowed:
+            raise ValueError("Sub-counter rollover trigger contains unsupported fields.")
+        for key in ("platform", "channel_id", "account_id", "actor_id"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", 256 if key != "platform" else 40)
+        for key in ("minimum_crossings", "maximum_crossings", "minimum_rollover_count"):
+            if key in config:
+                value = config[key]
+                if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 2_147_483_647:
+                    raise ValueError(f"Sub-counter {key} must be a positive bounded integer.")
+        if ("minimum_crossings" in config and "maximum_crossings" in config
+                and config["minimum_crossings"] > config["maximum_crossings"]):
+            raise ValueError("Minimum rollover crossings cannot exceed maximum crossings.")
+        return config
+    if trigger_type == "custom.event":
+        if set(config) != {"event_name"}:
+            raise ValueError("Custom event trigger requires only event_name.")
+        event_name = _bounded_text(config.get("event_name"), "Custom event name", 128)
+        if any(ord(char) < 32 or ord(char) == 127 for char in event_name):
+            raise ValueError("Custom event name contains unsupported characters.")
+        return {"event_name": event_name}
+    if trigger_type in {"channel.ad_break.begin", "quote.added", "quote.shown"}:
+        quote_filters = {"quote_id", "quote_contains"} if trigger_type in {"quote.added", "quote.shown"} else set()
+        if set(config) - (common | quote_filters):
+            raise ValueError("Trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "quote_id" in config:
+            quote_id = config["quote_id"]
+            if type(quote_id) is not int or not 1 <= quote_id <= 2**63 - 1:
+                raise ValueError("Quote ID filter must be a positive integer.")
+        if "quote_contains" in config:
+            config["quote_contains"] = _bounded_text(config["quote_contains"], "Quote text filter", 500)
+        return config
+    if trigger_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+        return config
+    allowed = common | {
+        "reward_id", "redemption_id", "reward_title", "status", "minimum_cost",
+        "maximum_cost", "user_input_contains", "user_input_equals",
+        "user_input_starts_with", "user_input_ends_with",
+        "user_id", "user_login", "user_name",
+    }
+    if set(config) - allowed:
+        raise ValueError("Reward redemption trigger config contains unsupported fields.")
+    for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
+                         ("reward_id", 64), ("redemption_id", 64), ("reward_title", 45),
+                         ("user_input_contains", 500), ("user_input_equals", 500),
+                         ("user_input_starts_with", 500), ("user_input_ends_with", 500),
+                         ("user_id", 32),
+                         ("user_login", 25), ("user_name", 25)):
+        if key in config:
+            config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+    if "status" in config and (not isinstance(config["status"], str)
+                               or config["status"] not in {"unfulfilled", "fulfilled", "canceled"}):
+        raise ValueError("Reward redemption status filter is unsupported.")
+    if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"]):
+        raise ValueError("Reward redeemer user_id must be an ASCII decimal Twitch ID.")
+    if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+        raise ValueError("Reward redeemer login must be a valid Twitch login.")
+    for key in ("minimum_cost", "maximum_cost"):
+        if key in config:
+            number = config[key]
+            if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10_000_000:
+                raise ValueError(f"Reward redemption {key} must be an integer from 0 to 10000000.")
+    if ("minimum_cost" in config and "maximum_cost" in config
+            and config["minimum_cost"] > config["maximum_cost"]):
+        raise ValueError("Reward redemption minimum cost cannot exceed maximum cost.")
+    return config
+
+
+def validate_action_definition(value: Any) -> dict[str, Any]:
+    """Normalize one action definition and reject unknown or unsafe structure."""
+    if not isinstance(value, dict):
+        raise ValueError("An action definition must be an object.")
+    allowed = {"schema_version", "id", "name", "group", "description", "enabled",
+               "options", "triggers", "subactions"}
+    if set(value) - allowed:
+        raise ValueError("Action definition contains unsupported fields.")
+    if value.get("schema_version", 1) != 1:
+        raise ValueError("Unsupported action definition schema version.")
+    action_id = _validate_id(value.get("id"), "Action id")
+    name = _bounded_text(value.get("name"), "Action name", _NAME_MAX)
+    group = _bounded_text(value.get("group", "Default"), "Action group", 80)
+    description = _bounded_text(value.get("description", ""), "Description", 2000, allow_empty=True)
+    enabled = value.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ValueError("Action enabled must be a boolean.")
+    options = value.get("options", {})
+    if not isinstance(options, dict) or set(options) - _ALLOWED_ACTION_OPTIONS:
+        raise ValueError("Action options contain unsupported fields.")
+    normalized_options = {
+        "enabled": options.get("enabled", enabled),
+        "concurrent": options.get("concurrent", False),
+        "always_run": options.get("always_run", False),
+        "exclude_from_history": options.get("exclude_from_history", False),
+        "offline_safe": options.get("offline_safe", False),
+        "random_weight": options.get("random_weight", 1),
+        "queue": options.get("queue", "default"),
+    }
+    for key in ("enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe"):
+        if not isinstance(normalized_options[key], bool):
+            raise ValueError(f"Action option {key} must be a boolean.")
+    weight = normalized_options["random_weight"]
+    if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+        raise ValueError("Random action weight must be an integer from 1 to 1000000.")
+    normalized_options["queue"] = _bounded_text(normalized_options["queue"], "Queue name", 80)
+    triggers = value.get("triggers", [])
+    if not isinstance(triggers, list) or len(triggers) > MAX_TRIGGERS_PER_ACTION:
+        raise ValueError("Triggers must be a list of at most 64 entries.")
+    normalized_triggers: list[dict[str, Any]] = []
+    seen_trigger_ids: set[str] = set()
+    for trigger in triggers:
+        if not isinstance(trigger, dict) or set(trigger) - _ALLOWED_TRIGGER_FIELDS:
+            raise ValueError("A trigger contains unsupported fields.")
+        trigger_id = _validate_id(trigger.get("id"), "Trigger id")
+        trigger_type = trigger.get("type")
+        if not isinstance(trigger_type, str) or trigger_type not in _ALLOWED_TRIGGER_TYPES:
+            raise ValueError("Unsupported trigger type.")
+        if trigger_id.casefold() in seen_trigger_ids:
+            raise ValueError("Trigger ids must be unique within an action.")
+        seen_trigger_ids.add(trigger_id.casefold())
+        trigger_enabled = trigger.get("enabled", True)
+        if not isinstance(trigger_enabled, bool):
+            raise ValueError("Trigger enabled must be a boolean.")
+        normalized_triggers.append({"id": trigger_id, "type": trigger_type,
+                                    "enabled": trigger_enabled,
+                                    "config": _validate_trigger_config(trigger_type, trigger.get("config", {}))})
+    steps = _validate_steps(value.get("subactions", []))
+    def contains_permanent_ban(items: list[dict[str, Any]]) -> bool:
+        for item in items:
+            if item["type"] == "moderation.ban":
+                return True
+            for branch in ("children", "else_children"):
+                nested = item.get(branch)
+                if isinstance(nested, list) and contains_permanent_ban(nested):
+                    return True
+        return False
+    if contains_permanent_ban(steps):
+        active_triggers = [trigger for trigger in normalized_triggers if trigger["enabled"]]
+        if (not active_triggers or any(trigger["type"] != "chat.command" for trigger in active_triggers)):
+            raise ValueError("Permanent ban actions require explicit chat-command triggers only; broad event triggers are not allowed.")
+    all_ids: list[str] = []
+    def collect(items: list[dict[str, Any]]) -> None:
+        for item in items:
+            all_ids.append(item["id"])
+            for branch in ("children", "else_children"):
+                nested = item.get(branch)
+                if isinstance(nested, list):
+                    collect(nested)
+    collect(steps)
+    if len({item.casefold() for item in all_ids}) != len(all_ids):
+        raise ValueError("Sub-action ids must be unique within an action.")
+    return {"schema_version": 1, "id": action_id, "name": name, "group": group,
+            "description": description, "enabled": enabled, "options": normalized_options,
+            "triggers": normalized_triggers, "subactions": steps}
+
+
+def _canonical_package_digest(payload: dict[str, Any]) -> str:
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _validated_group_package(bundle: Any) -> tuple[str, list[dict[str, Any]], bool]:
+    base_fields = {"format", "schema_version", "group", "actions"}
+    if not isinstance(bundle, dict) or set(bundle) not in (base_fields, base_fields | {"integrity"}):
+        raise ValueError("Action group package has an invalid structure.")
+    if (bundle.get("format") != "native-action-group"
+            or isinstance(bundle.get("schema_version"), bool)
+            or bundle.get("schema_version") != 1):
+        raise ValueError("Unsupported action group package format or schema version.")
+    try:
+        package_size = len(json.dumps(bundle, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False).encode("utf-8"))
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Action group package cannot be serialized.") from exc
+    if package_size > MAX_ACTION_GROUP_PACKAGE_BYTES:
+        raise ValueError("Action group package exceeds the supported 2 MiB size.")
+    verified = False
+    if "integrity" in bundle:
+        integrity = bundle["integrity"]
+        if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
+                or integrity.get("algorithm") != "sha256"
+                or not isinstance(integrity.get("digest"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
+            raise ValueError("Action group package integrity metadata is invalid.")
+        payload = {key: value for key, value in bundle.items() if key != "integrity"}
+        try:
+            expected = _canonical_package_digest(payload)
+        except (TypeError, ValueError, UnicodeError) as exc:
+            raise ValueError("Action group package cannot be canonicalized.") from exc
+        if not hmac.compare_digest(expected, integrity["digest"]):
+            raise ValueError("Action group package integrity check failed.")
+        verified = True
+    source_group = _bounded_text(bundle.get("group"), "Package group", 80)
+    incoming_raw = bundle.get("actions")
+    if not isinstance(incoming_raw, list) or not incoming_raw or len(incoming_raw) > MAX_ACTIONS:
+        raise ValueError("Action group package must contain 1–2000 actions.")
+    incoming = [validate_action_definition(item) for item in incoming_raw]
+    if any(item["group"] != source_group for item in incoming):
+        raise ValueError("Every packaged action must belong to the declared group.")
+    ids = [item["id"].casefold() for item in incoming]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Action group package contains duplicate action IDs.")
+    return source_group, incoming, verified
+
+
+def _validated_action_store_backup(bundle: Any) -> tuple[int, list[dict[str, Any]]]:
+    fields = {"format", "schema_version", "revision", "actions", "integrity"}
+    if not isinstance(bundle, dict) or set(bundle) != fields:
+        raise ValueError("Action store backup has an invalid structure.")
+    if (bundle.get("format") != "native-action-store-backup"
+            or isinstance(bundle.get("schema_version"), bool)
+            or bundle.get("schema_version") != 1
+            or isinstance(bundle.get("revision"), bool)
+            or not isinstance(bundle.get("revision"), int) or bundle["revision"] < 0):
+        raise ValueError("Unsupported action store backup format or revision.")
+    integrity = bundle["integrity"]
+    if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
+            or integrity.get("algorithm") != "sha256"
+            or not isinstance(integrity.get("digest"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
+        raise ValueError("Action store backup integrity metadata is invalid.")
+    try:
+        encoded_size = len(json.dumps(bundle, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False).encode("utf-8"))
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Action store backup cannot be serialized.") from exc
+    if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
+        raise ValueError("Action store backup exceeds the supported size.")
+    payload = {key: value for key, value in bundle.items() if key != "integrity"}
+    try:
+        expected_digest = _canonical_package_digest(payload)
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Action store backup cannot be canonicalized.") from exc
+    if not hmac.compare_digest(expected_digest, integrity["digest"]):
+        raise ValueError("Action store backup integrity check failed.")
+    raw_actions = bundle["actions"]
+    if not isinstance(raw_actions, list) or len(raw_actions) > MAX_ACTIONS:
+        raise ValueError("Action store backup action list is invalid.")
+    actions = [validate_action_definition(item) for item in raw_actions]
+    ids = [item["id"].casefold() for item in actions]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Action store backup contains duplicate action IDs.")
+    return bundle["revision"], actions
+
+
+class ActionDefinitionStore:
+    """Atomic versioned action store with revision-checked CRUD operations."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            with self.path.open("rb") as handle:
+                encoded = handle.read(MAX_ACTION_STORE_FILE_BYTES + 1)
+        except FileNotFoundError:
+            return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": 0, "actions": []}
+        except OSError as exc:
+            raise ValueError("Stored action definitions are unreadable.") from exc
+        if len(encoded) > MAX_ACTION_STORE_FILE_BYTES:
+            raise ValueError("Stored action definitions exceed the supported file size.")
+        try:
+            raw = json.loads(encoded.decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Stored action definitions are unreadable.") from exc
+        if (not isinstance(raw, dict) or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
+                or isinstance(raw.get("revision"), bool) or not isinstance(raw.get("revision"), int)
+                or raw["revision"] < 0 or not isinstance(raw.get("actions"), list)
+                or len(raw["actions"]) > MAX_ACTIONS):
+            raise ValueError("Stored action definition document is invalid.")
+        actions = [validate_action_definition(item) for item in raw["actions"]]
+        ids = [item["id"].casefold() for item in actions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Stored action definitions contain duplicate IDs.")
+        return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": raw["revision"], "actions": actions}
+
+    def _write(self, document: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".native-actions-", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(document, handle, ensure_ascii=False, indent=2, allow_nan=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+            # Persist the directory entry as well as file contents so the atomic
+            # replacement survives a host crash on filesystems that support it.
+            if os.name == "posix":
+                directory_fd = None
+                try:
+                    directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                    os.fsync(directory_fd)
+                except OSError as exc:
+                    unsupported = {errno.EINVAL, errno.EBADF}
+                    unsupported.update(value for value in (
+                        getattr(errno, "ENOTSUP", None),
+                        getattr(errno, "EOPNOTSUPP", None),
+                    ) if value is not None)
+                    if exc.errno not in unsupported:
+                        raise
+                finally:
+                    if directory_fd is not None:
+                        os.close(directory_fd)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def export_group(self, group: Any) -> dict[str, Any]:
+        group_name = _bounded_text(group, "Action group", 80)
+        with self._lock:
+            document = self._read()
+            actions = [item for item in document["actions"] if item["group"] == group_name]
+            if not actions:
+                raise KeyError("group_not_found")
+            package = {"format": "native-action-group", "schema_version": 1,
+                       "group": group_name, "actions": actions}
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
+            encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
+                                          separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            if encoded_size > MAX_ACTION_GROUP_PACKAGE_BYTES:
+                raise ValueError("Action group package exceeds the supported 2 MiB export size.")
+            return package
+
+    def export_backup(self) -> dict[str, Any]:
+        with self._lock:
+            document = self._read()
+            package = {"format": "native-action-store-backup", "schema_version": 1,
+                       "revision": document["revision"], "actions": document["actions"]}
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
+            encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
+                                          separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
+                raise ValueError("Action store backup exceeds the supported export size.")
+            return package
+
+    def preview_backup_restore(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
+        backup_revision, actions = _validated_action_store_backup(bundle)
+        if (isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
+                or expected_revision < 0):
+            raise ValueError("expected_revision must be a non-negative integer.")
+        groups = {}
+        for item in actions:
+            group = item["group"]
+            groups[group] = groups.get(group, 0) + 1
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+        return {
+            "valid": True,
+            "integrity_verified": True,
+            "backup_revision": backup_revision,
+            "current_revision": expected_revision,
+            "action_count": len(actions),
+            "enabled_count": sum(1 for item in actions if item.get("enabled", True)),
+            "disabled_count": sum(1 for item in actions if not item.get("enabled", True)),
+            "groups": [{"name": name, "count": count} for name, count in sorted(groups.items(), key=lambda pair: pair[0].casefold())],
+            "warning": "Restoration replaces the complete saved action collection. No actions are executed."
+        }
+
+    def restore_backup(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
+        _, actions = _validated_action_store_backup(bundle)
+        if (isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
+                or expected_revision < 0):
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            restored = {"schema_version": ACTION_STORE_SCHEMA_VERSION,
+                        "revision": document["revision"] + 1, "actions": actions}
+            self._write(restored)
+            return restored
+
+    def preview_group_import(self, bundle: Any, *, conflict: str = "skip",
+                              target_group: Any = None) -> dict[str, Any]:
+        source_group, incoming, integrity_verified = _validated_group_package(bundle)
+        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
+            raise ValueError("Conflict policy must be skip or replace.")
+        destination = _bounded_text(target_group if target_group is not None else source_group,
+                                    "Target group", 80)
+        with self._lock:
+            document = self._read()
+            existing = {item["id"].casefold(): item for item in document["actions"]}
+            added = replaced = skipped = 0
+            summaries = []
+            for item in incoming:
+                current = existing.get(item["id"].casefold())
+                outcome = "add" if current is None else ("replace" if conflict == "replace" else "skip")
+                if outcome == "add":
+                    added += 1
+                elif outcome == "replace":
+                    replaced += 1
+                else:
+                    skipped += 1
+                summaries.append({
+                    "id": item["id"], "name": item["name"], "outcome": outcome,
+                    "trigger_count": len(item["triggers"]),
+                    "subaction_count": len(item["subactions"]),
+                    "enabled": item["enabled"],
+                })
+            if len(document["actions"]) + added > MAX_ACTIONS:
+                raise ValueError("Import would exceed the maximum number of action definitions.")
+            return {"valid": True, "revision": document["revision"], "source_group": source_group,
+                    "target_group": destination, "conflict": conflict,
+                    "action_count": len(incoming), "integrity_verified": integrity_verified,
+                    "integrity_status": "verified" if integrity_verified else "legacy_unverified",
+                    "imported": added, "replaced": replaced,
+                    "skipped": skipped, "actions": summaries}
+
+    def import_group(self, bundle: Any, expected_revision: Any, *,
+                     conflict: str = "skip", target_group: Any = None) -> dict[str, Any]:
+        source_group, incoming, integrity_verified = _validated_group_package(bundle)
+        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
+            raise ValueError("Conflict policy must be skip or replace.")
+        destination = _bounded_text(target_group if target_group is not None else source_group,
+                                    "Target group", 80)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            existing = {item["id"].casefold(): index for index, item in enumerate(document["actions"])}
+            added = replaced = skipped = 0
+            result = list(document["actions"])
+            for item in incoming:
+                candidate = dict(item)
+                candidate["group"] = destination
+                index = existing.get(candidate["id"].casefold())
+                if index is None:
+                    if len(result) >= MAX_ACTIONS:
+                        raise ValueError("Import would exceed the maximum number of action definitions.")
+                    result.append(candidate)
+                    existing[candidate["id"].casefold()] = len(result) - 1
+                    added += 1
+                elif conflict == "replace":
+                    result[index] = candidate
+                    replaced += 1
+                else:
+                    skipped += 1
+            if added or replaced:
+                document["actions"] = result
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "actions": document["actions"],
+                    "imported": added, "replaced": replaced, "skipped": skipped,
+                    "group": destination, "integrity_verified": integrity_verified}
+
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return self._read()
+
+    def set_timer_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
+        """Enable, disable or toggle one timer.interval trigger atomically."""
+        _validate_id(action_id, "Parent action id")
+        _validate_id(trigger_id, "Target timer trigger id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Timer state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = [trigger for trigger in action["triggers"]
+                       if trigger["id"].casefold() == trigger_id.casefold()]
+            if not matches:
+                raise KeyError("trigger_not_found")
+            if len(matches) != 1:
+                raise ValueError("Timer trigger ID is ambiguous within the selected action.")
+            target = matches[0]
+            if target["type"] != "timer.interval":
+                raise ValueError("Selected trigger is not a native interval timer.")
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "trigger_id": target["id"], "enabled": enabled}
+
+    def set_file_tail_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
+        """Enable, disable or toggle one native file-tail trigger atomically."""
+        _validate_id(action_id, "Parent action id")
+        _validate_id(trigger_id, "Target file-tail trigger id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("File-tail state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = [trigger for trigger in action["triggers"] if trigger["id"].casefold() == trigger_id.casefold()]
+            if not matches:
+                raise KeyError("trigger_not_found")
+            if len(matches) != 1:
+                raise ValueError("File-tail trigger ID is ambiguous within the selected action.")
+            target = matches[0]
+            if target["type"] != "file.tail":
+                raise ValueError("Selected trigger is not a native file tail.")
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"], "trigger_id": target["id"], "enabled": enabled}
+
+    def set_trigger_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
+        """Enable, disable or toggle one uniquely identified trigger atomically."""
+        _validate_id(action_id, "Parent action id")
+        _validate_id(trigger_id, "Target trigger id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Trigger state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = [trigger for trigger in action["triggers"]
+                       if trigger["id"].casefold() == trigger_id.casefold()]
+            if not matches:
+                raise KeyError("trigger_not_found")
+            if len(matches) != 1:
+                raise ValueError("Trigger ID is ambiguous within the selected action.")
+            target = matches[0]
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "trigger_id": target["id"], "enabled": enabled}
+
+    def set_subaction_state(self, action_id: Any, subaction_id: Any, state: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Parent action id")
+        _validate_id(subaction_id, "Target sub-action id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Sub-action state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = []
+            def visit(steps):
+                for step in steps:
+                    if step["id"].casefold() == subaction_id.casefold():
+                        matches.append(step)
+                    visit(step.get("children", []))
+                    visit(step.get("else_children", []))
+            visit(action["subactions"])
+            if not matches:
+                raise KeyError("subaction_not_found")
+            if len(matches) != 1:
+                raise ValueError("Sub-action ID is ambiguous within the selected action.")
+            target = matches[0]
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "subaction_id": target["id"], "enabled": enabled}
+
+    def set_subaction_weight(self, action_id: Any, subaction_id: Any, weight: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Parent action id")
+        _validate_id(subaction_id, "Target sub-action id")
+        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+            raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = []
+            def visit(steps):
+                for step in steps:
+                    if step["id"].casefold() == subaction_id.casefold():
+                        matches.append(step)
+                    visit(step.get("children", []))
+                    visit(step.get("else_children", []))
+            visit(action["subactions"])
+            if not matches:
+                raise KeyError("subaction_not_found")
+            if len(matches) != 1:
+                raise ValueError("Sub-action ID is ambiguous within the selected action.")
+            target = matches[0]
+            if target["weight"] != weight:
+                target["weight"] = weight
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "subaction_id": target["id"], "weight": weight}
+
+    def get_action_state(self, action_id: Any) -> bool:
+        _validate_id(action_id, "Target action id")
+        with self._lock:
+            action = next((item for item in self._read()["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            return bool(action["enabled"] and action["options"]["enabled"])
+
+    def set_action_state(self, action_id: Any, state: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Target action id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Action state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            enabled = not bool(action["enabled"] and action["options"]["enabled"]) if state == "Toggle" else state == "Enabled"
+            if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
+                action["enabled"] = enabled
+                action["options"]["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"], "enabled": enabled}
+
+    def get_action_group_state(self, group: Any) -> dict[str, Any]:
+        name = _bounded_text(group, "Action group", 80)
+        with self._lock:
+            actions = [item for item in self._read()["actions"] if item["group"] == name]
+            if not actions:
+                raise KeyError("group_not_found")
+            enabled = [item["id"] for item in actions if item["enabled"] and item["options"]["enabled"]]
+            disabled = [item["id"] for item in actions if item["id"] not in enabled]
+            state = 0 if not enabled else 1 if not disabled else 2
+            return {"state": state, "enabled": enabled, "disabled": disabled}
+
+    def set_action_group_state(self, group: Any, state: Any) -> dict[str, Any]:
+        name = _bounded_text(group, "Action group", 80)
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            actions = [item for item in document["actions"] if item["group"] == name]
+            if not actions:
+                raise KeyError("group_not_found")
+            changed = False
+            for action in actions:
+                current = bool(action["enabled"] and action["options"]["enabled"])
+                enabled = not current if state == "Toggle" else state == "Enabled"
+                if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
+                    action["enabled"] = enabled
+                    action["options"]["enabled"] = enabled
+                    changed = True
+            if changed:
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "group": name, "state": state,
+                    "changed": changed, "action_count": len(actions)}
+
+    def save_many(self, definitions: Any, expected_revision: Any) -> dict[str, Any]:
+        """Validate and persist a set of action drafts in one revision-checked write."""
+        if not isinstance(definitions, list) or len(definitions) > MAX_ACTIONS:
+            raise ValueError("Action definitions must be a list of at most 2000 items.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        normalized = [validate_action_definition(item) for item in definitions]
+        identifiers = [item["id"].casefold() for item in normalized]
+        if len(set(identifiers)) != len(identifiers):
+            raise ValueError("Action definitions contain duplicate IDs.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            actions = document["actions"]
+            positions = {item["id"].casefold(): index for index, item in enumerate(actions)}
+            additions = [item for item in normalized if item["id"].casefold() not in positions]
+            if len(actions) + len(additions) > MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            for item in normalized:
+                key = item["id"].casefold()
+                index = positions.get(key)
+                if index is None:
+                    positions[key] = len(actions)
+                    actions.append(item)
+                else:
+                    actions[index] = item
+            if normalized:
+                document["revision"] += 1
+                self._write(document)
+            return document
+
+    def save(self, definition: Any, expected_revision: Any) -> dict[str, Any]:
+        normalized = validate_action_definition(definition)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            actions = document["actions"]
+            index = next((i for i, item in enumerate(actions) if item["id"].casefold() == normalized["id"].casefold()), None)
+            if index is None and len(actions) >= MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            if index is None:
+                actions.append(normalized)
+            else:
+                actions[index] = normalized
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+
+    def duplicate(self, action_id: Any, new_id: Any, expected_revision: Any) -> dict[str, Any]:
+        """Create a disabled copy with a fresh stable ID in one revision-checked write."""
+        _validate_id(action_id, "Action id")
+        _validate_id(new_id, "New action id")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            source = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if source is None:
+                raise KeyError("action_not_found")
+            if any(item["id"].casefold() == new_id.casefold() for item in document["actions"]):
+                raise ValueError("The new action ID is already in use.")
+            if len(document["actions"]) >= MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            duplicate = json.loads(json.dumps(source, ensure_ascii=False, allow_nan=False))
+            duplicate["id"] = new_id
+            duplicate["name"] = _bounded_text(source["name"][:_NAME_MAX - 7] + " (Copy)",
+                                               "Action name", _NAME_MAX)
+            duplicate["enabled"] = False
+            duplicate["options"]["enabled"] = False
+            document["actions"].append(validate_action_definition(duplicate))
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+    def delete(self, action_id: Any, expected_revision: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Action id")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            remaining = [item for item in document["actions"] if item["id"].casefold() != action_id.casefold()]
+            if len(remaining) == len(document["actions"]):
+                raise KeyError("action_not_found")
+            document["actions"] = remaining
+            document["revision"] += 1
+            self._write(document)
+            return document
