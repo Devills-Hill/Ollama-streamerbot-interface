@@ -2481,6 +2481,8 @@ class NativeTwitchProviderAdapter:
         moderation_scopes = moderation_grant.get("scopes")
         moderation_authorized = (
             self._moderation_client is not None
+            and all(callable(getattr(self._moderation_client, method, None))
+                    for method in ("timeout_user", "ban_user", "unban_user"))
             and moderation_grant.get("connected") is True
             and isinstance(moderation_scopes, list)
             and all(isinstance(scope, str) for scope in moderation_scopes)
