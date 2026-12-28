@@ -5529,38 +5529,6 @@ class TwitchEventSubWebSocketClient:
                 "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
             )
             self.broadcaster_subscriptions_error = ""
-    def _subscribe(self, session_id):
-        # Publish the new generation and reset all session-scoped observations
-        # as one transaction. Retry APIs and diagnostics use this same lock,
-        # so they cannot observe a new generation paired with stale session data.
-        with self._notification_lock, self._status_lock:
-            self._session_generation += 1
-            session_generation = self._session_generation
-            self._session_id = session_id
-            self._session_ready = False
-            # Invalidate the previous session before attempting any work. Even
-            # required-chat failure must not leave stale capabilities advertised.
-            self.optional_subscription_status = {}
-            self._optional_retry_state = {}
-            self._optional_retry_family_cursor = ""
-            # A manual wakeup belongs to the retired session's retry registry.
-            # Clear it under the same lock used by the serve loop when consuming
-            # wakeups so it cannot leak into the replacement session.
-            self._optional_retry_wakeup.clear()
-            # Registrations belong to one EventSub session only. Retaining
-            # an old registry can make the new scheduler retry contracts that
-            # are no longer configured (or whose client belongs to the old session).
-            self._optional_subscription_specs = {}
-            self.required_subscription_status = {"status": "enabled", "reason": ""}
-            self._required_chat_spec = None
-            self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
-            self._subscription_revocations = []
-            self._optional_recovery_history = []
-            self._required_chat_recovery_history = []
-            self.broadcaster_subscriptions_status = (
-                "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
-            )
-            self.broadcaster_subscriptions_error = ""
         # Chat is the required transport subscription. Optional event families
         # are isolated so one missing scope/unsupported type cannot prevent
         # unrelated subscriptions from being attempted on this session.
