@@ -1,3 +1,8 @@
+## 2026-12-28 — Fence optional recovery after provider return
+
+- Optional subscription recovery now revalidates the captured session ID and generation immediately after the subscription adapter returns, before interpreting or publishing its result. A late normal return from a retired adapter is discarded just like a late exception.
+- Added a regression test for replacement-session handoff during a normal provider return. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Keep required-chat recovery clock outside status lock
 
 - Required-chat retry now snapshots session/spec/retry state under lock, samples the injected clock outside it, then revalidates the session and object identities before claiming the single-flight recovery slot. This avoids executing host callbacks inside the status critical section without weakening stale-claim fencing.
