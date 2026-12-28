@@ -1,3 +1,8 @@
+## 2026-12-28 — Normalize charity campaign identity consistently
+
+- Campaign lifecycle EventSub payloads now expose the Twitch campaign ID as both the original `id` and an explicit `campaign_id`, matching donation events and simplifying action templates (`${event.campaign_id}`).
+- Added a focused normalizer regression assertion; existing `id` consumers remain compatible. Tests added, not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Fix Twitch charity start matching and preview
 
 - Charity campaign-start triggers now validate and filter against `target_amount`, which is the amount supplied on Twitch start notifications; progress/stop continue using `current_amount`, and donations use `amount`.
