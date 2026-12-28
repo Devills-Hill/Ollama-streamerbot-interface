@@ -2471,19 +2471,27 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
                 store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
                 scheduler=scheduler,
             )
-            caller_context = ExecutionContext(arguments={"viewer": "original"})
+            caller_context = ExecutionContext(
+                arguments={"viewer": "original", "payload": {"score": 1}},
+                variables={"score": 1},
+            )
             caller_context.metadata["caller_tag"] = "preserved"
             captured = []
             original_execute = service.engine.execute
 
+            observed_scores = []
+
             def capture(action, *, context, cancellation):
                 captured.append(context)
+                observed_scores.append(context.variables.lookup("score").value)
                 return original_execute(action, context=context, cancellation=cancellation)
 
             service.engine.execute = capture
             try:
                 first = service.submit("native-test", safety_check=lambda: True, context=caller_context)
                 second = service.submit("native-test", safety_check=lambda: True, context=caller_context)
+                caller_context.arguments.set("payload", {"score": 99})
+                caller_context.variables.set("score", 99)
                 self.assertNotIn("_native_action_safety_check", caller_context.metadata)
                 self.assertNotIn("_native_action_progress", caller_context.metadata)
                 scheduler.resume()
@@ -2493,6 +2501,9 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
                 self.assertIsNot(captured[0], captured[1])
                 self.assertIsNot(captured[0].arguments, captured[1].arguments)
                 self.assertIsNot(captured[0].variables, captured[1].variables)
+                self.assertEqual(observed_scores, [1, 1])
+                self.assertEqual(captured[0].arguments.lookup("payload").value, {"score": 1})
+                self.assertEqual(captured[1].arguments.lookup("payload").value, {"score": 1})
                 self.assertEqual(caller_context.arguments.lookup("viewer").value, "original")
                 self.assertEqual(caller_context.metadata, {"caller_tag": "preserved"})
             finally:
