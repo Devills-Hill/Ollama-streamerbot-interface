@@ -2289,6 +2289,29 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(mapped["data"]["meta"]["account_id"], "channel-1")
 
+    def test_normalized_chat_event_rejects_messages_over_twitch_limit(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1",
+            data={"message": "é" * 501, "user_id": "viewer-1", "roles": []},
+        )
+        with self.assertRaisesRegex(ValueError, "exceeds Twitch message limits"):
+            normalized_twitch_event_to_runtime(event)
+
+    def test_normalized_chat_event_accepts_exactly_500_characters(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1",
+            data={"message": "é" * 500, "user_id": "viewer-1", "roles": []},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(len(mapped["data"]["message"]["text"]), 500)
     def test_normalized_stream_lifecycle_event_maps_to_runtime_contract(self):
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
         for kind, expected in (("stream.online", "StreamOnline"),
