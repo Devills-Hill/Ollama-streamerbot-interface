@@ -205,17 +205,20 @@ test("trigger headings support keyboard reordering with focus retention", () => 
 });
 
 
-test("bulk duplication processes selected nested descendants even when their parent is selected", () => {
+test("bulk duplication snapshots selected parents before processing nested descendants", () => {
   const start = dashboard.indexOf("const bulkOperate=");
   const end = dashboard.indexOf("const bindBulkControls=", start);
   const bulk = start >= 0 && end > start ? dashboard.slice(start, end) : "";
   assert.notEqual(bulk, "", "bulk operation handler must be discoverable");
-  assert.ok(bulk.includes('if(kind==="subaction")items.slice().forEach(item=>{if(Array.isArray(item.children))process(item.children);if(Array.isArray(item.else_children))process(item.else_children)});'),
-    "nested selections must be processed before duplicating siblings, including when an ancestor is selected");
-  assert.ok(bulk.includes('else if(operation==="duplicate")'),
+  const duplicate = bulk.indexOf('if(operation==="duplicate"){');
+  const clone = bulk.indexOf('regenerateClipboardIds(JSON.parse(JSON.stringify(item)),kind)', duplicate);
+  const nested = bulk.indexOf('if(kind==="subaction")originals.forEach(item=>', duplicate);
+  assert.ok(duplicate >= 0 && clone > duplicate && nested > clone,
+    "selected parent copies must be cloned before nested selected descendants are duplicated");
+  assert.ok(bulk.includes('items.splice(at+1,0,copy)'),
     "each selected item must be duplicated in its own sibling collection");
-  assert.ok(!bulk.includes('if(operation==="duplicate"&&kind==="subaction")'),
-    "selected ancestors must not suppress duplication of separately selected descendants");
+  assert.ok(bulk.includes('if(set.has(item.id))return;') === false,
+    "selected descendants must still be processed in their original parent");
 });
 
 
