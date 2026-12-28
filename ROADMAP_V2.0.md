@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce Twitch ban event chronology
+
+- Ban notification timestamps must not precede the actual ban start timestamp. The check compares timezone-aware parsed values and applies to permanent and temporary bans.
+- Added a regression for a notification timestamp earlier than the ban start. Tests added, not executed.
+
 ## 2026-12-28 — Reject invalid Twitch timeout windows
 
 - Temporary ban notifications now require the end timestamp to be strictly later than the ban start, comparing parsed timezone-aware timestamps rather than raw strings.
