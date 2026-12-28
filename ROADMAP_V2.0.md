@@ -4148,3 +4148,5 @@
 - Manual EventSub retry selection now applies the same unique event-type contract rule as background recovery, so duplicate identities are never reported as successfully scheduled; regression test added.
 
 - Manual EventSub retry scheduling now invokes the injected clock outside the status lock, then rechecks session generation/readiness before mutating retry state; regression test covers callback lock ownership and session replacement.
+
+- EventSub socket serving now rechecks session ownership immediately after its injected clock callback and before connection-history, notification, or retry work, preventing callback-triggered session replacement from allowing stale-loop activity; regression test added.
