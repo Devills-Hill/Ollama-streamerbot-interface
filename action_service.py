@@ -95,6 +95,8 @@ class NativeActionService:
         moderation_action: Callable[[str, str, str, Callable[[], bool]], DeliveryResult] | None = None,
         membership_group_resolver: Callable[[str, Mapping[str, Any]], bool] | None = None,
         membership_group_members: Callable[[str], list[dict[str, Any]]] | None = None,
+        membership_group_store: MembershipGroupStore | None = None,
+        sub_counter_store: SubCounterStore | None = None,
         file_root: Path | None = None,
         file_watcher_registry: FileWatcherRegistry | None = None,
         input_prompt_broker: InputPromptBroker | None = None,
@@ -160,8 +162,14 @@ class NativeActionService:
         self._scheduler_stopped = False
         definition_path = getattr(self.definitions, "path", Path("data/action_definitions.json"))
         self.points_store = PointsStore(Path(definition_path).parent / "action-points" / "points.json")
-        self.membership_group_store = MembershipGroupStore(Path(definition_path).parent / "membership-groups" / "groups.json")
-        self.sub_counter_store = SubCounterStore(Path(definition_path).parent / "sub-counter" / "counters.json")
+        if membership_group_store is not None and not isinstance(membership_group_store, MembershipGroupStore):
+            raise ValueError("Membership group store must be a MembershipGroupStore.")
+        if sub_counter_store is not None and not isinstance(sub_counter_store, SubCounterStore):
+            raise ValueError("Sub-counter store must be a SubCounterStore.")
+        self.membership_group_store = membership_group_store or MembershipGroupStore(
+            Path(definition_path).parent / "membership-groups" / "groups.json")
+        self.sub_counter_store = sub_counter_store or SubCounterStore(
+            Path(definition_path).parent / "sub-counter" / "counters.json")
         self.executors = executors if executors is not None else SubActionExecutorRegistry()
         # The application-owned default registry includes only reviewed,
         # invocation-local Core primitives plus the separately guarded native
