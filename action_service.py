@@ -1405,6 +1405,7 @@ class NativeActionService:
                     or set(config) - {"name", "scope", "persisted", "found_variable"}
                     or not isinstance(config.get("name"), str)
                     or not config.get("name")
+                    or not isinstance(config.get("scope", "global"), str)
                     or config.get("scope", "global") not in {"global", "user"}
                     or not isinstance(config.get("persisted", True), bool)
                     or ("found_variable" in config
