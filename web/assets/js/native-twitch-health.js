@@ -373,6 +373,13 @@ window.LocalCastTwitchHealth = (() => {
          (item.last === undefined || (item.last && ["none", "recovered", "failed", "blocked"].includes(item.last.outcome) &&
           (item.last.at === null || (typeof item.last.at === "number" && Number.isFinite(item.last.at) && item.last.at >= 0)) &&
           (item.last.duration_ms === null || (typeof item.last.duration_ms === "number" && Number.isFinite(item.last.duration_ms) && item.last.duration_ms >= 0 && item.last.duration_ms <= 3600000))))))) return null;
+  const chatCooldown = health.chat_delivery_cooldown;
+  if (chatCooldown !== undefined && (!chatCooldown ||
+      typeof chatCooldown !== "object" || Array.isArray(chatCooldown) ||
+      typeof chatCooldown.active !== "boolean" ||
+      typeof chatCooldown.remaining_seconds !== "number" ||
+      !Number.isFinite(chatCooldown.remaining_seconds) ||
+      chatCooldown.remaining_seconds < 0 || chatCooldown.remaining_seconds > 86400)) return null;
   const historyStorage = health.recovery_history_storage;
   if (historyStorage !== undefined && (!historyStorage || typeof historyStorage !== "object" ||
       !["ready", "healthy", "degraded", "unknown"].includes(historyStorage.status) ||

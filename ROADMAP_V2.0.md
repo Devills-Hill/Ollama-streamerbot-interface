@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate native Twitch chat cooldown health contract
+
+- The dashboard now validates the sender cooldown snapshot before rendering it: `active` must be boolean and `remaining_seconds` must be a finite number between zero and one day. Malformed provider diagnostics can no longer be silently presented as an inactive/unknown cooldown or pass unbounded values into the UI.
+- Added a focused dashboard contract regression. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Preserve native Twitch health fields through dashboard validation
 
 - Fixed a dashboard data-loss bug: the health validator checked and rendered chat cooldown, EventSub revocation history and recovery-history storage, but its normalized return object dropped those fields. As a result, those panels silently showed inactive/empty/unknown values despite valid API data.

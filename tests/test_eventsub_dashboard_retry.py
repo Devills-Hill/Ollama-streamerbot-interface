@@ -84,6 +84,12 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
         self.assertIn("subscription_revocations: health.subscription_revocations", self.health_source)
         self.assertIn("recovery_history_storage: historyStorage", self.health_source)
 
+    def test_chat_cooldown_health_contract_is_bounded_and_typed(self):
+        self.assertIn('typeof chatCooldown.active !== "boolean"', self.health_source)
+        self.assertIn('typeof chatCooldown.remaining_seconds !== "number"', self.health_source)
+        self.assertIn("chatCooldown.remaining_seconds > 86400", self.health_source)
+        self.assertIn("Number.isFinite(chatCooldown.remaining_seconds)", self.health_source)
+
     def test_retry_telemetry_contract_rejects_unsafe_values(self):
         self.assertIn('"retry_attempts", "retry_admitted", "pending_admission_batch_size"', self.health_source)
         self.assertIn('["idle", "admitted", "backpressured", "callback_error", "unknown"]', self.health_source)
