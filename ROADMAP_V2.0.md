@@ -1,3 +1,9 @@
+## 2026-12-28 — Enforce Twitch Guest Star event-specific payloads
+
+- Guest update notifications now require a guest identity, slot and state; session begin/end notifications reject guest-slot fields.
+- Settings updates reject non-null session/guest lifecycle details instead of silently mixing configuration and live session state.
+- Added focused event-shape regressions; tests not executed.
+
 ## 2026-12-28 — Enforce Twitch Shared Chat end payload shape
 
 - Shared Chat end notifications now reject active participant snapshots; begin/update remain the only lifecycle events carrying the participant list.
