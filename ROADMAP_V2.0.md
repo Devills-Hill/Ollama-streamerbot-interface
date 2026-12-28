@@ -6407,3 +6407,7 @@
 ### Shared broadcaster identity contract at the adapter boundary
 - `normalized_twitch_event_to_runtime()` now guarantees a root-level `broadcaster` identity for every native Twitch runtime event. The normalized event channel ID is authoritative; available login/display-name values are filled from EventSub fields without overwriting specialized mapped values. Malformed objects and conflicting broadcaster IDs fail closed. This centralizes the contract across event families and protects future additions from forgetting the shared identity.
 - Added regression coverage for automatic identity insertion, preservation of richer identity data, and rejection of channel/broadcaster mismatches. Tests added; not executed in this remote GitHub editing session.
+
+### Central broadcaster display-identity validation
+- The adapter boundary now rejects malformed optional broadcaster login/display-name values (wrong type, blank strings, or values over 256 characters) whether they originate in a specialized mapper or flat EventSub fields. This keeps the shared broadcaster object safe and predictable for native Actions.
+- Added regression coverage for invalid login/name types and bounds. Tests added; not executed in this remote GitHub editing session.
