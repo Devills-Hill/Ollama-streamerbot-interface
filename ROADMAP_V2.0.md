@@ -1,3 +1,8 @@
+## 2026-12-28 — Fence stale native timer admissions after definition edits
+
+- Before queueing a due timer, the scheduler now re-reads the saved definitions and confirms the action, trigger, enabled state and interval still match the configuration that became due. Edits made while safety checks run can no longer cause a deleted, disabled or rescheduled timer to enqueue from a stale snapshot.
+- Added regression coverage for disabling a timer and changing its interval during the safety-check window. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Harden native custom-event dispatch
 
 - The `event.custom` executor now validates its runtime mapping, supported fields, bounded event name and boolean `use_args` option before dispatch. It normalizes surrounding whitespace before placeholder expansion and routing, returning a controlled outcome for malformed input rather than raising or dispatching.
