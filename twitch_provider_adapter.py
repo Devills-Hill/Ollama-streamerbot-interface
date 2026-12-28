@@ -1365,6 +1365,28 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 raise ValueError("Normalized Twitch Shared Chat participants are invalid.")
         elif participants is not None and (not isinstance(participants, list) or len(participants) > 100):
             raise ValueError("Normalized Twitch Shared Chat participants are invalid.")
+        normalized_participants = []
+        for participant in participants or []:
+            if not isinstance(participant, dict):
+                raise ValueError("Normalized Twitch Shared Chat participant is invalid.")
+            participant_id = participant.get("broadcaster_user_id")
+            participant_login = participant.get("broadcaster_user_login")
+            participant_name = participant.get("broadcaster_user_name")
+            if (not isinstance(participant_id, str) or not participant_id.isascii()
+                    or not participant_id.isdigit() or len(participant_id) > 64
+                    or not isinstance(participant_login, str) or not participant_login
+                    or len(participant_login) > 256
+                    or not isinstance(participant_name, str) or not participant_name
+                    or len(participant_name) > 256):
+                raise ValueError("Normalized Twitch Shared Chat participant identity is invalid.")
+            normalized_participants.append({
+                **participant,
+                "broadcaster": {
+                    "userId": participant_id,
+                    "userLogin": participant_login,
+                    "userName": participant_name,
+                },
+            })
         return {
             "timestamp": event.occurred_at, "source": "Twitch",
             "type": {
@@ -1374,6 +1396,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             }[event.event_type],
             "delivery_id": event.delivery_id,
             "data": {**data,
+                "participants": normalized_participants if participants is not None else None,
                 "broadcaster": {
                     "userId": data["broadcaster_user_id"],
                     "userLogin": data["broadcaster_user_login"],
