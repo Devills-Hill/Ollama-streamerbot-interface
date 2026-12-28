@@ -5863,3 +5863,9 @@
 ### Native provider settings read-back compatibility
 - The settings API now returns the complete six-field Streamer.bot connection snapshot with safe defaults for fields absent from older settings files. This lets the dashboard verify provider-mode saves instead of treating a successful write as unknown because a legacy install omitted newly introduced fields.
 - Backend/API regression verification has not yet been executed in this remote GitHub editing session.
+
+
+### Connection editor compare-and-set correction
+- Reverted API read-back default expansion because it erased the distinction between unset legacy keys and explicitly stored defaults, causing perpetual compare-and-set conflicts.
+- Connection saves now submit only fields that differ from the editor's saved baseline, with expected-value snapshots scoped to those fields. Conflict read-back normalizes legacy defaults for display while preserving actual key-presence metadata for the next save.
+- Updated dashboard asset cache key. Browser and backend verification have not been run in this remote GitHub editing session.
