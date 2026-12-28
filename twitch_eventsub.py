@@ -4891,9 +4891,21 @@ class TwitchEventSubWebSocketClient:
                             reconciliation_client=None, expected_session_generation=None, **kwargs):
         """Attempt one optional family, isolating permanent failures per event type."""
         if desired_specs is not None:
+            # Subscription contracts are security-sensitive inputs to provider
+            # reconciliation. Reject custom containers before copying or reading
+            # them so user-defined mapping hooks cannot run on this boundary.
+            if type(desired_specs) is not list:
+                raise TwitchEventSubError("Optional EventSub contracts must be a plain list.")
+            for spec in desired_specs:
+                if (type(spec) is not dict
+                        or type(spec.get("type")) is not str
+                        or type(spec.get("version")) is not str
+                        or type(spec.get("condition")) is not dict
+                        or type(spec.get("transport")) is not dict):
+                    raise TwitchEventSubError("Optional EventSub contract is malformed.")
             # Own a stable copy: callers may rebuild their session contract
             # registry while this worker is between registration and requests.
-            desired_specs = copy.deepcopy(list(desired_specs))
+            desired_specs = copy.deepcopy(desired_specs)
         with self._status_lock:
             if (self._stop.is_set()
                     or (expected_session_generation is not None
@@ -4910,12 +4922,17 @@ class TwitchEventSubWebSocketClient:
                 # replacements into the session's full family registry rather
                 # than dropping healthy siblings from future retry scheduling.
                 existing = self._optional_subscription_specs.get(name)
+                if (existing is not None
+                        and (type(existing) is not tuple or len(existing) != 2
+                             or existing[0] is not reconciliation_client
+                             or type(existing[1]) is not list)):
+                    existing = None
                 merged = {}
                 if existing is not None and existing[0] is reconciliation_client:
                     merged.update({
                         spec.get("type"): copy.deepcopy(spec)
                         for spec in existing[1]
-                        if isinstance(spec, dict) and isinstance(spec.get("type"), str)
+                        if type(spec) is dict and type(spec.get("type")) is str
                     })
                 merged.update({
                     spec.get("type"): copy.deepcopy(spec)
