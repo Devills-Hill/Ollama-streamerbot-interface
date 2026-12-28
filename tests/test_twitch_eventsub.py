@@ -9075,6 +9075,39 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         )
         self.assertEqual(client._optional_recovery_history, [])
 
+    def test_optional_stale_auth_failure_does_not_escape_after_claim_replaced(self):
+        client = self._client(lambda: 100.0)
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "old"}},
+            },
+        }
+        client._optional_retry_state[("channel_follows", "channel.follow")] = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        replacement_claim = object()
+        def replace_then_fail(*_args, **_kwargs):
+            client._optional_retry_state[("channel_follows", "channel.follow")] = {
+                "attempts": 4, "next_retry_at": 900.0, "status": "scheduled",
+                "_claim_token": replacement_claim,
+            }
+            raise TwitchEventSubAuthenticationError("superseded authorization failure")
+        with patch.object(client, "_subscribe_optional", side_effect=replace_then_fail):
+            client._retry_unavailable_optional_subscriptions()
+        self.assertIs(
+            client._optional_retry_state[("channel_follows", "channel.follow")]["_claim_token"],
+            replacement_claim,
+        )
+        self.assertEqual(client._optional_recovery_history, [])
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["events"]["channel.follow"]["reason"],
+            "old",
+        )
+
     def test_optional_auth_failure_is_recorded_when_clock_fails_after_claim(self):
         clock_calls = []
         def clock():
