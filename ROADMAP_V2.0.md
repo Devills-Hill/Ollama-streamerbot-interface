@@ -1,3 +1,8 @@
+## 2026-12-28 — Harden EventSub history file opening
+
+- Replaced the check-then-open history read with descriptor-based opening using `O_NOFOLLOW` where supported, non-blocking mode, and `fstat` regular-file validation. This closes the final-component symlink race and prevents a FIFO/device path from hanging the provider during startup. The 64 KiB cap is checked before and during the bounded read.
+- Updated the bounded-read regression and added a named-pipe rejection test. Tests added/updated, not executed in this remote editing session.
+
 ## 2026-12-28 — Bound EventSub history reads and serialization failures
 
 - Durable history loading now reads at most 65,537 bytes before rejecting files above the 64 KiB limit, avoiding full allocation of oversized files before validation.
