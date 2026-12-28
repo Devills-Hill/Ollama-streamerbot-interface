@@ -55,14 +55,19 @@ class TwitchCredentialStorageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_twitch_credentials(self.data_dir, environ={"TWITCH_CLIENT_ID": "only-id"})
 
-    def test_dashboard_file_takes_precedence_over_environment(self):
+    def test_environment_credentials_take_precedence_over_dashboard_file(self):
         save_twitch_credentials(self.data_dir, {"client_id": "saved", "client_secret": "saved-secret"})
         self.assertEqual(
             read_twitch_credentials(self.data_dir, environ={
                 "TWITCH_CLIENT_ID": "env", "TWITCH_CLIENT_SECRET": "env-secret"
-            })["client_id"],
-            "saved",
+            }),
+            {"client_id": "env", "client_secret": "env-secret"},
         )
+
+    def test_partial_environment_credentials_do_not_fall_back_to_saved_pair(self):
+        save_twitch_credentials(self.data_dir, {"client_id": "saved", "client_secret": "saved-secret"})
+        with self.assertRaises(ValueError):
+            read_twitch_credentials(self.data_dir, environ={"TWITCH_CLIENT_ID": "env"})
 
     def test_clear_removes_saved_credentials_and_revision(self):
         save_twitch_credentials(self.data_dir, {"client_id": "id", "client_secret": "secret"})
