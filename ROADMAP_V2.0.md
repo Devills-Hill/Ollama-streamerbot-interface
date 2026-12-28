@@ -6152,3 +6152,6 @@
 
 ### Native Twitch event account binding
 - Native chat and reward dispatch now require the normalized event's account identity to explicitly match its broadcaster channel identity. Events with a missing account binding are rejected before profile resolution or queue admission. Added coverage for chat, reward creation, and reward status updates. Tests added; not executed in this remote GitHub editing session.
+
+### Fix Docker regression-test discovery
+- Removed the `tests` exclusion from `.dockerignore` and explicitly copied `tests/` into the backend image. The test package marker was already present; the previous image simply omitted the directory. Rebuild the backend image before running unittest discovery. Tests have not yet been executed.
