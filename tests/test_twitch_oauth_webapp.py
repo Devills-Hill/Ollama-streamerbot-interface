@@ -301,6 +301,40 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                 self.assertEqual(len(kwargs["state"]), 43)
                 self.assertEqual(len(kwargs["code_challenge"]), 43)
 
+    def test_https_callback_start_uses_https_default_port_when_host_omits_port(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            credentials = data_dir / "twitch-app-credentials.json"
+            credentials.write_text(
+                json.dumps({"client_id": "client-id", "client_secret": "client-secret"}),
+                encoding="utf-8",
+            )
+            credentials.chmod(0o600)
+            transactions = TwitchOAuthTransactionStore(data_dir)
+            with patch.object(webapp, "DATA_DIR", data_dir), \\
+                 patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", "https://localhost/api/v1/twitch/oauth/callback"), \\
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", transactions), \\
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \\
+                 patch.object(webapp, "append_audit_event"):
+                oauth.authorization_url.return_value = "https://id.twitch.tv/oauth2/authorize?client_id=client-id"
+                opener = urllib.request.build_opener(
+                    urllib.request.HTTPHandler(), urllib.request.HTTPSHandler(),
+                    type("NoRedirect", (urllib.request.HTTPRedirectHandler,), {
+                        "redirect_request": lambda self, req, fp, code, msg, headers, newurl: None,
+                    })(),
+                )
+                request = urllib.request.Request(
+                    self.base + "/api/v1/twitch/oauth/start", method="GET", headers={"Host": "localhost"}
+                )
+                try:
+                    response = opener.open(request, timeout=3)
+                except urllib.error.HTTPError as error:
+                    response = error
+                with response:
+                    self.assertEqual(response.status, 303)
+                self.assertEqual(oauth.authorization_url.call_args.kwargs["redirect_uri"],
+                                 "https://localhost/api/v1/twitch/oauth/callback")
+
     def test_callback_consumes_browser_bound_state_and_exchanges_fixed_redirect(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchOAuthTransactionStore(Path(directory))

@@ -5794,3 +5794,8 @@
 ### Broadcaster OAuth usability
 - Keep broadcaster authorization available when no channel ID is configured or the authorized account does not match it; populate the channel ID field from the authorized broadcaster identity and prompt the operator to save it.
 - Browser OAuth flow verification remains pending.
+
+
+### HTTPS Twitch OAuth callback host validation
+- Corrected browser OAuth start default-port comparison so HTTPS callbacks without explicit ports use 443 rather than HTTP port 80, while retaining same-host/port enforcement.
+- Added a focused HTTP integration regression test for an HTTPS localhost callback with an omitted port. Test added; not executed in this remote GitHub editing session.

@@ -2632,9 +2632,10 @@ class Handler(BaseHTTPRequestHandler):
                 origin = "http://" + host
                 redirect_uri = resolve_redirect_uri(TWITCH_OAUTH_REDIRECT_URI, origin)
                 parsed_redirect = urlsplit(redirect_uri)
+                redirect_default_port = 443 if parsed_redirect.scheme == "https" else 80
                 if ((parsed_redirect.hostname or "").casefold() != (request_host.hostname or "").casefold()
-                        or (parsed_redirect.port or 80) != (request_host.port or 80)):
-                    raise TwitchOAuthBrowserError("Twitch callback must use this dashboard host.")
+                        or (parsed_redirect.port or redirect_default_port) != (request_host.port or redirect_default_port)):
+                    raise TwitchOAuthBrowserError("Twitch callback must use this dashboard host and port.")
                 binding = new_session_binding()
                 transaction = TWITCH_OAUTH_TRANSACTIONS.create(session_binding=binding)
                 authorization_url = TWITCH_USER_OAUTH.authorization_url(
