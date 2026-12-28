@@ -780,6 +780,28 @@ class TwitchEventSubTests(unittest.TestCase):
         )
         self.assertEqual(client._last_activity, 250.0)
 
+    def test_frame_activity_clock_runs_outside_admission_and_status_locks(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        states = []
+
+        def clock():
+            states.append((
+                client._notification_lock._is_owned(),
+                client._status_lock._is_owned(),
+            ))
+            return 250.0
+
+        client._clock = clock
+        client._handle_frame(self.frame())
+        client._handle_frame(
+            {"metadata": {"message_type": "session_keepalive"}},
+        )
+        self.assertEqual(states, [(False, False), (False, False)])
+        self.assertEqual(client._last_activity, 250.0)
+
     def test_notification_decoded_before_stop_is_not_admitted_after_shutdown(self):
         admitted = []
         client = TwitchEventSubWebSocketClient(
