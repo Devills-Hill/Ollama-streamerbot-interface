@@ -1145,7 +1145,6 @@ class WebSettingsTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(webapp.safe_settings(), {
-            "bot_login": "saint_prototype_nr5",
             "action_allowlist_json": "[]",
         })
 
@@ -1158,7 +1157,6 @@ class WebSettingsTests(unittest.TestCase):
 
     def test_valid_personality_settings_are_merged(self):
         merged = webapp.validate_settings({"personality_state": "angry", "personality_intensity": 88})
-        self.assertEqual(merged["bot_login"], "saint_prototype_nr5")
         self.assertEqual(merged["personality_state"], "angry")
         self.assertEqual(merged["personality_intensity"], 88)
 
@@ -1206,7 +1204,7 @@ class WebSettingsTests(unittest.TestCase):
                 # The runtime is constructed with settings_provider=webapp.safe_settings.
                 self.assertIs(webapp.safe_settings()["native_twitch_viewer_lookup_enabled"], True)
 
-    def test_twitch_viewer_lookup_dashboard_exposes_opt_in_and_explicit_scope(self):
+    def test_twitch_viewer_lookup_dashboard_exposes_mandatory_native_helix_source(self):
         root = Path(__file__).resolve().parents[1] / "web"
         html = (root / "index.html").read_text(encoding="utf-8")
         app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
@@ -1263,10 +1261,8 @@ class WebSettingsTests(unittest.TestCase):
         merged = webapp.validate_settings({
             "stream_events_json": '{"twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
             "event_response_events_json": '{"Twitch":["Follow","Raid"]}',
-            "send_platform": "twitch",
             "inference_timeout": 45,
         })
-        self.assertEqual(merged["send_platform"], "twitch")
         self.assertEqual(
             json.loads(merged["stream_events_json"]),
             {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
@@ -1332,15 +1328,11 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
-    def test_empty_bot_login_is_valid_unconfigured_state(self):
-        merged = webapp.validate_settings({"bot_login": ""}, current_settings={})
-        self.assertEqual(merged["bot_login"], "")
-
-    def test_connection_and_runtime_settings_are_validated(self):
-        merged = webapp.validate_settings({"bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/", "stream_memory_enabled": True, "proactive_enabled": False, "num_ctx": 4096})
-        self.assertEqual(merged["stream_url"], "ws://host.docker.internal:8080/")
+    def test_native_runtime_settings_are_validated(self):
+        merged = webapp.validate_settings({"twitch_broadcaster_user_id": "123456789", "stream_memory_enabled": True, "proactive_enabled": False, "num_ctx": 4096}, current_settings={})
+        self.assertEqual(merged["twitch_broadcaster_user_id"], "123456789")
         self.assertTrue(merged["stream_memory_enabled"])
-        for payload in ({"bot_login": "bad login"}, {"stream_url": "https://example.com"}, {"stream_url": "ws://user:pass@example.com/"}, {"temperature": float("nan")}, {"top_p": float("inf")}):
+        for payload in ({"bot_login": "bad login"}, {"stream_url": "https://example.com"}, {"send_platform": "youtube"}, {"temperature": float("nan")}, {"top_p": float("inf")}):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
@@ -1351,7 +1343,6 @@ class WebSettingsTests(unittest.TestCase):
             "top_k": True,
         }), encoding="utf-8")
         settings = webapp.safe_settings()
-        self.assertEqual(settings["bot_login"], "saint_prototype_nr5")
         self.assertNotIn("temperature", settings)
         self.assertNotIn("top_k", settings)
 
