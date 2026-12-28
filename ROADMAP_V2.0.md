@@ -1,3 +1,8 @@
+## 2026-12-28 — Publish optional recovery outcomes only for owned claims
+
+- Optional recovery now filters provider outcomes against opaque claim tokens immediately before publication. If a manual retry replaces a claim while the provider request is in flight, that event's stale result is excluded from family health aggregation and retry history; if every claim was replaced, the old batch publishes nothing.
+- Added a regression test for a replaced claim during a normal provider return. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Fence stale optional transient failures before telemetry
 
 - Optional recovery now checks session generation and outstanding claim ownership as soon as a generic provider exception is caught. Retired batches return before the completion clock or retry publication, avoiding unnecessary host callbacks and stale bookkeeping.
