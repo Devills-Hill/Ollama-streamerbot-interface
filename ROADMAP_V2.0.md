@@ -5139,3 +5139,7 @@
 ### Native Twitch channel lookup startup repair
 - Restored the missing `get_twitch_channel_info` runtime method that had been left as an orphaned method body. It validates broadcaster IDs, honors the native viewer-lookup feature gate, and delegates to the Helix client.
 - Runtime startup verification is pending on the host.
+
+### Twitch charity and announcement notification variables
+- Exposed charity description/logo and validated donor ID, login and display name from the `charity_donation` notice subtype, alongside the existing amount/currency fields.
+- Added focused Action-variable regression coverage for charity donations and announcement color/message context. Tests added, not executed.
