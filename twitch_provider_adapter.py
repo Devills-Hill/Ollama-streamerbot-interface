@@ -181,6 +181,20 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 not isinstance(data.get(key), str) or not data[key].strip()
                 for key in ("chatter_user_id", "chatter_user_login", "chatter_user_name")):
             raise ValueError("Normalized Twitch chat notice has incomplete chatter identity.")
+        chatter_user_id = data.get("chatter_user_id")
+        if (not anonymous and event.actor_id is not None
+                and event.actor_id != chatter_user_id):
+            raise ValueError(
+                "Normalized Twitch chat notice actor does not match the chatter identity."
+            )
+        if not anonymous:
+            for key in ("chatter_user_id", "chatter_user_login", "chatter_user_name"):
+                value = data[key]
+                if (len(value) > (32 if key.endswith("_id") else 100)
+                        or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    raise ValueError(
+                        f"Normalized Twitch chat notice has an invalid {key}."
+                    )
         source_id = data.get("source_broadcaster_user_id")
         if source_id is not None and any(
                 not isinstance(data.get(key), str) or not data[key].strip()
