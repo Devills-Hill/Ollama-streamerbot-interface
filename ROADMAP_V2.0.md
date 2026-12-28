@@ -1,3 +1,8 @@
+## 2026-12-28 — Degrade health for malformed Helix counters
+
+- Helix reconciliation result validation now distinguishes a valid empty summary from malformed known counters. Boolean, negative, oversized, or non-integer counter values invalidate the summary and mark the reconciliation cycle degraded instead of silently omitting the field and reporting success.
+- Added regression coverage for a boolean `checked` count. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Degrade health for malformed overflow metadata
 
 - Recovery summary normalization now records malformed known fields instead of silently dropping them. Invalid reason strings, counters, `partial` flags, and partial-reason arrays mark overflow recovery as invalid and degrade the reconciliation cycle, even if the top-level reason claims completion.
