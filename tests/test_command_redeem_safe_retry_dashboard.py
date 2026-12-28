@@ -32,6 +32,15 @@ class SafeRetryDashboardTests(unittest.TestCase):
         self.assertIn('"No retry required"', self.script)
         self.assertIn('if(guidance[outcome])row.title=guidance[outcome]', self.script)
 
+    def test_safe_retry_lifecycle_metrics_are_rendered_and_warn_before_expiry(self):
+        service = (ROOT / "command_redeem_service.py").read_text(encoding="utf-8")
+        self.assertIn('"safe_retry_grants": len(retry_expiries)', service)
+        self.assertIn('"safe_retry_expiring_within_60s":', service)
+        self.assertIn('"safe_retry_expired_total": self._safe_retry_expired_count', service)
+        self.assertIn('"safe_retry_evicted_total": self._safe_retry_evicted_count', service)
+        self.assertIn('retryExpiring+" safe retry grant(s) expiring soon"', self.script)
+        self.assertIn('next expiry "+retryNext', self.script)
+
     def test_safe_retry_candidates_explain_the_original_failure(self):
         service = (ROOT / "command_redeem_service.py").read_text(encoding="utf-8")
         self.assertIn('str(result)[:80],', service)
