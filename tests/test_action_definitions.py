@@ -210,7 +210,7 @@ class ActionDefinitionTests(unittest.TestCase):
         item["subactions"] = [
             {"id": "get-variable", "type": "core.variables.get", "enabled": True,
              "config": {"name": "count", "variable_name": "savedCount"}},
-            {"id": "get-argument", "type": "core.arguments.get-argument", "core.arguments.get-type", "core.arguments.exists", "enabled": True,
+            {"id": "get-argument", "type": "core.arguments.get-argument", "core.arguments.to-variable", "core.arguments.get-type", "core.arguments.exists", "enabled": True,
              "config": {"name": "viewer", "variable_name": "savedViewer"}},
             {"id": "clear-arguments", "type": "core.arguments.clear-arguments", "enabled": True,
              "config": {}},
