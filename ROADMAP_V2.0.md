@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate durable EventSub transition timestamps
+
+- Startup restoration now requires exact plain-string transition fields, nonempty state names, and parseable timezone-aware ISO-8601 timestamps. Previously malformed or timezone-naive timestamps could enter the dashboard's durable connection history as if they were valid records.
+- Added regression coverage for malformed, missing, and timezone-naive timestamps. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Make EventSub history restoration fully transactional
 
 - Moved all live-state assignments until after required chat recovery history has also been validated. A malformed late section can no longer leave connection transitions, notification counters, deduplication fingerprints, pending deliveries, or recovery checkpoints partially restored from a rejected document.
