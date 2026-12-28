@@ -873,13 +873,10 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         parts = parse_json_path(path)
         if parts is None:
             return StepExecutionOutcome("Object path must contain 1-32 valid segments.")
-        if not parts:
-            return StepExecutionOutcome("The document root cannot be deleted.")
         try:
             source = context.variables.lookup(source_name)
-            if not source.found or not isinstance(source.value, (Mapping, list)):
-                return StepExecutionOutcome("Source variable must contain a JSON object or array.")
-            updated = json.loads(json.dumps(source.value, ensure_ascii=False, allow_nan=False))
+            if not source.found:
+                return StepExecutionOutcome("Source variable does not exist.")
             if not parts:
                 encoded = json.dumps(config["value"], ensure_ascii=False, allow_nan=False, separators=(",", ":"))
                 if len(encoded.encode("utf-8")) > 16_384:
@@ -887,6 +884,9 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                 context.variables.set(target_name, config["value"])
                 return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
                     "path": path, "updated": True}, has_result=True)
+            if not isinstance(source.value, (Mapping, list)):
+                return StepExecutionOutcome("Non-root paths require a JSON object or array.")
+            updated = json.loads(json.dumps(source.value, ensure_ascii=False, allow_nan=False))
             current = updated
             for part in parts[:-1]:
                 if cancellation.is_set():
@@ -939,6 +939,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         parts = parse_json_path(path)
         if parts is None:
             return StepExecutionOutcome("Object path must contain 1-32 valid segments.")
+        if not parts:
+            return StepExecutionOutcome("The document root cannot be deleted.")
         try:
             source = context.variables.lookup(source_name)
             if not source.found or not isinstance(source.value, (Mapping, list)):
