@@ -115,6 +115,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                     "config": {"event_types": [event_type]},
                 }
                 self.assertTrue(router._matches(trigger, event))
+                other_types = [candidate for candidate in variants if candidate != event_type]
+                mismatch = {
+                    "type": "channel.subscription", "enabled": True,
+                    "config": {"event_types": [other_types[0]]},
+                }
+                self.assertFalse(router._matches(mismatch, event))
         invalid = {
             "type": "channel.subscription", "enabled": True,
             "config": {"event_types": ["channel.subscription.unknown"]},
