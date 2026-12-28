@@ -48,6 +48,45 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(call.kwargs["runtime_generation"], 3)
         runtime.native_action_service.shutdown()
 
+    def test_native_automod_event_dispatches_flat_provider_adapter_payload(self):
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": True, "offline_mode": False,
+        }
+        runtime._dispatch_native_action_event = Mock()
+        event = {
+            "source": "Twitch", "type": "AutoModMessageHeld",
+            "timestamp": "2026-12-28T12:00:00Z", "delivery_id": "automod-delivery-1",
+            "data": {
+                "message": {"text": "held message"},
+                "user": {"userId": "viewer-1", "userLogin": "viewer", "userName": "Viewer"},
+                "moderator": {"userId": "moderator-1", "userLogin": "mod", "userName": "Mod"},
+                "broadcaster": {"userId": "channel-1", "userLogin": "channel", "userName": "Channel"},
+                "messageId": "opaque-message-1", "level": 60, "category": "sexuality",
+                "heldAt": "2026-12-28T12:00:00Z",
+                "meta": {"provider": "twitch", "platform": "twitch",
+                         "channel_id": "channel-1", "account_id": "channel-1"},
+            },
+        }
+
+        runtime._handle_event(event, runtime.session_generation)
+
+        runtime._dispatch_native_action_event.assert_called_once()
+        normalized = runtime._dispatch_native_action_event.call_args.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "automod.message.hold")
+        self.assertEqual(normalized.channel_id, "channel-1")
+        self.assertEqual(normalized.actor_id, "viewer-1")
+        self.assertEqual(normalized.data["message_id"], "opaque-message-1")
+        self.assertEqual(normalized.data["message"]["text"], "held message")
+        self.assertEqual(normalized.data["level"], 60)
+        runtime.native_action_service.shutdown()
+
     def test_native_chat_action_event_preserves_reply_badges_and_roles(self):
         from provider_contracts import NormalizedEvent
 
