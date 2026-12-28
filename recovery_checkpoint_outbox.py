@@ -22,6 +22,7 @@ MAX_CHECKPOINT_SEQUENCE = 5000
 _OUTBOX_PROCESS_LOCKS = {}
 _OUTBOX_PROCESS_LOCKS_GUARD = threading.RLock()
 _OUTBOX_ACTIVE_INSTANCES = set()
+_OUTBOX_INSTANCES = {}
 
 
 def _acquire_outbox_process_lock(path):
@@ -273,12 +274,25 @@ def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
 class RecoveryCheckpointOutbox:
     """Persist the newest checkpoint and bounded delivery-attempt history."""
 
+    def __new__(cls, path, max_attempts=MAX_ATTEMPTS):
+        key = str(Path(path).absolute())
+        with _OUTBOX_PROCESS_LOCKS_GUARD:
+            existing = _OUTBOX_INSTANCES.get(key)
+            if existing is not None:
+                return existing
+            instance = super().__new__(cls)
+            _OUTBOX_INSTANCES[key] = instance
+            return instance
+
     def __init__(self, path, max_attempts=MAX_ATTEMPTS):
+        if getattr(self, "_initialized", False):
+            return
         self.path = Path(path)
         self.max_attempts = max(1, min(int(max_attempts), 100))
         self._process_lock_key = str(self.path.absolute())
         with _OUTBOX_PROCESS_LOCKS_GUARD:
             if self._process_lock_key in _OUTBOX_ACTIVE_INSTANCES:
+                _OUTBOX_INSTANCES.pop(self._process_lock_key, None)
                 raise BlockingIOError("This process already owns an outbox instance for the data path.")
             self._process_lock_fd = _acquire_outbox_process_lock(self.path)
             _OUTBOX_ACTIVE_INSTANCES.add(self._process_lock_key)
@@ -297,6 +311,7 @@ class RecoveryCheckpointOutbox:
             lock_path_key = str(self.path.with_name("recovery-checkpoint-outbox.lock").absolute())
             with _OUTBOX_PROCESS_LOCKS_GUARD:
                 _OUTBOX_ACTIVE_INSTANCES.discard(self._process_lock_key)
+                _OUTBOX_INSTANCES.pop(self._process_lock_key, None)
                 if _OUTBOX_PROCESS_LOCKS.get(lock_path_key) == self._process_lock_fd:
                     _OUTBOX_PROCESS_LOCKS.pop(lock_path_key, None)
                     try:
@@ -304,6 +319,7 @@ class RecoveryCheckpointOutbox:
                     except OSError:
                         pass
             raise
+        self._initialized = True
 
     @staticmethod
     def _empty():
