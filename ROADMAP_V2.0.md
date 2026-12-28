@@ -1,3 +1,7 @@
+### Tighten Native Twitch follow timestamp validation
+- Reused the corrected RFC3339 validator for normalized `channel.follow` events. This rejects malformed/non-RFC3339 timestamps consistently while retaining fractional seconds and timezone offsets.
+- Added focused follow-event acceptance and rejection regression cases. Tests added; not executed in this remote GitHub editing session.
+
 ### Fix Native Twitch RFC3339 timestamp validation
 - Corrected the timestamp pattern so numeric date/time components are matched as digits rather than literal backslash sequences. Native Twitch events with valid timezone-aware timestamps (including fractional seconds and numeric offsets) can now pass adapter validation.
 - Expanded the focused shoutout cooldown timestamp regression to cover UTC, fractional-second UTC, and explicit timezone offsets. Tests added; not executed in this remote GitHub editing session.
