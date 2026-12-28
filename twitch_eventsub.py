@@ -2339,18 +2339,19 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         if isinstance(bits, bool) or not isinstance(bits, int) or not 1 <= bits <= 2_147_483_647:
             raise TwitchEventSubError("EventSub cheer bit count is invalid.")
     badges = event.get("badges", [])
-    if not isinstance(badges, list) or len(badges) > 100:
+    if type(badges) is not list or len(badges) > 100:
         raise TwitchEventSubError("EventSub chat badges are invalid.")
     # Broadcaster authority comes from the authenticated EventSub channel
     # identity, never from a badge attached to an arbitrary chatter.
     roles = {"broadcaster"} if actor_id == broadcaster_user_id else set()
     recognized_badges = {"subscriber", "moderator", "vip", "founder"}
     for badge in badges:
-        if not isinstance(badge, dict):
+        if type(badge) is not dict:
             raise TwitchEventSubError("EventSub chat badge is invalid.")
         set_id = badge.get("set_id")
         badge_id = badge.get("id")
-        if (not _safe_eventsub_text(set_id, maximum=64)
+        if (type(set_id) is not str or type(badge_id) is not str
+                or not _safe_eventsub_text(set_id, maximum=64)
                 or not _safe_eventsub_text(badge_id, maximum=64)):
             raise TwitchEventSubError("EventSub chat badge identity is invalid.")
         normalized_badge = set_id.casefold()
