@@ -179,6 +179,19 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(calls, ["first"])
         self.assertEqual(result.error, "Runtime authorization was revoked.")
 
+    def test_executor_outcome_rejects_malformed_metadata_fields(self):
+        for outcome in (
+            StepExecutionOutcome(has_result="yes"),
+            StepExecutionOutcome(error=object()),
+        ):
+            with self.subTest(outcome=outcome):
+                registry = SubActionExecutorRegistry()
+                registry.register("test", lambda config, context, cancel, value=outcome: value)
+                result = ActionExecutionEngine(registry).execute(action([step("bad", "test")]))
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.steps[0].status, StepExecutionStatus.FAILED)
+                self.assertEqual(result.steps[0].error, "Executor returned an invalid result.")
+
     def test_progress_metadata_ignores_non_string_step_labels(self):
         registry = SubActionExecutorRegistry()
         registry.register("test", lambda config, context, cancel: None)
