@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep subscription lifecycle flags independent of tier metadata
+
+- Moved `isSubscribed`, `subscriptionEnded` and `subscriptionUpgraded` projection outside tier validation. Twitch's exact EventSub subtype is sufficient to determine lifecycle state; optional/missing tier metadata must not suppress it.
+- Cumulative month projection remains conditional on a recognized tier. Added focused regression coverage for subscribe, resubscription, end, gift-upgrade and Prime-upgrade events without tier fields. Tests not executed.
+
 ## 2026-12-28 — Route native Twitch community-gift Action context
 
 - Added `channel.subscription.community_gift` to the subscription Action-variable projection branch. The downstream projection already handled community-gift batch counts, anonymity, gifter identity and lifecycle subtype, but the outer event-type gate excluded this native EventSub type, silently omitting those variables.
