@@ -1,3 +1,9 @@
+## 2026-12-28 — Add Twitch unban-request lifecycle Action flags
+
+- Native unban-request Action contexts now distinguish request creation from resolution.
+- Resolved requests expose explicit approved/denied booleans derived only from validated status values; create events do not fabricate resolution state.
+- Added regression coverage for pending creation, approval and denial. Tests added; not executed.
+
 ## 2026-12-28 — Complete subscription upgrade Action semantics
 
 - Native subscription Action contexts now expose the canonical subscription event type for community gift, gift-upgrade, and Prime-upgrade events.
