@@ -56,6 +56,8 @@ def _runtime_notice_participant(
     event: NormalizedEvent, notice_data: dict, role: str,
 ) -> dict | None:
     """Map a notice recipient/gifter without treating display names as identity."""
+    if role == "gifter" and notice_data.get("gifter_is_anonymous") is True:
+        return None
     user_id = notice_data.get(f"{role}_user_id")
     if not isinstance(user_id, str) or not user_id.strip():
         return None
