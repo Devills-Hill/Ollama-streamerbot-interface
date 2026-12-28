@@ -1396,7 +1396,11 @@ class NativeActionTriggerRouter:
                     return False
         message_filters = ("message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains")
         if any(key in config for key in message_filters) and trigger.get("type") != "channel.warning":
-            text = event.data.get("text")
+            text = event.data.get("message")
+            if isinstance(text, Mapping):
+                text = text.get("text")
+            if text is None:
+                text = event.data.get("message_text", event.data.get("text"))
             if not isinstance(text, str):
                 return False
             folded_text = text.casefold()
@@ -3500,7 +3504,9 @@ class NativeActionTriggerRouter:
                     # triggers and valid punctuation-prefixed tokens. Ordinary
                     # chat remains unchanged.
                     if "chat.command" in matched_trigger_types:
-                        raw_text = event.data.get("text")
+                        raw_text = event.data.get("message")
+                        if raw_text is None:
+                            raw_text = event.data.get("text")
                         if isinstance(raw_text, str) and len(raw_text) <= 500:
                             command_parts = raw_text.strip().split(None, 1)
                             command_token = command_parts[0] if command_parts else ""
