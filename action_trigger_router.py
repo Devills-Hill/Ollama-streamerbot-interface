@@ -6,6 +6,7 @@ intentionally small and exact; unsupported trigger semantics never match.
 from __future__ import annotations
 
 from collections import OrderedDict
+from datetime import datetime
 import json
 import re
 import shlex
@@ -14,6 +15,18 @@ from typing import Any, Mapping
 
 from action_execution import ExecutionContext
 from provider_contracts import NormalizedEvent
+
+def _is_rfc3339_timestamp(value: object) -> bool:
+    if not isinstance(value, str) or not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})",
+            value, flags=re.ASCII):
+        return False
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None and parsed.utcoffset() is not None
+
 
 EVENT_TRIGGER_TYPES = {
     "channel.chat.message": {"chat.message", "chat.command"},
@@ -4498,7 +4511,7 @@ class NativeActionTriggerRouter:
                                 moderation_context["message"] = message_text
                                 moderation_context["rawInput"] = message_text
                         held_at = event.data.get("held_at")
-                        if isinstance(held_at, str) and len(held_at) <= 64 and re.fullmatch(r"\d{4}-\d{2}-\d{2}T[^\s]{1,40}", held_at, flags=re.ASCII):
+                        if len(held_at) <= 64 and _is_rfc3339_timestamp(held_at):
                             moderation_context["automodHeldAt"] = held_at
                         if isinstance(status, str) and status in {"approved", "denied", "invalid"}:
                             moderation_context["automodDecision"] = status
