@@ -207,15 +207,33 @@ class TwitchChatSenderTests(unittest.TestCase):
             with self.subTest(parent_id=parent_id):
                 sender, session, _ = self.make_sender()
                 result = sender.send_chat(OutboundMessage(
-                    "twitch", "hello", reply_parent_message_id=parent_id,
+                    "twitch", "hello", reply_parent_message_id=parent_id, reply_channel_id="channel-1",
                 ))
                 self.assertEqual(result.status, "rejected")
                 self.assertEqual(session.calls, [])
 
-    def test_sends_reply_parent_message_id_to_twitch(self):
+    def test_rejects_reply_channel_mismatch_before_network(self):
         sender, session, _ = self.make_sender()
         result = sender.send_chat(OutboundMessage(
             "twitch", "reply text", reply_parent_message_id="parent-message-7",
+            reply_channel_id="another-channel",
+        ))
+        self.assertEqual(result.status, "rejected")
+        self.assertEqual(session.calls, [])
+
+    def test_rejects_unbound_reply_before_network(self):
+        sender, session, _ = self.make_sender()
+        result = sender.send_chat(OutboundMessage(
+            "twitch", "reply text", reply_parent_message_id="parent-message-7",
+            reply_channel_id="",
+        ))
+        self.assertEqual(result.status, "rejected")
+        self.assertEqual(session.calls, [])
+
+    def test_sends_reply_parent_message_id_to_twitch(self):
+        sender, session, _ = self.make_sender()
+        result = sender.send_chat(OutboundMessage(
+            "twitch", "reply text", reply_parent_message_id="parent-message-7", reply_channel_id="channel-1",
         ))
         self.assertEqual(result.status, "sent")
         self.assertEqual(session.calls[0][1]["json"], {
