@@ -1,3 +1,7 @@
+## 2026-12-28 — EventSub retry metric consistency
+
+- Callback exceptions while retrying queued EventSub admissions now increment both callback-error and rejected counters, matching the initial-delivery path. Added a focused regression test; tests not executed.
+
 ## 2026-12-28 — Simplified serialized Twitch event admission
 
 - Removed a redundant nested acquisition of the adapter's reentrant delivery lock. The generic callback now relies on the single outer critical section, keeping all event admission serialized with a simpler lock boundary. Existing regression coverage verifies callback execution occurs while the delivery lock is held; tests not executed.
