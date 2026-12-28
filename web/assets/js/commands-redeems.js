@@ -59,7 +59,11 @@ function renderRedemptionReconciliationHealth(snapshot){
   if(!item||typeof item!=="object")return;
   const reasons={completed:"completed",no_recoverable_overflow:"no recoverable overflow",drained:"drained",recovery_failed:"failed",invalid_recovery_result:"invalid result",invalid_recovery_reason:"invalid reason"};
   const reason=Object.prototype.hasOwnProperty.call(reasons,item.reason)?reasons[item.reason]:"unknown";
-  recovery.push(label+" "+reason);
+  const progress=key==="overflow_recovery"
+   ?" · "+count(item.recovered)+" recovered / "+count(item.checked)+" checked"
+   :" · "+count(item.retried)+" retried / "+count(item.pending)+" pending";
+  const partial=item.partial===true?" · partial": "";
+  recovery.push(label+" "+reason+progress+partial);
  });
  const warning=issues.length?" · attention: "+issues.join(", "):"";
  const recoveryDetail=recovery.length?" · repair: "+recovery.join("; "):"";
