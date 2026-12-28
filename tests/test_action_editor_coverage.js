@@ -261,3 +261,17 @@ test("bulk select and clear preserve focus on the next available control", () =>
   assert.ok(controls.includes('selectionSet(kind).clear();renderDetail();requestAnimationFrame(()=>byId("actions-"+kind+"-select-all")?.focus())'),
     "clear-selection must return focus to select-all after rerender");
 });
+
+
+test("bulk operations restore keyboard focus after clearing selection", () => {
+  const start = dashboard.indexOf("const bulkOperate=");
+  const end = dashboard.indexOf("const bindBulkControls=", start);
+  const bulk = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(bulk, "", "bulk operation handler must be discoverable");
+  assert.ok(bulk.includes('requestAnimationFrame(()=>{const selectAll=byId("actions-"+kind+"-select-all")'),
+    "bulk operations must restore focus after rerendering");
+  assert.ok(bulk.includes('if(selectAll&&!selectAll.disabled){selectAll.focus();return}'),
+    "focus should return to Select all when rows remain");
+  assert.ok(bulk.includes('list.tabIndex=-1;list.focus()'),
+    "focus should move to the relevant list when no rows remain");
+});
