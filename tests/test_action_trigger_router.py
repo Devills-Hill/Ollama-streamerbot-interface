@@ -25,6 +25,27 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             data={"text": text},
         )
 
+    def test_sub_counter_rollover_matches_only_local_channel_scoped_transitions(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="local", platform="twitch", event_type="sub_counter.rollover",
+            channel_id="100", actor_id=None, occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="rollover-1", data={"channel_id": "100", "count": 2,
+                "rollover": 2, "rollover_count": 3, "rollover_threshold": 5, "crossings": 2},
+        )
+        trigger = {"type": "sub_counter.rollover", "enabled": True,
+                   "config": {"channel_id": "100", "minimum_crossings": 2,
+                              "maximum_crossings": 3, "minimum_rollover_count": 3}}
+        self.assertTrue(router._matches(trigger, event))
+        self.assertFalse(router._matches({**trigger, "config": {"channel_id": "200"}}, event))
+        self.assertFalse(router._matches({**trigger, "config": {"minimum_crossings": 3}}, event))
+        foreign = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="sub_counter.rollover",
+            channel_id="100", actor_id=None, occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="rollover-foreign", data=event.data,
+        )
+        self.assertFalse(router._matches(trigger, foreign))
+
     def test_twitch_native_triggers_reject_events_from_other_providers(self):
         router = NativeActionTriggerRouter()
         twitch_only = (
