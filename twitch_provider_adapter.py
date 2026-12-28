@@ -1837,6 +1837,17 @@ class NativeTwitchProviderAdapter:
                             "automatic_retry", "manual_review",
                         } else "manual_review"
                     ),
+                    "retry": {
+                        "status": event_recovery.get(
+                            f"{item.get('family')}:{item.get('type')}", {}
+                        ).get("status", "idle"),
+                        "attempts": event_recovery.get(
+                            f"{item.get('family')}:{item.get('type')}", {}
+                        ).get("attempts", 0),
+                        "last": event_recovery.get(
+                            f"{item.get('family')}:{item.get('type')}", {}
+                        ).get("last", {"outcome": "none", "at": None, "duration_ms": None}),
+                    },
                 }
                 for item in snapshot.get("subscription_revocations", [])[-32:]
                 if isinstance(item, dict)
