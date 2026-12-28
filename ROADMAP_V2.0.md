@@ -1,3 +1,8 @@
+## 2026-12-28 — Discard in-flight reconciliation results after shutdown
+
+- The worker now rechecks its stop signal after the authoritative Helix scan and before publishing completion. If disconnect begins while that request is in flight, its late result is discarded: no completed-run count, health snapshot, or status observer event is emitted after shutdown.
+- Added a coordinated regression test that blocks the Helix callback, requests stop, then releases the callback and verifies the cycle is discarded and the worker exits cleanly. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Require complete reconciliation summary counters
 
 - Overflow recovery summaries must include valid `checked` and `recovered` counts; pending-delivery summaries must include `pending` and `retried`; Helix summaries must include `checked`. Missing counters can no longer be interpreted as a successful empty reconciliation.
