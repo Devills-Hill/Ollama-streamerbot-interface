@@ -6,6 +6,7 @@ until a safety-adjusted monotonic expiry; failures expose no response body.
 """
 from __future__ import annotations
 
+import math
 import re
 import threading
 import time
@@ -67,7 +68,13 @@ class TwitchAppTokenProvider:
             if credentials is None:
                 raise TwitchTokenError("Twitch application credentials are not configured.")
             fingerprint = (credentials["client_id"], credentials["client_secret"])
-            now = self._clock()
+            try:
+                now = self._clock()
+                if isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
+                    raise ValueError("Invalid monotonic clock value.")
+                now = float(now)
+            except (Exception,):
+                raise TwitchTokenError("Twitch token cache clock is unavailable.") from None
             if (self._token and self._credential_fingerprint == fingerprint
                     and now < self._expires_at):
                 return self._token
