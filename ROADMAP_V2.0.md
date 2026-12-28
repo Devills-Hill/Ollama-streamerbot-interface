@@ -6479,3 +6479,7 @@
 
 ### Native Actions context-menu workflow
 - Added categorized right-click menus to the Triggers and Sub-Actions work areas. Menus are populated from the existing native trigger/sub-action catalogues, include live search and expandable categories, and reuse the existing add/validation flows. No external automation host is required.
+
+
+### Native Twitch EventSub connection fix
+- Removed the unsupported `enable_multithread` option from `websocket-client` `create_connection()`; multithread support is enabled by default. Added regression coverage for the factory arguments.
