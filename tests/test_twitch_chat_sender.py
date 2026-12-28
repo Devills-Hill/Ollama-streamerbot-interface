@@ -61,6 +61,17 @@ class FakeSession:
 
 
 class TwitchChatSenderTests(unittest.TestCase):
+    def test_constructor_rejects_control_characters_in_http_identity_fields(self):
+        for client_id, broadcaster_id in (
+            ("client\\nforged", "channel-1"),
+            ("client-1", "channel\\rforged"),
+            ("bad\\x00client", "channel-1"),
+            ("client-1", "bad\\ud800channel"),
+        ):
+            with self.subTest(client_id=client_id, broadcaster_id=broadcaster_id):
+                with self.assertRaises(ValueError):
+                    TwitchChatSender(client_id, FakeTokens(), broadcaster_id)
+
     def make_sender(self, response=None, error=None, tokens=None):
         tokens = tokens or FakeTokens()
         session = FakeSession(response, error)
