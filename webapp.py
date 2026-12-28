@@ -2622,13 +2622,11 @@ class Handler(BaseHTTPRequestHandler):
             # Use a normal browser navigation rather than a fetch/redirect.
             try:
                 host = self.headers.get("Host", "")
-                referer = urlsplit(self.headers.get("Referer", ""))
                 request_host = urlsplit("//" + host)
-                if (referer.scheme != "http" or not referer.hostname
-                        or (referer.hostname or "").casefold() != (request_host.hostname or "").casefold()
-                        or (referer.port or 80) != (request_host.port or 80)
-                        or referer.username or referer.password or referer.fragment):
-                    raise TwitchOAuthBrowserError("Start Twitch authorization from the local dashboard.")
+                if (not request_host.hostname or request_host.username
+                        or request_host.password or request_host.path or request_host.query
+                        or request_host.fragment):
+                    raise TwitchOAuthBrowserError("The dashboard host is invalid.")
                 if read_twitch_credentials(DATA_DIR) is None:
                     raise TwitchUserOAuthError("Twitch application credentials are not configured.")
                 origin = "http://" + host
