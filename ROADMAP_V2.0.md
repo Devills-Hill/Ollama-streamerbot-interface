@@ -5517,3 +5517,7 @@
 - Fixed Twitch connection cards being hidden by workspace navigation: nested Twitch credential/OAuth sections inside Connection settings no longer register as top-level workspace panels. (Commit `4db2884c1a168c00e64eb89eb9fff10210339aad`; focused browser verification still pending.)
 
 - Restored the top-level workspace-panel marker on Connection settings after removing nested Twitch card markers, so the Stream submenu can activate its target again. (Commit `d74119bd7ab7657c21699038ff968ed3824bae5e`; browser verification pending.)
+
+### Twitch redemption interrupted-delivery recovery
+- Added a bounded, insertion-ordered recovery API for the durable redemption pending journal. Each delivery commits independently; a conflicting/corrupt record stays pending without blocking later valid records, and callers receive aggregate outcomes and remaining depth.
+- Added focused tests for conflict isolation, batch continuation and strict batch bounds; tests added, not executed.
