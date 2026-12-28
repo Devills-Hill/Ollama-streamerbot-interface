@@ -2238,6 +2238,34 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("filtered").value, {"old": True})
+    def test_core_json_object_from_entries_reconstructs_object_and_rejects_duplicate_keys(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        entries = [["alpha", 1], ["beta", {"enabled": True}], ["gamma", None]]
+        context = ExecutionContext(variables={"objectEntries": entries})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("from-entries", "core.json.object-from-entries", {
+                "source_name": "objectEntries", "target_name": "payload",
+            }),
+        ]), context=context)
+        expected = {"alpha": 1, "beta": {"enabled": True}, "gamma": None}
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("payload").value, expected)
+        self.assertEqual(context.lookup("last_result").value["object"], expected)
+        self.assertEqual(context.lookup("objectEntries").value, entries)
+
+    def test_core_json_object_from_entries_rejects_duplicate_keys_without_writing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"pairs": [["x", 1], ["x", 2]], "target": "unchanged"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("from-entries", "core.json.object-from-entries", {
+                "source_name": "pairs", "target_name": "target",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("target").value, "unchanged")
+
     def test_core_json_object_values_preserves_source_order_and_null_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
