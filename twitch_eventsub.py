@@ -1593,6 +1593,8 @@ def normalize_charity_notification(frame: dict[str, Any], *, broadcaster_user_id
             data["stopped_at"] = stopped_at
             occurred_at = stopped_at
         else:
+            if event.get("stopped_at") is not None:
+                raise TwitchEventSubError("An active charity campaign cannot include a stop timestamp.")
             occurred_at = started_at
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
