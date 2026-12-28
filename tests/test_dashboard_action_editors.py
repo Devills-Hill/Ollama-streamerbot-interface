@@ -52,6 +52,15 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('"core.variables.exists"', source)
         self.assertIn('Core · Check execution variable exists', palette)
 
+    def test_core_variable_delete_editor_and_palette_are_available(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        palette = (root / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('step.type==="core.variables.delete"', source)
+        self.assertIn('readStepConfig=()=>({name:variableName.value});', source)
+        self.assertIn('"core.variables.delete":{purpose:', source)
+        self.assertIn('Core · Delete execution variable', palette)
+
     def test_core_json_set_path_editor_documents_array_index_segments(self):
         source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('make("label","Object path (dot-separated keys/array indexes)"),path', source)
