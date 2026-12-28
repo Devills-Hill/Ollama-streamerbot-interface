@@ -21,8 +21,8 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         class TextSubclass(str):
             pass
         invalid = (
-            " leading", "trailing ", "control\\n", "delete\\x7f",
-            "surrogate\\ud800", "x" * 257, TextSubclass("subclass-id"),
+            " leading", "trailing ", "control\n", "delete\x7f",
+            "surrogate\ud800", "x" * 257, TextSubclass("subclass-id"),
         )
         for event_id in invalid:
             with self.subTest(event_id=repr(event_id)):
