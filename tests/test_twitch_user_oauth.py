@@ -574,6 +574,28 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
         self.assertIsNone(self.client.store.read())
 
+    def test_token_validation_rejects_malformed_twitch_account_identity(self):
+        for identity in (
+            {"user_id": "not-numeric", "login": "botlogin"},
+            {"user_id": "123", "login": "bad login"},
+            {"user_id": "123", "login": "x" * 26},
+            {"user_id": "123", "login": "bot\nlogin"},
+        ):
+            with self.subTest(identity=identity):
+                self.session.post.return_value = FakeResponse(payload={
+                    "access_token": "access", "refresh_token": "refresh",
+                    "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+                })
+                self.session.get.return_value = FakeResponse(payload=dict(
+                    self.validated, **identity,
+                ))
+                with self.assertRaises(TwitchUserOAuthError):
+                    self.client.exchange_code(
+                        code="code", redirect_uri="http://localhost/callback",
+                        verifier="v" * 64,
+                    )
+                self.assertIsNone(self.client.store.read())
+
     def test_token_validation_rejects_duplicate_and_invalid_scope_tokens(self):
         for scopes in (
             sorted(REQUIRED_CHAT_SCOPES) + [next(iter(REQUIRED_CHAT_SCOPES))],

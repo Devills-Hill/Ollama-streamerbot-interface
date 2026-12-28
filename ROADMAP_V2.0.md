@@ -1,3 +1,6 @@
+### Validate Twitch account identity at token persistence
+- Twitch OAuth validation and token-store reads/writes now enforce numeric user IDs and Twitch login syntax (1–25 ASCII letters, digits or underscores). Malformed identities are rejected before credentials are persisted or trusted at runtime. Added malformed-identity regressions; tests not executed.
+
 ### Serialize Twitch authorization exchanges with token lifecycle
 - Authorization-code exchange now shares the refresh/revocation lock. A callback can no longer race a refresh-token rotation or recreate a token pair after a concurrent revoke-and-clear has begun. Added a threaded lock regression; test not executed.
 
