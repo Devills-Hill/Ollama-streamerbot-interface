@@ -5412,6 +5412,34 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(result["retried"], 1)
         self.assertEqual(lock_ownership, [False])
 
+    def test_notification_retry_rejects_reentrant_callback_retry(self):
+        client = self.make_client()
+        client._notification_pending_admissions["first"] = (
+            {"data": {"message": "first"}}, "fingerprint-first",
+        )
+        with client._status_lock:
+            client._session_id = "session"
+            client._session_generation = 8
+            client._session_ready = True
+        nested = []
+        calls = []
+
+        def admit(event):
+            calls.append(event["data"]["message"])
+            nested.append(client.retry_pending_notification_admissions())
+            return True
+
+        client.on_event = admit
+        result = client.retry_pending_notification_admissions()
+        self.assertEqual(calls, ["first"])
+        self.assertEqual(nested, [{
+            "retried": 0, "pending": 1, "reason": "retry_in_progress",
+        }])
+        self.assertEqual(result["retried"], 1)
+        self.assertEqual(result["pending"], 0)
+        self.assertEqual(result["reason"], "completed")
+        self.assertFalse(client._notification_retry_active)
+
     def test_notification_retry_stops_after_callback_requests_shutdown(self):
         client = self.make_client()
         first = {"data": {"message": "first"}}
