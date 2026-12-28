@@ -22,6 +22,7 @@ from command_redeem_queue import BoundedDispatchQueue, DispatchEnvelope
 from command_redeem_runtime import DispatchGate
 from command_redeem_history import CommandRedeemHistoryStore
 from command_redeem_dedupe import DurableDispatchDedupeStore
+from provider_contracts import DeliveryResult
 
 MAX_COMMAND_REDEEM_PROFILES = 2000
 
@@ -932,10 +933,26 @@ class NativeDispatchService:
                     # the caller's delivery policy decide whether to retry.
                     outcome["reason"] = "handler_failed"
                     return "handler_failed"
-                # A handler that declines or cannot confirm output has not
-                # completed a dispatch. Leave the reservation uncommitted so the
-                # finally block restores cooldown and rate-limit capacity.
-                if handler_result is False:
+                # Provider adapters return an explicit DeliveryResult.
+                # Never treat a non-empty result object as success merely because
+                # it is truthy: only a confirmed "sent" outcome commits cooldown.
+                if isinstance(handler_result, DeliveryResult):
+                    if handler_result.status == "unknown":
+                        # The provider may have accepted the request before the
+                        # connection failed. Preserve the dedupe claim and require
+                        # operator review; automatic replay could duplicate output.
+                        outcome["reason"] = "handler_failed"
+                        return "handler_failed"
+                    if handler_result.status != "sent":
+                        # Rejected, permanently failed and explicitly retryable
+                        # provider outcomes are not successful dispatches. Keep the
+                        # delivery claim; delayed retry needs a scheduler that can
+                        # preserve the original event identity and retry policy.
+                        outcome["reason"] = "output_blocked"
+                        return "output_blocked"
+                elif handler_result is not True:
+                    # Legacy handlers must explicitly return True. Arbitrary
+                    # truthy values are not proof that an external effect occurred.
                     outcome["reason"] = "output_blocked"
                     return "output_blocked"
                 if not self.gate.commit(reservation):

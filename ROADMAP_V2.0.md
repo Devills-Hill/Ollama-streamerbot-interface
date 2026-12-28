@@ -1,3 +1,9 @@
+## 2026-12-28 — Require explicit provider delivery confirmation in Commands & Redeems
+
+- Native dispatch now understands the provider-neutral DeliveryResult contract: only status "sent" commits cooldown/rate accounting. Rejected/retryable/permanent failures are blocked, and "unknown" is classified as an ambiguous handler failure so the delivery claim remains held and cannot be replayed.
+- Legacy handlers must return the exact boolean True; arbitrary truthy values are no longer treated as proof of delivery.
+- Added focused regression coverage for all DeliveryResult statuses and legacy return values. Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Parse standard HTTP-date Twitch cooldown hints
 
 - Native Twitch chat now accepts both delta-seconds and the HTTP-date form permitted by Retry-After. Date values must include a timezone and resolve to a future delay no greater than 24 hours; stale, malformed and unbounded values remain unscheduled, preserving the existing Helix reset fallback and fail-safe behavior.

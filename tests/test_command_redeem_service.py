@@ -11,6 +11,7 @@ from command_redeem_profiles import EventRollStore
 from command_redeem_service import NativeDispatchService
 from command_redeem_history import CommandRedeemHistoryStore
 from command_redeem_dedupe import DurableDispatchDedupeStore
+from provider_contracts import DeliveryResult
 
 
 def valid_profile(**updates):
@@ -2057,6 +2058,38 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "delivery-reward-overflow", reward, context, [profile]),
             (False, "redemption_identity_missing"))
         self.assertEqual(service.queue.size, 0)
+
+
+    def test_handler_delivery_result_requires_confirmed_sent_status(self):
+        cases = [
+            (DeliveryResult("twitch", "twitch", "sent"), (True, "dispatched_to_handler")),
+            (DeliveryResult("twitch", "twitch", "rejected"), (False, "output_blocked")),
+            (DeliveryResult("twitch", "twitch", "retryable_failure",
+                            retry_after_seconds=12), (False, "output_blocked")),
+            (DeliveryResult("twitch", "twitch", "permanent_failure"), (False, "output_blocked")),
+            (DeliveryResult("twitch", "twitch", "unknown"), (False, "handler_failed")),
+        ]
+        for index, (delivery, expected) in enumerate(cases):
+            with self.subTest(status=delivery.status):
+                service = NativeDispatchService()
+                event_id = f"typed-delivery-{index}"
+                self.assertEqual(service.submit(
+                    event_id, valid_profile(), {"kind": "command"}), (True, "queued"))
+                self.assertEqual(service.run_one(lambda _envelope: delivery), expected)
+                if delivery.status != "sent":
+                    self.assertEqual(service.submit(
+                        event_id, valid_profile(), {"kind": "command"}),
+                        (False, "duplicate"))
+
+    def test_legacy_dispatch_handler_must_return_exact_true(self):
+        for index, result in enumerate((False, None, 1, "sent", object())):
+            with self.subTest(result=repr(result)):
+                service = NativeDispatchService()
+                self.assertEqual(service.submit(
+                    f"legacy-result-{index}", valid_profile(),
+                    {"kind": "command"}), (True, "queued"))
+                self.assertEqual(service.run_one(lambda _envelope: result),
+                                 (False, "output_blocked"))
 
 if __name__ == "__main__":
     unittest.main()
