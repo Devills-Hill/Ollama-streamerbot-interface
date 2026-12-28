@@ -80,7 +80,7 @@ class CommandCatalogTests(unittest.TestCase):
             normalize_command_catalog([{"id": "x" * 161, "name": "!hello"}])
 
     def test_provider_ids_must_use_profile_identity_ascii_alphabet(self):
-        for provider_id in ("provider id", "provider/id", "café", "provider\\n"):
+        for provider_id in ("provider id", "provider/id", "café", "provider\n"):
             with self.subTest(provider_id=repr(provider_id)), self.assertRaises(ValueError):
                 normalize_command_catalog([{"id": provider_id, "name": "!hello"}])
 
@@ -106,7 +106,7 @@ class CommandCatalogTests(unittest.TestCase):
             normalize_command_catalog([{"id": [], "name": "!hello"}])
 
     def test_command_names_reject_control_characters_and_invalid_unicode(self):
-        for name in ("!hello\\nworld", "!hello\\x7f", "!hello\\ud800"):
+        for name in ("!hello\nworld", "!hello\x7f", "!hello\ud800"):
             with self.subTest(name=repr(name)), self.assertRaises(ValueError):
                 normalize_command_catalog([{"id": "cmd-1", "name": name}])
 
