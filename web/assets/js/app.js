@@ -6477,8 +6477,14 @@ void initialiseDashboardAccess();
   set.clear();if(kind==="subaction")state.selectedSetStepIds.clear();markDirty();renderDetail();status("Bulk "+operation+" applied to "+(kind==="trigger"?"triggers":"sub-actions")+". Save action to persist.");
  };
  const bindBulkControls=kind=>{
-  byId("actions-"+kind+"-select-all").addEventListener("click",()=>{const action=selected();if(!action)return;collectIds(kind==="trigger"?action.triggers:action.subactions,kind,[]).forEach(id=>selectionSet(kind).add(id));renderDetail()});
-  byId("actions-"+kind+"-clear-selection").addEventListener("click",()=>{selectionSet(kind).clear();renderDetail()});
+  byId("actions-"+kind+"-select-all").addEventListener("click",()=>{
+   const action=selected();if(!action)return;
+   collectIds(kind==="trigger"?action.triggers:action.subactions,kind,[]).forEach(id=>selectionSet(kind).add(id));
+   renderDetail();requestAnimationFrame(()=>byId("actions-"+kind+"-clear-selection")?.focus());
+  });
+  byId("actions-"+kind+"-clear-selection").addEventListener("click",()=>{
+   selectionSet(kind).clear();renderDetail();requestAnimationFrame(()=>byId("actions-"+kind+"-select-all")?.focus());
+  });
   byId("actions-"+kind+"-delete-selected").addEventListener("click",()=>bulkOperate(kind,"delete"));
   byId("actions-"+kind+"-move-up-selected").addEventListener("click",()=>bulkOperate(kind,"up"));
   byId("actions-"+kind+"-move-down-selected").addEventListener("click",()=>bulkOperate(kind,"down"));
