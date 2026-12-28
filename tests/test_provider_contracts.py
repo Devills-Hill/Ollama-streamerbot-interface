@@ -45,6 +45,17 @@ class ProviderContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ViewerIdentity("native", "twitch", "account-1", "user-1", login="bad\x7fname")
 
+    def test_delivery_result_validates_retry_after_metadata(self):
+        retry = DeliveryResult("native", "twitch", "retryable_failure",
+                               retry_after_seconds=12)
+        self.assertEqual(retry.retry_after_seconds, 12.0)
+        for value in (-1, 86401, float("inf"), float("nan"), True):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                DeliveryResult("native", "twitch", "retryable_failure",
+                               retry_after_seconds=value)
+        with self.assertRaises(ValueError):
+            DeliveryResult("native", "twitch", "unknown", retry_after_seconds=1)
+
     def test_identity_requires_all_stable_dimensions(self):
         identity = ProviderIdentity("native", "twitch", "broadcaster-1")
         self.assertEqual(identity.platform, "twitch")
