@@ -969,12 +969,13 @@ class ActionInvocationJournal:
             if interrupted:
                 doc["revision"] += 1
                 self._write(doc)
-                # Startup reconciliation changes durable invocation statuses.
-                # Keep the configured external idempotency archive in lockstep;
-                # otherwise every later keyed lookup fails closed as stale.
-                if (self.idempotency_archive_path is not None
-                        and any(item.get("idempotency_key") for item in doc["records"])):
-                    self._write_configured_idempotency_archive(doc)
+            # Retry archive synchronization on every startup, not only when this
+            # pass found pending work. If the journal commit succeeds but archive
+            # storage fails, the next startup must be able to heal that partial
+            # cross-file commit instead of leaving keyed lookup stale forever.
+            if (self.idempotency_archive_path is not None
+                    and any(item.get("idempotency_key") for item in doc["records"])):
+                self._write_configured_idempotency_archive(doc)
             return {"status": "recovered" if interrupted else "clear",
                     "interrupted_count": len(interrupted), "interrupted_job_ids": interrupted,
                     "replayed": False}
