@@ -4063,3 +4063,5 @@
 - Optional EventSub status publication now fails closed when reconciliation omits explicit per-subscription outcomes or returns an invalid family status map; no malformed result can fall through to an enabled status.
 
 - Optional retry scheduler now validates its session registry snapshot and rechecks session ownership after the injected clock callback, preventing a session transition during clock evaluation from claiming stale retry work.
+
+- Optional EventSub retry attempts now carry opaque per-claim tokens; completion publishes recovery state only while the original claim still owns that event, preventing late attempts from clearing or overwriting replacement retry work.
