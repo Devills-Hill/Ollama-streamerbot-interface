@@ -1844,6 +1844,14 @@ class NativeActionService:
         def trigger_custom_event(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            if (not isinstance(config, Mapping)
+                    or set(config) - {"event_name", "use_args"}
+                    or not isinstance(config.get("event_name"), str)
+                    or not config.get("event_name").strip()
+                    or len(config.get("event_name")) > 128
+                    or any(ord(char) < 32 or ord(char) == 127 for char in config.get("event_name"))
+                    or not isinstance(config.get("use_args", False), bool)):
+                return StepExecutionOutcome("Custom event configuration is invalid.")
             safety_check = context.metadata.get("_native_action_safety_check")
             allowed = execution_safety_check(context, cancellation, safety_check)
             if not allowed():
