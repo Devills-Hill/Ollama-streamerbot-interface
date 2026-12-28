@@ -484,6 +484,28 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertIs(context.variables.lookup("result").value, False)
         self.assertEqual(context.lookup("last_result").value, {"name": "absent", "exists": False})
 
+    def test_core_get_variable_type_distinguishes_boolean_from_number(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"flag": False, "result": "stale"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("type", "core.variables.get-type", {"name": "flag", "variable_name": "result"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("result").value, "boolean")
+        self.assertEqual(context.lookup("last_result").value, {"name": "flag", "found": True, "type": "boolean"})
+
+    def test_core_get_variable_type_reports_missing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"result": "stale"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("type", "core.variables.get-type", {"name": "absent", "variable_name": "result"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("result").value, "missing")
+        self.assertEqual(context.lookup("last_result").value, {"name": "absent", "found": False, "type": "missing"})
+
     def test_core_get_variable_clears_destination_when_source_is_missing(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
