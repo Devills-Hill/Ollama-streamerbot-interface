@@ -2336,17 +2336,24 @@ class ActionExecutionEngine:
                 "Execution time limit exceeded.",
             )
         else:
-            budget.action_stack.append(action_id)
+            # Keep the caller's stack frame intact even if an executor or
+            # nested extension mutates the shared metadata while running.
+            stack_ref = budget.action_stack
+            parent_stack = list(stack_ref)
+            stack_ref.append(action_id)
             try:
                 status, error = self._run_sequence(
                     action.get("subactions", []), context, cancellation, budget.deadline,
-                    budget.counter, records, depth=len(budget.action_stack) - 1,
+                    budget.counter, records, depth=len(parent_stack),
                 )
+                if not self._valid_execution_budget(budget):
+                    status, error = ActionExecutionStatus.FAILED, "Nested execution budget was corrupted."
                 result = ActionExecutionResult(
                     action_id, status, started, time.monotonic(), tuple(records), error,
                 )
             finally:
-                budget.action_stack.pop()
+                stack_ref[:] = parent_stack
+                budget.action_stack = stack_ref
         if owns_budget:
             context.metadata.pop("_native_action_stop_requested", None)
             context.metadata.pop(budget_key, None)
