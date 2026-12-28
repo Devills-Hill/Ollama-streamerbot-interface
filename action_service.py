@@ -2987,6 +2987,61 @@ class NativeActionService:
             except (LookupError, TypeError, ValueError, OSError, RuntimeError, ConnectionError):
                 return StepExecutionOutcome("Twitch recent followers could not be resolved.")
 
+        def twitch_latest_subscriber(config, context, cancellation):
+            """Read the first provider-ordered subscriber record as the latest subscriber."""
+            base = config.get("variable_name", "latestSubscriber")
+            context.variables.set(base + "Found", False)
+            if cancellation.is_set() or not callable(self.twitch_recent_subscribers_lookup):
+                return StepExecutionOutcome("Native Twitch latest-subscriber lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch subscriber lookup.")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    b = context.arguments.lookup("broadcaster_id")
+                    ch = context.arguments.lookup("channel_id")
+                    broadcaster_id = b.value if b.found else ch.value if ch.found else None
+                if not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("A configured Twitch broadcaster ID is required.")
+                page = self.twitch_recent_subscribers_lookup(broadcaster_id, first=1, after=None)
+                if (not isinstance(page, Mapping) or not isinstance(page.get("subscribers"), list)
+                        or len(page["subscribers"]) > 1 or type(page.get("total")) is not int
+                        or page["total"] < len(page["subscribers"])):
+                    raise ValueError("Twitch latest-subscriber response is invalid.")
+                if not page["subscribers"]:
+                    context.variables.set(base, {})
+                    context.variables.set("twitchLatestSubscriberFound", False)
+                    return StepExecutionOutcome(result=None, has_result=True)
+                item = page["subscribers"][0]
+                if not isinstance(item, Mapping):
+                    raise ValueError("Twitch subscriber record is invalid.")
+                user_id, login, name, tier, is_gift = (
+                    item.get("user_id"), item.get("login"), item.get("name"),
+                    item.get("tier"), item.get("is_gift")
+                )
+                if (not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
+                        or not isinstance(login, str) or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
+                        or not isinstance(name, str) or not 1 <= len(name) <= 100
+                        or not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}
+                        or type(is_gift) is not bool):
+                    raise ValueError("Twitch subscriber record is invalid.")
+                plan_name = {"1000": "Tier 1", "2000": "Tier 2", "3000": "Tier 3"}[tier]
+                values = {"userName": name, "userId": user_id, "userLogin": login,
+                          "tier": tier, "planName": plan_name, "isGift": is_gift}
+                context.variables.set(base, values)
+                for key, value in values.items():
+                    context.variables.set(base + key[0].upper() + key[1:], value)
+                context.variables.set(base + "Found", True)
+                context.variables.set("twitchLatestSubscriberFound", True)
+                return StepExecutionOutcome(result=values, has_result=True)
+            except PermissionError:
+                return StepExecutionOutcome("Native Twitch subscriber lookup is disabled or unauthorized.")
+            except (LookupError, TypeError, ValueError, OSError, RuntimeError, ConnectionError):
+                return StepExecutionOutcome("Twitch latest subscriber could not be resolved.")
+
         def twitch_recent_subscribers(config, context, cancellation):
             """Read one bounded page of subscribers and publish workflow variables."""
             base = config.get("variable_name", "twitchRecentSubscribers")
@@ -4219,6 +4274,7 @@ class NativeActionService:
             ("twitch.channel.follower_count", twitch_channel_follower_count),
             ("twitch.channel.latest_follower", twitch_latest_follower),
             ("twitch.channel.recent_followers", twitch_recent_followers),
+            ("twitch.channel.latest_subscriber", twitch_latest_subscriber),
             ("twitch.channel.recent_subscribers", twitch_recent_subscribers),
             ("twitch.channel.follow_age", twitch_follow_age),
             ("points.definition.create", points_define),
