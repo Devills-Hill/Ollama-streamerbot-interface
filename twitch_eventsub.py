@@ -4603,8 +4603,9 @@ class TwitchEventSubWebSocketClient:
         kind = frame["metadata"]["message_type"]
         if kind == "session_keepalive":
             if update_activity:
-                # A retired reader must not refresh the replacement session's
-                # keepalive deadline. Serialize this write with generation swaps.
+                # The injected clock is host code. Sample it before taking
+                # lifecycle/admission locks, then fence the write by generation.
+                activity_timestamp = self._clock()
                 with self._notification_lock:
                     with self._status_lock:
                         if (self._stop.is_set()
@@ -4613,7 +4614,7 @@ class TwitchEventSubWebSocketClient:
                                     or self._session_generation != expected_session_generation
                                 ))):
                             return
-                        self._last_activity = self._clock()
+                        self._last_activity = activity_timestamp
             return
         if kind == "notification":
             subscription_type = frame["metadata"].get("subscription_type")
@@ -4704,6 +4705,10 @@ class TwitchEventSubWebSocketClient:
                         subscription_type if isinstance(subscription_type, str) else "unknown"
                     )[:128]
                 return
+            # Avoid invoking the injected host clock while either admission
+            # or lifecycle locks are held. The subsequent generation fence
+            # decides whether this sample still belongs to the active session.
+            activity_timestamp = self._clock() if update_activity else None
             with self._notification_lock:
                 # Session replacement uses the same notification -> status
                 # lock order, making this ownership check the atomic admission
@@ -4717,7 +4722,7 @@ class TwitchEventSubWebSocketClient:
                             ))):
                         return
                     if update_activity:
-                        self._last_activity = self._clock()
+                        self._last_activity = activity_timestamp
                 delivery_key = event.deduplication_key
                 # Events without an authoritative provider delivery identity
                 # cannot be safely deduplicated. In particular, None must not
