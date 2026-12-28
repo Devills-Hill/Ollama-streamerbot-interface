@@ -5879,7 +5879,14 @@ class TwitchEventSubWebSocketClient:
     def _store_pending_notification_admission(self, delivery_key, event, fingerprint, *, subscription_type=None):
         """Store a retry only when it fits; never evict older unadmitted work."""
         stored = False
-        if delivery_key is not None and isinstance(event, dict):
+        valid_delivery_identity = (
+            isinstance(delivery_key, str) and 1 <= len(delivery_key) <= 256
+            and delivery_key.isascii()
+            and all(33 <= ord(char) <= 126 for char in delivery_key)
+            and isinstance(fingerprint, str) and len(fingerprint) == 64
+            and fingerprint == hashlib.sha256(delivery_key.encode("utf-8")).hexdigest()
+        )
+        if valid_delivery_identity and isinstance(event, dict):
             try:
                 # The queue owns its payload independently of every caller,
                 # including callers other than the normalized notification path.
