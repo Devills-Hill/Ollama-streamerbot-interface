@@ -1746,7 +1746,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             "channel.prediction": {"winning_outcome_id": 256, "outcome_id": 256,
                 "outcome_title_contains": 100},
             "channel.goal": {"goal_type": 64},
-            "channel.charity": {"currency": 3, "user_id": 32, "user_login": 25},
+            "channel.charity": {"campaign_id": 256, "currency": 3, "user_id": 32, "user_login": 25},
         }[trigger_type]
         numeric_fields = {
             "channel.hype_train": ("minimum_level", "minimum_total", "minimum_contribution_total"),
@@ -1772,6 +1772,8 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 config[key] = _bounded_text(config[key], f"{trigger_type} {key}", maximum)
         if "contribution_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["contribution_user_id"], flags=re.ASCII):
             raise ValueError("Hype train contribution_user_id must be a Twitch numeric ID.")
+        if "campaign_id" in config and trigger_type == "channel.charity" and not config["campaign_id"].strip():
+            raise ValueError("Charity campaign_id must not be empty.")
         if "user_id" in config and trigger_type == "channel.charity" and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
             raise ValueError("Charity user_id must be a Twitch numeric ID.")
         if "user_login" in config and trigger_type == "channel.charity" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
