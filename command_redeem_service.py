@@ -249,15 +249,17 @@ class NativeDispatchService:
         event_id = provider_event_id.strip()
         now = time.monotonic()
         with self._diagnostic_lock:
-            for expired_id in [key for key, grant in self._safe_retry_grants.items()
-                               if grant[2] <= now]:
+            if event_id in self._safe_retry_inflight:
+                return False, "safe_retry_in_progress"
+            for expired_id in [
+                key for key, grant in self._safe_retry_grants.items()
+                if grant[2] <= now and key not in self._safe_retry_inflight
+            ]:
                 self._safe_retry_grants.pop(expired_id, None)
                 self._safe_retry_expired_count += 1
             grant = self._safe_retry_grants.get(event_id)
             if grant is None:
                 return False, "safe_retry_not_authorized"
-            if event_id in self._safe_retry_inflight:
-                return False, "safe_retry_in_progress"
             self._safe_retry_inflight.add(event_id)
             retained_profile, retained_context = grant[3], grant[4]
         try:
@@ -298,7 +300,7 @@ class NativeDispatchService:
         candidates: list[dict[str, Any]] = []
         with self._diagnostic_lock:
             for event_id, grant in list(self._safe_retry_grants.items()):
-                if grant[2] <= now:
+                if grant[2] <= now and event_id not in self._safe_retry_inflight:
                     self._safe_retry_grants.pop(event_id, None)
                     self._safe_retry_expired_count += 1
                     continue
@@ -337,8 +339,10 @@ class NativeDispatchService:
             worker_draining = self._worker_draining
         with self._diagnostic_lock:
             retry_now = time.monotonic()
-            expired_retry_ids = [key for key, grant in self._safe_retry_grants.items()
-                                 if grant[2] <= retry_now]
+            expired_retry_ids = [
+                key for key, grant in self._safe_retry_grants.items()
+                if grant[2] <= retry_now and key not in self._safe_retry_inflight
+            ]
             for expired_id in expired_retry_ids:
                 self._safe_retry_grants.pop(expired_id, None)
                 self._safe_retry_expired_count += 1
