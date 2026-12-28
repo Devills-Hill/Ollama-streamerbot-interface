@@ -10949,11 +10949,25 @@ async function refreshTwitchBroadcasterOAuthStatus(){
    :(result.configured?"Application credentials ready; broadcaster authorization required.":"Configure Twitch application credentials first.");
   const broadcasterIdField=$("twitch-broadcaster-user-id");
   if(result.connected&&/^\d{1,32}$/.test(String(result.user_id||""))){
-   const current=broadcasterIdField.value.trim();
-   if(!current||current===String(result.configured_broadcaster_user_id||"")){
-    broadcasterIdField.value=String(result.user_id);
+   const authorizedId=String(result.user_id),current=broadcasterIdField.value.trim();
+   const configuredId=String(result.configured_broadcaster_user_id||"");
+   // The OAuth identity is authoritative for the broadcaster channel. Persist only
+   // this missing setting; never include unrelated, potentially unsaved editor fields.
+   if((!current||current===configuredId)&&current!==authorizedId){
+    const baseline=savedStreamerBotConnectionExpectedValues?.twitch_broadcaster_user_id;
+    if(!baseline)throw new Error("Cannot safely apply the authorized broadcaster ID because the saved settings baseline is unavailable. Refresh connection settings and retry.");
+    const saved=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({
+     changes:{twitch_broadcaster_user_id:authorizedId},
+     reset_keys:[],
+     expected_values:{twitch_broadcaster_user_id:baseline}
+    })});
+    if(!saved||saved.saved!==true||!Array.isArray(saved.changed_keys)||saved.changed_keys.length!==1||saved.changed_keys[0]!=="twitch_broadcaster_user_id")throw new Error("The backend did not confirm the broadcaster channel ID update.");
+    broadcasterIdField.value=authorizedId;
+    savedStreamerBotConnectionExpectedValues.twitch_broadcaster_user_id={is_set:true,value:authorizedId};
+    savedStreamerBotConnectionState=currentStreamerBotConnectionState();
     const editState=$("connection-settings-edit-state");
-    if(editState)editState.textContent="Broadcaster channel ID loaded from Twitch authorization; save connection settings to apply it.";
+    if(editState)editState.textContent="Broadcaster channel ID automatically saved from the connected Twitch account.";
+    status.textContent="Connected as "+result.login+" (ID "+authorizedId+"). Channel ID automatically saved. "+(result.missing_required_scopes?.length?"Missing required permissions: "+result.missing_required_scopes.join(", ")+". Reauthorize to add them.":"Required broadcaster permissions granted.")+(result.missing_optional_scopes?.length?" Optional capabilities unavailable until reauthorized: "+result.missing_optional_scopes.join(", ")+".":"");
    }
   }
   const broadcasterMatches=Boolean(result.connected&&result.configured_broadcaster_user_id&&result.user_id===result.configured_broadcaster_user_id);
