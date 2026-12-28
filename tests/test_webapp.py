@@ -1183,7 +1183,7 @@ class WebSettingsTests(unittest.TestCase):
         self.assertIn('maxlength="8"', html)
         self.assertIn('settings.twitch_command_prefix||"!"', app_js)
         self.assertIn('twitch_command_prefix:$("twitch-command-prefix").value.trim()', app_js)
-        self.assertIn('twitch_command_prefix:"next_event"', app_js)
+        self.assertIn("Save native Twitch settings", html)
 
     def test_native_twitch_viewer_lookup_setting_is_persistable_and_strictly_boolean(self):
         merged = webapp.validate_settings({"native_twitch_viewer_lookup_enabled": True}, current_settings={})
