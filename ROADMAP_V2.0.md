@@ -4913,3 +4913,10 @@
 - Nested gifter identity is now exposed to the common participant mapper for shared-chat gift and community-gift notices; anonymous gifter identity remains suppressed.
 - Conflicting top-level and nested participant fields are rejected instead of silently choosing one source.
 - Added regression coverage for shared-chat subscribe, resubscribe, sub-gift, community-gift, anonymous gifter privacy, and conflicting identity metadata. Tests added, not executed.
+
+
+## 2026-12-28 — Add Twitch resubscription month filters
+
+- Native `channel.subscription` triggers can now filter `channel.subscription.message` resubscription notices by cumulative months, current resubscription duration and shared streak months.
+- Month filters require positive bounded integer values, enforce cumulative-month ranges, and fail closed for non-resubscription events or missing/malformed provider counters.
+- Added editor fields and focused configuration/router regressions. Tests added, not executed.
