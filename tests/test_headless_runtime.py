@@ -2373,6 +2373,75 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertIsNone(runtime.native_twitch_adapter)
             self.assertTrue(runtime.stop_event.is_set())
 
+    def test_native_twitch_startup_event_ingress_and_chat_egress_share_one_adapter(self):
+        from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
+
+        class FakeNativeAdapter:
+            def __init__(self, *, data_dir, broadcaster_user_id, on_event, on_status):
+                self.identity = ProviderIdentity("twitch", "twitch", broadcaster_user_id)
+                self.on_event = on_event
+                self.on_status = on_status
+                self.sent = []
+                self.is_connected = False
+            def connect(self):
+                self.is_connected = True
+                self.on_status("connected", "fixture connected")
+            def disconnect(self):
+                self.is_connected = False
+                self.on_status("stopped", "fixture stopped")
+            def capabilities(self):
+                return [Capability("chat.receive", "supported", "fixture"),
+                        Capability("chat.send", "supported", "fixture")]
+            def send_chat(self, message):
+                self.sent.append(message)
+                return DeliveryResult("twitch", "twitch", "sent", "fixture")
+
+        settings = {
+            "provider_mode": "compatibility",
+            "stream_url": "ws://legacy.invalid:8080/",
+            "twitch_broadcaster_user_id": "123456789",
+            "bot_login": "localcastbot",
+            "twitch_command_prefix": "!",
+            "chat_output_enabled": True,
+            "offline_mode": False,
+            "action_execution_enabled": False,
+        }
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: settings
+        runtime._consume_events = Mock()
+        with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter), \
+             patch("headless_runtime.StreamerBotConnection") as compatibility_transport:
+            runtime.start()
+            adapter = runtime.native_twitch_adapter
+            self.assertTrue(runtime.connected.is_set())
+            self.assertIsNone(runtime.connection)
+            compatibility_transport.assert_not_called()
+            runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
+                return_value=(True, "accepted")
+            )
+            adapter.on_event(NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.chat.message",
+                channel_id="123456789", account_id="123456789", actor_id="777",
+                occurred_at="2026-12-28T12:00:00Z", delivery_id="eventsub-chat-1",
+                data={"message": "!hello", "user_id": "777", "user_login": "viewer",
+                      "user_name": "Viewer", "roles": []},
+            ))
+            queued, generation = runtime.event_queue.get_nowait()
+            self.assertEqual(queued["type"], "ChatMessage")
+            self.assertEqual(queued["data"]["message"]["text"], "!hello")
+            runtime._handle_event(queued, generation)
+            runtime.command_redeem_dispatch.submit_normalized_twitch_event.assert_called_once()
+            result = runtime._send_native_action_chat(
+                OutboundMessage(platform="twitch", message="Native reply"),
+                lambda: True,
+                diagnostic_kind="native_chat_flow_test",
+                require_action_execution=False,
+            )
+            self.assertEqual(result.status, "sent")
+            self.assertEqual([item.message for item in adapter.sent], ["Native reply"])
+            runtime.stop()
+        self.assertIsNone(runtime.native_twitch_adapter)
+
     def test_stop_retains_provider_when_disconnect_fails_and_blocks_restart(self):
         from provider_contracts import ProviderIdentity
 
