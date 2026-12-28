@@ -43,6 +43,30 @@ class NativeActionExecutionContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ActionExecutionEngine(SubActionExecutorRegistry(), max_seconds=value)
 
+
+    def test_child_context_isolates_nested_control_flow_state_and_shares_budget(self):
+        from action_execution import ExecutionBudget
+
+        budget = ExecutionBudget(deadline=time.monotonic() + 10, max_steps=20, max_depth=5)
+        parent_frames = [{"signal": None}]
+        parent = ExecutionContext(metadata={
+            "_native_action_execution_budget": budget,
+            "_native_action_loop_frames": parent_frames,
+            "_native_action_stop_requested": False,
+            "_native_action_progress": lambda _event: None,
+        })
+        child = parent.child()
+
+        self.assertIs(child.metadata["_native_action_execution_budget"], budget)
+        self.assertIs(child.metadata["_native_action_progress"], parent.metadata["_native_action_progress"])
+        self.assertEqual(child.metadata["_native_action_loop_frames"], [])
+        self.assertIsNot(child.metadata["_native_action_loop_frames"], parent_frames)
+        child.metadata["_native_action_loop_frames"].append({"signal": "break"})
+        child.metadata["_native_action_stop_requested"] = True
+
+        self.assertEqual(parent_frames, [{"signal": None}])
+        self.assertIs(parent.metadata["_native_action_stop_requested"], False)
+
     def test_engine_rejects_malformed_action_and_options_without_raising(self):
         engine = ActionExecutionEngine(SubActionExecutorRegistry())
         for definition, expected in (
