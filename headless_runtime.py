@@ -297,7 +297,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Bounded burst absorption keeps provider callbacks nonblocking.
         self._event_overflow: deque[tuple[dict[str, Any], int]] = deque()
         self._event_overflow_capacity = 256
-        self.reply_queue: queue.Queue[tuple[str, str, dict[str, Any], int, str | None]] = queue.Queue(maxsize=1000)
+        self.reply_queue: queue.Queue[tuple[str, str, dict[str, Any], int, str | None, str | None]] = queue.Queue(maxsize=1000)
         self.worker: threading.Thread | None = None
         self._runtime_started_monotonic: float | None = None
         self._runtime_start_settings: dict[str, Any] | None = None
@@ -1812,7 +1812,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._log("Emergency stop activated; queued events and replies were discarded.")
 
     def _queue_reply(self, display: str, text: str, settings: dict[str, Any],
-                     generation: int, viewer_id: str | None) -> bool:
+                     generation: int, viewer_id: str | None,
+                     reply_parent_message_id: str | None = None) -> bool:
         # Queue insertion is the next-message/next-event consumption boundary.
         # The event's earlier snapshot may have become stale while its payload
         # was being parsed or enriched, so use the latest durable controls here.
@@ -1833,7 +1834,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 accepted = False
             else:
                 try:
-                    self.reply_queue.put_nowait((display, text, current_settings, generation, viewer_id))
+                    parent_id = (reply_parent_message_id if isinstance(reply_parent_message_id, str)
+                                 and 0 < len(reply_parent_message_id) <= 256
+                                 and reply_parent_message_id.isascii()
+                                 and all(33 <= ord(char) <= 126 for char in reply_parent_message_id)
+                                 else None)
+                    self.reply_queue.put_nowait((display, text, current_settings, generation, viewer_id, parent_id))
                     accepted = True
                 except queue.Full:
                     accepted = False
@@ -1849,11 +1855,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except queue.Empty:
                 continue
             try:
-                display, text, settings, generation, viewer_id = item
+                if len(item) == 5:  # compatibility with already-enqueued legacy work
+                    display, text, settings, generation, viewer_id = item
+                    reply_parent_message_id = None
+                else:
+                    display, text, settings, generation, viewer_id, reply_parent_message_id = item
                 if (self.stop_event.is_set() or not self.connected.is_set()
                         or generation != self.session_generation):
                     continue
-                self._generate_and_send(display, text, settings, generation, viewer_id)
+                self._generate_and_send(
+                    display, text, settings, generation, viewer_id,
+                    reply_parent_message_id=reply_parent_message_id,
+                )
             except BaseException as exc:
                 # The reply worker is a long-lived runtime consumer. Extension,
                 # inference and provider boundaries may raise SystemExit-like
@@ -5598,7 +5611,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
         if trigger["should_trigger"]:
             self._record_activity(f"{display} addressed the bot; queued a chat reply.", "chat")
-            self._queue_reply(display, text, settings, generation, viewer_id)
+            incoming_message_id = message.get("message_id")
+            self._queue_reply(
+                display, text, settings, generation, viewer_id,
+                incoming_message_id if isinstance(incoming_message_id, str) else None,
+            )
         else:
             self._record_activity(f"Chat message received from {display}; no reply requested.", "chat")
 
@@ -5629,7 +5646,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _generate_and_send(
         self, display: str, viewer_text: str, settings: dict[str, Any], generation: int,
-        viewer_id: str | None = None,
+        viewer_id: str | None = None, reply_parent_message_id: str | None = None,
     ) -> None:
         with self._inference_lock:
             # A queued reply may wait behind another inference after its event
@@ -5640,7 +5657,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._generation_active = True
                 self._current_viewer = str(display)[:40]
             try:
-                self._generate_and_send_inner(display, viewer_text, current_settings, generation, viewer_id)
+                self._generate_and_send_inner(
+                    display, viewer_text, current_settings, generation, viewer_id,
+                    reply_parent_message_id=reply_parent_message_id,
+                )
             finally:
                 with self._lock:
                     self._generation_active = False
@@ -6556,6 +6576,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self, display: str, viewer_text: str, settings: dict[str, Any], generation: int,
         viewer_id: str | None = None, send_to_chat: bool = True,
         command_context: dict[str, Any] | None = None,
+        reply_parent_message_id: str | None = None,
     ) -> str:
         # A reply can wait behind another inference while Stop/Start or an owner
         # context clear advances the session. Recheck after acquiring the inference
@@ -6850,6 +6871,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             delivery = sender(OutboundMessage(
                                 platform=platform, bot=payload["bot"],
                                 internal=payload["internal"], message=chunk,
+                                reply_parent_message_id=(
+                                    reply_parent_message_id if index == 0 else None
+                                ),
                             ))
                             self._record_output_diagnostic("chat", platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
                             if delivery.status != "sent":
