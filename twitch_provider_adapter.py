@@ -838,7 +838,21 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if data.get("broadcaster_user_id") != event.channel_id:
             raise ValueError("Normalized Twitch subscription event has an invalid broadcaster identity.")
         payload_actor_id = data.get("user_id")
-        if (not isinstance(payload_actor_id, str) or not payload_actor_id.strip()
+        anonymous_gift = (
+            event.event_type == "channel.subscription.gift"
+            and data.get("is_anonymous") is True
+        )
+        if event.event_type == "channel.subscription.gift":
+            anonymous_flag = data.get("is_anonymous", False)
+            if not isinstance(anonymous_flag, bool):
+                raise ValueError("Normalized Twitch subscription gift has an invalid anonymous flag.")
+            if anonymous_gift:
+                if payload_actor_id is not None or event.actor_id is not None:
+                    raise ValueError("Anonymous Twitch subscription gifts cannot expose a gifter identity.")
+            elif (not isinstance(payload_actor_id, str) or not payload_actor_id.strip()
+                    or len(payload_actor_id) > 256):
+                raise ValueError("Normalized Twitch subscription gift has an invalid gifter identity.")
+        elif (not isinstance(payload_actor_id, str) or not payload_actor_id.strip()
                 or len(payload_actor_id) > 256):
             raise ValueError("Normalized Twitch subscription event has an invalid participant identity.")
         tier = data.get("tier")
@@ -867,6 +881,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             True if event.event_type == "channel.subscription.gift"
             else supplied_gift_flag if supplied_gift_flag is not None else False
         )
+        if event.event_type == "channel.subscription.gift":
+            subscription["gifter_is_anonymous"] = anonymous_gift
         subscription["is_upgrade"] = False
         subscription["is_renewal"] = event.event_type == "channel.subscription.message"
         subscription["is_ended"] = event.event_type == "channel.subscription.end"
