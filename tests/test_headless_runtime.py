@@ -6130,7 +6130,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             ):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", channel_id=channel_id,
-                    account_id=account_id, event_type="channel.follow",
+                    account_id=account_id, event_type="channel.follow", actor_id=None, occurred_at=None,
                     delivery_id="delivery-scope", data={"user_id": "viewer-1"},
                 )
                 self.assertFalse(runtime.queue_normalized_provider_event(event))
@@ -6172,7 +6172,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         try:
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="channel-1",
-                event_type="channel.follow", delivery_id="delivery-overflow",
+                event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-overflow",
                 data={"user_id": "viewer-1"},
             )
             for index in range(runtime.event_queue.maxsize):
@@ -6231,7 +6231,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         try:
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="channel-1",
-                event_type="channel.follow", delivery_id="delivery-stopping",
+                event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stopping",
                 data={"user_id": "viewer-1"},
             )
             generation = runtime._connection_generation
@@ -6255,7 +6255,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         try:
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="channel-1",
-                event_type="channel.follow", delivery_id="delivery-stale",
+                event_type="channel.follow", actor_id=None, occurred_at=None, delivery_id="delivery-stale",
                 data={"user_id": "viewer-1"},
             )
             stale_generation = runtime._connection_generation
