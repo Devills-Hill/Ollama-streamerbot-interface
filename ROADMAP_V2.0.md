@@ -3712,3 +3712,8 @@
 ## 2026-12-28 — Validate Native Action executor outcomes
 
 - Executor result envelopes now require an exact boolean result-publication flag and a string-or-null error field before outcome dispatch. Malformed extension results fail with a structured error instead of invoking arbitrary truthiness behavior. Added focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Reject cyclic Native Action result payloads cleanly
+
+- Result publication now treats recursion exhaustion during JSON validation as an invalid result payload, preserving the existing invocation scope instead of reporting an executor crash. Added a cyclic-list regression asserting the prior `last_result` remains unchanged. Test added, not executed.
