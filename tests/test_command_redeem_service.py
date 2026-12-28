@@ -539,6 +539,16 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
         self.assertEqual(received[0].context["command"], "!HELLO")
         self.assertEqual(received[0].context["input"], "there viewer")
+        # Viewer-supplied links and contact details are not copied into prompts/history.
+        redacted = NativeDispatchService()
+        self.assertEqual(redacted.submit_twitch_chat_command_event(
+            "eventsub-message-2", "!hello visit https://example.com or a@b.com",
+            {"user_id": "123456", "user": "Viewer", "channel": "12345"},
+            [profile],
+        ), (True, "queued"))
+        captured = []
+        self.assertEqual(redacted.run_one(captured.append), (True, "dispatched_to_handler"))
+        self.assertEqual(captured[0].context["input"], "visit [link] or [email]")
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-1")
 
     def test_native_twitch_commands_dedupe_only_by_eventsub_message_identity(self):
