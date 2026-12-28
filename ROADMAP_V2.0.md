@@ -1,6 +1,6 @@
 ## 2026-12-28 — Refresh Twitch cursor recency on checkpoint replay
 
-- Corrected LRU retention so replaying an active reward checkpoint refreshes its cursor position even when the pagination offset is unchanged. This prevents a frequently reconciled reward from being evicted merely because its offset did not advance.
+- Corrected LRU retention so replaying an active reward checkpoint refreshes its cursor position even when the pagination offset is unchanged, while avoiding a disk write when the cursor is already most-recently-used and its offset is unchanged. This prevents active rewards from being evicted merely because their offsets did not advance.
 - Added a regression test that replays an unchanged cursor at capacity, then inserts another reward and verifies the active cursor survives. Test added; not executed in this remote GitHub editing session.
 
 ## 2026-12-28 — Bound Twitch reconciliation cursor retention
