@@ -1,3 +1,8 @@
+## 2026-12-28 — Parse Twitch rate-limit headers case-insensitively
+
+- Twitch HTTP header names are case-insensitive, but the chat sender previously queried Retry-After and Ratelimit-Reset with exact casing. Standard requests responses hide this issue; plain-dict/custom adapters with lowercase header keys silently lost useful cooldown timing.
+- Added a case-insensitive header accessor and regressions for lowercase/uppercase Retry-After and lowercase Helix reset headers. Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Separate Twitch EventSub handshake and read timeouts
 
 - Raised the initial WebSocket connection/upgrade budget to 10 seconds, then switches the established socket to the existing 250 ms polling timeout. Previously the same 250 ms timeout governed DNS/TCP/TLS/HTTP upgrade, making native EventSub startup and reconnects unnecessarily fragile on ordinary network latency.

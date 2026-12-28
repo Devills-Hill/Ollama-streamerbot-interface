@@ -421,6 +421,26 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertIn("12 seconds", result.detail)
         self.assertEqual(result.retry_after_seconds, 12.0)
 
+    def test_rate_limit_headers_are_read_case_insensitively(self):
+        for headers, expected in (
+            ({"retry-after": "14"}, 14.0),
+            ({"RETRY-AFTER": "15"}, 15.0),
+        ):
+            with self.subTest(headers=headers):
+                sender, _, _ = self.make_sender(FakeResponse(status=429, headers=headers))
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.retry_after_seconds, expected)
+
+    def test_helix_reset_header_is_read_case_insensitively(self):
+        import time
+        sender, _, _ = self.make_sender(FakeResponse(
+            status=429, headers={"ratelimit-reset": str(int(time.time()) + 20)},
+        ))
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "retryable_failure")
+        self.assertIsNotNone(result.retry_after_seconds)
+        self.assertGreater(result.retry_after_seconds, 0)
+
     def test_cooldown_health_reports_only_remaining_duration(self):
         sender, _, _ = self.make_sender(
             FakeResponse(status=429, headers={"Retry-After": "30"}),

@@ -19,6 +19,23 @@ _MAX_RESPONSE_BYTES = 64 * 1024
 _MAX_MESSAGE_LENGTH = 500
 
 
+def _header_value(headers, name):
+    """Read an HTTP header without assuming a case-insensitive mapping."""
+    if headers is None:
+        return None
+    getter = getattr(headers, "get", None)
+    if callable(getter):
+        value = getter(name)
+        if value is not None:
+            return value
+    items = getattr(headers, "items", None)
+    if callable(items):
+        for key, value in items():
+            if isinstance(key, str) and key.casefold() == name.casefold():
+                return value
+    return None
+
+
 class TwitchChatSendError(RuntimeError):
     """Sanitized native chat delivery failure."""
 
@@ -193,7 +210,7 @@ class TwitchChatSender:
                 retry_delay = None
                 try:
                     headers = response.headers
-                    raw_delay = headers.get("Retry-After") if headers is not None else None
+                    raw_delay = _header_value(headers, "Retry-After")
                     if raw_delay is not None:
                         try:
                             parsed = float(raw_delay)
@@ -214,7 +231,7 @@ class TwitchChatSender:
                             except (TypeError, ValueError, OverflowError):
                                 pass
                     if retry_delay is None and headers is not None:
-                        raw_reset = headers.get("Ratelimit-Reset")
+                        raw_reset = _header_value(headers, "Ratelimit-Reset")
                         if raw_reset is not None:
                             parsed_reset = float(raw_reset)
                             delay = parsed_reset - time.time()
