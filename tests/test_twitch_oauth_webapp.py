@@ -413,7 +413,7 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                      patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \\
                      patch.object(webapp, client_name, oauth), \\
                      patch.object(webapp, transactions_name, TwitchOAuthTransactionStore(
-                         data_dir, prefix="test-" + path.rsplit("/", 2)[-2] + "-"
+                         data_dir, prefix="test-" + client_name.lower() + "-"
                      )), \\
                      patch.object(webapp, "append_audit_event"):
                     status, payload, _ = self.request(
