@@ -332,6 +332,54 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         self.assertTrue(stopped.is_set())
         self.assertEqual(len(submitted), 1)
 
+    def test_definition_disabled_during_safety_check_is_not_submitted(self):
+        class Store:
+            def __init__(self):
+                self.definition = action()
+            def snapshot(self):
+                return {"actions": [self.definition]}
+        store = Store()
+        submitted = []
+        calls = 0
+        def safety():
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                store.definition["enabled"] = False
+            return True
+        scheduler = NativeActionTimerScheduler(
+            store, lambda *args, **kwargs: submitted.append(args) or "job",
+        )
+        scheduler._safety_check = safety
+        scheduler._tick()
+        scheduler._deadlines[("timer-action", "timer-trigger")] = time.monotonic() - 1
+        scheduler._tick()
+        self.assertEqual(submitted, [])
+
+    def test_interval_edit_during_safety_check_is_not_submitted(self):
+        class Store:
+            def __init__(self):
+                self.definition = action(interval=5)
+            def snapshot(self):
+                return {"actions": [self.definition]}
+        store = Store()
+        submitted = []
+        calls = 0
+        def safety():
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                store.definition["triggers"][0]["config"]["interval_seconds"] = 60
+            return True
+        scheduler = NativeActionTimerScheduler(
+            store, lambda *args, **kwargs: submitted.append(args) or "job",
+        )
+        scheduler._safety_check = safety
+        scheduler._tick()
+        scheduler._deadlines[("timer-action", "timer-trigger")] = time.monotonic() - 1
+        scheduler._tick()
+        self.assertEqual(submitted, [])
+
     def test_stop_joins_scheduler_thread(self):
         class Store:
             def snapshot(self):
