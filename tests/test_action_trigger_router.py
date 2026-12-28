@@ -9752,3 +9752,31 @@ class TwitchBitsBadgeTierActionVariableTests(unittest.TestCase):
             event, [action("bits-tier-invalid", "channel.chat.notification")])
         self.assertEqual(len(matches), 1)
         self.assertNotIn("bitsBadgeTier", matches[0][1].arguments)
+
+
+class TwitchSubscriptionLifecycleWithoutTierTests(unittest.TestCase):
+    def test_lifecycle_flags_do_not_depend_on_optional_tier_metadata(self):
+        cases = (
+            ("channel.subscribe", True, False, False),
+            ("channel.subscription.message", True, False, False),
+            ("channel.subscription.end", False, True, False),
+            ("channel.subscription.gift_upgrade", True, False, True),
+            ("channel.subscription.prime_upgrade", True, False, True),
+        )
+        for index, (event_type, subscribed, ended, upgraded) in enumerate(cases):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="300",
+                    occurred_at="2026-12-28T16:00:00Z",
+                    delivery_id=f"subscription-no-tier-{index}",
+                    data={"broadcaster_user_id": "100", "user_id": "300"},
+                )
+                matches = NativeActionTriggerRouter().route(
+                    event, [action("subscription-no-tier", "channel.subscription")])
+                self.assertEqual(len(matches), 1)
+                args = matches[0][1].arguments
+                self.assertEqual(args["isSubscribed"], subscribed)
+                self.assertEqual(args.get("subscriptionEnded", False), ended)
+                self.assertEqual(args.get("subscriptionUpgraded", False), upgraded)
+                self.assertNotIn("monthsSubscribed", args)
