@@ -753,7 +753,7 @@ class NativeDispatchService:
         event_context = {
             "kind": "redeem",
             "channel": channel_id,
-            "reward": " ".join(reward_title.strip().split()),
+            "reward": _normalize_untrusted_input(reward_title),
             "reward_cost": reward_cost,
             "provider_delivery_id": provider_delivery_id.strip(),
             "provider_redemption_id": redemption_id,
