@@ -1,3 +1,7 @@
+## 2026-12-28 — Close membership temporary-file descriptor leaks
+
+- Membership persistence now retains ownership of the temporary descriptor until `os.fdopen` succeeds, closing it on permission-setting or file-object setup failures before unlinking the temporary file. Added a regression for permission-setting failure. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Validate persisted membership group names
 
 - Membership-store loading now enforces the same bounded, normalized group-name contract as writes and rejects case-insensitive duplicate names in persisted state. Added a corrupt-store regression. Test added, not executed in this remote editing session.
