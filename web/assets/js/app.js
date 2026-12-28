@@ -10512,7 +10512,7 @@ Each component replacement is individually atomic with its own evidence preserva
    for(const job of jobs){
     const row=document.createElement("section");row.className="card";row.style.margin="8px 0";
     const title=document.createElement("strong");title.textContent=job.action_id||"Unknown action";row.append(title);
-    appendText(row," · "+job.status+" · queue "+job.queue_id,"muted");
+    appendText(row," · "+job.status+" · queue "+job.queue_id+(job.source_event_type?" · via "+job.source_event_type:""),"muted");
     if(job.status==="running"&&job.progress){
      const progress=document.createElement("div");progress.className="muted";
      const depth=Number(job.progress.depth||0);
@@ -10538,7 +10538,7 @@ Each component replacement is individually atomic with its own evidence preserva
     for(const job of outcomes){
      const row=document.createElement("section");row.className="card";row.style.margin="8px 0";
      const title=document.createElement("strong");title.textContent=job.action_id||"Unknown action";row.append(title);
-     appendText(row," · "+job.status+" · queue "+job.queue_id,"muted");
+     appendText(row," · "+job.status+" · queue "+job.queue_id+(job.source_event_type?" · via "+job.source_event_type:""),"muted");
      if(job.error)appendText(row,job.error,"muted");
      const id=document.createElement("div");id.className="muted";id.textContent="Job "+job.id;row.append(id);
      pendingRoot.append(row);
