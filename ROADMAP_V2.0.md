@@ -1,3 +1,8 @@
+## 2026-12-28 — Add targeted recovery controls to EventSub revocations
+
+- Each recent optional-subscription revocation with an operator-remediable reason now gets a targeted dashboard action. After restoring Twitch account or moderator permissions, an operator can retry only the affected family/event type through the existing authenticated EventSub recovery endpoint; the existing scheduler still checks that the subscription is currently unavailable and that the live session is ready before queueing work. Required chat revocations remain excluded because they terminate the session and need the existing reconnect/recovery path.
+- Updated revocation classification regression expectations and added a dashboard contract test for the targeted recovery request. Tests were added but not executed in this remote editing session.
+
 ## 2026-12-28 — Add actionable EventSub revocation recovery classification
 
 - Twitch OAuth callback parsing now accepts and validates Twitch's successful-grant `scope` parameter while retaining strict duplicate/unknown-parameter rejection; the token response remains the authority for granted permissions. Added focused parser tests (not executed in this remote editing session).
