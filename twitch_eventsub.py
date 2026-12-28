@@ -892,6 +892,14 @@ def normalize_stream_marker_notification(frame: dict[str, Any], *, broadcaster_u
     if url is not None:
         if not _safe_eventsub_text(url, maximum=2048) or not url.startswith("https://"):
             raise TwitchEventSubError("EventSub stream marker URL is invalid.")
+        try:
+            parts = urlsplit(url)
+            port = parts.port
+        except (TypeError, ValueError):
+            raise TwitchEventSubError("EventSub stream marker URL is invalid.") from None
+        if (not parts.hostname or parts.username is not None or parts.password is not None
+                or parts.fragment or port not in (None, 443)):
+            raise TwitchEventSubError("EventSub stream marker URL is invalid.")
         data["url"] = url
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=STREAM_MARKER_TYPE,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
