@@ -107,12 +107,12 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "user_id": "23456", "user_name": "Viewer",
             "user_login": "viewer", "roles": [],
         }
-        for invalid_id in ("bad\nidentity", "x" * 257, 12345):
+        for index, invalid_id in enumerate(("bad\nidentity", "x" * 257, 12345)):
             with self.subTest(message_id=repr(invalid_id)):
                 event = SimpleNamespace(
                     provider="twitch", platform="twitch",
                     event_type="channel.chat.message", channel_id="12345",
-                    account_id="12345", delivery_id="delivery-" + str(len(service.queue._items)),
+                    account_id="12345", delivery_id=f"invalid-message-id-{index}",
                     data={**base, "message_id": invalid_id},
                 )
                 self.assertEqual(
