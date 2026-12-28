@@ -227,9 +227,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     raise ValueError(
                         f"Normalized Twitch subscription notice has invalid {key}."
                     )
-                if key == "sub_tier" and (
-                    not isinstance(value, str) or not value.strip()
-                ):
+                if key == "sub_tier" and value not in {"1000", "2000", "3000"}:
                     raise ValueError(
                         "Normalized Twitch subscription notice has invalid sub_tier."
                     )
