@@ -1561,6 +1561,36 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             if notice_type != "pay_it_forward":
                 self.assertEqual(router.route(event, [other]), [], notice_type)
 
+    def test_chat_notification_filters_distinguish_subscriber_and_gifter(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.notification",
+            channel_id="100", actor_id="gifter-7",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="notice-gift-roles",
+            data={"broadcaster_user_id": "100", "notice_type": "sub_gift",
+                  "notice_data": {
+                      "subscription": {"sub_tier": "1000", "is_gift": True},
+                      "subscriber": {"userId": "recipient-1", "userLogin": "recipient",
+                                     "userName": "Recipient"},
+                      "gifter": {"userId": "gifter-7", "userLogin": "gifter",
+                                 "userName": "Gift Sender"},
+                  }},
+        )
+        self.assertTrue(router._matches({
+            "type": "channel.chat.notification", "enabled": True,
+            "config": {"notice_types": ["sub_gift"], "tier": "1000",
+                       "is_gift": True, "gifter_user_id": "gifter-7",
+                       "subscriber_user_login": "recipient"},
+        }, event))
+        self.assertFalse(router._matches({
+            "type": "channel.chat.notification", "enabled": True,
+            "config": {"gifter_user_id": "recipient-1"},
+        }, event))
+        self.assertFalse(router._matches({
+            "type": "channel.chat.notification", "enabled": True,
+            "config": {"subscriber_user_id": "gifter-7"},
+        }, event))
+
     def test_new_subscription_gift_flag_and_gift_batch_filters(self):
         router = NativeActionTriggerRouter()
         recipient_gift = NormalizedEvent(
