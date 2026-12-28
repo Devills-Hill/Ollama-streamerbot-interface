@@ -3095,6 +3095,9 @@ class NativeTwitchEventSubRetryApiContractTests(unittest.TestCase):
         self.assertIn('self.send_json(409, {"error": "Required chat recovery', route)
         self.assertIn('result.get("reason") == "recovery_unavailable"', route)
         self.assertIn('self.send_json(503, {"error": "Native Twitch EventSub recovery is unavailable."', route)
+        self.assertIn('"twitch_eventsub_required_chat_retry_scheduled"', route)
+        self.assertIn('"twitch_eventsub_optional_retry_scheduled"', route)
+        self.assertIn('if required_chat else "twitch_eventsub_optional_retry_scheduled"', route)
 
 
 class NativeCommandRedeemWorkspaceIntegrationTests(unittest.TestCase):
