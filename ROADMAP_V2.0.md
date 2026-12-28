@@ -1,3 +1,8 @@
+## 2026-12-28 — Show live EventSub revocation recovery progress
+
+- Runtime health now correlates each recent optional-subscription revocation with its current retry state and bounded attempt count, plus the latest recovery outcome when available. Dashboard revocation entries show not queued/scheduled/queued/running/blocked/exhausted/stopped, attempts and the latest recovered/failed/blocked result alongside the targeted retry action.
+- Added provider and dashboard contract assertions for the live progress fields and labels. Tests were added but not executed in this remote editing session.
+
 ## 2026-12-28 — Add targeted recovery controls to EventSub revocations
 
 - Each recent optional-subscription revocation with an operator-remediable reason now gets a targeted dashboard action. After restoring Twitch account or moderator permissions, an operator can retry only the affected family/event type through the existing authenticated EventSub recovery endpoint; the existing scheduler still checks that the subscription is currently unavailable and that the live session is ready before queueing work. Required chat revocations remain excluded because they terminate the session and need the existing reconnect/recovery path.
