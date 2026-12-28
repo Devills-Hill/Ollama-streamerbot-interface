@@ -6540,9 +6540,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # fictional RNG stats earned by invoking the community command.
                 memory_context = self.format_pp_measurement_context(memory_raw, viewer_id)
             if memory_context:
-                system_prompt += "
-
-" + memory_context
+                system_prompt += "\n\n" + memory_context
         try:
             _, channel_retention_days = self._chat_history_policy()
             channel_context = format_channel_context(
@@ -6552,9 +6550,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             channel_context = ""
             self._log(f"Channel continuity digest was unavailable: {type(exc).__name__}.")
         if channel_context:
-            system_prompt += "
-
-" + channel_context
+            system_prompt += "\n\n" + channel_context
         if viewer_id and settings.get("viewer_memory_enabled") is True:
             try:
                 conversation_context = format_viewer_conversation_context(
