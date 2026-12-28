@@ -1829,6 +1829,14 @@ class NativeTwitchProviderAdapter:
                     "type": item.get("type", "")[:160],
                     "status": item.get("status", "")[:40],
                     "family": item.get("family", "")[:80],
+                    "resolved": item.get("resolved") is True,
+                    "resolved_at": (
+                        round(item.get("resolved_at"), 3)
+                        if isinstance(item.get("resolved_at"), (int, float))
+                        and not isinstance(item.get("resolved_at"), bool)
+                        and math.isfinite(item.get("resolved_at"))
+                        and item.get("resolved_at") >= 0 else None
+                    ),
                     "recovery_action": (
                         item.get("recovery_action")
                         if item.get("recovery_action") in {
