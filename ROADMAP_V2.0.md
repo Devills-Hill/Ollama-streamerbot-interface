@@ -4874,3 +4874,11 @@
 - Optional subscriber login/display-name values are validated consistently across lifecycle variants, rejecting malformed types, blank values, control characters, and oversized values.
 - Anonymous aggregate gifts retain their explicit no-gifter-identity path.
 - Added regression coverage for missing/mismatched lifecycle actors and malformed optional subscriber fields. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch resubscription notice month contract
+
+- EventSub `channel.subscription.message` notifications now require positive `cumulative_months` and `duration_months`; the optional streak remains nullable but cannot exceed cumulative months.
+- Runtime normalization enforces the same required counters and bounds, so direct normalized-event producers cannot bypass the EventSub contract.
+- Added explicit `is_resubscription_notice`; `is_renewal` is no longer asserted for this event because Twitch documents it as a chat resubscription notice, not a signal for every automatic recurring renewal.
+- Added regression coverage for missing counters, streak inconsistencies, and the corrected lifecycle semantics. Tests added, not executed.
