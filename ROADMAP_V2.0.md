@@ -1,3 +1,7 @@
+## 2026-12-28 — Validate reconciled Twitch stream snapshots
+
+- Runtime now independently validates the Helix snapshot shape, broadcaster identity, cardinality, and numeric stream ID before changing authoritative stream state. Malformed or cross-channel results fail closed and leave state unknown. Added regression coverage; tests not executed.
+
 ## 2026-12-28 — Twitch stream reconciliation identity fence
 
 - Native Helix reconciliation now validates numeric broadcaster IDs before credential access and verifies the active adapter identity matches the requested broadcaster. The committed state is captured under lock before status reporting to avoid a concurrent-state read race. Added regression tests; tests not executed.
