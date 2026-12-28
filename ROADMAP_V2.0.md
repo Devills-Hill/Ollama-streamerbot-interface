@@ -4146,3 +4146,5 @@
 - EventSub recovery now skips optional subscription families containing duplicate event-type identities, preventing collapsed single-flight claims and duplicate retry accounting; regression coverage added.
 
 - Manual EventSub retry selection now applies the same unique event-type contract rule as background recovery, so duplicate identities are never reported as successfully scheduled; regression test added.
+
+- Manual EventSub retry scheduling now invokes the injected clock outside the status lock, then rechecks session generation/readiness before mutating retry state; regression test covers callback lock ownership and session replacement.
