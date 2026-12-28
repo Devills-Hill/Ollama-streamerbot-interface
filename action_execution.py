@@ -2388,6 +2388,49 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.text.starts-with", starts_with_text)
     registry.register("core.text.ends-with", ends_with_text)
     registry.register("core.text.pad", pad_text)
+    def argument_get_or_empty(config: Mapping[str, Any], context: ExecutionContext,
+                              cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "variable_name"}:
+            return StepExecutionOutcome("Get Argument Or Empty configuration is invalid.")
+        name, variable_name = config.get("name"), config.get("variable_name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Argument name must be 1-64 characters.")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Result variable name must be 1-64 characters.")
+        try:
+            lookup = context.arguments.lookup(name)
+            value = lookup.value if lookup.found else ""
+            context.variables.set(variable_name, value)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Argument empty fallback lookup is invalid.")
+        return StepExecutionOutcome(result={
+            "name": name, "found": lookup.found, "value": value,
+        }, has_result=True)
+
+    def argument_copy_or_default(config: Mapping[str, Any], context: ExecutionContext,
+                                 cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name", "default_value"}:
+            return StepExecutionOutcome("Copy Argument Or Default configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        if not isinstance(source_name, str) or not source_name or len(source_name) > 64:
+            return StepExecutionOutcome("Source argument name must be 1-64 characters.")
+        if not isinstance(target_name, str) or not target_name or len(target_name) > 64:
+            return StepExecutionOutcome("Target argument name must be 1-64 characters.")
+        try:
+            source = context.arguments.lookup(source_name)
+            value = source.value if source.found else config["default_value"]
+            context.arguments.set(target_name, value)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Argument copy/default value is invalid.")
+        return StepExecutionOutcome(result={
+            "source_name": source_name, "target_name": target_name,
+            "copied": source.found, "used_default": not source.found,
+        }, has_result=True)
+
     def argument_exists(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
