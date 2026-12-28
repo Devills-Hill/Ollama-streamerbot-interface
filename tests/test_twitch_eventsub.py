@@ -1026,7 +1026,7 @@ class TwitchEventSubTests(unittest.TestCase):
                           "gifter_user_id": "gifter-1", "gifter_user_login": "gifter",
                           "gifter_user_name": "Gifter"})
         if event_type == "channel.subscription.message":
-            event.update({"cumulative_months": 2, "message": {"text": "hello"}})
+            event.update({"cumulative_months": 2, "duration_months": 1, "message": {"text": "hello"}})
         return {
             "metadata": {"message_id": "subscription-delivery", "message_type": "notification",
                          "subscription_type": event_type, "subscription_version": "1",
@@ -1300,7 +1300,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
                 "broadcaster_user_name": "Channel", "user_id": "viewer-1",
                 "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
-                "cumulative_months": 6, "streak_months": 6,
+                "cumulative_months": 6, "streak_months": 6, "duration_months": 1,
                 "message": {"text": "Thanks!"},
             }},
         }
@@ -2376,7 +2376,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             "payload": {"event": {
                 "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                 "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
-                "cumulative_months": 4, "message": {"text": "Thanks!"},
+                "cumulative_months": 4, "duration_months": 1, "message": {"text": "Thanks!"},
             }},
         }
         event = normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
@@ -2403,7 +2403,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             "payload": {"event": {
                 "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
                 "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
-                "cumulative_months": 4, "message": {"text": "Thanks!"},
+                "cumulative_months": 4, "duration_months": 1, "message": {"text": "Thanks!"},
             }},
         }
         missing_message = json.loads(json.dumps(base))
