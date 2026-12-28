@@ -5706,9 +5706,40 @@ class TwitchEventSubWebSocketClient:
                 if (type(current_retry) is not dict
                         or current_retry.get("_claim_token") is not retry_claim):
                     return
-            confirmed = result.get("matched") or result.get("created") or []
-            if result.get("missing") or len(confirmed) != 1:
+            if type(result) is not dict:
+                raise TwitchEventSubError(
+                    "Required chat reconciliation returned an invalid result."
+                )
+            matched_records = result.get("matched", [])
+            created_records = result.get("created", [])
+            missing_records = result.get("missing", [])
+            if any(type(records) is not list for records in (
+                    matched_records, created_records, missing_records)):
+                raise TwitchEventSubError(
+                    "Required chat reconciliation records are malformed."
+                )
+            if any(type(record) is not dict for record in (
+                    matched_records + created_records + missing_records)):
+                raise TwitchEventSubError(
+                    "Required chat reconciliation record is malformed."
+                )
+            if (missing_records or len(matched_records) + len(created_records) != 1):
                 raise TwitchEventSubError("Required chat subscription remains missing.")
+            confirmed = matched_records + created_records
+            confirmed_record = confirmed[0]
+            record_desired = confirmed_record.get("desired")
+            subscription_id = confirmed_record.get("subscription_id")
+            if (type(record_desired) is not dict
+                    or record_desired.get("type") != required_chat_spec.get("type")
+                    or record_desired.get("version") != required_chat_spec.get("version")
+                    or type(record_desired.get("condition")) is not dict
+                    or record_desired.get("condition") != required_chat_spec.get("condition")
+                    or type(subscription_id) is not str or not subscription_id
+                    or confirmed_record.get("status") != "enabled"
+                    or (matched_records and created_records)):
+                raise TwitchEventSubError(
+                    "Required chat confirmation does not match the requested subscription."
+                )
             try:
                 completed_at = self._clock()
                 if (isinstance(completed_at, bool)
