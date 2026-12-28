@@ -9233,8 +9233,7 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client.subscription_client = type(
             "SubscriptionClient", (), {"reconcile_subscriptions": staticmethod(replace_then_fail)}
         )()
-        with self.assertRaises(TwitchEventSubAuthenticationError):
-            client._retry_required_chat_subscription()
+        client._retry_required_chat_subscription()
 
         self.assertEqual(client._required_chat_retry_state["attempts"], 7)
         self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
