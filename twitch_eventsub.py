@@ -607,9 +607,13 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
             if not isinstance(data.get("is_gift"), bool):
                 raise TwitchEventSubError("EventSub subscription gift flag is invalid.")
         if event_type == "channel.subscription.message":
-            if ("message" not in data or isinstance(data.get("cumulative_months"), bool)
+            if ("message" not in data
+                    or isinstance(data.get("cumulative_months"), bool)
                     or not isinstance(data.get("cumulative_months"), int)
-                    or data["cumulative_months"] < 1 or data["cumulative_months"] > 10000000):
+                    or data["cumulative_months"] < 1 or data["cumulative_months"] > 10000000
+                    or isinstance(data.get("duration_months"), bool)
+                    or not isinstance(data.get("duration_months"), int)
+                    or data["duration_months"] < 1 or data["duration_months"] > 10000000):
                 raise TwitchEventSubError("EventSub subscription message details are incomplete.")
             streak_months = data.get("streak_months")
             if streak_months is not None and streak_months > data["cumulative_months"]:
