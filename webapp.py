@@ -1583,7 +1583,17 @@ def request_command_subscription_reconciliation() -> bool:
         runtime = RUNTIME
     if runtime is None or not runtime.connected.is_set():
         return False
-    runtime.refresh_capabilities()
+    try:
+        runtime.refresh_capabilities()
+    except Exception as exc:
+        # The profile mutation is already durable. A background discovery
+        # scheduling failure must not turn a successful save into an HTTP 500
+        # that encourages clients to retry the mutation with a stale revision.
+        LOG.warning(
+            "Command subscription reconciliation could not be scheduled (%s).",
+            type(exc).__name__,
+        )
+        return False
     return True
 
 

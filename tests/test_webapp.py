@@ -6690,3 +6690,27 @@ class NativeUnbanRequestEventTypeEditorTests(unittest.TestCase):
         self.assertTrue(any(item.get("template_fields") for item in catalogue))
         guest_star = next(item for item in catalogue if item["type"] == "channel.guest_star")
         self.assertTrue(any(path == "event.guest_user_name" for path, _ in guest_star["template_fields"]))
+
+
+class CommandSubscriptionReconciliationRequestTests(unittest.TestCase):
+    def test_disconnected_runtime_does_not_schedule_discovery(self):
+        runtime = Mock()
+        runtime.connected.is_set.return_value = False
+        with patch.object(webapp, "RUNTIME", runtime):
+            self.assertFalse(webapp.request_command_subscription_reconciliation())
+        runtime.refresh_capabilities.assert_not_called()
+
+    def test_connected_runtime_schedules_discovery(self):
+        runtime = Mock()
+        runtime.connected.is_set.return_value = True
+        with patch.object(webapp, "RUNTIME", runtime):
+            self.assertTrue(webapp.request_command_subscription_reconciliation())
+        runtime.refresh_capabilities.assert_called_once_with()
+
+    def test_discovery_scheduling_failure_is_reported_without_raising(self):
+        runtime = Mock()
+        runtime.connected.is_set.return_value = True
+        runtime.refresh_capabilities.side_effect = RuntimeError("thread unavailable")
+        with patch.object(webapp, "RUNTIME", runtime), patch.object(webapp.LOG, "warning") as warning:
+            self.assertFalse(webapp.request_command_subscription_reconciliation())
+        warning.assert_called_once()

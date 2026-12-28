@@ -3093,3 +3093,9 @@
 
 - Live Streamer.bot subscription planning now validates enabled command profiles with the same profile schema used by dispatch before adding `Command.Triggered`. Invalid drafts cannot trigger unnecessary native subscriptions. Canonical provider IDs remain authoritative; legacy name fallback is restricted to genuinely legacy-scoped profiles.
 - Added focused regressions for invalid matching drafts and prevention of name-based fallback overriding a mismatched canonical identity. Tests added, not executed in the connector-only workflow.
+
+
+## 2026-12-28 — Keep profile saves successful when subscription refresh scheduling fails
+
+- Command/redeem profile mutations already request native subscription reconciliation after durable writes. Hardened the scheduling boundary so a thread/discovery scheduling failure is logged and reported as not scheduled, without converting an already-committed profile save into an HTTP error that could prompt unsafe stale-revision retries.
+- Added focused tests for disconnected, connected, and scheduling-failure paths. Tests not executed in this remote-only workflow.
