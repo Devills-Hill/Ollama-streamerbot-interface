@@ -1637,8 +1637,15 @@ class NativeTwitchProviderAdapter:
 
     def _start_redemption_reconciliation(self) -> None:
         with self._redemption_reconcile_lock:
-            if (self._redemption_reconcile_thread is not None
-                    and self._redemption_reconcile_thread.is_alive()):
+            existing_worker = self._redemption_reconcile_thread
+            if existing_worker is not None and existing_worker.is_alive():
+                if self._redemption_reconcile_stop.is_set():
+                    # A prior lifecycle is still unwinding. Reporting startup
+                    # success here would leave the new connection without its
+                    # required reconciliation worker.
+                    raise RuntimeError(
+                        "The previous Twitch redemption reconciliation worker is still stopping."
+                    )
                 return
             self._redemption_reconcile_stop.clear()
             self._redemption_reconcile_health.update(
