@@ -4535,3 +4535,8 @@
 
 - Directory fsync now opens the containing directory with close-on-exec and no-follow flags where the platform supports them, in addition to directory-only access. This prevents the durability descriptor from leaking across exec and rejects a symlink substituted at the final directory component.
 - Added a focused regression asserting supported safety flags are passed and the atomic history file is still produced. Test added, not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Validate native Twitch raid broadcaster identities
+
+- Raid mapping now requires complete source and target broadcaster identity, and rejects partially populated optional source-broadcaster metadata instead of silently dropping it.
+- Added regression coverage for valid target mapping, missing target login/name, and partial optional source identity. Tests not executed in this remote GitHub editing session.
