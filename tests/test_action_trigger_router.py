@@ -8529,3 +8529,35 @@ class TwitchCharityDonationIdentityRegressionTests(unittest.TestCase):
             })
         self.assertEqual(router.route(event, [action("reject", "channel.charity")]), [])
 
+class TwitchCommunityGiftParticipantRoleTests(unittest.TestCase):
+    def test_community_gift_gifter_is_not_misidentified_as_recipient(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.community_gift",
+            channel_id="100", account_id="100", actor_id="gifter-7",
+            occurred_at="2026-12-28T13:00:00Z",
+            delivery_id="community-gift-participant-roles",
+            data={
+                "broadcaster_user_id": "100",
+                "user_id": "gifter-7",
+                "user_login": "gifter_login",
+                "user_name": "Gifter Name",
+                "tier": "1000",
+                "total": 5,
+                "is_gift": True,
+            },
+        )
+        self.assertTrue(router._matches({
+            "type": "channel.subscription", "enabled": True,
+            "config": {"gifter_user_id": "gifter-7",
+                       "gifter_user_login": "gifter_login"},
+        }, event))
+        self.assertFalse(router._matches({
+            "type": "channel.subscription", "enabled": True,
+            "config": {"recipient_user_id": "gifter-7"},
+        }, event))
+        self.assertFalse(router._matches({
+            "type": "channel.subscription", "enabled": True,
+            "config": {"subscriber_user_id": "gifter-7"},
+        }, event))
