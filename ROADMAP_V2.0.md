@@ -1,3 +1,7 @@
+## 2026-12-28 — EventSub retry snapshot isolation
+
+- Pending retry callbacks now receive a deep copy rather than the queued event object. Explicitly rejected retries therefore preserve the original payload for subsequent attempts even if consumer code mutates its argument. Added repeat-retry regression coverage; tests not executed.
+
 ## 2026-12-28 — Immutable pending EventSub delivery snapshots
 
 - Capture a deep copy of each identified normalized notification before handing it to consumer code. If the callback explicitly rejects admission after mutating its input, the retry queue now retains the original event payload and fingerprint association. Added snapshot-isolation regression coverage; tests not executed.
