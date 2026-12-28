@@ -383,3 +383,21 @@ test("Native Actions keyboard shortcuts support undo and redo", () => {
   assert.ok(shortcuts.includes('if(event.shiftKey&&key!=="z")return'),
     "Shift should be accepted only for the redo shortcut");
 });
+
+test("categorized Actions picker cleans up viewport listeners when it closes", () => {
+  const start = dashboard.indexOf("let actionContextMenuOutsideHandler=null");
+  const end = dashboard.indexOf("const openActionContextMenu=", start);
+  const lifecycle = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(lifecycle, "", "context menu lifecycle must be discoverable");
+  assert.ok(lifecycle.includes("actionContextMenuViewportHandler=null"),
+    "closing the menu must release its viewport handler reference");
+  assert.ok(lifecycle.includes('window.removeEventListener("resize",actionContextMenuViewportHandler)') &&
+    lifecycle.includes('window.removeEventListener("scroll",actionContextMenuViewportHandler,true)'),
+    "closing the menu must remove resize and capture-phase scroll listeners");
+  const openStart = dashboard.indexOf("const openActionContextMenu=");
+  const openEnd = dashboard.indexOf("const selected=()=>", openStart);
+  const open = openStart >= 0 && openEnd > openStart ? dashboard.slice(openStart, openEnd) : "";
+  assert.ok(open.includes('window.addEventListener("resize",actionContextMenuViewportHandler)') &&
+    open.includes('window.addEventListener("scroll",actionContextMenuViewportHandler,true)'),
+    "the picker must close if the viewport moves or resizes");
+});
