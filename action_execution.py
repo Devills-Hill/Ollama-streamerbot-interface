@@ -2998,7 +2998,7 @@ class ActionExecutionEngine:
                         "step_name": step_name, "state": "running",
                         "action_id": action_id,
                         "depth": max(0, len(action_stack) - 1),
-                        "step_started_at_monotonic": step_started}
+                        "step_started_at_monotonic": step_started, "error": None}
             if callable(progress_callback):
                 try:
                     progress_callback(progress)
@@ -3495,7 +3495,11 @@ class ActionExecutionEngine:
                 ))
                 if callable(progress_callback):
                     try:
-                        progress_callback({**progress, "state": "completed" if outcome_status is ActionExecutionStatus.COMPLETED else outcome_status.value})
+                        progress_callback({
+                            **progress,
+                            "state": "completed" if outcome_status is ActionExecutionStatus.COMPLETED else outcome_status.value,
+                            "error": outcome_error,
+                        })
                     except BaseException:
                         logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
                 if outcome_status is not ActionExecutionStatus.COMPLETED:
@@ -3508,7 +3512,13 @@ class ActionExecutionEngine:
                     step_id, str(step_type), StepExecutionStatus.UNSUPPORTED,
                     step_started, finished, "No native executor is registered.",
                 ))
-                return ActionExecutionStatus.UNSUPPORTED, "No native executor is registered for this sub-action."
+                unsupported_error = "No native executor is registered for this sub-action."
+                if callable(progress_callback):
+                    try:
+                        progress_callback({**progress, "state": "unsupported", "error": unsupported_error})
+                    except BaseException:
+                        logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
+                return ActionExecutionStatus.UNSUPPORTED, unsupported_error
             try:
                 outcome = executor(step.get("config", {}), context, cancellation)
                 if cancellation.is_set():
@@ -3553,7 +3563,7 @@ class ActionExecutionEngine:
             ))
             if callable(progress_callback):
                 try:
-                    progress_callback({**progress, "state": status.value})
+                    progress_callback({**progress, "state": status.value, "error": message})
                 except BaseException:
                     # Progress observers are non-authoritative; even fatal callback
                     # failures must not escape and terminate the action worker.
