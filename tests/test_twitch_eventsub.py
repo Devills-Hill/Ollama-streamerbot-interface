@@ -8746,7 +8746,16 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
 
         def replace_then_succeed(_specs, **_kwargs):
             client._required_chat_retry_state = dict(replacement)
-            return {"matched": [{"id": "subscription-1"}], "created": [], "missing": []}
+            return {
+                "matched": [{
+                    "desired": {
+                        "type": "channel.chat.message", "version": "1",
+                        "condition": {},
+                    },
+                    "subscription_id": "subscription-1", "status": "enabled",
+                }],
+                "created": [], "missing": [],
+            }
 
         client.subscription_client = type(
             "SubscriptionClient", (), {"reconcile_subscriptions": staticmethod(replace_then_succeed)}
@@ -8762,6 +8771,60 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
             "status": "unavailable", "reason": "temporary",
         })
         self.assertEqual(client._required_chat_recovery_history, [])
+
+    def test_required_chat_retry_rejects_mismatched_confirmation(self):
+        client = self._client(lambda: 100.0)
+        client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1", "condition": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        client.subscription_client = type(
+            "SubscriptionClient", (),
+            {"reconcile_subscriptions": staticmethod(lambda *_a, **_k: {
+                "matched": [{
+                    "desired": {
+                        "type": "channel.chat.message", "version": "1",
+                        "condition": {"broadcaster_user_id": "other-channel"},
+                    },
+                    "subscription_id": "subscription-1", "status": "enabled",
+                }],
+                "created": [], "missing": [],
+            })},
+        )()
+
+        client._retry_required_chat_subscription()
+
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
+        self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
+        self.assertEqual(client._required_chat_recovery_history[-1]["result"], "failed")
+
+    def test_required_chat_retry_rejects_custom_result_mapping(self):
+        client = self._client(lambda: 100.0)
+        client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1", "condition": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        class HostileResult(dict):
+            def get(self, *_args, **_kwargs):
+                raise AssertionError("custom result accessor must not run")
+
+        client.subscription_client = type(
+            "SubscriptionClient", (),
+            {"reconcile_subscriptions": staticmethod(lambda *_a, **_k: HostileResult())},
+        )()
+
+        client._retry_required_chat_subscription()
+
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
+        self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
+        self.assertEqual(client._required_chat_recovery_history[-1]["result"], "failed")
 
     def test_required_chat_retry_shutdown_takes_precedence_over_late_auth_failure(self):
         client = self._client(lambda: 100.0)
