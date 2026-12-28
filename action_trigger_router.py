@@ -313,7 +313,7 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "chat.message":
             allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "chat.command":
-            allowed = common_keys | {"command", "commands", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "arguments_equals", "arguments_starts_with", "arguments_ends_with", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals"}
+            allowed = common_keys | {"command", "commands", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "arguments_equals", "arguments_starts_with", "arguments_ends_with", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals", "named_argument_equals", "named_argument_exists"}
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
         elif trigger.get("type") == "sub_counter.rollover":
@@ -1546,6 +1546,18 @@ class NativeActionTriggerRouter:
                 index = config["argument_index"]
                 if index >= argument_count or argument_tokens[index].casefold() != config["argument_equals"].casefold():
                     return False
+            named_arguments = {}
+            for token in argument_tokens:
+                key, separator, value = token.partition("=")
+                if separator and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key, flags=re.ASCII):
+                    named_arguments[key.casefold()] = value
+            for key, expected_value in config.get("named_argument_equals", {}).items():
+                actual_value = named_arguments.get(key.casefold())
+                if actual_value is None or actual_value.casefold() != expected_value.casefold():
+                    return False
+            required_named = {key.casefold() for key in config.get("named_argument_exists", [])}
+            if not required_named.issubset(named_arguments):
+                return False
         if trigger.get("type") == "channel.raid":
             if event.provider != "twitch" or event.event_type != "channel.raid":
                 return False
