@@ -5602,3 +5602,7 @@
 ### EventSub retry telemetry dashboard contract tests
 - Extended the focused dashboard contract tests to assert all six retry telemetry fields are rendered and that retry counters, outcome values and timestamps are validated before use.
 - Tests were added but not executed in this remote GitHub editing session.
+
+### Twitch localhost OAuth callback resolution consistency
+- Fixed the callback handler to resolve the same localhost redirect URI from the validated local request Host when no explicit override is configured, matching the authorization-start flow.
+- Updated the successful callback integration test to exercise the blank-override localhost path. Tests not executed in this remote editing session.
