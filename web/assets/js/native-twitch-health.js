@@ -293,9 +293,16 @@ window.LocalCastTwitchHealth = (() => {
      typeof item.family === "string" && typeof item.type === "string" &&
      ["authorization_revoked", "user_removed", "moderator_removed", "version_removed"].includes(item.status)
     ).forEach(item => {
-     addRecoveryButton("Retry " + item.type, {
-      family: item.family, event_type: item.type
-     });
+     const retryStatus = item.retry && typeof item.retry === "object" ? item.retry.status : "unknown";
+     const retryActive = ["scheduled", "manual_pending", "running"].includes(retryStatus);
+     const retryLabel = retryStatus === "running" ? "Retry running · " + item.type
+      : retryStatus === "manual_pending" ? "Retry queued · " + item.type
+       : "Retry scheduled · " + item.type;
+     addRecoveryButton(
+      retryActive ? retryLabel : "Retry " + item.type,
+      { family: item.family, event_type: item.type },
+      retryActive
+     );
     });
    }
    if (subscriptionRecovery.required_chat_status === "unavailable") {
