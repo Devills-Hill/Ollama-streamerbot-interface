@@ -4383,7 +4383,8 @@ class TwitchEventSubWebSocketClient:
                 optional_retry_details[f"{family}:{event_type}"] = retry_detail
         required_retry_queued = int(
             required_subscription_status.get("status") == "unavailable"
-            and required_chat_retry_state.get("status") in {"manual_pending", "scheduled", "running"}
+            and type(required_chat_retry_state.get("status")) is str
+                and required_chat_retry_state.get("status") in {"manual_pending", "scheduled", "running"}
         )
         if required_retry_queued and retry_clock_available:
             try:
@@ -4690,7 +4691,8 @@ class TwitchEventSubWebSocketClient:
                         retry = retries.get(key, {})
                         if type(retry) is not dict:
                             continue
-                        if retry.get("status") in {"scheduled", "running", "manual_pending"}:
+                        if (type(retry.get("status")) is str
+                                and retry.get("status") in {"scheduled", "running", "manual_pending"}):
                             continue
                         self._optional_retry_state[key] = {
                             "attempts": 0, "next_retry_at": now, "status": "manual_pending",
@@ -6337,7 +6339,9 @@ class TwitchEventSubWebSocketClient:
                     if self._safe_retry_attempts(retry, max_attempts) >= max_attempts:
                         retry["status"] = "exhausted"
                         continue
-                    if (retry.get("status") in {"manual_pending", "scheduled"}
+                    if (type(retry.get("status")) is str
+                        and type(retry.get("status")) is str
+                            and retry.get("status") in {"manual_pending", "scheduled"}
                             and now >= retry.get("next_retry_at", now + 30.0)):
                         retry["status"] = "running"
                         retry_claim = object()
