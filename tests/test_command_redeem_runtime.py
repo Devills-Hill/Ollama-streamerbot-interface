@@ -315,6 +315,25 @@ class DispatchGateTests(unittest.TestCase):
         self.assertTrue(gate.commit(accepted[0][2]))
         self.assertEqual(gate.evaluate(p, {}, now=51), (True, "accepted"))
 
+    def test_commit_and_release_reject_non_opaque_tokens_without_hashing(self):
+        class HostileToken:
+            def __hash__(self):
+                raise AssertionError("untrusted token must not be hashed")
+
+        gate = DispatchGate()
+        accepted, _, token = gate.reserve(
+            profile(cooldown_seconds=10, rate_limit_per_minute=1), {}, now=100
+        )
+        self.assertTrue(accepted)
+        for invalid in (None, [], {}, HostileToken(), object.__new__(type("TokenSubclass", (object,), {}))):
+            with self.subTest(token_type=type(invalid).__name__):
+                self.assertFalse(gate.commit(invalid))
+                self.assertFalse(gate.release(invalid))
+        self.assertEqual(gate.evaluate(profile(), {}, now=101)[1], "in_flight")
+        self.assertTrue(gate.release(token))
+        self.assertFalse(gate.commit(token))
+        self.assertFalse(gate.release(token))
+
     def test_release_restores_prior_committed_cooldown_and_rate_history(self):
         gate = DispatchGate()
         p = profile(cooldown_seconds=10, rate_limit_per_minute=3)
