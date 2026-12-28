@@ -1,4 +1,5 @@
 ### Native Actions clipboard shortcuts from row controls
+- Native Actions now support Ctrl/Cmd+Z undo, Ctrl/Cmd+Y redo, and Ctrl/Cmd+Shift+Z redo from focused trigger/sub-action rows; text inputs retain native editing shortcuts.
 - Extended keyboard copy/cut/paste target resolution to the full trigger and sub-action row, so shortcuts also work when focus is on a row's buttons or other non-editable controls, not only its reorder heading. Text inputs remain excluded.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
 
