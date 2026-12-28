@@ -4980,3 +4980,7 @@
 - Runtime stream-marker mapping now enforces EventSub-compatible marker ID and description bounds, a signed 32-bit non-negative position, and a timezone-aware creation timestamp matching the normalized event occurrence time.
 - Optional marker URLs are restricted to safe HTTPS URLs without credentials, fragments, nonstandard ports, control characters, or oversized values.
 - Added regression coverage for bounds, timestamp mismatch/ambiguity, unsafe URLs, and valid clip URLs. Tests added, not executed.
+
+### File watcher import repair follow-up
+- Rewrote the descriptor-capability guard as a parenthesized multiline condition; the previous formatting correction still left the first line syntactically incomplete.
+- Rebuild and backend health confirmation are still pending.
