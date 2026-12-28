@@ -1,3 +1,7 @@
+## 2026-12-28 — Redact bare-domain links in Streamer.bot command events
+
+- Aligned the strict `Command.Triggered` input adapter with the shared dispatch sanitizer: bare domains and domain paths are now redacted before entering command context, while email addresses remain classified as contact data rather than links. Added focused regression coverage; tests not executed in this remote-only workflow.
+
 ## 2026-12-28 — Suppress duplicate EventSub deliveries after ambiguous callback failures
 
 - Centralized terminal delivery bookkeeping and now persist deduplication identity when a consumer callback raises, both on first delivery and during retry. Since an exception may occur after partial side effects, a later provider duplicate no longer re-invokes the consumer. Explicit `False` rejections remain retryable.

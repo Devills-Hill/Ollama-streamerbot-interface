@@ -103,6 +103,12 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         result = validate_command_triggered(self.event(message="visit https://example.com or a@b.com"))
         self.assertEqual(result["message"], "visit [link] or [email]")
 
+    def test_redacts_bare_domains_and_paths_without_redacting_email_domains(self):
+        result = validate_command_triggered(self.event(
+            message="visit example.org/path and www.example.net or viewer@example.com"
+        ))
+        self.assertEqual(result["message"], "visit [link] and [link] or [email]")
+
     def test_profile_resolution_requires_one_exact_match(self):
         profiles = [
             {"kind": "command", "id": "a", "display_name": "!hello"},
