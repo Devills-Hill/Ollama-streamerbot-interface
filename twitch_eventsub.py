@@ -7253,9 +7253,15 @@ class TwitchEventSubWebSocketClient:
                 if not self._stop.is_set():
                     self._set_state("authorization_error")
                     self._request_stop()
-            except Exception:
+            except Exception as exc:
                 if not self._stop.is_set():
-                    self._set_state("reconnecting")
+                    # Preserve a safe diagnostic category for the dashboard.
+                    # Exception messages may contain provider response data,
+                    # URLs, or credentials, so expose only the exception type.
+                    self._set_state(
+                        "reconnecting",
+                        "EventSub connection attempt failed: " + type(exc).__name__[:80],
+                    )
                     # A reconnect URL is a one-shot handoff target. If its
                     # connection or welcome fails, retry from Twitch's fresh
                     # EventSub endpoint rather than reusing an expired URL.
