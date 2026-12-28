@@ -2415,8 +2415,8 @@ class ActionExecutionEngine:
                 branches = step.get("children", [])
                 source, name = (config.get("source"), config.get("name")) if isinstance(config, Mapping) else (None, None)
                 if (not isinstance(config, Mapping) or set(config) != {"source", "name"}
-                        or source not in {"variable", "argument"} or not isinstance(name, str)
-                        or not isinstance(branches, list)):
+                        or not isinstance(source, str) or source not in {"variable", "argument"}
+                        or not isinstance(name, str) or not name or not isinstance(branches, list)):
                     outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Switch configuration is invalid."
                 else:
                     lookup = context.variables.lookup(name) if source == "variable" else context.arguments.lookup(name)
@@ -2483,7 +2483,13 @@ class ActionExecutionEngine:
                     operator, expected = config.get("operator"), config.get("value")
                     maximum = config.get("max_iterations", 100)
                     ignore_case = config.get("ignore_case", False)
-                    if type(maximum) is not int or not 1 <= maximum <= 100:
+                    if (not isinstance(source, str) or source not in {"variable", "argument"}
+                            or not isinstance(name, str) or not name
+                            or not isinstance(operator, str)
+                            or operator not in {"equals", "not_equals", "less_than", "greater_than"}
+                            or type(ignore_case) is not bool):
+                        outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While condition configuration is invalid."
+                    elif type(maximum) is not int or not 1 <= maximum <= 100:
                         outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While iteration limit must be an integer from 1 to 100."
                     else:
                         outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
