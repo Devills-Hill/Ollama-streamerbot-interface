@@ -7344,7 +7344,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(502, {"error": "Twitch did not confirm the reward change. Refresh reward discovery before retrying."})
                 return
             if self.path == "/api/v1/commands-redeems/redemptions":
-                if not isinstance(payload, dict) or payload.get("action") not in {"list", "update", "recover", "sync_status"}:
+                if not isinstance(payload, dict) or payload.get("action") not in {"list", "update", "recover", "sync_status", "retry_recovery"}:
                     raise ValueError("Redemption operation is invalid.")
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
@@ -7375,7 +7375,17 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(503, {"error": "Native Twitch broadcaster is not connected."})
                     return
                 try:
-                    if payload["action"] == "list":
+                    if payload["action"] == "retry_recovery":
+                        if set(payload) != {"action"}:
+                            raise ValueError("Redemption recovery retry contains unsupported fields.")
+                        result = adapter.retry_pending_redemption_recovery()
+                        append_audit_event("twitch_reward_redemption_delivery_recovery_retried", {
+                            "pending": result.get("pending"),
+                            "recovered": result.get("recovered"),
+                            "failed": result.get("failed"),
+                        })
+                        self.send_json(200, {"retried": True, "recovery": result})
+                    elif payload["action"] == "list":
                         if set(payload) - {"action", "reward_id", "status", "first", "after"}:
                             raise ValueError("Redemption query contains unsupported fields.")
                         page = adapter.list_custom_reward_redemptions_page(
