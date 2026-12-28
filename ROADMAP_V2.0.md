@@ -1,3 +1,8 @@
+## 2026-12-28 — Verify native Twitch chat send capability against bot grant
+
+- `chat.send` and `chat.reply` now require a readable connected bot grant containing `user:write:chat` and an available native sender before reporting supported. Missing scope/disconnected grants report unsupported; unreadable or malformed grant metadata reports unknown without exposing provider exception details.
+- Added regression coverage for connected, missing-scope, disconnected and unreadable authorization states. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Report native Twitch chat capability from live subscription state
 
 - The provider previously advertised `chat.receive` as supported unconditionally, even when the required EventSub chat subscription was unavailable or had never been confirmed. Capability reporting now follows the required subscription state: enabled → supported, unavailable → unsupported, and unconfirmed/malformed → unknown.
