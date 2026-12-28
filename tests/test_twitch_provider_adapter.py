@@ -6863,7 +6863,7 @@ class NativeTwitchRecentSubscribersAdapterTests(unittest.TestCase):
              "tier": "1000", "is_gift": False}], "pagination": {}}
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
-            with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \\
+            with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \
                  patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
                 with self.assertRaises(RuntimeError):
                     adapter.get_recent_subscribers("channel-1")
