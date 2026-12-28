@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate native global variable read/write contracts
+
+- Native `global.get` and `global.set` now validate mapping shape, required identifiers/value fields and allowed options before touching the global store. Unknown fields and malformed payloads return controlled execution outcomes rather than reaching persistence logic.
+- Added focused regression coverage for unexpected fields and malformed writes. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce strict native variable assignment inputs
 
 - Native `variable.set` now requires exactly the documented `name` and `value` fields and rejects non-mapping configuration before changing execution context. This brings it in line with the strict input contract already applied to `argument.set`.
