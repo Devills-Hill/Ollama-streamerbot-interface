@@ -125,7 +125,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if held:
             level, category, held_at = data.get("level"), data.get("category"), data.get("held_at")
             if (isinstance(level, bool) or not isinstance(level, int)
-                    or not 0 <= level <= 100 or not isinstance(category, str)
+                    or not 0 <= level <= 4 or not isinstance(category, str)
                     or not category.strip() or not isinstance(held_at, str) or not held_at.strip()):
                 raise ValueError("Normalized Twitch AutoMod hold details are incomplete.")
         else:
