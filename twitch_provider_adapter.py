@@ -128,6 +128,12 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     or not 0 <= level <= 4 or not isinstance(category, str)
                     or not category.strip() or not isinstance(held_at, str) or not held_at.strip()):
                 raise ValueError("Normalized Twitch AutoMod hold details are incomplete.")
+            try:
+                held_at_value = datetime.fromisoformat(held_at.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("Normalized Twitch AutoMod hold timestamp is invalid.") from None
+            if held_at_value.tzinfo is None or held_at_value.utcoffset() is None:
+                raise ValueError("Normalized Twitch AutoMod hold timestamp must include a timezone.")
         else:
             status = data.get("status")
             if type(status) is not str or status not in {"approved", "denied"}:
@@ -1275,12 +1281,19 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             raise ValueError("Normalized Twitch AutoMod event has an invalid message body.")
         if event.event_type == "automod.message.hold":
             level = data.get("level")
-            if (not isinstance(data.get("held_at"), str) or not data["held_at"].strip()
+            held_at = data.get("held_at")
+            if (not isinstance(held_at, str) or not held_at.strip()
                     or isinstance(level, bool) or not isinstance(level, int)
                     or not 0 <= level <= 4
                     or not isinstance(data.get("category"), str)
                     or not data["category"].strip()):
                 raise ValueError("Normalized Twitch AutoMod hold is incomplete.")
+            try:
+                held_at_value = datetime.fromisoformat(held_at.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("Normalized Twitch AutoMod hold timestamp is invalid.") from None
+            if held_at_value.tzinfo is None or held_at_value.utcoffset() is None:
+                raise ValueError("Normalized Twitch AutoMod hold timestamp must include a timezone.")
         elif not isinstance(data.get("status"), str) or data["status"] not in {"approved", "denied"}:
             raise ValueError("Normalized Twitch AutoMod decision is invalid.")
         return {
