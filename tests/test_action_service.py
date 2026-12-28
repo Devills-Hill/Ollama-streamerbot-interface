@@ -314,6 +314,37 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_local_signal_send_rejects_non_text_payload_keys_before_enqueue(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                sender = ExecutionContext(
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("signal.send")(
+                    {"name": "  workflow.ready  ", "arguments": {7: "value"}},
+                    sender, threading.Event(),
+                )
+                self.assertEqual(
+                    outcome.error, "Local signal payload keys must be text.",
+                )
+                self.assertEqual(service.local_signal_broker.snapshot()["queued"], 0)
+
+                delivered = service.executors.get("signal.send")(
+                    {"name": "  workflow.ready  ", "arguments": {"ready": True}},
+                    sender, threading.Event(),
+                )
+                self.assertTrue(delivered.has_result)
+                self.assertEqual(delivered.result["name"], "workflow.ready")
+                self.assertEqual(delivered.result["payloadKeys"], ["ready"])
+            finally:
+                service.shutdown()
+
+
     def test_local_signal_executors_reject_malformed_configuration_before_side_effects(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
