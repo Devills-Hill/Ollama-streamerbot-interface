@@ -257,6 +257,29 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(result["jobs"], [])
         self.assertEqual(result["fake_outputs"], [])
 
+    def test_runtime_replay_batches_fixtures_larger_than_queue_capacity(self):
+        import time
+
+        from headless_runtime import HeadlessChatbotRuntime
+
+        original_handle = HeadlessChatbotRuntime._handle_event
+
+        def slow_handle(runtime, event, generation):
+            time.sleep(0.001)
+            return original_handle(runtime, event, generation)
+
+        events = [runtime_chat_event(f"large-fixture-{index}") for index in range(400)]
+        with patch.object(HeadlessChatbotRuntime, "_handle_event", slow_handle):
+            result = execute_runtime_event_fixture(
+                fixture(events), [], max_wait_seconds=5.0,
+            )
+
+        self.assertEqual(result["events_admitted"], 400)
+        self.assertEqual(result["events_handled"], 400)
+        self.assertEqual(result["jobs"], [])
+        self.assertEqual(result["diagnostics"]["events_dropped"], 0)
+
+
     def test_runtime_replay_dispatches_native_ban_and_unban_triggers(self):
         events = []
         for event_type, delivery_id in (("channel.ban", "ban-delivery"), ("channel.unban", "unban-delivery")):
