@@ -1642,6 +1642,22 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.diagnostics_snapshot()["worker_error_count"], 1)
 
 
+    def test_profile_diagnostics_distinguish_pre_delivery_retry_from_uncertain_side_effects(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        service._record_diagnostic(profile, "rng_failed")
+        first = service.diagnostics_snapshot()["profiles"][0]
+        self.assertEqual(first["retry_safety"], "safe_after_repair")
+
+        service._record_diagnostic(profile, "handler_failed")
+        second = service.diagnostics_snapshot()["profiles"][0]
+        self.assertEqual(second["retry_safety"], "manual_review")
+        self.assertIn("avoid duplicates", second["last_outcome_guidance"])
+
+        service._record_diagnostic(profile, "suppressed")
+        third = service.diagnostics_snapshot()["profiles"][0]
+        self.assertEqual(third["retry_safety"], "not_applicable")
+
     def test_unexpected_dispatch_processor_failure_is_reported_and_suppressed(self):
         with tempfile.TemporaryDirectory() as directory:
             store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")

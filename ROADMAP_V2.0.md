@@ -1,3 +1,8 @@
+## 2026-12-28 — Dispatch retry-safety classification
+
+- Per-profile dispatch diagnostics now classify outcomes as `safe_after_repair`, `manual_review` or `not_applicable`. Only known pre-delivery random-value storage failures qualify for retry after repair; uncertain provider-side effects remain manual-review-only to avoid duplicate messages or actions.
+- Dashboard profile cards display the classification and matching guidance. Added focused regression coverage. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Actionable per-profile Commands & Redeems diagnostics
 
 - Extended the dashboard's Commands & Redeems health panel to show the eight most recently active profiles with kind, profile ID, last outcome, failure count and the dispatch service's recovery guidance. Entries are validated and rendered exclusively through text nodes; raw event payloads remain unavailable to the UI.

@@ -195,6 +195,16 @@ class NativeDispatchService:
             item["last_outcome_guidance"] = guidance.get(
                 outcome, "Review the last outcome and current profile/provider readiness."
             )
+            # Only failures known to occur before the external side-effect
+            # boundary are marked retry-safe. Ambiguous delivery outcomes must
+            # be reviewed against provider history to avoid duplicate output.
+            item["retry_safety"] = (
+                "safe_after_repair" if outcome in {"rng_failed", "rng_unavailable"}
+                else "manual_review" if outcome in {
+                    "output_blocked", "handler_failed", "reservation_lost",
+                    "durable_dedupe_release_failed", "dispatch_internal_error",
+                } else "not_applicable"
+            )
             item["last_seen_at"] = time.time()
 
     def diagnostics_snapshot(self) -> dict[str, Any]:

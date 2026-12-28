@@ -80,6 +80,16 @@ window.LocalCastCommandRedeemHealth = (() => {
     guidance.textContent = profile.last_outcome_guidance.slice(0, 320);
     card.appendChild(guidance);
    }
+   if (["safe_after_repair", "manual_review", "not_applicable"].includes(profile.retry_safety)) {
+    const safety = document.createElement("p");
+    safety.className = "configuration-overview-muted";
+    safety.textContent = profile.retry_safety === "safe_after_repair"
+     ? "Retry guidance: safe only after repairing the reported pre-delivery issue."
+     : profile.retry_safety === "manual_review"
+      ? "Retry guidance: manual review required; verify provider history before retrying."
+      : "Retry guidance: no retry action indicated.";
+    card.appendChild(safety);
+   }
    fragment.appendChild(card);
   });
   root.replaceChildren(fragment);
@@ -101,6 +111,8 @@ window.LocalCastCommandRedeemHealth = (() => {
         (typeof profile.last_seen_at === "number" && Number.isFinite(profile.last_seen_at))) &&
        (profile.last_outcome_guidance === undefined ||
         (typeof profile.last_outcome_guidance === "string" && profile.last_outcome_guidance.length <= 500)) &&
+       (profile.retry_safety === undefined ||
+        ["safe_after_repair", "manual_review", "not_applicable"].includes(profile.retry_safety)) &&
        ["admitted", "dispatched", "output_blocked", "suppressed", "failed"]
         .every(key => validCount(profile[key]) !== null))) return null;
   return data;
