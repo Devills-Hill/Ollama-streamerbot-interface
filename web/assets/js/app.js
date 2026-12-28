@@ -1775,6 +1775,7 @@ function renderNativeTwitchEventSub(runtime){
  const retryState=data.optional_subscription_retry_state&&typeof data.optional_subscription_retry_state==="object"?data.optional_subscription_retry_state:{};
  const retryLines=Object.entries(retryState).slice(0,128).map(([key,value])=>key+" · "+(value.status||"unknown")+" · attempts "+(Number.isInteger(value.attempts)?value.attempts:0));
  diagnostics.textContent=[
+  "Runtime detail: "+(typeof data.detail==="string"&&data.detail?data.detail:"none"),
   "Connection health: "+healthStatus+" · "+healthIssue,
   "Connection transitions: "+(Number.isSafeInteger(data.connection_transition_count)?data.connection_transition_count:0),
   "Recent connection history: "+(Array.isArray(data.connection_history)?data.connection_history.slice(-8).map(item=>(item.from||"unknown")+" → "+(item.to||"unknown")+" ["+(item.category||"state_change")+"]").join(" · "):"not available"),
