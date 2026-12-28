@@ -16,6 +16,10 @@
  .actions-workbench-detail>section{min-width:0}
 }
 
+.native-subaction-row{min-width:0;transition:border-color .12s ease,background-color .12s ease}
+.native-subaction-row:focus-within{border-color:var(--accent,#6b8afd)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#6b8afd) 18%,transparent)}
+.native-subaction-heading{display:block;min-width:0;padding:7px 9px;border-radius:6px;background:var(--surface-2,rgba(127,127,127,.10));cursor:grab;overflow-wrap:anywhere}
+.native-subaction-heading:focus-visible{outline:2px solid var(--accent,#6b8afd);outline-offset:2px}
 .native-subaction-config{margin-top:8px;padding:8px;border:1px solid var(--border,#888);border-radius:8px;background:var(--surface-2,transparent)}
 .native-subaction-config>summary{cursor:pointer;font-weight:600;user-select:none}
 .native-subaction-config-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px;min-width:0}
