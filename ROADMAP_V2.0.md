@@ -1,3 +1,7 @@
+## 2026-12-28 — Correct EventSub recovery fixture fingerprint
+
+- Updated the pending-delivery restart fixture to use the SHA-256 digest of its delivery ID, matching the production history-loader integrity contract. This prevents a false degraded-state result in the recovery test. Focused test execution remains pending.
+
 ## 2026-12-28 — Repair EventSub recovery test fixture
 
 - Fixed a malformed indentation block in the pending-delivery restart regression test and initialized the bounded overflow-diagnostic fields used by the current loader. This restores test-module parseability and keeps the fixture aligned with the runtime state shape. Focused test execution is pending.
