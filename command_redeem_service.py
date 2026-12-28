@@ -141,6 +141,8 @@ class NativeDispatchService:
         # One-shot operator recovery grants are held only in memory and only
         # for deliveries proven to have failed before the handler boundary.
         self._safe_retry_grants: dict[str, tuple[str, str, float, dict[str, Any], dict[str, Any], str]] = {}
+        self._safe_retry_expired_count = 0
+        self._safe_retry_evicted_count = 0
         self._worker_error_count = 0
         self._worker_last_error_type: str | None = None
         self._worker_last_error_at: float | None = None
@@ -226,6 +228,7 @@ class NativeDispatchService:
             for expired_id in [key for key, grant in self._safe_retry_grants.items()
                                if grant[2] <= now]:
                 self._safe_retry_grants.pop(expired_id, None)
+                self._safe_retry_expired_count += 1
             grant = self._safe_retry_grants.get(event_id)
             if grant is None:
                 return False, "safe_retry_not_authorized"
@@ -260,6 +263,7 @@ class NativeDispatchService:
             for event_id, grant in list(self._safe_retry_grants.items()):
                 if grant[2] <= now:
                     self._safe_retry_grants.pop(event_id, None)
+                    self._safe_retry_expired_count += 1
                     continue
                 profile = grant[3]
                 if not isinstance(profile, dict):
@@ -294,6 +298,13 @@ class NativeDispatchService:
             worker_count = sum(worker.is_alive() for worker in self._workers)
             worker_draining = self._worker_draining
         with self._diagnostic_lock:
+            retry_now = time.monotonic()
+            expired_retry_ids = [key for key, grant in self._safe_retry_grants.items()
+                                 if grant[2] <= retry_now]
+            for expired_id in expired_retry_ids:
+                self._safe_retry_grants.pop(expired_id, None)
+                self._safe_retry_expired_count += 1
+            retry_expiries = [grant[2] - retry_now for grant in self._safe_retry_grants.values()]
             items = sorted(self._profile_diagnostics.values(),
                            key=lambda item: (item["kind"], item["profile_id"]))
             result = {"profiles": [dict(item) for item in items[:2000]],
@@ -309,6 +320,11 @@ class NativeDispatchService:
                       "worker_last_success_at": self._worker_last_success_at,
                       "worker_last_error_type": self._worker_last_error_type,
                       "worker_last_error_at": self._worker_last_error_at,
+                      "safe_retry_grants": len(retry_expiries),
+                      "safe_retry_expiring_within_60s": sum(1 for remaining in retry_expiries if remaining <= 60),
+                      "safe_retry_next_expiry_seconds": (round(min(retry_expiries), 1) if retry_expiries else None),
+                      "safe_retry_expired_total": self._safe_retry_expired_count,
+                      "safe_retry_evicted_total": self._safe_retry_evicted_count,
                       "history_status": "degraded" if self._history_error else ("enabled" if self.history_store else "disabled"),
                       "dedupe_status": dedupe_status}
             if isinstance(dedupe_snapshot, dict):
@@ -984,10 +1000,12 @@ class NativeDispatchService:
                             for expired_id in [key for key, grant in self._safe_retry_grants.items()
                                                if grant[2] <= now]:
                                 self._safe_retry_grants.pop(expired_id, None)
+                                self._safe_retry_expired_count += 1
                             if len(self._safe_retry_grants) >= 512:
                                 oldest_id = min(self._safe_retry_grants,
                                                 key=lambda key: self._safe_retry_grants[key][2])
                                 self._safe_retry_grants.pop(oldest_id, None)
+                                self._safe_retry_evicted_count += 1
                             self._safe_retry_grants[result_event_id] = (
                                 kind, profile_id, now + 600.0,
                                 outcome.get("retry_profile"), outcome.get("retry_context"),
