@@ -4926,3 +4926,9 @@
 - Added validated cumulative-month, resubscription-duration and shared-streak filters to the native Subscription trigger. These filters apply only to `channel.subscription.message` notices and require valid positive provider counters.
 - Added a dedicated Pay It Forward trigger for Twitch `channel.chat.notification` notice types `pay_it_forward` and `shared_chat_pay_it_forward`; it does not invent a separate EventSub subscription type.
 - Added editor fields and focused trigger-router/definition regressions. Tests added, not executed.
+
+## 2026-12-28 — Native Twitch follow timestamp contract
+
+- Native `channel.follow` runtime mapping now requires the EventSub v2 `followed_at` timestamp, bounds its length, parses ISO-8601 values, and rejects timestamps without an explicit timezone.
+- This prevents incomplete or ambiguous follow events from reaching native action triggers while preserving the original provider timestamp string.
+- Added regression coverage for missing, blank, malformed, oversized, and timezone-naive timestamps. Tests added, not executed.
