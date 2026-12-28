@@ -1647,7 +1647,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if key in config:
                 config[key] = _bounded_text(config[key], f"Chat notification {key}", maximum)
         if "notice_types" in config:
-            supported_notices = {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward"}
+            supported_notices = {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "unraid", "announcement", "bits_badge_tier", "charity_donation", "watch_streak", "modiversary", "gifted_drops_summary", "raid", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward", "shared_chat_announcement", "shared_chat_modiversary", "shared_chat_gifted_drops_summary"}
             values = config["notice_types"]
             if (not isinstance(values, list) or not values
                     or len(values) > len(supported_notices)
