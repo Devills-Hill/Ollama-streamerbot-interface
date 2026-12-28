@@ -1,3 +1,9 @@
+## 2026-12-28 — Expose explicit Twitch subscription lifecycle Action flags
+
+- Native subscription Action contexts now expose `subscriptionStarted` for `channel.subscribe` and `isResubscription` for `channel.subscription.message`.
+- Existing `subscriptionEnded` remains exclusive to the end event. Flags are emitted only for their exact normalized EventSub subtype and do not infer historical subscriber state.
+- Added regression assertions for subscribe, resubscription-message and subscription-end lifecycle distinctions. Tests added; not executed.
+
 ## 2026-12-28 — Improve dispatch history pagination navigation
 
 - Added First and Last controls plus a validated Go to page input to retained dispatch history.
