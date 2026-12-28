@@ -4514,9 +4514,7 @@ $("profile-create-template").onclick=async()=>{
 let setupOverview=null;
 function characterListValue(id){return $(id).value.split("\n").map(item=>item.trim()).filter(Boolean)}
 function characterExamplesValue(){
- return $("character-examples").value.split(/
----+
-/).map(block=>block.trim()).filter(Boolean).map(block=>{
+ return $("character-examples").value.split(/\n---+\n/).map(block=>block.trim()).filter(Boolean).map(block=>{
   const lines=block.split("\n");const user=lines.find(line=>line.startsWith("User:"));const character=lines.find(line=>line.startsWith("Companion:"));
   if(!user||!character)throw new Error("Each example block must contain one User: line and one Companion: line.");
   return {user:user.slice(5).trim(),character:character.slice(9).trim()};
