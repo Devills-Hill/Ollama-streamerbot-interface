@@ -9053,7 +9053,7 @@ class TwitchChatNoticeEventSubTests(unittest.TestCase):
                 "resub": None, "sub_gift": None, "community_sub_gift": None, "gift_paid_upgrade": None,
                 "prime_paid_upgrade": None, "pay_it_forward": None, "unraid": None, "announcement": None,
                 "bits_badge_tier": None, "charity_donation": None, "watch_streak": None, "modiversary": None,
-                "gifted_drops_summary": None, "source_broadcaster_user_id": None,
+                "gifted_drops_summary": None, "raid": None, "source_broadcaster_user_id": None,
                 "source_broadcaster_user_login": None, "source_broadcaster_user_name": None,
                 "source_message_id": None, "is_source_only": None}}}
 
@@ -9063,6 +9063,18 @@ class TwitchChatNoticeEventSubTests(unittest.TestCase):
         self.assertEqual(event.actor_id, "200")
         self.assertEqual(event.data["notice_type"], "sub")
         self.assertEqual(event.data["notice_data"]["sub"]["sub_tier"], "1000")
+
+    def test_raid_notice_payload_is_preserved_for_action_projection(self):
+        frame = self._frame()
+        frame["payload"]["event"]["notice_type"] = "raid"
+        frame["payload"]["event"]["raid"] = {
+            "user_id": "300", "user_login": "raider", "user_name": "Raider",
+            "viewer_count": 42,
+        }
+        event = normalize_shared_chat_raid_notification(frame, broadcaster_user_id="100")
+        self.assertEqual(event.data["notice_type"], "raid")
+        self.assertEqual(event.data["notice_data"]["raid"]["user_id"], "300")
+        self.assertEqual(event.data["notice_data"]["raid"]["viewer_count"], 42)
 
     def test_anonymous_notice_keeps_actor_identity_null(self):
         event = normalize_shared_chat_raid_notification(self._frame(anonymous=True), broadcaster_user_id="100")
