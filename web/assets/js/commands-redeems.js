@@ -917,8 +917,11 @@ async function exportProfileBackup(){
   if(!snapshot||snapshot.schema_version!==1||!Array.isArray(snapshot.profiles)
       ||snapshot.profile_count!==snapshot.profiles.length||snapshot.profiles.length>500)
    throw new Error("The server returned an invalid profile backup.");
-  const payload={format:"streamerbot-ai.commands-redeems",schema_version:1,
-   exported_at:new Date().toISOString(),profiles:snapshot.profiles.map(profile=>({...profile,enabled:false}))};
+  const safeProfiles=snapshot.profiles.map(profile=>({...profile,enabled:false}));
+  const digestBuffer=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(safeProfiles)));
+  const digest=Array.from(new Uint8Array(digestBuffer),byte=>byte.toString(16).padStart(2,"0")).join("");
+  const payload={format:"streamerbot-ai.commands-redeems",schema_version:2,
+   exported_at:new Date().toISOString(),integrity:{algorithm:"SHA-256",digest},profiles:safeProfiles};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
   const url=URL.createObjectURL(blob),link=document.createElement("a");
   link.href=url;link.download="commands-redeems-profile-backup.json";link.click();
@@ -932,10 +935,22 @@ async function importProfileBackup(file){
  if(file.size>2*1024*1024){status("Profile backup exceeds the 2 MB import limit.");return;}
  let payload;
  try{payload=JSON.parse(await file.text());}catch(_){status("Import failed: the selected file is not valid JSON.");return;}
- if(!payload||payload.format!=="streamerbot-ai.commands-redeems"||payload.schema_version!==1||!Array.isArray(payload.profiles)||payload.profiles.length>500){
+ if(!payload||payload.format!=="streamerbot-ai.commands-redeems"
+     ||![1,2].includes(payload.schema_version)||!Array.isArray(payload.profiles)||payload.profiles.length>500){
   status("Import failed: unsupported backup format or profile count (maximum 500).");return;
  }
  const drafts=payload.profiles;
+ if(payload.schema_version===2){
+  if(!payload.integrity||payload.integrity.algorithm!=="SHA-256"
+      ||typeof payload.integrity.digest!=="string"||!/^[a-f0-9]{64}$/.test(payload.integrity.digest)){
+   status("Import failed: the backup integrity record is missing or malformed.");return;
+  }
+  try{
+   const actualBuffer=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(drafts)));
+   const actual=Array.from(new Uint8Array(actualBuffer),byte=>byte.toString(16).padStart(2,"0")).join("");
+   if(actual!==payload.integrity.digest){status("Import failed: the backup checksum does not match. The file may be damaged or modified.");return;}
+  }catch(_error){status("Import failed: this browser cannot verify SHA-256 backups.");return;}
+ }
  if(!drafts.length){status("The backup contains no profiles.");return;}
  const allowedKinds=new Set(["command","redeem"]),identities=new Set();
  const invalid=drafts.find(profile=>{
