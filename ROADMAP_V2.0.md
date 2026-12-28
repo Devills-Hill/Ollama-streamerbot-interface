@@ -6503,3 +6503,7 @@
 
 ### EventSub WebSocket handshake compatibility
 - Removed the optional Origin-suppression handshake keyword from the EventSub connection factory. Twitch does not require it, and websocket-client versions differ in forwarded handshake keyword support. The connection now uses only the bounded handshake timeout.
+
+### Native Twitch AutoMod optional identity parity
+- Aligned the normalized-event runtime mapper with the provider-envelope mapper: broadcaster, moderator, and viewer IDs remain required, while login/display-name fields are optional and validated when supplied. Valid AutoMod events are no longer rejected solely because Twitch omits optional profile fields.
+- Added regression coverage for absent optional viewer, moderator, and broadcaster profile fields while preserving required participant IDs. Test added; not executed in this remote GitHub editing session.
