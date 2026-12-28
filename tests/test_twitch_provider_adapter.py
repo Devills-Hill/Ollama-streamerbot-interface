@@ -3629,7 +3629,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", account_id="channel-1", actor_id="viewer-1", occurred_at="2026-12-23T12:00:00Z",
             delivery_id="eventsub-message-1",
-            data={"message": "hello", "user_id": "viewer-1",
+            data={"message": "hello", "message_id": "message-1", "user_id": "viewer-1",
                   "user_login": "viewer", "user_name": "Viewer",
                   "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
                   "message_type": "chat", "roles": ["subscriber", "moderator"]},
