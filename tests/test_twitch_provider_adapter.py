@@ -402,6 +402,21 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertTrue(stop_returned.is_set())
             self.assertEqual(adapter.redemption_reconciliation_health()["state"], "stopped")
 
+    def test_reconciliation_thread_start_failure_clears_scheduler_state(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with patch.object(
+                threading.Thread, "start",
+                side_effect=RuntimeError("thread start unavailable"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "thread start unavailable"):
+                    adapter._start_redemption_reconciliation()
+            self.assertIsNone(adapter._redemption_reconcile_thread)
+            self.assertTrue(adapter._redemption_reconcile_stop.is_set())
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "stopped")
+            self.assertIsNone(health["next_run_at"])
+
     def test_reconciliation_restart_rejects_worker_still_stopping(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
