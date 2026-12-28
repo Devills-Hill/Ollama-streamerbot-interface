@@ -1,3 +1,8 @@
+## 2026-12-28 — Add category filtering to the Core reference browser
+
+- The Native Actions documentation browser now discovers the bounded Core catalogue's available categories on first open, exposes an accessible category selector, and combines category filtering with text search through the existing validated API. Entries remain explicitly reference-only and cannot be inserted into workflows.
+- Extended the dashboard contract test for the category selector, API parameter and change handling. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Fail closed on malformed Guest Star layout values
 
 - Native Twitch Guest Star settings mapping now validates `group_layout` as an exact plain string before set membership. JSON arrays/objects previously raised an uncaught `TypeError` instead of the mapper's documented validation `ValueError`; malformed layouts now fail closed consistently.
