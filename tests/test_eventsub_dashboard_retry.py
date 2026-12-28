@@ -63,6 +63,14 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
         self.assertIn('"Retry " + item.type', self.health_source)
         self.assertIn('api("/api/v1/twitch/eventsub/retry"', self.health_source)
 
+    def test_targeted_optional_retry_controls_reflect_active_scheduler_state(self):
+        self.assertIn('const retryActive = ["scheduled", "manual_pending", "running"].includes(retryStatus);', self.health_source)
+        self.assertIn('"Retry running · " + item.type', self.health_source)
+        self.assertIn('"Retry queued · " + item.type', self.health_source)
+        self.assertIn('"Retry scheduled · " + item.type', self.health_source)
+        self.assertIn('{ family: item.family, event_type: item.type },', self.health_source)
+        self.assertIn('      retryActive\n     );', self.health_source)
+
     def test_resolved_revocations_are_audit_only_and_hide_retry_controls(self):
         self.assertIn('"Resolved · subscription restored"', self.health_source)
         self.assertIn('item.resolved !== true', self.health_source)
