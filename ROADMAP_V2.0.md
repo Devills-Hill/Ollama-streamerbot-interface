@@ -6415,3 +6415,7 @@
 ### Channel-bound native Twitch threaded replies
 - Extended `OutboundMessage` with an optional reply channel identity and require parent message ID/channel ID to be supplied together. The native Action executor attaches the channel ID only after validating the triggering event as a Twitch chat message whose broadcaster matches the canonical channel. `TwitchChatSender` rejects missing or mismatched reply-channel context before any Helix request, preventing a valid parent ID from being reused against a different configured channel.
 - Added/updated focused contract, Action service and sender regressions. Tests added; not executed in this remote GitHub editing session.
+
+### Threaded reply compatibility guard
+- Preserved existing internal chat and command/redeem reply paths that rely on the sender's fixed configured broadcaster channel: a parent message ID may remain channel-unannotated for legacy callers, but any explicit channel ID is checked against the sender's configured channel before Helix delivery. New native Action replies always carry the verified originating channel. A channel ID without a parent remains invalid.
+- Added contract coverage for legacy parent-only replies while retaining explicit mismatch rejection tests. Tests added; not executed in this remote GitHub editing session.
