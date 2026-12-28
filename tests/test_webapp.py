@@ -1146,6 +1146,7 @@ class WebSettingsTests(unittest.TestCase):
         )
         self.assertEqual(webapp.safe_settings(), {
             "action_allowlist_json": "[]",
+            "native_twitch_viewer_lookup_enabled": True,
         })
 
     def test_safe_settings_migrates_retired_personality_preset(self):
