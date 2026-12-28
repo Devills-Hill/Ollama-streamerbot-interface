@@ -4076,3 +4076,9 @@
 - Required-chat recovery now tags each running attempt with an opaque ownership token and verifies that token before publishing success, authentication failures, shutdown state, or transient retry outcomes. A late attempt can no longer clear or overwrite a replacement retry claim in the same session.
 - Required-chat diagnostics omit the internal token, matching the optional-subscription retry boundary.
 - Added regression coverage for stale authentication failure and stale successful completion. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate required Twitch chat recovery confirmations
+
+- Required-chat recovery now accepts only plain reconciliation result/record containers and requires exactly one enabled confirmation whose desired type, version and condition match the requested contract and whose subscription ID is present. Missing, duplicate, malformed or mismatched confirmations remain unavailable and follow the normal retry path.
+- Added regression coverage for mismatched confirmation identity and hostile mapping subclasses; updated the stale-claim success fixture to use the confirmed record contract. Tests added but not executed in the remote GitHub editing workflow.
