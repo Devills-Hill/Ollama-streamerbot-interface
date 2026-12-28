@@ -17,6 +17,41 @@ from pathlib import Path
 from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
+class StartupArchiveSynchronizationRetryTests(unittest.TestCase):
+    def test_next_startup_repairs_archive_after_first_sync_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "active.json"
+            source = ActionInvocationJournal(active)
+            source.record("retry-archive-job", "retry-action", "default", "pending", idempotency_key="retry-key")
+            source.record("retry-archive-job", "retry-action", "default", "running")
+            exported = source.export_idempotency_archive()
+            archive_path = root / "external" / "idempotency.json"
+            archive_path.parent.mkdir(mode=0o700)
+            journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
+            journal.bootstrap_configured_idempotency_archive(exported)
+
+            with patch.object(
+                journal, "_write_configured_idempotency_archive",
+                side_effect=OSError("injected archive storage failure"),
+            ):
+                with self.assertRaisesRegex(OSError, "archive storage failure"):
+                    journal.reconcile_startup()
+
+            self.assertEqual(
+                next(item for item in journal.snapshot()["records"]
+                     if item["job_id"] == "retry-archive-job")["status"],
+                "interrupted",
+            )
+            recovered = journal.reconcile_startup()
+            self.assertEqual(recovered["status"], "clear")
+            self.assertEqual(recovered["interrupted_count"], 0)
+            self.assertEqual(
+                journal.find_by_idempotency_key("retry-key")["status"],
+                "interrupted",
+            )
+
+
 class StartupReconciliationArchiveSynchronizationTests(unittest.TestCase):
     def test_reconcile_startup_updates_configured_idempotency_archive(self):
         with tempfile.TemporaryDirectory() as directory:
