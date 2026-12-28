@@ -13,6 +13,7 @@ class CommandEventObserverTests(unittest.TestCase):
             "display_name": "!hello",
             "enabled": True,
             "mode": "fixed_template",
+            "template": "Hello {user}",
         }
 
     def test_valid_event_matches_without_exposing_viewer_content(self):
@@ -88,6 +89,15 @@ class CommandEventObserverTests(unittest.TestCase):
             observe_command_event({"command": "!hello"}, self.catalog, None)["status"],
             "invalid_profiles",
         )
+        self.assertEqual(
+            observe_command_event({"command": "!hello"}, self.catalog, [{}] * 2001)["status"],
+            "invalid_profiles",
+        )
+
+    def test_matching_but_invalid_saved_profile_is_not_reported_ready(self):
+        invalid = dict(self.profile, template="")
+        result = observe_command_event({"command": "!hello"}, self.catalog, [invalid])
+        self.assertEqual(result, {"status": "invalid_profile"})
 
 
 if __name__ == "__main__":

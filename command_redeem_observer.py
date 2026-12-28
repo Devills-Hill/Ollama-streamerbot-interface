@@ -5,11 +5,12 @@ from typing import Any
 
 from command_redeem_catalog import normalize_command_catalog, resolve_discovered_command_profile
 from command_redeem_dispatch import validate_command_triggered
+from command_redeem_profiles import validate_profile
 
 
 def observe_command_event(data: Any, commands: Any, profiles: Any) -> dict[str, Any]:
     """Correlate one event with a saved profile without dispatching or retaining text."""
-    if not isinstance(profiles, list):
+    if type(profiles) is not list or len(profiles) > 2000:
         return {"status": "invalid_profiles"}
     if not isinstance(commands, list):
         return {"status": "catalog_unavailable"}
@@ -21,6 +22,13 @@ def observe_command_event(data: Any, commands: Any, profiles: Any) -> dict[str, 
         return {"status": "malformed_event_or_catalog"}
     if profile is None:
         return {"status": "unmatched_or_ambiguous"}
+    try:
+        # Observation is a readiness signal, so a matching ID alone is not
+        # enough: prove the saved draft satisfies the same schema the live
+        # dispatch path enforces before reporting it as usable.
+        profile = validate_profile(profile)
+    except (TypeError, ValueError):
+        return {"status": "invalid_profile"}
 
     # Report provenance from the actual uniquely matched catalog entry. Do not
     # infer it from the saved profile ID: legacy drafts can have canonical IDs.

@@ -3081,3 +3081,9 @@
 
 - Streamer.bot GetCommands discovery now requires a bounded nonempty command name, validates provider IDs against the canonical profile identity alphabet, and rejects case-insensitive duplicate provider IDs. Invalid catalogs are marked unavailable during capability discovery rather than being treated as usable and failing later during event correlation.
 - Added focused discovery validation regressions for valid ID-less legacy entries, missing names, malformed IDs and duplicate IDs. Tests added, not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Validate saved profiles in native command observation
+
+- Native Streamer.bot command observation now validates the uniquely matched saved profile against the dispatch schema before reporting it as correlated. Invalid drafts are surfaced as `invalid_profile` rather than a false-ready match; profile snapshots are bounded to the same 2,000-entry runtime limit.
+- Added focused regressions for invalid matching drafts and oversized profile collections. Tests added, not executed in the connector-only workflow.
