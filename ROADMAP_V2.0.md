@@ -3785,3 +3785,9 @@
 
 - Added `core.arguments.exists`, which checks the current/inherited invocation argument frames, stores a boolean in an execution variable and publishes `{name, exists}`.
 - Registered the action in the definition allowlist and exposed its editor/palette entry with focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add Native Action invocation-argument type lookup
+
+- Added `core.arguments.get-type`, distinguishing missing, null, boolean, number, string, array, object and other values without confusing booleans with numbers.
+- Registered the action, added its dashboard editor/palette/help and regression coverage for runtime, definition and dashboard. Tests added, not executed.
