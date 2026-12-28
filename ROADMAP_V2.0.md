@@ -1,3 +1,7 @@
+## 2026-12-28 — Consistent broadcaster-token policy
+
+- Normalized remaining channel mutation credential checks to printable ASCII, closing the same Unicode-token gap across language, tag, category, branded-content and related Helix mutations. Added regression coverage; tests not executed.
+
 ## 2026-12-28 — Branded-content token enforcement
 
 - Corrected the branded-content mutation to consistently reject non-ASCII and control characters in broadcaster tokens before network access. Regression coverage retained/added; tests not executed.
