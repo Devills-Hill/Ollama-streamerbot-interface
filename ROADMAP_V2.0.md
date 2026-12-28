@@ -1,3 +1,9 @@
+## 2026-12-28 — Twitch recovery action completion refresh
+
+- A successful manual EventSub subscription retry now forces a fresh runtime-health read so operators see updated unavailable/queued counts and subscription state without waiting for the normal dashboard polling cycle.
+- Forced refreshes requested during an in-flight health read are coalesced and run immediately after that read completes, preserving the existing single-request guard and polling throttle.
+- Updated the dashboard asset version. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Twitch recovery controls reflect actual subscription state
 
 - Runtime health now exposes a small, allowlisted subscription recovery summary: required chat state, count of unavailable optional subscriptions, queued optional retries and required-chat retry state. Raw provider error/reason strings are not forwarded.

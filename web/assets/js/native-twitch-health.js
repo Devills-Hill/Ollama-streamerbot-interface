@@ -1,6 +1,7 @@
 /* Read-only native Twitch transport and recovery worker health panel. */
 window.LocalCastTwitchHealth = (() => {
  let inFlight = false;
+ let refreshRequested = false;
  let lastRefresh = 0;
  const refreshIntervalMs = 15000;
  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -83,6 +84,7 @@ window.LocalCastTwitchHealth = (() => {
        : "No recovery scheduled: " + retry.reason;
       button.textContent = retry.scheduled ? "Scheduled" : original;
       if (!retry.scheduled) button.disabled = false;
+      if (retry.scheduled) void refresh(api, true);
      } catch (error) {
       statusMessage.textContent = error && error.status === 409
        ? "The EventSub session is not ready, or recovery is already queued."
@@ -144,8 +146,12 @@ window.LocalCastTwitchHealth = (() => {
       count(reconciliation.consecutive_failures) === null) return null;
   return { transport, reconciliation, admission, recovery_summary: recovery, subscription_recovery: subscriptionRecovery };
  }
- async function refresh(api) {
-  if (inFlight || Date.now() - lastRefresh < refreshIntervalMs) return;
+ async function refresh(api, force = false) {
+  if (inFlight) {
+   if (force) refreshRequested = true;
+   return;
+  }
+  if (!force && Date.now() - lastRefresh < refreshIntervalMs) return;
   inFlight = true;
   lastRefresh = Date.now();
   try {
@@ -157,6 +163,10 @@ window.LocalCastTwitchHealth = (() => {
    render("Unavailable", null);
   } finally {
    inFlight = false;
+   if (refreshRequested) {
+    refreshRequested = false;
+    window.setTimeout(() => { void refresh(api, true); }, 250);
+   }
   }
  }
  return Object.freeze({ refresh });
