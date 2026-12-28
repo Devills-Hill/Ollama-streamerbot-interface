@@ -7494,6 +7494,59 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
                      "config": {"event_name": "workflow.ready"}}, event,
                 ))
 
+    def test_global_variable_triggers_reject_malformed_event_metadata(self):
+        router = NativeActionTriggerRouter()
+        base = {
+            "name": "viewer.score", "scope": "global",
+            "operation": "updated", "persisted": True,
+        }
+        trigger = {
+            "type": "global.variable.changed", "enabled": True, "config": {},
+        }
+        for field, value in (
+            ("name", ""), ("name", "  "), ("name", "bad\\nname"),
+            ("name", "x" * 257), ("name", 42),
+            ("scope", "channel"), ("scope", None),
+            ("operation", "cleared"), ("operation", None),
+            ("persisted", "true"), ("persisted", None),
+        ):
+            data = dict(base)
+            data[field] = value
+            event = NormalizedEvent(
+                provider="native", platform="native", event_type="global.variable.changed",
+                channel_id=None, account_id=None, actor_id=None,
+                occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"bad-variable-{field}-{type(value).__name__}",
+                data=data,
+            )
+            with self.subTest(field=field, value=value):
+                self.assertFalse(router._matches(trigger, event))
+
+    def test_global_variable_specific_triggers_enforce_event_scope_and_operation(self):
+        router = NativeActionTriggerRouter()
+        cases = (
+            ("global.variable.created", "global", "created"),
+            ("global.variable.updated", "global", "updated"),
+            ("global.variable.deleted", "global", "deleted"),
+            ("user.global.variable.updated", "user", "updated"),
+        )
+        for event_type, scope, operation in cases:
+            trigger = {
+                "type": event_type, "enabled": True, "config": {},
+            }
+            event = NormalizedEvent(
+                provider="native", platform="native", event_type="global.variable.changed",
+                channel_id=None, account_id=None, actor_id=None,
+                occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"variable-{event_type}",
+                data={"name": "viewer.score", "scope": scope,
+                      "operation": operation, "persisted": False,
+                      **({"user_identity": {"platform": "twitch", "actor_id": "123"}}
+                         if scope == "user" else {})},
+            )
+            with self.subTest(event_type=event_type):
+                self.assertTrue(router._matches(trigger, event))
+
     def test_non_twitch_event_also_gets_provider_neutral_metadata(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
