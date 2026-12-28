@@ -5035,3 +5035,5 @@
 - Added deterministic tests for active/no-campaign responses, request identity, amount preservation, malformed provider payloads, authorization/rate-limit errors and preflight input validation. Tests added, not executed.
 
 - Corrected malformed newline escapes in the Twitch command/reward response prompt; awaiting rebuild to verify runtime boot.
+
+- Fixed another malformed newline literal in the Twitch command/redeem AI event-data prompt so the headless runtime can import cleanly.
