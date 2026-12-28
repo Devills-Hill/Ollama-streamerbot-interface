@@ -4051,3 +4051,5 @@
 - Added regression coverage asserting malformed cooldown configuration short-circuits both callbacks across both code paths. Static ordering checks passed; Python tests were not executed remotely.
 
 - Hardened AutoMod EventSub normalization: reject custom mapping/string/integer subclasses in participant details, message bodies, decision statuses and hold levels before event dispatch.
+
+- Hardened optional EventSub reconciliation contracts: exact built-in list/dict structures and string identities are required before copying or merging provider subscription specifications.
