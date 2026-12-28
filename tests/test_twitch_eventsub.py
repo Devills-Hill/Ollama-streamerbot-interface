@@ -1384,6 +1384,20 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(result["channel.subscription.message"]["status"], "enabled")
         self.assertEqual(result["channel.subscription.end"]["status"], "enabled")
 
+    def test_unknown_notification_type_is_ignored_and_counted(self):
+        client = object.__new__(TwitchEventSubWebSocketClient)
+        client._notification_lock = threading.RLock()
+        client._notification_unsupported = 0
+        client._notification_last_unsupported_type = ""
+        client._handle_frame(
+            {"metadata": {"message_type": "notification",
+                          "subscription_type": "channel.future.event"},
+             "payload": {"event": {"sensitive": "not retained"}}},
+            update_activity=False,
+        )
+        self.assertEqual(client._notification_unsupported, 1)
+        self.assertEqual(client._notification_last_unsupported_type, "channel.future.event")
+
     def test_parse_validates_json_envelope_and_frame_size(self):
         parsed = parse_eventsub_frame(json.dumps(self.frame()))
         self.assertEqual(parsed["metadata"]["message_id"], "delivery-1")
