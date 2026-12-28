@@ -6900,7 +6900,7 @@ class TwitchRedemptionDeliveryRecoveryEndpointTests(unittest.TestCase):
         status, body, _ = self._post({"action": "retry_recovery"})
         self.assertEqual(status, 503)
         self.assertIn("error", body)
-\n
+
 
 
 class TwitchRedemptionDeliveryRecoveryDashboardTests(unittest.TestCase):
