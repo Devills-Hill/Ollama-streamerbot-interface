@@ -1,3 +1,8 @@
+### Surface Native Actions execution outcomes
+- The authenticated queue snapshot API now supports an explicit `include_completed=true|false` query, preserving the lightweight active-only default and rejecting malformed/duplicate flags.
+- Native Actions pending panel now displays the 12 most recent retained terminal outcomes alongside active executions, including completed, failed, cancelled, timed-out, unsupported and disabled results.
+- Added regression coverage for API authentication/query contract and dashboard outcome rendering. Tests added but not executed in this remote editing session.
+
 ### Surface successful Native Actions dispatch in activity
 - Headless runtime now records a bounded, content-free activity entry when a normalized provider event successfully admits one or more Native Actions. Empty matches and rejected dispatches do not create misleading activity entries.
 - Added regression coverage for admission counts, no-match behavior, and exclusion of private chat text. Tests added but not executed in this remote editing session.
