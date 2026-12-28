@@ -16,7 +16,7 @@ const editor = editorStart >= 0 && editorEnd > editorStart
 
 test("every registered Core executor is represented in the action editor", () => {
   assert.notEqual(editor, "", "action editor renderSteps block must be discoverable");
-  const registered = [...runtime.matchAll(/registry\\.register\\("(core\\.[^"]+)"/g)]
+  const registered = [...runtime.matchAll(/registry\.register\("(core\.[^"]+)"/g)]
     .map((match) => match[1]);
   assert.ok(registered.length > 0, "Core executor registrations must be discoverable");
   const missing = [...new Set(registered)].filter((type) =>
