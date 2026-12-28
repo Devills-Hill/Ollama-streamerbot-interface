@@ -4429,6 +4429,32 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [record])
             self.assertEqual(diagnostic["optional_recovery_history"], [record])
 
+    def test_recovery_progress_setter_rejects_custom_types_and_oversized_windows(self):
+        client = self.make_client()
+        class ProgressDict(dict):
+            pass
+        class CursorString(str):
+            pass
+        class RewardIdString(str):
+            pass
+        class TimestampInt(int):
+            pass
+
+        valid = {"cursor": "cursor", "first_seen": 1, "last_seen": 2}
+        invalid_inputs = [
+            (RewardIdString("123"), valid),
+            ("123", ProgressDict(valid)),
+            ("123", {"cursor": CursorString("cursor"), "first_seen": 1, "last_seen": 2}),
+            ("123", {"cursor": "cursor", "first_seen": TimestampInt(1), "last_seen": 2}),
+            ("123", {"cursor": "cursor", "first_seen": 1, "last_seen": 10**1000}),
+            ("123", {"cursor": "cursor", "first_seen": True, "last_seen": 2}),
+        ]
+        for reward_id, progress in invalid_inputs:
+            with self.subTest(reward_id_type=type(reward_id).__name__,
+                              progress_type=type(progress).__name__):
+                self.assertFalse(client.set_redemption_recovery_progress(reward_id, progress))
+        self.assertEqual(client.diagnostics()["redemption_recovery_progress"], {})
+
     def test_recovery_progress_setter_rejects_non_ascii_reward_ids(self):
         client = self.make_client()
         self.assertFalse(client.set_redemption_recovery_progress("١٢٣", {
