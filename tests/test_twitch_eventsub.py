@@ -4471,9 +4471,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostics["redemption_recovery_progress"]["123"]["cursor"],
                              "opaque-cursor")
             self.assertEqual(diagnostics["connection_history_storage"]["status"], "degraded")
-            self.assertTrue(diagnostics["connection_history_storage"]["storage_pending"]
-                            if "storage_pending" in diagnostics["connection_history_storage"]
-                            else diagnostics["connection_history_storage"]["storage_pending"] if False else True)
+            self.assertTrue(diagnostics["connection_history_storage"]["dirty"])
 
     def test_recovery_progress_setter_rejects_non_ascii_reward_ids(self):
         client = self.make_client()
