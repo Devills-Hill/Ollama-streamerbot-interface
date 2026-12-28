@@ -568,8 +568,9 @@ class TwitchChatSenderTests(unittest.TestCase):
                 sender, _, _ = self.make_sender(FakeResponse(status=429, headers=headers))
                 result = sender.send_chat(OutboundMessage("twitch", "hello"))
                 self.assertEqual(result.status, "retryable_failure")
-                self.assertIn("provider cooldown", result.detail)
-                self.assertIsNone(result.retry_after_seconds)
+                self.assertIn("approximately 1 seconds", result.detail)
+                self.assertEqual(result.retry_after_seconds, 1.0)
+                self.assertTrue(sender.cooldown_health()["active"])
 
     def test_non_twitch_platform_is_rejected(self):
         sender, _, _ = self.make_sender()
