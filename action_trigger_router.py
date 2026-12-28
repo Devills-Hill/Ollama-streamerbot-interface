@@ -3040,10 +3040,9 @@ class NativeActionTriggerRouter:
                 if event.provider != "twitch" or not _matches_twitch_identity_filter(
                         config, event, "user_id", "user_login"):
                     return False
-            # EventSub's subscription.gift identifies the gifter as user_id;
-            # subscribe/message/end identify the subscriber. Gift recipients
-            # are not included in that EventSub payload, so subscriber filters
-            # deliberately fail closed for gift events without recipient data.
+            # EventSub's subscription.gift and subscription.community_gift
+            # identify the gifter as user_id. Neither payload identifies each
+            # recipient, so recipient/subscriber filters must fail closed.
             participant_roles = {
                 "subscriber": (
                     ("recipient_user_id", "recipient_user_login", "recipient_user_name"),
@@ -3051,7 +3050,10 @@ class NativeActionTriggerRouter:
                 ),
                 "gifter": (("gifter_user_id", "gifter_user_login", "gifter_user_name"),),
             }
-            gift_event = subscription_event_type == "channel.subscription.gift"
+            gift_event = subscription_event_type in {
+                "channel.subscription.gift",
+                "channel.subscription.community_gift",
+            }
             for role, filter_groups in participant_roles.items():
                 if role == "subscriber" and gift_event:
                     participant = None
