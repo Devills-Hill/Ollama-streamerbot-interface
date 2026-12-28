@@ -6260,3 +6260,8 @@
 ### Overflow recovery incomplete-reward fairness
 - The durable reward-catalog cursor now advances only after a reward's history scan completes. Invalid/repeated pagination cursors, unavailable resume checkpoints, and page-limit exhaustion leave the catalog cursor on the incomplete reward so the next reconciliation cycle resumes it rather than rotating past it until the catalog wraps.
 - Added a focused regression for an invalid Helix pagination cursor. Test added; not executed in this remote GitHub editing session.
+
+
+### Safe retry grant concurrency
+- One-shot operator retry grants now reserve their provider delivery identity while a retry is being submitted. Concurrent requests for the same grant receive `safe_retry_in_progress` rather than racing the queue/dedupe transition; the reservation is always released on every return or exception path.
+- Added a threaded regression proving only one concurrent caller can submit a grant. Test added; not executed in this remote GitHub editing session.
