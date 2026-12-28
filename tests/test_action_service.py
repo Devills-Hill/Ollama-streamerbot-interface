@@ -346,6 +346,62 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_local_signal_wait_assigns_payload_variables_atomically(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                service.local_signal_broker.wait = lambda *args: {
+                    "firstValue": 10,
+                    "invalid key": 20,
+                }
+                receiver = ExecutionContext(
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                received = service.executors.get("signal.wait")(
+                    {"name": "workflow.ready", "timeout_ms": 100},
+                    receiver, threading.Event(),
+                )
+                self.assertEqual(
+                    received.error,
+                    "Local signal arguments could not be assigned to execution variables.",
+                )
+                self.assertFalse(receiver.variables.lookup("firstValue").found)
+                self.assertFalse(receiver.variables.lookup("signalTimeout").found)
+                self.assertFalse(receiver.variables.lookup("hasResult").found)
+            finally:
+                service.shutdown()
+
+    def test_local_signal_wait_preserves_existing_variables_when_overwrite_disabled(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                service.local_signal_broker.wait = lambda *args: {
+                    "count": 99, "newCount": 4,
+                }
+                receiver = ExecutionContext(
+                    variables={"count": 3},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                received = service.executors.get("signal.wait")(
+                    {"name": "workflow.ready", "timeout_ms": 100,
+                     "overwrite_variables": False},
+                    receiver, threading.Event(),
+                )
+                self.assertTrue(received.has_result)
+                self.assertEqual(receiver.lookup("count").value, 3)
+                self.assertEqual(receiver.lookup("newCount").value, 4)
+                self.assertFalse(receiver.lookup("signalTimeout").value)
+            finally:
+                service.shutdown()
+
     def test_default_service_executes_core_scope_actions_from_saved_definition(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
