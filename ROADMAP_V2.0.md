@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce strict native argument and variable mutation inputs
+
+- Native `argument.set` now requires exactly its documented `name` and `value` fields. Native `variable.increment` accepts only `name` and optional `amount`; both reject non-mapping configuration and unknown keys with controlled execution outcomes before mutating context.
+- Added regression coverage proving unexpected fields and malformed configuration do not create or alter values. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Validate native Random Number provider output
 
 - The Random Number executor now validates injected source results before publishing them into action variables. Float mode accepts only finite numeric values in `[0, 1)`; integer mode accepts only non-boolean integers within the requested inclusive range. Provider exceptions and invalid outputs become controlled execution failures, without writing partial result variables.
