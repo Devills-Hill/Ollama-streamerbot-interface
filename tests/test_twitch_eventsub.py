@@ -980,6 +980,21 @@ class TwitchEventSubTests(unittest.TestCase):
         normalized = normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
         self.assertTrue(normalized.data["gifter_is_sub_tenure"])
 
+    def test_resubscription_requires_duration_months_and_bounds_streak(self):
+        frame = self._subscription_frame("channel.subscription.message")
+        event = frame["payload"]["event"]
+        event.pop("duration_months")
+        with self.assertRaisesRegex(TwitchEventSubError, "message details are incomplete"):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
+        frame = self._subscription_frame("channel.subscription.message")
+        event = frame["payload"]["event"]
+        event["streak_months"] = 3
+        event["cumulative_months"] = 2
+        event["duration_months"] = 1
+        with self.assertRaisesRegex(TwitchEventSubError, "streak cannot exceed cumulative"):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
     def test_subscription_duration_months_must_be_positive(self):
         frame = self._subscription_frame("channel.subscription.end")
         frame["payload"]["event"]["duration_months"] = 0
