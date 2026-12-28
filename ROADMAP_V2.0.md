@@ -5587,3 +5587,9 @@
 - Exposed bounded retry-attempt/admission counters, last retry outcome and timestamps, plus the transport batch size in the combined native Twitch health payload.
 - Retry outcome is allow-listed and timestamps are finite/nonnegative validated; malformed diagnostic values fail closed without leaking arbitrary transport data.
 - Added regression coverage for valid retry telemetry and hostile/malformed values. Tests added, not executed.
+
+
+### Twitch EventSub retry health dashboard
+- Added retry attempt/admission totals, latest outcome, attempt/success timestamps and bounded batch size to the native Twitch runtime health panel.
+- Dashboard validation now requires the sanitized retry telemetry contract and rejects unknown outcomes, unsafe counters or invalid timestamps before rendering.
+- Browser tests and syntax checks were not run in this remote GitHub editing session.
