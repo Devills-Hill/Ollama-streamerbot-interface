@@ -6614,3 +6614,5 @@
 - Added a focused editor regression assertion. Test added; not executed in this remote GitHub editing session.
 
 - Hardened the focused Twitch test runner again: it now imports top-level test modules directly and builds suites from test classes/methods, avoiding `unittest.loadTestsFromName` package resolution in the container.
+
+- Reworked the focused Twitch test runner to load the three test modules directly from their file paths, bypassing Python package-name resolution entirely; module objects are cached for the selected test targets.
