@@ -10933,7 +10933,17 @@ async function refreshTwitchBroadcasterOAuthStatus(){
      +(result.missing_required_scopes?.length?"Missing required permissions: "+result.missing_required_scopes.join(", ")+". Reauthorize to add them.":"Required broadcaster permissions granted.")
      +(result.missing_optional_scopes?.length?" Optional capabilities unavailable until reauthorized: "+result.missing_optional_scopes.join(", ")+".":"")
    :(result.configured?"Application credentials ready; broadcaster authorization required.":"Configure Twitch application credentials first.");
-  $("twitch-broadcaster-oauth-connect").disabled=result.connected&&!(result.missing_required_scopes?.length);
+  const broadcasterIdField=$("twitch-broadcaster-user-id");
+  if(result.connected&&/^\d{1,32}$/.test(String(result.user_id||""))){
+   const current=broadcasterIdField.value.trim();
+   if(!current||current===String(result.configured_broadcaster_user_id||"")){
+    broadcasterIdField.value=String(result.user_id);
+    const editState=$("connection-settings-edit-state");
+    if(editState)editState.textContent="Broadcaster channel ID loaded from Twitch authorization; save connection settings to apply it.";
+   }
+  }
+  const broadcasterMatches=Boolean(result.connected&&result.configured_broadcaster_user_id&&result.user_id===result.configured_broadcaster_user_id);
+  $("twitch-broadcaster-oauth-connect").disabled=broadcasterMatches&&!(result.missing_required_scopes?.length);
   $("twitch-broadcaster-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load broadcaster authorization: "+error.message}
 }
