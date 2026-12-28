@@ -237,7 +237,7 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             transaction = store.create(session_binding=binding)
             record_path = next(Path(directory).glob("twitch-oauth-pending-*.json"))
             record = json.loads(record_path.read_text(encoding="utf-8"))
-            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", self.redirect_uri), \
+            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \
                  patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", store), \
                  patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
                  patch.object(webapp, "append_audit_event"):
