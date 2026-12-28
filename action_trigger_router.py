@@ -2564,6 +2564,15 @@ class NativeActionTriggerRouter:
                             or not isinstance(optional_amount.get("currency"), str)
                             or not re.fullmatch(r"[A-Z]{3}", optional_amount["currency"], flags=re.ASCII)):
                         return False
+                    decimals = optional_amount.get("decimal_places")
+                    if ("decimal_places" in optional_amount
+                            and (isinstance(decimals, bool) or not isinstance(decimals, int)
+                                 or not 0 <= decimals <= 4)):
+                        return False
+                    primary_decimals = amount.get("decimal_places")
+                    if ("decimal_places" in optional_amount and "decimal_places" in amount
+                            and decimals != primary_decimals):
+                        return False
             if "currency" in config and (
                     not isinstance(config["currency"], str)
                     or not re.fullmatch(r"[A-Z]{3}", config["currency"], flags=re.ASCII)
