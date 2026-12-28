@@ -3779,3 +3779,9 @@
 
 - Added a no-configuration dashboard editor for `core.arguments.clear-arguments`, documenting that only the current invocation frame is cleared and inherited arguments remain accessible.
 - Added dashboard source regression coverage. Test added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Add Native Action invocation-argument existence check
+
+- Added `core.arguments.exists`, which checks the current/inherited invocation argument frames, stores a boolean in an execution variable and publishes `{name, exists}`.
+- Registered the action in the definition allowlist and exposed its editor/palette entry with focused runtime, definition and dashboard regression coverage. Tests added, not executed.
