@@ -652,7 +652,7 @@ class NativeDispatchService:
         canonical_id = f"twitch:{channel_id}:command:{command_key}"
         matches = [
             item for item in profiles
-            if isinstance(item, dict) and item.get("kind") == "command"
+            if type(item) is dict and item.get("kind") == "command"
             and item.get("id") == canonical_id
             and isinstance(item.get("display_name"), str)
             and item["display_name"].strip().casefold() == command.casefold()
