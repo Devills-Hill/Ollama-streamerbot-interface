@@ -5843,6 +5843,7 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
         )
         mapped = normalized_twitch_event_to_runtime(hold)
         self.assertEqual(mapped["type"], "AutoModMessageHold")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["automod"]["message"]["text"], "held content")
         update = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="automod.message.update",
@@ -5852,6 +5853,7 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
         )
         mapped = normalized_twitch_event_to_runtime(update)
         self.assertEqual(mapped["type"], "AutoModMessageUpdate")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["automod"]["status"], "denied")
 
     def test_automod_decision_rejects_non_string_and_unhashable_status_values(self):
