@@ -1,3 +1,8 @@
+## 2026-12-28 — Numeric-leading execution interpolation names
+
+- Aligned template token parsing with the execution scope's accepted variable/argument names: tokens such as `${123viewer}` and `${7score}` now resolve instead of being silently left uninterpolated. Added a focused regression test.
+- Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce canonical array indexes in dotted event paths
 
 - Shared execution-value resolution now rejects leading-zero and signed array indexes (for example `01` and `+1`), matching the native Core object-path contract and avoiding multiple textual paths resolving to the same array element. Added focused regression coverage for valid and invalid forms.
