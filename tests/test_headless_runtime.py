@@ -7881,4 +7881,4 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
         try:
             self.assertIs(runtime.command_redeem_profile_store, profiles)
         finally:
-            runtime.shutdown()
+            runtime.stop()
