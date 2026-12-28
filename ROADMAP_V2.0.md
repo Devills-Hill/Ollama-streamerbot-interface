@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep history current after safe replay
+
+- After a safe retry is accepted, the dashboard now reloads the current dispatch-history page as well as profile diagnostics, removing stale recovery affordances and showing the latest recorded outcome without requiring a manual refresh.
+- Added a focused dashboard contract assertion. Tests were added but not executed in this remote editing session.
+
 ## 2026-12-28 — Explain dispatch outcomes and recovery state in history
 
 - Dispatch history now gives operators a concise explanation for each known outcome and distinguishes live safe-retry grants from manual-review and no-retry states. Only an unexpired candidate confirmed by the runtime enables the direct safe-retry action; dispatched or handler-failed events are never presented as safe to replay.
