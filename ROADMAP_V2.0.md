@@ -6652,3 +6652,5 @@
 - Fixed seven malformed multi-line `patch()` continuations in the focused Twitch runtime test module; runner can now proceed past Python parsing.
 - Tightened the Twitch connection test runner to exercise connection/lifecycle cases rather than the entire 166-test adapter contract class; refreshed three stale assertions for adapter fencing and expanded allowlisted diagnostics.
 - Fixed Native Twitch lifecycle reporter retention across failed shutdown retries and made the focused test runner print concise failure/error names instead of full tracebacks.
+
+- Tightened the focused Native Twitch connection runner to standalone lifecycle/diagnostics cases and refreshed test fixtures for explicit normalized-event identity fields and numeric Twitch user IDs. Updated adapter worker-stop mocks and lifecycle expectations. Tests not yet executed in this remote editing session.
