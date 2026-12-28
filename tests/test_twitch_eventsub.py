@@ -2206,7 +2206,7 @@ class TwitchEventSubTests(unittest.TestCase):
     def test_subscription_rejects_empty_or_multiple_acknowledgements(self):
         for records in ([], [{
             "id": "sub-1", "status": "enabled", "type": "channel.chat.message",
-            "version": "1", "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "version": "1", "condition": {"broadcaster_user_id": "12345", "user_id": "67890"},
             "transport": {"method": "websocket", "session_id": "session-1"},
         }, {
             "id": "sub-2", "status": "enabled", "type": "channel.chat.message",
@@ -2319,7 +2319,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
                 raise AssertionError("Production reconciliation path must be used")
         subscriptions = ReconciledSubscriptions()
         client = TwitchEventSubWebSocketClient(
-            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            broadcaster_user_id="12345", bot_user_id="67890",
             subscription_client=subscriptions, on_event=lambda event: True,
         )
         result = client._subscribe("fresh-session")
@@ -2493,22 +2493,30 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         }
 
     def test_initial_welcome_subscribes_chat_and_stream_lifecycle(self):
-        result = self.client._subscribe("session-1")
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="12345", bot_user_id="67890",
+            subscription_client=self.subscriptions,
+            on_event=self.events.append,
+            on_status=lambda state, detail="": self.statuses.append((state, detail)),
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            clock=lambda: 100.0, sleeper=lambda delay: None,
+        )
+        result = client._subscribe("session-1")
         self.assertEqual(self.subscriptions.sessions[0], {
-            "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
+            "broadcaster_user_id": "12345", "bot_user_id": "67890",
             "session_id": "session-1",
         })
         self.assertEqual(self.subscriptions.lifecycle, {
-            "broadcaster_user_id": "channel-1", "session_id": "session-1",
+            "broadcaster_user_id": "12345", "session_id": "session-1",
         })
         self.assertEqual([item["type"] for item in result["stream_lifecycle"]],
                          ["stream.online", "stream.offline"])
         self.assertEqual(self.subscriptions.follow, {
-            "broadcaster_user_id": "channel-1", "moderator_user_id": "bot-1",
+            "broadcaster_user_id": "12345", "moderator_user_id": "67890",
             "session_id": "session-1",
         })
         self.assertEqual(result["follows"]["type"], "channel.follow")
-        self.assertEqual(self.subscriptions.raid, {"broadcaster_user_id": "channel-1", "session_id": "session-1"})
+        self.assertEqual(self.subscriptions.raid, {"broadcaster_user_id": "12345", "session_id": "session-1"})
         self.assertEqual(result["raids"]["type"], "channel.raid")
 
     def test_welcome_extracts_session_and_timeout(self):
@@ -5258,7 +5266,8 @@ class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
         self.assertTrue(entered.wait(timeout=1))
         client.stop(timeout=0.01)
         self.assertEqual(client.state, "stopping")
-        self.assertFalse(client.start())
+        with self.assertRaisesRegex(RuntimeError, "still shutting down"):
+            client.start()
         release.set()
         first_thread = client._thread
         first_thread.join(timeout=1)
