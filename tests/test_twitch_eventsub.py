@@ -9375,7 +9375,7 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
     def test_guest_star_settings_update_normalizes_bounded_settings(self):
         from twitch_eventsub import normalize_guest_star_notification
         frame = self._frame("channel.guest_star_settings.update", {
-            "session_id": None, "guest_user_id": None,
+            "session_id": None, "guest_user_id": None, "slot_id": None, "state": None,
             "is_moderator_send_live_enabled": True,
             "is_browser_source_audio_enabled": False,
             "slot_count": 6, "group_layout": "screenshare",
@@ -9458,7 +9458,7 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
     def test_guest_star_settings_rejects_non_null_session_or_guest_state(self):
         from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
         frame = self._frame("channel.guest_star_settings.update", {
-            "session_id": "unexpected-session", "guest_user_id": None,
+            "session_id": "unexpected-session", "guest_user_id": None, "slot_id": None, "state": None,
             "is_moderator_send_live_enabled": True,
             "is_browser_source_audio_enabled": False, "slot_count": 2,
             "group_layout": "tiled",
