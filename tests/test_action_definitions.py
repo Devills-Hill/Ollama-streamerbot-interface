@@ -30,6 +30,18 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_pay_it_forward_trigger_accepts_only_common_channel_filters(self):
+        item = sample_action()
+        item["triggers"] = [{"id": "forward", "type": "channel.subscription.pay_it_forward",
+                             "enabled": True, "config": {"channel_id": "100", "account_id": "broadcaster"}}]
+        config = validate_action_definition(item)["triggers"][0]["config"]
+        self.assertEqual(config["channel_id"], "100")
+        invalid = sample_action()
+        invalid["triggers"] = [{"id": "forward", "type": "channel.subscription.pay_it_forward",
+                                "enabled": True, "config": {"notice_type": "sub"}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
     def test_subscription_trigger_validates_resubscription_month_filters(self):
         item = sample_action()
         item["triggers"] = [{"id": "resub", "type": "channel.subscription", "enabled": True,
