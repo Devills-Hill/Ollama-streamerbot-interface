@@ -1,3 +1,9 @@
+## 2026-12-28 — Complete Twitch AutoMod Action lifecycle flags
+
+- AutoMod hold and update events now expose explicit held/updated booleans.
+- Approved, denied and invalid decisions expose mutually exclusive status flags, only when Twitch supplies a valid decision.
+- Added regression coverage for hold, denied, approved and invalid states. Tests added; not executed.
+
 ## 2026-12-28 — Add Twitch unban-request lifecycle Action flags
 
 - Native unban-request Action contexts now distinguish request creation from resolution.
