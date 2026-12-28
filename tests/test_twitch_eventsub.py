@@ -3237,6 +3237,58 @@ class TwitchEventSubChainedHandoffBackoffTests(unittest.TestCase):
         self.assertEqual(delays, [1.0, 2.0])
 
 
+class TwitchEventSubExpiredReconnectUrlTests(unittest.TestCase):
+    def test_failed_chained_handoff_target_falls_back_to_fresh_endpoint(self):
+        first_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=first"
+        expired_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=expired"
+        attempted_urls, delays = [], []
+
+        class Reconciler:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                return {
+                    "matched": [{"subscription_id": "sub-" + session_id, "status": "enabled"}],
+                    "created": [], "missing": [],
+                }
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=Reconciler(),
+                    broadcaster_subscription_client=Reconciler(),
+                    on_event=lambda event: True,
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=delays.append,
+                )
+
+            def _connect(self, url):
+                attempted_urls.append(url)
+                if url == expired_url:
+                    raise TwitchEventSubTransientError("expired reconnect URL")
+                return FakeSocket()
+
+            def _welcome(self, sock, **kwargs):
+                return ("session-" + str(len(attempted_urls)), 10)
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    raise _ReconnectRequested(first_url)
+                if self.serve_count == 2:
+                    raise _ReconnectRequested(expired_url)
+                self._stop.set()
+
+        client = Worker()
+        client._run()
+
+        self.assertEqual(
+            attempted_urls, [EVENTSUB_URL, first_url, expired_url, EVENTSUB_URL]
+        )
+        self.assertEqual(client.serve_count, 3)
+        self.assertEqual(client.state, "stopped")
+
+
 class TwitchEventSubStopDuringBackoffTests(unittest.TestCase):
     def test_stop_during_reconnect_backoff_prevents_another_connection(self):
         states = []

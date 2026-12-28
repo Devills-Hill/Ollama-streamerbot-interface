@@ -7202,6 +7202,10 @@ class TwitchEventSubWebSocketClient:
             except Exception:
                 if not self._stop.is_set():
                     self._set_state("reconnecting")
+                    # A reconnect URL is a one-shot handoff target. If its
+                    # connection or welcome fails, retry from Twitch's fresh
+                    # EventSub endpoint rather than reusing an expired URL.
+                    next_url = EVENTSUB_URL
                     if session_started_at is not None and self._clock() - session_started_at >= 30.0:
                         backoff = 1.0
                     self._wait(min(30.0, backoff) + random.random() * 0.25)
@@ -7212,6 +7216,7 @@ class TwitchEventSubWebSocketClient:
                 # a fixed safe diagnostic and retry through normal backoff.
                 if not self._stop.is_set():
                     self._set_state("reconnecting", "EventSub transport integration failed.")
+                    next_url = EVENTSUB_URL
                     if session_started_at is not None and self._clock() - session_started_at >= 30.0:
                         backoff = 1.0
                     self._wait(min(30.0, backoff) + random.random() * 0.25)

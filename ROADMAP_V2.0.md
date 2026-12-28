@@ -5939,3 +5939,8 @@
 - Reverted API read-back default expansion because it erased the distinction between unset legacy keys and explicitly stored defaults, causing perpetual compare-and-set conflicts.
 - Connection saves now submit only fields that differ from the editor's saved baseline, with expected-value snapshots scoped to those fields. Conflict read-back normalizes legacy defaults for display while preserving actual key-presence metadata for the next save.
 - Updated dashboard asset cache key. Browser and backend verification have not been run in this remote GitHub editing session.
+
+
+### EventSub reconnect URL expiry fallback
+- A chained reconnect handoff can supply a replacement URL that expires before the worker connects. The transport now falls back to Twitch's fresh EventSub endpoint after a failed reconnect-target attempt, including fatal integration exceptions, instead of retrying the one-shot URL indefinitely.
+- Added a worker-level regression covering a successful first handoff, an expired chained handoff URL, and recovery through the fresh endpoint. Test added; not executed in this remote GitHub editing session.
