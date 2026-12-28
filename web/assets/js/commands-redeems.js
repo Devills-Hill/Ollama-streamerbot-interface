@@ -47,7 +47,13 @@ function renderRedemptionReconciliationHealth(snapshot){
  const checked=count(result.checked),changed=count(result.reconciled),refreshed=count(result.refreshed);
  const stale=count(result.stale_ignored),unordered=count(result.unordered),misses=count(result.not_in_status_filter);
  const failures=count(snapshot.consecutive_failures),runs=count(snapshot.runs_completed);
- const next=typeof snapshot.next_run_at==="string"&&snapshot.next_run_at.length<=80?snapshot.next_run_at:"not scheduled";
+ const formatTimestamp=value=>{
+  if(typeof value!=="string"||value.length>80)return "unknown";
+  const date=new Date(value);
+  return Number.isNaN(date.getTime())?"unknown":new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(date);
+ };
+ const next=snapshot.next_run_at?formatTimestamp(snapshot.next_run_at):"not scheduled";
+ const lastRun=snapshot.last_run?formatTimestamp(snapshot.last_run):"not run yet";
  const detail=state==="healthy"||state==="degraded"||state==="syncing"
   ?" · last pass: "+checked+" checked, "+changed+" changed, "+refreshed+" refreshed, "+stale+" stale, "+unordered+" unordered, "+misses+" outside current status filter":"";
  const issueLabels={overflow_recovery:"overflow recovery",pending_delivery_recovery:"pending EventSub delivery recovery",helix_reconciliation:"Helix reconciliation"};
@@ -71,8 +77,8 @@ function renderRedemptionReconciliationHealth(snapshot){
  });
  const warning=issues.length?" · attention: "+issues.join(", "):"";
  const recoveryDetail=recovery.length?" · repair: "+recovery.join("; "):"";
- node.textContent="Twitch redemption reconciliation: "+state+" · runs "+runs+" · consecutive failures "+failures+detail+recoveryDetail+warning+" · next run: "+next;
- node.dataset.health=state==="degraded"||state==="unavailable"?"degraded":state==="healthy"?"healthy":"unknown";
+ node.textContent="Twitch redemption reconciliation: "+state+" · runs "+runs+" · consecutive failures "+failures+" · last run: "+lastRun+detail+recoveryDetail+warning+" · next run: "+next;
+ node.dataset.health=state==="degraded"||state==="unavailable"?"degraded":state==="healthy"?"healthy":state==="stopped"?"stopped":state==="stopping"?"degraded":"pending";
 }
 const api=window.api;
 function profileId(item){
