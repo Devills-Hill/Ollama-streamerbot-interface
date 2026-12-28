@@ -5321,9 +5321,14 @@ class TwitchEventSubWebSocketClient:
                 required_chat_spec["transport"] = dict(required_chat_spec["transport"])
             if retry.get("status") not in {"manual_pending", "scheduled"}:
                 return
-            if not self._retry_deadline_reached(
-                self._clock(), retry, 0.0,
-            ):
+            try:
+                now = self._clock()
+                if (isinstance(now, bool) or not isinstance(now, (int, float))
+                        or not math.isfinite(now)):
+                    return
+            except Exception:
+                return
+            if not self._retry_deadline_reached(now, retry, 0.0):
                 return
             # Claim the single recovery slot before releasing the lock. A
             # concurrent operator retry must not replace the attempt being run.
@@ -5352,7 +5357,14 @@ class TwitchEventSubWebSocketClient:
             confirmed = result.get("matched") or result.get("created") or []
             if result.get("missing") or len(confirmed) != 1:
                 raise TwitchEventSubError("Required chat subscription remains missing.")
-            completed_at = self._clock()
+            try:
+                completed_at = self._clock()
+                if (isinstance(completed_at, bool)
+                        or not isinstance(completed_at, (int, float))
+                        or not math.isfinite(completed_at)):
+                    completed_at = now
+            except Exception:
+                completed_at = now
             recovery_record = {
                 "session_generation": session_generation,
                 "event_type": CHAT_MESSAGE_TYPE,
@@ -5404,7 +5416,14 @@ class TwitchEventSubWebSocketClient:
         except Exception as exc:
             # Provider timeouts, rate limits and temporary Helix failures are
             # isolated to this contract; do not tear down the healthy socket.
-            completed_at = self._clock()
+            try:
+                completed_at = self._clock()
+                if (isinstance(completed_at, bool)
+                        or not isinstance(completed_at, (int, float))
+                        or not math.isfinite(completed_at)):
+                    completed_at = now
+            except Exception:
+                completed_at = now
             with self._status_lock:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
