@@ -2238,6 +2238,22 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("filtered").value, {"old": True})
+    def test_core_json_object_values_preserves_source_order_and_null_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        source = {"alpha": 1, "beta": {"enabled": True}, "gamma": None}
+        context = ExecutionContext(variables={"payload": source})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("values", "core.json.object-values", {
+                "source_name": "payload", "target_name": "objectValues",
+            }),
+        ]), context=context)
+        expected = [1, {"enabled": True}, None]
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("objectValues").value, expected)
+        self.assertEqual(context.lookup("last_result").value["values"], expected)
+        self.assertEqual(context.lookup("payload").value, source)
+
     def test_core_json_object_entries_lists_key_value_pairs_in_source_order(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
