@@ -773,8 +773,14 @@ class ActionQueueScheduler:
         with self._condition:
             if wait:
                 self._shutdown_wait_timed_out = False
+            was_stopping = self._stopping
             self._stopping = True
-            self._drain_on_shutdown = not cancel_pending
+            if not was_stopping:
+                self._drain_on_shutdown = not cancel_pending
+            elif cancel_pending:
+                # Shutdown is monotonic: cancellation may escalate a graceful
+                # drain, but a later graceful caller cannot undo cancellation.
+                self._drain_on_shutdown = False
             for queue in self._queues.values():
                 if not cancel_pending:
                     queue.paused = False

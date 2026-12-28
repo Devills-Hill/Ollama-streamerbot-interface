@@ -532,6 +532,39 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         self.assertTrue(both_started.wait(2))
         gate.set()
 
+    def test_concurrent_shutdown_cannot_downgrade_cancellation_to_drain(self):
+        class BlockingCancelJournal:
+            def __init__(self):
+                self.entered = threading.Event()
+                self.release = threading.Event()
+            def record(self, job_id, action_id, queue_id, status):
+                if status == "cancelled":
+                    self.entered.set()
+                    if not self.release.wait(2):
+                        raise TimeoutError("test did not release cancellation journal")
+
+        journal = BlockingCancelJournal()
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1,
+                                         invocation_journal=journal)
+        try:
+            scheduler.pause("default")
+            job_id = scheduler.submit("shutdown-mode", lambda _cancel: self.fail("cancelled job ran"))
+            first = threading.Thread(target=lambda: scheduler.shutdown(cancel_pending=True, wait=False))
+            first.start()
+            self.assertTrue(journal.entered.wait(1))
+            scheduler.shutdown(cancel_pending=False, wait=False)
+            lifecycle = scheduler.lifecycle_snapshot()
+            self.assertFalse(lifecycle["draining"])
+            journal.release.set()
+            first.join(2)
+            self.assertFalse(first.is_alive())
+            snapshot = scheduler.snapshot(include_completed=True)
+            job = next(item for item in snapshot["jobs"] if item["id"] == job_id)
+            self.assertEqual(job["status"], "cancelled")
+        finally:
+            journal.release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_graceful_shutdown_drains_pending_jobs(self):
         self.scheduler.pause()
         ran = []

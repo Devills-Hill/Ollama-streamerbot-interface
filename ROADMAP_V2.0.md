@@ -1,3 +1,6 @@
+### Monotonic Action scheduler shutdown
+- Repeated shutdown calls can no longer downgrade an existing cancellation shutdown into a graceful drain. A later cancellation request can still escalate a graceful shutdown. Added a concurrent blocked-journal regression; test not executed.
+
 ### Unicode-safe durable idempotency identities
 - Queue and journal idempotency validators now reject all Unicode Cc control characters, not only ASCII controls, while preserving valid Unicode identifiers. Added C1-control regressions for both admission and journal persistence; tests not executed.
 
