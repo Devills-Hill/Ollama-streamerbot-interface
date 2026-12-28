@@ -1,3 +1,6 @@
+### Fail closed after an unvalidated Twitch refresh rotation
+- Once Twitch accepts a refresh request, the old refresh token may be invalidated. If subsequent access-token validation or secure persistence fails, the client now clears the stale local pair rather than reporting a connected account with unusable credentials. Added a transient-validation regression; tests not executed.
+
 ### Bind refreshed Twitch credentials before persistence
 - Refresh validation checks the previously authorized account ID before saving rotated credentials. Changed identity clears local credentials and never persists the unexpected pair. Added a pre-persistence regression; tests not executed.
 

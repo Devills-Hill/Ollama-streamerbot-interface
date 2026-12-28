@@ -515,10 +515,17 @@ class TwitchUserOAuthClient:
                 raise TwitchUserOAuthError("Twitch user token refresh returned invalid data.") from None
             # Twitch rotates refresh tokens. Validate and atomically persist the
             # replacement pair before returning the new access token.
-            self._validate_and_store(
-                payload, timeout=timeout, timeout_provider=timeout_provider,
-                expected_user_id=record["user_id"],
-            )
+            try:
+                self._validate_and_store(
+                    payload, timeout=timeout, timeout_provider=timeout_provider,
+                    expected_user_id=record["user_id"],
+                )
+            except TwitchUserOAuthError:
+                # Twitch has already accepted the refresh and rotated its
+                # refresh token. The old persisted pair is no longer a safe
+                # retry credential if validation/persistence cannot complete.
+                self.store.clear()
+                raise
             updated = self.store.read()
             if not updated:
                 raise TwitchUserOAuthError("Twitch refreshed credentials could not be loaded.")
