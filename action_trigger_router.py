@@ -300,6 +300,8 @@ class NativeActionTriggerRouter:
                 "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name",
                 "tier", "is_gift", "event_types", "user_id", "user_login", "user_name",
                 "recipient_user_id", "recipient_user_login", "recipient_user_name",
+                "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
+                "gifter_user_id", "gifter_user_login", "gifter_user_name",
             }
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "source_channel_name", "target_channel_id", "target_channel_login", "target_channel_name"}
@@ -2899,6 +2901,51 @@ class NativeActionTriggerRouter:
                 if event.provider != "twitch" or not _matches_twitch_identity_filter(
                         config, event, "user_id", "user_login"):
                     return False
+            # EventSub's subscription.gift identifies the gifter as user_id;
+            # subscribe/message/end identify the subscriber. Gift recipients
+            # are not included in that EventSub payload, so subscriber filters
+            # deliberately fail closed for gift events without recipient data.
+            participant_roles = {
+                "subscriber": (
+                    ("recipient_user_id", "recipient_user_login", "recipient_user_name"),
+                    ("subscriber_user_id", "subscriber_user_login", "subscriber_user_name"),
+                ),
+                "gifter": (("gifter_user_id", "gifter_user_login", "gifter_user_name"),),
+            }
+            gift_event = subscription_event_type == "channel.subscription.gift"
+            for role, filter_groups in participant_roles.items():
+                if role == "subscriber" and gift_event:
+                    participant = None
+                elif role == "gifter" and not gift_event:
+                    participant = None
+                else:
+                    participant = {
+                        "userId": event.data.get("user_id"),
+                        "userLogin": event.data.get("user_login"),
+                        "userName": event.data.get("user_name"),
+                    }
+                for group in filter_groups:
+                    for key in group:
+                        if key not in config:
+                            continue
+                        expected = config[key]
+                        field = {"user_id": "userId", "user_login": "userLogin",
+                                 "user_name": "userName"}[key.removeprefix(role + "_").removeprefix("recipient_")]
+                        actual = participant.get(field) if isinstance(participant, Mapping) else None
+                        if field == "userId":
+                            if not _is_twitch_user_id(expected) or not _is_twitch_user_id(actual) or actual != expected:
+                                return False
+                        elif field == "userLogin":
+                            if (not isinstance(expected, str)
+                                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", expected, flags=re.ASCII)
+                                    or not isinstance(actual, str)
+                                    or actual.casefold() != expected.casefold()):
+                                return False
+                        elif (not isinstance(expected, str) or not expected.strip()
+                                or len(expected) > 100
+                                or any(ord(char) < 32 or ord(char) == 127 for char in expected)
+                                or not isinstance(actual, str) or actual.casefold() != expected.casefold()):
+                            return False
             if "user_name" in config:
                 expected_name = config["user_name"]
                 actual_name = event.data.get("user_name")
