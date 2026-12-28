@@ -1,3 +1,8 @@
+## 2026-12-28 — Route native Twitch community-gift Action context
+
+- Added `channel.subscription.community_gift` to the subscription Action-variable projection branch. The downstream projection already handled community-gift batch counts, anonymity, gifter identity and lifecycle subtype, but the outer event-type gate excluded this native EventSub type, silently omitting those variables.
+- Existing focused community-gift Action-variable regression tests cover anonymous and named gifters, batch counts and invalid values. Tests not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Complete Twitch subscription-upgrade state variables
 
 - Gift-upgrade and Prime-upgrade events now explicitly report `isSubscribed=True` and `subscriptionUpgraded=True`.
