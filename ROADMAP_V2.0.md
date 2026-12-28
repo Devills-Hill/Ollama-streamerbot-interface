@@ -1,3 +1,8 @@
+## 2026-12-28 — Serialize Native Twitch adapter lifecycle transactions
+
+- Added a dedicated reentrant adapter lifecycle lock around complete `connect()` and `disconnect()` operations. Concurrent disconnect can no longer stop workers halfway through an in-flight connect, and reconnect cannot race a prior disconnect's worker cleanup. Internal locked implementations preserve the public API and allow same-thread lifecycle callbacks to re-enter safely.
+- Added a concurrency regression that blocks connect during OAuth status lookup, starts disconnect concurrently, then verifies connect completes before disconnect stops both workers. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Cover reentrant redemption shutdown callbacks
 
 - Added a concurrency regression for a reconciliation status observer that synchronously calls `disconnect()` from the worker thread. This exercises the reentrant callback-admission lock and the self-join avoidance path together, asserting the worker exits and health remains stopped without scheduling another run.
