@@ -87,6 +87,47 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.data["level"], 60)
         runtime.native_action_service.shutdown()
 
+    def test_native_automod_decision_update_alias_dispatches_to_actions(self):
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": True, "offline_mode": False,
+        }
+        runtime._dispatch_native_action_event = Mock()
+        automod = {
+            "broadcaster_user_id": "channel-1",
+            "moderator_user_id": "moderator-1",
+            "moderator_user_login": "mod",
+            "moderator_user_name": "Mod",
+            "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+            "message_id": "opaque-message-2", "message": {"text": "held text"},
+            "status": "approved",
+        }
+        event = {
+            "source": "Twitch", "type": "AutoModMessageModerationUpdated",
+            "timestamp": "2026-12-28T12:01:00Z", "delivery_id": "automod-update-1",
+            "data": {
+                "automod": automod,
+                "user": {"userId": "viewer-1", "userLogin": "viewer", "userName": "Viewer"},
+                "meta": {"provider": "twitch", "platform": "twitch",
+                         "channel_id": "channel-1", "account_id": "channel-1"},
+            },
+        }
+
+        runtime._handle_event(event, runtime.session_generation)
+
+        runtime._dispatch_native_action_event.assert_called_once()
+        normalized = runtime._dispatch_native_action_event.call_args.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "automod.message.update")
+        self.assertEqual(normalized.data["status"], "approved")
+        self.assertEqual(normalized.data["message_id"], "opaque-message-2")
+        runtime.native_action_service.shutdown()
+
     def test_native_chat_action_event_preserves_reply_badges_and_roles(self):
         from provider_contracts import NormalizedEvent
 
