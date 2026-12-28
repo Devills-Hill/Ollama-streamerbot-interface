@@ -290,36 +290,37 @@ class RecoveryCheckpointOutbox:
         self.path = Path(path)
         self.max_attempts = max(1, min(int(max_attempts), 100))
         self._process_lock_key = str(self.path.absolute())
-        with _OUTBOX_PROCESS_LOCKS_GUARD:
-            if self._process_lock_key in _OUTBOX_ACTIVE_INSTANCES:
-                _OUTBOX_INSTANCES.pop(self._process_lock_key, None)
-                raise BlockingIOError("This process already owns an outbox instance for the data path.")
-            self._process_lock_fd = _acquire_outbox_process_lock(self.path)
-            _OUTBOX_ACTIVE_INSTANCES.add(self._process_lock_key)
-        self._lock = threading.RLock()
-        self._inflight = False
-        self._inflight_checkpoint_id = None
-        self._inflight_entry = None
-        self._restore_restart_required = False
-        self._restore_degraded = False
-        self._storage_degraded = False
-        self._delivery_outcome_uncertain = False
-        self._checkpoint_integrity_degraded = False
+        lock_path_key = str(self.path.with_name("recovery-checkpoint-outbox.lock").absolute())
+        lock_fd = None
         try:
+            with _OUTBOX_PROCESS_LOCKS_GUARD:
+                if self._process_lock_key in _OUTBOX_ACTIVE_INSTANCES:
+                    raise BlockingIOError("This process already owns an outbox instance for the data path.")
+                lock_fd = _acquire_outbox_process_lock(self.path)
+                self._process_lock_fd = lock_fd
+                _OUTBOX_ACTIVE_INSTANCES.add(self._process_lock_key)
+            self._lock = threading.RLock()
+            self._inflight = False
+            self._inflight_checkpoint_id = None
+            self._inflight_entry = None
+            self._restore_restart_required = False
+            self._restore_degraded = False
+            self._storage_degraded = False
+            self._delivery_outcome_uncertain = False
+            self._checkpoint_integrity_degraded = False
             self._document = self._load()
+            self._initialized = True
         except Exception:
-            lock_path_key = str(self.path.with_name("recovery-checkpoint-outbox.lock").absolute())
             with _OUTBOX_PROCESS_LOCKS_GUARD:
                 _OUTBOX_ACTIVE_INSTANCES.discard(self._process_lock_key)
                 _OUTBOX_INSTANCES.pop(self._process_lock_key, None)
-                if _OUTBOX_PROCESS_LOCKS.get(lock_path_key) == self._process_lock_fd:
+                if lock_fd is not None and _OUTBOX_PROCESS_LOCKS.get(lock_path_key) == lock_fd:
                     _OUTBOX_PROCESS_LOCKS.pop(lock_path_key, None)
                     try:
-                        os.close(self._process_lock_fd)
+                        os.close(lock_fd)
                     except OSError:
                         pass
             raise
-        self._initialized = True
 
     @staticmethod
     def _empty():
