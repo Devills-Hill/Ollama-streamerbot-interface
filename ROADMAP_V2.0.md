@@ -1,3 +1,6 @@
+### Durable journal identifier validation
+- Journal writes and document recovery now reject control characters and unencodable surrogate code points in job, action, and queue identifiers. Added focused persistence regressions; tests not executed.
+
 ### Monotonic Action scheduler shutdown
 - Repeated shutdown calls can no longer downgrade an existing cancellation shutdown into a graceful drain. A later cancellation request can still escalate a graceful shutdown. Added a concurrent blocked-journal regression; test not executed.
 

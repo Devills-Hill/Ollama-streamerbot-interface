@@ -55,6 +55,19 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _validate_identifier(value: Any, limit: int, label: str) -> str:
+    """Validate persisted identifiers as bounded, encodable text without controls."""
+    if (type(value) is not str or not 1 <= len(value) <= limit
+            or any(unicodedata.category(char) == "Cc"
+                   or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+        raise ValueError(f"Invocation journal {label} is invalid.")
+    try:
+        value.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        raise ValueError(f"Invocation journal {label} is invalid.") from None
+    return value
+
+
 def _validate_idempotency_key(value: Any) -> str:
     """Require the same canonical bounded UTF-8 identity as queue admission."""
     if (type(value) is not str or not 1 <= len(value) <= 256
@@ -97,11 +110,11 @@ def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, An
     for item in doc["records"]:
         if not isinstance(item, dict) or not required.issubset(item) or set(item) - allowed:
             raise ValueError("Invocation journal record fields are invalid.")
-        limits = {"job_id": 64, "action_id": 128, "queue_id": 64, "status": 16}
-        for key, limit in limits.items():
-            value = item.get(key)
-            if not isinstance(value, str) or not 1 <= len(value) <= limit:
-                raise ValueError("Invocation journal record metadata is invalid.")
+        _validate_identifier(item.get("job_id"), 64, "job identifier")
+        _validate_identifier(item.get("action_id"), 128, "action identifier")
+        _validate_identifier(item.get("queue_id"), 64, "queue identifier")
+        if not isinstance(item.get("status"), str) or not 1 <= len(item["status"]) <= 16:
+            raise ValueError("Invocation journal record metadata is invalid.")
         if item["status"] not in {"pending", "running"} | TERMINAL or item["job_id"] in seen:
             raise ValueError("Invocation journal status or identity is invalid.")
         seen.add(item["job_id"])
@@ -735,12 +748,10 @@ class ActionInvocationJournal:
 
     def record(self, job_id: str, action_id: str, queue_id: str, status: str,
                idempotency_key: str | None = None) -> dict[str, Any]:
-        if (not isinstance(job_id, str) or not 1 <= len(job_id) <= 64
-                or not isinstance(action_id, str) or not 1 <= len(action_id) <= 128
-                or not isinstance(queue_id, str) or not 1 <= len(queue_id) <= 64
-                or not isinstance(status, str) or status not in {"pending", "running"} | TERMINAL
-                or (idempotency_key is not None and (
-                    not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 256))):
+        _validate_identifier(job_id, 64, "job identifier")
+        _validate_identifier(action_id, 128, "action identifier")
+        _validate_identifier(queue_id, 64, "queue identifier")
+        if (not isinstance(status, str) or status not in {"pending", "running"} | TERMINAL):
             raise ValueError("Invalid invocation journal transition.")
         if idempotency_key is not None:
             _validate_idempotency_key(idempotency_key)

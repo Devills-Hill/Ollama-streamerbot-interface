@@ -17,6 +17,20 @@ from pathlib import Path
 from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
+class JournalIdentifierValidationTests(unittest.TestCase):
+    def test_record_rejects_control_and_unencodable_identifier_text(self):
+        invalid = ("bad\u0085id", "bad\u009fid", "bad\ud800id")
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            for index, value in enumerate(invalid):
+                with self.subTest(value=repr(value)):
+                    with self.assertRaises(ValueError):
+                        journal.record(f"job-{index}", value, "default", "pending")
+                    with self.assertRaises(ValueError):
+                        journal.record(f"job-{index}", "valid-action", value, "pending")
+            self.assertEqual(journal.snapshot()["records"], [])
+
+
 class JournalIdempotencyKeyCanonicalizationTests(unittest.TestCase):
     def test_record_rejects_noncanonical_idempotency_keys(self):
         invalid = ("", " leading", "trailing ", "line\nbreak", "nul\x00key",
