@@ -3632,6 +3632,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 self.assertIs(
                     details["is_resubscription_notice"], event_type == "channel.subscription.message"
                 )
+                self.assertFalse(details["is_renewal"])
                 self.assertIs(
                     details["is_ended"], event_type == "channel.subscription.end"
                 )
