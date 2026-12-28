@@ -1707,6 +1707,12 @@ class NativeTwitchProviderAdapter:
                 return
             started_at = datetime.now().astimezone()
             with self._redemption_reconcile_lock:
+                # The stop signal may be published after the loop's optimistic
+                # check but before this state transition. Recheck under the same
+                # lock used by shutdown so a stopping worker never re-enters
+                # the syncing state or begins a new reconciliation cycle.
+                if self._redemption_reconcile_stop.is_set():
+                    return
                 self._redemption_reconcile_health.update(
                     state="syncing", last_run=started_at.isoformat(),
                     next_run_at=None,
