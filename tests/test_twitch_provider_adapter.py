@@ -522,6 +522,40 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(health["state"], "degraded")
             self.assertEqual(health["consecutive_failures"], 1)
 
+    def test_reconciliation_worker_rejects_hostile_recovery_reason_subclasses(self):
+        class HostileString(str):
+            def __hash__(self):
+                raise AssertionError("untrusted reason hash invoked")
+
+            def __eq__(self, _other):
+                raise AssertionError("untrusted reason comparison invoked")
+
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_reconcile_interval = 60
+            adapter.recover_overflowed_reward_redemptions = lambda: {
+                "reason": HostileString("completed"), "recovered": 0,
+            }
+            adapter.retry_pending_eventsub_deliveries = lambda: {
+                "reason": HostileString("completed"), "pending": 0, "retried": 0,
+            }
+            adapter.reconcile_reward_redemptions = lambda: {
+                "checked": 0, "reconciled": 0, "unchanged": 0,
+                "stale_ignored": 0, "not_in_status_filter": 0, "missing": 0,
+            }
+            adapter._start_redemption_reconciliation()
+            deadline = time.monotonic() + 2
+            health = adapter.redemption_reconciliation_health()
+            while health["runs_completed"] < 1 and time.monotonic() < deadline:
+                time.sleep(0.01)
+                health = adapter.redemption_reconciliation_health()
+            adapter._stop_redemption_reconciliation()
+            self.assertEqual(health["state"], "degraded")
+            self.assertEqual(
+                health["last_result"]["recovery_issues"],
+                ["overflow_recovery", "pending_delivery_recovery"],
+            )
+
     def test_reconciliation_worker_exponentially_backs_off_after_failures(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
