@@ -14,6 +14,8 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('count(item.recovered)+" recovered / "+count(item.checked)', source)
         self.assertIn('count(item.retried)+" retried / "+count(item.pending)', source)
         self.assertIn('item.partial===true?" · partial":""', source)
+        self.assertIn('partialLabels={history_window_limited:', source)
+        self.assertIn('const partialDetail=partialReasons.length?', source)
 
     def test_core_text_transform_is_available_in_native_action_palette(self):
         self.assertIn('value="core.text.transform"', self.html)
