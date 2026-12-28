@@ -4647,5 +4647,5 @@
 ## 2026-12-28 — Twitch subscription gift and upgrade notice classification
 
 - Native Twitch chat notifications now promote recognized subscription notice types (`sub`, `resub`, `sub_gift`, `community_sub_gift`, `gift_paid_upgrade`, `prime_paid_upgrade`) into explicit subscription lifecycle event types.
-- Gift and upgrade events route through the existing `channel.subscription` action family, while preserving the original `notice_type` in the action event payload.
+- Gift and upgrade events route through the existing `channel.subscription` action family, while preserving the original `notice_type` in the action event payload; existing `channel.chat.notification` actions also continue to match these notice variants.
 - Added runtime classification coverage and trigger-router coverage for all subscription variants. Tests added, not executed in this remote GitHub editing session.
