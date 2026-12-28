@@ -1676,6 +1676,20 @@ class NativeTwitchProviderAdapter:
                 pass
 
     def _redemption_reconciliation_loop(self) -> None:
+        try:
+            self._run_redemption_reconciliation()
+        finally:
+            # The worker itself may initiate disconnect from a status callback.
+            # In that case the stopper cannot join itself; publish the terminal
+            # state only when this thread is actually leaving its run loop.
+            with self._redemption_reconcile_lock:
+                if self._redemption_reconcile_thread is threading.current_thread():
+                    self._redemption_reconcile_health.update(
+                        state="stopped", next_run_at=None,
+                    )
+                    self._redemption_reconcile_thread = None
+
+    def _run_redemption_reconciliation(self) -> None:
         # Reconcile once immediately after startup so redemptions changed while
         # the bot was offline are repaired without waiting a full interval.
         first_run = True
@@ -1817,7 +1831,11 @@ class NativeTwitchProviderAdapter:
             self._redemption_reconcile_stop.set()
             worker = self._redemption_reconcile_thread
             self._redemption_reconcile_health.update(state="stopping", next_run_at=None)
-        if worker is not None and worker is not threading.current_thread():
+        if worker is threading.current_thread():
+            # The loop's finally block publishes stopped after this callback
+            # returns and the worker is genuinely exiting.
+            return
+        if worker is not None:
             worker.join(timeout=20)
             if worker.is_alive():
                 raise RuntimeError("The Twitch redemption reconciliation worker did not stop cleanly.")
