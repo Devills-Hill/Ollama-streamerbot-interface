@@ -17,6 +17,29 @@ from pathlib import Path
 from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
+class JournalIdempotencyKeyCanonicalizationTests(unittest.TestCase):
+    def test_record_rejects_noncanonical_idempotency_keys(self):
+        invalid = ("", " leading", "trailing ", "line\nbreak", "nul\x00key",
+                   "bad\ud800key", "x" * 257, 123, ["key"])
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            for index, key in enumerate(invalid):
+                with self.subTest(key=repr(key)):
+                    with self.assertRaises(ValueError):
+                        journal.record(
+                            f"invalid-key-{index}", "action", "default",
+                            "pending", idempotency_key=key,
+                        )
+            self.assertEqual(journal.snapshot()["records"], [])
+
+    def test_record_preserves_canonical_unicode_idempotency_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            key = "twitch:delivery:é-東京"
+            journal.record("unicode-key", "action", "default", "pending", idempotency_key=key)
+            self.assertEqual(journal.find_by_idempotency_key(key)["job_id"], "unicode-key")
+
+
 class IdempotencyArchiveStatusFreshnessTests(unittest.TestCase):
     def test_verification_rejects_archive_exported_before_status_transition(self):
         with tempfile.TemporaryDirectory() as directory:

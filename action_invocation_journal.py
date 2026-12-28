@@ -54,6 +54,20 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _validate_idempotency_key(value: Any) -> str:
+    """Require the same canonical bounded UTF-8 identity as queue admission."""
+    if (type(value) is not str or not 1 <= len(value) <= 256
+            or value != value.strip()
+            or any(ord(char) < 32 or ord(char) == 127
+                   or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+        raise ValueError("Invocation idempotency key is invalid.")
+    try:
+        value.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        raise ValueError("Invocation idempotency key is invalid.") from None
+    return value
+
+
 
 def _parse_utc_timestamp(value: Any) -> datetime:
     if not isinstance(value, str) or not 1 <= len(value) <= 64:
@@ -92,7 +106,8 @@ def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, An
         seen.add(item["job_id"])
         if "idempotency_key" in item:
             key = item["idempotency_key"]
-            if not isinstance(key, str) or not 1 <= len(key) <= 256 or key in seen_idempotency:
+            _validate_idempotency_key(key)
+            if key in seen_idempotency:
                 raise ValueError("Invocation journal idempotency identity is invalid or duplicated.")
             seen_idempotency.add(key)
         created = _parse_utc_timestamp(item["created_at"])
@@ -612,6 +627,7 @@ class ActionInvocationJournal:
                     if not isinstance(value, str) or not 1 <= len(value) <= limit:
                         raise ValueError("External idempotency archive record identity is invalid.")
                 key = item["idempotency_key"]
+                _validate_idempotency_key(key)
                 if (key in merged or item["job_id"] in seen_jobs
                         or not isinstance(item["status"], str)
                         or item["status"] not in {"pending", "running"} | TERMINAL):
@@ -722,9 +738,11 @@ class ActionInvocationJournal:
                 or not isinstance(action_id, str) or not 1 <= len(action_id) <= 128
                 or not isinstance(queue_id, str) or not 1 <= len(queue_id) <= 64
                 or not isinstance(status, str) or status not in {"pending", "running"} | TERMINAL
-                or (idempotency_key is not None and (not isinstance(idempotency_key, str)
-                    or not 1 <= len(idempotency_key) <= 256))):
+                or (idempotency_key is not None and (
+                    not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 256))):
             raise ValueError("Invalid invocation journal transition.")
+        if idempotency_key is not None:
+            _validate_idempotency_key(idempotency_key)
         with self._guard():
             doc = self._read()
             if doc["revision"] >= 2**63 - 1:
@@ -914,8 +932,7 @@ class ActionInvocationJournal:
         An unavailable, corrupt, stale or incomplete configured archive fails closed:
         the caller must not interpret an unverifiable archive as an unused key.
         """
-        if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 256:
-            raise ValueError("Invocation idempotency key is invalid.")
+        _validate_idempotency_key(idempotency_key)
         # Keep the journal snapshot and external archive read in one transaction.
         # Every write-through update uses this same lock, so a concurrent admission
         # cannot make the archive stale between coverage verification and lookup.

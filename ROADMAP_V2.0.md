@@ -1,3 +1,6 @@
+### Durable idempotency key canonicalization
+- The invocation journal now enforces the queue's canonical bounded UTF-8 idempotency-key contract when writing, loading and looking up records, including external archive validation. Added focused rejection and Unicode round-trip regressions; tests not executed.
+
 ### Shutdown timeout numeric validation
 - Shutdown now normalizes timeout values through a finite float conversion before changing scheduler state. This rejects integers too large to represent as a float, NaN, infinity, booleans and negative values consistently with submit-time timeout validation. Existing focused regression covers the oversized integer case; tests not executed.
 
