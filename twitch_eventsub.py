@@ -2285,15 +2285,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
             roles.add(normalized_badge)
     timestamp = metadata.get("message_timestamp")
     if timestamp is not None:
-        if (not isinstance(timestamp, str) or not timestamp.strip() or len(timestamp) > 80
-                or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in timestamp)):
-            raise TwitchEventSubError("EventSub timestamp is invalid.")
-        try:
-            parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-        except ValueError:
-            raise TwitchEventSubError("EventSub timestamp is invalid.") from None
-        if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
-            raise TwitchEventSubError("EventSub timestamp must include a timezone.")
+        timestamp = _validated_eventsub_timestamp(timestamp, "chat")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=CHAT_MESSAGE_TYPE,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id,
