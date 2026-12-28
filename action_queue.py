@@ -754,6 +754,7 @@ class ActionQueueScheduler:
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
         if timeout < 0:
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
+        cancelled_jobs: list[_Job] = []
         with self._condition:
             if wait:
                 self._shutdown_wait_timed_out = False
@@ -768,21 +769,30 @@ class ActionQueueScheduler:
                         job = self._jobs.get(job_id)
                         if job and job.status == "pending":
                             job.cancellation.set()
-                            job.status = "cancelled"
-                            if self._invocation_journal is not None:
-                                try:
-                                    self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "cancelled")
-                                except BaseException:
-                                    # Continue shutdown cleanup after any ambiguous
-                                    # terminal write and fail closed for new work.
-                                    self._journal_degraded = True
-                            job.finished_at = time.monotonic()
+                            # Keep cancellation visible as an in-progress durable
+                            # transition until its journal record has been written.
+                            job.status = "finalizing"
+                            cancelled_jobs.append(job)
                 if cancel_pending:
                     for job_id in tuple(queue.running):
                         job = self._jobs.get(job_id)
                         if job:
                             job.cancellation.set()
             self._condition.notify_all()
+        # Never call the journal while holding the scheduler condition: journal
+        # I/O can block, and queue observers/cancellation must remain responsive.
+        for job in cancelled_jobs:
+            if self._invocation_journal is not None:
+                try:
+                    self._invocation_journal.record(
+                        job.job_id, job.action_id, job.queue_id, "cancelled",
+                    )
+                except BaseException:
+                    self._mark_journal_degraded()
+            with self._condition:
+                job.status = "cancelled"
+                job.finished_at = time.monotonic()
+                self._condition.notify_all()
         if wait:
             deadline = time.monotonic() + max(0.0, min(timeout, 30.0))
             current_thread = threading.current_thread()
@@ -799,3 +809,4 @@ class ActionQueueScheduler:
                 if any(worker is not current_thread and worker.is_alive() for worker in self._workers):
                     self._shutdown_wait_timed_out = True
                 self._condition.notify_all()
+
