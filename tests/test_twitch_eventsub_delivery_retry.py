@@ -28,6 +28,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         return client
 
     def test_pending_rejections_survive_process_restart(self):
+        import hashlib
         import json
         import tempfile
         from pathlib import Path
@@ -41,7 +42,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
                 "delivery_fingerprints": [],
                 "pending_notification_admissions": [{
                     "delivery_id": "delivery-restart", "event": event,
-                    "fingerprint": "d" * 64,
+                    "fingerprint": hashlib.sha256(b"delivery-restart").hexdigest(),
                 }],
                 "optional_recovery_history_archive": [],
             }), encoding="utf-8")
@@ -57,7 +58,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             client._load_connection_history()
             self.assertEqual(client._connection_history_storage_status, "healthy")
             self.assertEqual(client._notification_pending_admissions["delivery-restart"],
-                             (event, "d" * 64))
+                             (event, hashlib.sha256(b"delivery-restart").hexdigest()))
 
     def test_pending_recovery_rejects_oversized_or_duplicate_delivery_records(self):
         import json
