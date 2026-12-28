@@ -3707,3 +3707,8 @@
 ## 2026-12-28 — Validate Native Action progress labels
 
 - Progress events now accept step IDs, names, and action IDs only when they are strings, avoiding arbitrary object stringification in the execution worker. Added a regression using labels whose string conversion raises. Test added, not executed.
+
+
+## 2026-12-28 — Validate Native Action executor outcomes
+
+- Executor result envelopes now require an exact boolean result-publication flag and a string-or-null error field before outcome dispatch. Malformed extension results fail with a structured error instead of invoking arbitrary truthiness behavior. Added focused regression coverage. Tests added, not executed.
