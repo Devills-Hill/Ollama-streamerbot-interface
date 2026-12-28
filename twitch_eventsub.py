@@ -5613,6 +5613,7 @@ class TwitchEventSubWebSocketClient:
             result, reconciliation_client=self.subscription_client,
             desired_specs=[build_follow_subscription(
                 broadcaster_user_id=self.broadcaster_user_id,
+                moderator_user_id=self.bot_user_id,
                 session_id=session_id,
             )], moderator_user_id=self.bot_user_id,
             expected_session_generation=session_generation, **common,
