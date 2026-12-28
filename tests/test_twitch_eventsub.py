@@ -7251,6 +7251,33 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertEqual(client._optional_retry_state, {})
 
+    def test_optional_retry_scheduler_replaces_malformed_retry_record(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 100.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 1
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{
+                "type": "channel.follow", "version": "2",
+            }]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "unavailable"},
+            }},
+        }
+        key = ("channel_follows", "channel.follow")
+        client._optional_retry_state[key] = ["corrupt"]
+
+        client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(client._optional_retry_state[key], {
+            "attempts": 0, "next_retry_at": 130.0, "status": "scheduled",
+        })
+
     def test_optional_retry_scheduler_rejects_invalid_batch_limits_before_work(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
