@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce Twitch poll lifecycle payload shape
+
+- Poll begin/progress events now reject end-only timestamps and winning-choice data rather than silently accepting contradictory terminal fields.
+- Added focused active-poll lifecycle regressions. Tests added, not executed.
+
 ## 2026-12-28 — Enforce Twitch prediction lifecycle payload shape
 
 - Prediction begin/progress events now reject lock/end-only fields, and lock events reject end-only details. This prevents contradictory future-state data from reaching native dispatch while preserving lock/end event payloads.
