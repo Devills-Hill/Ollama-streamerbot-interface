@@ -314,6 +314,49 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_local_signal_executors_reject_malformed_configuration_before_side_effects(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                metadata = {"_native_action_safety_check": lambda: True}
+                sender = ExecutionContext(metadata=metadata)
+                send = service.executors.get("signal.send")
+                for config in (
+                    None,
+                    {"name": "ready", "queue_signal": "yes"},
+                    {"name": "ready", "arguments": []},
+                    {"name": "ready", "unknown": True},
+                ):
+                    with self.subTest(send_config=config):
+                        outcome = send(config, sender, threading.Event())
+                        self.assertEqual(
+                            outcome.error, "Local signal configuration is invalid.",
+                        )
+                self.assertEqual(service.local_signal_broker.snapshot()["queued"], 0)
+
+                receiver = ExecutionContext(metadata=metadata)
+                wait = service.executors.get("signal.wait")
+                for config in (
+                    None,
+                    {"name": "ready", "timeout_ms": True},
+                    {"name": "ready", "timeout_ms": 0},
+                    {"name": "ready", "timeout_ms": 30_001},
+                    {"name": "ready", "timeout_ms": 100, "overwrite_variables": "false"},
+                    {"name": "ready", "timeout_ms": 100, "unknown": True},
+                ):
+                    with self.subTest(wait_config=config):
+                        outcome = wait(config, receiver, threading.Event())
+                        self.assertEqual(
+                            outcome.error, "Local signal wait configuration is invalid.",
+                        )
+                self.assertFalse(receiver.variables.lookup("signalTimeout").found)
+            finally:
+                service.shutdown()
+
     def test_local_signal_send_and_wait_publish_composable_results(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
