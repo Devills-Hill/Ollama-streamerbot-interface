@@ -1455,7 +1455,8 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                             "arguments_starts_with", "arguments_ends_with",
                             "minimum_arguments", "maximum_arguments", "argument_index",
                             "argument_equals", "named_argument_equals",
-                            "named_argument_exists", "named_argument_defaults"}
+                            "named_argument_exists", "named_argument_defaults",
+                            "positional_argument_defaults"}
         if set(config) - allowed:
             raise ValueError("Chat command trigger contains unsupported fields.")
         if ("command" in config) == ("commands" in config):
@@ -1526,6 +1527,13 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                     or len({key.casefold() for key in required_named}) != len(required_named)):
                 raise ValueError("Chat command named_argument_exists must contain 1–20 unique valid keys.")
             config["named_argument_exists"] = [key.casefold() for key in required_named]
+        if "positional_argument_defaults" in config:
+            positional_defaults = config["positional_argument_defaults"]
+            if (not isinstance(positional_defaults, list) or len(positional_defaults) > 20
+                    or any(not isinstance(value, str) or len(value) > 256
+                           or any(ord(char) < 32 or ord(char) == 127 for char in value)
+                           for value in positional_defaults)):
+                raise ValueError("Chat command positional_argument_defaults must be a list of at most 20 bounded strings.")
         if "named_argument_defaults" in config:
             defaults = config["named_argument_defaults"]
             if not isinstance(defaults, dict) or len(defaults) > 20:
