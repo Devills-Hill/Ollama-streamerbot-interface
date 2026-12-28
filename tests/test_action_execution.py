@@ -27,6 +27,13 @@ def step(step_id, step_type, config=None, *, enabled=True, children=None):
 
 
 class NativeActionExecutionContractTests(unittest.TestCase):
+    def test_core_executor_registry_builds_without_stale_or_duplicate_entries(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        supported = registry.supported_types()
+        self.assertIn("core.arguments.to-variable", supported)
+        self.assertIn("core.variables.delete", supported)
+        self.assertEqual(len(supported), len(set(supported)))
     def test_execution_budget_rejects_non_finite_and_unrepresentable_values(self):
         invalid_values = (
             ("nan", float("nan")),
