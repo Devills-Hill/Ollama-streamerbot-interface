@@ -5122,11 +5122,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if native_subscription_event:
             subscription_data = data.get("subscription") if isinstance(data.get("subscription"), dict) else {}
             native_event_type = data["meta"].get("event_type")
+            # Preserve the exact EventSub lifecycle variant. The trigger router
+            # intentionally maps these provider event types to the shared
+            # subscription trigger family, while actions can inspect the
+            # concrete type to distinguish new subs, gifts, resubs and ends.
+            supported_subscription_types = {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+            }
+            normalized_subscription_type = (
+                native_event_type if native_event_type in supported_subscription_types
+                else "channel.subscription"
+            )
             try:
                 self._dispatch_native_action_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
-                        event_type="channel.subscription",
+                        event_type=normalized_subscription_type,
                         channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
                         actor_id=subscription_data.get("user_id") if isinstance(subscription_data.get("user_id"), str) else None,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
