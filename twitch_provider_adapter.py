@@ -1686,8 +1686,6 @@ class NativeTwitchProviderAdapter:
                             "reason": "recovery_failed",
                             "error": type(recovery_error).__name__,
                         }
-                if self._redemption_reconcile_stop.is_set():
-                    return
                 result = self.reconcile_reward_redemptions()
                 result = dict(result) if isinstance(result, dict) else {"result": result}
                 result.update(recovery_results)
