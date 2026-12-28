@@ -267,6 +267,11 @@ class NativeTwitchRaidMappingTests(unittest.TestCase):
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertNotIn("identity", mapped["data"]["from_broadcaster"])
 
+    def test_raid_rejects_viewer_count_above_eventsub_limit(self):
+        for value in (10_000_001, 2**63):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(viewers=value))
+
     def test_raid_rejects_source_equal_to_target_broadcaster(self):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(
