@@ -8128,7 +8128,7 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
             client._session_id = "session-live"
             client._session_generation = 8
         client._keepalive_timeout = 60
-        ticks = iter(index * 0.5 for index in range(1, 8))
+        ticks = iter(index * 0.5 for index in range(1, 7))
         client._clock = lambda: next(ticks)
         client._retry_pending_notification_admissions = lambda **kwargs: 0
         client._notification_pending_admissions["delivery-1"] = ({}, "fingerprint")
@@ -8138,7 +8138,8 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
         client._read_json = read
         client._handle_frame = lambda frame, **kwargs: None
 
-        # Seven samples include the fresh pre-read keepalive deadline check.
+        # Six samples cover startup, loop scheduling, and the fresh pre-read check.
+        # The post-recovery retry deadline reuses the validated loop timestamp.
         client._serve(object())
 
     def test_serve_passes_captured_generation_into_frame_admission(self):
