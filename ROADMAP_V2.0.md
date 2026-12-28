@@ -1,3 +1,8 @@
+## 2026-12-28 — Bound persisted EventSub recovery numbers before float checks
+
+- Required-chat recovery history now bounds integer timestamps before float finiteness checks and checks the duration limit before calling `math.isfinite`. This avoids `OverflowError` from attacker/corruption-sized JSON integers escaping the loader's validation path; ordinary finite float values remain supported.
+- Added regression coverage for enormous integer timestamps and durations. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce exact EventSub required-recovery history types
 
 - Required chat recovery history restoration now accepts only exact dictionaries, exact plain-string outcomes, exact int/float timestamps and durations, and exact integer attempt counters. This rejects hostile container/scalar subclasses and boolean-as-number values consistently with the other durable EventSub sections.
