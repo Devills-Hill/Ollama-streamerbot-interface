@@ -1444,6 +1444,7 @@ def get_runtime():
                 file_watcher_registry=FILE_WATCHER_REGISTRY,
                 action_execution_history=ACTION_EXECUTION_HISTORY,
                 moderation_audit=MODERATION_AUDIT,
+                command_redeem_roll_store=COMMAND_REDEEM_ROLL_STORE,
             )
             # Restore durable per-queue scheduling policy before returning the runtime.
             try:
