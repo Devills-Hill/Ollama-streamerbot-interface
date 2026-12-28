@@ -288,8 +288,10 @@ class EventRollStore:
         try:
             info = os.fstat(fd)
             if (not __import__("stat").S_ISREG(info.st_mode)
-                    or info.st_nlink != 1 or info.st_size > self.MAX_STORE_BYTES):
-                raise OSError("Command/redeem random-roll cache is unsafe or oversized.")
+                    or info.st_nlink != 1  ):
+                raise OSError("Command/redeem random-roll cache is unsafe.")
+            if info.st_size > self.MAX_STORE_BYTES:
+                raise ValueError("Stored command/redeem random-roll cache exceeds the size limit.")
             if os.name == "posix" and (
                 info.st_uid != os.geteuid() or __import__("stat").S_IMODE(info.st_mode) & 0o077
             ):
@@ -473,8 +475,10 @@ class ProfileStore:
         try:
             info = os.fstat(fd)
             if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                    or info.st_size > MAX_PROFILE_DOCUMENT_BYTES):
-                raise OSError("Command/redeem profile file is unsafe or oversized.")
+                     ):
+                raise OSError("Command/redeem profile file is unsafe.")
+            if info.st_size > MAX_PROFILE_DOCUMENT_BYTES:
+                raise ValueError("Stored command/redeem profile document exceeds the size limit.")
             if os.name == "posix" and (
                 info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077
             ):
