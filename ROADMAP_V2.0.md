@@ -1,4 +1,4 @@
-## 2026-12-28 — Keep subscription lifecycle flags independent of tier metadata
+## 2026-12-28 — Support generic Twitch subscription envelopes\n\n- Added `channel.subscription` to the native Action projection branch and normalized its `data.event_type` subtype once for identity, anonymity, gift counts, message fields and lifecycle flags.\n- Added regression coverage for generic-envelope resubscription, anonymous community gifts, end events and both upgrade variants. Tests added; not executed in this remote GitHub editing session.\n\n## 2026-12-28 — Keep subscription lifecycle flags independent of tier metadata
 
 - Moved `isSubscribed`, `subscriptionEnded` and `subscriptionUpgraded` projection outside tier validation. Twitch's exact EventSub subtype is sufficient to determine lifecycle state; optional/missing tier metadata must not suppress it.
 - Cumulative month projection remains conditional on a recognized tier. Added focused regression coverage for subscribe, resubscription, end, gift-upgrade and Prime-upgrade events without tier fields. Tests not executed.
