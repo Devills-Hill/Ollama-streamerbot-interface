@@ -1,3 +1,9 @@
+## 2026-12-28 — Return Twitch OAuth directly to the dashboard
+
+- Successful, denied and failed Twitch callbacks now return the browser to the dashboard rather than leaving a JSON response page. The dashboard displays the outcome and refreshes the account connection statuses.
+- Added Docker environment passthrough for callback URL and cookie Secure policy, documented both in `.env.example`, and allowed private LAN IP callback hosts while rejecting public hosts.
+- Added focused coverage for private-LAN callback URI validation. Tests and live Twitch/browser verification have not yet been run.
+
 ## 2026-12-28 — Support server-managed Twitch OAuth application credentials
 
 - Passed `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` from the private host `.env` into the backend container, matching the existing secure environment-credential reader. Operators can configure the Twitch developer application once without entering secrets in the dashboard.
