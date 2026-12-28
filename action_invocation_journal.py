@@ -1019,8 +1019,8 @@ class ActionInvocationJournal:
         """Record operator review without changing status or replaying an invocation."""
         if not isinstance(job_ids, list) or not 1 <= len(job_ids) <= 100:
             raise ValueError("Select between 1 and 100 interrupted invocations.")
-        if any(not isinstance(job_id, str) or not 1 <= len(job_id) <= 64 for job_id in job_ids):
-            raise ValueError("Invocation identifiers are invalid.")
+        for job_id in job_ids:
+            _validate_identifier(job_id, 64, "job identifier")
         if len(set(job_ids)) != len(job_ids):
             raise ValueError("Invocation identifiers must be unique.")
         with self._guard():

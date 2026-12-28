@@ -474,6 +474,15 @@ class ActionInvocationJournalTests(unittest.TestCase):
             self.assertEqual(repeated["revision"], result["revision"])
             self.assertEqual(ActionInvocationJournal(path).snapshot()["records"][0]["status"], "interrupted")
 
+    def test_acknowledgement_rejects_noncanonical_job_identifiers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            for invalid in (" padded ", "bad\u0085id", "bad\ud800id"):
+                with self.subTest(job_id=repr(invalid)):
+                    with self.assertRaises(ValueError):
+                        journal.acknowledge_interrupted([invalid])
+
+
     def test_operator_cannot_acknowledge_non_interrupted_or_unknown_invocations(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = ActionInvocationJournal(Path(directory) / "journal.json")

@@ -1,3 +1,6 @@
+### Canonical interrupted-invocation review identifiers
+- Operator acknowledgement now applies the journal's canonical identifier validation to selected job IDs, rejecting padded, control-bearing and unencodable values before lookup. Added focused input regressions; tests not executed.
+
 ### Clock-rollback-safe journal recovery
 - Startup recovery and confirmed restore now preserve each record's timestamp ordering when the system wall clock moves backwards. Added a regression proving recovery remains strictly readable across a large clock rollback; test not executed.
 
