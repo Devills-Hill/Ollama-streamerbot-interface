@@ -2141,23 +2141,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.delivery_id, "follow-1")
         runtime.native_action_service.shutdown()
 
-    def test_native_twitch_lifecycle_reports_the_adapter_bound_to_accepted_generation(self):
+    def test_native_twitch_status_does_not_duplicate_operation_bound_lifecycle_report(self):
         runtime = self.make_runtime()
         runtime._connection_generation = 5
         original = Mock()
         original.identity = Mock()
-        replacement = Mock()
-        replacement.identity = original.identity
         runtime.native_twitch_adapter = original
-
-        def replace_during_report(*args, **kwargs):
-            runtime.native_twitch_adapter = replacement
-        runtime.provider_registry.report_lifecycle_state = Mock(side_effect=replace_during_report)
+        runtime.provider_registry.report_lifecycle_state = Mock()
 
         runtime._native_twitch_status("reconnecting", "transport reconnecting", generation=5)
 
-        runtime.provider_registry.report_lifecycle_state.assert_called_once()
-        self.assertIs(runtime.provider_registry.report_lifecycle_state.call_args.kwargs["adapter"], original)
+        runtime.provider_registry.report_lifecycle_state.assert_not_called()
+        self.assertEqual(runtime.native_twitch_state, "reconnecting")
+        self.assertFalse(runtime.connected.is_set())
         runtime.native_action_service.shutdown()
 
     def test_native_twitch_connected_reconciliation_uses_accepted_adapter(self):
