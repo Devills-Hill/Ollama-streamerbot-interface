@@ -1909,7 +1909,7 @@ function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime s
 function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
  window.LocalCastDashboardLive.renderGpuTelemetry(telemetry,selectedUuids,$,announceStatus);
 }
-function renderDashboardAttention(runtime,llama,streamerbot,telemetry,selectedGpuUuids=[]){
+function renderDashboardAttention(runtime,llama,telemetry,selectedGpuUuids=[]){
  const items=[];
  const add=(level,title,detail,target,label)=>{
   items.push({level,title,detail,target,label});
@@ -1917,7 +1917,7 @@ function renderDashboardAttention(runtime,llama,streamerbot,telemetry,selectedGp
  if(runtime.running!==true){
   add("info","Companion runtime is stopped","The web interface is available, but chat and event reactions are not being processed.","system-connection-settings","Open Stream connections");
  }else if(runtime.connected!==true){
-  add("warning","Streamer.bot is not connected",streamerbot.connected===true?"The endpoint is reachable, but the companion WebSocket is disconnected.":"The configured Streamer.bot endpoint is not reachable.", "system-connection-settings","Check Streamer.bot connection");
+  add("warning","Native Twitch is not connected","The chatbot runtime is running but has not established its Twitch chat/EventSub connection. Check bot and broadcaster OAuth status and application credentials.","system-connection-settings","Check Twitch connection");
  }
  if(llama.state!=="ready"){
   add("warning","Inference service is not ready",llama.detail||"The model service is not reporting ready; replies may not be generated.","model-library-workspace","Open model library");
@@ -1973,7 +1973,7 @@ function renderDashboardAttention(runtime,llama,streamerbot,telemetry,selectedGp
 }
 let dashboardRequestSequence=0;let dashboardLastCapturedAt=0;
 function renderDashboardActivity(data){
- const runtime=data.runtime||{};const llama=data.llama||{};const streamerbot=data.streamerbot||{};window.dashboardInferenceGpuUuids=data.inference_gpu_uuids||[];
+ const runtime=data.runtime||{};const llama=data.llama||{};window.dashboardInferenceGpuUuids=data.inference_gpu_uuids||[];
  const running=runtime.running===true;dashboardStatus("dashboard-app-status",running,running?"Running":"Stopped");
  $("dashboard-app-detail").textContent=runtime.last_error?"Last error: "+runtime.last_error:"Generation "+(runtime.generation??"—")+" · handled "+(runtime.handled_events??0)+" events · replies "+(runtime.replies_sent??0);setDashboardUptime(runtime);
  const llamaReady=llama.state==="ready";dashboardStatus("dashboard-llama-status",llamaReady,llama.state==="ready"?"Ready":llama.state||"Unavailable");
@@ -1992,7 +1992,7 @@ function renderDashboardActivity(data){
  void window.LocalCastTwitchRecovery.refresh(api);
  void window.LocalCastTwitchHealth.refresh(api);
  void window.LocalCastCommandRedeemHealth.refresh(api);
- renderDashboardAttention(runtime,llama,streamerbot,data.gpu_telemetry,data.inference_gpu_uuids||[]);
+ renderDashboardAttention(runtime,llama,data.gpu_telemetry,data.inference_gpu_uuids||[]);
  const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("\n")||"No runtime activity recorded yet.";
  const activityRoot=$("dashboard-bot-activity");activityRoot.replaceChildren();const activity=Array.isArray(runtime.recent_activity)?runtime.recent_activity:[];
  activity.slice(-80).reverse().forEach(item=>{const row=document.createElement("div");row.className="live-dashboard-audit-item";const category=document.createElement("span");category.className="live-dashboard-audit-category";category.textContent=({event:"Event",chat:"Chat",bot:"Bot"})[item.category]||"Activity";const label=document.createElement("strong");label.textContent=item.message;const time=document.createElement("time");const parsed=Date.parse(item.timestamp||"");time.textContent=Number.isFinite(parsed)?new Date(parsed).toLocaleString():"Time unavailable";row.append(category,label,time);activityRoot.appendChild(row)});
