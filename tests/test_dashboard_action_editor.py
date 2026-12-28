@@ -389,3 +389,11 @@ def test_core_variable_truncate_is_available_in_dashboard_editor():
     assert 'type==="core.variables.truncate")config={name:value||"counter"}' in app
     assert 'step.type==="core.variables.truncate"' in app
     assert '"core.variables.truncate":{purpose:"Removes the fractional part of an execution variable, moving toward zero."' in app
+
+
+def test_membership_group_contains_is_available_in_action_palette_and_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="membership.group.contains">Check invoking viewer membership</option>' in html
+    assert 'step.type==="membership.group.contains"' in app
+    assert 'membershipGroupContains' in app
