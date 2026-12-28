@@ -134,7 +134,7 @@ class NativeTwitchGoalMappingTests(unittest.TestCase):
 
 
 class NativeTwitchShoutoutMappingTests(unittest.TestCase):
-    def make_event(self, viewer_count=12, **overrides):
+    def make_event(self, viewer_count=12, *, occurred_at="2026-12-27T05:00:00Z", **overrides):
         data = {
                 "broadcaster_user_id": "channel-1",
                 "broadcaster_user_login": "streamer",
@@ -151,7 +151,7 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
         return NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.shoutout.create", channel_id="channel-1",
-            account_id="channel-1", occurred_at="2026-12-27T05:00:00Z",
+            account_id="channel-1", occurred_at=occurred_at,
             delivery_id="shoutout-delivery-1",
             data=data,
         )
@@ -171,10 +171,8 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
 
     def test_shoutout_rejects_invalid_timestamp_and_viewer_count_bounds(self):
         for timestamp in ("not-a-date", "2026-12-27T05:00:00", "x" * 65):
-            event = self.make_event()
-            event.occurred_at = timestamp
             with self.subTest(timestamp=timestamp), self.assertRaises(ValueError):
-                normalized_twitch_event_to_runtime(event)
+                normalized_twitch_event_to_runtime(self.make_event(occurred_at=timestamp))
         for count in (10_000_001, 2**63):
             with self.subTest(count=count), self.assertRaises(ValueError):
                 normalized_twitch_event_to_runtime(self.make_event(count))
