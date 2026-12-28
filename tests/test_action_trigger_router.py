@@ -8992,6 +8992,30 @@ class NativeGuestStarTriggerDispatchContractTests(unittest.TestCase):
         ]), [])
 
 
+class NativeAutoModActionContextValidationTests(unittest.TestCase):
+    def test_malformed_automod_status_is_omitted_from_action_context(self):
+        router = NativeActionTriggerRouter()
+        for malformed_status in ([], {}):
+            with self.subTest(status=malformed_status):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="automod.message.update", channel_id="100",
+                    actor_id="200", occurred_at="2026-12-28T12:00:00Z",
+                    delivery_id="automod-malformed-status",
+                    data={
+                        "broadcaster_user_id": "100", "user_id": "200",
+                        "status": malformed_status,
+                    },
+                )
+                matches = router.route(event, [
+                    action("automod-update", "twitch.automod.message.update"),
+                ])
+                self.assertEqual(len(matches), 1)
+                arguments = matches[0][1].arguments.snapshot()
+                self.assertNotIn("automodDecision", arguments)
+                self.assertNotIn("automodStatus", arguments)
+
+
 class CanonicalEventMetadataContextTests(unittest.TestCase):
     def test_native_twitch_trigger_context_exposes_canonical_metadata(self):
         router = NativeActionTriggerRouter()
