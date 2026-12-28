@@ -718,7 +718,9 @@ class NativeDispatchService:
         redemption_id = context.get("provider_redemption_id")
         # Preserve the provider's opaque redemption key exactly; it is also
         # the idempotency identity for this side effect.
-        if not _valid_delivery_identity(redemption_id):
+        redemption_event_prefix = f"twitch:{channel_id}:redemption:"
+        if (not _valid_delivery_identity(redemption_id)
+                or len(redemption_event_prefix) + len(redemption_id) > 256):
             return False, "redemption_identity_missing"
         redeemer_id = context.get("redeemer_user_id", context.get("user_id"))
         if type(redeemer_id) is not str or not re.fullmatch(r"[0-9]{1,32}", redeemer_id):
