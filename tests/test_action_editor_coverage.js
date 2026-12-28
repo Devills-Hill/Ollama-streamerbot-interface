@@ -56,3 +56,21 @@ test("native text editors expose runtime configuration keys", () => {
     }
   }
 });
+
+test("native Twitch charity trigger editor exposes lifecycle, donor and amount filters", () => {
+  for (const fragment of [
+    'trigger.type==="channel.charity"',
+    '["start","Campaign started"]',
+    '["progress","Campaign progress"]',
+    '["stop","Campaign stopped"]',
+    '["donate","Charity donation"]',
+    '"currency"',
+    '"user_id"',
+    '"user_login"',
+    '"minimum_amount"',
+    '"maximum_amount"',
+    "minor currency units",
+  ]) {
+    assert.ok(dashboard.includes(fragment), `Missing charity trigger editor contract: ${fragment}`);
+  }
+});
