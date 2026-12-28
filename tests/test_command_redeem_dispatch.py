@@ -119,6 +119,14 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
             {"kind": "command", "id": "c", "display_name": "!HELLO"}
         ]))
 
+    def test_bare_domain_redaction_does_not_mutate_command_labels_or_ids(self):
+        event = self.event(command="!hello.world", id="resource.example")
+        normalized = validate_command_triggered(event)
+        self.assertEqual(normalized["command"], "!hello.world")
+        self.assertEqual(normalized["id"], "resource.example")
+        profiles = [{"kind": "command", "id": "p", "display_name": "!hello.world"}]
+        self.assertEqual(resolve_command_profile(event, profiles), profiles[0])
+
     def test_profile_resolution_does_not_guess_from_message_or_unverified_name_alias(self):
         profiles = [{"kind": "command", "id": "a", "display_name": "!hello"}]
         self.assertIsNone(resolve_command_profile(self.event(command="!hell", name="!hell"), profiles))

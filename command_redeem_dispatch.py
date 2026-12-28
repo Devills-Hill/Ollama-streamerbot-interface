@@ -27,6 +27,7 @@ def _safe_text(value: Any, label: str, maximum: int) -> str | None:
     if any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
         raise ValueError(label + " contains invalid text characters.")
     value = re.sub(r"https?://\S+|www\.\S+", "[link]", value, flags=re.IGNORECASE)
+    if label in {"message", "user.display"}:
     value = re.sub(r"(?<![@\w.-])(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:/[^\s<>]*)?", "[link]", value)
     value = re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[email]", value)
     return value or None

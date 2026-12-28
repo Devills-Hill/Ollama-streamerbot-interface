@@ -1,3 +1,7 @@
+## 2026-12-28 — Preserve structured command identities during link redaction
+
+- Restricted bare-domain/path redaction to free-text command messages and viewer display names. Structured command labels and resource/user identifiers are preserved, preventing dotted but valid labels or IDs from being rewritten and breaking profile resolution. Added a focused regression; tests not executed in this remote-only workflow.
+
 ## 2026-12-28 — Redact bare-domain links in Streamer.bot command events
 
 - Aligned the strict `Command.Triggered` input adapter with the shared dispatch sanitizer: bare domains and domain paths are now redacted before entering command context, while email addresses remain classified as contact data rather than links. Added focused regression coverage; tests not executed in this remote-only workflow.
