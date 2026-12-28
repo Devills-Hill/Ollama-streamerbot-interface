@@ -226,6 +226,11 @@ class NativeDispatchService:
             profile = validate_profile(raw_profile)
         except (TypeError, ValueError):
             return False, "invalid_profile"
+        # Do not consume a recovery grant while the known missing
+        # prerequisite is still absent. The operator can repair configuration
+        # and invoke this same one-shot grant again.
+        if profile.get("random_values") and self.roll_store is None:
+            return False, "rng_unavailable"
         now = time.monotonic()
         profile_id = profile.get("id")
         kind = profile.get("kind")

@@ -1128,7 +1128,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
             self.assertEqual(service.retry_safe_delivery(
                 "operator-retry-1", profile, context),
-                (False, "safe_retry_not_authorized"))
+                (False, "rng_unavailable"))
             service.roll_store = EventRollStore(Path(directory) / "rolls.json")
             self.assertEqual(service.retry_safe_delivery(
                 "operator-retry-1", profile, context),
