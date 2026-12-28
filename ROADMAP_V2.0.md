@@ -4713,3 +4713,10 @@
 - Gift-status matching classifies gift and upgrade variants as gift-related events while preserving explicit provider `is_gift` consistency checks.
 - Added recipient ID/login/display-name filters against the structured subscription recipient payload, with strict configuration validation and fail-closed behavior.
 - Added regression coverage for gift-status/tier combinations, recipient identity matching/mismatches, and malformed recipient filters. Tests added, not executed.
+
+
+## 2026-12-28 — Subscriber/gifter separation and upgrade notice classification
+
+- Twitch chat subscription notices now expose the recipient under an explicit `subscriber` key while preserving `recipient` and `gifter` as separate participants; the original gifter is never substituted for the subscriber.
+- Structured subscription metadata now classifies `gift_paid_upgrade` and `prime_paid_upgrade` with explicit `is_upgrade` and `upgrade_type` values. Gift notices receive an explicit `is_gift` flag.
+- Added regression coverage for distinct subscriber/gifter identities and paid versus Prime upgrade notice semantics. Tests added, not executed.
