@@ -7506,8 +7506,8 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
         for field, value in (
             ("name", ""), ("name", "  "), ("name", "bad\\nname"),
             ("name", "x" * 257), ("name", 42),
-            ("scope", "channel"), ("scope", None),
-            ("operation", "cleared"), ("operation", None),
+            ("scope", "channel"), ("scope", None), ("scope", ["global"]),
+            ("operation", "cleared"), ("operation", None), ("operation", ["updated"]),
             ("persisted", "true"), ("persisted", None),
         ):
             data = dict(base)
