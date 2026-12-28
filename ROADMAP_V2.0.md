@@ -1,3 +1,8 @@
+## 2026-12-28 — Whitelist reconciliation health summaries
+
+- Recovery and Helix callbacks now publish only a bounded allowlist of exact primitive summary fields. Unknown keys and arbitrary object values are discarded before health snapshots or status observers receive them; counts are exact non-negative integers with a hard upper bound, and partial-reason arrays are bounded plain strings.
+- Added a regression proving arbitrary objects in otherwise valid exact-dictionary results are not copied into health. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Require plain recovery reason strings
 
 - Redemption recovery classification now requires exact built-in strings before checking status reason allowlists. This prevents custom `str` subclasses from running attacker-controlled hashing or equality code during worker health accounting.
