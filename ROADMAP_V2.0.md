@@ -2743,3 +2743,8 @@
 ## 2026-12-28 — Make manual EventSub recovery resilient to clock failures
 
 - Manual required-chat and optional-subscription retry scheduling now validates one finite monotonic timestamp and returns a bounded `clock_unavailable` result instead of leaking injected clock exceptions or poisoning retry deadlines. Added focused regression tests; tests not executed.
+
+## 2026-12-28 — Harden background EventSub subscription recovery clock handling
+
+- Optional-subscription recovery now fails closed when its scheduler clock raises or returns a non-finite/invalid value, before claiming any retry work. It reuses the validated scheduler timestamp for recovery start and falls back to that timestamp if the completion clock fails, ensuring claimed retries can still be published and released.
+- Added focused tests for raising and non-finite scheduler clocks. Tests added, not executed.
