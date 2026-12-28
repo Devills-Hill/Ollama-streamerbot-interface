@@ -6760,6 +6760,34 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
 
 
 
+    def test_optional_reconciliation_requires_matching_confirmed_subscription_record(self):
+        desired = {"type": "channel.follow", "version": "2",
+                   "condition": {"broadcaster_user_id": "100", "moderator_user_id": "200"},
+                   "transport": {"method": "websocket", "session_id": "session"}}
+        bad_state = {
+            "outcomes": [{"type": "channel.follow", "version": "2",
+                          "condition": desired["condition"], "status": "matched",
+                          "subscription_id": "sub-1"}],
+            "matched": [{"desired": {**desired, "condition": {"broadcaster_user_id": "999",
+                                                                  "moderator_user_id": "200"}},
+                         "subscription_id": "sub-1", "status": "enabled"}],
+            "created": [], "missing": [],
+        }
+        client = object.__new__(TwitchEventSubWebSocketClient)
+        client._status_lock = threading.RLock()
+        client._stop = threading.Event()
+        client._session_generation = 1
+        client._optional_subscription_specs = {}
+        adapter = type("Adapter", (), {
+            "reconcile_subscriptions": staticmethod(lambda *_a, **_k: bad_state)
+        })()
+        client._subscribe_optional(
+            "follows", None, {}, desired_specs=[desired],
+            reconciliation_client=adapter,
+            expected_session_generation=1, session_id="session")
+        self.assertEqual(client.optional_subscription_status.get("follows", {}).get("status"),
+                         "unavailable")
+
     def test_optional_reconciliation_rejects_malformed_provider_outcomes(self):
         class HostileDict(dict):
             def get(self, *args, **kwargs):
