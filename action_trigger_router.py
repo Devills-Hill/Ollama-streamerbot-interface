@@ -4198,6 +4198,12 @@ class NativeActionTriggerRouter:
                             })
                         reward_cost = reward.get("cost")
                         user_input = event.data.get("user_input")
+                        if isinstance(user_input, str) and len(user_input) <= 5000:
+                            action_arguments.update({
+                                "redemptionHasUserInput": bool(user_input.strip()),
+                                "redemptionUserInputLength": len(user_input),
+                                "redemptionInputIsEmpty": not bool(user_input.strip()),
+                            })
                         # Publish stable snake_case event fields alongside the
                         # Streamer.bot-compatible names so templates and native
                         # actions can consume one consistent redemption context.
