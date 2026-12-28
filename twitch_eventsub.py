@@ -3314,6 +3314,7 @@ class TwitchEventSubWebSocketClient:
         self._notification_retry_last_attempt_at = None
         self._notification_retry_last_success_at = None
         self._notification_retry_last_outcome = "idle"
+        self._notification_retry_active = False
         # EventSub may redeliver the same provider message after reconnect.
         # Remember terminal outcomes (admitted or ambiguous callback failures),
         # while explicit no-admission results remain locally retryable. Keep the cache bounded.
@@ -6619,6 +6620,8 @@ class TwitchEventSubWebSocketClient:
             )
         if interrupted:
             reason = "shutdown_requested"
+        elif last_outcome == "retry_in_progress":
+            reason = "retry_in_progress"
         elif pending and last_outcome == "backpressured":
             reason = "backpressured"
         elif last_outcome == "callback_error":
@@ -6652,6 +6655,10 @@ class TwitchEventSubWebSocketClient:
                 if (self._stop.is_set() or self._session_id != session_id
                         or self._session_generation != session_generation):
                     return (0, "shutdown_requested", len(self._notification_pending_admissions)) if include_outcome else 0
+            if self._notification_retry_active:
+                pending = len(self._notification_pending_admissions)
+                return (0, "retry_in_progress", pending) if include_outcome else 0
+            self._notification_retry_active = True
             retried = 0
             # Bound callback work per socket turn so a full recovery queue
             # cannot monopolize the reader or delay keepalive processing.
@@ -6701,6 +6708,7 @@ class TwitchEventSubWebSocketClient:
                 self._notification_retry_last_outcome = "callback_error"
             batch_outcome = self._notification_retry_last_outcome
             batch_pending = len(self._notification_pending_admissions)
+            self._notification_retry_active = False
         # History persistence can acquire status/history locks and touch the
         # configured store. Never perform it while holding the admission lock.
         if should_persist:
