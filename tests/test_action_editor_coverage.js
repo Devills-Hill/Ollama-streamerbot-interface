@@ -127,3 +127,14 @@ test("right-click action picker supports keyboard navigation and nested expansio
     "arrow keys must open and close nested categories");
   assert.ok(menu.includes('ev.key==="Escape"'), "Escape must close the picker");
 });
+
+test("right-click picker search includes nested subcategory labels", () => {
+  const menuStart = dashboard.indexOf("const openActionContextMenu=");
+  const menuEnd = dashboard.indexOf("const selected=()=>", menuStart);
+  const menu = menuStart >= 0 && menuEnd > menuStart ? dashboard.slice(menuStart, menuEnd) : "";
+  assert.notEqual(menu, "", "action context menu must be discoverable");
+  assert.ok(menu.includes("flatMap(([subcategory,items])=>items.filter(option=>"),
+    "category visibility must account for matching subcategory names");
+  assert.ok(menu.includes("+subcategory).toLocaleLowerCase().includes(query)"),
+    "nested labels must participate in search matching");
+});
