@@ -38,7 +38,7 @@ class MembershipGroupStore:
         if st.st_size>16*1024*1024: raise ValueError("membership state is too large")
         try: state=json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError,UnicodeError,json.JSONDecodeError) as exc: raise ValueError("membership state is invalid") from exc
-        if (not isinstance(state,dict) or state.get("schema_version")!=_SCHEMA or type(state.get("revision")) is not int
+        if (not isinstance(state,dict) or type(state.get("schema_version")) is not int or state.get("schema_version")!=_SCHEMA or type(state.get("revision")) is not int
             or state["revision"]<0 or not isinstance(state.get("groups"),dict) or len(state["groups"])>_MAX_GROUPS):
             raise ValueError("membership state schema is invalid")
         for gid,g in state["groups"].items():
