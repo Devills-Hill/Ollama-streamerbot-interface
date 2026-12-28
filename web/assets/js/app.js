@@ -8516,6 +8516,34 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       row.append(make("label","Source object variable"),source,make("label","Property key (exact)"),key,make("label","Destination boolean variable"),target);
       const note=make("p","Checks whether the exact property key exists, including when its value is null.");note.className="muted";row.append(note);
       readStepConfig=()=>({source_name:source.value.trim(),key:key.value,target_name:target.value.trim()});
+     }else if(["core.json.object-entries","core.json.object-from-entries"].includes(step.type)){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||(step.type==="core.json.object-entries"?"object":"entries");source.setAttribute("aria-label",step.type==="core.json.object-entries"?"Source object variable":"Source key/value entries array");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||(step.type==="core.json.object-entries"?"entries":"object");target.setAttribute("aria-label",step.type==="core.json.object-entries"?"Destination entries array":"Destination object variable");
+      row.append(make("label",step.type==="core.json.object-entries"?"Source object variable":"Source entries array variable"),source,make("label",step.type==="core.json.object-entries"?"Destination entries array variable":"Destination object variable"),target);
+      const note=make("p",step.type==="core.json.object-entries"?"Converts an object into an ordered array of [key, value] pairs.":"Builds an object from [key, value] pairs; duplicate keys are rejected.");note.className="muted";row.append(note);
+      readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim()});
+     }else if(["core.json.object-merge","core.json.object-defaults"].includes(step.type)){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"object";source.setAttribute("aria-label","Primary object variable");
+      const secondary=make("input");secondary.maxLength=64;secondary.value=step.type==="core.json.object-merge"?(step.config.overlay_name||"overlay"):(step.config.defaults_name||"defaults");secondary.setAttribute("aria-label",step.type==="core.json.object-merge"?"Overlay object variable":"Defaults object variable");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"mergedObject";target.setAttribute("aria-label","Destination object variable");
+      row.append(make("label","Primary object variable"),source,make("label",step.type==="core.json.object-merge"?"Overlay object variable":"Defaults object variable"),secondary,make("label","Destination object variable"),target);
+      const note=make("p",step.type==="core.json.object-merge"?"Merges two objects; properties in the overlay replace matching primary properties.":"Adds only missing properties from the defaults object; existing source values win.");note.className="muted";row.append(note);
+      readStepConfig=()=>({source_name:source.value.trim(),[step.type==="core.json.object-merge"?"overlay_name":"defaults_name"]:secondary.value.trim(),target_name:target.value.trim()});
+     }else if(["core.json.object-pick","core.json.object-omit"].includes(step.type)){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"object";source.setAttribute("aria-label","Source object variable");
+      const keys=make("input");keys.maxLength=64;keys.value=step.config.keys_name||"keys";keys.setAttribute("aria-label","Property names array variable");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"filteredObject";target.setAttribute("aria-label","Destination object variable");
+      row.append(make("label","Source object variable"),source,make("label","Property names array variable"),keys,make("label","Destination object variable"),target);
+      const note=make("p",step.type==="core.json.object-pick"?"Keeps only properties whose names appear in the array.":"Removes properties whose names appear in the array.");note.className="muted";row.append(note);
+      readStepConfig=()=>({source_name:source.value.trim(),keys_name:keys.value.trim(),target_name:target.value.trim()});
+     }else if(step.type==="core.json.object-rename"){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"object";source.setAttribute("aria-label","Source object variable");
+      const key=make("input");key.maxLength=256;key.value=step.config.key||"";key.setAttribute("aria-label","Existing property key");
+      const newKey=make("input");newKey.maxLength=256;newKey.value=step.config.new_key||"";newKey.setAttribute("aria-label","New property key");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"renamedObject";target.setAttribute("aria-label","Destination object variable");
+      row.append(make("label","Source object variable"),source,make("label","Existing property key"),key,make("label","New property key"),newKey,make("label","Destination object variable"),target);
+      const note=make("p","Creates a renamed copy. The old key must exist and the new key must not already be present.");note.className="muted";row.append(note);
+      readStepConfig=()=>({source_name:source.value.trim(),key:key.value,new_key:newKey.value,target_name:target.value.trim()});
      }else if(step.type==="core.text.replace"){
 
       const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
