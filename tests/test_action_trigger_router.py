@@ -2840,6 +2840,50 @@ class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
             "channel.reward_redemption", config={"status": "unfulfilled"})])), 1)
 
 
+class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
+    def test_status_flags_are_exclusive_and_case_insensitive(self):
+        for index, (status, expected) in enumerate((
+            ("unfulfilled", "redemptionUnfulfilled"),
+            ("FULFILLED", "redemptionFulfilled"),
+            ("Canceled", "redemptionCanceled"),
+        )):
+            with self.subTest(status=status):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.reward_redemption", channel_id="100",
+                    account_id="100", actor_id="200", occurred_at=None,
+                    delivery_id=f"reward-status-flags-{index}",
+                    data={"broadcaster_user_id": "100", "user_id": "200",
+                          "reward": {"id": "reward-1", "title": "Reward", "cost": 1},
+                          "status": status},
+                )
+                args = NativeActionTriggerRouter().route(
+                    event, [action("reward", "channel.reward_redemption")]
+                )[0][1].arguments.snapshot()
+                for key in ("redemptionUnfulfilled", "redemptionFulfilled",
+                            "redemptionCanceled"):
+                    self.assertEqual(args[key], key == expected)
+                self.assertNotIn("redemptionStatusUpdated", args)
+
+    def test_redemption_update_marks_status_lifecycle(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption_update", channel_id="100",
+            account_id="100", actor_id="200", occurred_at=None,
+            delivery_id="reward-status-updated",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "redemption_id": "redemption-1",
+                  "reward": {"id": "reward-1", "title": "Reward", "cost": 1},
+                  "status": "fulfilled"},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("reward", "channel.reward_redemption_update")]
+        )[0][1].arguments.snapshot()
+        self.assertTrue(args["redemptionStatusUpdated"])
+        self.assertTrue(args["redemptionFulfilled"])
+        self.assertFalse(args["redemptionUnfulfilled"])
+        self.assertFalse(args["redemptionCanceled"])
+
 class TwitchRewardRedemptionStringBoundaryTests(unittest.TestCase):
     def test_reward_id_and_title_respect_provider_length_limits(self):
         router = NativeActionTriggerRouter()
