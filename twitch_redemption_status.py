@@ -65,8 +65,12 @@ class TwitchRedemptionStatusStore:
         if not incoming or not previous:
             return None
         try:
-            incoming_time = datetime.fromisoformat(incoming.replace("Z", "+00:00"))
-            previous_time = datetime.fromisoformat(previous.replace("Z", "+00:00"))
+            incoming_value = (incoming[:-1] + "+00:00"
+                              if incoming.endswith(("Z", "z")) else incoming)
+            previous_value = (previous[:-1] + "+00:00"
+                              if previous.endswith(("Z", "z")) else previous)
+            incoming_time = datetime.fromisoformat(incoming_value)
+            previous_time = datetime.fromisoformat(previous_value)
             if (incoming_time.tzinfo is None or incoming_time.utcoffset() is None
                     or previous_time.tzinfo is None or previous_time.utcoffset() is None):
                 return None
