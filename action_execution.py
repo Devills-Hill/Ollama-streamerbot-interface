@@ -2122,7 +2122,26 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.text.starts-with", starts_with_text)
     registry.register("core.text.ends-with", ends_with_text)
     registry.register("core.text.pad", pad_text)
+    def argument_exists(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "variable_name"}:
+            return StepExecutionOutcome("Argument Exists configuration is invalid.")
+        name, variable_name = config.get("name"), config.get("variable_name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Argument name must be 1-64 characters.")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Result variable name must be 1-64 characters.")
+        try:
+            found = context.arguments.lookup(name).found
+            context.variables.set(variable_name, found)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Argument existence lookup is invalid.")
+        return StepExecutionOutcome(result={"name": name, "exists": found}, has_result=True)
+
     registry.register("core.arguments.get-argument", get_argument)
+    registry.register("core.arguments.exists", argument_exists)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
     registry.register("core.arguments.set-argument", set_argument)
