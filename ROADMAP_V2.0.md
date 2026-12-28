@@ -1,3 +1,10 @@
+## 2026-12-28 — Complete Twitch subscription-upgrade identity context
+
+- Gift-upgrade and Prime-upgrade Action events now project the subscriber and broadcaster identity fields just like other subscriber lifecycle events.
+- Gift upgrades expose the validated `gifter_is_anonymous` flag and suppress gifter identity when Twitch marks the gifter anonymous.
+- Named gift-upgrade senders expose validated gifter ID, login and display name. Prime-upgrade semantics remain distinct.
+- Added regression coverage for both upgrade subscriber identities and named/anonymous gift-upgrade senders. Tests added; not executed.
+
 ## 2026-12-28 — Complete community-gift actor identity
 
 - Community-gift batches now explicitly expose `isCommunityGift`.
