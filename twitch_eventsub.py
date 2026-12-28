@@ -90,10 +90,9 @@ AUTOMOD_MESSAGE_EVENT_TYPES = {AUTOMOD_MESSAGE_HOLD_TYPE, AUTOMOD_MESSAGE_UPDATE
 
 
 def _serialize_pending_event(event: Any) -> dict[str, Any]:
-    """Convert normalized provider events to a JSON-safe durable retry record."""
+    """Convert provider events to an unambiguous JSON-safe retry envelope."""
     if isinstance(event, NormalizedEvent):
-        return {
-            "__normalized_event__": True,
+        payload = {
             "provider": event.provider,
             "platform": event.platform,
             "event_type": event.event_type,
@@ -105,21 +104,33 @@ def _serialize_pending_event(event: Any) -> dict[str, Any]:
             "version": event.version,
             "data": event.data,
         }
-    if isinstance(event, dict):
-        return copy.deepcopy(event)
-    raise ValueError("Unsupported pending EventSub event.")
+        kind = "normalized_event"
+    elif isinstance(event, dict):
+        payload = copy.deepcopy(event)
+        kind = "mapping"
+    else:
+        raise ValueError("Unsupported pending EventSub event.")
+    return {"__eventsub_retry_record__": {"kind": kind, "payload": payload}}
 
 
 def _deserialize_pending_event(record: dict[str, Any]) -> Any:
-    """Restore a durable normalized-event record before calling application code."""
-    if record.get("__normalized_event__") is not True:
+    """Restore a durable event; accept legacy dictionary records during upgrade."""
+    envelope = record.get("__eventsub_retry_record__")
+    if not isinstance(envelope, dict):
         return copy.deepcopy(record)
+    kind, payload = envelope.get("kind"), envelope.get("payload")
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid pending EventSub event record.")
+    if kind == "mapping":
+        return copy.deepcopy(payload)
+    if kind != "normalized_event":
+        raise ValueError("Unknown pending EventSub event record.")
     return NormalizedEvent(
-        provider=record["provider"], platform=record["platform"],
-        event_type=record["event_type"], channel_id=record.get("channel_id"),
-        account_id=record.get("account_id"), actor_id=record.get("actor_id"),
-        occurred_at=record.get("occurred_at"), delivery_id=record.get("delivery_id"),
-        version=record["version"], data=record["data"],
+        provider=payload["provider"], platform=payload["platform"],
+        event_type=payload["event_type"], channel_id=payload.get("channel_id"),
+        account_id=payload.get("account_id"), actor_id=payload.get("actor_id"),
+        occurred_at=payload.get("occurred_at"), delivery_id=payload.get("delivery_id"),
+        version=payload["version"], data=payload["data"],
     )
 
 
