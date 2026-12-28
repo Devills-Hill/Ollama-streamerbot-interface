@@ -581,6 +581,7 @@ class TwitchHelixTests(unittest.TestCase):
         with self.assertRaises(TwitchHelixAuthenticationError):
             self.client.get_streams(user_ids=["123"])
         self.assertEqual(self.tokens.invalidated, 1)
+        self.assertEqual(self.tokens.rejected_tokens, ["app-token"])
 
     def test_lookup_maps_identity_and_uses_required_headers(self):
         user = self.client.resolve_viewer("SomeUser")
@@ -617,6 +618,7 @@ class TwitchHelixTests(unittest.TestCase):
         with self.assertRaises(TwitchHelixAuthenticationError):
             self.client.resolve_viewer("viewer")
         self.assertEqual(self.tokens.invalidated, 1)
+        self.assertEqual(self.tokens.rejected_tokens, ["app-token"])
 
     def test_rate_limit_and_server_errors_are_distinguished(self):
         self.session.response = FakeResponse(status=429)
