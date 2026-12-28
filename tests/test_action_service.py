@@ -1414,6 +1414,49 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
+    def test_argument_and_variable_mutators_reject_unknown_fields(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                context = ExecutionContext()
+                assign = service.executors.get("argument.set")
+                increment = service.executors.get("variable.increment")
+
+                invalid_assign = assign(
+                    {"name": "target", "value": "ok", "overwrite": True},
+                    context, threading.Event(),
+                )
+                self.assertEqual(
+                    invalid_assign.error,
+                    "Argument assignment configuration is invalid.",
+                )
+                self.assertIsNone(context.arguments.lookup("target"))
+
+                invalid_increment = increment(
+                    {"name": "count", "amount": 1, "initial": 100},
+                    context, threading.Event(),
+                )
+                self.assertEqual(
+                    invalid_increment.error,
+                    "Variable increment configuration is invalid.",
+                )
+                self.assertIsNone(context.variables.lookup("count"))
+
+                invalid_mapping = increment(
+                    None, context, threading.Event(),
+                )
+                self.assertEqual(
+                    invalid_mapping.error,
+                    "Variable increment configuration is invalid.",
+                )
+            finally:
+                service.scheduler.shutdown()
+
+
     def test_random_number_requires_only_the_mode_specific_random_method(self):
         from action_execution import ExecutionContext
         class FloatOnlyRandom:
