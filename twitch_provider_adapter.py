@@ -2470,28 +2470,45 @@ class NativeTwitchProviderAdapter:
             "channel:read:redemptions", "channel:manage:redemptions",
         }) is not None
 
-        moderation_grant = {}
+        moderation_state = "unsupported"
+        moderation_reason = "Native Twitch moderation is not configured."
         if self._moderation_oauth is not None:
             try:
-                candidate = self._moderation_oauth.store.status()
+                moderation_grant = self._moderation_oauth.store.status()
             except Exception:
-                candidate = None
-            if isinstance(candidate, dict):
-                moderation_grant = candidate
-        moderation_scopes = moderation_grant.get("scopes")
-        moderation_authorized = (
-            self._moderation_client is not None
-            and all(callable(getattr(self._moderation_client, method, None))
-                    for method in ("timeout_user", "ban_user", "unban_user"))
-            and moderation_grant.get("connected") is True
-            and isinstance(moderation_scopes, list)
-            and all(isinstance(scope, str) for scope in moderation_scopes)
-            and MODERATION_SCOPE in moderation_scopes
-            and isinstance(moderation_grant.get("user_id"), str)
-            and moderation_grant["user_id"].isascii()
-            and moderation_grant["user_id"].isdecimal()
-            and 1 <= len(moderation_grant["user_id"]) <= 32
-        )
+                moderation_grant = None
+                moderation_state = "unknown"
+                moderation_reason = "Twitch moderator authorization status could not be verified."
+            if isinstance(moderation_grant, dict):
+                if moderation_grant.get("connected") is not True:
+                    moderation_state = "unsupported"
+                    moderation_reason = "The Twitch moderator account is not connected."
+                else:
+                    moderation_scopes = moderation_grant.get("scopes")
+                    moderator_user_id = moderation_grant.get("user_id")
+                    if (not isinstance(moderation_scopes, list)
+                            or any(not isinstance(scope, str) for scope in moderation_scopes)
+                            or not isinstance(moderator_user_id, str)
+                            or not moderator_user_id.isascii()
+                            or not moderator_user_id.isdecimal()
+                            or not 1 <= len(moderator_user_id) <= 32):
+                        moderation_state = "unknown"
+                        moderation_reason = "Twitch moderator authorization metadata is incomplete."
+                    elif MODERATION_SCOPE not in moderation_scopes:
+                        moderation_state = "unsupported"
+                        moderation_reason = "The Twitch moderator account is missing moderator:manage:banned_users."
+                    elif (self._moderation_client is None
+                          or not all(callable(getattr(self._moderation_client, method, None))
+                                     for method in ("timeout_user", "ban_user", "unban_user"))):
+                        moderation_state = "unsupported"
+                        moderation_reason = "The native Twitch moderation client is missing required operations."
+                    else:
+                        moderation_state = "supported"
+                        moderation_reason = "The connected moderator grant and native timeout, ban and unban operations are available."
+            elif moderation_grant is not None:
+                moderation_state = "unknown"
+                moderation_reason = "Twitch moderator authorization metadata is malformed."
+
 
         return [
             Capability("chat.receive", chat_receive_state, chat_receive_reason),
@@ -2509,9 +2526,8 @@ class NativeTwitchProviderAdapter:
                        "degraded" if self.redemption_reconciliation_health()["state"] == "degraded"
                        else ("supported" if redemption_authorized else "unsupported"),
                        "Background Helix reconciliation runs every configured interval while connected; inspect redemption_reconciliation_health() for the last result."),
-            Capability("chat.moderation",
-                       "supported" if moderation_authorized else "unsupported",
-                       "Timeout, permanent ban and unban require the separate moderator account grant with moderator:manage:banned_users; Twitch verifies channel moderator membership."),
+            Capability("chat.moderation", moderation_state,
+                       moderation_reason + " Twitch verifies channel moderator membership when an operation is requested."),
         ]
 
     @staticmethod
