@@ -282,7 +282,7 @@ def execute_runtime_event_fixture(
     callback is created.
     """
     from headless_runtime import HeadlessChatbotRuntime
-    from provider_contracts import DeliveryResult
+    from provider_contracts import DeliveryResult, ProviderIdentity
     if not isinstance(definitions, list) or len(definitions) > 2000:
         raise ValueError("Offline replay action definitions must be a bounded list.")
     if (isinstance(max_wait_seconds, bool) or not isinstance(max_wait_seconds, (int, float))
@@ -315,6 +315,11 @@ def execute_runtime_event_fixture(
 
     class FakeConnectedAdapter:
         is_connected = True
+        # The production intake requires a verified provider/account identity;
+        # a connected flag alone must never authorize normalized event admission.
+        identity = ProviderIdentity(
+            provider="twitch", platform="twitch", account_id="channel-1",
+        )
 
         def send_chat(self, message):
             # Action workers may deliver concurrently. Serialize capture and
