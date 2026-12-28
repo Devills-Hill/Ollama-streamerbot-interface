@@ -9247,6 +9247,31 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         })
         self.assertEqual(client._required_chat_recovery_history, [])
 
+    def test_stale_required_chat_shutdown_does_not_escape_worker(self):
+        client = self._client(lambda: 100.0)
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        replacement_claim = object()
+        def replace_then_shutdown(*_args, **_kwargs):
+            client._required_chat_retry_state = {
+                "attempts": 3, "next_retry_at": 500.0, "status": "scheduled",
+                "_claim_token": replacement_claim,
+            }
+            raise TwitchEventSubShutdownError("retired adapter shutdown")
+        client.subscription_client = type(
+            "SubscriptionClient", (), {"reconcile_subscriptions": staticmethod(replace_then_shutdown)}
+        )()
+        client._retry_required_chat_subscription()
+        self.assertIs(
+            client._required_chat_retry_state["_claim_token"], replacement_claim,
+        )
+        self.assertEqual(client._required_chat_recovery_history, [])
+
     def test_stale_required_chat_auth_failure_does_not_escape_worker(self):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {
