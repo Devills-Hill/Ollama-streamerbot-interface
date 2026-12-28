@@ -15,6 +15,37 @@ from usage_analytics import read_analytics
 
 
 class HeadlessRuntimeTests(unittest.TestCase):
+    def test_native_action_dispatch_records_bounded_activity_only_after_admission(self):
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.session_generation = 3
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="123", account_id="123", actor_id="456",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="activity-dispatch-1",
+            data={"message": "private chat text"},
+        )
+        try:
+            with patch.object(runtime.native_action_service, "dispatch_event",
+                              return_value=["job-1", "job-2"]):
+                self.assertEqual(runtime._dispatch_native_action_event(
+                    event, safety_check=lambda: True, generation=3,
+                ), ["job-1", "job-2"])
+            activity = runtime.snapshot()["activity"]
+            self.assertEqual(len(activity), 1)
+            self.assertEqual(activity[0]["category"], "action")
+            self.assertIn("queued 2 action(s)", activity[0]["message"])
+            self.assertNotIn("private chat text", activity[0]["message"])
+            with patch.object(runtime.native_action_service, "dispatch_event",
+                              return_value=[]):
+                runtime._dispatch_native_action_event(
+                    event, safety_check=lambda: True, generation=3,
+                )
+            self.assertEqual(len(runtime.snapshot()["activity"]), 1)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_twitch_chat_event_uses_normalized_command_dispatch(self):
         from provider_contracts import NormalizedEvent
 
