@@ -1,3 +1,8 @@
+## 2026-12-28 — Surface safe-retry grant lifecycle health
+
+- Dispatch diagnostics now prune expired retry grants and expose bounded aggregate counts for active grants, grants expiring within 60 seconds, next expiry, total expirations, and capacity evictions. No event identities or payloads are added to health output.
+- Dashboard dispatch health displays these lifecycle metrics and raises an attention warning when grants are close to expiry. Added focused contract assertions; tests were not executed in this remote editing session.
+
 ## 2026-12-28 — Show the cause of safe dispatch retries
 
 - Safe-retry grants now retain the bounded original failure outcome, and the dashboard identifies random-value storage failures separately from other pre-handler failures. This helps operators repair the actual cause before replay; provider delivery IDs remain confined to the authenticated retry operation.
