@@ -394,9 +394,13 @@ if __name__ == "__main__":
 
 class ProfileStoreExportTests(unittest.TestCase):
     def test_export_is_portable_and_does_not_expose_revision_or_mutate_profiles(self):
+        from command_redeem_profiles import ProfileStore
+        profile = {"id": "twitch:123:command:hello", "kind": "command",
+                   "display_name": "!hello", "mode": "fixed_template",
+                   "template": "Hello!", "enabled": True}
         with tempfile.TemporaryDirectory() as directory:
             store = ProfileStore(Path(directory) / "profiles.json")
-            saved = store.save(valid_profile(enabled=True), 0)
+            saved = store.save(profile, 0)
             exported = store.export_document()
             self.assertEqual(exported["schema_version"], 1)
             self.assertEqual(exported["profile_count"], 1)
