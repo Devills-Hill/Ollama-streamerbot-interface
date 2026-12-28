@@ -1,6 +1,6 @@
 """Durable provider-neutral viewer membership groups."""
 from __future__ import annotations
-import json, os, re, tempfile, threading, unicodedata, uuid, warnings
+import json, os, re, stat, tempfile, threading, unicodedata, uuid, warnings
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -59,13 +59,33 @@ class MembershipGroupStore:
     def _empty(self): return {"schema_version":_SCHEMA,"revision":0,"groups":{}}
 
     def _load(self):
-        if not self.path.exists(): return self._empty()
-        if self.path.is_symlink(): raise ValueError("membership state file is unsafe")
-        st=self.path.stat()
-        if not self.path.is_file() or st.st_mode & 0o077: raise ValueError("membership state permissions are unsafe")
-        if st.st_size>16*1024*1024: raise ValueError("membership state is too large")
-        try: state=json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError,UnicodeError,json.JSONDecodeError) as exc: raise ValueError("membership state is invalid") from exc
+        flags=os.O_RDONLY|getattr(os,"O_NOFOLLOW",0)|getattr(os,"O_CLOEXEC",0)
+        try:
+            fd=os.open(self.path,flags)
+        except FileNotFoundError:
+            return self._empty()
+        except OSError as exc:
+            import errno
+            if exc.errno==errno.ELOOP:
+                raise ValueError("membership state file is unsafe") from exc
+            raise
+        try:
+            st=os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_mode & 0o077:
+                raise ValueError("membership state permissions are unsafe")
+            if st.st_size>16*1024*1024:
+                raise ValueError("membership state is too large")
+            with os.fdopen(fd,"rb") as source:
+                fd=None
+                raw=source.read(16*1024*1024+1)
+            if len(raw)>16*1024*1024:
+                raise ValueError("membership state is too large")
+            state=json.loads(raw.decode("utf-8"))
+        except (OSError,UnicodeError,json.JSONDecodeError) as exc:
+            raise ValueError("membership state is invalid") from exc
+        finally:
+            if fd is not None:
+                os.close(fd)
         if (not isinstance(state,dict) or type(state.get("schema_version")) is not int or state.get("schema_version")!=_SCHEMA or type(state.get("revision")) is not int
             or state["revision"]<0 or not isinstance(state.get("groups"),dict) or len(state["groups"])>_MAX_GROUPS):
             raise ValueError("membership state schema is invalid")
