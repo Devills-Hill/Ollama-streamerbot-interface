@@ -6802,6 +6802,34 @@ class TwitchAutoModMessageEventSubTests(unittest.TestCase):
             self._frame("automod.message.update", decision), broadcaster_user_id="100")
         self.assertEqual(normalized.data["status"], "approved")
 
+
+    def test_rejects_custom_mapping_and_string_subclasses(self):
+        class HostileDict(dict):
+            def get(self, *args, **kwargs):
+                raise AssertionError("custom mapping must not be accessed")
+        class CustomString(str):
+            pass
+        base = {**self._event(), "status": "approved"}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_automod_message_notification(
+                self._frame("automod.message.update", HostileDict(base)),
+                broadcaster_user_id="100")
+        bad_message = {**base, "message": HostileDict({"text": "hello"})}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_automod_message_notification(
+                self._frame("automod.message.update", bad_message),
+                broadcaster_user_id="100")
+        bad_status = {**base, "status": CustomString("approved")}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_automod_message_notification(
+                self._frame("automod.message.update", bad_status),
+                broadcaster_user_id="100")
+        held = {**self._event(), "held_at": "2026-12-27T01:59:00Z",
+                "level": type("CustomInt", (int,), {})(4), "category": "aggressive"}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_automod_message_notification(
+                self._frame("automod.message.hold", held), broadcaster_user_id="100")
+
     def test_rejects_notification_for_different_moderator(self):
         with self.assertRaises(TwitchEventSubError):
             normalize_automod_message_notification(
