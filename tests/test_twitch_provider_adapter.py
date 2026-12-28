@@ -1577,6 +1577,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             })
             self.assertEqual(adapter._redemption_reconcile_health["state"], "stopping")
 
+    def test_successful_helix_scan_still_degrades_health_for_partial_recovery(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_reconcile_interval = 10
+            adapter.reconcile_reward_redemptions = Mock(return_value={"checked": 1})
+            adapter.recover_overflowed_reward_redemptions = Mock(return_value={
+                "checked": 10, "recovered": 2, "reason": "partial",
+                "partial": True, "partial_reasons": ["page_limit"],
+            })
+            def pending():
+                adapter._redemption_reconcile_stop.set()
+                return {"retried": 1, "pending": 3, "reason": "completed"}
+            adapter.retry_pending_eventsub_deliveries = Mock(side_effect=pending)
+
+            adapter._redemption_reconciliation_loop()
+
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "stopping")
+            self.assertEqual(health["consecutive_failures"], 1)
+            self.assertEqual(health["last_result"]["recovery_issues"], [
+                "overflow_recovery", "pending_delivery_recovery",
+            ])
+            self.assertIsNotNone(health["last_successful_run"])
+
     def test_supervised_recovery_failures_are_isolated_and_reported(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
@@ -1596,13 +1620,14 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.retry_pending_eventsub_deliveries.assert_called_once_with()
             health = adapter._redemption_reconcile_health
             self.assertEqual(health["state"], "stopping")
-            self.assertEqual(health["consecutive_failures"], 0)
+            self.assertEqual(health["consecutive_failures"], 1)
             self.assertEqual(health["last_result"], {
                 "checked": 4,
                 "overflow_recovery": {
                     "reason": "recovery_failed", "error": "RuntimeError",
                 },
                 "pending_delivery_recovery": pending_result,
+                "recovery_issues": ["overflow_recovery", "pending_delivery_recovery"],
             })
 
     def test_supervised_recovery_runs_even_when_helix_reconciliation_fails(self):

@@ -1539,22 +1539,53 @@ class NativeTwitchProviderAdapter:
                 result = self.reconcile_reward_redemptions()
                 result = dict(result) if isinstance(result, dict) else {"result": result}
                 result.update(recovery_results)
+                # A successful Helix reconciliation does not mean all
+                # recovery work succeeded. Surface partial/failed recovery and
+                # back off so persistent admission pressure is observable.
+                recovery_issues = []
+                overflow_result = recovery_results.get("overflow_recovery", {})
+                if (not isinstance(overflow_result, dict)
+                        or overflow_result.get("partial") is True
+                        or overflow_result.get("reason") not in {
+                            "completed", "no_recoverable_overflow",
+                        }):
+                    recovery_issues.append("overflow_recovery")
+                pending_result = recovery_results.get("pending_delivery_recovery", {})
+                if (not isinstance(pending_result, dict)
+                        or pending_result.get("reason") not in {"completed", "drained"}
+                        or (type(pending_result.get("pending")) is int
+                            and pending_result["pending"] > 0)):
+                    recovery_issues.append("pending_delivery_recovery")
+                if recovery_issues:
+                    result["recovery_issues"] = recovery_issues
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
                     health = self._redemption_reconcile_health
                     stopping = self._redemption_reconcile_stop.is_set()
+                    failures = (
+                        min(1_000_000_000, health["consecutive_failures"] + 1)
+                        if recovery_issues else 0
+                    )
+                    wait_seconds = (
+                        min(3600, self._redemption_reconcile_interval *
+                            (2 ** min(failures - 1, 4)))
+                        if recovery_issues else self._redemption_reconcile_interval
+                    )
                     health.update(
-                        state="stopping" if stopping else "healthy",
+                        state=("stopping" if stopping else
+                               "degraded" if recovery_issues else "healthy"),
                         last_successful_run=completed_at.isoformat(),
                         next_run_at=(None if stopping else
-                            (completed_at + timedelta(seconds=self._redemption_reconcile_interval)).isoformat()),
+                            (completed_at + timedelta(seconds=wait_seconds)).isoformat()),
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
-                        consecutive_failures=0, last_result=dict(result),
+                        consecutive_failures=failures, last_result=dict(result),
                     )
-                    wait_seconds = self._redemption_reconcile_interval
                 if not self._redemption_reconcile_stop.is_set():
                     try:
-                        self.on_status("redemption_reconciliation", result)
+                        self.on_status(
+                            "redemption_reconciliation_degraded" if recovery_issues
+                            else "redemption_reconciliation", result,
+                        )
                     except BaseException:
                         pass
             except Exception as exc:

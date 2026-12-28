@@ -1,3 +1,8 @@
+## 2026-12-28 — Twitch recovery health reflects partial work
+
+- Redemption reconciliation no longer reports a fully healthy cycle merely because the authoritative Helix scan succeeded. Partial/failed overflow recovery, unavailable recovery diagnostics, or a remaining EventSub admission backlog now mark the worker degraded, increment its consecutive failure counter and apply bounded exponential backoff.
+- Keeps Helix's successful timestamp distinct from overall recovery health, and emits a degraded status event with explicit recovery issue keys. Updated focused worker tests. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Dashboard safe-recovery workflow
 
 - Added an authenticated read-only endpoint exposing only currently eligible, unexpired pre-delivery recovery candidates (bounded to 100). Candidate metadata omits event context and profile payload.
