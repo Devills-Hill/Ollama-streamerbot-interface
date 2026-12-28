@@ -6515,3 +6515,7 @@
 ### Native Twitch AutoMod hold timestamp validation
 - Both normalized-event mapping paths now parse `held_at` as an ISO-8601 timestamp and require an explicit timezone. Previously a non-empty arbitrary string or timezone-naive timestamp could pass the adapter boundary and produce ambiguous moderation context.
 - Added regression coverage for malformed, blank, and timezone-naive hold timestamps. Test added; not executed in this remote GitHub editing session.
+
+### Strict RFC3339 validation for native Twitch AutoMod holds
+- Consolidated duplicated hold-time parsing into `_validate_twitch_rfc3339_timestamp` and now require the RFC3339 date-time shape (`T` separator and explicit `Z` or `±HH:MM` offset) before parsing. Python's general ISO parser accepts several non-RFC3339 forms; those ambiguous inputs are now rejected consistently by both normalized-event mapping boundaries.
+- Added regression coverage for space-separated, compact/basic ISO, timezone-naive, and compact-offset timestamps. Test added; not executed in this remote GitHub editing session.
