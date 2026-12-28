@@ -9312,8 +9312,17 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
             "guest_user_id": "456",
             "guest_user_login": "guest",
             "guest_user_name": "Guest",
-            "slot_id": "slot-1",
-            "state": "ready",
+            "slot_id": "1",
+            "state": "live",
+            "moderator_user_id": "789",
+            "moderator_user_login": "moderator",
+            "moderator_user_name": "Moderator",
+            "host_user_id": "123",
+            "host_user_login": "broadcaster",
+            "host_user_name": "Broadcaster",
+            "host_video_enabled": True,
+            "host_audio_enabled": True,
+            "host_volume": 100,
         }
         payload.update(event or {})
         return {
@@ -9321,7 +9330,7 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
                 "message_id": "guest-star-delivery-1",
                 "message_type": "notification",
                 "subscription_type": event_type,
-                "subscription_version": "1",
+                "subscription_version": "beta",
                 "message_timestamp": "2026-12-27T00:00:00Z",
             },
             "payload": {"event": payload},
@@ -9334,7 +9343,7 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
         self.assertEqual(event.channel_id, "123")
         self.assertEqual(event.actor_id, "456")
         self.assertEqual(event.data["session_id"], "session-guest-1")
-        self.assertEqual(event.data["state"], "ready")
+        self.assertEqual(event.data["state"], "live")
 
     def test_guest_star_rejects_cross_channel_and_malformed_guest(self):
         from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
@@ -9376,20 +9385,73 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["slot_count"], 6)
         self.assertEqual(event.data["group_layout"], "screenshare")
 
-    def test_guest_update_requires_guest_slot_and_state(self):
+    def test_guest_update_preserves_nullable_guest_slot_and_state_fields(self):
+        from twitch_eventsub import normalize_guest_star_notification
+        frame = self._frame(event={
+            "guest_user_id": None, "guest_user_login": None, "guest_user_name": None,
+            "slot_id": None, "state": None,
+        })
+        event = normalize_guest_star_notification(frame, broadcaster_user_id="123")
+        self.assertNotIn("guest_user_id", event.data)
+        self.assertNotIn("slot_id", event.data)
+        self.assertNotIn("state", event.data)
+
+    def test_guest_update_requires_nullable_schema_fields_to_be_present(self):
         from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
-        for invalid in (
-            {"guest_user_id": None},
-            {"slot_id": None},
-            {"state": None},
+        frame = self._frame()
+        del frame["payload"]["event"]["state"]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_guest_star_notification(frame, broadcaster_user_id="123")
+
+    def test_guest_update_rejects_unknown_state_and_invalid_host_controls(self):
+        from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
+        for changes in (
+            {"state": "ready"},
+            {"state": []},
+            {"host_volume": 201},
+            {"host_volume": True},
+            {"host_audio_enabled": 1},
         ):
-            frame = self._frame(event=invalid)
-            with self.subTest(invalid=invalid), self.assertRaises(TwitchEventSubError):
+            frame = self._frame(event=changes)
+            with self.subTest(changes=changes), self.assertRaises(TwitchEventSubError):
                 normalize_guest_star_notification(frame, broadcaster_user_id="123")
 
     def test_guest_star_session_events_reject_guest_slot_state(self):
         from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
         frame = self._frame("channel.guest_star_session.begin")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_guest_star_notification(frame, broadcaster_user_id="123")
+
+    def test_guest_star_session_begin_and_end_preserve_lifecycle_timestamps(self):
+        from twitch_eventsub import normalize_guest_star_notification
+        begin = self._frame("channel.guest_star_session.begin", {
+            "guest_user_id": None, "guest_user_login": None, "guest_user_name": None,
+            "slot_id": None, "state": None, "started_at": "2026-12-27T00:00:00Z",
+        })
+        start = normalize_guest_star_notification(begin, broadcaster_user_id="123")
+        self.assertEqual(start.occurred_at, "2026-12-27T00:00:00Z")
+        end = self._frame("channel.guest_star_session.end", {
+            "guest_user_id": None, "guest_user_login": None, "guest_user_name": None,
+            "slot_id": None, "state": None,
+            "started_at": "2026-12-27T00:00:00Z",
+            "ended_at": "2026-12-27T01:00:00Z",
+            "host_user_id": "123", "host_user_login": "broadcaster",
+            "host_user_name": "Broadcaster",
+        })
+        ended = normalize_guest_star_notification(end, broadcaster_user_id="123")
+        self.assertEqual(ended.occurred_at, "2026-12-27T01:00:00Z")
+        self.assertEqual(ended.data["started_at"], "2026-12-27T00:00:00Z")
+
+    def test_guest_star_session_end_rejects_end_before_start(self):
+        from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
+        frame = self._frame("channel.guest_star_session.end", {
+            "guest_user_id": None, "guest_user_login": None, "guest_user_name": None,
+            "slot_id": None, "state": None,
+            "started_at": "2026-12-27T01:00:00Z",
+            "ended_at": "2026-12-27T00:00:00Z",
+            "host_user_id": "123", "host_user_login": "broadcaster",
+            "host_user_name": "Broadcaster",
+        })
         with self.assertRaises(TwitchEventSubError):
             normalize_guest_star_notification(frame, broadcaster_user_id="123")
 
