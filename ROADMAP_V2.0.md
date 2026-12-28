@@ -1,3 +1,7 @@
+## 2026-12-28 — Fail closed on invalid Twitch token cache clocks
+
+- Validate the monotonic cache clock before reusing or requesting an app token. Exceptions, booleans, non-numeric values and non-finite timestamps now produce a sanitized token error before network activity. Added focused clock regressions; tests not executed.
+
 ## 2026-12-28 — Anchor Twitch app-token expiry to acquisition start
 
 - Reuse the already-sampled monotonic timestamp when caching a newly issued app token. This avoids a second injected-clock failure after a successful token response and conservatively accounts for request latency. Added a focused clock-call regression; tests not executed.
