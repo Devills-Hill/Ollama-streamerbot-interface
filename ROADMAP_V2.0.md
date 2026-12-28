@@ -1,6 +1,6 @@
-## 2026-12-28 — Add native latest-subscriber lookup action
+## 2026-12-28 — Keep latest-subscriber parity gated on a reliable ordering contract
 
-- Added `twitch.channel.latest_subscriber` using the existing broadcaster-authorized, bounded recent-subscriber transport. It requests one provider-ordered record, publishes legacy-compatible identity/tier/gift fields and aliases, and represents an empty channel without inventing a subscriber. Added focused success and empty-result service tests. Tests have not been executed in this remote GitHub editing session.
+- Deferred the legacy latest-subscriber action: Twitch's current Get Broadcaster Subscriptions reference documents pagination and totals but does not promise chronological ordering. The Helix response cannot safely identify the latest subscriber, so no misleading action is exposed. Also corrected the recent-subscriber page-size validation message. No tests were run in this remote editing session.
 
 ## 2026-12-28 — Improve sub-action workflow hierarchy and keyboard focus
 
