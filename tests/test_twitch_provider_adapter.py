@@ -5297,7 +5297,8 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
 
             health = adapter.runtime_health()
 
-            self.assertEqual(health["transport"]["state"], "connected")
+            self.assertEqual(health["transport"], "eventsub")
+            self.assertEqual(health["transport_diagnostics"]["state"], "connected")
             self.assertEqual(health["redemption_reconciliation"]["state"], "degraded")
             self.assertEqual(health["redemption_reconciliation"]["last_result"], {
                 "error": "TimeoutError",
