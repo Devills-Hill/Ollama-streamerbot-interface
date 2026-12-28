@@ -1,3 +1,6 @@
+### Lock in ambiguous Twitch delivery suppression across process restart
+- Added a durable recovery regression for provider outcomes marked `unknown`: the event remains claimed after an ambiguous send and is suppressed by a newly constructed dispatch service using the same dedupe store. This prevents a process restart from turning uncertain external side effects into automatic duplicate sends. Tests added; not executed.
+
 ### Resume admitted dispatch backlog after a clean worker stop
 - Split worker-generation shutdown state from queue backlog state. Runtime Start now fences only live/draining prior consumer generations, while allowing a cleanly stopped dispatch service to start fresh consumers for already-admitted work. This fixes a deadlock where queued work without active workers made Start permanently reject the very workers needed to drain it. Added focused backlog recovery tests; tests not executed.
 

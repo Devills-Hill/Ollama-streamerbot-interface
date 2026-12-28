@@ -1461,6 +1461,32 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit("same-id", valid_profile(), context),
                          (False, "duplicate"))
 
+    def test_unknown_provider_delivery_remains_suppressed_after_service_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            store = DurableDispatchDedupeStore(path)
+            service = NativeDispatchService(dedupe_store=store)
+            profile = valid_profile()
+            self.assertEqual(service.submit(
+                "unknown-provider-outcome", profile, {"kind": "command"}),
+                (True, "queued"))
+            unknown = DeliveryResult(
+                provider="twitch", platform="twitch", status="unknown",
+                detail="connection lost after request submission",
+            )
+            self.assertEqual(service.run_one(lambda _: unknown),
+                             (False, "handler_failed"))
+            snapshot = service.diagnostics_snapshot()
+            self.assertEqual(snapshot["dedupe_status"], "healthy")
+            self.assertEqual(snapshot["dedupe_retained"], 1)
+
+            restarted = NativeDispatchService(
+                dedupe_store=DurableDispatchDedupeStore(path))
+            self.assertEqual(restarted.submit(
+                "unknown-provider-outcome", profile, {"kind": "command"}),
+                (False, "duplicate"))
+            self.assertEqual(restarted.queue.size, 0)
+
     def test_handler_failure_suppresses_retry_for_ambiguous_delivery(self):
         service = NativeDispatchService()
         configured = valid_profile(cooldown_seconds=30)
