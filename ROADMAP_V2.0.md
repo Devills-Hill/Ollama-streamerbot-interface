@@ -1,3 +1,8 @@
+## 2026-12-28 — Snapshot EventSub retry queue results atomically
+
+- Manual retry now receives its remaining-queue count together with its outcome from the same `_notification_lock` critical section. A concurrent socket/manual retry can no longer make the returned `pending` count describe a later queue state than the batch whose `retried` and `reason` values are reported. Legacy internal callers still receive an integer.
+- Added a regression that inserts a new pending delivery immediately after the batch returns and verifies the manual response retains the batch-local zero-pending snapshot. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Bind manual EventSub retry results to their own batch
 
 - Manual retry now receives the outcome captured by its own serialized batch instead of rereading the shared last-outcome diagnostic after releasing the admission lock. Concurrent socket/manual retries can no longer overwrite the result reason between completion and response formatting. Existing internal callers retain the integer return contract.
