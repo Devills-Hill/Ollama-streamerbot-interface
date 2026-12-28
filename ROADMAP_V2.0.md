@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep AutoMod revocation health isolated
+
+- Twitch EventSub revocations for `automod.message.hold` and `automod.message.update` now degrade the `automod_messages` family, matching the family used during subscription setup and retry scheduling. Previously they incorrectly degraded the general `moderation` family, leaving AutoMod health/retry state inconsistent.
+- Added a regression proving an AutoMod revocation marks only AutoMod message subscriptions unavailable while general moderation remains enabled. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Validate native global-variable trigger event metadata
 
 - Global-variable trigger matching now fails closed unless the incoming variable name is bounded and control-free, scope is exactly `global` or `user`, operation is `created`, `updated` or `deleted`, and persistence is an actual boolean. Type-specific triggers continue to enforce their exact scope/operation contract.
