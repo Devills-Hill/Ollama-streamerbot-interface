@@ -1,3 +1,8 @@
+## 2026-12-28 — Preserve callback-error signal across mixed retry batches
+
+- EventSub retry accounting now remembers whether any callback raised during the current batch. A later successful admission no longer overwrites that failure when more deliveries remain; backpressure remains the more actionable terminal outcome. History persistence also runs for callback-error-only batches so the dropped ambiguous delivery and dedupe marker are durable.
+- Added a mixed batch regression covering one callback error, a later success, and a remaining queued delivery. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Expose EventSub callback failures in retry outcomes
 
 - Manual delivery retry now resets its last-outcome marker for each attempt, preventing stale backpressure/error status from a previous batch from leaking into the current result. When a callback raises and queued deliveries remain, the manual result reports `callback_error` distinctly instead of generic pending work.
