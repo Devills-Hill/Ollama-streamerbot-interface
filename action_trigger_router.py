@@ -308,7 +308,7 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "source_channel_name", "target_channel_id", "target_channel_login", "target_channel_name"}
         elif trigger.get("type") == "channel.chat.notification":
             allowed = common_keys | {
-                "notice_type", "message_contains", "system_message_contains", "anonymous",
+                "notice_type", "notice_types", "message_contains", "system_message_contains", "anonymous",
                 "tier", "is_gift", "is_upgrade", "upgrade_type",
                 "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
                 "gifter_user_id", "gifter_user_login", "gifter_user_name",
@@ -792,6 +792,10 @@ class NativeActionTriggerRouter:
                     not isinstance(config["notice_type"], str) or not config["notice_type"]
                     or len(config["notice_type"]) > 64
                     or event.data.get("notice_type") != config["notice_type"]):
+                return False
+            if "notice_types" in config and (
+                    not _valid_unique_string_options(config["notice_types"], {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward"})
+                    or event.data.get("notice_type") not in config["notice_types"]):
                 return False
             if "anonymous" in config and not isinstance(config["anonymous"], bool):
                 return False
