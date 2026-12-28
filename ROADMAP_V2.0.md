@@ -4670,3 +4670,10 @@
 - Native subscription chat notices now expose a stable `notice_data.subscription` summary for tier, cumulative/streak months, gift months, mass-gift counts, sender counts, totals, and Prime status when supplied by Twitch.
 - Provider-native `notice_data` fields remain available at their original locations; non-subscription notices are not decorated with subscription metadata.
 - Added adapter regression tests for field preservation and notice-type gating. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch raid and cheer event semantics
+
+- Raid normalization now validates the optional `shared_chat` flag as a real boolean and rejects malformed optional `raid_notice_type` values instead of silently coercing them.
+- Valid raid notice type and shared-chat state are preserved exactly in runtime payloads.
+- Added cheer regression coverage for bits/message mapping, verified actor identity, actor mismatch, anonymity, and malformed bit counts; added raid semantic validation coverage. Tests added, not executed.
