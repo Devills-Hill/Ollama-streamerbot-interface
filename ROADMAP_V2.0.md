@@ -1,3 +1,6 @@
+### Bind refreshed Twitch credentials before persistence
+- Refresh validation checks the previously authorized account ID before saving rotated credentials. Changed identity clears local credentials and never persists the unexpected pair. Added a pre-persistence regression; tests not executed.
+
 ### Standalone Native Twitch provider migration
 - Made Native Twitch the only runtime startup path and migrated saved installations to native mode without discarding existing settings. Removed the Streamer.bot URL/provider selector and legacy connection editor; native bot/broadcaster OAuth, Twitch command prefix and channel ID remain. Native Helix viewer lookup is mandatory. OBS stream-state reconciliation now runs directly over OBS WebSocket after native Twitch connects. Focused runtime/browser tests still need to be executed.
 

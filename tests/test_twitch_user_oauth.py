@@ -470,6 +470,23 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertTrue(self.session.post.return_value.closed)
         self.assertTrue(self.session.get.return_value.closed)
 
+    def test_refresh_rejects_changed_identity_before_persisting_rotated_pair(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1001, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "rotated-access", "refresh_token": "rotated-refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=dict(
+            self.validated, user_id="999", login="differentbot",
+        ))
+        with self.assertRaisesRegex(TwitchUserOAuthError, "different account"):
+            self.client.get_valid_access_token()
+        self.assertIsNone(self.client.store.read())
+
     def test_refresh_rejects_changed_bot_identity(self):
         self.client.store.save({
             "access_token": "old-access", "refresh_token": "old-refresh",

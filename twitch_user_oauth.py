@@ -401,7 +401,7 @@ class TwitchUserOAuthClient:
         return value
 
     def _validate_and_store(self, payload: Any, *, timeout=_TIMEOUT,
-                            timeout_provider=None) -> dict[str, Any]:
+                            timeout_provider=None, expected_user_id: str | None = None) -> dict[str, Any]:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None or not isinstance(payload, dict):
             raise TwitchUserOAuthError("Twitch token response is invalid.")
@@ -441,6 +441,11 @@ class TwitchUserOAuthClient:
                 or not self.required_scopes.issubset(validated_scopes)
                 or not self.required_scopes.issubset(token_scopes)):
             raise TwitchUserOAuthError("Twitch account authorization is missing required permissions.")
+        if expected_user_id is not None and validated["user_id"] != expected_user_id:
+            self.store.clear()
+            raise TwitchUserOAuthError(
+                "Twitch refreshed a different account; reconnect the bot account."
+            )
         record = {
             "access_token": access, "refresh_token": refresh,
             "expires_at": int(self.clock()) + expires,
@@ -510,13 +515,13 @@ class TwitchUserOAuthClient:
                 raise TwitchUserOAuthError("Twitch user token refresh returned invalid data.") from None
             # Twitch rotates refresh tokens. Validate and atomically persist the
             # replacement pair before returning the new access token.
-            status = self._validate_and_store(
+            self._validate_and_store(
                 payload, timeout=timeout, timeout_provider=timeout_provider,
+                expected_user_id=record["user_id"],
             )
             updated = self.store.read()
-            if not updated or status["user_id"] != record["user_id"]:
-                self.store.clear()
-                raise TwitchUserOAuthError("Twitch refreshed a different account; reconnect the bot account.")
+            if not updated:
+                raise TwitchUserOAuthError("Twitch refreshed credentials could not be loaded.")
             return updated["access_token"]
 
     def revoke_and_clear(self) -> None:
