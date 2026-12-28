@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce Twitch stream lifecycle schema boundaries
+
+- Offline stream notifications now reject online-only started_at and stream type fields rather than silently accepting a mixed lifecycle payload.
+- Added regression coverage for both mismatched fields. Tests added, not executed.
+
 ## 2026-12-28 — Unify Twitch chat timestamp validation
 
 - Chat-message notifications now use the shared strict RFC3339 validator when provider metadata includes a message timestamp. Invalid compact/extension formats are rejected instead of being forwarded to triggers.
