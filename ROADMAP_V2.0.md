@@ -1,3 +1,7 @@
+## 2026-12-28 — Open membership state without symlink-following races
+
+- Membership startup and refresh now open the state file with `O_NOFOLLOW` where supported, validate the opened descriptor with `fstat`, and read a bounded payload from that same descriptor. This removes the prior separate path-check/stat/read window and rejects non-regular or overly permissive files. Existing symlink regression retained; tests not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Preserve membership commit state after directory fsync errors
 
 - Once the atomic membership-file replacement succeeds, a later directory-fsync error is now reported as a durability warning rather than a false transaction failure. The in-memory revision is advanced to match the visible persisted state, avoiding a misleading rollback and subsequent overwrite. Added a regression for the post-replace failure boundary. Test added, not executed in this remote GitHub editing session.
