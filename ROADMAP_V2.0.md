@@ -1,7 +1,7 @@
 ## 2026-12-28 — Bound Twitch reconciliation cursor retention
 
-- Prevented the per-reward reconciliation cursor map from exceeding its 1,000-entry schema limit. When a new reward needs a cursor at capacity, the oldest untouched cursor is evicted before persistence, keeping the state file readable and reconciliation operational.
-- Added a regression test that starts at capacity, inserts a new reward cursor and verifies deterministic oldest-entry eviction. Test added; not executed in this remote GitHub editing session.
+- Prevented the per-reward reconciliation cursor map from exceeding its 1,000-entry schema limit. When a reward cursor is updated it moves to the newest position; adding a reward at capacity evicts the least-recently-used cursor before persistence, keeping the state file readable while preserving active reward progress.
+- Added a regression test that starts at capacity, inserts a new reward cursor and verifies least-recently-used eviction and retention of an active reward cursor. Tests added; not executed in this remote GitHub editing session.
 
 ## 2026-12-28 — Normalize lowercase UTC timestamps in status ordering
 
