@@ -2709,7 +2709,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path in {"/", "/index.html"}:
+        if request_target.path in {"/", "/index.html"}:
             try:
                 body = (Path(__file__).parent / "web" / "index.html").read_bytes()
             except OSError:
