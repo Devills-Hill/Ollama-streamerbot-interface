@@ -26,6 +26,21 @@ def valid_profile(**updates):
 
 
 class NativeDispatchServiceTests(unittest.TestCase):
+    def test_direct_submission_rejects_custom_profile_and_context_mappings(self):
+        class HostileDict(dict):
+            def get(self, key, default=None):
+                raise AssertionError("custom mapping methods must not run")
+
+        service = NativeDispatchService()
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "custom-profile-mapping", HostileDict(profile),
+            {"kind": "command"}), (False, "invalid_profile"))
+        self.assertEqual(service.submit(
+            "custom-context-mapping", profile,
+            HostileDict({"kind": "command"})), (False, "invalid_context"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_disabled_profiles_are_rejected_at_final_admission_boundary(self):
         service = NativeDispatchService()
         disabled_command = valid_profile(
