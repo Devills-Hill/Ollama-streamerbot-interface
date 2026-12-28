@@ -1756,3 +1756,15 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_persistence_warnings_fail_closed_on_unhashable_history_status(self):
+        from command_redeem_service import dispatch_persistence_warnings
+
+        self.assertEqual(dispatch_persistence_warnings({
+            "history_status": ["enabled"],
+            "dedupe_status": "healthy",
+        }), ["dispatch_history_unavailable"])
+        self.assertEqual(dispatch_persistence_warnings({
+            "history_status": {"status": "enabled"},
+            "dedupe_status": "healthy",
+        }), ["dispatch_history_unavailable"])
