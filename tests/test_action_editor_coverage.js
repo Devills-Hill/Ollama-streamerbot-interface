@@ -233,3 +233,19 @@ test("rendering the selected action prunes stale bulk selections", () => {
   assert.ok(render.indexOf("pruneSubactionSelections(a)") < render.indexOf("refreshBulkControls()"),
     "bulk controls must use the reconciled selection state");
 });
+
+
+test("bulk selection controls reflect available and selected rows", () => {
+  const start = dashboard.indexOf("const refreshBulkControls=");
+  const end = dashboard.indexOf("const toggleBulkSelection=", start);
+  const controls = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(controls, "", "bulk selection control refresher must be discoverable");
+  assert.ok(controls.includes('const ids=action?collectIds(kind==="trigger"?action.triggers:action.subactions,kind,[]):[]'),
+    "bulk selection totals must include nested sub-actions and live triggers");
+  assert.ok(controls.includes('selectAll.disabled=!action||total===0||allSelected'),
+    "select-all must be disabled when there are no rows or every row is already selected");
+  assert.ok(controls.includes('clear.disabled=!action||count===0'),
+    "clear-selection must be disabled when no rows are selected");
+  assert.ok(controls.includes('"Select all ("+total+")"') && controls.includes('"Clear selection ("+count+")"'),
+    "selection controls must expose live row and selection counts");
+});
