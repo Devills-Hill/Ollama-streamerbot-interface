@@ -4737,3 +4737,5 @@
 - Chat subscription notice summaries now expose the same explicit `is_gift` and `is_upgrade` booleans alongside notice and source event classification.
 - Native subscription trigger filters now distinguish subscriber and gifter identities across EventSub variants, failing closed when the requested participant role is not present.
 - Added regression coverage for EventSub lifecycle semantics, invalid gift flags, and subscriber/gifter role matching. Tests added, not executed.
+
+- Tightened gift-event normalization to reject a contradictory provider payload that marks `channel.subscription.gift` as `is_gift: false`; regression test added.
