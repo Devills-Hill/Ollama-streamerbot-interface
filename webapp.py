@@ -1172,6 +1172,10 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
     if not isinstance(payload, dict) or len(payload) > len(SAFE_SETTINGS):
         raise ValueError("Settings payload must be a small JSON object.")
     current = read_settings(strict=True) if current_settings is None else dict(current_settings)
+    # Any subsequent settings write also carries the standalone-provider
+    # migration forward, even if it is the first request after an upgrade.
+    current["provider_mode"] = "native_twitch"
+    current["native_twitch_viewer_lookup_enabled"] = True
     for key, value in payload.items():
         expected = SAFE_SETTINGS.get(key)
         if expected is None:
