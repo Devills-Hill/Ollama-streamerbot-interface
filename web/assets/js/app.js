@@ -2060,6 +2060,21 @@ async function connectTwitchPrimary(){
  }catch(error){status.textContent="Could not start Twitch connection: "+error.message;button.disabled=false}
 }
 $("twitch-connect-primary")?.addEventListener("click",connectTwitchPrimary);
+async function ensureTwitchApplicationConfigured(statusElement,statusEndpoint){
+ const status=typeof statusElement==="string"?$(statusElement):statusElement;
+ try{
+  const result=await api(statusEndpoint,{feedback:false});
+  if(result.configured===true)return true;
+  if(status)status.textContent="Set and save your Twitch Client ID and Client Secret in the Native Twitch application credentials section first.";
+  const credentials=$("twitch-client-id");
+  credentials?.scrollIntoView({behavior:"smooth",block:"center"});
+  credentials?.focus({preventScroll:true});
+  return false;
+ }catch(error){
+  if(status)status.textContent="Could not check Twitch application setup: "+error.message;
+  return false;
+ }
+}
 async function refreshTwitchOAuthStatus(){
  const status=$("twitch-oauth-status");if(!status)return;
  status.textContent="Checking Twitch bot account authorization…";
@@ -2069,11 +2084,12 @@ async function refreshTwitchOAuthStatus(){
   status.textContent=result.connected
    ?"Connected as "+result.login+" (ID "+result.user_id+"). "+(result.missing_required_scopes?.length?"Missing permissions: "+result.missing_required_scopes.join(", ")+". Reauthorize to add them.":"Required permissions granted. Scopes: "+(Array.isArray(result.scopes)?result.scopes.join(", "):"unavailable")+".")
    :(result.configured?"Application credentials ready; no bot account connected.":"Configure Twitch application credentials first.");
-  $("twitch-oauth-connect").disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length));
+  $("twitch-oauth-connect").disabled=result.connected&&!(result.missing_required_scopes?.length);
   $("twitch-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load Twitch account status: "+error.message}
 }
 async function connectTwitchOAuth(){
+ if(!await ensureTwitchApplicationConfigured("twitch-oauth-status","/api/v1/twitch/oauth/status"))return;
  const button=$("twitch-oauth-connect"),status=$("twitch-oauth-status");
  button.disabled=true;status.textContent="Starting Twitch authorization…";
  try{
@@ -10909,11 +10925,12 @@ async function refreshTwitchModerationOAuthStatus(){
   const requiredMissing=Array.isArray(result.missing_required_scopes)?result.missing_required_scopes.filter(scope=>typeof scope==="string"):[];
   const grantDetail=missing.length?" · Not granted (those actions stay unavailable): "+missing.join(", "):" · All requested moderator permissions granted.";
   status.textContent=result.connected?"Connected as "+result.login+"."+grantDetail+(requiredMissing.length?" · Missing mandatory: "+requiredMissing.join(", "):""):(result.configured?"Application credentials ready; separate moderator authorization required.":"Configure Twitch application credentials first.");
-  $("twitch-moderation-oauth-connect").disabled=!result.configured||(result.connected&&!missing.length);
+  $("twitch-moderation-oauth-connect").disabled=result.connected&&!missing.length;
   $("twitch-moderation-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load moderation authorization: "+error.message}
 }
 async function connectTwitchModerationOAuth(){
+ if(!await ensureTwitchApplicationConfigured("twitch-moderation-oauth-status","/api/v1/twitch/oauth/moderation/status"))return;
  const button=$("twitch-moderation-oauth-connect"),status=$("twitch-moderation-oauth-status");button.disabled=true;
  try{const result=await api("/api/v1/twitch/oauth/moderation/connect",{method:"POST",body:"{}"});if(typeof result.authorization_url!=="string"||!result.authorization_url.startsWith("https://id.twitch.tv/oauth2/authorize?"))throw new Error("Invalid authorization URL.");window.location.assign(result.authorization_url);}
  catch(error){status.textContent="Could not start moderator authorization: "+error.message;button.disabled=false}
@@ -10940,11 +10957,12 @@ async function refreshTwitchBroadcasterOAuthStatus(){
      +(result.missing_required_scopes?.length?"Missing required permissions: "+result.missing_required_scopes.join(", ")+". Reauthorize to add them.":"Required broadcaster permissions granted.")
      +(result.missing_optional_scopes?.length?" Optional capabilities unavailable until reauthorized: "+result.missing_optional_scopes.join(", ")+".":"")
    :(result.configured?"Application credentials ready; broadcaster authorization required.":"Configure Twitch application credentials first.");
-  $("twitch-broadcaster-oauth-connect").disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length));
+  $("twitch-broadcaster-oauth-connect").disabled=result.connected&&!(result.missing_required_scopes?.length);
   $("twitch-broadcaster-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load broadcaster authorization: "+error.message}
 }
 async function connectTwitchBroadcasterOAuth(){
+ if(!await ensureTwitchApplicationConfigured("twitch-broadcaster-oauth-status","/api/v1/twitch/oauth/broadcaster/status"))return;
  const button=$("twitch-broadcaster-oauth-connect"),status=$("twitch-broadcaster-oauth-status");
  button.disabled=true;status.textContent="Starting broadcaster authorization…";
  try{
