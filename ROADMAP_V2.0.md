@@ -1,3 +1,8 @@
+## 2026-12-28 — Distinguish unverified Twitch moderator authorization
+
+- Native moderation capability reporting now uses tri-state authorization semantics. A missing grant/scope or incomplete client is unsupported; unreadable or malformed moderator-grant metadata is unknown; only a verified connected moderator grant plus callable timeout/ban/unban operations is supported.
+- This aligns moderation diagnostics with chat-send capability reporting and avoids presenting an OAuth storage failure as a confirmed permission denial. Added regression tests for unreadable and malformed grants. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Verify native Twitch moderation operation surface
 
 - `chat.moderation` now reports supported only when the configured moderation client exposes callable timeout, permanent-ban, and unban operations in addition to the verified moderator grant. A partially wired client can no longer advertise a complete moderation capability.
