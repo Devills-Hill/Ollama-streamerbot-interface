@@ -2921,3 +2921,19 @@ class TwitchCharityAmountSchemaRegressionTests(unittest.TestCase):
             "enabled": True, "config": {"minimum_amount": 10_000_000_001}}]
         with self.assertRaises(ValueError):
             validate_action_definition(item)
+
+
+class TwitchCharityCampaignIdentitySchemaTests(unittest.TestCase):
+    def test_campaign_id_filter_is_persisted(self):
+        item = sample_action()
+        item["triggers"] = [{"id": "charity", "type": "channel.charity",
+            "enabled": True, "config": {"campaign_id": "campaign-123"}}]
+        validated = validate_action_definition(item)
+        self.assertEqual(validated["triggers"][0]["config"]["campaign_id"], "campaign-123")
+
+    def test_campaign_id_filter_rejects_empty_value(self):
+        item = sample_action()
+        item["triggers"] = [{"id": "charity", "type": "channel.charity",
+            "enabled": True, "config": {"campaign_id": "   "}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(item)
