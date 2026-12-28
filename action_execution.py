@@ -2140,7 +2140,43 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Argument existence lookup is invalid.")
         return StepExecutionOutcome(result={"name": name, "exists": found}, has_result=True)
 
+    def argument_type(config: Mapping[str, Any], context: ExecutionContext,
+                       cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "variable_name"}:
+            return StepExecutionOutcome("Get Argument Type configuration is invalid.")
+        name, variable_name = config.get("name"), config.get("variable_name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Argument name must be 1-64 characters.")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Result variable name must be 1-64 characters.")
+        try:
+            lookup = context.arguments.lookup(name)
+            value = lookup.value if lookup.found else None
+            if not lookup.found:
+                value_type = "missing"
+            elif value is None:
+                value_type = "null"
+            elif isinstance(value, bool):
+                value_type = "boolean"
+            elif isinstance(value, (int, float)):
+                value_type = "number"
+            elif isinstance(value, str):
+                value_type = "string"
+            elif isinstance(value, list):
+                value_type = "array"
+            elif isinstance(value, Mapping):
+                value_type = "object"
+            else:
+                value_type = "other"
+            context.variables.set(variable_name, value_type)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Argument type lookup is invalid.")
+        return StepExecutionOutcome(result={"name": name, "found": lookup.found, "type": value_type}, has_result=True)
+
     registry.register("core.arguments.get-argument", get_argument)
+    registry.register("core.arguments.get-type", argument_type)
     registry.register("core.arguments.exists", argument_exists)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
