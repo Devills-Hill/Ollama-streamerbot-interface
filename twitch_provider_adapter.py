@@ -235,8 +235,12 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     )
                 subscription_details[key] = value
             subscription_details["notice_type"] = notice_type.casefold()
+            subscription_details["event_type"] = "channel.chat.notification"
             subscription_details["is_upgrade"] = notice_type.casefold() in {
                 "gift_paid_upgrade", "prime_paid_upgrade",
+            }
+            subscription_details["is_gift"] = notice_type.casefold() in {
+                "sub_gift", "community_sub_gift",
             }
             if notice_type.casefold() == "gift_paid_upgrade":
                 subscription_details["upgrade_type"] = "paid"
@@ -781,15 +785,36 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         data = dict(event.data)
         if data.get("broadcaster_user_id") != event.channel_id:
             raise ValueError("Normalized Twitch subscription event has an invalid broadcaster identity.")
+        subscription = dict(data)
+        subscription["event_type"] = event.event_type
+        subscription["notice_type"] = {
+            "channel.subscribe": "sub",
+            "channel.subscription.gift": "sub_gift",
+            "channel.subscription.message": "resub",
+            "channel.subscription.end": "sub_end",
+        }[event.event_type]
+        supplied_gift_flag = data.get("is_gift")
+        if supplied_gift_flag is not None and not isinstance(supplied_gift_flag, bool):
+            raise ValueError("Normalized Twitch subscription event has an invalid is_gift flag.")
+        subscription["is_gift"] = (
+            True if event.event_type == "channel.subscription.gift"
+            else supplied_gift_flag if supplied_gift_flag is not None else False
+        )
+        subscription["is_upgrade"] = False
+        if event.event_type == "channel.subscription.gift":
+            subscription["gifter_user_id"] = data.get("user_id")
+        elif data.get("is_gift") is True:
+            subscription["subscriber_user_id"] = data.get("user_id")
+        else:
+            subscription["subscriber_user_id"] = data.get("user_id")
+        actor_identity = _runtime_actor_identity(event, data.get("user_id"))
+        if actor_identity is not None:
+            subscription["actor_identity"] = actor_identity
         return {
             "timestamp": event.occurred_at, "source": "Twitch", "type": "Subscription",
             "delivery_id": event.delivery_id,
             "data": {
-                "subscription": {
-                    **data,
-                    **({"actor_identity": _runtime_actor_identity(event, data.get("user_id"))}
-                       if _runtime_actor_identity(event, data.get("user_id")) is not None else {}),
-                },
+                "subscription": subscription,
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                          "channel_id": event.channel_id, "account_id": event.account_id, "event_type": event.event_type},
             },
