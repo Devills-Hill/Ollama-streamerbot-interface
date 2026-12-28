@@ -6383,7 +6383,7 @@ void initialiseDashboardAccess();
   const renderMenu=()=>{
    list.replaceChildren();const query=search.value.trim().toLocaleLowerCase();let count=0;
    [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([category,subgroups])=>{
-    const matches=[...subgroups.values()].flat().filter(option=>(option.textContent+" "+option.value+" "+category).toLocaleLowerCase().includes(query));
+    const matches=[...subgroups.entries()].flatMap(([subcategory,items])=>items.filter(option=>(option.textContent+" "+option.value+" "+category+" "+subcategory).toLocaleLowerCase().includes(query)));
     if(!matches.length)return;
     const section=make("details");section.open=Boolean(query)||count===0;section.className="native-action-context-menu__category";
     const summary=make("summary",category+" ("+matches.length+")");section.append(summary);
