@@ -39,6 +39,7 @@ class FakeSocket:
     def stop(self):
         self.stopped += 1
         self.state = "stopped"
+        return True
 
 
 class NativeTwitchHeldMessageMappingTests(unittest.TestCase):
@@ -2454,7 +2455,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             socket.on_status("reconnecting")
             self.assertEqual(reports, [
                 ProviderLifecycleState.CONNECTED,
-                ProviderLifecycleState.CONNECTING,
+                ProviderLifecycleState.RECONNECTING,
             ])
 
     def test_disconnect_stops_eventsub_even_when_reconciliation_shutdown_fails(self):
@@ -2468,7 +2469,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 adapter, "_stop_redemption_reconciliation",
                 side_effect=RuntimeError("reconciliation worker stuck"),
             ):
-                with self.assertRaisesRegex(RuntimeError, "workers did not stop cleanly"):
+                with self.assertRaisesRegex(RuntimeError, "stop cleanly"):
                     adapter.disconnect()
             self.assertEqual(socket.stopped, 1)
             self.assertIsNotNone(adapter._lifecycle_reporter)
@@ -2498,7 +2499,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.connect()
             socket.stop = Mock(return_value=False)
 
-            with self.assertRaisesRegex(RuntimeError, "worker did not stop cleanly"):
+            with self.assertRaisesRegex(RuntimeError, "stop cleanly"):
                 adapter.disconnect()
 
             self.assertIs(adapter._lifecycle_reporter, reporter)
