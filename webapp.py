@@ -3511,7 +3511,14 @@ class Handler(BaseHTTPRequestHandler):
                 with SETTINGS_LOCK:
                     credentials = read_twitch_credentials(DATA_DIR)
                     revision = twitch_credentials_revision(DATA_DIR)
-                    source = "dashboard" if revision != "none" else ("environment" if credentials else "none")
+                    environment_configured = bool(
+                        os.environ.get("TWITCH_CLIENT_ID") or os.environ.get("TWITCH_CLIENT_SECRET")
+                    )
+                    source = (
+                        "environment" if environment_configured and credentials
+                        else "dashboard" if revision != "none" and credentials
+                        else "none"
+                    )
                 self.send_json(200, {
                     "configured": credentials is not None,
                     "source": source,
