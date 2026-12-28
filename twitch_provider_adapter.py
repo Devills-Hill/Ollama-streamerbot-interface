@@ -547,6 +547,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "timestamp": event.occurred_at, "source": "Twitch", "type": "Follow",
             "delivery_id": event.delivery_id,
             "data": {
+                "broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": data.get("broadcaster_user_login"),
+                    "userName": data.get("broadcaster_user_name"),
+                },
                 "user": {"userId": user_id, "userLogin": login, "userName": display, **({"identity": _runtime_actor_identity(event, user_id)} if _runtime_actor_identity(event, user_id) is not None else {})},
                 "followed_at": followed_at,
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
@@ -1004,6 +1009,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "data": {
                 "from_broadcaster": {"userId": source_id, "userLogin": source_login, "userName": source_name, **({"identity": _runtime_actor_identity(event, source_id)} if _runtime_actor_identity(event, source_id) is not None else {})},
                 "to_broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": target_login,
+                    "userName": target_name,
+                },
+                "broadcaster": {
                     "userId": event.channel_id,
                     "userLogin": target_login,
                     "userName": target_name,
