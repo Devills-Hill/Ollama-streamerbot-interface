@@ -2196,7 +2196,30 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "value": lookup.value if lookup.found else None,
         }, has_result=True)
 
+    def argument_get_or_default(config: Mapping[str, Any], context: ExecutionContext,
+                                cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "variable_name", "default_value"}:
+            return StepExecutionOutcome("Get Argument Or Default configuration is invalid.")
+        name, variable_name = config.get("name"), config.get("variable_name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Argument name must be 1-64 characters.")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Result variable name must be 1-64 characters.")
+        try:
+            lookup = context.arguments.lookup(name)
+            value = lookup.value if lookup.found else config["default_value"]
+            context.variables.set(variable_name, value)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Argument default lookup result is invalid.")
+        return StepExecutionOutcome(result={
+            "name": name, "found": lookup.found, "used_default": not lookup.found,
+            "value": value,
+        }, has_result=True)
+
     registry.register("core.arguments.get-argument", get_argument)
+    registry.register("core.arguments.get-or-default", argument_get_or_default)
     registry.register("core.arguments.to-variable", argument_copy_to_variable)
     registry.register("core.arguments.get-type", argument_type)
     registry.register("core.arguments.exists", argument_exists)
