@@ -2203,6 +2203,41 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "variable_name": "selectedName", "found": True, "value": "Lin",
         }])
 
+    def test_core_json_paths_support_rfc6901_escaped_property_names(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={
+            "payload": {"profile.name": {"a/b": {"tilde~key": [11, 22]}}},
+        })
+        result = ActionExecutionEngine(registry).execute(action([
+            step("read", "core.json.get-path", {
+                "source_name": "payload", "path": "/profile.name/a~1b/tilde~0key/1",
+                "variable_name": "selected",
+            }),
+            step("write", "core.json.set-path", {
+                "source_name": "payload", "path": "/profile.name/a~1b/tilde~0key/0",
+                "value": 99, "target_name": "updated",
+            }),
+            step("delete", "core.json.delete-path", {
+                "source_name": "updated", "path": "/profile.name/a~1b/tilde~0key/1",
+                "target_name": "deleted",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("selected").value, 22)
+        self.assertEqual(context.lookup("updated").value["profile.name"]["a/b"]["tilde~key"], [99, 22])
+        self.assertEqual(context.lookup("deleted").value["profile.name"]["a/b"]["tilde~key"], [99])
+
+    def test_core_json_paths_reject_malformed_rfc6901_escape_sequences(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("read", "core.json.get-path", {
+                "source_name": "payload", "path": "/a~2b", "variable_name": "selected",
+            }),
+        ]), context=ExecutionContext(variables={"payload": {"a~2b": "must-not-match"}}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIn("valid segments", result.error)
     def test_core_json_get_path_missing_path_preserves_destination(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
