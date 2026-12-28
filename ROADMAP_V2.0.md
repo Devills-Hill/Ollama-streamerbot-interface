@@ -6431,3 +6431,7 @@
 ### Confirmed Twitch send acknowledgement hardening
 - A confirmed `is_sent: true` response remains a successful delivery even if Twitch returns a malformed optional `message_id` (control characters, invalid Unicode surrogate, wrong type, empty, or oversized). Such IDs are discarded rather than allowing `DeliveryResult` validation to raise after the public message has already been sent.
 - Added regression coverage for malformed optional IDs while asserting the result remains `sent`. Test added; not executed in this remote GitHub editing session.
+
+### Preserve normalized Twitch source events during runtime mapping
+- The adapter's shared broadcaster/metadata enrichment now copies the root payload and the nested objects it mutates. Specialized event mappers can retain references to the original normalized EventSub data; runtime envelope construction no longer mutates those source dictionaries when adding canonical broadcaster identity or metadata.
+- Added regression coverage asserting the source event's broadcaster and metadata dictionaries remain unchanged while the returned runtime envelope receives canonical fields. Test added; not executed in this remote GitHub editing session.
