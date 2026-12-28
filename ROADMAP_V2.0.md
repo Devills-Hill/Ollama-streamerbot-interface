@@ -1,3 +1,8 @@
+## 2026-12-28 — Correct JSON Pointer root replacement semantics
+
+- Fixed root replacement to accept any existing JSON value, including scalars, while continuing to require object/array values for non-root traversal. Root deletion remains explicitly rejected. Added scalar-root regression coverage.
+- Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Support the JSON Pointer document root
 
 - Native JSON path operations now recognize the RFC 6901 empty pointer as the document root: Get Path reads the whole source and Set Path replaces the target value without mutating the source. Delete Path rejects root deletion explicitly. Added focused regression coverage.
