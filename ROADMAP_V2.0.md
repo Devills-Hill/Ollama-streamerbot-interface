@@ -6499,3 +6499,7 @@
 ### Native Twitch AutoMod mapper validation parity
 - Tightened the provider's runtime-envelope mapper to enforce the same AutoMod hold contract as the normalized-event mapper: levels must be integer 0–4 (excluding booleans), category and held timestamp must be nonblank, and message text must be nonblank. This prevents malformed normalized events from slipping through the second mapping boundary.
 - Added regression coverage for negative/over-range/fractional/boolean levels and blank category, timestamp, or message text. Test added; not executed in this remote GitHub editing session.
+
+
+### EventSub WebSocket handshake compatibility
+- Removed the optional Origin-suppression handshake keyword from the EventSub connection factory. Twitch does not require it, and websocket-client versions differ in forwarded handshake keyword support. The connection now uses only the bounded handshake timeout.
