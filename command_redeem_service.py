@@ -459,6 +459,11 @@ class NativeDispatchService:
             profile = validate_profile(raw_profile)
         except (TypeError, ValueError):
             return False, "invalid_profile"
+        # Enabled state is an execution gate, not merely a dashboard hint.
+        # Enforce it at the final admission boundary so every provider path
+        # (including direct/native callers) fails closed consistently.
+        if profile["enabled"] is not True:
+            return False, "profile_disabled"
         if not isinstance(context, dict) or context.get("kind") != profile["kind"]:
             return False, "event_profile_kind_mismatch"
         try:
