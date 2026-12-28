@@ -1,3 +1,7 @@
+### Bound redemption identities on status updates
+- Applied the same broadcaster-scoped 256-character redemption-key limit to status-update events as to initial reward execution, preventing oversized provider IDs from reaching persistence.
+- Added a regression proving rejection happens before the status store is called. Test not executed in this remote editing session.
+
 ### Validate Twitch command reply identities at admission
 - Added a fail-closed regression for malformed EventSub message IDs (control characters, overlong values and non-string values). Invalid reply parents are rejected before command queue admission.
 - Test added; not executed in this remote GitHub editing session.
