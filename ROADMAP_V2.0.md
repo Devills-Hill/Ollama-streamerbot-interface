@@ -1,3 +1,7 @@
+### Native Twitch addressed replies use message threads
+- Native EventSub chat message IDs now survive normalization and are carried through the addressed-reply queue into the first Helix chat chunk as `reply_parent_message_id`. Subsequent chunks remain normal channel messages to avoid fragmenting a thread. Legacy five-field queued items remain consumable.
+- Added focused coverage for reply-parent delivery and message-ID normalization. Tests added; not executed in this remote GitHub editing session.
+
 ### Suppress native Twitch bot chat echoes before dispatch
 - Headless runtime now compares incoming native Twitch chat actor IDs with the dedicated bot OAuth identity and ignores the bot's own echoed messages before Native Actions and command/redeem admission. Identity lookup failures remain non-blocking for viewer chat. Added a focused regression; tests not executed.
 
