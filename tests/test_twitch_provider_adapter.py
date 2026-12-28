@@ -3640,6 +3640,34 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(event)
 
+    def test_subscription_event_rejects_actor_payload_identity_mismatch(self):
+        from provider_contracts import NormalizedEvent
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            channel_id="channel-1", account_id="channel-1",
+            actor_id="different-viewer", occurred_at="2026-12-28T12:10:00Z",
+            delivery_id="sub-actor-mismatch",
+            data={"broadcaster_user_id": "channel-1", "user_id": "subscriber-1",
+                  "tier": "1000", "is_gift": False},
+        )
+        with self.assertRaisesRegex(ValueError, "actor does not match"):
+            normalized_twitch_event_to_runtime(event)
+
+    def test_subscription_actor_identity_is_exposed_when_payload_matches(self):
+        from provider_contracts import NormalizedEvent
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            channel_id="channel-1", account_id="channel-1",
+            actor_id="subscriber-1", occurred_at="2026-12-28T12:10:00Z",
+            delivery_id="sub-actor-match",
+            data={"broadcaster_user_id": "channel-1", "user_id": "subscriber-1",
+                  "tier": "1000", "is_gift": False},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        details = mapped["data"]["subscription"]
+        self.assertEqual(details["subscriber_user_id"], "subscriber-1")
+        self.assertEqual(details["actor_identity"]["actor_id"], "subscriber-1")
+
     def test_subscription_event_rejects_non_boolean_gift_flag(self):
         from provider_contracts import NormalizedEvent
         event = NormalizedEvent(
