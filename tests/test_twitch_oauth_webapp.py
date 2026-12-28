@@ -389,6 +389,41 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                 self.assertEqual(len(kwargs["state"]), 43)
                 self.assertEqual(len(kwargs["code_challenge"]), 43)
 
+    def test_all_twitch_oauth_connect_grants_force_fresh_consent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            save_twitch_credentials(data_dir, {
+                "client_id": "client-id", "client_secret": "client-secret",
+            })
+            grants = (
+                ("/api/v1/twitch/oauth/connect", "TWITCH_USER_OAUTH",
+                 "TWITCH_OAUTH_TRANSACTIONS"),
+                ("/api/v1/twitch/oauth/broadcaster/connect", "TWITCH_BROADCASTER_OAUTH",
+                 "TWITCH_BROADCASTER_OAUTH_TRANSACTIONS"),
+                ("/api/v1/twitch/oauth/moderation/connect", "TWITCH_MODERATION_OAUTH",
+                 "TWITCH_MODERATION_OAUTH_TRANSACTIONS"),
+            )
+            for path, client_name, transactions_name in grants:
+                oauth = Mock()
+                oauth.authorization_url.return_value = (
+                    "https://id.twitch.tv/oauth2/authorize?client_id=client-id"
+                )
+                with self.subTest(path=path), \\
+                     patch.object(webapp, "DATA_DIR", data_dir), \\
+                     patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \\
+                     patch.object(webapp, client_name, oauth), \\
+                     patch.object(webapp, transactions_name, TwitchOAuthTransactionStore(
+                         data_dir, prefix="test-" + path.rsplit("/", 2)[-2] + "-"
+                     )), \\
+                     patch.object(webapp, "append_audit_event"):
+                    status, payload, _ = self.request(
+                        path, method="POST", body={},
+                        headers={"Origin": self.base, "Host": self.base.split("//", 1)[1]},
+                    )
+                    self.assertEqual(status, 200, payload)
+                    self.assertEqual(payload["authorization_url"], oauth.authorization_url.return_value)
+                    self.assertTrue(oauth.authorization_url.call_args.kwargs["force_verify"])
+
     def test_https_callback_start_uses_https_default_port_when_host_omits_port(self):
         with tempfile.TemporaryDirectory() as directory:
             data_dir = Path(directory)
