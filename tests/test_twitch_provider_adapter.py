@@ -6834,7 +6834,7 @@ class NativeTwitchRecentSubscribersAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
             response = Mock(); response.status_code = 200
-            with patch("twitch_provider_adapter.requests.get", return_value=response) as get, \\
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as get, \
                  patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
                 result = adapter.get_recent_subscribers("channel-1", first=10, after="previous")
             self.assertEqual(result, {"subscribers": [
