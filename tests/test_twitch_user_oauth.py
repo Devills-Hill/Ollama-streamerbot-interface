@@ -771,6 +771,31 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         with self.assertRaises(TwitchUserOAuthError):
             self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
         self.assertTrue(self.session.post.return_value.closed)
+    def test_revoke_rate_limit_is_retryable_and_retains_local_token(self):
+        self.client.store.save({
+            "access_token": "access", "refresh_token": "refresh",
+            "expires_at": 2000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(status=429)
+        with self.assertRaises(TwitchUserOAuthTransientError):
+            self.client.revoke_and_clear()
+        self.assertEqual(self.client.store.read()["access_token"], "access")
+        self.assertTrue(self.session.post.return_value.closed)
+
+    def test_revoke_timeout_is_retryable_and_retains_local_token(self):
+        import requests
+        self.client.store.save({
+            "access_token": "access", "refresh_token": "refresh",
+            "expires_at": 2000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.side_effect = requests.Timeout("private transport detail")
+        with self.assertRaises(TwitchUserOAuthTransientError) as caught:
+            self.client.revoke_and_clear()
+        self.assertNotIn("private transport detail", str(caught.exception))
+        self.assertEqual(self.client.store.read()["access_token"], "access")
+
     def test_revoke_failure_retains_local_token(self):
         self.client.store.save({
             "access_token": "access", "refresh_token": "refresh",
@@ -778,9 +803,10 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             "user_id": "123", "login": "botlogin",
         })
         self.session.post.return_value = FakeResponse(status=500)
-        with self.assertRaises(TwitchUserOAuthError):
+        with self.assertRaises(TwitchUserOAuthTransientError):
             self.client.revoke_and_clear()
         self.assertIsNotNone(self.client.store.read())
+        self.assertTrue(self.session.post.return_value.closed)
 
 
     def test_requested_moderator_scope_set_includes_every_native_grant(self):

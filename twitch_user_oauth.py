@@ -589,6 +589,10 @@ class TwitchUserOAuthClient:
                     "client_id": credentials["client_id"], "token": record["access_token"],
                 }, timeout=_TIMEOUT, stream=True)
                 try:
+                    if response.status_code in (408, 425, 429) or response.status_code >= 500:
+                        raise TwitchUserOAuthTransientError(
+                            "Twitch token revocation is temporarily unavailable; local credentials were retained."
+                        )
                     if response.status_code not in (200, 204):
                         raise TwitchUserOAuthError("Twitch token revocation was rejected; local credentials were retained.")
                 finally:
@@ -596,6 +600,8 @@ class TwitchUserOAuthClient:
             except TwitchUserOAuthError:
                 raise
             except requests.RequestException:
-                raise TwitchUserOAuthError("Twitch token revocation failed; local credentials were retained.") from None
+                raise TwitchUserOAuthTransientError(
+                    "Twitch token revocation failed temporarily; local credentials were retained."
+                ) from None
             self.store.clear()
             return

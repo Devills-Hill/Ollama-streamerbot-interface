@@ -1,3 +1,6 @@
+### Make transient Twitch revocation failures retryable
+- Revocation now classifies HTTP 408/425/429 and server errors as transient, and sanitizes transport failures into the same retryable error category. Local tokens remain intact until Twitch confirms revocation. Updated the existing server-error regression and added rate-limit and timeout coverage; tests not executed.
+
 ### Fail closed on unreadable successful Twitch refresh responses
 - A successful HTTP 200 refresh can rotate Twitch's refresh token before the response is consumed. If the bounded response reader fails (including oversized or interrupted bodies), the client now clears stale local credentials and requires reconnect rather than retaining a potentially invalid refresh token. Added an oversized-success-response regression; tests not executed.
 
