@@ -5857,6 +5857,12 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["automod"]["status"], "denied")
 
     def test_automod_hold_rejects_non_rfc3339_timestamp_shapes(self):
+        base = {
+            "broadcaster_user_id": "100", "moderator_user_id": "200",
+            "user_id": "300", "message_id": "held-1",
+            "message": {"text": "held content"}, "level": 3,
+            "category": "aggressive",
+        }
         for held_at in (
             "2026-12-27 02:00:00Z",
             "20261227T020000Z",
@@ -5864,7 +5870,12 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
             "2026-12-27T02:00:00+0000",
         ):
             with self.subTest(held_at=held_at):
-                event = self.make_event(held_at=held_at)
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="automod.message.hold",
+                    channel_id="100", account_id="100", actor_id="300",
+                    occurred_at="2026-12-27T02:00:00Z", delivery_id="delivery-invalid-shape",
+                    data={**base, "held_at": held_at},
+                )
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(event)
 
