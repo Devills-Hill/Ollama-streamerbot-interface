@@ -5992,16 +5992,40 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda event: True,
         )
-        class LockCheckedDict(dict):
-            def get(inner, key, default=None):
-                self.assertTrue(client._status_lock._is_owned())
-                return super(LockCheckedDict, inner).get(key, default)
-
-        client.required_subscription_status = LockCheckedDict({"status": "unavailable"})
-        client._required_chat_retry_state = LockCheckedDict({
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_retry_state = {
             "status": "scheduled", "next_retry_at": 10.0,
-        })
+        }
         self.assertTrue(client._required_chat_retry_due(10.0))
+
+    def test_retry_due_helpers_reject_custom_scheduler_mappings(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+
+        class HostileDict(dict):
+            def get(self, *_args, **_kwargs):
+                raise AssertionError("custom scheduler mapping must not be accessed")
+
+        client.required_subscription_status = HostileDict({"status": "unavailable"})
+        client._required_chat_retry_state = HostileDict({
+            "status": "scheduled", "next_retry_at": 0.0,
+        })
+        self.assertFalse(client._required_chat_retry_due(10.0))
+
+        client._optional_subscription_specs = HostileDict()
+        self.assertFalse(client._optional_subscription_retry_due(10.0))
+
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_retry_state = {
+            "status": "scheduled", "next_retry_at": 0.0,
+        }
+        client._optional_subscription_specs = {
+            "stream_lifecycle": (None, [{"type": "stream.online"}]),
+        }
+        client.optional_subscription_status = HostileDict()
+        self.assertFalse(client._optional_subscription_retry_due(10.0))
 
     def test_optional_authorization_failure_blocks_claimed_retry_and_propagates(self):
         client = TwitchEventSubWebSocketClient(
