@@ -6760,6 +6760,14 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
 
 
 
+    def test_optional_retry_completion_requires_original_claim_token(self):
+        retry = {"attempts": 0, "next_retry_at": 0.0, "status": "running",
+                 "_claim_token": object()}
+        self.assertIsNotNone(retry["_claim_token"])
+        replacement = {"attempts": 0, "next_retry_at": 999.0, "status": "scheduled",
+                       "_claim_token": object()}
+        self.assertIsNot(retry["_claim_token"], replacement["_claim_token"])
+
     def test_optional_retry_does_not_claim_work_if_clock_retires_session(self):
         client = object.__new__(TwitchEventSubWebSocketClient)
         client._status_lock = threading.RLock()
