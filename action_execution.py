@@ -1031,6 +1031,43 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "length": len(updated), "reversed": True}, has_result=True)
 
+    def flatten_array(config: Mapping[str, Any], context: ExecutionContext,
+                      cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name", "depth"}:
+            return StepExecutionOutcome("Flatten Array configuration is invalid.")
+        source_name, target_name, depth = config.get("source_name"), config.get("target_name"), config.get("depth")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if type(depth) is not int or not 1 <= depth <= 16:
+            return StepExecutionOutcome("Flatten depth must be an integer from 1 to 16.")
+        try:
+            source = context.variables.lookup(source_name)
+            if not source.found or not isinstance(source.value, list):
+                return StepExecutionOutcome("Source variable must contain an array.")
+            flattened = []
+            pending = [(item, 1) for item in reversed(source.value)]
+            while pending:
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                item, level = pending.pop()
+                if isinstance(item, list) and level <= depth:
+                    pending.extend((child, level + 1) for child in reversed(item))
+                else:
+                    json.dumps(item, ensure_ascii=False, allow_nan=False)
+                    flattened.append(item)
+                    if len(flattened) > 4096:
+                        return StepExecutionOutcome("Flattened JSON array exceeds the supported item count.")
+            encoded = json.dumps(flattened, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Flattened JSON array exceeds the supported size.")
+            context.variables.set(target_name, flattened)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return StepExecutionOutcome("Source array contains unsupported JSON values.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "depth": depth, "length": len(flattened), "flattened": True}, has_result=True)
     def slice_array(config: Mapping[str, Any], context: ExecutionContext,
                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -2316,6 +2353,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.array-concat", concatenate_arrays)
     registry.register("core.json.array-slice", slice_array)
     registry.register("core.json.array-reverse", reverse_array)
+    registry.register("core.json.array-flatten", flatten_array)
     registry.register("core.json.array-sort", sort_array)
     registry.register("core.json.array-filter", filter_array)
     registry.register("core.json.array-contains", array_contains)
