@@ -6487,3 +6487,7 @@
 ### Native Twitch AutoMod event alias compatibility
 - Runtime dispatch now recognizes both provider-envelope naming pairs: `AutoModMessageHold` / `AutoModMessageUpdate` and `AutoModMessageHeld` / `AutoModMessageModerationUpdated`. Hold aliases normalize to `automod.message.hold`; both update aliases normalize to `automod.message.update`. This closes a mismatch between the adapter's two supported envelope mappers and the runtime trigger gate.
 - Added regression coverage for the moderation-updated alias with the nested AutoMod payload, asserting the approved decision and opaque message ID reach Native Actions. Test added; not executed in this remote GitHub editing session.
+
+
+### Twitch application credential source
+- Environment-provided Twitch application credentials now take precedence over older dashboard-saved credentials, and the status endpoint reports the active source accurately. Added regression coverage for precedence and partial environment configuration.
