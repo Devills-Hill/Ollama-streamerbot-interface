@@ -101,6 +101,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise TypeError("event must be a NormalizedEvent.")
     if event.provider != "twitch" or event.platform != "twitch":
         raise ValueError("Only normalized Twitch events are supported.")
+    if not isinstance(event.channel_id, str) or not event.channel_id.strip():
+        raise ValueError("Normalized Twitch events require a broadcaster channel identity.")
     if event.account_id is not None and event.account_id != event.channel_id:
         raise ValueError("Normalized Twitch event account does not match its broadcaster channel.")
     if event.event_type in {"automod.message.hold", "automod.message.update"}:
