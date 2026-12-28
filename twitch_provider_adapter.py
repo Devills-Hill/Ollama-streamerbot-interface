@@ -1379,6 +1379,26 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     # the supported lower-case Twitch role vocabulary and remove duplicates;
     # absent roles remain an empty list and never imply subscriber privileges.
     user["roles"] = sorted(set(roles))
+    badges = data.get("badges", [])
+    if (type(badges) is not list or len(badges) > 100
+            or any(type(badge) is not dict
+                   or not isinstance(badge.get("set_id"), str)
+                   or not isinstance(badge.get("id"), str)
+                   or not isinstance(badge.get("info", ""), str)
+                   for badge in badges)):
+        raise ValueError("Normalized Twitch chat badges are invalid.")
+    user["badges"] = [
+        {"set_id": badge["set_id"], "id": badge["id"],
+         "info": badge.get("info", "")}
+        for badge in badges
+    ]
+    color = data.get("color")
+    if (color is not None and (not isinstance(color, str) or len(color) > 16
+            or (color and (len(color) != 7 or not color.startswith("#")
+                or any(char not in "0123456789abcdefABCDEF" for char in color[1:]))))):
+        raise ValueError("Normalized Twitch chat color is invalid.")
+    if color is not None:
+        user["color"] = color
     actor_identity = _runtime_actor_identity(event, user_id)
     if actor_identity is not None:
         user["identity"] = actor_identity
