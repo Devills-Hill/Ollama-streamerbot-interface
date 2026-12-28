@@ -5209,6 +5209,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log(f"Offline test lifecycle event processed: {source}.{event_type}.")
             return
         if route == "online":
+            try:
+                checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            except Exception as exc:
+                self._log("Stream online state update skipped: clock unavailable (" + type(exc).__name__ + ").")
+                return
             with self._lock:
                 if generation != self.session_generation:
                     return
@@ -5217,7 +5222,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.stream_state = "live"
                 native_twitch_event = isinstance(data.get("meta"), dict) and data["meta"].get("provider") == "twitch"
                 self.stream_state_source = "native_twitch_event" if native_twitch_event else "compatibility_event"
-                self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                self.stream_state_checked_at = checked_at
                 self.stream_state_detail = "Confirmed by native Twitch EventSub." if native_twitch_event else "Confirmed by connected provider lifecycle event."
                 self._stream_state_revision += 1
                 self.stream_live.set()
@@ -5241,6 +5246,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log("Stream is live; addressed-chat replies are enabled.")
             return
         if route == "offline":
+            try:
+                checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            except Exception as exc:
+                self._log("Stream offline state update skipped: clock unavailable (" + type(exc).__name__ + ").")
+                return
             with self._lock:
                 if generation != self.session_generation:
                     return
@@ -5248,7 +5258,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.stream_state = "offline"
                 native_twitch_event = isinstance(data.get("meta"), dict) and data["meta"].get("provider") == "twitch"
                 self.stream_state_source = "native_twitch_event" if native_twitch_event else "compatibility_event"
-                self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                self.stream_state_checked_at = checked_at
                 self.stream_state_detail = "Confirmed by native Twitch EventSub." if native_twitch_event else "Confirmed by connected provider lifecycle event."
                 self._stream_state_revision += 1
                 self.session_generation += 1
