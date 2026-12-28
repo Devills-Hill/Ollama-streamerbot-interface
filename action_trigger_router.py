@@ -898,7 +898,8 @@ class NativeActionTriggerRouter:
                         return False
             if "upgrade_type" in config:
                 upgrade_type = config["upgrade_type"]
-                if (upgrade_type not in {"paid", "prime"}
+                if (not isinstance(upgrade_type, str)
+                        or upgrade_type not in {"paid", "prime"}
                         or subscription.get("upgrade_type") != upgrade_type):
                     return False
             for role in ("subscriber", "gifter"):
