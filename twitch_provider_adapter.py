@@ -2331,17 +2331,36 @@ class NativeTwitchProviderAdapter:
                 # a transient Helix failure must not starve retained EventSub
                 # delivery retries or overflow-history recovery.
                 def recover_durable_redemption_deliveries():
-                    health = self.retry_pending_redemption_recovery()
-                    pending = health.get("pending")
-                    recovered = health.get("recovered")
-                    failed = health.get("failed")
-                    if (type(pending) is not int or pending < 0
-                            or type(recovered) is not int or recovered < 0
-                            or type(failed) is not int or failed < 0):
-                        return {"reason": "invalid_recovery_result"}
+                    # Drain a bounded number of journal pages per cycle. A
+                    # single 1,024-entry page per interval can leave a large
+                    # outage backlog waiting for many hours, while an
+                    # unbounded drain could starve EventSub and Helix work.
+                    pending = None
+                    failed = None
+                    retried = 0
+                    for _ in range(4):
+                        if self._redemption_reconcile_stop.is_set():
+                            break
+                        health = self.retry_pending_redemption_recovery()
+                        current_pending = health.get("pending")
+                        current_recovered = health.get("recovered")
+                        current_failed = health.get("failed")
+                        if (type(current_pending) is not int or current_pending < 0
+                                or type(current_recovered) is not int or current_recovered < 0
+                                or type(current_failed) is not int or current_failed < 0):
+                            return {"reason": "invalid_recovery_result"}
+                        pending, failed = current_pending, current_failed
+                        retried += current_recovered
+                        # Stop on a failed page or no progress. The next
+                        # periodic cycle will retry without spinning on the
+                        # same poison record.
+                        if pending == 0 or failed > 0 or current_recovered == 0:
+                            break
+                    if pending is None or failed is None:
+                        return {"reason": "interrupted", "pending": 0, "retried": retried}
                     return {
                         "reason": "completed" if pending == 0 and failed == 0 else "pending",
-                        "pending": pending, "retried": recovered,
+                        "pending": pending, "retried": retried,
                     }
 
                 for recovery_key, recovery in (
