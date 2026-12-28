@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce Twitch Shared Chat end payload shape
+
+- Shared Chat end notifications now reject active participant snapshots; begin/update remain the only lifecycle events carrying the participant list.
+- Added a focused mixed-lifecycle regression test. Tests not executed.
+
 ## 2026-12-28 — Enforce Twitch shoutout event payload boundaries
 
 - Sent shoutouts now reject received-sender fields; received shoutouts reject sent-shoutout participant and cooldown fields.
