@@ -19,6 +19,7 @@ _SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _STATE_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _CODE_RE = re.compile(r"^[\x21-\x7e]{1,2048}$")
 _ERROR_RE = re.compile(r"^[a-zA-Z0-9_.-]{1,128}$")
+_SCOPE_RE = re.compile(r"^[A-Za-z0-9:_-]*(?: [A-Za-z0-9:_-]+)*$")
 
 
 class TwitchOAuthBrowserError(ValueError):
@@ -153,13 +154,19 @@ def parse_callback_query(query: object) -> dict[str, str]:
     if not isinstance(query, str) or len(query) > 8192:
         raise TwitchOAuthBrowserError("Twitch OAuth callback is invalid.")
     try:
-        values = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=4)
+        values = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=5)
     except (ValueError, UnicodeError):
         raise TwitchOAuthBrowserError("Twitch OAuth callback is invalid.") from None
-    if set(values) - {"code", "state", "error", "error_description"}:
+    if set(values) - {"code", "state", "error", "error_description", "scope"}:
         raise TwitchOAuthBrowserError("Twitch OAuth callback contains unsupported parameters.")
     if any(len(items) != 1 for items in values.values()):
         raise TwitchOAuthBrowserError("Twitch OAuth callback contains duplicate parameters.")
+    # Twitch includes granted scopes on successful authorization-code callbacks.
+    # Validate the browser value, but use the token response as permission authority.
+    if "scope" in values:
+        scope = values["scope"][0]
+        if len(scope) > 2048 or (scope and not _SCOPE_RE.fullmatch(scope)):
+            raise TwitchOAuthBrowserError("Twitch OAuth callback scope is invalid.")
     if "state" not in values or not _STATE_RE.fullmatch(values["state"][0]):
         raise TwitchOAuthBrowserError("Twitch OAuth callback state is invalid.")
     if "error" in values:
