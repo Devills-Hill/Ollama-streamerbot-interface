@@ -2478,6 +2478,20 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_twitch_oauth_return(self, outcome: str, grant: str = ""):
+        """Return the browser to the dashboard using only fixed, non-secret query values."""
+        if outcome not in {"connected", "denied", "error"}:
+            outcome = "error"
+        if grant not in {"bot", "broadcaster", "moderator"}:
+            grant = ""
+        query = "?twitch_oauth=" + outcome + ("&grant=" + grant if grant else "")
+        self.send_response(303)
+        self.send_header("Location", "/" + query)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def request_host_is_local(self) -> bool:
         """Reject attacker-controlled public Host names, including DNS-rebinding origins."""
         try:
@@ -2600,6 +2614,7 @@ class Handler(BaseHTTPRequestHandler):
         if request_target.path == callback_path:
             cookie = clear_session_cookie_header(secure=TWITCH_OAUTH_COOKIE_SECURE)
             headers = {"Set-Cookie": cookie}
+            grant_slug = ""
             try:
                 configured_uri = validate_redirect_uri(TWITCH_OAUTH_REDIRECT_URI)
                 configured = urlsplit(configured_uri)
@@ -2616,36 +2631,36 @@ class Handler(BaseHTTPRequestHandler):
                     verifier = TWITCH_OAUTH_TRANSACTIONS.consume(state=callback["state"], session_binding=session_binding)
                     oauth_client = TWITCH_USER_OAUTH
                     grant_name = "twitch_oauth"
+                    grant_slug = "bot"
                 except TwitchUserOAuthError:
                     try:
                         verifier = TWITCH_BROADCASTER_OAUTH_TRANSACTIONS.consume(state=callback["state"], session_binding=session_binding)
                         oauth_client = TWITCH_BROADCASTER_OAUTH
                         grant_name = "twitch_broadcaster_oauth"
+                        grant_slug = "broadcaster"
                     except TwitchUserOAuthError:
                         verifier = TWITCH_MODERATION_OAUTH_TRANSACTIONS.consume(state=callback["state"], session_binding=session_binding)
                         oauth_client = TWITCH_MODERATION_OAUTH
                         grant_name = "twitch_moderation_oauth"
+                        grant_slug = "moderator"
                 if "error" in callback:
                     append_audit_event(grant_name + "_denied")
-                    self.send_json(400, {
-                        "error": "Twitch authorization was not completed. You can close this page and try again."
-                    }, extra_headers=headers)
+                    self.send_response(303)
+                    self.send_header("Location", "/?twitch_oauth=denied&grant=" + grant_slug)
+                    self.send_header("Set-Cookie", cookie)
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Referrer-Policy", "no-referrer")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
                     return
                 status = oauth_client.exchange_code(
                     code=callback["code"], redirect_uri=configured_uri, verifier=verifier
                 )
                 append_audit_event(grant_name + "_connected")
-                self.send_json(200, {
-                    "connected": True,
-                    "account": {"user_id": status["user_id"], "login": status["login"]},
-                    "scopes": status["scopes"],
-                    "message": "Twitch account connected. You can close this page and return to the dashboard."
-                }, extra_headers=headers)
+                self.send_twitch_oauth_return("connected", grant_slug)
             except (TwitchOAuthBrowserError, TwitchUserOAuthError, OSError, ValueError, TypeError):
                 append_audit_event("twitch_oauth_callback_failed")
-                self.send_json(400, {
-                    "error": "Twitch authorization could not be completed. Return to the dashboard and try again."
-                }, extra_headers=headers)
+                self.send_twitch_oauth_return("error")
             return
         if request_target.fragment:
             self.send_json(400, {"error": "Invalid request target"})
