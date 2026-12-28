@@ -4720,3 +4720,11 @@
 - Twitch chat subscription notices now expose the recipient under an explicit `subscriber` key while preserving `recipient` and `gifter` as separate participants; the original gifter is never substituted for the subscriber.
 - Structured subscription metadata now classifies `gift_paid_upgrade` and `prime_paid_upgrade` with explicit `is_upgrade` and `upgrade_type` values. Gift notices receive an explicit `is_gift` flag.
 - Added regression coverage for distinct subscriber/gifter identities and paid versus Prime upgrade notice semantics. Tests added, not executed.
+
+
+## 2026-12-28 — Structured subscription chat-notification triggers
+
+- Twitch `channel.chat.notification` triggers can now filter structured subscription notice metadata, including subscriber and gifter identities, tier, gift status, and paid/Prime upgrade classification.
+- Subscriber matching prefers the explicit `subscriber` participant and retains compatibility with the recipient alias. Gifter matching remains separate.
+- Filters fail closed when requested participant or subscription metadata is missing, malformed, or mismatched.
+- Added regression coverage for full structured metadata matching, mismatched identities/tiers/upgrades, and missing or malformed metadata. Tests added, not executed.
