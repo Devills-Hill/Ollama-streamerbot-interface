@@ -8455,6 +8455,29 @@ class TwitchCharityCampaignIdentityRouterTests(unittest.TestCase):
         self.assertEqual([item[0] for item in router.route(event, [selected, other])], ["selected"])
 
 
+class TwitchCharityEventIdentityConsistencyTests(unittest.TestCase):
+    def test_campaign_id_aliases_must_agree_when_both_are_present(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity_campaign.progress", channel_id="100",
+            account_id="100", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="charity-id-alias-mismatch", data={
+                "broadcaster_user_id": "100", "id": "campaign-1",
+                "campaign_id": "campaign-2",
+                "current_amount": {"value": 10, "decimal_places": 2, "currency": "USD"},
+                "target_amount": {"value": 100, "decimal_places": 2, "currency": "USD"}})
+        self.assertEqual(router.route(event, [action("reject", "channel.charity")]), [])
+
+    def test_donation_actor_must_match_donor_identity(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity_campaign.donate", channel_id="100",
+            account_id="100", actor_id="201", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="charity-donor-actor-mismatch", data={
+                "broadcaster_user_id": "100", "campaign_id": "campaign-1",
+                "user_id": "200", "amount": {"value": 500, "decimal_places": 2, "currency": "USD"}})
+        self.assertEqual(router.route(event, [action("reject", "channel.charity")]), [])
+
 class TwitchCharityCampaignStartAmountTests(unittest.TestCase):
     def test_campaign_start_uses_target_amount_for_amount_filters(self):
         router = NativeActionTriggerRouter()
