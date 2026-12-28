@@ -9238,7 +9238,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   if(!event.target.open||coreReferenceRoot?.dataset.loaded)return;
   if(coreReferenceRoot)coreReferenceRoot.dataset.loaded="true";
   try{await loadCoreReferenceCategories();await searchCoreReference()}
-  catch(error){if(coreReferenceRoot)coreReferenceRoot.textContent="Unable to load Core documentation: "+error.message}
+  catch(error){if(coreReferenceRoot){delete coreReferenceRoot.dataset.loaded;coreReferenceRoot.textContent="Unable to load Core documentation: "+error.message}}
  });
  const appendStep=(items,type,value)=>{
   let config={};
