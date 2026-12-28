@@ -294,7 +294,9 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.calls.append(kwargs)
                 return "applied"
 
-        for timestamp in (None, 42, "x" * 65, "bad\\nvalue", "\\ud800"):
+        for timestamp in (None, 42, "x" * 65, "bad\\nvalue", "\\ud800",
+                          "not-a-timestamp", "2026-12-28T10:01:00",
+                          "2026-12-28"):
             with self.subTest(timestamp=repr(timestamp)):
                 store = StatusStore()
                 service = NativeDispatchService()
