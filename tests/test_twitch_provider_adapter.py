@@ -1820,6 +1820,25 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             })
             self.assertEqual(adapter._redemption_reconcile_health["state"], "stopping")
 
+    def test_shutdown_during_overflow_recovery_skips_later_recovery_work(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_reconcile_interval = 3600
+
+            def overflow():
+                adapter._redemption_reconcile_stop.set()
+                return {"reason": "completed", "partial": False}
+
+            adapter.recover_overflowed_reward_redemptions = Mock(side_effect=overflow)
+            adapter.retry_pending_eventsub_deliveries = Mock()
+            adapter.reconcile_reward_redemptions = Mock()
+
+            adapter._redemption_reconciliation_loop()
+
+            adapter.recover_overflowed_reward_redemptions.assert_called_once_with()
+            adapter.retry_pending_eventsub_deliveries.assert_not_called()
+            adapter.reconcile_reward_redemptions.assert_not_called()
+
     def test_pending_delivery_recovery_rejects_malformed_counters(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
