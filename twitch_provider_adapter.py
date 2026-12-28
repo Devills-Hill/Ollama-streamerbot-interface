@@ -666,9 +666,23 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 or any(not isinstance(data.get(key), str) or not data[key].strip()
                        for key in required)):
             raise ValueError("Normalized Twitch warning event has incomplete broadcaster, target or moderator identity.")
+        participants = {
+            "broadcaster": {"userId": data["broadcaster_user_id"],
+                "userLogin": data["broadcaster_user_login"],
+                "userName": data["broadcaster_user_name"]},
+            "user": {"userId": data["user_id"], "userLogin": data["user_login"],
+                "userName": data["user_name"]},
+        }
+        if is_send:
+            participants["moderator"] = {
+                "userId": data["moderator_user_id"],
+                "userLogin": data["moderator_user_login"],
+                "userName": data["moderator_user_name"],
+            }
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChannelWarningSent" if is_send else "ChannelWarningAcknowledged", "delivery_id": event.delivery_id,
             "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+                **participants,
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in UNBAN_REQUEST_EVENT_TYPES:
         data = dict(event.data)
@@ -685,10 +699,24 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             raise ValueError("Normalized Twitch unban-request event has incomplete participant identity.")
         if not is_create and (not isinstance(data.get("status"), str) or data["status"] not in {"approved", "denied"}):
             raise ValueError("Normalized Twitch unban-request resolution has an invalid status.")
+        participants = {
+            "broadcaster": {"userId": data["broadcaster_user_id"],
+                "userLogin": data["broadcaster_user_login"],
+                "userName": data["broadcaster_user_name"]},
+            "user": {"userId": data["user_id"], "userLogin": data["user_login"],
+                "userName": data["user_name"]},
+        }
+        if not is_create:
+            participants["moderator"] = {
+                "userId": data["moderator_user_id"],
+                "userLogin": data["moderator_user_login"],
+                "userName": data["moderator_user_name"],
+            }
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "UnbanRequestCreated" if is_create else "UnbanRequestResolved",
                 "delivery_id": event.delivery_id,
                 "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+                    **participants,
                     "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                         "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SUSPICIOUS_USER_EVENT_TYPES:
@@ -713,10 +741,24 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     or not message["message_id"].strip()
                     or not isinstance(message.get("text"), str)):
                 raise ValueError("Normalized Twitch suspicious-user message is incomplete.")
+        participants = {
+            "broadcaster": {"userId": data["broadcaster_user_id"],
+                "userLogin": data["broadcaster_user_login"],
+                "userName": data["broadcaster_user_name"]},
+            "user": {"userId": data["user_id"], "userLogin": data["user_login"],
+                "userName": data["user_name"]},
+        }
+        if not is_message:
+            participants["moderator"] = {
+                "userId": data["moderator_user_id"],
+                "userLogin": data["moderator_user_login"],
+                "userName": data["moderator_user_name"],
+            }
         return {"timestamp": event.occurred_at, "source": "Twitch",
                 "type": "SuspiciousUserMessage" if is_message else "SuspiciousUserUpdate",
                 "delivery_id": event.delivery_id,
                 "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
+                    **participants,
                     "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                         "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SHIELD_MODE_EVENT_TYPES:
