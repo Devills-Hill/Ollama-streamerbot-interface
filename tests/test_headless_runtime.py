@@ -48,6 +48,59 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(call.kwargs["runtime_generation"], 3)
         runtime.native_action_service.shutdown()
 
+    def test_native_chat_action_event_preserves_reply_badges_and_roles(self):
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": True, "offline_mode": False,
+        }
+        runtime._dispatch_native_action_event = Mock()
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "timestamp": "2026-12-28T12:00:00Z",
+            "delivery_id": "chat-context-1",
+            "data": {
+                "message": {"text": "hello", "message_id": "message-1"},
+                "reply": {
+                    "parentMessageId": "parent-1",
+                    "parentUserId": "viewer-parent",
+                    "parentUserLogin": "parent",
+                    "parentUserName": "Parent",
+                    "parentMessageBody": "original message",
+                    "threadMessageId": "thread-1",
+                    "threadUserId": "thread-owner",
+                },
+                "reply_data": {"parent_message_id": "parent-1"},
+                "user": {
+                    "userId": "viewer-1", "userLogin": "viewer",
+                    "userName": "Viewer", "roles": ["vip", "subscriber"],
+                    "badges": [{"set_id": "vip", "id": "1"}],
+                    "color": "#123456",
+                },
+                "meta": {
+                    "provider": "twitch", "channel_id": "channel-1",
+                    "account_id": "channel-1",
+                },
+            },
+        }
+
+        runtime._handle_event(event, runtime.session_generation)
+
+        runtime._dispatch_native_action_event.assert_called_once()
+        normalized = runtime._dispatch_native_action_event.call_args.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "channel.chat.message")
+        self.assertEqual(normalized.data["reply"]["parentMessageId"], "parent-1")
+        self.assertEqual(normalized.data["reply_data"]["parent_message_id"], "parent-1")
+        self.assertEqual(normalized.data["badges"], [{"set_id": "vip", "id": "1"}])
+        self.assertEqual(normalized.data["roles"], ["vip", "subscriber"])
+        self.assertEqual(normalized.data["color"], "#123456")
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_bot_echo_is_ignored_before_actions_and_commands(self):
         runtime = self.make_runtime()
         runtime.session_generation = 3
