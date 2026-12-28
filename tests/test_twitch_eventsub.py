@@ -4510,7 +4510,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             diagnostic = client.diagnostics()
             self.assertEqual(diagnostic["connection_history"], [])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
-            self.assertEqual(diagnostic["connection_history_storage"]["error"], "RecursionError")
+            self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_document")
 
     def test_overflow_history_timestamps_reject_boolean_values(self):
         import json
