@@ -444,7 +444,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         stream.seek(max(0, info.st_size - 1024 * 1024))
                         tail = stream.read()
                     if info.st_size > 1024 * 1024:
-                        tail = tail.split(b"\\n", 1)[-1]
+                        tail = tail.split(b"\n", 1)[-1]
                 finally:
                     if fd >= 0:
                         os.close(fd)
@@ -461,8 +461,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         entry = build_chat_history_entry(role, username, login, message, time.time())
         if entry is None:
             return
-        encoded = (json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "
-").encode("utf-8")
+        encoded = (json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._lock:
             if generation != self.session_generation:
                 return
