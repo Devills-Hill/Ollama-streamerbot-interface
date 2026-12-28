@@ -175,6 +175,43 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
                 normalized_twitch_event_to_runtime(event)
 
 
+class NativeTwitchRaidMappingTests(unittest.TestCase):
+    def make_event(self, **overrides):
+        data = {
+            "from_broadcaster_user_id": "source-1",
+            "from_broadcaster_user_login": "source",
+            "from_broadcaster_user_name": "Source",
+            "to_broadcaster_user_id": "channel-1",
+            "to_broadcaster_user_login": "streamer",
+            "to_broadcaster_user_name": "Streamer",
+            "viewers": 42,
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="channel-1", account_id="channel-1",
+            delivery_id="raid-delivery-1", data=data,
+        )
+
+    def test_raid_maps_complete_source_and_target_identity(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event())
+        self.assertEqual(mapped["type"], "Raid")
+        self.assertEqual(mapped["data"]["to_broadcaster"]["userLogin"], "streamer")
+        self.assertEqual(mapped["data"]["to_broadcaster"]["userName"], "Streamer")
+        self.assertEqual(mapped["data"]["viewers"], 42)
+
+    def test_raid_rejects_missing_target_identity(self):
+        for key in ("to_broadcaster_user_login", "to_broadcaster_user_name"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**{key: ""}))
+
+    def test_raid_rejects_partial_optional_source_broadcaster(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(
+                self.make_event(source_broadcaster_user_id="source-origin")
+            )
+
+
 class NativeTwitchStreamMarkerMappingTests(unittest.TestCase):
     def make_event(self, **overrides):
         data = {
