@@ -1,3 +1,7 @@
+## 2026-12-28 — Atomic stream-state reconciliation
+
+- Compute the reconciliation timestamp before acquiring the state lock or mutating stream state. Clock failures now fail closed and preserve the previous state, source, detail, timestamp, and revision. Added regression coverage; tests not executed.
+
 ## 2026-12-28 — Validate reconciled Twitch stream snapshots
 
 - Runtime now independently validates the Helix snapshot shape, broadcaster identity, cardinality, and numeric stream ID before changing authoritative stream state. Malformed or cross-channel results fail closed and leave state unknown. Added regression coverage; tests not executed.
