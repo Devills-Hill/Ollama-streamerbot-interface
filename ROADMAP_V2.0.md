@@ -6255,3 +6255,8 @@
 - Bounded worker wait values to 60 seconds so untrusted/extreme timeout inputs cannot request multi-year waits from queue primitives.
 - Corrected queue identity tests to use actual control characters, and corrected profile-store fixtures to use account-scoped identities and owner-only file modes. Oversized profile documents now produce the documented validation error after safe file metadata checks.
 - Focused tests must be rerun in the deployed backend image; remote GitHub editing cannot execute the container suite.
+
+
+### Overflow recovery incomplete-reward fairness
+- The durable reward-catalog cursor now advances only after a reward's history scan completes. Invalid/repeated pagination cursors, unavailable resume checkpoints, and page-limit exhaustion leave the catalog cursor on the incomplete reward so the next reconciliation cycle resumes it rather than rotating past it until the catalog wraps.
+- Added a focused regression for an invalid Helix pagination cursor. Test added; not executed in this remote GitHub editing session.
