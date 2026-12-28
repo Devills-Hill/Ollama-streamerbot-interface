@@ -5571,3 +5571,7 @@
 ### Recovery retry degraded-storage response handling
 - Dashboard retry response validation now accepts an unknown pending count when the state store itself cannot be read, while still validating all known counts and displaying an explicit unknown-pending message.
 - Added a regression assertion for the nullable count contract. Tests not executed.
+
+### Docker localhost Twitch OAuth callback
+- Twitch OAuth connect now derives a fixed localhost callback from the browser's dashboard origin when no explicit callback override is configured. This supports a Docker-host browser without router port forwarding; LAN-origin auto-detection is rejected with actionable guidance because Twitch's non-localhost redirect rules differ.
+- Added focused resolver tests and updated `.env.example`. Tests not executed in this remote editing session.
