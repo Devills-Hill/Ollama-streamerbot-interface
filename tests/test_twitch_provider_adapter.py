@@ -1324,6 +1324,23 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "123", "redemption-1")["status"], "unfulfilled")
             response.close.assert_called_once()
 
+    def test_all_event_admissions_are_serialized_by_delivery_lock(self):
+        with tempfile.TemporaryDirectory() as root:
+            ownership = []
+            adapter = None
+            def callback(event):
+                ownership.append(adapter._event_delivery_lock._is_owned())
+            adapter = self.make_adapter(root, callback=callback)
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.stream.online", channel_id="channel-1",
+                account_id="channel-1", actor_id=None,
+                occurred_at="2026-12-28T12:00:00Z",
+                delivery_id="delivery-stream-1", data={},
+            )
+            adapter._receive_normalized_event(event)
+            self.assertEqual(ownership, [True])
+
     def test_identity_is_broadcaster_scoped_and_platform_neutral(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
