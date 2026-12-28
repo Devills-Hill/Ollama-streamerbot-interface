@@ -5024,3 +5024,12 @@
 
 
 - Fixed malformed newline literals in `headless_runtime.py` chat-history tail reading and JSONL persistence; awaiting a fresh container rebuild to verify automatic runtime startup.
+
+
+## 2026-12-28 — Native Twitch charity campaign read
+
+- Added a read-only Helix charity campaign lookup using the broadcaster's user access token and explicit broadcaster ID; authorization failures identify the required `channel:read:charity` grant.
+- No active campaign is represented as `None`, matching Twitch's empty `data` response.
+- Campaign amount values remain integer minor units with their original decimal-place and ISO currency metadata; no floating-point conversion is performed.
+- Validates broadcaster ownership, bounded text, safe HTTPS logo/website URLs, currency codes, and non-negative integer amount fields.
+- Added deterministic tests for active/no-campaign responses, request identity, amount preservation, malformed provider payloads, authorization/rate-limit errors and preflight input validation. Tests added, not executed.
