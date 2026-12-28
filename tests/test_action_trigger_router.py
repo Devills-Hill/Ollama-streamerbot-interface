@@ -6072,6 +6072,55 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         self.assertNotIn("gifter", args)
 
 
+class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
+    def test_community_gift_projects_batch_counts_and_anonymity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.community_gift", channel_id="100",
+            account_id="100", actor_id="300",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="community-gift-vars-1",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                "broadcaster_user_login": "channel", "user_id": "300",
+                "user_name": "Gifter", "user_login": "gifter",
+                "tier": "1000", "is_anonymous": True,
+                "total": 7, "cumulative_total": 42,
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("community-gift", "channel.subscription")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["user"], "Gifter")
+        self.assertEqual(args["gifter"], "Gifter")
+        self.assertTrue(args["isGift"])
+        self.assertTrue(args["anonymous"])
+        self.assertEqual(args["totalGifts"], 7)
+        self.assertEqual(args["totalSubsGifted"], 42)
+        self.assertNotIn("recipient", args)
+        self.assertNotIn("recipientId", args)
+
+    def test_community_gift_rejects_invalid_batch_counts(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.community_gift", channel_id="100",
+            account_id="100", actor_id="300",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="community-gift-invalid-1",
+            data={
+                "broadcaster_user_id": "100", "user_id": "300",
+                "tier": "1000", "is_anonymous": "false",
+                "total": True, "cumulative_total": -1,
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("community-gift", "channel.subscription")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertNotIn("anonymous", args)
+        self.assertNotIn("totalGifts", args)
+        self.assertNotIn("totalSubsGifted", args)
+
+
 class TwitchSubscriptionUpgradeActionVariableTests(unittest.TestCase):
     def test_community_gift_and_upgrade_events_expose_explicit_semantics(self):
         cases = (
