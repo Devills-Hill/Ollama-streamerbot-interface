@@ -2995,6 +2995,14 @@ class NativeActionTriggerRouter:
                     participant = None
                 elif role == "gifter" and not gift_event:
                     participant = None
+                elif role == "gifter":
+                    # Prefer the explicit normalized gifter tuple; older
+                    # gift envelopes use the event's user_* tuple.
+                    participant = {
+                        "userId": event.data.get("gifter_user_id", event.data.get("user_id")),
+                        "userLogin": event.data.get("gifter_user_login", event.data.get("user_login")),
+                        "userName": event.data.get("gifter_user_name", event.data.get("user_name")),
+                    }
                 else:
                     participant = {
                         "userId": event.data.get("user_id"),
