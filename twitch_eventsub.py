@@ -5875,6 +5875,11 @@ class TwitchEventSubWebSocketClient:
                         self.required_subscription_status = {
                             "status": "unavailable", "reason": type(exc).__name__,
                         }
+            if not owns_session:
+                # The adapter's authorization response belongs to a retired
+                # session. It must not terminate the replacement session's
+                # healthy socket worker.
+                return
             if stopping:
                 raise TwitchEventSubShutdownError(
                     "EventSub required chat recovery stopped."
