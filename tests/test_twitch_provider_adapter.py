@@ -5312,7 +5312,7 @@ class NativeTwitchSuspiciousUserIdentityValidationTests(unittest.TestCase):
 
 
 class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
-    def make_event(self, anonymous):
+    def make_event(self, anonymous, notice_data=None):
         return NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.chat.notification", channel_id="channel-1",
@@ -5324,6 +5324,7 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
                 "broadcaster_user_id": "channel-1",
                 "notice_type": "announcement",
                 "system_message": "Announcement",
+                "notice_data": notice_data or {},
                 "chatter_user_id": None if anonymous is not False else "user-1",
                 "chatter_user_login": None if anonymous is not False else "viewer",
                 "chatter_user_name": None if anonymous is not False else "Viewer",
@@ -5345,6 +5346,47 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
                     )
                 else:
                     self.assertNotIn("identity", mapped["data"]["chatter"])
+
+    def test_subscription_notice_preserves_recipient_and_gifter_identity(self):
+        notice_data = {
+            "recipient_user_id": "recipient-1",
+            "recipient_user_login": "recipient",
+            "recipient_user_name": "Recipient",
+            "gifter_user_id": "gifter-1",
+            "gifter_user_login": "gifter",
+            "gifter_user_name": "Gifter",
+        }
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(False, notice_data)
+        )
+        runtime_notice = mapped["data"]["notice_data"]
+        for role, user_id, login in (
+            ("recipient", "recipient-1", "recipient"),
+            ("gifter", "gifter-1", "gifter"),
+        ):
+            with self.subTest(role=role):
+                participant = runtime_notice[role]
+                self.assertEqual(participant["userId"], user_id)
+                self.assertEqual(participant["userLogin"], login)
+                self.assertEqual(participant["identity"]["actor_id"], user_id)
+                self.assertEqual(participant["identity"]["account_id"], "channel-1")
+        self.assertNotIn("recipient", notice_data)
+        self.assertNotIn("gifter", notice_data)
+
+    def test_anonymous_gifter_is_not_exposed_as_a_known_participant(self):
+        notice_data = {
+            "gifter_is_anonymous": True,
+            "gifter_user_id": "should-not-leak",
+            "gifter_user_login": "hidden-gifter",
+            "gifter_user_name": "Hidden Gifter",
+        }
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(False, notice_data)
+        )
+        self.assertNotIn("gifter", mapped["data"]["notice_data"])
+        self.assertEqual(
+            mapped["data"]["notice_data"]["gifter_user_id"], "should-not-leak"
+        )
 
     def test_chat_notification_does_not_infer_anonymous_when_state_is_absent(self):
         mapped = normalized_twitch_event_to_runtime(self.make_event(None))
