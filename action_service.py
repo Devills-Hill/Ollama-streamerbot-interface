@@ -1500,6 +1500,8 @@ class NativeActionService:
         def set_argument(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            if not isinstance(config, Mapping) or set(config) != {"name", "value"}:
+                return StepExecutionOutcome("Argument assignment configuration is invalid.")
             name = config.get("name")
             if not isinstance(name, str) or not name.strip() or len(name) > 64 or "value" not in config:
                 return StepExecutionOutcome("Argument assignment configuration is invalid.")
@@ -1512,6 +1514,8 @@ class NativeActionService:
         def increment_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            if not isinstance(config, Mapping) or set(config) - {"name", "amount"}:
+                return StepExecutionOutcome("Variable increment configuration is invalid.")
             name = config.get("name")
             amount = config.get("amount", 1)
             if not isinstance(name, str) or not name.strip() or len(name) > 64:
