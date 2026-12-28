@@ -2656,6 +2656,7 @@ class Handler(BaseHTTPRequestHandler):
             cookie = clear_session_cookie_header(secure=TWITCH_OAUTH_COOKIE_SECURE)
             headers = {"Set-Cookie": cookie}
             grant_slug = ""
+            callback_stage = "validate_callback"
             try:
                 callback_origin = "http://" + self.headers.get("Host", "")
                 configured_uri = resolve_redirect_uri(TWITCH_OAUTH_REDIRECT_URI, callback_origin)
@@ -2669,6 +2670,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise TwitchOAuthBrowserError("Twitch OAuth callback host does not match the configured callback.")
                 callback = parse_callback_query(request_target.query)
                 session_binding = read_session_binding(self.headers.get_all("Cookie", []))
+                callback_stage = "validate_browser_session"
                 try:
                     verifier = TWITCH_OAUTH_TRANSACTIONS.consume(state=callback["state"], session_binding=session_binding)
                     oauth_client = TWITCH_USER_OAUTH
@@ -2695,12 +2697,17 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
+                callback_stage = "exchange_authorization_code"
                 status = oauth_client.exchange_code(
                     code=callback["code"], redirect_uri=configured_uri, verifier=verifier
                 )
                 append_audit_event(grant_name + "_connected")
                 self.send_twitch_oauth_return("connected", grant_slug)
-            except (TwitchOAuthBrowserError, TwitchUserOAuthError, OSError, ValueError, TypeError):
+            except (TwitchOAuthBrowserError, TwitchUserOAuthError, OSError, ValueError, TypeError) as exc:
+                # Keep diagnostics actionable without logging authorization codes,
+                # state, PKCE verifiers, tokens, or provider response bodies.
+                LOG.warning("Twitch OAuth callback failed at %s (%s).",
+                            callback_stage, type(exc).__name__)
                 append_audit_event("twitch_oauth_callback_failed")
                 self.send_twitch_oauth_return("error")
             return
