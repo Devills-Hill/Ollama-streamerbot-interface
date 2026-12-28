@@ -31,6 +31,10 @@ def _safe_text(value: Any, label: str, maximum: int) -> str | None:
     value = " ".join(value.strip().split())
     if any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
         raise ValueError(label + " contains invalid text characters.")
+    # Identity tokens are not viewer-authored prose. Preserve them exactly;
+    # URL/email redaction would corrupt opaque provider IDs and break correlation.
+    if label in {"id", "user.id"}:
+        return value or None
     value = re.sub(r"https?://\S+|www\.\S+", "[link]", value, flags=re.IGNORECASE)
     if label in {"message", "user.display"}:
         value = re.sub(r"(?<![@\w.-])(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:/[^\s<>]*)?", "[link]", value)
