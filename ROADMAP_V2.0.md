@@ -1,3 +1,9 @@
+## 2026-12-28 — Fix EventSub notification diagnostics snapshot
+
+- Fixed a runtime NameError in notification diagnostics: storage fields were accidentally copied from an undefined local mapping.
+- Snapshot storage status, error, failure count and dirty state under their owning status lock, then merge that safe snapshot into notification metrics.
+- Extended the existing deduplication diagnostics test to exercise storage health fields. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — EventSub notification admission retry backoff
 
 - Replaced per-reader-turn retries of explicitly rejected notification callbacks with a bounded 1–30 second exponential retry cadence.

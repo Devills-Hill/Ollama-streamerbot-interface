@@ -2308,6 +2308,9 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             "deduplication_cache_size": 1,
             "deduplication_cache_limit": 4096,
         })
+        self.assertEqual(diagnostics["notifications"]["storage_status"], "ready")
+        self.assertIsInstance(diagnostics["notifications"]["storage_failures"], int)
+        self.assertIsInstance(diagnostics["notifications"]["storage_pending"], bool)
         self.assertNotIn("delivery-1", str(diagnostics["notifications"]))
 
     def test_duplicate_eventsub_delivery_is_admitted_only_once(self):
