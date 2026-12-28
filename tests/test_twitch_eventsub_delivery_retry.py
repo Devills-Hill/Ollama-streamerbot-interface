@@ -286,5 +286,34 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertEqual(client._notification_callback_errors, 1)
 
 
+    def test_rejected_normalized_event_is_restored_before_retry_callback(self):
+        import hashlib
+        from provider_contracts import NormalizedEvent
+        from twitch_eventsub import _serialize_pending_event
+
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="123", account_id="456", actor_id="789",
+            occurred_at="2026-12-28T00:00:00Z", delivery_id="delivery-typed",
+            data={"user_name": "viewer"},
+        )
+        callback_events = []
+        client = self.make_client(lambda item: callback_events.append(item) or True)
+        delivery_key = event.deduplication_key
+        fingerprint = hashlib.sha256(delivery_key.encode("utf-8")).hexdigest()
+        self.assertTrue(client._store_pending_notification_admission(
+            delivery_key, _serialize_pending_event(event), fingerprint,
+            subscription_type="channel.follow",
+        ))
+
+        self.assertEqual(client._retry_pending_notification_admissions(
+            session_id="session-1", session_generation=3), 1)
+        self.assertEqual(len(callback_events), 1)
+        self.assertIsInstance(callback_events[0], NormalizedEvent)
+        self.assertEqual(callback_events[0].event_type, event.event_type)
+        self.assertEqual(callback_events[0].data, event.data)
+        self.assertEqual(callback_events[0].deduplication_key, delivery_key)
+
+
 if __name__ == "__main__":
     unittest.main()
