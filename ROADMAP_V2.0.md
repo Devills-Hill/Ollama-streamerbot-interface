@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce ASCII reward IDs at recovery checkpoint writes
+
+- The live EventSub recovery-progress setter now applies the same canonical ASCII decimal reward-ID validation as durable-history restoration. This prevents non-ASCII numerals from entering in-memory state and later being serialized as invalid checkpoints.
+- Added regression coverage confirming Unicode numerals are rejected without state mutation while an ASCII reward ID remains accepted. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Require ASCII reward IDs in persisted recovery checkpoints
 
 - EventSub connection-history restoration now validates redemption-recovery reward IDs as canonical ASCII decimal identifiers. Python's Unicode-aware `isdigit()` previously admitted non-ASCII numerals into persisted recovery state, despite Twitch IDs being ASCII provider identifiers.
