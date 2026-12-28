@@ -1,3 +1,8 @@
+## 2026-12-28 — Fail closed on incomplete user-global-variable identity
+
+- Native user-global-variable update triggers now require a bounded, non-empty provider platform and actor ID in the event identity before matching. Previously any mapping (including an empty mapping or malformed IDs) could pass when no identity filters were configured.
+- Added focused regressions for missing, empty, control-character, wrong-type and overlong identity fields, plus a valid-identity positive case. Tests were added but not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Guard native Twitch OAuth dashboard wiring
 
 - Added a focused dashboard contract test requiring both visible bot Connect controls to remain native GET forms to `/api/v1/twitch/oauth/start` and prohibiting the obsolete AJAX endpoint/helpers from returning to the app script.

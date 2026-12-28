@@ -1307,7 +1307,11 @@ class NativeActionTriggerRouter:
                 return False
             identity = event.data.get("user_identity")
             if trigger.get("type") == "user.global.variable.updated":
-                if not isinstance(identity, Mapping):
+                if (
+                        not isinstance(identity, Mapping)
+                        or not _valid_obs_identifier(identity.get("platform"), maximum=64)
+                        or not _valid_obs_identifier(identity.get("actor_id"), maximum=256)
+                ):
                     return False
                 if "user_platform" in config and config["user_platform"] != identity.get("platform"):
                     return False

@@ -9060,6 +9060,44 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
             with self.subTest(event_type=event_type):
                 self.assertTrue(router._matches(trigger, event))
 
+    def test_user_global_variable_triggers_require_complete_valid_user_identity(self):
+        router = NativeActionTriggerRouter()
+        trigger = {
+            "type": "user.global.variable.updated", "enabled": True, "config": {},
+        }
+        base = {
+            "name": "viewer.score", "scope": "user",
+            "operation": "updated", "persisted": True,
+        }
+        valid_identity = {"platform": "twitch", "actor_id": "123"}
+        for identity in (
+            None, {}, {"platform": "twitch"}, {"actor_id": "123"},
+            {"platform": "", "actor_id": "123"},
+            {"platform": "twitch\\n", "actor_id": "123"},
+            {"platform": "twitch", "actor_id": ""},
+            {"platform": "twitch", "actor_id": 123},
+            {"platform": True, "actor_id": "123"},
+            {"platform": "x" * 65, "actor_id": "123"},
+            {"platform": "twitch", "actor_id": "x" * 257},
+        ):
+            event = NormalizedEvent(
+                provider="native", platform="native", event_type="global.variable.changed",
+                channel_id=None, account_id=None, actor_id=None,
+                occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"bad-user-variable-{len(str(identity))}",
+                data={**base, "user_identity": identity},
+            )
+            with self.subTest(identity=identity):
+                self.assertFalse(router._matches(trigger, event))
+        valid_event = NormalizedEvent(
+            provider="native", platform="native", event_type="global.variable.changed",
+            channel_id=None, account_id=None, actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="valid-user-variable-identity",
+            data={**base, "user_identity": valid_identity},
+        )
+        self.assertTrue(router._matches(trigger, valid_event))
+
     def test_non_twitch_event_also_gets_provider_neutral_metadata(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
