@@ -6701,12 +6701,13 @@ class TwitchEventSubWebSocketClient:
                 should_persist = True
             if callback_error_seen and self._notification_retry_last_outcome != "backpressured":
                 self._notification_retry_last_outcome = "callback_error"
+            batch_outcome = self._notification_retry_last_outcome
         # History persistence can acquire status/history locks and touch the
         # configured store. Never perform it while holding the admission lock.
         if should_persist:
             self._persist_connection_history()
         if include_outcome:
-            return retried, self._notification_retry_last_outcome
+            return retried, batch_outcome
         return retried
 
     def _serve(self, sock):
