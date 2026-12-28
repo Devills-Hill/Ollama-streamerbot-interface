@@ -41,6 +41,25 @@ class FakeSocket:
         self.state = "stopped"
 
 
+class NativeTwitchHeldMessageMappingTests(unittest.TestCase):
+    def test_update_rejects_unhashable_status_as_validation_error(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.user_message_update",
+            channel_id="channel-1", account_id="channel-1",
+            data={
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "user_id": "viewer-1", "user_login": "viewer",
+                "user_name": "Viewer", "message_id": "message-1",
+                "message": {"text": "hello"}, "status": ["approved"],
+            },
+        )
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(event)
+
+
 class NativeTwitchAdBreakMappingTests(unittest.TestCase):
     def test_ad_break_event_maps_to_existing_event_reaction_contract(self):
         event = NormalizedEvent(
