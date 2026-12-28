@@ -27,7 +27,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription.prime_upgrade": {"channel.subscription", "channel.chat.notification"},
     "channel.subscription": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
-    "channel.chat.notification": {"channel.chat.notification"},
+    "channel.chat.notification": {"channel.chat.notification", "channel.subscription.pay_it_forward"},
     "channel.chat.user_message_hold": {"channel.chat.message_moderation"},
     "channel.chat.user_message_update": {"channel.chat.message_moderation"},
     "channel.cheer": {"channel.cheer"},
