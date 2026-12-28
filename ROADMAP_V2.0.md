@@ -3729,3 +3729,7 @@
 
 - Added fail-closed validation for inherited Native Action execution budgets, including deadline, step/depth limits, counter integrity, and action-stack identities. Corrupt or wrong-type metadata is rejected before execution rather than crashing nested dispatch or weakening resource limits.
 - Added focused regression tests for corrupted budget fields. Tests added, not executed.
+
+## 2026-12-28 — Restore Native Action invocation stack integrity
+
+- Each action invocation now snapshots its caller stack and restores the original stack frame in `finally`, even if an executor mutates shared budget metadata. The post-execution budget is revalidated and corrupted state produces a structured failure. Added a focused regression for executor-driven stack corruption. Test added, not executed.
