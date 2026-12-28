@@ -4755,7 +4755,8 @@ class TwitchEventSubWebSocketClient:
                 "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
                 "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
                 "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else
-                "moderation" if revoked_type in BAN_EVENT_TYPES | AUTOMOD_MESSAGE_EVENT_TYPES else
+                "automod_messages" if revoked_type in AUTOMOD_MESSAGE_EVENT_TYPES else
+                "moderation" if revoked_type in BAN_EVENT_TYPES else
                 "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else
                 "moderator_roles" if revoked_type in MODERATOR_ROLE_EVENT_TYPES else
                 "vips" if revoked_type in VIP_EVENT_TYPES else
