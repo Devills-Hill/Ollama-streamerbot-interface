@@ -5334,3 +5334,5 @@
 - Fixed native Twitch addressed-chat routing: broadcaster OAuth identity no longer overrides the configured chat-bot login, and Streamer.bot `userLogin` is preferred over display-name fields when identifying chat authors. Added focused identity regression coverage.
 
 - Fixed malformed multiline newline literals in `web/assets/js/app.js` that prevented the dashboard script from executing; normalized affected `join`/`split` delimiters to escaped `\n` strings.
+
+- Follow-up dashboard startup repair: normalized raw line breaks inside JavaScript single- and double-quoted literals to escaped newline sequences throughout `web/assets/js/app.js`; the prior narrow repair left multiline concatenation strings intact.
