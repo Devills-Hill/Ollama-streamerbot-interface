@@ -2583,6 +2583,15 @@ class ActionExecutionEngine:
                     source = config.get("source")
                     name = config.get("name")
                     operator = config.get("operator")
+                    auto_type_option = config.get("auto_type", True)
+                    if (not isinstance(operator, str) or not operator
+                            or type(auto_type_option) is not bool):
+                        outcome_status, outcome_error = (
+                            ActionExecutionStatus.FAILED,
+                            "Condition configuration is invalid.",
+                        )
+                        # Keep subsequent dispatch operations on safe, hashable values.
+                        operator = operator if isinstance(operator, str) else ""
                     # Accept Streamer.bot percent-wrapped input names while
                     # retaining the native explicit variable/argument selector.
                     if isinstance(name, str) and len(name) >= 3 and name.startswith("%") and name.endswith("%"):
