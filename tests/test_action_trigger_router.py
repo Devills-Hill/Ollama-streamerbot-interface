@@ -8453,3 +8453,17 @@ class TwitchCharityCampaignIdentityRouterTests(unittest.TestCase):
         other = action("other", "channel.charity")
         other["triggers"][0]["config"] = {"campaign_id": "campaign-456"}
         self.assertEqual([item[0] for item in router.route(event, [selected, other])], ["selected"])
+
+
+class TwitchCharityCampaignStartAmountTests(unittest.TestCase):
+    def test_campaign_start_uses_target_amount_for_amount_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity_campaign.start", channel_id="100",
+            account_id="100", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="charity-start-target-amount", data={
+                "broadcaster_user_id": "100", "id": "campaign-1",
+                "charity_name": "Example Charity",
+                "target_amount": {"value": 5000, "decimal_places": 2, "currency": "USD"}})
+        self.assertEqual(len(router.route(event, [action("match", "channel.charity",
+            config={"minimum_amount": 5000, "maximum_amount": 5000})])), 1)
