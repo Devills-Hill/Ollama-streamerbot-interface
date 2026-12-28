@@ -1634,12 +1634,14 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             config["notice_types"] = list(values)
         if "anonymous" in config and type(config["anonymous"]) is not bool:
             raise ValueError("Chat notification anonymous filter must be a boolean.")
-        if "tier" in config and config["tier"] not in {"1000", "2000", "3000"}:
+        if "tier" in config and (not isinstance(config["tier"], str)
+                                or config["tier"] not in {"1000", "2000", "3000"}):
             raise ValueError("Chat notification tier must be 1000, 2000 or 3000.")
         for key in ("is_gift", "is_upgrade"):
             if key in config and type(config[key]) is not bool:
                 raise ValueError(f"Chat notification {key} filter must be a boolean.")
-        if "upgrade_type" in config and config["upgrade_type"] not in {"paid", "prime"}:
+        if "upgrade_type" in config and (not isinstance(config["upgrade_type"], str)
+                                        or config["upgrade_type"] not in {"paid", "prime"}):
             raise ValueError("Chat notification upgrade_type must be paid or prime.")
         for key in ("subscriber_user_id", "gifter_user_id"):
             if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
