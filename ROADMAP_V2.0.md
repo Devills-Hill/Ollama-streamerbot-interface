@@ -1,3 +1,8 @@
+## 2026-12-28 — Harden remaining persisted EventSub sections
+
+- Tightened exact JSON record/container types across connection history, notification metrics, fingerprints, overflow maps, pending deliveries, and recovery checkpoints. Bounded transition counters and redemption recovery windows to safe persisted integer ranges; booleans and oversized JSON integers are rejected.
+- Added regression coverage for oversized/boolean redemption recovery windows. Existing durable archive tests cover huge recovery timestamp/duration values. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Bound optional EventSub recovery archive records
 
 - Applied exact record/scalar type validation and bounded numeric checks to the optional recovery archive. Integer generation/timestamps are capped at the safe persisted range, durations are capped at one hour, and huge JSON integers are rejected before float conversion. This closes the same overflow path previously fixed in required-chat history.
