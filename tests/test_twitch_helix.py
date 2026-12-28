@@ -1183,6 +1183,48 @@ class TwitchStreamScheduleTests(TwitchHelixTests):
             with self.assertRaises(TwitchHelixRequestError): self.client.get_stream_schedule("123","token")
             self.assertTrue(self.response.closed)
 
+    def test_schedule_rejects_reversed_segment_and_vacation_windows(self):
+        base = {
+            "broadcaster_id": "123", "broadcaster_name": "SomeUser",
+            "segments": [{
+                "id": "s1", "start_time": "2026-12-28T13:00:00Z",
+                "end_time": "2026-12-28T12:00:00Z", "title": "Live",
+            }],
+        }
+        self.response.payload = {"data": base}
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_stream_schedule("123", "token")
+        self.response.payload = {"data": {
+            "broadcaster_id": "123", "broadcaster_name": "SomeUser",
+            "vacation": {
+                "is_vacation": True, "start_time": "2026-12-30T00:00:00Z",
+                "end_time": "2026-12-29T00:00:00Z",
+            }, "segments": [],
+        }}
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_stream_schedule("123", "token")
+
+    def test_schedule_rejects_partial_vacation_window_and_invalid_response_cursor(self):
+        self.response.payload = {"data": {
+            "broadcaster_id": "123", "broadcaster_name": "SomeUser",
+            "vacation": {"is_vacation": True, "start_time": "2026-12-29T00:00:00Z"},
+            "segments": [],
+        }}
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_stream_schedule("123", "token")
+        self.response.payload = {
+            "data": {"broadcaster_id": "123", "broadcaster_name": "SomeUser", "segments": []},
+            "pagination": {"cursor": "bad cursor"},
+        }
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_stream_schedule("123", "token")
+
+    def test_schedule_rejects_control_characters_in_broadcaster_token(self):
+        for token in ("bad token", "bad\\ntoken", "bad\\x7ftoken"):
+            with self.subTest(token=repr(token)), self.assertRaises(ValueError):
+                self.client.get_stream_schedule("123", token)
+        self.assertEqual(self.session.calls, [])
+
     def test_schedule_maps_missing_scope(self):
         self.response.status_code=403
         with self.assertRaises(TwitchHelixAuthorizationError): self.client.get_stream_schedule("123","token")
