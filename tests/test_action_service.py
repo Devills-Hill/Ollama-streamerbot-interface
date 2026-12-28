@@ -1414,6 +1414,32 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
+    def test_variable_assignment_rejects_unknown_fields_and_non_mapping_config(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                context = ExecutionContext()
+                assign = service.executors.get("variable.set")
+                for config in (
+                    {"name": "score", "value": 10, "scope": "global"},
+                    None,
+                    ["score", 10],
+                ):
+                    with self.subTest(config=config):
+                        outcome = assign(config, context, threading.Event())
+                        self.assertEqual(
+                            outcome.error,
+                            "Variable assignment configuration is invalid.",
+                        )
+                        self.assertIsNone(context.variables.lookup("score"))
+            finally:
+                service.scheduler.shutdown()
+
+
     def test_argument_and_variable_mutators_reject_unknown_fields(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
