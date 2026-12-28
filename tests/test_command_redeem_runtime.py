@@ -164,6 +164,17 @@ class DispatchGateTests(unittest.TestCase):
                 self.assertEqual(DispatchGate().inspect(p, {}, now=1),
                                  (False, "invalid_policy"))
 
+    def test_invalid_numeric_policy_is_rejected_before_clock_callback(self):
+        for method in ("reserve", "inspect"):
+            calls = []
+            gate = DispatchGate(clock=lambda: calls.append("clock") or 1)
+            p = profile(cooldown_seconds=True)
+            with self.subTest(method=method):
+                result = getattr(gate, method)(p, {})
+                self.assertEqual(result, (False, "invalid_policy", None) if method == "reserve"
+                                 else (False, "invalid_policy"))
+                self.assertEqual(calls, [])
+
     def test_invalid_numeric_policy_is_rejected_before_permission_resolution(self):
         class HostilePolicy:
             def __bool__(self):
