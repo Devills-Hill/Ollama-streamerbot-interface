@@ -1,3 +1,7 @@
+## 2026-12-28 — EventSub pending queue ownership
+
+- The pending-admission storage helper now deep-copies accepted event payloads itself, rather than relying on callers to supply an isolated object. Invalid or uncopyable payloads fail closed as queue overflow. Added direct nested-mutation regression coverage; tests not executed.
+
 ## 2026-12-28 — EventSub retry snapshot isolation
 
 - Pending retry callbacks now receive a deep copy rather than the queued event object. Explicitly rejected retries therefore preserve the original payload for subsequent attempts even if consumer code mutates its argument. Added repeat-retry regression coverage; tests not executed.
