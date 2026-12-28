@@ -1,3 +1,9 @@
+## 2026-12-28 — Add explicit Shield Mode lifecycle Action flags
+
+- Twitch Shield Mode begin/end events now expose `shieldModeStarted` and `shieldModeEnded` alongside the existing active state and action name.
+- The flags are mutually exclusive and derived solely from the normalized event subtype.
+- Added regression coverage for begin and end. Tests added; not executed.
+
 ## 2026-12-28 — Enrich suspicious-user Action collection context
 
 - Validated shared-ban channel IDs and suspicious-user type lists now expose deduplicated counts and presence booleans alongside the original arrays.
