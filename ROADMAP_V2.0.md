@@ -6447,3 +6447,7 @@
 
 ### Native Twitch connection diagnostics
 - EventSub connection retries now publish a safe failure category (exception type only) to the runtime status instead of silently reporting `reconnecting`; this helps distinguish transport, welcome, and subscription failures without exposing provider response details.
+
+### Native Twitch channel tag clearing
+- `twitch.channel.set_tags` now accepts an empty tag list, allowing creators to remove all existing channel tags through the native Action. The existing upper bound of ten, per-tag length/character checks, and case-insensitive duplicate rejection remain enforced.
+- Added regression coverage confirming an empty list validates as an intentional clear operation while malformed tags remain rejected. Test added; not executed in this remote GitHub editing session.
