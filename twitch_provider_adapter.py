@@ -2052,6 +2052,18 @@ class NativeTwitchProviderAdapter:
                 "retry_pending": storage_retry_pending,
                 "failures": storage_failures,
             },
+            "subscription_revocations": [
+                {
+                    "type": item.get("type", "")[:160],
+                    "status": item.get("status", "")[:40],
+                    "family": item.get("family", "")[:80],
+                }
+                for item in transport.get("subscription_revocations", [])[-16:]
+                if isinstance(item, dict)
+                and isinstance(item.get("type"), str)
+                and isinstance(item.get("status"), str)
+                and isinstance(item.get("family"), str)
+            ] if isinstance(transport.get("subscription_revocations"), list) else [],
             "subscription_recovery_detail": {
                 "retry_status_counts": retry_status_counts,
                 "recent_outcomes": outcome_counts,
