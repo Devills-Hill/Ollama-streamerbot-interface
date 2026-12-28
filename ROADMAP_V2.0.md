@@ -1,7 +1,7 @@
 ## 2026-12-28 — Require explicit provider delivery confirmation in Commands & Redeems
 
 - Native dispatch now understands the provider-neutral DeliveryResult contract: only status "sent" commits cooldown/rate accounting. Rejected/retryable/permanent failures are blocked, and "unknown" is classified as an ambiguous handler failure so the delivery claim remains held and cannot be replayed.
-- Legacy handlers must return the exact boolean True; arbitrary truthy values are no longer treated as proof of delivery.
+- Existing legacy handler semantics remain compatible (`False` declines; normal `None` completion remains successful); typed provider results are evaluated by explicit status rather than object truthiness.
 - Added focused regression coverage for all DeliveryResult statuses and legacy return values. Tests added; not executed in this remote GitHub editing session.
 
 ## 2026-12-28 — Parse standard HTTP-date Twitch cooldown hints
