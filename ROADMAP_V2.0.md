@@ -1,3 +1,8 @@
+## 2026-12-28 — Surface EventSub subscription revocations
+
+- Native Twitch runtime health now exposes a bounded summary of recent EventSub subscription revocations (family, event type and revocation status only). The dashboard shows the count and a recent-revocations section so operators can spot revoked follow/subscription/chat event feeds alongside the existing retry controls. Subscription IDs and other transport identifiers are excluded.
+- Added provider-health and dashboard contract assertions. Tests were added but not executed in this remote editing session.
+
 - Twitch OAuth callback failures now emit stage and exception-class diagnostics without logging authorization codes, state, PKCE verifiers, tokens, or provider response bodies.
 
 ## 2026-12-28 — Expose active Twitch chat cooldown to operators
