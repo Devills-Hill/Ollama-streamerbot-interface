@@ -520,10 +520,11 @@ class TwitchUserOAuthClient:
                     payload, timeout=timeout, timeout_provider=timeout_provider,
                     expected_user_id=record["user_id"],
                 )
-            except TwitchUserOAuthError:
+            except Exception:
                 # Twitch has already accepted the refresh and rotated its
                 # refresh token. The old persisted pair is no longer a safe
-                # retry credential if validation/persistence cannot complete.
+                # retry credential if validation or local persistence fails.
+                # This includes filesystem errors from the atomic token write.
                 self.store.clear()
                 raise
             updated = self.store.read()

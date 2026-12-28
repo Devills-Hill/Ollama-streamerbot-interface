@@ -1,3 +1,6 @@
+### Clear stale Twitch credentials when local token persistence fails
+- The post-refresh fail-closed guard now covers all exceptions during validation and atomic local persistence, not only OAuth protocol errors. A disk-write failure after Twitch rotates credentials therefore also attempts to remove the now-invalid old refresh pair. Added a storage-failure regression; tests not executed.
+
 ### Fail closed after an unvalidated Twitch refresh rotation
 - Once Twitch accepts a refresh request, the old refresh token may be invalidated. If subsequent access-token validation or secure persistence fails, the client now clears the stale local pair rather than reporting a connected account with unusable credentials. Added a transient-validation regression; tests not executed.
 

@@ -450,6 +450,23 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.client.get_valid_access_token_with_timeout(timeout)
 
+    def test_successful_refresh_with_token_store_write_failure_clears_stale_pair(self):
+        from unittest.mock import patch
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1050, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "rotated-access", "refresh_token": "rotated-refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=self.validated)
+        with patch.object(self.client.store, "save", side_effect=OSError("disk full")):
+            with self.assertRaisesRegex(OSError, "disk full"):
+                self.client.get_valid_access_token()
+        self.assertIsNone(self.client.store.read())
+
     def test_successful_refresh_with_transient_validation_failure_clears_stale_pair(self):
         import requests
         self.client.store.save({
