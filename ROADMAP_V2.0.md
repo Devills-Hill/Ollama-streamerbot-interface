@@ -1,3 +1,7 @@
+## 2026-12-28 — Add dedicated Twitch Gift Subscription and Gift Bomb triggers
+
+- Added a Gift Subscription trigger for the recipient-side `channel.subscribe` event, requiring Twitch's `is_gift=true` and allowing recipient/tier filters. Added a separate Gift Bomb trigger for the gifter-side `channel.subscription.gift` batch event, requiring `total >= 2` and supporting gifter/tier/count filters. This keeps individual recipient alerts separate from the batch gifter event and does not invent a new EventSub subscription type. Added focused definition and routing tests; not yet executed.
+
 ## 2026-12-28 — Persist Twitch subscription notice participant filters
 
 - Closed the same config/editor gap for Chat Notification triggers: tier, gift/upgrade flags, upgrade type, subscriber identity and gifter identity can now be saved and validated. Runtime matching already resolves subscriber and gifter from Twitch's structured notice payload; the editor now exposes the corresponding ID/login controls. Added validation and role-separation tests; not yet executed.
