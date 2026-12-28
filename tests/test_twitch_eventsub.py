@@ -5351,7 +5351,7 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
         url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
         self.assertIs(client._connect(url), sock)
         self.assertEqual(calls, [(url, {
-            "timeout": 10.0, "suppress_origin": True,
+            "timeout": 10.0,
         })])
         self.assertEqual(sock.read_timeout, 0.25)
 
