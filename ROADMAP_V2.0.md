@@ -6325,3 +6325,7 @@
 ### Native Twitch session-scoped retry wakeups
 - A new EventSub session now clears any pending optional-retry wakeup while holding the scheduler status lock. Manual retry signals from a retired session can no longer trigger a redundant recovery turn in the replacement session.
 - Extended the session-handoff regression to seed and verify clearing of a stale wakeup. Test updated; not executed in this remote GitHub editing session.
+
+### Native Twitch retry-state validation
+- Required and optional retry scheduling, manual retry admission, and diagnostics now type-check retry status values before set membership. Malformed/unhashable status data is treated as inactive instead of raising and interrupting the EventSub worker or API path.
+- Added regression coverage for list-valued retry statuses in both due helpers. Test added; not executed in this remote GitHub editing session.
