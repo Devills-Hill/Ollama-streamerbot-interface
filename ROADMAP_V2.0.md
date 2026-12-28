@@ -6519,3 +6519,7 @@
 ### Strict RFC3339 validation for native Twitch AutoMod holds
 - Consolidated duplicated hold-time parsing into `_validate_twitch_rfc3339_timestamp` and now require the RFC3339 date-time shape (`T` separator and explicit `Z` or `±HH:MM` offset) before parsing. Python's general ISO parser accepts several non-RFC3339 forms; those ambiguous inputs are now rejected consistently by both normalized-event mapping boundaries.
 - Added regression coverage for space-separated, compact/basic ISO, timezone-naive, and compact-offset timestamps. Test added; not executed in this remote GitHub editing session.
+
+### Native Actions categorized context-menu correction
+- Fixed right-click trigger/sub-action menus grouping each trigger under its display name. Trigger catalogue options now retain their declared category in `data-category`, and the context menu uses that metadata before applying prefix-based fallback grouping for sub-actions. Added `moderation` to the Twitch fallback category map.
+- Added static editor regression coverage ensuring declared catalogue categories drive grouping and display labels are not parsed as category names. Test added; not executed in this remote GitHub editing session.
