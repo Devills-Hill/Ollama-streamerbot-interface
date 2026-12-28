@@ -156,12 +156,20 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 not isinstance(data.get(key), str) or not data[key].strip()
                 for key in ("source_broadcaster_user_login", "source_broadcaster_user_name")):
             raise ValueError("Normalized Twitch chat notice has incomplete source broadcaster identity.")
+        chatter = {
+            "userId": data.get("chatter_user_id"),
+            "userLogin": data.get("chatter_user_login"),
+            "userName": data.get("chatter_user_name"),
+            "isAnonymous": data.get("chatter_is_anonymous"),
+        }
+        chatter_identity = _runtime_actor_identity(event, data.get("chatter_user_id"))
+        if chatter_identity is not None:
+            chatter["identity"] = chatter_identity
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChatNotification",
             "delivery_id": event.delivery_id, "data": {
                 "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),
                                 "userName": data.get("broadcaster_user_name")},
-                "chatter": {"userId": data.get("chatter_user_id"), "userLogin": data.get("chatter_user_login"),
-                            "userName": data.get("chatter_user_name"), "isAnonymous": data.get("chatter_is_anonymous")},
+                "chatter": chatter,
                 "notice_type": data["notice_type"], "system_message": data["system_message"],
                 "message": data.get("message"), "message_id": data.get("message_id"),
                 "color": data.get("color"), "badges": data.get("badges", []),
