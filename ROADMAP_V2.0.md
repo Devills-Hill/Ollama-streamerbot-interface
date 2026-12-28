@@ -5999,3 +5999,7 @@
 
 ### Commands & Redeems safe-retry admission consistency
 - Safe retry grants are now issued only when both durable and in-memory delivery fingerprints were successfully released. Partial cleanup failure is classified for operator review rather than exposing a retry action that the queue would reject. Added a focused regression; tests not executed in this remote GitHub editing session.
+
+
+### Native Twitch command authorization hardening
+- Native chat permission resolution now verifies that any broadcaster badge belongs to the configured broadcaster user ID before granting broadcaster-level access. Added a regression covering spoofed/mismatched actor identity and the valid broadcaster case. Tests added; not executed in this remote GitHub editing session.

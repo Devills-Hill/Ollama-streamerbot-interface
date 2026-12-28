@@ -559,6 +559,28 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(resolver("vip", {"roles": ["subscriber"]}))
         self.assertFalse(resolver("broadcaster", {"roles": ["moderator"]}))
 
+    def test_native_command_permission_rejects_broadcaster_badge_for_other_actor(self):
+        runtime = self.make_runtime()
+        class ConnectedAdapter:
+            is_connected = True
+        runtime.native_twitch_adapter = ConnectedAdapter()
+        runtime._runtime_start_settings = {
+            "provider_mode": "native_twitch",
+            "twitch_broadcaster_user_id": "12345",
+        }
+        try:
+            context = {
+                "kind": "command", "channel": "12345", "user_id": "67890",
+                "roles": ["broadcaster"],
+            }
+            self.assertFalse(runtime._resolve_native_command_permission(
+                "broadcaster", context))
+            context["user_id"] = "12345"
+            self.assertTrue(runtime._resolve_native_command_permission(
+                "broadcaster", context))
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_event_consumer_failure_updates_error_timestamp(self):
         from datetime import datetime, timezone
 

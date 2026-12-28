@@ -1969,6 +1969,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if (not isinstance(roles, list) or len(roles) > 16
                 or any(not isinstance(role, str) or role not in allowed_roles for role in roles)):
             return False
+        # A broadcaster badge is authoritative only for the configured
+        # broadcaster identity. Do not let a malformed/stale normalized event
+        # elevate another chatter by attaching that role string.
+        if "broadcaster" in roles and actor_id != broadcaster_id:
+            return False
         normalized = set(roles)
         if permission == "subscriber":
             return bool(normalized & {"subscriber", "founder", "moderator", "broadcaster"})
