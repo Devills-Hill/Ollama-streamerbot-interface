@@ -1,3 +1,8 @@
+## 2026-12-28 — Stop redemption reconciliation before the next Helix scan
+
+- The supervised redemption worker now checks its stop signal after pending-delivery recovery and before starting the separate authoritative Helix scan. A disconnect arriving during repair no longer allows another outbound API workflow to begin.
+- Updated lifecycle regressions to assert the Helix scan is skipped when pending recovery requests shutdown. Tests updated, not executed in this remote editing session.
+
 ## 2026-12-28 — Fence required-chat shutdown exceptions by claim
 
 - Required-chat recovery now propagates a shutdown exception only while both the captured session generation and original opaque retry claim remain current. A late shutdown signal from a superseded provider attempt is discarded rather than escaping into the live socket worker; genuine owned shutdown still marks the retry stopped.
