@@ -815,6 +815,56 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(restarted._redemption_status_store.get(
                 "123", "retry-redemption")["status"], "fulfilled")
 
+    def test_checkpoint_clear_failure_replays_applied_batch_idempotently(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="clear-retry",
+                reward_id="456", status="unfulfilled", delivery_id="clear-seed",
+            )
+
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": [{
+                "id": "clear-retry", "status": "FULFILLED",
+                "reward": {"id": "456"},
+            }]}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                with patch.object(adapter._redemption_status_store,
+                                   "clear_reconciliation_checkpoint",
+                                   side_effect=OSError("checkpoint clear failed")):
+                    with self.assertRaisesRegex(OSError, "checkpoint clear failed"):
+                        adapter.reconcile_reward_redemptions()
+
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "clear-retry")["status"], "fulfilled")
+            self.assertEqual(adapter._redemption_status_store.reconciliation_checkpoint(), {
+                "reward_id": "456", "redemption_ids": ["clear-retry"],
+            })
+
+            replay = Mock()
+            replay.status_code = 200
+            replay.iter_content.return_value = [json.dumps({"data": [{
+                "id": "clear-retry", "status": "FULFILLED",
+                "reward": {"id": "456"},
+            }]}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=replay):
+                result = adapter.reconcile_reward_redemptions()
+
+            self.assertEqual(result["unchanged"], 1)
+            self.assertEqual(result["reconciled"], 0)
+            self.assertIsNone(adapter._redemption_status_store.reconciliation_checkpoint())
+
     def test_malformed_later_record_does_not_partially_apply_helix_page(self):
         import json
         with tempfile.TemporaryDirectory() as root:
