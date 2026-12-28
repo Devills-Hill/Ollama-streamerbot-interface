@@ -1,3 +1,7 @@
+## 2026-12-28 — Repair native runtime replay identity setup
+
+- The HeadlessRuntime replay harness installed a fake adapter with only a connected flag, while production normalized-event intake requires a verified `ProviderIdentity`. The harness now supplies an explicit Twitch account identity, and replay fixtures declare the matching account scope rather than relying on channel inference. The unsupported-event fixture also carries valid account scope so it reaches the intended unsupported-type rejection path. This repairs the P1 replay harness; tests have not been executed in this remote editing session.
+
 ## 2026-12-28 — Preserve author metadata in normalized action contexts
 
 - Narrowed credential-key filtering so the generic `auth` substring no longer removes legitimate `author_id` and `author_name` event fields. Explicit authentication/authorization key forms remain filtered. Added regression assertions to the recursive event-sanitization test; tests not executed in this remote GitHub editing session.
