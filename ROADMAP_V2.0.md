@@ -4061,3 +4061,5 @@
 - EventSub reconciliation now rejects duplicate desired-outcome signatures, reused subscription IDs, unsupported outcome statuses and malformed record collections before health is reported.
 
 - Optional EventSub status publication now fails closed when reconciliation omits explicit per-subscription outcomes or returns an invalid family status map; no malformed result can fall through to an enabled status.
+
+- Optional retry scheduler now validates its session registry snapshot and rechecks session ownership after the injected clock callback, preventing a session transition during clock evaluation from claiming stale retry work.
