@@ -1579,6 +1579,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "required_last_outcome": "failed",
             })
 
+    def test_runtime_health_exposes_bounded_per_event_recovery_history(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {},
+                "optional_subscription_retry_details": {
+                    ("moderation", "channel.moderate"): {
+                        "family": "moderation", "event_type": "channel.moderate",
+                        "status": "running", "attempts": 2,
+                    },
+                },
+                "optional_recovery_history": [{
+                    "family": "moderation", "event_type": "channel.moderate",
+                    "result": "failed", "recorded_at": 1_700_000_000.0, "duration_ms": 125,
+                }],
+            }
+            detail = adapter.runtime_health()["subscription_recovery_detail"]
+            self.assertEqual(detail["by_event_type"], [{
+                "family": "moderation", "event_type": "channel.moderate",
+                "status": "running", "attempts": 2,
+                "last": {"outcome": "failed", "at": 1_700_000_000.0, "duration_ms": 125.0},
+            }])
+
     def test_runtime_health_reports_latest_recovery_time_and_duration_safely(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")

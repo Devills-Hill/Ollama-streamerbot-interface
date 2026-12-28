@@ -1387,6 +1387,37 @@ class NativeTwitchProviderAdapter:
 
         required_last = latest_recovery(required_history)
         optional_last = latest_recovery(optional_history)
+        event_recovery: dict[str, dict[str, object]] = {}
+        for detail in list(retry_details.values())[:256]:
+            if not isinstance(detail, dict):
+                continue
+            family = detail.get("family")
+            event_type = detail.get("event_type")
+            status = detail.get("status")
+            if (not isinstance(family, str) or not family or len(family) > 80
+                    or not isinstance(event_type, str) or not event_type or len(event_type) > 160
+                    or status not in {"scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped"}):
+                continue
+            key = f"{family}:{event_type}"
+            event_recovery[key] = {
+                "family": family, "event_type": event_type, "status": status,
+                "attempts": bounded_count(detail.get("attempts"), 5),
+            }
+        for record in optional_history[-32:]:
+            if not isinstance(record, dict):
+                continue
+            family = record.get("family")
+            event_type = record.get("event_type")
+            result = record.get("result")
+            if (not isinstance(family, str) or not family or len(family) > 80
+                    or not isinstance(event_type, str) or not event_type or len(event_type) > 160
+                    or result not in {"recovered", "failed", "blocked"}):
+                continue
+            key = f"{family}:{event_type}"
+            item = event_recovery.setdefault(key, {
+                "family": family, "event_type": event_type, "status": "unknown", "attempts": 0,
+            })
+            item["last"] = latest_recovery([record])
 
         reconciliation = self.redemption_reconciliation_health()
         last_result = reconciliation.get("last_result", {})
@@ -1429,6 +1460,7 @@ class NativeTwitchProviderAdapter:
                 "recent_outcomes": outcome_counts,
                 "required_last": required_last,
                 "optional_last": optional_last,
+                "by_event_type": list(event_recovery.values())[:64],
             },
             "notification_admission": {
                 "admitted": count("admitted"),

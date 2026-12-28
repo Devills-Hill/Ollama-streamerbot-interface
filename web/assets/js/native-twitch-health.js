@@ -86,6 +86,24 @@ window.LocalCastTwitchHealth = (() => {
    row.append(name, detail);
    fragment.appendChild(row);
   });
+  const perEvent = recoveryDetail.by_event_type || [];
+  if (perEvent.length) {
+   const heading = document.createElement("h4");
+   heading.textContent = "Per-event subscription recovery";
+   fragment.appendChild(heading);
+   perEvent.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "live-dashboard-audit-item";
+    const name = document.createElement("span");
+    name.className = "live-dashboard-audit-category";
+    name.textContent = item.family + " · " + item.event_type;
+    const detail = document.createElement("strong");
+    detail.textContent = item.status + " · attempt " + item.attempts +
+     (item.last ? " · last " + item.last.outcome : "");
+    row.append(name, detail);
+    fragment.appendChild(row);
+   });
+  }
   const subscriptionRecovery = health.subscription_recovery || {};
   if (typeof api === "function" &&
       (subscriptionRecovery.optional_unavailable > 0 ||
@@ -182,7 +200,16 @@ window.LocalCastTwitchHealth = (() => {
         (item.at === null || (typeof item.at === "number" && Number.isFinite(item.at) && item.at >= 0)) &&
         (item.duration_ms === null || (typeof item.duration_ms === "number" &&
          Number.isFinite(item.duration_ms) && item.duration_ms >= 0 && item.duration_ms <= 3600000));
-      }))) return null;
+      }) ||
+      (recoveryDetail.by_event_type !== undefined &&
+       (!Array.isArray(recoveryDetail.by_event_type) || recoveryDetail.by_event_type.length > 64 ||
+        !recoveryDetail.by_event_type.every(item => item && typeof item.family === "string" &&
+         item.family.length <= 80 && typeof item.event_type === "string" && item.event_type.length <= 160 &&
+         ["scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped", "unknown"].includes(item.status) &&
+         count(item.attempts) !== null &&
+         (item.last === undefined || (item.last && ["none", "recovered", "failed", "blocked"].includes(item.last.outcome) &&
+          (item.last.at === null || (typeof item.last.at === "number" && Number.isFinite(item.last.at) && item.last.at >= 0)) &&
+          (item.last.duration_ms === null || (typeof item.last.duration_ms === "number" && Number.isFinite(item.last.duration_ms) && item.last.duration_ms >= 0 && item.last.duration_ms <= 3600000))))))) return null;
   const recovery = health.recovery_summary;
   if (recovery !== undefined && (!recovery || typeof recovery !== "object" ||
       !["healthy", "degraded", "stopping", "stopped", "unavailable"].includes(recovery.state) ||

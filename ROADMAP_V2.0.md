@@ -1,3 +1,9 @@
+## 2026-12-28 — Per-event Twitch recovery diagnostics
+
+- Runtime health now includes a bounded per-family/event-type recovery view with current retry status, attempt count and latest outcome/timing.
+- Dashboard renders each affected EventSub contract separately so recurring failures can be isolated instead of hidden in aggregate counters.
+- Added focused adapter regression coverage and refreshed dashboard asset version. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Twitch recovery attempt timing
 
 - Runtime health now includes the latest required-chat and optional-subscription recovery outcome with a validated wall-clock timestamp and attempt duration.
