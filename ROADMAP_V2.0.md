@@ -1,3 +1,9 @@
+## 2026-12-28 — Bound EventSub history reads and serialization failures
+
+- Durable history loading now reads at most 65,537 bytes before rejecting files above the 64 KiB limit, avoiding full allocation of oversized files before validation.
+- Persistence now catches recursion exhaustion from deeply nested in-memory event data and records a degraded storage state rather than allowing a serialization exception to escape the EventSub worker.
+- Added a regression proving the loader requests only the bounded read size. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Align EventSub persistence retry clocks
 
 - Fixed a clock-domain mismatch: persistence failures schedule retry deadlines using `time.monotonic()`, but the live retry loop previously compared them with the injectable host clock. Retry checks now sample the same monotonic clock as deadline creation, so arbitrary host clock epochs cannot suppress retries or trigger them early.
