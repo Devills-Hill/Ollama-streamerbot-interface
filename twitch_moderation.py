@@ -728,7 +728,10 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term ID is invalid.")
         elif (not isinstance(value, str) or not value.strip() or len(value) > 500
               or any(ord(char) < 32 or ord(char) == 127 for char in value)):
-            return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term text is invalid.")"twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term text is invalid.")
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
             status = self.oauth.store.status()
         except Exception:
