@@ -12,7 +12,8 @@ from unittest.mock import Mock, patch
 import _test_environment  # noqa: F401
 import webapp
 from twitch_oauth_browser import new_session_binding, session_cookie_header
-from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthError
+from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError
+from twitch_credentials import save_twitch_credentials
 
 
 class TwitchOAuthWebHandlerTests(unittest.TestCase):
@@ -251,6 +252,36 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
         self.assertTrue(payload["disconnected"])
         oauth.revoke_and_clear.assert_called_once_with()
 
+
+    def test_disconnect_revokes_saved_grant_and_status_reports_disconnected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            save_twitch_credentials(data_dir, {"client_id": "client-id", "client_secret": "client-secret"})
+            session = Mock()
+            response = Mock(status_code=204)
+            session.post.return_value = response
+            oauth = TwitchUserOAuthClient(data_dir, session=session)
+            oauth.store.save({
+                "access_token": "access-secret", "refresh_token": "refresh-secret",
+                "expires_at": 2000, "scopes": ["user:read:chat", "user:write:chat"],
+                "user_id": "123", "login": "botlogin",
+            })
+            with patch.object(webapp, "DATA_DIR", data_dir), \\
+                 patch.object(webapp, "TWITCH_USER_OAUTH", oauth), \\
+                 patch.object(webapp, "append_audit_event"):
+                disconnect_status, payload, _ = self.request(
+                    "/api/v1/twitch/oauth/disconnect", method="POST", body={}
+                )
+                status_status, account, _ = self.request("/api/v1/twitch/oauth/status")
+            self.assertEqual(disconnect_status, 200)
+            self.assertTrue(payload["disconnected"])
+            self.assertEqual(status_status, 200)
+            self.assertFalse(account["connected"])
+            self.assertIsNone(account["user_id"])
+            self.assertIsNone(oauth.store.read())
+            session.post.assert_called_once()
+            self.assertEqual(session.post.call_args.kwargs["data"]["token"], "access-secret")
+            response.close.assert_called_once()
 
     def test_bot_oauth_start_is_a_real_browser_redirect_and_forces_consent(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -5823,3 +5823,7 @@
 ### HTTPS Twitch OAuth callback default-port validation
 - Callback Host validation now applies HTTPS port 443 when the browser omits an explicit port, matching the authorization-start route and the configured HTTPS redirect URI.
 - Updated the successful callback integration test to use an HTTPS localhost callback with an omitted Host port and verify the Secure clearing cookie. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch disconnect-to-status integration coverage
+- Added an HTTP integration test using the real OAuth client and private token store: disconnect invokes remote revocation, closes the provider response, clears the saved grant, and the immediately following authenticated status request reports disconnected.
+- The test uses a mocked Twitch transport; no live Twitch request or test execution was performed in this remote GitHub editing session.
