@@ -436,9 +436,19 @@ class NativeActionTriggerRouter:
                                for item in aliases)
                         or len({item.casefold() for item in aliases}) != len(aliases)):
                     return False
-        if trigger.get("type") == "custom.event" and (
-                not isinstance(config.get("event_name"), str) or not config["event_name"]):
-            return False
+        if trigger.get("type") == "custom.event":
+            configured_name = config.get("event_name")
+            delivered_name = event.data.get("event_name")
+            if (
+                    not isinstance(configured_name, str)
+                    or not configured_name.strip()
+                    or len(configured_name) > 128
+                    or any(ord(char) < 32 or ord(char) == 127 for char in configured_name)
+                    or not isinstance(delivered_name, str)
+                    or not delivered_name.strip()
+                    or len(delivered_name) > 128
+                    or any(ord(char) < 32 or ord(char) == 127 for char in delivered_name)):
+                return False
         if trigger.get("type", "").startswith("obs."):
             for key in ("connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"):
                 if key in config and not _valid_obs_identifier(config[key]):
