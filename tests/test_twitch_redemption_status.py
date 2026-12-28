@@ -864,12 +864,13 @@ class TwitchRedemptionPendingRecoveryTests(unittest.TestCase):
 
             result = store.recover_pending_deliveries()
 
-            self.assertEqual(result, {
-                "processed": 2, "remaining": 1,
-                "results": {
-                    "delivery-conflict": "error",
-                    "delivery-recovered": "recorded",
-                },
+            self.assertEqual(result["processed"], 2)
+            self.assertEqual(result["remaining"], 1)
+            self.assertEqual(result["failed"], 1)
+            self.assertEqual(result["failure_types"], {"ValueError": 1})
+            self.assertEqual(result["results"], {
+                "delivery-conflict": "error",
+                "delivery-recovered": "recorded",
             })
             self.assertIn("delivery-conflict", store.pending_deliveries())
             self.assertTrue(store.has_delivery("delivery-recovered"))
