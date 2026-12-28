@@ -5192,6 +5192,37 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["attempt"], 2)
         self.assertEqual(client.required_subscription_status["status"], "enabled")
 
+    def test_manual_retry_clock_runs_outside_lock_and_rechecks_session(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._thread = object()
+        client._session_ready = True
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+
+        def clock():
+            self.assertFalse(client._status_lock._is_owned())
+            with client._status_lock:
+                client._session_generation += 1
+            return 123.0
+
+        client._clock = clock
+        result = client.retry_optional_subscriptions(family="channel_follows")
+
+        self.assertEqual(result, {"scheduled": 0, "reason": "session_changed"})
+        self.assertEqual(client._optional_retry_state, {})
+        self.assertFalse(client._optional_retry_wakeup.is_set())
+
     def test_manual_retry_rejects_noncanonical_selectors_and_hostile_state(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
