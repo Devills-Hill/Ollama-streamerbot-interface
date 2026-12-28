@@ -4512,6 +4512,29 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
             self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_document")
 
+    def test_overflow_history_requires_consistent_first_and_last_seen_pairs(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        invalid_documents = [
+            {"schema_version": 8,
+             "pending_admission_overflow_first_seen_by_type": {"channel.chat.message": 10}},
+            {"schema_version": 8,
+             "pending_admission_overflow_last_seen_by_type": {"channel.chat.message": 10}},
+            {"schema_version": 8,
+             "pending_admission_overflow_first_seen_by_type": {"channel.chat.message": 20},
+             "pending_admission_overflow_last_seen_by_type": {"channel.chat.message": 10}},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            for document in invalid_documents:
+                path.write_text(json.dumps(document), encoding="utf-8")
+                client = self.make_client(history_path=path)
+                diagnostic = client.diagnostics()
+                self.assertEqual(diagnostic["pending_admission_overflow_by_type"], {})
+                self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+                self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_document")
+
     def test_overflow_history_timestamps_reject_boolean_values(self):
         import json
         import tempfile
