@@ -3601,13 +3601,17 @@ class TwitchEventSubWebSocketClient:
                 else type(exc).__name__
             )
 
-    def _retry_pending_connection_history(self, now):
+    def _retry_pending_connection_history(self, now=None):
         """Retry dirty durable state at a bounded cadence while the socket is live."""
+        # Retry deadlines are created with time.monotonic() in the persistence
+        # path. Never compare them with the injected host clock used by the
+        # EventSub scheduler; its epoch and rate are not required to match.
+        retry_clock = time.monotonic()
         # Claim the retry under the same lock used by persistence state updates.
         # This prevents concurrent worker ticks from scheduling duplicate writes.
         with self._status_lock:
             if (not self._connection_history_storage_dirty
-                    or now < self._next_history_storage_retry):
+                    or retry_clock < self._next_history_storage_retry):
                 return False
             self._persist_connection_history()
             return True
