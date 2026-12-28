@@ -1443,6 +1443,32 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter = self.make_adapter(root)
             self.assertEqual(adapter.identity, ProviderIdentity("twitch", "twitch", "channel-1"))
 
+    def test_chat_receive_capability_reflects_required_eventsub_subscription(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            capability = lambda: next(
+                item for item in adapter.capabilities() if item.name == "chat.receive"
+            )
+            self.assertEqual(capability().state, "unknown")
+
+            adapter._websocket.required_subscription_status = {
+                "status": "enabled", "reason": "",
+            }
+            self.assertEqual(capability().state, "supported")
+
+            adapter._websocket.required_subscription_status = {
+                "status": "unavailable", "reason": "PermissionError",
+            }
+            unavailable = capability()
+            self.assertEqual(unavailable.state, "unsupported")
+            self.assertIn("authorization", unavailable.reason.lower())
+
+            adapter._websocket.required_subscription_status = {
+                "status": "unexpected-provider-value", "reason": "untrusted",
+            }
+            self.assertEqual(capability().state, "unknown")
+
+
     def test_native_twitch_advertises_verified_chat_reply(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
