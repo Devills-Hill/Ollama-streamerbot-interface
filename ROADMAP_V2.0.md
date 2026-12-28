@@ -5530,3 +5530,8 @@
 - Recovery now reports aggregate failure categories without exposing delivery IDs, redemption identities, payloads or local paths.
 - Native adapter startup records recovery health while remaining available after transient store errors. Added identity-free health inspection and an explicit retry method.
 - Added focused tests for failure reporting, detached health snapshots and manual retry. Tests added, not executed.
+
+### Twitch redemption recovery surfaced to dashboard and API
+- Combined native Twitch runtime health now includes the identity-free pending-delivery recovery snapshot, making startup failures visible through the existing dashboard health payload.
+- Added `retry_recovery` to the Commands & Redeems redemptions API, with strict payload validation and an audit event containing aggregate counts only.
+- Added focused runtime-health coverage. Tests added, not executed.
