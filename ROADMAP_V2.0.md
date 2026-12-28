@@ -5298,3 +5298,5 @@
 - Native recent-follower actions now reject malformed or timezone-naive follow timestamps before publishing viewer data.
 - Both recent follower and subscriber actions reject provider pagination cursors containing control characters or non-ASCII bytes before exposing them as reusable workflow variables.
 - Added focused regression tests for invalid timestamps and unsafe next-page cursors. Tests added, not executed in this remote GitHub editing session.
+
+- Fixed native Twitch addressed-chat routing: broadcaster OAuth identity no longer overrides the configured chat-bot login, and Streamer.bot `userLogin` is preferred over display-name fields when identifying chat authors. Added focused identity regression coverage.
