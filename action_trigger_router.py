@@ -753,8 +753,6 @@ class NativeActionTriggerRouter:
                             return False
         if trigger.get("type") == "channel.subscription" and "event_types" in config:
             supported_event_types = {
-        if trigger.get("type") == "channel.subscription" and "event_types" in config:
-            supported_event_types = {
                 "channel.subscribe", "channel.subscription.gift",
                 "channel.subscription.message", "channel.subscription.end",
                 "channel.subscription.community_gift",
