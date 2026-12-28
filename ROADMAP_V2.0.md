@@ -6596,3 +6596,5 @@
 ### Native Actions bulk selection consistency
 - Reconcile selected trigger and nested sub-action IDs against the currently selected action whenever its editor rerenders. Removing a selected row individually can no longer leave stale IDs that keep bulk controls enabled or cause later bulk operations to report success without affecting a live item.
 - Added a focused editor regression assertion. Test added; not executed in this remote GitHub editing session.
+
+- Twitch EventSub reconnect diagnostics now include the safe source file, line, and function for unexpected exceptions (without exposing exception messages or credentials), so the remaining post-subscription TypeError can be traced precisely on the next runtime attempt.
