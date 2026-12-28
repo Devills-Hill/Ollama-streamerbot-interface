@@ -602,6 +602,30 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(args["namedArguments"], {"artist": ""})
         self.assertEqual(args["positionalArguments"], ["Daft", "Punk", "key:value", "=bad"])
 
+    def test_chat_command_named_argument_filters_match_keys_and_values(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-named-filter",
+            data={"text": '!song artist="Daft Punk" album=Discovery limit=3'},
+        )
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [
+            action("match", "chat.command", config={
+                "command": "!song",
+                "named_argument_equals": {"ARTIST": "daft punk", "album": "Discovery"},
+                "named_argument_exists": ["limit"],
+            }),
+        ])), 1)
+        self.assertEqual(router.route(event, [
+            action("wrong-value", "chat.command", config={
+                "command": "!song", "named_argument_equals": {"artist": "Justice"},
+            }),
+            action("missing-key", "chat.command", config={
+                "command": "!song", "named_argument_exists": ["duration"],
+            }),
+        ]), [])
+
     def test_chat_command_rejects_unterminated_quoted_arguments(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
