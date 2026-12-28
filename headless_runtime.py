@@ -1380,6 +1380,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 credentials["client_id"], TwitchAppTokenProvider(self.data_dir),
             )
             streams = client.get_streams(user_ids=[broadcaster_id])
+            if (not isinstance(streams, list) or len(streams) > 1
+                    or any(not isinstance(stream, dict)
+                           or stream.get("user_id") != broadcaster_id
+                           or not isinstance(stream.get("stream_id"), str)
+                           or re.fullmatch(r"[0-9]{1,32}", stream["stream_id"]) is None
+                           for stream in streams)):
+                raise ValueError("Twitch stream lookup returned an invalid broadcaster snapshot.")
         except Exception as exc:
             self._log("Native Twitch stream reconciliation failed (" + type(exc).__name__ + "); stream state remains unknown.")
             return
