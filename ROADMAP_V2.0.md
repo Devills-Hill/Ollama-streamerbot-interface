@@ -4030,3 +4030,10 @@
 
 - `DispatchGate.commit()` and `release()` now accept only the exact opaque token objects created by `reserve()`. Invalid, unhashable, subclassed, or hostile objects return `False` before dictionary lookup, so caller-supplied hash/equality hooks cannot run inside the reservation lock or disturb throttle state.
 - Added regression coverage confirming invalid tokens cannot commit/release a live reservation and the genuine token remains usable exactly once. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate per-user cooldown before identity access
+
+- Fixed a dispatch-boundary ordering flaw: per-user cooldown values are now validated as exact bounded integers before any truthiness/comparison operation or provider user-ID handling. Hostile objects can no longer execute custom `__bool__`/comparison methods through policy evaluation.
+- Both reservation and read-only inspection now use the same validated positive-cooldown condition before resolving the provider identity. Added regressions for hostile policy objects and malformed/missing provider IDs.
+- Static source-order checks passed; Python tests were added but not executed in the remote GitHub editing workflow.
