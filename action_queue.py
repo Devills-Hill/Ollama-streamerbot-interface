@@ -671,7 +671,7 @@ class ActionQueueScheduler:
         if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
             return False
         with self._condition:
-            return any(job.action_id == action_id and job.status in {"pending", "running"}
+            return any(job.action_id == action_id and job.status in {"pending", "running", "finalizing"}
                        for job in self._jobs.values())
 
     def snapshot(self, *, include_completed: bool = False) -> dict[str, Any]:
