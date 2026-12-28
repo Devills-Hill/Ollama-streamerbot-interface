@@ -6439,3 +6439,7 @@
 ### Deep isolation of normalized Twitch event payloads
 - Strengthened the runtime mapping boundary to deep-copy the normalized event payload before enrichment. The previous shallow copy protected broadcaster and metadata dictionaries but still shared nested message fragments, badges, and other mutable EventSub objects with the source event. Runtime consumers can now safely mutate their envelope without changing the normalized source record.
 - Extended the source-immutability regression to mutate a nested message fragment and assert the original payload remains unchanged. Test added; not executed in this remote GitHub editing session.
+
+### Required broadcaster identity at Twitch runtime boundary
+- `normalized_twitch_event_to_runtime` now rejects Twitch events with a missing, empty, or whitespace-only `channel_id` before mapping or enriching the payload. Twitch runtime envelopes must always be attributable to one broadcaster; generic `NormalizedEvent` keeps its optional channel field for other providers, while the Twitch-specific adapter enforces its stronger requirement.
+- Added regression coverage for all three missing/blank channel cases. Test added; not executed in this remote GitHub editing session.
