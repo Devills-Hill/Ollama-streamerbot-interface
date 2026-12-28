@@ -1,3 +1,8 @@
+## 2026-12-28 — Expose EventSub callback failures in retry outcomes
+
+- Manual delivery retry now resets its last-outcome marker for each attempt, preventing stale backpressure/error status from a previous batch from leaking into the current result. When a callback raises and queued deliveries remain, the manual result reports `callback_error` distinctly instead of generic pending work.
+- Dashboard maps this outcome to a fixed operator-facing label. Added runtime and dashboard contract regressions; tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Surface EventSub retry outcomes in dashboard
 
 - The Commands & Redeems recovery summary now recognizes EventSub retry outcomes for shutdown interruption, consumer backpressure, bounded batch deferral, and remaining pending work. Labels are fixed local strings; unknown reason codes remain safely generalized.
