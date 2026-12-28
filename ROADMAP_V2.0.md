@@ -1,3 +1,10 @@
+## 2026-12-28 — Improve dispatch history pagination navigation
+
+- Added First and Last controls plus a validated Go to page input to retained dispatch history.
+- Page jumps use the existing server-side offset and outcome/profile filters; they do not fetch or cache unrelated history pages.
+- Page counts are derived from the filtered matching count and fixed page size, while Next remains governed by the server's has_more flag.
+- Updated dashboard script cache key. No browser tests executed.
+
 ## 2026-12-28 — Protect history mutations and exports from stale views
 
 - Profile history deletion, global history deletion, retention changes and CSV export now capture the history load generation, profile and outcome filter.
