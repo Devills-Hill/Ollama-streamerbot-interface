@@ -5255,3 +5255,9 @@
 - Recent follower/subscriber Action definitions now validate optional numeric broadcaster IDs, page sizes (1–100), printable bounded cursors, output variable names, and reject unknown configuration keys.
 - Normalize decimal-string page sizes to integers and provide distinct default output variables for followers and subscribers.
 - Corrected the follower/subscriber page-size validation messages in their respective executors. Added focused definition tests; tests added, not executed.
+
+
+## 2026-12-28 — Align recent Twitch lookup editor validation
+
+- Recent follower and subscriber editor controls now enforce the backend's 48-character output-prefix limit and reject non-numeric broadcaster IDs instead of silently omitting them during save.
+- Keeps browser-side validation aligned with the persisted Action-definition contract; no provider execution behavior changed. UI tests were not run in this remote GitHub editing session.
