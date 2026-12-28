@@ -175,6 +175,56 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
                 normalized_twitch_event_to_runtime(event)
 
 
+class NativeTwitchCheerMappingTests(unittest.TestCase):
+    def make_event(self, *, anonymous=False, actor_id="cheerer-1", **overrides):
+        data = {
+            "broadcaster_user_id": "channel-1",
+            "user_id": None if anonymous else "cheerer-1",
+            "user_login": None if anonymous else "cheerer",
+            "user_name": None if anonymous else "Cheerer",
+            "bits": 250,
+            "message": "Cheer250 Thanks!",
+            "is_anonymous": anonymous,
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=CHEER_EVENT_TYPE,
+            channel_id="channel-1", account_id="channel-1",
+            actor_id=actor_id, delivery_id="cheer-delivery-1", data=data,
+        )
+
+    def test_cheer_maps_bits_message_and_verified_actor_identity(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event())
+        self.assertEqual(mapped["type"], "Cheer")
+        self.assertEqual(mapped["data"]["bits"], 250)
+        self.assertEqual(mapped["data"]["message"], "Cheer250 Thanks!")
+        self.assertEqual(mapped["data"]["user"]["identity"]["actor_id"], "cheerer-1")
+        self.assertEqual(mapped["data"]["user"]["identity"]["account_id"], "channel-1")
+
+    def test_cheer_does_not_attach_identity_when_event_actor_disagrees(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(actor_id="different-user")
+        )
+        self.assertNotIn("identity", mapped["data"]["user"])
+
+    def test_anonymous_cheer_has_no_user_identity(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(anonymous=True, actor_id=None)
+        )
+        self.assertIsNone(mapped["data"]["user"])
+        self.assertIs(mapped["data"]["is_anonymous"], True)
+
+    def test_anonymous_cheer_rejects_identity_fields(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(
+                self.make_event(anonymous=True, actor_id=None, user_id="unexpected")
+            )
+
+    def test_cheer_rejects_boolean_bits_count(self):
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(self.make_event(bits=True))
+
+
 class NativeTwitchRaidMappingTests(unittest.TestCase):
     def make_event(self, **overrides):
         data = {
