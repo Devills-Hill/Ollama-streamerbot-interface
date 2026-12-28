@@ -6345,7 +6345,9 @@ class TwitchEventSubWebSocketClient:
                         continue
                     if (type(retry.get("status")) is str
                             and retry.get("status") in {"manual_pending", "scheduled"}
-                            and now >= retry.get("next_retry_at", now + 30.0)):
+                            and self._retry_deadline_reached(
+                                now, retry, now + 30.0,
+                            )):
                         retry["status"] = "running"
                         retry_claim = object()
                         retry["_claim_token"] = retry_claim
