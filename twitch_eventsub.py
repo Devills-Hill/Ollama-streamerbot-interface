@@ -6639,6 +6639,7 @@ class TwitchEventSubWebSocketClient:
             # Telemetry must never prevent an already queued delivery from
             # reaching its consumer.
             retry_timestamp = None
+        should_persist = False
         with self._notification_lock:
             with self._status_lock:
                 if (self._stop.is_set() or self._session_id != session_id
@@ -6673,10 +6674,10 @@ class TwitchEventSubWebSocketClient:
                     self._notification_rejected += 1
                     self._notification_retry_last_outcome = "callback_error"
                     callback_error_seen = True
-                    # Exceptions have ambiguous side effects; suppress any later
-                    # provider duplicate rather than invoking the callback again.
+                    # Suppress provider duplicates rather than invoking an
+                    # ambiguously completed callback a second time.
                     self._remember_notification_delivery(delivery_key, fingerprint)
-                    self._persist_connection_history()
+                    should_persist = True
                     continue
                 if admitted is False:
                     self._notification_retry_last_outcome = "backpressured"
@@ -6688,11 +6689,14 @@ class TwitchEventSubWebSocketClient:
                 self._notification_retry_last_outcome = "admitted"
                 self._remember_notification_delivery(delivery_key, fingerprint)
                 retried += 1
+                should_persist = True
             if callback_error_seen and self._notification_retry_last_outcome != "backpressured":
                 self._notification_retry_last_outcome = "callback_error"
-            if retried or callback_error_seen:
-                self._persist_connection_history()
-            return retried
+        # History persistence can acquire status/history locks and touch the
+        # configured store. Never perform it while holding the admission lock.
+        if should_persist:
+            self._persist_connection_history()
+        return retried
 
     def _serve(self, sock):
         # A socket is owned by the session generation that completed its
