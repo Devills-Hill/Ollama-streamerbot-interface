@@ -3703,6 +3703,13 @@ class NativeActionTriggerRouter:
                     }
                     if subscription_subtype in subscription_event_types:
                         subscription_fields["subscriptionEventType"] = subscription_subtype
+                        # Expose lifecycle semantics as explicit booleans. These
+                        # describe the EventSub notification itself, not a guess
+                        # about the viewer's historical subscription state.
+                        if subscription_subtype == "channel.subscribe":
+                            subscription_fields["subscriptionStarted"] = True
+                        elif subscription_subtype == "channel.subscription.message":
+                            subscription_fields["isResubscription"] = True
                     if subscription_subtype in {
                         "channel.subscription.gift", "channel.subscription.community_gift",
                     }:
