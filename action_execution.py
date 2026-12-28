@@ -2372,6 +2372,8 @@ class ActionExecutionEngine:
             if step.get("enabled", True) is not True:
                 continue
             step_type = step.get("type")
+            if not isinstance(step_type, str) or not step_type or len(step_type) > 128:
+                return ActionExecutionStatus.FAILED, "Sub-action type must be a non-empty bounded string."
             if step_type == "comment":
                 # Editor annotations are persisted with definitions but are not executable work.
                 continue
@@ -2425,7 +2427,11 @@ class ActionExecutionEngine:
                         default_branch = None
                         valid_branches = True
                         for branch in branches:
-                            if not isinstance(branch, Mapping) or branch.get("type") not in {"logic.case", "logic.default"} or not isinstance(branch.get("children"), list) or not isinstance(branch.get("enabled", True), bool):
+                            if (not isinstance(branch, Mapping)
+                                    or not isinstance(branch.get("type"), str)
+                                    or branch.get("type") not in {"logic.case", "logic.default"}
+                                    or not isinstance(branch.get("children"), list)
+                                    or not isinstance(branch.get("enabled", True), bool)):
                                 valid_branches = False
                                 break
                             branch_config = branch.get("config", {})
