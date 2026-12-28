@@ -1,3 +1,7 @@
+### Improve keyboard focus recovery in Native Actions picker
+- Pressing Escape in the categorized trigger/sub-action context menu now closes the menu and restores focus to the originating select control. This keeps keyboard navigation in the Actions editor instead of leaving focus on a removed menu element.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Improve Native Actions picker nested-category search
 - Fixed right-click trigger/sub-action search so nested category labels are included when deciding whether a top-level category should be shown. Searching for terms such as “Channel Points” now reveals its Twitch category instead of incorrectly showing an empty result.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
