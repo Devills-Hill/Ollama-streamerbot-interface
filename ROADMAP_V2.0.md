@@ -1,3 +1,9 @@
+## 2026-12-28 — Fix chat-command defaults rejected by runtime filtering
+
+- Runtime chat-command trigger field allowlisting now includes both named and positional argument defaults, matching action-definition validation.
+- Previously these supported configurations were rejected before matching, preventing their resolved default variables from being produced.
+- Added an end-to-end router regression test exercising both default types in one command trigger. Tests added; not executed.
+
 ## 2026-12-28 — Add positional chat-command argument defaults
 
 - Chat-command triggers can configure up to 20 positional defaults using `positional_argument_defaults`.
