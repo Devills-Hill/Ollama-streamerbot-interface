@@ -72,7 +72,19 @@ def main() -> int:
 
     count = suite.countTestCases()
     print(f"Running {count} focused Native Twitch connection tests across {len(TARGETS)} targets.")
-    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    class CompactResult(unittest.TextTestResult):
+        def printErrors(self):
+            problems = [("FAIL", test, err) for test, err in self.failures]
+            problems += [("ERROR", test, err) for test, err in self.errors]
+            self.stream.writeln()
+            for label, test, err in problems[:25]:
+                exception = err[1]
+                message = str(exception).replace("\n", " ")[:180]
+                self.stream.writeln(f"{label} {test.id()}: {type(exception).__name__}: {message}")
+            if len(problems) > 25:
+                self.stream.writeln(f"... {len(problems) - 25} more failures/errors omitted.")
+
+    result = unittest.TextTestRunner(verbosity=0, resultclass=CompactResult).run(suite)
     print(
         "\nNative Twitch connection checks: "
         f"{result.testsRun} run, {len(result.failures)} failures, "
