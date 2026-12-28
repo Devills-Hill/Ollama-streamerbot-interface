@@ -28,8 +28,9 @@ class FakeTokens:
 
 
 class FakeResponse:
-    def __init__(self, status=200, payload=None, chunks=None):
+    def __init__(self, status=200, payload=None, chunks=None, headers=None):
         self.status_code = status
+        self.headers = headers or {}
         self.payload = payload if payload is not None else {
             "data": [{"is_sent": True, "message_id": "msg-1"}]
         }
@@ -412,6 +413,29 @@ class TwitchChatSenderTests(unittest.TestCase):
         sender, _, _ = self.make_sender(FakeResponse(status=429))
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status,
                          "retryable_failure")
+
+    def test_rate_limit_exposes_bounded_retry_after_header(self):
+        sender, _, _ = self.make_sender(FakeResponse(status=429, headers={"Retry-After": "12"}))
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "retryable_failure")
+        self.assertIn("12 seconds", result.detail)
+
+    def test_rate_limit_uses_helix_reset_header_when_retry_after_missing(self):
+        import time
+        sender, _, _ = self.make_sender(FakeResponse(
+            status=429, headers={"Ratelimit-Reset": str(int(time.time()) + 20)},
+        ))
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "retryable_failure")
+        self.assertIn("seconds", result.detail)
+
+    def test_rate_limit_ignores_invalid_or_unbounded_cooldown_headers(self):
+        for headers in ({"Retry-After": "tomorrow"}, {"Retry-After": "999999"}):
+            with self.subTest(headers=headers):
+                sender, _, _ = self.make_sender(FakeResponse(status=429, headers=headers))
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.status, "retryable_failure")
+                self.assertIn("provider cooldown", result.detail)
 
     def test_non_twitch_platform_is_rejected(self):
         sender, _, _ = self.make_sender()
