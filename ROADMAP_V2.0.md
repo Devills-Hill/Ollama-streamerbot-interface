@@ -5876,6 +5876,7 @@
 
 
 ### Connection editor compare-and-set correction
+- Conflict responses now preserve the backend's exact conflicting setting keys in the dashboard status instead of repeating an unqualified “another editor” warning. This identifies whether the race is tied to a specific provider field; the draft remains intact and the canonical baseline is still refreshed before another save. Browser verification remains pending.
 - Reverted API read-back default expansion because it erased the distinction between unset legacy keys and explicitly stored defaults, causing perpetual compare-and-set conflicts.
 - Connection saves now submit only fields that differ from the editor's saved baseline, with expected-value snapshots scoped to those fields. Conflict read-back normalizes legacy defaults for display while preserving actual key-presence metadata for the next save.
 - Updated dashboard asset cache key. Browser and backend verification have not been run in this remote GitHub editing session.
