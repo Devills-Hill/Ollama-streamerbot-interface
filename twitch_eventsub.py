@@ -6608,12 +6608,12 @@ class TwitchEventSubWebSocketClient:
             with self._notification_lock:
                 pending = len(self._notification_pending_admissions)
             return {"retried": 0, "pending": pending, "reason": "session_not_ready"}
-        retried = self._retry_pending_notification_admissions(
+        retried, last_outcome = self._retry_pending_notification_admissions(
             session_id=session_id, session_generation=session_generation,
+            include_outcome=True,
         )
         with self._notification_lock:
             pending = len(self._notification_pending_admissions)
-            last_outcome = self._notification_retry_last_outcome
         with self._status_lock:
             interrupted = (
                 self._stop.is_set() or self._session_id != session_id
@@ -6633,7 +6633,8 @@ class TwitchEventSubWebSocketClient:
             reason = "completed"
         return {"retried": retried, "pending": pending, "reason": reason}
 
-    def _retry_pending_notification_admissions(self, *, session_id, session_generation):
+    def _retry_pending_notification_admissions(
+            self, *, session_id, session_generation, include_outcome=False):
         """Retry explicitly rejected deliveries while preserving provider order."""
         # The injected clock is host code. Read it before taking the admission
         # lock so a slow/reentrant clock cannot block shutdown or notifications.
@@ -6652,7 +6653,7 @@ class TwitchEventSubWebSocketClient:
             with self._status_lock:
                 if (self._stop.is_set() or self._session_id != session_id
                         or self._session_generation != session_generation):
-                    return 0
+                    return (0, "shutdown_requested") if include_outcome else 0
             retried = 0
             # Bound callback work per socket turn so a full recovery queue
             # cannot monopolize the reader or delay keepalive processing.
@@ -6704,6 +6705,8 @@ class TwitchEventSubWebSocketClient:
         # configured store. Never perform it while holding the admission lock.
         if should_persist:
             self._persist_connection_history()
+        if include_outcome:
+            return retried, self._notification_retry_last_outcome
         return retried
 
     def _serve(self, sock):
