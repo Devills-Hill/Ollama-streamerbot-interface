@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep opaque Streamer.bot identities out of text redaction
+
+- Command resource IDs and viewer IDs now bypass URL/email redaction after strict identity validation. Previously, a syntactically valid opaque ID resembling a URL or email address could be rewritten before profile correlation or cooldown accounting.
+- Added regressions for domain-, email- and URL-shaped root and viewer IDs. Tests added, not executed.
+
 ## 2026-12-28 — Preserve opaque Streamer.bot command and viewer identities
 
 - Native command event validation now rejects whitespace in provider command resource IDs and viewer IDs instead of silently trimming/collapsing it. This prevents malformed identity values from being normalized into a different saved command profile or viewer cooldown bucket; ordinary display/message whitespace normalization is unchanged.
