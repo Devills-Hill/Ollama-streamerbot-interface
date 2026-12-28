@@ -5304,6 +5304,29 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             "retried": 1, "pending": 1, "reason": "batch_limit",
         })
 
+    def test_notification_retry_persists_history_outside_admission_lock(self):
+        client = self.make_client()
+        key = "delivery-persist"
+        client._notification_pending_admissions[key] = (
+            {"data": {"message": "queued"}},
+            hashlib.sha256(key.encode("utf-8")).hexdigest(),
+        )
+        with client._status_lock:
+            client._session_id = "session"
+            client._session_generation = 3
+            client._session_ready = True
+        lock_ownership = []
+
+        def persist():
+            lock_ownership.append(client._notification_lock._is_owned())
+            return True
+
+        client._persist_connection_history = persist
+        client.on_event = Mock(return_value=True)
+        result = client.retry_pending_notification_admissions()
+        self.assertEqual(result["retried"], 1)
+        self.assertEqual(lock_ownership, [False])
+
     def test_notification_retry_stops_after_callback_requests_shutdown(self):
         client = self.make_client()
         first = {"data": {"message": "first"}}
