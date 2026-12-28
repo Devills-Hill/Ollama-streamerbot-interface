@@ -3716,6 +3716,27 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(details["total"], 3)
         self.assertEqual(details["cumulative_total"], 12)
 
+    def test_aggregate_subscription_gift_rejects_recipient_attribution(self):
+        from provider_contracts import NormalizedEvent
+        recipient_fields = (
+            "recipient_user_id", "recipient_user_login", "recipient_user_name",
+            "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
+        )
+        for field in recipient_fields:
+            with self.subTest(field=field):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.subscription.gift",
+                    channel_id="channel-1", account_id="channel-1", actor_id="gifter-1",
+                    occurred_at="2026-12-28T12:10:00Z",
+                    delivery_id=f"sub-gift-recipient-{field}",
+                    data={"broadcaster_user_id": "channel-1", "user_id": "gifter-1",
+                          "tier": "1000", "is_anonymous": False, "total": 2,
+                          field: "recipient-1"},
+                )
+                with self.assertRaisesRegex(ValueError, "cannot include recipient identity"):
+                    normalized_twitch_event_to_runtime(event)
+
     def test_anonymous_subscription_gift_preserves_event_without_gifter_identity(self):
         from provider_contracts import NormalizedEvent
         event = NormalizedEvent(
