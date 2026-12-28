@@ -1,3 +1,7 @@
+## 2026-12-28 — Keep Helix token test doubles aligned with stale-token fencing
+
+- Updated the Helix fake token provider to accept and record the rejected token passed by production's conditional invalidation API. This preserves test fidelity for delayed 401 responses without weakening the stale-token protection contract. Tests not executed.
+
 ## 2026-12-28 — Fail closed on invalid Twitch token cache clocks
 
 - Validate the monotonic cache clock before reusing or requesting an app token. Exceptions, booleans, non-numeric values and non-finite timestamps now produce a sanitized token error before network activity. Added focused clock regressions; tests not executed.
