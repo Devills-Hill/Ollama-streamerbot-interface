@@ -376,6 +376,7 @@ class OutboundMessage:
     internal: bool = False
     reply_parent_message_id: str | None = None
     allow_sender_fallback: bool = False
+    reply_channel_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "platform", _bounded_text(self.platform, "platform", 32))
@@ -389,6 +390,11 @@ class OutboundMessage:
         parent = self.reply_parent_message_id
         if parent is not None:
             object.__setattr__(self, "reply_parent_message_id", _bounded_text(parent, "reply_parent_message_id", 256))
+        reply_channel = self.reply_channel_id
+        if reply_channel is not None:
+            object.__setattr__(self, "reply_channel_id", _bounded_text(reply_channel, "reply_channel_id", 64))
+        if (parent is None) != (reply_channel is None):
+            raise ValueError("A threaded reply requires both a parent message ID and channel ID.")
 
 
 @dataclass(frozen=True)
