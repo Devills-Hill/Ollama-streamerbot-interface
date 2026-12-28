@@ -1,3 +1,9 @@
+## 2026-12-28 — Add named and positional chat-command argument variables
+
+- Chat-command Action contexts now split valid `key=value` tokens into a named-argument mapping while preserving non-key/value tokens as positional arguments.
+- Added named/positional counts and named-key enumeration; original raw and tokenized argument variables remain unchanged.
+- Added regression coverage for quoted values, mixed argument forms and empty named values. Tests added; not executed.
+
 ## 2026-12-28 — Add quote-aware native chat-command parsing
 
 - Chat-command argument matching and Action variable projection now use shell-style tokenization, preserving quoted multi-word arguments as one token.
