@@ -1749,6 +1749,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
             adapter._redemption_reconcile_interval = 10
+            adapter._redemption_reconcile_health["last_successful_run"] = "previous-success"
             adapter.reconcile_reward_redemptions = Mock(return_value={"checked": 1})
             adapter.recover_overflowed_reward_redemptions = Mock(return_value={
                 "checked": 10, "recovered": 2, "reason": "partial",
@@ -1767,7 +1768,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(health["last_result"]["recovery_issues"], [
                 "overflow_recovery", "pending_delivery_recovery",
             ])
-            self.assertIsNotNone(health["last_successful_run"])
+            self.assertEqual(health["last_successful_run"], "previous-success")
 
     def test_supervised_recovery_failures_are_isolated_and_reported(self):
         with tempfile.TemporaryDirectory() as root:

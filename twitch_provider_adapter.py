@@ -1725,7 +1725,10 @@ class NativeTwitchProviderAdapter:
                     health.update(
                         state=("stopping" if stopping else
                                "degraded" if recovery_issues else "healthy"),
-                        last_successful_run=completed_at.isoformat(),
+                        last_successful_run=(
+                            completed_at.isoformat() if not recovery_issues
+                            else health["last_successful_run"]
+                        ),
                         next_run_at=(None if stopping else
                             (completed_at + timedelta(seconds=wait_seconds)).isoformat()),
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),

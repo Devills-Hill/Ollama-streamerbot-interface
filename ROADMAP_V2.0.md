@@ -1,3 +1,9 @@
+## 2026-12-28 — Preserve last successful redemption recovery timestamp
+
+- Redemption reconciliation health no longer advances `last_successful_run` when the Helix scan completes but EventSub overflow or pending-delivery recovery remains partial or failed.
+- The previous successful timestamp is preserved until the entire supervised recovery cycle completes without recovery issues.
+- Updated the partial-recovery regression to assert that a prior success timestamp is retained. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Keep EventSub diagnostics available during clock failure
 
 - Guarded the diagnostics time sample against exceptions, booleans and non-finite values.
