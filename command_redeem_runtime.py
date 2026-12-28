@@ -97,16 +97,17 @@ class DispatchGate:
         if profile_key is None:
             return False, "invalid_profile_identity", None
         per_user = profile.get("per_user_cooldown_seconds", 0)
+        cooldown = profile.get("cooldown_seconds", 0)
+        limit = profile.get("rate_limit_per_minute", 1)
+        if (type(cooldown) is not int or not 0 <= cooldown <= 86400
+                or type(per_user) is not int or not 0 <= per_user <= 86400
+                or type(limit) is not int or not 1 <= limit <= 120):
+            return False, "invalid_policy", None
         try:
             timestamp = self._clock() if now is None else now
         except Exception:
             return False, "invalid_policy", None
-        cooldown = profile.get("cooldown_seconds", 0)
-        limit = profile.get("rate_limit_per_minute", 1)
-        if (not _finite_timestamp(timestamp)
-                or type(cooldown) is not int or not 0 <= cooldown <= 86400
-                or type(per_user) is not int or not 0 <= per_user <= 86400
-                or type(limit) is not int or not 1 <= limit <= 120):
+        if not _finite_timestamp(timestamp):
             return False, "invalid_policy", None
         permission = profile.get("permission", "everyone")
         if (type(permission) is not str
@@ -210,17 +211,18 @@ class DispatchGate:
             return False, "invalid_policy"
         if mode == "observe_only":
             return False, "observe_only"
+        cooldown = profile.get("cooldown_seconds", 0)
+        per_user = profile.get("per_user_cooldown_seconds", 0)
+        limit = profile.get("rate_limit_per_minute", 1)
+        if (type(cooldown) is not int or not 0 <= cooldown <= 86400
+                or type(per_user) is not int or not 0 <= per_user <= 86400
+                or type(limit) is not int or not 1 <= limit <= 120):
+            return False, "invalid_policy"
         try:
             timestamp = self._clock() if now is None else now
         except Exception:
             return False, "invalid_policy"
-        cooldown = profile.get("cooldown_seconds", 0)
-        per_user = profile.get("per_user_cooldown_seconds", 0)
-        limit = profile.get("rate_limit_per_minute", 1)
-        if (not _finite_timestamp(timestamp)
-                or type(cooldown) is not int or not 0 <= cooldown <= 86400
-                or type(per_user) is not int or not 0 <= per_user <= 86400
-                or type(limit) is not int or not 1 <= limit <= 120):
+        if not _finite_timestamp(timestamp):
             return False, "invalid_policy"
         profile_key = self._key(profile)
         if profile_key is None:
