@@ -1,3 +1,7 @@
+## 2026-12-28 — Add focused sub-action configuration panels
+
+- Moved each sub-action's type-specific settings into a collapsible Configure panel while keeping ordering, enablement, selection, duplication and delete controls visible in the workflow row. Nested group/condition branches remain in the workflow and existing configuration Apply handlers are retained. Added compact responsive field styling. Browser interaction and regression tests have not been run in this remote GitHub editing session.
+
 ## 2026-12-28 — Align native Actions workbench with Streamer.bot layout
 
 - Reworked the Actions editor into the familiar two-pane arrangement: grouped Actions list on the left, with Triggers above Sub-Actions in the right work area. Existing control IDs and event wiring are preserved; the sub-action catalogue remains in the Sub-Actions pane. This is a layout milestone only; browser rendering and responsive behavior have not yet been exercised.
