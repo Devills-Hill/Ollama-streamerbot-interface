@@ -987,7 +987,19 @@ class TwitchHelixClient:
         if not isinstance(records,list) or len(records)!=1 or not isinstance(records[0],dict):
             raise TwitchHelixMutationUnknownError("Twitch may have created the marker but returned no usable identity; inspect VOD markers before retrying.")
         item=records[0]; marker_id=item.get("id"); created=item.get("created_at"); position=item.get("position_seconds"); returned_description=item.get("description")
-        if not isinstance(marker_id,str) or not marker_id or len(marker_id)>128 or not isinstance(created,str) or len(created)>64 or isinstance(position,bool) or not isinstance(position,int) or position<0 or not isinstance(returned_description,str) or len(returned_description)>140:
+        timestamp_valid = isinstance(created, str) and len(created) <= 64
+        if timestamp_valid:
+            try:
+                parsed_created = datetime.fromisoformat(created.replace("Z", "+00:00"))
+                timestamp_valid = parsed_created.tzinfo is not None and parsed_created.utcoffset() is not None
+            except (ValueError, OverflowError):
+                timestamp_valid = False
+        if (not isinstance(marker_id, str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", marker_id) is None
+                or not timestamp_valid
+                or isinstance(position, bool) or type(position) is not int or not 0 <= position <= 2_147_483_647
+                or not isinstance(returned_description, str) or len(returned_description) > 140
+                or any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF
+                       for char in returned_description)):
             raise TwitchHelixMutationUnknownError("Twitch may have created the marker but returned invalid marker metadata; inspect VOD markers before retrying.")
         return {"marker_id":marker_id,"created_at":created,"position_seconds":position,"user_id":ids[0],"description":returned_description}
 
