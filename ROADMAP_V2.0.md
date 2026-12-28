@@ -1,3 +1,8 @@
+## 2026-12-28 — Show recovery progress counts in dashboard
+
+- Extended the Twitch reconciliation health panel to show recovered/checked overflow totals and retried/pending EventSub delivery totals, plus an explicit partial marker. Counts use the existing safe-integer formatter; recovery reason labels remain allowlisted and untrusted provider text is not rendered.
+- Expanded the UI contract regression to cover both counter pairs and partial status. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Surface Twitch recovery failures in the dashboard
 
 - The Commands & Redeems reconciliation health panel now shows bounded, human-readable overflow and pending-delivery recovery outcomes and labels known degraded components. It uses fixed local labels and allowlists rather than rendering arbitrary callback text, making recovery diagnostics actionable without exposing untrusted strings.
