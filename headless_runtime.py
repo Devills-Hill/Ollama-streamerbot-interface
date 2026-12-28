@@ -171,6 +171,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         command_redeem_profile_store: ProfileStore | None = None,
         membership_group_store: MembershipGroupStore | None = None,
         sub_counter_store: SubCounterStore | None = None,
+        action_definition_store: ActionDefinitionStore | None = None,
+        file_watcher_registry: FileWatcherRegistry | None = None,
+        action_execution_history: ActionExecutionHistoryStore | None = None,
+        moderation_audit: ModerationAuditStore | None = None,
     ) -> None:
         self.settings_provider = settings_provider
         self.obs_config_provider = obs_config_provider
@@ -193,12 +197,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             history_store=self.command_redeem_history,
             dedupe_store=DurableDispatchDedupeStore(self.data_dir / "command_redeem_dedupe.json"),
         )
-        self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
-        self.file_watcher_registry = FileWatcherRegistry(self.data_dir / "action_file_watchers.json")
-        self.action_execution_history = ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
+        shared_stores = (
+            ("action_definition_store", action_definition_store, ActionDefinitionStore),
+            ("file_watcher_registry", file_watcher_registry, FileWatcherRegistry),
+            ("action_execution_history", action_execution_history, ActionExecutionHistoryStore),
+            ("moderation_audit", moderation_audit, ModerationAuditStore),
+        )
+        for name, store, expected_type in shared_stores:
+            if store is not None and not isinstance(store, expected_type):
+                raise ValueError(f"{name.replace('_', ' ').capitalize()} must be a {expected_type.__name__}.")
+        self.action_definition_store = action_definition_store or ActionDefinitionStore(self.data_dir / "action_definitions.json")
+        self.file_watcher_registry = file_watcher_registry or FileWatcherRegistry(self.data_dir / "action_file_watchers.json")
+        self.action_execution_history = action_execution_history or ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
         self.action_files_root = self.data_dir / "action-files"
         self.action_files_root.mkdir(parents=True, exist_ok=True)
-        self.moderation_audit = ModerationAuditStore(self.data_dir / "moderation_audit.json")
+        self.moderation_audit = moderation_audit or ModerationAuditStore(self.data_dir / "moderation_audit.json")
         self.membership_group_store = membership_group_store or MembershipGroupStore(self.data_dir / "membership_groups.json")
         self.sub_counter_store = sub_counter_store or SubCounterStore(self.data_dir / "sub_counters.json")
         self.action_global_variable_store = GlobalVariableStore(self.data_dir / "action-global-variables" / "globals.json")
