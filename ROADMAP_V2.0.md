@@ -1,3 +1,7 @@
+## 2026-12-28 — Serialized Twitch event admission
+
+- All normalized Twitch events now pass through the adapter's delivery lock, including non-redemption lifecycle/chat events. This prevents those callbacks from interleaving with redemption admission and its durable journal commit. Added focused lock-ownership regression coverage; tests not executed.
+
 ## 2026-12-28 — Twitch lifecycle broadcaster fencing
 
 - Native Twitch stream online/offline events now require matching numeric channel/account IDs and, when an adapter is active, a matching adapter account identity. Compatibility lifecycle events retain their existing path. Added regression tests; tests not executed.
