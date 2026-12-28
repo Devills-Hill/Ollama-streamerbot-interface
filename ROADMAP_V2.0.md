@@ -1,3 +1,8 @@
+## 2026-12-28 — Synchronize idempotency archive during startup recovery
+
+- Startup reconciliation now refreshes the configured external idempotency archive after marking pending/running invocations interrupted. Previously, a crash-recovery status change could leave the archive stale and cause subsequent keyed lookups to fail closed indefinitely.
+- Added regression coverage for archive bootstrap, startup reconciliation, and post-recovery keyed lookup. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Keep shutdown cancellation journal I/O outside scheduler lock
 
 - Shutdown now marks queued cancellations as finalizing under the condition, persists each cancellation outside the lock, and only then publishes the cancelled status and finish time. This keeps queue snapshots responsive during slow journal storage and aligns shutdown with the normal cancellation boundary.
