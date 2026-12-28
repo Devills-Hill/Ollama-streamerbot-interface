@@ -4784,3 +4784,11 @@
 - Optional participant logins and display names reject invalid types, blank values, control characters, and excessive lengths.
 - Anonymous flags must be booleans. Explicitly anonymous gifters remain suppressed, including their supplied identity fields.
 - Added regression coverage for partial identities, malformed fields, invalid anonymous flags, and anonymous-gifter suppression. Tests added, not executed.
+
+
+## 2026-12-28 — Subscription recipient/subscriber identity reconciliation
+
+- Chat subscription notifications now normalize explicit `subscriber_*` aliases alongside recipient and gifter participants.
+- Recipient and subscriber aliases are reconciled as the same person: matching IDs and case-insensitive login/display-name aliases are accepted, while conflicting identities fail closed.
+- When only one subscriber representation is present, both runtime `subscriber` and `recipient` references are populated consistently. Gifter identity remains separate.
+- Added regression coverage for matching aliases, conflicts, and subscriber-only payloads. Tests added, not executed.
