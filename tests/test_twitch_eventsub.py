@@ -4496,6 +4496,29 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
 
+    def test_redemption_recovery_progress_rejects_oversized_windows(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        huge = 10 ** 10000
+        invalid_progress = [
+            {"cursor": "cursor", "first_seen": huge, "last_seen": huge},
+            {"cursor": "cursor", "first_seen": 1, "last_seen": huge},
+            {"cursor": "cursor", "first_seen": True, "last_seen": 2},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            for progress in invalid_progress:
+                path.write_text(json.dumps({
+                    "schema_version": 8,
+                    "redemption_recovery_progress": {"123": progress},
+                }), encoding="utf-8")
+                client = self.make_client(history_path=path)
+                diagnostic = client.diagnostics()
+                self.assertEqual(diagnostic["redemption_recovery_progress"], {})
+                self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+                self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_document")
+
     def test_optional_recovery_archive_rejects_huge_integer_numbers(self):
         import json
         import tempfile
