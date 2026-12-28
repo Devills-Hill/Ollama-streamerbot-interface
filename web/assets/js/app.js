@@ -8254,6 +8254,13 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target variable name");
       row.append(make("label","Copy from variable"),sourceName,make("label","Copy to variable"),targetName);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
+     }else if(step.type==="core.arguments.copy-or-default"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label","Invocation argument name");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.variable_name||"value";targetName.setAttribute("aria-label","Destination execution variable");
+      const fallback=make("textarea");fallback.value=JSON.stringify(Object.prototype.hasOwnProperty.call(step.config,"default_value")?step.config.default_value:"",null,2);fallback.setAttribute("aria-label","JSON fallback value");
+      row.append(make("label","Invocation argument name"),sourceName,make("label","Store in execution variable"),targetName,make("label","JSON fallback value"),fallback);
+      row.append(make("p","Preserves an existing argument, including null, false, zero and empty strings. The JSON fallback is used only when the argument is absent."));
+      readStepConfig=()=>{let default_value;try{default_value=JSON.parse(fallback.value)}catch{return null}return {name:sourceName.value,variable_name:targetName.value,default_value}};
      }else if(step.type==="core.arguments.get-or-empty"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label","Invocation argument name");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.variable_name||"value";targetName.setAttribute("aria-label","Destination execution variable");
@@ -8976,6 +8983,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "core.json.array-insert":{purpose:"Inserts a JSON value at a selected position in an array and stores the updated copy.",settings:"Source array variable, destination variable, zero-based insertion index and JSON value.",requirements:"Index must be between zero and the current array length. Source remains unchanged; publishes new length and inserted index."},
   "core.json.array-append":{purpose:"Appends a JSON value to an existing array and stores the result in a destination variable.",settings:"Source array variable, destination variable and JSON value to append.",requirements:"The source must be an array. The source remains unchanged; publishes the resulting array length."},
   "core.variables.toggle":{purpose:"Toggles a boolean execution variable.",settings:"Variable name.",requirements:"A missing variable is initialized to true; existing values must be boolean. Publishes the resulting value."},
+  "core.arguments.copy-or-default":{purpose:"Copies an invocation argument to a variable with a JSON fallback.",settings:"Source argument, destination variable and JSON fallback value.",requirements:"Fallback is selected only when the argument is absent; present null, false, zero and empty-string values are retained."},
   "core.arguments.get-or-empty":{purpose:"Reads an invocation argument with an empty-string fallback.",settings:"Source argument name and destination variable name.",requirements:"Preserves present values, including null; only a missing argument uses the empty-string fallback."},
   "core.arguments.to-variable":{purpose:"Copies an invocation argument into an execution variable.",settings:"Source argument name and destination variable name.",requirements:"Reads current or inherited invocation arguments and writes to the current variable scope. Missing sources store an empty string."},
   "core.variables.to-argument":{purpose:"Copies an execution variable into an invocation argument.",settings:"Source variable name and destination argument name.",requirements:"Reads current or inherited variables and writes to the current argument frame. Missing sources store an empty string."},
