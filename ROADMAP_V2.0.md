@@ -1,3 +1,6 @@
+### Shutdown timeout numeric validation
+- Shutdown now normalizes timeout values through a finite float conversion before changing scheduler state. This rejects integers too large to represent as a float, NaN, infinity, booleans and negative values consistently with submit-time timeout validation. Existing focused regression covers the oversized integer case; tests not executed.
+
 ### Pause-and-clear cancellation lock safety
 - `pause(clear_pending=True)` now reserves queue capacity with a `finalizing` state, performs durable cancellation writes outside the scheduler condition lock, and publishes cancellation only after persistence. Added a blocking-journal regression for observer responsiveness and capacity reservation. Test added; not executed.
 

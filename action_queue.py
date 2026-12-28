@@ -767,9 +767,11 @@ class ActionQueueScheduler:
             raise ValueError("Shutdown flags must be booleans.")
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
-        if isinstance(timeout, float) and not math.isfinite(timeout):
-            raise ValueError("Shutdown timeout must be a finite non-negative number.")
-        if timeout < 0:
+        try:
+            numeric_timeout = float(timeout)
+        except (OverflowError, TypeError, ValueError):
+            raise ValueError("Shutdown timeout must be a finite non-negative number.") from None
+        if not math.isfinite(numeric_timeout) or numeric_timeout < 0:
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
         cancelled_jobs: list[_Job] = []
         with self._condition:
@@ -813,7 +815,7 @@ class ActionQueueScheduler:
                 self._queues[job.queue_id].running.discard(job.job_id)
                 self._condition.notify_all()
         if wait:
-            deadline = time.monotonic() + max(0.0, min(timeout, 30.0))
+            deadline = time.monotonic() + min(numeric_timeout, 30.0)
             current_thread = threading.current_thread()
             for worker in self._workers:
                 # A job may request shutdown from its own worker. Joining the
