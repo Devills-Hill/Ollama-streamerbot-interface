@@ -6608,12 +6608,10 @@ class TwitchEventSubWebSocketClient:
             with self._notification_lock:
                 pending = len(self._notification_pending_admissions)
             return {"retried": 0, "pending": pending, "reason": "session_not_ready"}
-        retried, last_outcome = self._retry_pending_notification_admissions(
+        retried, last_outcome, pending = self._retry_pending_notification_admissions(
             session_id=session_id, session_generation=session_generation,
             include_outcome=True,
         )
-        with self._notification_lock:
-            pending = len(self._notification_pending_admissions)
         with self._status_lock:
             interrupted = (
                 self._stop.is_set() or self._session_id != session_id
@@ -6653,7 +6651,7 @@ class TwitchEventSubWebSocketClient:
             with self._status_lock:
                 if (self._stop.is_set() or self._session_id != session_id
                         or self._session_generation != session_generation):
-                    return (0, "shutdown_requested") if include_outcome else 0
+                    return (0, "shutdown_requested", len(self._notification_pending_admissions)) if include_outcome else 0
             retried = 0
             # Bound callback work per socket turn so a full recovery queue
             # cannot monopolize the reader or delay keepalive processing.
@@ -6702,12 +6700,13 @@ class TwitchEventSubWebSocketClient:
             if callback_error_seen and self._notification_retry_last_outcome != "backpressured":
                 self._notification_retry_last_outcome = "callback_error"
             batch_outcome = self._notification_retry_last_outcome
+            batch_pending = len(self._notification_pending_admissions)
         # History persistence can acquire status/history locks and touch the
         # configured store. Never perform it while holding the admission lock.
         if should_persist:
             self._persist_connection_history()
         if include_outcome:
-            return retried, batch_outcome
+            return retried, batch_outcome, batch_pending
         return retried
 
     def _serve(self, sock):
