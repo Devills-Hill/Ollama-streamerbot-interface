@@ -707,7 +707,9 @@ class TwitchHelixClient:
         """Read a broadcaster schedule using channel:read:stream_schedule."""
         ids = self._values([broadcaster_id], "user ID")
         if re.fullmatch(r"[0-9]{1,32}", ids[0]) is None: raise ValueError("A numeric Twitch broadcaster ID is required.")
-        if not isinstance(access_token, str) or not access_token.strip() or len(access_token) > 8192: raise ValueError("A valid broadcaster access token is required.")
+        if (not isinstance(access_token, str) or not access_token.strip() or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
         if cursor is not None and (not isinstance(cursor, str) or not cursor or len(cursor) > 512 or any(ord(c) < 33 or ord(c) > 126 for c in cursor)):
             raise ValueError("A valid Twitch schedule pagination cursor is required.")
         params = [("broadcaster_id", ids[0])]
@@ -740,16 +742,24 @@ class TwitchHelixClient:
         def stamp(value, label):
             value=clean(value,80,label)
             if value is not None:
-                try: parsed=datetime.fromisoformat(value.replace("Z","+00:00"))
-                except ValueError: raise TwitchHelixRequestError(f"Invalid schedule {label}.") from None
-                if parsed.tzinfo is None: raise TwitchHelixRequestError(f"Schedule {label} must include timezone.")
+                try:
+                    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                    if parsed.tzinfo is None or parsed.utcoffset() is None:
+                        raise ValueError
+                except (ValueError, OverflowError):
+                    raise TwitchHelixRequestError(f"Invalid timezone-aware schedule {label}.") from None
             return value
         result=[];seen=set()
         for item in segments:
             if not isinstance(item,dict): raise TwitchHelixRequestError("Invalid schedule segment.")
             sid=item.get("id"); start=stamp(item.get("start_time"),"start time"); end=stamp(item.get("end_time"),"end time")
             title=clean(item.get("title",""),140,"title"); category=item.get("category") or {}
-            if not isinstance(sid,str) or not sid or len(sid)>128 or sid in seen or start is None or end is None or title is None or not isinstance(category,dict): raise TwitchHelixRequestError("Invalid schedule segment fields.")
+            if (not isinstance(sid, str) or not sid or len(sid) > 128
+                    or any(ord(char) < 33 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in sid)
+                    or sid in seen or start is None or end is None or title is None or not isinstance(category, dict)):
+                raise TwitchHelixRequestError("Invalid schedule segment fields.")
+            if datetime.fromisoformat(start.replace("Z", "+00:00")) >= datetime.fromisoformat(end.replace("Z", "+00:00")):
+                raise TwitchHelixRequestError("Schedule segment end must be after its start.")
             cid=clean(category.get("id"),32,"category ID"); cname=clean(category.get("name"),128,"category name")
             if bool(cid)!=bool(cname) or (cid and re.fullmatch(r"[0-9]{1,32}",cid) is None): raise TwitchHelixRequestError("Invalid schedule category.")
             recurring=item.get("is_recurring",False)
@@ -757,9 +767,18 @@ class TwitchHelixClient:
             seen.add(sid);result.append({"id":sid,"start_time":start,"end_time":end,"title":title,"is_recurring":recurring,"category_id":cid or "","category_name":cname or "","canceled_until":stamp(item.get("canceled_until"),"cancellation time")})
         pagination=payload.get("pagination",{})
         if not isinstance(pagination,dict): raise TwitchHelixRequestError("Invalid schedule pagination.")
+        vacation_start = stamp(vacation.get("start_time"), "vacation start")
+        vacation_end = stamp(vacation.get("end_time"), "vacation end")
+        if (vacation_start is None) != (vacation_end is None):
+            raise TwitchHelixRequestError("Schedule vacation window must include both start and end.")
+        if vacation_start is not None and datetime.fromisoformat(vacation_start.replace("Z", "+00:00")) >= datetime.fromisoformat(vacation_end.replace("Z", "+00:00")):
+            raise TwitchHelixRequestError("Schedule vacation end must be after its start.")
+        next_cursor = clean(pagination.get("cursor"), 512, "cursor")
+        if next_cursor is not None and any(ord(char) < 33 or ord(char) > 126 for char in next_cursor):
+            raise TwitchHelixRequestError("Schedule pagination cursor is invalid.")
         return {"broadcaster_id":ids[0],"broadcaster_name":name,"is_vacation":vacation.get("is_vacation",False),
-            "vacation_start_time":stamp(vacation.get("start_time"),"vacation start"),"vacation_end_time":stamp(vacation.get("end_time"),"vacation end"),
-            "segments":result,"cursor":clean(pagination.get("cursor"),512,"cursor")}
+            "vacation_start_time":vacation_start,"vacation_end_time":vacation_end,
+            "segments":result,"cursor":next_cursor}
 
     def get_channel_info(self, broadcaster_id: str) -> TwitchChannelInfo | None:
         """Fetch public metadata for one Twitch channel using an app access token."""
