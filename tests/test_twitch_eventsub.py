@@ -6760,6 +6760,34 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
 
 
 
+    def test_optional_subscription_contracts_reject_custom_containers_before_copy(self):
+        class HostileList(list):
+            def __iter__(self):
+                raise AssertionError("custom list must not be iterated")
+        class HostileDict(dict):
+            def get(self, *args, **kwargs):
+                raise AssertionError("custom mapping must not be accessed")
+        client = object.__new__(TwitchEventSubWebSocketClient)
+        client._status_lock = threading.RLock()
+        client._stop = threading.Event()
+        client._session_generation = 1
+        client._optional_subscription_specs = {}
+        result = {}
+        spec = {"type": "channel.follow", "version": "2",
+                "condition": {"broadcaster_user_id": "100", "moderator_user_id": "200"},
+                "transport": {"method": "websocket", "session_id": "session"}}
+        with self.assertRaises(TwitchEventSubError):
+            client._subscribe_optional("follows", None, result,
+                desired_specs=HostileList([spec]),
+                reconciliation_client=object(), expected_session_generation=1,
+                session_id="session")
+        with self.assertRaises(TwitchEventSubError):
+            client._subscribe_optional("follows", None, result,
+                desired_specs=[HostileDict(spec)],
+                reconciliation_client=object(), expected_session_generation=1,
+                session_id="session")
+
+
 class TwitchAutoModMessageEventSubTests(unittest.TestCase):
     def _frame(self, event_type, event):
         version = "2"
