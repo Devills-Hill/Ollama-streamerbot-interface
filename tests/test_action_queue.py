@@ -1042,10 +1042,16 @@ class LiveQueueProgressTests(unittest.TestCase):
             job_id = scheduler.submit("action", lambda cancel: (started.set(), release.wait(2)))
             self.assertTrue(started.wait(1))
             payload = {"step_id": "step-1", "step_type": "delay", "step_name": "Waiting", "state": "running",
-                       "action_id": "action", "depth": 0, "step_started_at_monotonic": time.monotonic()}
+                       "action_id": "action", "depth": 0, "step_started_at_monotonic": time.monotonic(),
+                       "error": None}
             self.assertTrue(scheduler.update_progress(job_id, payload))
+            failed_payload = {**payload, "state": "failed", "error": "Sub-action configuration is invalid."}
+            self.assertTrue(scheduler.update_progress(job_id, failed_payload))
+            oversized_error = {**failed_payload, "error": "x" * 500}
+            self.assertTrue(scheduler.update_progress(job_id, oversized_error))
             job = next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)
             self.assertEqual(job["progress"]["step_id"], payload["step_id"])
+            self.assertEqual(len(job["progress"]["error"]), 240)
             self.assertGreaterEqual(job["progress"]["step_elapsed_seconds"], 0)
             self.assertGreaterEqual(job["progress"]["update_age_seconds"], 0)
             self.assertGreaterEqual(job["elapsed_seconds"], 0)
