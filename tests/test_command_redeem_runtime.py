@@ -115,6 +115,31 @@ class DispatchGateTests(unittest.TestCase):
         self.assertEqual(gate.evaluate(profile(enabled=False), {})[1], "disabled")
         self.assertEqual(gate.evaluate(profile(mode="observe_only"), {})[1], "observe_only")
 
+    def test_invalid_permission_policy_is_rejected_before_resolver(self):
+        gate = DispatchGate()
+        for permission in (None, [], {}, True, "owner", "Moderator"):
+            calls = []
+            with self.subTest(permission=permission):
+                result = gate.evaluate(
+                    profile(permission=permission), {"user_id": "viewer"},
+                    permission_resolver=lambda *args: calls.append(args) or True,
+                    now=1,
+                )
+                self.assertEqual(result, (False, "invalid_policy"))
+                self.assertEqual(calls, [])
+
+    def test_all_supported_permission_policies_reach_authorizer(self):
+        gate = DispatchGate()
+        for permission in ("everyone", "subscriber", "vip", "moderator", "broadcaster"):
+            calls = []
+            result = gate.evaluate(
+                profile(permission=permission), {"user_id": "viewer"},
+                permission_resolver=lambda requested, _: calls.append(requested) or True,
+                now=1,
+            )
+            self.assertTrue(result[0], (permission, result))
+            self.assertEqual(calls, [] if permission == "everyone" else [permission])
+
     def test_permission_policy_fails_closed_without_resolver(self):
         gate = DispatchGate()
         p = profile(permission="moderator")
