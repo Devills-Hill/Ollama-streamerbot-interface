@@ -3618,6 +3618,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, MEMBERSHIP_GROUP_STORE.snapshot())
             except (OSError, ValueError):
                 self.send_json(503, {"error": "Membership groups are invalid or unavailable."})
+        elif self.path == "/api/v1/commands-redeems/profiles/export":
+            try:
+                self.send_json(200, COMMAND_REDEEM_PROFILE_STORE.export_document())
+            except (OSError, ValueError):
+                self.send_json(503, {"error": "Command/redeem profiles are invalid or unavailable."})
         elif urlparse(self.path).path == "/api/v1/commands-redeems/profile":
             try:
                 query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
