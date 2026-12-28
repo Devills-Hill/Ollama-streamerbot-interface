@@ -1,3 +1,7 @@
+## 2026-12-28 — Preserve membership commit state after directory fsync errors
+
+- Once the atomic membership-file replacement succeeds, a later directory-fsync error is now reported as a durability warning rather than a false transaction failure. The in-memory revision is advanced to match the visible persisted state, avoiding a misleading rollback and subsequent overwrite. Added a regression for the post-replace failure boundary. Test added, not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Serialize membership updates across processes
 
 - Membership mutations now acquire a private OS-level lock file and reload the latest persisted state before checking revisions or applying changes. Independent runtime instances can no longer silently overwrite each other's updates; stale expected revisions fail against the on-disk revision. Added a two-instance regression. Test added, not executed in this remote GitHub editing session.
