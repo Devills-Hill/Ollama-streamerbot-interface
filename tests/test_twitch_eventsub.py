@@ -6760,6 +6760,20 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
 
 
 
+    def test_optional_retry_does_not_claim_work_if_clock_retires_session(self):
+        client = object.__new__(TwitchEventSubWebSocketClient)
+        client._status_lock = threading.RLock()
+        client._stop = threading.Event()
+        client._session_id = "old-session"
+        client._session_generation = 4
+        client._optional_subscription_specs = {}
+        client._optional_retry_family_cursor = ""
+        client._clock = lambda: (
+            setattr(client, "_session_generation", 5) or 100.0
+        )
+        client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(client._optional_retry_state, {})
+
     def test_optional_reconciliation_requires_explicit_outcomes_and_never_defaults_enabled(self):
         desired = {"type": "channel.follow", "version": "2",
                    "condition": {"broadcaster_user_id": "100", "moderator_user_id": "200"},
