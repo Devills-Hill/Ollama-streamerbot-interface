@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate native Random Number provider output
+
+- The Random Number executor now validates injected source results before publishing them into action variables. Float mode accepts only finite numeric values in `[0, 1)`; integer mode accepts only non-boolean integers within the requested inclusive range. Provider exceptions and invalid outputs become controlled execution failures, without writing partial result variables.
+- Added regression coverage for NaN float output and out-of-range integer output. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Make native Random Number executor depend on the selected mode
 
 - The Random Number executor previously required `random`, `randint` and `sample` on every injected source, even though its modes use only `random()` or `randint()`. It now validates only the method needed by the selected mode and rejects non-mapping configuration with a normal execution outcome rather than raising.
