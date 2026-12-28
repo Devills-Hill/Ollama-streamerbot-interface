@@ -317,5 +317,31 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertEqual(callback_events[0].deduplication_key, delivery_key)
 
 
+    def test_retry_envelope_preserves_application_mapping_with_reserved_marker(self):
+        import hashlib
+        import json
+        from twitch_eventsub import _serialize_pending_event
+
+        original = {
+            "__eventsub_retry_record__": {"kind": "normalized_event", "payload": {}},
+            "event": {"custom": True},
+        }
+        envelope = json.loads(json.dumps(_serialize_pending_event(original)))
+        client = self.make_client(lambda item: self.assertEqual(item, original) or True)
+        fingerprint = hashlib.sha256(b"delivery-map").hexdigest()
+        self.assertTrue(client._store_pending_notification_admission(
+            "delivery-map", envelope, fingerprint,
+            subscription_type="custom.event",
+        ))
+        self.assertEqual(client._retry_pending_notification_admissions(
+            session_id="session-1", session_generation=3), 1)
+
+    def test_retry_deserializer_accepts_legacy_mapping_record(self):
+        from twitch_eventsub import _deserialize_pending_event
+
+        legacy = {"event": {"user_id": "42"}}
+        self.assertEqual(_deserialize_pending_event(legacy), legacy)
+
+
 if __name__ == "__main__":
     unittest.main()
