@@ -3598,6 +3598,47 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["subscription"]["actor_identity"]["actor_id"], "viewer-1")
         self.assertEqual(mapped["delivery_id"], "sub-1")
 
+    def test_subscription_variants_expose_consistent_lifecycle_semantics(self):
+        from provider_contracts import NormalizedEvent
+        cases = (
+            ("channel.subscribe", "sub", False, False, "subscriber_user_id"),
+            ("channel.subscription.gift", "sub_gift", True, False, "gifter_user_id"),
+            ("channel.subscription.message", "resub", False, False, "subscriber_user_id"),
+            ("channel.subscription.end", "sub_end", False, False, "subscriber_user_id"),
+        )
+        for index, (event_type, notice_type, is_gift, is_upgrade, participant_key) in enumerate(cases):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="channel-1", account_id="channel-1",
+                    actor_id="viewer-1", occurred_at="2026-12-28T12:10:00Z",
+                    delivery_id=f"sub-semantic-{index}",
+                    data={
+                        "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                        "tier": "1000", "is_gift": is_gift,
+                    },
+                )
+                mapped = normalized_twitch_event_to_runtime(event)
+                details = mapped["data"]["subscription"]
+                self.assertEqual(details["event_type"], event_type)
+                self.assertEqual(details["notice_type"], notice_type)
+                self.assertIs(details["is_gift"], is_gift)
+                self.assertIs(details["is_upgrade"], is_upgrade)
+                self.assertEqual(details[participant_key], "viewer-1")
+                self.assertEqual(details["actor_identity"]["actor_id"], "viewer-1")
+
+    def test_subscription_event_rejects_non_boolean_gift_flag(self):
+        from provider_contracts import NormalizedEvent
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscribe",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-28T12:10:00Z", delivery_id="sub-invalid-gift-flag",
+            data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                  "tier": "1000", "is_gift": "false"},
+        )
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(event)
+
     def test_reward_redemption_maps_to_native_action_event(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
