@@ -1,3 +1,8 @@
+## 2026-12-28 — Surface safe Commands & Redeems recovery in dashboard
+
+- Added a dedicated dashboard section for eligible pre-delivery failures, reusing the existing guarded safe-retry flow and explaining that the underlying issue should be repaired before retrying.
+- Tests not executed; remote GitHub editing only.
+
 ## 2026-12-28 — Surface unsupported Twitch EventSub notifications
 
 - Unknown notification types remain safely ignored for forward compatibility, but the runtime now exposes a bounded count and last-seen type in diagnostics without retaining event payloads.
