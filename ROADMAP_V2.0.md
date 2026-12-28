@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce strict reward status identity types
+
+- Twitch redemption status synchronization now rejects custom reward mappings, reward-ID string subclasses and broadcaster-ID string subclasses before storage access.
+- Added regression coverage asserting malformed types never call the status store. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Tighten Twitch reward domain-boundary types
 
 - Reward execution and status synchronization now require plain dictionaries and plain-string reward IDs, preventing custom mapping/string subclasses from crossing the native dispatch boundary.
