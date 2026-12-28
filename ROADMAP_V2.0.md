@@ -6563,3 +6563,7 @@
 ### Native Actions keyboard-accessible context picker
 - Added keyboard navigation to trigger/sub-action right-click menus: Arrow Up/Down cycles available actions, Home/End jump to boundaries, Arrow Right expands a focused nested category and focuses its first action, Arrow Left collapses the active nested category, and Escape closes the picker. Mouse selection and search behavior remain unchanged.
 - Added editor contract coverage for navigation keys and nested expansion/collapse. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch EventSub dashboard diagnostics wiring
+- Fixed the runtime snapshot contract: the dashboard's EventSub panel now receives the combined native Twitch health payload instead of looking for a field the runtime never published. The diagnostics endpoint now returns the combined transport, required/optional subscription, retry, history, and notification health data, and includes the current safe runtime detail.
+- Added the runtime detail to the operator diagnostics view and cache-busted the updated dashboard script. This repairs observability; it does not by itself prove a live Twitch connection. Focused tests and live Twitch verification remain to be run.
