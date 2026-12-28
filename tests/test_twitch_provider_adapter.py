@@ -4208,6 +4208,37 @@ class TwitchModerationCapabilityReportingTests(unittest.TestCase):
             self.assertEqual(capability.state, "unsupported")
 
 
+    def test_moderation_capability_reports_unknown_when_grant_status_unreadable(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            oauth.store.status.side_effect = RuntimeError("private token store failure")
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                moderation_oauth_client=oauth, moderation_client=Mock(),
+            )
+            capability = next(item for item in adapter.capabilities()
+                              if item.name == "chat.moderation")
+            self.assertEqual(capability.state, "unknown")
+            self.assertNotIn("private", capability.reason.lower())
+
+    def test_moderation_capability_reports_unknown_for_malformed_grant_metadata(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            oauth.store.status.return_value = {
+                "connected": True, "user_id": "not-a-twitch-id",
+                "scopes": ["moderator:manage:banned_users"],
+            }
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                moderation_oauth_client=oauth, moderation_client=Mock(),
+            )
+            capability = next(item for item in adapter.capabilities()
+                              if item.name == "chat.moderation")
+            self.assertEqual(capability.state, "unknown")
+
+
     def test_valid_moderator_grant_reports_supported(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = NativeTwitchProviderAdapter(
