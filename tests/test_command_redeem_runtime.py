@@ -164,6 +164,41 @@ class DispatchGateTests(unittest.TestCase):
                 self.assertEqual(DispatchGate().inspect(p, {}, now=1),
                                  (False, "invalid_policy"))
 
+    def test_invalid_per_user_cooldown_never_evaluates_hostile_truthiness(self):
+        class HostilePolicy:
+            def __bool__(self):
+                raise AssertionError("unvalidated cooldown truthiness must not run")
+
+            def __gt__(self, _other):
+                raise AssertionError("unvalidated cooldown comparison must not run")
+
+        p = profile(per_user_cooldown_seconds=HostilePolicy())
+        gate = DispatchGate()
+        self.assertEqual(
+            gate.reserve(p, {"user_id": "viewer"}, now=1),
+            (False, "invalid_policy", None),
+        )
+        self.assertEqual(
+            gate.inspect(p, {"user_id": "viewer"}, now=1),
+            (False, "invalid_policy"),
+        )
+
+    def test_per_user_cooldown_requires_exact_provider_identity_only_when_enabled(self):
+        gate = DispatchGate()
+        p = profile(per_user_cooldown_seconds=0)
+        self.assertEqual(gate.evaluate(p, {}, now=1), (True, "accepted"))
+        p = profile(per_user_cooldown_seconds=10)
+        for user_id in (None, "", " viewer", "viewer ", "x" * 257, 123, ["viewer"]):
+            with self.subTest(user_id=repr(user_id)):
+                self.assertEqual(
+                    DispatchGate().evaluate(p, {"user_id": user_id}, now=1),
+                    (False, "user_identity_missing"),
+                )
+        self.assertEqual(
+            DispatchGate().evaluate(p, {"user_id": "provider-user-123"}, now=1),
+            (True, "accepted"),
+        )
+
     def test_numeric_policy_accepts_documented_boundaries(self):
         p = profile(cooldown_seconds=86400, per_user_cooldown_seconds=86400,
                     rate_limit_per_minute=120)
