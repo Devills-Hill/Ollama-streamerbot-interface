@@ -1,3 +1,7 @@
+### Improve Native Actions trigger duplication workflow
+- Duplicating a trigger now restores keyboard focus to the newly created trigger heading after the editor rerenders, matching the sub-action insertion workflow and making repeated keyboard-driven authoring smoother.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Improve Native Actions sub-action insertion workflow
 - The add-step handler now retains the created step identity and, after rerendering the editor, moves keyboard focus to that new sub-action's heading. This makes repeated keyboard-driven action authoring continue from the item just inserted rather than losing focus during rerender.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
