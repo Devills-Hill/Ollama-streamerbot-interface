@@ -2634,6 +2634,25 @@ al(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertTrue(context.lookup("keep").found)
 
+    def test_core_argument_get_or_default_preserves_present_value_and_default_type(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"configured": 0})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("present", "core.arguments.get-or-default", {
+                "name": "configured", "variable_name": "presentValue", "default_value": 42,
+            }),
+            step("missing", "core.arguments.get-or-default", {
+                "name": "absent", "variable_name": "fallbackValue", "default_value": {"enabled": True},
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("presentValue").value, 0)
+        self.assertEqual(context.variables.lookup("fallbackValue").value, {"enabled": True})
+        self.assertEqual(context.lookup("last_result").value, {
+            "name": "absent", "found": False, "used_default": True, "value": {"enabled": True},
+        })
+
     def test_core_argument_to_variable_copies_values_and_clears_missing_target(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
