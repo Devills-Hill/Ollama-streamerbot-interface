@@ -3938,6 +3938,45 @@ class NativeActionTriggerRouter:
                                 "raidUserLogin": raid_login if isinstance(raid_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", raid_login, flags=re.ASCII) else None,
                                 "raidUserName": raid_name if isinstance(raid_name, str) and 0 < len(raid_name) <= 100 else None,
                             })
+                        # Additional first-class chat notice payloads.
+                        # Each value is copied only after validating its type
+                        # and size; absent optional fields stay absent.
+                        if notice_type in {"watch_streak"}:
+                            for source, target in (("streak", "watchStreak"), ("total", "watchStreakTotal")):
+                                value = notice_payload.get(source)
+                                if type(value) is int and 0 <= value <= 2_147_483_647:
+                                    notice_fields[target] = value
+                        if notice_type in {"modiversary", "shared_chat_modiversary"}:
+                            mod_user_id = notice_payload.get("user_id")
+                            if _is_twitch_user_id(mod_user_id) and broadcaster_valid:
+                                notice_fields["modiversaryUserId"] = mod_user_id
+                                mod_login = notice_payload.get("user_login")
+                                mod_name = notice_payload.get("user_name")
+                                if isinstance(mod_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", mod_login, flags=re.ASCII):
+                                    notice_fields["modiversaryUserLogin"] = mod_login
+                                if isinstance(mod_name, str) and 0 < len(mod_name) <= 100:
+                                    notice_fields["modiversaryUserName"] = mod_name
+                            for source, target in (("months", "modiversaryMonths"), ("streak_months", "modiversaryMonths")):
+                                value = notice_payload.get(source)
+                                if type(value) is int and 0 <= value <= 1200:
+                                    notice_fields[target] = value
+                                    break
+                        if notice_type in {"gifted_drops_summary", "shared_chat_gifted_drops_summary"}:
+                            campaign_id = notice_payload.get("campaign_id")
+                            if isinstance(campaign_id, str) and 0 < len(campaign_id) <= 256:
+                                notice_fields["giftedDropsCampaignId"] = campaign_id
+                            total_drops = notice_payload.get("total_drops")
+                            if type(total_drops) is int and 0 <= total_drops <= 2_147_483_647:
+                                notice_fields["giftedDropsTotal"] = total_drops
+                            drop_gifter_id = notice_payload.get("gifter_user_id")
+                            if _is_twitch_user_id(drop_gifter_id) and broadcaster_valid:
+                                notice_fields["giftedDropsGifterId"] = drop_gifter_id
+                                drop_gifter_login = notice_payload.get("gifter_user_login")
+                                drop_gifter_name = notice_payload.get("gifter_user_name")
+                                if isinstance(drop_gifter_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", drop_gifter_login, flags=re.ASCII):
+                                    notice_fields["giftedDropsGifterLogin"] = drop_gifter_login
+                                if isinstance(drop_gifter_name, str) and 0 < len(drop_gifter_name) <= 100:
+                                    notice_fields["giftedDropsGifterName"] = drop_gifter_name
                         announcement_color = notice_payload.get("color")
                         if announcement_color in {"primary", "blue", "green", "orange", "purple"}:
                             notice_fields["announcementColor"] = announcement_color
