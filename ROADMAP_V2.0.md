@@ -1,3 +1,9 @@
+## 2026-12-28 — Correct EventSub storage diagnostics snapshot
+
+- Corrected the earlier incomplete diagnostics repair: storage health is now read from the actual persistence fields while holding their owning status lock, rather than unpacking an undefined mapping.
+- Notification counters remain captured under the notification lock, avoiding cross-lock reads of persistence state.
+- The existing diagnostics regression now exercises the previously broken path and asserts storage health fields. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Fix EventSub notification diagnostics snapshot
 
 - Fixed a runtime NameError in notification diagnostics: storage fields were accidentally copied from an undefined local mapping.

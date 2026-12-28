@@ -3900,17 +3900,17 @@ class TwitchEventSubWebSocketClient:
 
     def _notification_diagnostics_snapshot(self):
         """Return bounded notification admission counters without event payloads."""
-        # Recovery checkpoints are mutated under the status lock, independently
-        # of notification admission counters. Snapshot them under their owner lock.
+        # Recovery checkpoints and persistence state are owned by _status_lock.
         with self._status_lock:
             recovery_progress = {
                 reward_id: dict(progress)
                 for reward_id, progress in self._redemption_recovery_progress.items()
             }
-            # These persistence fields are written under _status_lock; capture
-            # them here rather than reading them under the notification lock.
             storage_diagnostics = {
-                **storage_diagnostics,
+                "storage_status": self._connection_history_storage_status,
+                "storage_error": self._connection_history_storage_error,
+                "storage_failures": self._connection_history_storage_failures,
+                "storage_pending": self._connection_history_storage_dirty,
             }
         interrupted_recovery_count = sum(
             1 for progress in recovery_progress.values()
@@ -3935,10 +3935,7 @@ class TwitchEventSubWebSocketClient:
                 "pending_admission_batch_size": self._notification_pending_admission_batch_size,
                 "persisted_fingerprints": len(self._notification_persisted_fingerprints),
                 "deduplication_cache_size": len(self._notification_delivery_ids),
-                "storage_status": self._connection_history_storage_status,
-                "storage_error": self._connection_history_storage_error,
-                "storage_failures": self._connection_history_storage_failures,
-                "storage_pending": self._connection_history_storage_dirty,
+                **storage_diagnostics,
                 "deduplication_cache_limit": self._notification_deduplication_limit,
             }
 
