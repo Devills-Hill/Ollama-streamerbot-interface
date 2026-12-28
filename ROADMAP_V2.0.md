@@ -1,3 +1,5 @@
+- Twitch OAuth callback failures now emit stage and exception-class diagnostics without logging authorization codes, state, PKCE verifiers, tokens, or provider response bodies.
+
 ## 2026-12-28 — Expose active Twitch chat cooldown to operators
 
 - TwitchChatSender now exposes an identity-free cooldown snapshot containing only active state and bounded remaining seconds. The Twitch provider adapter includes a sanitized `chat_delivery_cooldown` object in runtime health, and the dashboard displays whether chat delivery is cooling down and the approximate remaining time.
