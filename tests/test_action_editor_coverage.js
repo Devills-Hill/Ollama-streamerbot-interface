@@ -275,3 +275,12 @@ test("bulk operations restore keyboard focus after clearing selection", () => {
   assert.ok(bulk.includes('list.tabIndex=-1;list.focus()'),
     "focus should move to the relevant list when no rows remain");
 });
+
+test("sub-action move buttons restore focus to the moved step after rerender", () => {
+  const start = dashboard.indexOf('const controls=make("div");const up=make("button","↑"');
+  const end = dashboard.indexOf('duplicate.addEventListener("click"', start);
+  const controls = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(controls, "", "sub-action move controls must be discoverable");
+  assert.ok(controls.includes('requestAnimationFrame(()=>Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===step.id)?.focus())'),
+    "both move buttons must restore focus to the moved step by stable ID");
+});
