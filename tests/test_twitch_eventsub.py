@@ -1,5 +1,6 @@
 """Fixture-driven tests for the Twitch EventSub protocol boundary."""
 import json
+import hashlib
 import unittest
 import threading
 import websocket
@@ -447,6 +448,17 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 1)
 
+    def test_pending_storage_rejects_mismatched_delivery_fingerprint(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: False,
+        )
+        stored = client._store_pending_notification_admission(
+            "twitch:invalid-fingerprint", {"data": {}}, "f" * 64)
+        self.assertFalse(stored)
+        self.assertNotIn("twitch:invalid-fingerprint", client._notification_pending_admissions)
+        self.assertEqual(client._notification_pending_admission_overflow, 1)
+
     def test_pending_storage_owns_an_independent_event_snapshot(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
@@ -454,7 +466,7 @@ class TwitchEventSubTests(unittest.TestCase):
         )
         event = {"data": {"nested": {"message": "original"}}}
         self.assertTrue(client._store_pending_notification_admission(
-            "twitch:owned-snapshot", event, "c" * 64))
+            "twitch:owned-snapshot", event, hashlib.sha256(b"twitch:owned-snapshot").hexdigest()))
         event["data"]["nested"]["message"] = "caller-mutated"
         stored = client._notification_pending_admissions["twitch:owned-snapshot"][0]
         self.assertEqual(stored["data"]["nested"]["message"], "original")
@@ -470,7 +482,7 @@ class TwitchEventSubTests(unittest.TestCase):
             subscription_client=FakeSubscriptionClient(), on_event=callback,
         )
         event = {"data": {"message": "original"}, "meta": {"delivery_id": "d-2"}}
-        client._notification_pending_admissions["twitch:d-2"] = (event, "b" * 64)
+        client._notification_pending_admissions["twitch:d-2"] = (event, hashlib.sha256(b"twitch:d-2").hexdigest())
         for _ in range(2):
             self.assertEqual(client._retry_pending_notification_admissions(
                 session_id=None, session_generation=client._session_generation,
@@ -485,7 +497,7 @@ class TwitchEventSubTests(unittest.TestCase):
             subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
         )
         original = {"data": {"message": "original"}, "meta": {"delivery_id": "d-1"}}
-        client._store_pending_notification_admission("twitch:d-1", original, "a" * 64)
+        client._store_pending_notification_admission("twitch:d-1", original, hashlib.sha256(b"twitch:d-1").hexdigest())
         original["data"]["message"] = "mutated"
         stored = client._notification_pending_admissions["twitch:d-1"][0]
         self.assertEqual(stored["data"]["message"], "original")
@@ -498,7 +510,7 @@ class TwitchEventSubTests(unittest.TestCase):
         )
         event = {"source": "Twitch", "type": "Follow", "data": {}}
         key = "twitch:delivery-retry-error"
-        fingerprint = "a" * 64
+        fingerprint = hashlib.sha256(key.encode("utf-8")).hexdigest()
         client._notification_pending_admissions[key] = (event, fingerprint)
         retried = client._retry_pending_notification_admissions(
             session_id=None, session_generation=client._session_generation,
