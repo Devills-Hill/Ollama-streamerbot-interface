@@ -1,3 +1,8 @@
+## 2026-12-28 — Correct Twitch pay-it-forward notification types
+
+- Dedicated pay-it-forward triggers now match Twitch's `community_pay_it_forward` and `shared_chat_pay_it_forward` chat-notification values; the generic notification filter accepts the canonical community value too.
+- Added regression coverage for both native notice variants and rejection of unrelated subscription notices. Tests added; not executed.
+
 ## 2026-12-28 — Correct Twitch community-gift participant roles
 
 - Native `channel.subscription.community_gift` identifies the gifter, not an individual recipient. Subscription routing now treats it like the gift-batch event for participant-role filters, preventing the gifter from falsely matching recipient/subscriber filters.
