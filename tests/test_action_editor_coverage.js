@@ -293,3 +293,12 @@ test("dragging a sub-action restores focus to the moved step", () => {
   assert.ok(drop.includes('dataset.stepId===moved.id)?.focus()'),
     "drag/drop must restore focus to the moved step using its stable ID");
 });
+
+test("duplicating a sub-action restores focus to the new copy", () => {
+  const start = dashboard.indexOf('duplicate.addEventListener("click",()=>{');
+  const end = dashboard.indexOf('remove.addEventListener("click"', start);
+  const duplicate = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(duplicate, "", "sub-action duplicate handler must be discoverable");
+  assert.ok(duplicate.includes('dataset.stepId===clone.id)?.focus()'),
+    "the new copy must receive focus by its regenerated stable ID after rerender");
+});
