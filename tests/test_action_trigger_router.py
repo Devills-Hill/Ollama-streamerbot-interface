@@ -4103,6 +4103,86 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("wrong-text", "channel.chat.notification", config={"message_contains": "unrelated"})]), [])
 
+    def test_subscription_notice_filters_use_structured_subscriber_and_gifter_metadata(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="gifter-7",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="sub-notice-structured",
+            data={
+                "notice_type": "gift_paid_upgrade",
+                "chatter_is_anonymous": False,
+                "system_message": "A subscriber upgraded.",
+                "notice_data": {
+                    "subscriber": {
+                        "userId": "subscriber-42", "userLogin": "sub_login",
+                        "userName": "Subscriber Name",
+                    },
+                    "gifter": {
+                        "userId": "gifter-7", "userLogin": "gifter_login",
+                        "userName": "Gifter Name",
+                    },
+                    "subscription": {
+                        "sub_tier": "2000", "is_gift": False,
+                        "is_upgrade": True, "upgrade_type": "paid",
+                    },
+                },
+            },
+        )
+        router = NativeActionTriggerRouter()
+        filters = {
+            "notice_type": "gift_paid_upgrade",
+            "subscriber_user_id": "subscriber-42",
+            "subscriber_user_login": "sub_login",
+            "subscriber_user_name": "Subscriber Name",
+            "gifter_user_id": "gifter-7",
+            "gifter_user_login": "gifter_login",
+            "gifter_user_name": "Gifter Name",
+            "tier": "2000", "is_gift": False,
+            "is_upgrade": True, "upgrade_type": "paid",
+        }
+        self.assertEqual(len(router.route(
+            event, [action("structured-subscription", "channel.chat.notification", config=filters)]
+        )), 1)
+        for key, wrong in (
+            ("subscriber_user_id", "subscriber-43"),
+            ("gifter_user_login", "different_gifter"),
+            ("tier", "1000"),
+            ("is_upgrade", False),
+            ("upgrade_type", "prime"),
+        ):
+            with self.subTest(key=key):
+                mismatch = dict(filters)
+                mismatch[key] = wrong
+                self.assertEqual(router.route(
+                    event, [action("mismatch", "channel.chat.notification", config=mismatch)]
+                ), [])
+
+    def test_subscription_notice_filters_fail_closed_for_missing_or_malformed_metadata(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id=None,
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="sub-notice-missing",
+            data={"notice_type": "sub", "chatter_is_anonymous": True,
+                  "notice_data": {"subscription": {"sub_tier": True}}},
+        )
+        router = NativeActionTriggerRouter()
+        configs = (
+            {"subscriber_user_id": "subscriber-42"},
+            {"gifter_user_login": "gifter_login"},
+            {"tier": "1000"},
+            {"is_gift": "true"},
+            {"is_upgrade": True},
+            {"upgrade_type": "free"},
+            {"subscriber_user_login": "bad login"},
+        )
+        for config in configs:
+            with self.subTest(config=config):
+                self.assertEqual(router.route(
+                    event, [action("malformed-subscription", "channel.chat.notification", config=config)]
+                ), [])
+
     def test_notice_trigger_rejects_malformed_filter_configuration(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
             event_type="channel.chat.notification", channel_id="100", account_id="100",
