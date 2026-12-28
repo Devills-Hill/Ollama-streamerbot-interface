@@ -2564,6 +2564,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "command/redeem workers"):
             runtime.start()
 
+    def test_stop_releases_completed_event_consumer_reference(self):
+        class FinishedWorker:
+            def is_alive(self):
+                return False
+
+            def join(self, timeout=None):
+                return None
+
+        runtime = self.make_runtime()
+        runtime.worker = FinishedWorker()
+        runtime.stop()
+        self.assertIsNone(runtime.worker)
+
     def test_stop_reports_event_consumer_that_exceeds_shutdown_timeout(self):
         class LiveWorker:
             def is_alive(self):

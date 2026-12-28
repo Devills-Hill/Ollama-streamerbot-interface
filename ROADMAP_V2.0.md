@@ -1,3 +1,6 @@
+### Release completed runtime event-consumer references on Stop
+- Runtime shutdown now clears the event-consumer reference once the joined worker is confirmed dead, while retaining live worker references to continue blocking unsafe restarts. Added a focused regression for completed-worker cleanup; tests not executed.
+
 ### Make native Twitch startup transactional from OBS initialization
 - Moved OBS event transport startup and native adapter construction inside the existing startup rollback boundary. If adapter construction or identity initialization fails after OBS starts, startup now stops OBS and leaves no half-started native provider. Added a focused constructor-failure regression; tests not executed.
 

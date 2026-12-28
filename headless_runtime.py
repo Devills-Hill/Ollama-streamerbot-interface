@@ -1591,6 +1591,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if worker.is_alive():
                     shutdown_pending = True
                     self._log("Runtime event consumer has not exited; shutdown remains pending.")
+                elif self.worker is worker:
+                    # Drop completed thread objects so a later Start begins
+                    # with an unambiguous empty consumer slot. Keep live workers
+                    # referenced: they still fence restart until they exit.
+                    self.worker = None
             except BaseException as exc:
                 shutdown_pending = True
                 self._log(f"Runtime event consumer state check failed ({type(exc).__name__}).")
