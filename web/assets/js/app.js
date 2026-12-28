@@ -8254,6 +8254,13 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target variable name");
       row.append(make("label","Copy from variable"),sourceName,make("label","Copy to variable"),targetName);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
+     }else if(step.type==="core.arguments.get-or-default"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label","Source argument name");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.variable_name||"argumentValue";targetName.setAttribute("aria-label","Destination execution variable");
+      const fallback=make("textarea");fallback.rows=3;fallback.value=JSON.stringify(step.config.default_value??"",null,2);fallback.setAttribute("aria-label","Default value as JSON");
+      row.append(make("label","Invocation argument name"),sourceName,make("label","Store result in variable"),targetName,make("label","Default value (valid JSON)"),fallback);
+      row.append(make("p","Preserves the argument's original value and type when present. Uses the JSON default only when the argument is missing."));
+      readStepConfig=()=>({name:sourceName.value,variable_name:targetName.value,default_value:JSON.parse(fallback.value)});
      }else if(step.type==="core.arguments.to-variable"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label","Source argument name");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.variable_name||"argumentValue";targetName.setAttribute("aria-label","Destination execution variable");
@@ -8951,6 +8958,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "core.json.array-insert":{purpose:"Inserts a JSON value at a selected position in an array and stores the updated copy.",settings:"Source array variable, destination variable, zero-based insertion index and JSON value.",requirements:"Index must be between zero and the current array length. Source remains unchanged; publishes new length and inserted index."},
   "core.json.array-append":{purpose:"Appends a JSON value to an existing array and stores the result in a destination variable.",settings:"Source array variable, destination variable and JSON value to append.",requirements:"The source must be an array. The source remains unchanged; publishes the resulting array length."},
   "core.variables.toggle":{purpose:"Toggles a boolean execution variable.",settings:"Variable name.",requirements:"A missing variable is initialized to true; existing values must be boolean. Publishes the resulting value."},
+  "core.arguments.get-or-default":{purpose:"Reads an invocation argument or supplies a JSON fallback.",settings:"Argument name, destination variable and JSON default value.",requirements:"A present argument always wins, including null, false, zero or an empty string. Publishes whether the default was used."},
   "core.arguments.to-variable":{purpose:"Copies an invocation argument into an execution variable.",settings:"Source argument name and destination variable name.",requirements:"Reads current or inherited argument frames; missing values clear the destination to an empty string."},
   "core.arguments.get-type":{purpose:"Identifies the JSON value type of an invocation argument.",settings:"Argument name and destination variable name.",requirements:"Stores one of missing, null, boolean, number, string, array, object or other and publishes the type."},
   "core.arguments.exists":{purpose:"Checks whether an invocation argument exists.",settings:"Argument name and destination variable name.",requirements:"Stores a boolean in the destination and publishes {name, exists}."},
