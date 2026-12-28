@@ -290,7 +290,8 @@ class NativeActionTriggerRouter:
         # These trigger contracts are sourced from Twitch EventSub and must
         # never match a similarly named event emitted by another provider.
         twitch_native_triggers = {
-            "channel.follow", "channel.subscription", "channel.raid",
+            "channel.follow", "channel.subscription", "channel.subscription.gift_subscription",
+            "channel.subscription.gift_bomb", "channel.raid",
             "channel.chat.notification", "channel.chat.message_moderation",
             "channel.chat.message_delete", "channel.chat.clear",
             "channel.warning", "channel.unban_request", "channel.suspicious_user",
