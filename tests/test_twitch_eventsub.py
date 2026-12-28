@@ -7632,3 +7632,24 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         }
         client._retry_unavailable_optional_subscriptions()
         self.assertEqual(client._optional_retry_state, {})
+
+    def test_background_required_chat_retry_leaves_claim_untouched_when_clock_raises(self):
+        client = self._client(lambda: (_ for _ in ()).throw(RuntimeError("clock failed")))
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        client._retry_required_chat_subscription()
+        self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
+
+    def test_background_required_chat_retry_rejects_non_finite_clock(self):
+        client = self._client(lambda: float("nan"))
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        client._retry_required_chat_subscription()
+        self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
+
