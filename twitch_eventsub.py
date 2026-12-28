@@ -4989,6 +4989,38 @@ class TwitchEventSubWebSocketClient:
                                 raise TwitchEventSubError(
                                     "Optional EventSub reconciliation outcome is malformed."
                                 )
+                            seen_signatures = set()
+                            seen_subscription_ids = set()
+                            for item in outcomes:
+                                kind, version = item.get("type"), item.get("version")
+                                condition, status = item.get("condition"), item.get("status")
+                                if (type(kind) is not str or not kind
+                                        or type(version) is not str or not version
+                                        or type(condition) is not dict
+                                        or type(status) is not str
+                                        or status not in {"matched", "created", "matched_after_conflict", "missing"}):
+                                    raise TwitchEventSubError(
+                                        "Optional EventSub reconciliation outcome fields are malformed."
+                                    )
+                                signature = (kind, version, json.dumps(
+                                    condition, sort_keys=True, separators=(",", ":")
+                                ))
+                                if signature in seen_signatures:
+                                    raise TwitchEventSubError(
+                                        "Optional EventSub reconciliation contains duplicate outcomes."
+                                    )
+                                seen_signatures.add(signature)
+                                if status != "missing":
+                                    subscription_id = item.get("subscription_id")
+                                    if type(subscription_id) is not str or not subscription_id:
+                                        raise TwitchEventSubError(
+                                            "Optional EventSub outcome subscription identity is malformed."
+                                        )
+                                    if subscription_id in seen_subscription_ids:
+                                        raise TwitchEventSubError(
+                                            "Optional EventSub reconciliation reuses a subscription identity."
+                                        )
+                                    seen_subscription_ids.add(subscription_id)
                             matches = [
                                 item for item in outcomes
                                 if type(item.get("type")) is str
@@ -5008,7 +5040,9 @@ class TwitchEventSubWebSocketClient:
                                     "Optional EventSub outcome status is malformed."
                                 )
                             for key in ("matched", "created", "missing"):
-                                if key in state and type(state[key]) is not list:
+                                if key in state and (
+                                        type(state[key]) is not list
+                                        or any(type(record) is not dict for record in state[key])):
                                     raise TwitchEventSubError(
                                         "Optional EventSub reconciliation records are malformed."
                                     )
