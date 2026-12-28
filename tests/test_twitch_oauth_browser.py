@@ -37,6 +37,8 @@ class TwitchOAuthBrowserTests(unittest.TestCase):
     def test_redirect_uri_requires_exact_local_callback_path(self):
         uri = "http://localhost:8080/api/v1/twitch/oauth/callback"
         self.assertEqual(validate_redirect_uri(uri), uri)
+        lan_uri = "http://192.168.1.50:8000/api/v1/twitch/oauth/callback"
+        self.assertEqual(validate_redirect_uri(lan_uri), lan_uri)
         for bad in (
             "https://evil.example/api/v1/twitch/oauth/callback",
             "http://localhost/callback",
