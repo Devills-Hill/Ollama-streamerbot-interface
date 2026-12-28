@@ -1,3 +1,7 @@
+### Native Actions clipboard shortcuts from row controls
+- Extended keyboard copy/cut/paste target resolution to the full trigger and sub-action row, so shortcuts also work when focus is on a row's buttons or other non-editable controls, not only its reorder heading. Text inputs remain excluded.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Native Actions keyboard clipboard workflow
 - Added Ctrl/Cmd+C, Ctrl/Cmd+X and Ctrl/Cmd+V for the focused trigger or sub-action row. Nested true/else branch steps resolve to their own sibling collection; paste inserts after the focused row, regenerates IDs through the existing clipboard model, and focuses the new row. Text inputs and editable controls retain their normal browser shortcuts.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
