@@ -393,8 +393,8 @@ class OutboundMessage:
         reply_channel = self.reply_channel_id
         if reply_channel is not None:
             object.__setattr__(self, "reply_channel_id", _bounded_text(reply_channel, "reply_channel_id", 64))
-        if (parent is None) != (reply_channel is None):
-            raise ValueError("A threaded reply requires both a parent message ID and channel ID.")
+        if parent is None and reply_channel is not None:
+            raise ValueError("A reply channel ID requires a parent message ID.")
 
 
 @dataclass(frozen=True)
