@@ -7106,6 +7106,8 @@ class NativeTwitchSharedChatMappingTests(unittest.TestCase):
                 ],
             }))
         self.assertEqual(mapped["type"], "SharedChatSessionStarted")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
+        self.assertEqual(mapped["data"]["host_broadcaster"]["userId"], "host-1")
         self.assertEqual(mapped["data"]["participants"][1]["broadcaster_user_id"], "200")
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.shared_chat.begin")
 
