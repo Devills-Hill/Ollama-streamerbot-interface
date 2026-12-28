@@ -1,3 +1,7 @@
+### Fix Native Actions context-menu listener lifecycle
+- The categorized right-click trigger/sub-action picker now owns a single outside-click listener and removes it whenever the menu closes, including item selection and Escape. Previously each open/close cycle could leave document-level pointer listeners behind until a later outside click, accumulating stale handlers during normal editor use.
+- Focused browser tests were not run in this remote GitHub editing session.
+
 ### Native Twitch cheer bits in chat Actions
 - Chat trigger minimum/maximum bit filters and the `bits` action argument now read Twitch EventSub's nested `cheer.bits` value, while preserving compatibility with existing flat `bits` payloads.
 - Added regression coverage for native cheer payloads and legacy compatibility. Tests added; not executed in this remote GitHub editing session.
