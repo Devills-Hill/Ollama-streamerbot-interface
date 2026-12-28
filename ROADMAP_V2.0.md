@@ -4920,3 +4920,9 @@
 - Native `channel.subscription` triggers can now filter `channel.subscription.message` resubscription notices by cumulative months, current resubscription duration and shared streak months.
 - Month filters require positive bounded integer values, enforce cumulative-month ranges, and fail closed for non-resubscription events or missing/malformed provider counters.
 - Added editor fields and focused configuration/router regressions. Tests added, not executed.
+
+## 2026-12-28 — Expand Twitch resubscription and Pay It Forward triggers
+
+- Added validated cumulative-month, resubscription-duration and shared-streak filters to the native Subscription trigger. These filters apply only to `channel.subscription.message` notices and require valid positive provider counters.
+- Added a dedicated Pay It Forward trigger for Twitch `channel.chat.notification` notice types `pay_it_forward` and `shared_chat_pay_it_forward`; it does not invent a separate EventSub subscription type.
+- Added editor fields and focused trigger-router/definition regressions. Tests added, not executed.
