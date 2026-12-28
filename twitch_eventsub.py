@@ -3293,6 +3293,8 @@ class TwitchEventSubWebSocketClient:
         self._handoff_failure_count = 0
         self._notification_admitted = 0
         self._notification_rejected = 0
+        self._notification_unsupported = 0
+        self._notification_last_unsupported_type = ""
         self._notification_pending_admission_overflow = 0
         self._notification_pending_admission_overflow_by_type = {}
         self._notification_pending_admission_overflow_first_seen_by_type = {}
@@ -3995,6 +3997,8 @@ class TwitchEventSubWebSocketClient:
             return {
                 "admitted": self._notification_admitted,
                 "rejected": self._notification_rejected,
+                "unsupported": self._notification_unsupported,
+                "last_unsupported_type": self._notification_last_unsupported_type,
                 "callback_errors": self._notification_callback_errors,
                 "duplicates_suppressed": self._notification_duplicate_count,
                 "pending_admission_overflow": self._notification_pending_admission_overflow,
@@ -4638,6 +4642,14 @@ class TwitchEventSubWebSocketClient:
             elif subscription_type == REWARD_REDEMPTION_UPDATE_TYPE:
                 event = normalize_reward_redemption_update_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
+                # Forward-compatible EventSub servers may deliver event types
+                # this runtime does not yet normalize. Ignore their payloads,
+                # but expose bounded metadata so operators can spot missing support.
+                with self._notification_lock:
+                    self._notification_unsupported += 1
+                    self._notification_last_unsupported_type = (
+                        subscription_type if isinstance(subscription_type, str) else "unknown"
+                    )[:128]
                 return
             with self._notification_lock:
                 # Session replacement uses the same notification -> status
