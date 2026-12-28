@@ -50,7 +50,7 @@ def _normalize_untrusted_input(value: str) -> str:
     """Bound and redact links/contact details before text reaches prompts/history."""
     value = " ".join(value.strip().split())
     value = re.sub(r"https?://\S+|www\.\S+", "[link]", value, flags=re.IGNORECASE)
-    value = re.sub(r"(?<![@\w.-])(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:/[^\s<>]*)?", "[link]", value)
+    value = re.sub(r"(?<![@\w.-])(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:/[^\s<>.,;:!?)]*)?", "[link]", value)
     return re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[email]", value)
 
 
@@ -584,6 +584,8 @@ class NativeDispatchService:
             if not claimed:
                 return False, "duplicate"
         accepted, reason = self.queue.submit(provider_event_id, profile, context)
+        if not accepted and reason == "invalid_envelope":
+            reason = "invalid_context"
         if not accepted and claimed:
             try:
                 released = self.dedupe_store.release(provider_event_id) is True
@@ -936,17 +938,24 @@ class NativeDispatchService:
         """Persist a Twitch redemption update without invoking a redeem handler."""
         if not _valid_delivery_identity(provider_delivery_id):
             return False, "delivery_identity_missing"
+        if type(context) is not dict:
+            return False, "invalid_context"
+        broadcaster_id = context.get("channel")
+        if type(broadcaster_id) is not str or not re.fullmatch(r"[0-9]{1,64}", broadcaster_id):
+            return False, "account_identity_missing"
         if type(reward) is not dict:
             return False, "invalid_reward"
         reward_id = reward.get("id")
         if type(reward_id) is not str or not re.fullmatch(r"[0-9]{1,64}", reward_id):
             return False, "reward_identity_missing"
-        if type(context) is not dict:
-            return False, "invalid_context"
-        broadcaster_id = context.get("channel")
         redemption_id = context.get("provider_redemption_id")
         status = context.get("status", context.get("reward_status"))
         updated_at = context.get("updated_at", context.get("redeemed_at", ""))
+        runtime_generation = context.get("runtime_generation")
+        if (runtime_generation is not None
+                and (type(runtime_generation) is not int
+                     or not 0 <= runtime_generation <= 2_147_483_647)):
+            return False, "invalid_runtime_generation"
         if (type(updated_at) is not str or len(updated_at) > 64
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in updated_at)):
@@ -964,11 +973,6 @@ class NativeDispatchService:
                 return False, "invalid_redemption_update"
         if type(status) is not str or status not in {"fulfilled", "canceled"}:
             return False, "invalid_redemption_update"
-        runtime_generation = context.get("runtime_generation")
-        if (runtime_generation is not None
-                and (type(runtime_generation) is not int
-                     or not 0 <= runtime_generation <= 2_147_483_647)):
-            return False, "invalid_runtime_generation"
         if type(broadcaster_id) is not str or not re.fullmatch(r"[0-9]{1,64}", broadcaster_id):
             return False, "account_identity_missing"
         redemption_event_prefix = f"twitch:{broadcaster_id}:redemption:"
