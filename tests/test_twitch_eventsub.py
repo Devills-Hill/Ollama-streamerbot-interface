@@ -6648,6 +6648,14 @@ class TwitchAutoModMessageEventSubTests(unittest.TestCase):
             self._frame("automod.message.update", decision), broadcaster_user_id="100")
         self.assertEqual(normalized.data["status"], "approved")
 
+    def test_rejects_notification_for_different_moderator(self):
+        with self.assertRaises(TwitchEventSubError):
+            normalize_automod_message_notification(
+                self._frame("automod.message.update",
+                            {**self._event(), "status": "approved",
+                             "moderator_user_id": "999"}),
+                broadcaster_user_id="100", moderator_user_id="200")
+
     def test_rejects_non_string_decision_status(self):
         from twitch_eventsub import TwitchEventSubError
         with self.assertRaises(TwitchEventSubError):
