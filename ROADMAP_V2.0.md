@@ -6483,3 +6483,7 @@
 
 ### Native Twitch EventSub connection fix
 - Removed the unsupported `enable_multithread` option from `websocket-client` `create_connection()`; multithread support is enabled by default. Added regression coverage for the factory arguments.
+
+### Native Twitch AutoMod event alias compatibility
+- Runtime dispatch now recognizes both provider-envelope naming pairs: `AutoModMessageHold` / `AutoModMessageUpdate` and `AutoModMessageHeld` / `AutoModMessageModerationUpdated`. Hold aliases normalize to `automod.message.hold`; both update aliases normalize to `automod.message.update`. This closes a mismatch between the adapter's two supported envelope mappers and the runtime trigger gate.
+- Added regression coverage for the moderation-updated alias with the nested AutoMod payload, asserting the approved decision and opaque message ID reach Native Actions. Test added; not executed in this remote GitHub editing session.
