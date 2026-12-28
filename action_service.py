@@ -1856,7 +1856,7 @@ class NativeActionService:
             allowed = execution_safety_check(context, cancellation, safety_check)
             if not allowed():
                 return StepExecutionOutcome("Custom event dispatch was blocked by runtime safety policy.")
-            event_name = config["event_name"]
+            event_name = config["event_name"].strip()
             if config.get("use_args") is True:
                 arguments = context.arguments.snapshot()
                 def replace_argument(match):
