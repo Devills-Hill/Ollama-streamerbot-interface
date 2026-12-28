@@ -387,7 +387,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         sent = []
         runtime._send_native_action_chat = Mock(
-            side_effect=lambda outbound, safety_check: (
+            side_effect=lambda outbound, safety_check, **kwargs: (
                 sent.append((outbound, safety_check())) or
                 DeliveryResult("twitch", "twitch", "sent")
             )
@@ -406,6 +406,37 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(len(sent), 1)
         self.assertIsInstance(sent[0][0], OutboundMessage)
         self.assertEqual(sent[0][0].message, "Hello Viewer, your roll is 7!")
+
+    def test_command_redeem_chat_output_does_not_require_native_action_toggle(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": False,
+            "chat_output_enabled": True,
+            "offline_mode": False,
+            "send_platform": "twitch",
+        }
+
+        class FakeAdapter:
+            is_connected = True
+            def __init__(self):
+                self.sent = []
+            def send_chat(self, message):
+                self.sent.append(message)
+                return DeliveryResult("twitch", message.platform, "sent")
+
+        adapter = FakeAdapter()
+        runtime.native_twitch_adapter = adapter
+        result = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="command response"),
+            lambda: True,
+            diagnostic_kind="command_redeem",
+            require_action_execution=False,
+        )
+        self.assertEqual(result.status, "sent")
+        self.assertEqual([item.message for item in adapter.sent], ["command response"])
+        runtime.native_action_service.shutdown()
 
     def test_native_command_redeem_blocks_unsupported_output_destination(self):
         from command_redeem_queue import DispatchEnvelope
