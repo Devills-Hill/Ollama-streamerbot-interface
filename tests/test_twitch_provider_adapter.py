@@ -6012,6 +6012,17 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
                 self.assertEqual(runtime_notice["subscriber"]["userId"], "viewer-1")
                 self.assertIn(nested_key, runtime_notice)
 
+    def test_prime_upgrade_rejects_malformed_nested_tier(self):
+        for tier in ([], {}, True, "4000"):
+            with self.subTest(tier=tier):
+                event = self.make_event(
+                    False,
+                    {"prime_paid_upgrade": {"sub_tier": tier}},
+                    notice_type="prime_paid_upgrade",
+                )
+                with self.assertRaisesRegex(ValueError, "invalid sub_tier"):
+                    normalized_twitch_event_to_runtime(event)
+
     def test_anonymous_gift_paid_upgrade_does_not_expose_nested_gifter(self):
         mapped = normalized_twitch_event_to_runtime(
             self.make_event(
