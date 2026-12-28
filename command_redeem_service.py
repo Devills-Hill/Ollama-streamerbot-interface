@@ -56,7 +56,7 @@ def dispatch_persistence_warnings(diagnostics: Any) -> list[str]:
     history = diagnostics.get("history_status")
     if history == "degraded":
         warnings.append("dispatch_history_degraded")
-    elif history not in {"enabled", "disabled"}:
+    elif type(history) is not str or history not in {"enabled", "disabled"}:
         warnings.append("dispatch_history_unavailable")
     dedupe = diagnostics.get("dedupe_status")
     if dedupe == "degraded":
