@@ -5017,3 +5017,7 @@
 ### Invocation journal startup correction
 - Corrected the recovery diagnostics placement: they now run once after startup reconciliation completes, rather than from the transaction guard. This prevents startup reconciliation from accessing `_recovery` before it has been assigned and avoids rescanning recovery artifacts on every journal transaction.
 - Runtime rebuild and focused journal tests remain pending operator verification.
+
+
+### Chat history tail reader syntax correction
+- Fixed a malformed bytes newline literal in the headless runtime's bounded chat-history tail reader that prevented automatic chatbot startup. Backend dashboard startup remains independent; runtime verification is pending.
