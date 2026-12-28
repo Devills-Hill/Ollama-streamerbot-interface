@@ -7109,6 +7109,9 @@ class NativeTwitchSharedChatMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["host_broadcaster"]["userId"], "host-1")
         self.assertEqual(mapped["data"]["participants"][1]["broadcaster_user_id"], "200")
+        self.assertEqual(mapped["data"]["participants"][1]["broadcaster"], {
+            "userId": "200", "userLogin": "host", "userName": "Host",
+        })
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.shared_chat.begin")
 
     def test_shared_chat_end_does_not_require_participants(self):
