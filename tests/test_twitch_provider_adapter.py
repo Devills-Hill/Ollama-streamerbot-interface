@@ -3127,6 +3127,50 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(result["rewards_available"], 2)
             self.assertEqual(result["rewards_scanned"], 1)
 
+    def test_overflow_recovery_rotates_reward_batches_between_runs(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            now = int(datetime.now().timestamp())
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {"notifications": {
+                "pending_admission_overflow_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": 1},
+                "pending_admission_overflow_first_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+                "pending_admission_overflow_last_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+            }}
+            rewards = [
+                {"id": str(1000 + index), "title": f"Reward {index}",
+                 "cost": 100, "prompt": ""}
+                for index in range(25)
+            ]
+            adapter.list_custom_rewards = Mock(return_value=rewards)
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [], "next_cursor": None})
+
+            first = adapter.recover_overflowed_reward_redemptions(max_rewards=20)
+            first_ids = [
+                call.args[0]
+                for call in adapter.list_custom_reward_redemptions_page.call_args_list
+            ]
+            adapter.list_custom_reward_redemptions_page.reset_mock()
+
+            second = adapter.recover_overflowed_reward_redemptions(max_rewards=20)
+            second_ids = [
+                call.args[0]
+                for call in adapter.list_custom_reward_redemptions_page.call_args_list
+            ]
+
+            self.assertEqual(first["rewards_scanned"], 20)
+            self.assertEqual(second["rewards_scanned"], 20)
+            self.assertEqual(first_ids, [str(1000 + index) for index in range(20)])
+            self.assertEqual(
+                second_ids,
+                [str(1000 + index) for index in range(20, 25)]
+                + [str(1000 + index) for index in range(20)],
+            )
+
     def test_overflow_recovery_skips_old_unfulfilled_redemptions(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
