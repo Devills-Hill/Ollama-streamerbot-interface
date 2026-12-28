@@ -4255,6 +4255,27 @@ class TwitchShieldModeActionTriggerTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
 
 
+class TwitchShieldModeLifecycleActionVariableTests(unittest.TestCase):
+    def test_begin_and_end_expose_exclusive_lifecycle_flags(self):
+        for event_type, active, started, ended in (
+            ("channel.shield_mode.begin", True, True, False),
+            ("channel.shield_mode.end", False, False, True),
+        ):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="300",
+                    occurred_at=None, delivery_id="shield-vars-" + event_type.rsplit(".", 1)[-1],
+                    data={"broadcaster_user_id": "100", "moderator_user_id": "300"},
+                )
+                args = NativeActionTriggerRouter().route(
+                    event, [action("shield", "channel.shield_mode")]
+                )[0][1].arguments.snapshot()
+                self.assertEqual(args["shieldModeActive"], active)
+                self.assertEqual(args["shieldModeStarted"], started)
+                self.assertEqual(args["shieldModeEnded"], ended)
+                self.assertEqual(args["shieldModeAction"], event_type.rsplit(".", 1)[-1])
+
 class TwitchSuspiciousUserBroadcasterAndDisplayNameFilterTests(unittest.TestCase):
     def test_broadcaster_and_suspicious_user_display_name_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
