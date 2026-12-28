@@ -4428,6 +4428,7 @@ class NativeActionService:
         safety_check: Callable[[], bool],
         context: ExecutionContext | None = None,
         idempotency_key: str | None = None,
+        source_event_type: str | None = None,
     ) -> str:
         """Queue the exact validated definition snapshot selected by the caller."""
         action_id = action.get("id") if isinstance(action, Mapping) else None
@@ -4500,6 +4501,7 @@ class NativeActionService:
                 action_id, run, queue_id=queue_id,
                 allow_concurrent=options.get("concurrent") is True,
                 idempotency_key=idempotency_key,
+                source_event_type=source_event_type,
             )
             job_reference.append(job_id)
             return job_id
@@ -4644,6 +4646,7 @@ class NativeActionService:
                 job_id = self._submit_definition(
                     action, safety_check=safety_check, context=context,
                     idempotency_key=idempotency_key,
+                    source_event_type=event.event_type,
                 )
                 job_ids.append(job_id)
                 admitted = True
