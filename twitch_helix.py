@@ -1079,15 +1079,18 @@ class TwitchHelixClient:
         ids = self._values([broadcaster_id], "user ID")
         if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
-        if not isinstance(prediction_id, str) or not prediction_id.strip() or len(prediction_id) > 128:
+        if not isinstance(prediction_id, str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", prediction_id) is None:
             raise ValueError("A valid Twitch prediction ID is required.")
-        if not isinstance(cancel, bool) or (not cancel and (not isinstance(winning_outcome_id, str) or not winning_outcome_id.strip() or len(winning_outcome_id) > 128)):
-            raise ValueError("A winning outcome ID is required unless the prediction is canceled.")
-        if not isinstance(access_token, str) or not access_token or len(access_token) > 8192:
+        if not isinstance(cancel, bool) or (not cancel and (
+                not isinstance(winning_outcome_id, str)
+                or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", winning_outcome_id) is None)):
+            raise ValueError("A valid winning outcome ID is required unless the prediction is canceled.")
+        if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
-        payload = {"broadcaster_id": ids[0], "id": prediction_id.strip(),
+        payload = {"broadcaster_id": ids[0], "id": prediction_id,
                    "status": "CANCELED" if cancel else "RESOLVED"}
-        if not cancel: payload["winning_outcome_id"] = winning_outcome_id.strip()
+        if not cancel: payload["winning_outcome_id"] = winning_outcome_id
         try:
             response = self._session.patch("https://api.twitch.tv/helix/predictions", json=payload,
                 headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
@@ -1112,9 +1115,10 @@ class TwitchHelixClient:
             raise TwitchHelixMutationUnknownError("Twitch may have ended the prediction but returned no usable acknowledgement.")
         item = records[0]
         expected = "CANCELED" if cancel else "RESOLVED"
-        if item.get("id") != prediction_id.strip() or item.get("broadcaster_id") != ids[0] or item.get("status") != expected:
+        if (item.get("id") != prediction_id or item.get("broadcaster_id") != ids[0]
+                or item.get("status") != expected):
             raise TwitchHelixMutationUnknownError("Twitch may have ended the prediction but returned mismatched metadata.")
-        return {"prediction_id": prediction_id.strip(), "broadcaster_id": ids[0], "status": expected}
+        return {"prediction_id": prediction_id, "broadcaster_id": ids[0], "status": expected}
 
     def create_poll(self, broadcaster_id: str, title: str, choices: list[str],
                     duration_seconds: int, access_token: str) -> dict[str, Any]:
