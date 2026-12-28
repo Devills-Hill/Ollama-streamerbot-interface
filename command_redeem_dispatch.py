@@ -23,6 +23,11 @@ def _safe_text(value: Any, label: str, maximum: int) -> str | None:
         return None
     if type(value) is not str or len(value) > maximum:
         raise ValueError(label + " must be null or a bounded string.")
+    # Provider resource and viewer IDs are opaque identities. Never normalize
+    # whitespace in them: doing so could silently route an event to a different
+    # saved profile or merge two distinct viewer cooldown buckets.
+    if label in {"id", "user.id"} and any(char.isspace() for char in value):
+        raise ValueError(label + " must not contain whitespace.")
     value = " ".join(value.strip().split())
     if any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
         raise ValueError(label + " contains invalid text characters.")
