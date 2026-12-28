@@ -5565,6 +5565,73 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
             self.assertNotIn(key, args)
 
 
+class TwitchCharityNotificationActionVariableTests(unittest.TestCase):
+    def test_charity_donation_exposes_campaign_amount_and_donor_context(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="donor-42",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="charity-notice-vars",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "donor-42",
+                "chatter_user_login": "donor", "chatter_user_name": "Donor",
+                "chatter_is_anonymous": False, "notice_type": "charity_donation",
+                "notice_data": {
+                    "charity_donation": {
+                        "charity_name": "Community Fund",
+                        "charity_description": "Supporting local families",
+                        "charity_logo": "https://example.org/charity.png",
+                        "amount": {"value": 1250, "decimal_places": 2, "currency": "USD"},
+                        "user_id": "donor-42", "user_login": "donor",
+                        "user_name": "Donor Name",
+                    },
+                },
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("charity-vars", "channel.chat.notification",
+                           config={"notice_types": ["charity_donation"]})])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["charityName"], "Community Fund")
+        self.assertEqual(args["charityDescription"], "Supporting local families")
+        self.assertEqual(args["charityLogo"], "https://example.org/charity.png")
+        self.assertEqual(args["charityAmount"], 1250)
+        self.assertEqual(args["charityAmountDecimalPlaces"], 2)
+        self.assertEqual(args["charityCurrency"], "USD")
+        self.assertEqual(args["charityDonorId"], "donor-42")
+        self.assertEqual(args["charityDonorLogin"], "donor")
+        self.assertEqual(args["charityDonorName"], "Donor Name")
+
+
+class TwitchAnnouncementNotificationActionVariableTests(unittest.TestCase):
+    def test_announcement_exposes_announcement_color_and_message(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="announcement-vars",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "200",
+                "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                "chatter_is_anonymous": False, "notice_type": "announcement",
+                "notice_data": {
+                    "announcement": {"color": "purple"},
+                },
+                "message": {"text": "Schedule update"},
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("announcement-vars", "channel.chat.notification",
+                           config={"notice_types": ["announcement"]})])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["announcementColor"], "purple")
+        self.assertEqual(args["message"], "Schedule update")
+
+
 class TwitchShoutoutActionVariableTests(unittest.TestCase):
     def test_shoutout_create_exposes_target_moderator_and_viewer_context(self):
         event = NormalizedEvent(
