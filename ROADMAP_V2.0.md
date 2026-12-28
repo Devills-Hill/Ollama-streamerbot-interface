@@ -5182,3 +5182,9 @@
 
 - Expanded Action-definition validation and runtime matching to accept all normalized chat-notification subtypes, including unraid, announcements, bits badge tier, charity donations, watch streak, modiversary, gifted drops, raid and Shared Chat variants.
 - Added definition-level and runtime filter regression coverage for the newly supported notice types. Tests added; not executed.
+
+
+## 2026-12-28 — Persist native Twitch Guest Star triggers
+
+- Added `channel.guest_star` to the validated native Action trigger allowlist. Runtime matching and the trigger catalogue already supported Guest Star session begin/end, guest updates and settings updates, but definition persistence rejected the type, preventing users from saving the trigger through the Actions workflow.
+- Existing Guest Star scope and moderator authorization requirements remain unchanged. Focused tests were not run in this remote GitHub editing session; backend health was confirmed by the operator before this change.
