@@ -66,6 +66,28 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+    def test_chat_notification_trigger_validates_subscription_notice_filters(self):
+        item = sample_action()
+        item["triggers"] = [{
+            "id": "notice", "type": "channel.chat.notification", "enabled": True,
+            "config": {"notice_types": ["sub_gift"], "tier": "1000",
+                       "is_gift": True, "is_upgrade": False,
+                       "gifter_user_id": "67890", "gifter_user_login": "gifter",
+                       "subscriber_user_id": "12345", "subscriber_user_login": "viewer"},
+        }]
+        config = validate_action_definition(item)["triggers"][0]["config"]
+        self.assertEqual(config["gifter_user_id"], "67890")
+        for key, value in (("tier", "4000"), ("is_gift", "true"),
+                           ("upgrade_type", "unknown"), ("gifter_user_id", "bad-id"),
+                           ("subscriber_user_login", "bad login")):
+            invalid = sample_action()
+            invalid["triggers"] = [{
+                "id": "notice", "type": "channel.chat.notification", "enabled": True,
+                "config": {key: value},
+            }]
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_subscription_trigger_validates_resubscription_month_filters(self):
         item = sample_action()
         item["triggers"] = [{"id": "resub", "type": "channel.subscription", "enabled": True,
