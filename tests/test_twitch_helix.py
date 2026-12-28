@@ -1181,6 +1181,12 @@ class TwitchStreamMetadataValidationTests(TwitchHelixTests):
                 self._stream(tags=tags)
             self.assertTrue(self.response.closed)
 
+    def test_stream_lookup_requires_live_stream_type(self):
+        for stream_type in ("", "vod", "LIVE"):
+            with self.subTest(stream_type=stream_type), self.assertRaises(TwitchHelixRequestError):
+                self._stream(type=stream_type)
+            self.assertTrue(self.response.closed)
+
     def test_stream_lookup_rejects_invalid_timezone_offsets(self):
         for timestamp in ("2026-12-28T12:00:00+99:99", "2026-12-28T12:00:00"):
             with self.subTest(timestamp=timestamp), self.assertRaises(TwitchHelixRequestError):
