@@ -897,7 +897,14 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     )
                 subscription[month_field] = month_value
         if event.event_type == "channel.subscription.gift":
-            subscription["gifter_user_id"] = data.get("user_id")
+            if not anonymous_gift:
+                subscription["gifter_user_id"] = data.get("user_id")
+            else:
+                for identity_field in (
+                    "user_id", "user_login", "user_name",
+                    "gifter_user_id", "gifter_user_login", "gifter_user_name",
+                ):
+                    subscription.pop(identity_field, None)
         else:
             subscription["subscriber_user_id"] = data.get("user_id")
         actor_identity = _runtime_actor_identity(event, data.get("user_id"))
