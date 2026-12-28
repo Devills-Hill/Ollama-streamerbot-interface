@@ -6451,3 +6451,7 @@
 ### Native Twitch channel tag clearing
 - `twitch.channel.set_tags` now accepts an empty tag list, allowing creators to remove all existing channel tags through the native Action. The existing upper bound of ten, per-tag length/character checks, and case-insensitive duplicate rejection remain enforced.
 - Added regression coverage confirming an empty list validates as an intentional clear operation while malformed tags remain rejected. Test added; not executed in this remote GitHub editing session.
+
+### Keep dashboard snapshots alive when an optional panel fails
+- Guarded native Twitch/recovery dashboard panel refreshes so a missing or stale-cached optional script cannot throw during snapshot rendering and make the entire Dashboard report a failed refresh. Panel failures are isolated to the affected panel; the authoritative runtime snapshot still renders.
+- Browser verification not run in this remote GitHub editing session.
