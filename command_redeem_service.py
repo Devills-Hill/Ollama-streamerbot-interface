@@ -6,6 +6,7 @@ service validates, queues, gates and prepares retry-stable event-scoped values.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -265,6 +266,7 @@ class NativeDispatchService:
                     continue
                 candidates.append({
                     "provider_event_id": event_id,
+                    "event_fingerprint": hashlib.sha256(event_id.encode("utf-8")).hexdigest()[:24],
                     "kind": grant[0],
                     "profile_id": grant[1],
                     "display_name": str(profile.get("display_name", ""))[:100],
