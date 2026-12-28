@@ -2393,14 +2393,19 @@ class ActionExecutionEngine:
             counter[0] += 1
             if counter[0] > self.max_steps:
                 return ActionExecutionStatus.FAILED, "Maximum sub-action count exceeded."
-            step_id = str(step.get("id", ""))
+            raw_step_id = step.get("id", "")
+            step_id = raw_step_id[:128] if isinstance(raw_step_id, str) else ""
+            raw_step_name = step.get("name", "")
+            step_name = raw_step_name[:100] if isinstance(raw_step_name, str) else ""
             step_started = time.monotonic()
             progress_callback = context.metadata.get("_native_action_progress")
             budget = context.metadata.get("_native_action_execution_budget")
             action_stack = list(budget.action_stack) if isinstance(budget, ExecutionBudget) else []
-            progress = {"step_id": step_id[:128], "step_type": str(step_type)[:64],
-                        "step_name": str(step.get("name", ""))[:100], "state": "running",
-                        "action_id": action_stack[-1][:128] if action_stack else "",
+            raw_action_id = action_stack[-1] if action_stack else ""
+            action_id = raw_action_id[:128] if isinstance(raw_action_id, str) else ""
+            progress = {"step_id": step_id, "step_type": step_type[:64],
+                        "step_name": step_name, "state": "running",
+                        "action_id": action_id,
                         "depth": max(0, len(action_stack) - 1),
                         "step_started_at_monotonic": step_started}
             if callable(progress_callback):
