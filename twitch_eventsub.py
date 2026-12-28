@@ -5155,7 +5155,12 @@ class TwitchEventSubWebSocketClient:
                 for event_type, event_state in value.items():
                     key = (name, event_type)
                     if event_state.get("status") == "enabled":
-                        self._optional_retry_state.pop(key, None)
+                        existing_retry = self._optional_retry_state.get(key, {})
+                        # The retry scheduler owns running claims until it has
+                        # published the matching attempt's recovery record.
+                        if not (type(existing_retry) is dict
+                                and existing_retry.get("_claim_token") is not None):
+                            self._optional_retry_state.pop(key, None)
                     elif event_state.get("status") == "unavailable":
                         self._optional_retry_state.setdefault(key, {
                             "attempts": 0, "next_retry_at": now + 30.0,
@@ -5939,9 +5944,14 @@ class TwitchEventSubWebSocketClient:
                         for spec in due:
                             key = (name, spec["type"])
                             retry = self._optional_retry_state.get(key, {})
+                            claim = claimed_retries.get(key, {}).get("token")
+                            if (type(retry) is not dict or claim is None
+                                    or retry.get("_claim_token") is not claim):
+                                continue
                             self._optional_retry_state[key] = {
                                 **retry, "status": "stopped", "next_retry_at": 0.0,
                             }
+                            self._optional_retry_state[key].pop("_claim_token", None)
                 if not owns_session:
                     return
                 # A concurrent user shutdown takes precedence over an auth
@@ -5958,7 +5968,15 @@ class TwitchEventSubWebSocketClient:
                             and session_generation == self._session_generation):
                         current = self.optional_subscription_status.get(name, {})
                         events = dict(current.get("events", {})) if isinstance(current, dict) else {}
+                        owned_specs = []
                         for spec in due:
+                            key = (name, spec["type"])
+                            retry = self._optional_retry_state.get(key, {})
+                            claim = claimed_retries.get(key, {}).get("token")
+                            if (type(retry) is not dict or claim is None
+                                    or retry.get("_claim_token") is not claim):
+                                continue
+                            owned_specs.append(spec)
                             event_type = spec["type"]
                             previous = events.get(event_type, {})
                             events[event_type] = {
@@ -5971,6 +5989,7 @@ class TwitchEventSubWebSocketClient:
                             self._optional_retry_state[key] = {
                                 **retry, "status": "blocked", "next_retry_at": 0.0,
                             }
+                            self._optional_retry_state[key].pop("_claim_token", None)
                             recovery_record = {
                                 "session_generation": session_generation,
                                 "family": name,
@@ -5993,19 +6012,20 @@ class TwitchEventSubWebSocketClient:
                             if len(self._optional_recovery_history_archive) > 128:
                                 del self._optional_recovery_history_archive[:-128]
                             self._persist_connection_history()
-                        event_states = [
-                            item.get("status") for item in events.values()
-                            if isinstance(item, dict)
-                        ]
-                        family_status = (
-                            "enabled" if event_states and all(item == "enabled" for item in event_states)
-                            else "partial" if any(item == "enabled" for item in event_states)
-                            else "unavailable"
-                        )
-                        self.optional_subscription_status[name] = {
-                            "status": family_status, "reason": type(exc).__name__,
-                            "events": events,
-                        }
+                        if owned_specs:
+                            event_states = [
+                                item.get("status") for item in events.values()
+                                if isinstance(item, dict)
+                            ]
+                            family_status = (
+                                "enabled" if event_states and all(item == "enabled" for item in event_states)
+                                else "partial" if any(item == "enabled" for item in event_states)
+                                else "unavailable"
+                            )
+                            self.optional_subscription_status[name] = {
+                                "status": family_status, "reason": type(exc).__name__,
+                                "events": events,
+                            }
                         broadcaster_families = BROADCASTER_EVENTSUB_HEALTH_FAMILIES
                         if name in broadcaster_families:
                             broadcaster_states = [
@@ -6036,9 +6056,14 @@ class TwitchEventSubWebSocketClient:
                         for spec in due:
                             key = (name, spec["type"])
                             retry = self._optional_retry_state.get(key, {})
+                            claim = claimed_retries.get(key, {}).get("token")
+                            if (type(retry) is not dict or claim is None
+                                    or retry.get("_claim_token") is not claim):
+                                continue
                             self._optional_retry_state[key] = {
                                 **retry, "status": "stopped", "next_retry_at": 0.0,
                             }
+                            self._optional_retry_state[key].pop("_claim_token", None)
                 raise
             except Exception as exc:
                 # A provider failure must flow through the normal bounded
