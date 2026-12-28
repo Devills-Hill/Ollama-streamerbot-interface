@@ -3627,6 +3627,19 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 self.assertEqual(details[participant_key], "viewer-1")
                 self.assertEqual(details["actor_identity"]["actor_id"], "viewer-1")
 
+    def test_subscription_gift_event_rejects_contradictory_false_gift_flag(self):
+        from provider_contracts import NormalizedEvent
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift",
+            channel_id="channel-1", account_id="channel-1", actor_id="gifter-1",
+            occurred_at="2026-12-28T12:10:00Z", delivery_id="sub-contradictory-gift",
+            data={"broadcaster_user_id": "channel-1", "user_id": "gifter-1",
+                  "tier": "1000", "is_gift": False},
+        )
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(event)
+
     def test_subscription_event_rejects_non_boolean_gift_flag(self):
         from provider_contracts import NormalizedEvent
         event = NormalizedEvent(
