@@ -1,3 +1,7 @@
+### Preserve focus when moving Native Actions sub-actions
+- The sub-action Move up/Move down controls now restore focus to the moved step heading after rerender, matching keyboard-arrow reordering and avoiding focus loss during repeated mouse or keyboard activation.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Add keyboard reordering for Native Actions triggers
 - Trigger headings now support ArrowUp and ArrowDown to reorder the selected trigger, matching the sub-action keyboard workflow. Focus returns to the moved trigger after rerender and the supported shortcuts are exposed to assistive technology.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
