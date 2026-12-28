@@ -1316,6 +1316,11 @@ class TwitchStreamMetadataValidationTests(TwitchHelixTests):
                 self._stream(tags=tags)
             self.assertTrue(self.response.closed)
 
+    def test_stream_lookup_disables_http_redirects(self):
+        self._stream()
+        self.assertFalse(self.session.calls[-1][2]["allow_redirects"])
+        self.assertTrue(self.response.closed)
+
     def test_stream_lookup_requires_live_stream_type(self):
         for stream_type in ("", "vod", "LIVE"):
             with self.subTest(stream_type=stream_type), self.assertRaises(TwitchHelixRequestError):
