@@ -5149,3 +5149,9 @@
 - Raid Action variables now retain the originating notice subtype and whether the raid came through Shared Chat, in addition to the validated raider, target broadcaster and viewer count.
 - Unraid chat notifications expose an explicit `isUnraid` flag and are selectable through the notice-type filter; no raider or viewer data is fabricated for an unraid notice.
 - Added focused regression coverage for Shared Chat raid projection and unraid notice projection. Tests added, not executed.
+
+
+### Core Action argument executor startup repair
+- Restored the missing `core.arguments.get-or-empty` and `core.arguments.copy-or-default` executor implementations referenced by the Core registry.
+- Both operations validate their configuration, respect cancellation, and report whether the source argument existed; missing values use the documented empty/default fallback.
+- Host runtime verification pending; tests not executed.
