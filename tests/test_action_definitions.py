@@ -30,6 +30,19 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_sub_counter_rollover_trigger_validates_crossing_filters(self):
+        item = sample_action()
+        item["triggers"] = [{"id": "rollover", "type": "sub_counter.rollover", "enabled": True,
+                             "config": {"channel_id": "100", "minimum_crossings": 2,
+                                        "maximum_crossings": 4, "minimum_rollover_count": 3}}]
+        validated = validate_action_definition(item)
+        self.assertEqual(validated["triggers"][0]["config"]["minimum_crossings"], 2)
+        invalid = sample_action()
+        invalid["triggers"] = [{"id": "rollover", "type": "sub_counter.rollover", "enabled": True,
+                                "config": {"minimum_crossings": 5, "maximum_crossings": 2}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
     def test_subscription_trigger_accepts_gift_bomb_and_upgrade_event_filters(self):
         event_types = [
             "channel.subscribe", "channel.subscription.gift",
