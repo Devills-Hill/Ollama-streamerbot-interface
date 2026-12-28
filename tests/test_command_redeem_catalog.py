@@ -105,6 +105,20 @@ class CommandCatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_command_catalog([{"id": [], "name": "!hello"}])
 
+    def test_command_names_reject_control_characters_and_invalid_unicode(self):
+        for name in ("!hello\\nworld", "!hello\\x7f", "!hello\\ud800"):
+            with self.subTest(name=repr(name)), self.assertRaises(ValueError):
+                normalize_command_catalog([{"id": "cmd-1", "name": name}])
+
+    def test_command_names_and_provider_ids_require_plain_strings(self):
+        class TextSubclass(str):
+            pass
+
+        with self.assertRaises(ValueError):
+            normalize_command_catalog([{"id": "cmd-1", "name": TextSubclass("!hello")}])
+        with self.assertRaises(ValueError):
+            normalize_command_catalog([{"id": TextSubclass("cmd-1"), "name": "!hello"}])
+
 
 if __name__ == "__main__":
     unittest.main()
