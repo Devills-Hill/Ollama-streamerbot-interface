@@ -2175,7 +2175,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.provider_registry.report_lifecycle_state.assert_not_called()
         self.assertEqual(
             thread_factory.call_args.kwargs["args"],
-            (6, "original-account"),
+            (6, "original-account", original),
         )
         runtime.native_action_service.shutdown()
 
