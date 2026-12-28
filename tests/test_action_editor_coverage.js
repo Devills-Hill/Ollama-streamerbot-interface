@@ -249,3 +249,15 @@ test("bulk selection controls reflect available and selected rows", () => {
   assert.ok(controls.includes('"Select all ("+total+")"') && controls.includes('"Clear selection ("+count+")"'),
     "selection controls must expose live row and selection counts");
 });
+
+
+test("bulk select and clear preserve focus on the next available control", () => {
+  const start = dashboard.indexOf("const bindBulkControls=");
+  const end = dashboard.indexOf("const regenerateClipboardIds=", start);
+  const controls = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(controls, "", "bulk control bindings must be discoverable");
+  assert.ok(controls.includes('renderDetail();requestAnimationFrame(()=>byId("actions-"+kind+"-clear-selection")?.focus())'),
+    "select-all must move focus to the enabled clear-selection control after rerender");
+  assert.ok(controls.includes('selectionSet(kind).clear();renderDetail();requestAnimationFrame(()=>byId("actions-"+kind+"-select-all")?.focus())'),
+    "clear-selection must return focus to select-all after rerender");
+});
