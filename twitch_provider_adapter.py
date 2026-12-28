@@ -237,17 +237,31 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         normalized_notice_type = notice_type.casefold() if isinstance(notice_type, str) else None
         subscription_notice_data = notice_data
         upgrade_metadata = None
+        nested_notice_metadata = None
+        nested_notice_key = None
+        if normalized_notice_type in subscription_notice_types and normalized_notice_type.startswith("shared_chat_"):
+            nested_notice_key = normalized_notice_type
+            nested_notice_metadata = notice_data.get(nested_notice_key)
+            if not isinstance(nested_notice_metadata, dict):
+                raise ValueError(
+                    "Normalized Twitch shared-chat subscription notice metadata is invalid."
+                )
+            subscription_notice_data = dict(notice_data)
+            for key, value in nested_notice_metadata.items():
+                if key in subscription_notice_data and subscription_notice_data[key] != value:
+                    raise ValueError(
+                        f"Normalized Twitch shared-chat subscription has conflicting {key} metadata."
+                    )
+                subscription_notice_data[key] = value
         if normalized_notice_type in {
                 "gift_paid_upgrade", "shared_chat_gift_paid_upgrade"}:
-            upgrade_metadata = notice_data.get(
-                "shared_chat_gift_paid_upgrade"
-                if normalized_notice_type.startswith("shared_chat_") else "gift_paid_upgrade"
+            upgrade_metadata = nested_notice_metadata if nested_notice_metadata is not None else notice_data.get(
+                "gift_paid_upgrade"
             )
         elif normalized_notice_type in {
                 "prime_paid_upgrade", "shared_chat_prime_paid_upgrade"}:
-            upgrade_metadata = notice_data.get(
-                "shared_chat_prime_paid_upgrade"
-                if normalized_notice_type.startswith("shared_chat_") else "prime_paid_upgrade"
+            upgrade_metadata = nested_notice_metadata if nested_notice_metadata is not None else notice_data.get(
+                "prime_paid_upgrade"
             )
         upgrade_notice_types = {
             "gift_paid_upgrade", "shared_chat_gift_paid_upgrade",
@@ -283,7 +297,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     or upgrade_metadata["sub_tier"] not in {"1000", "2000", "3000"}):
                 raise ValueError("Normalized Twitch Prime upgrade has invalid sub_tier.")
         if upgrade_metadata is not None:
-            subscription_notice_data = dict(notice_data)
+            if nested_notice_metadata is None:
+                subscription_notice_data = dict(notice_data)
             for key, value in upgrade_metadata.items():
                 if key in subscription_notice_data and subscription_notice_data[key] != value:
                     raise ValueError(
