@@ -4384,7 +4384,7 @@ class TwitchEventSubWebSocketClient:
         required_retry_queued = int(
             required_subscription_status.get("status") == "unavailable"
             and type(required_chat_retry_state.get("status")) is str
-                and required_chat_retry_state.get("status") in {"manual_pending", "scheduled", "running"}
+            and required_chat_retry_state.get("status") in {"manual_pending", "scheduled", "running"}
         )
         if required_retry_queued and retry_clock_available:
             try:
@@ -6340,7 +6340,6 @@ class TwitchEventSubWebSocketClient:
                         retry["status"] = "exhausted"
                         continue
                     if (type(retry.get("status")) is str
-                        and type(retry.get("status")) is str
                             and retry.get("status") in {"manual_pending", "scheduled"}
                             and now >= retry.get("next_retry_at", now + 30.0)):
                         retry["status"] = "running"
@@ -6782,6 +6781,7 @@ class TwitchEventSubWebSocketClient:
                     if retry is None:
                         return True
                     if (type(retry) is dict
+                            and type(retry.get("status")) is str
                             and retry.get("status") in {"manual_pending", "scheduled"}
                             and self._retry_deadline_reached(now, retry, now + 30.0)):
                         return True
@@ -6795,6 +6795,7 @@ class TwitchEventSubWebSocketClient:
             return (
                 type(status) is dict and status.get("status") == "unavailable"
                 and type(retry) is dict
+                and type(retry.get("status")) is str
                 and retry.get("status") in {"manual_pending", "scheduled"}
                 and self._retry_deadline_reached(now, retry, 0.0)
             )
