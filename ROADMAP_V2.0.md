@@ -6337,3 +6337,7 @@
 ### Native Twitch optional retry deadline safety
 - Optional retry claims now use the shared finite-number deadline validator instead of comparing an untrusted deadline directly. Corrupt deadline values are treated as due, consistent with scheduler diagnostics, rather than raising TypeError and killing the recovery worker.
 - Added a scheduler-level regression proving an optional contract with a malformed deadline is still claimed safely. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch malformed retry wakeup
+- The optional retry due-check now wakes the EventSub scheduler when an unavailable subscription has a malformed retry record. Previously the worker could skip the scheduler entirely, leaving the malformed record unrepaired indefinitely despite the scheduler's new repair logic.
+- Added a due-check regression proving a malformed record is considered actionable. Test added; not executed in this remote GitHub editing session.
