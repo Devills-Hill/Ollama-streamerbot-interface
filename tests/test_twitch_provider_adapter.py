@@ -2614,6 +2614,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._websocket.set_redemption_recovery_progress.assert_not_called()
             self.assertIsNone(adapter._redemption_status_store.get(
                 "123", "not-admitted"))
+            self.assertIsNone(
+                adapter._redemption_status_store.overflow_recovery_last_reward_id()
+            )
 
     def test_runtime_health_summarizes_subscription_retry_outcomes(self):
         with tempfile.TemporaryDirectory() as root:
@@ -2978,6 +2981,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertIn("shutdown_requested", result["partial_reasons"])
             adapter._websocket.set_redemption_recovery_progress.assert_not_called()
             adapter.list_custom_reward_redemptions_page.assert_called_once()
+            self.assertIsNone(
+                adapter._redemption_status_store.overflow_recovery_last_reward_id()
+            )
 
     def test_overflow_recovery_follows_bounded_helix_cursor_pages(self):
         with tempfile.TemporaryDirectory() as root:
