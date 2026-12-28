@@ -802,6 +802,16 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(states, [(False, False), (False, False)])
         self.assertEqual(client._last_activity, 250.0)
 
+    def test_status_callback_runs_outside_status_lock(self):
+        lock_states = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            on_status=lambda *_args: lock_states.append(client._status_lock._is_owned()),
+        )
+        self.assertTrue(client._set_state("connecting"))
+        self.assertEqual(lock_states, [False])
+
     def test_notification_decoded_before_stop_is_not_admitted_after_shutdown(self):
         admitted = []
         client = TwitchEventSubWebSocketClient(
