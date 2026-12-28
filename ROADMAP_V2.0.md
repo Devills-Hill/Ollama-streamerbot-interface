@@ -4059,3 +4059,5 @@
 - Optional EventSub subscription health now requires the confirmed matched/created record to carry the same subscription ID and exact requested type, version and condition; mismatched records fail closed.
 
 - EventSub reconciliation now rejects duplicate desired-outcome signatures, reused subscription IDs, unsupported outcome statuses and malformed record collections before health is reported.
+
+- Optional EventSub status publication now fails closed when reconciliation omits explicit per-subscription outcomes or returns an invalid family status map; no malformed result can fall through to an enabled status.
