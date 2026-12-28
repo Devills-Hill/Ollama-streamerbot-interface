@@ -3008,3 +3008,8 @@
 
 - Extended the shared command/redeem input normalizer to redact common bare domains and optional paths (for example, example.org/path) in addition to scheme-prefixed and www links. Email redaction remains a separate pass so email domains are not misclassified as links.
 - Expanded the native Twitch reward regression to cover bare-domain URLs. Test added, not executed.
+
+## 2026-12-28 — Recover bulk redemption controls after unexpected client failures
+
+- Wrapped the bulk fulfil/cancel workflow in a guaranteed cleanup path. Unexpected errors now restore the busy state and re-enable visible-row selection controls instead of leaving the redemption panel permanently locked; the UI also warns operators to inspect remote state before retrying.
+- JavaScript verification was not run in this remote-only workflow.
