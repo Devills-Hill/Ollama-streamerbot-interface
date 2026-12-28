@@ -4011,7 +4011,17 @@ class TwitchEventSubWebSocketClient:
                     subscription_inventory["unknown"] += 1
         subscription_inventory["revocations_observed"] = len(subscription_revocations)
 
-        now = self._clock()
+        try:
+            now = self._clock()
+            if (isinstance(now, bool) or not isinstance(now, (int, float))
+                    or not math.isfinite(now)):
+                raise ValueError("invalid monotonic clock value")
+            retry_clock_available = True
+        except Exception:
+            # Diagnostics must remain readable even when an injected clock
+            # fails. Do not invent retry countdowns without a valid timebase.
+            now = 0.0
+            retry_clock_available = False
         optional_retry_deadlines = []
         optional_retry_queued = 0
         optional_unavailable_count = 0
@@ -4053,15 +4063,18 @@ class TwitchEventSubWebSocketClient:
                         retry_deadline = now
                     if not math.isfinite(retry_deadline):
                         retry_deadline = now
-                    retry_in = max(0.0, retry_deadline - now)
-                    optional_retry_deadlines.append(retry_in)
-                    retry_detail["next_retry_in"] = round(retry_in, 2)
+                    if retry_clock_available:
+                        retry_in = max(0.0, retry_deadline - now)
+                        optional_retry_deadlines.append(retry_in)
+                        retry_detail["next_retry_in"] = round(retry_in, 2)
+                    else:
+                        retry_detail["next_retry_in"] = None
                 optional_retry_details[f"{family}:{event_type}"] = retry_detail
         required_retry_queued = int(
             required_subscription_status.get("status") == "unavailable"
             and required_chat_retry_state.get("status") in {"manual_pending", "scheduled"}
         )
-        if required_retry_queued:
+        if required_retry_queued and retry_clock_available:
             try:
                 required_retry_deadline = float(required_chat_retry_state.get("next_retry_at", now))
             except (TypeError, ValueError, OverflowError):
@@ -4253,6 +4266,7 @@ class TwitchEventSubWebSocketClient:
                 "required_next_retry_in": required_retry_in,
                 "required_status": required_chat_retry_state.get("status", "idle"),
                 "optional_next_retry_in": min(optional_retry_deadlines) if optional_retry_deadlines else None,
+                "clock_available": retry_clock_available,
                 "metrics": retry_scheduler_metrics,
             },
             "subscription_revocations": subscription_revocations,

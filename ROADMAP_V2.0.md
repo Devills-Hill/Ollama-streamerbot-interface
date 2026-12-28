@@ -1,3 +1,9 @@
+## 2026-12-28 — Keep EventSub diagnostics available during clock failure
+
+- Guarded the diagnostics time sample against exceptions, booleans and non-finite values.
+- Retry countdowns are now reported as unknown when the monotonic timebase is unavailable, rather than failing the entire diagnostics request or inventing a misleading countdown.
+- Added an explicit retry-scheduler `clock_available` signal and regression coverage. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Avoid redundant EventSub retry clock reads
 
 - Notification retry deadlines now reuse the already captured monotonic loop timestamp rather than calling the injected clock again after consumer callback work.

@@ -2380,6 +2380,13 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubTransientError):
             self.client._read_json(ClosedSocket())
 
+    def test_diagnostics_remain_available_when_retry_clock_fails(self):
+        self.client._clock = lambda: (_ for _ in ()).throw(RuntimeError("clock unavailable"))
+        diagnostics = self.client.diagnostics()
+        self.assertFalse(diagnostics["retry_scheduler"]["clock_available"])
+        self.assertIsNone(diagnostics["retry_scheduler"]["required_next_retry_in"])
+        self.assertIsNone(diagnostics["retry_scheduler"]["optional_next_retry_in"])
+
     def test_diagnostics_expose_bounded_notification_deduplication_metrics(self):
         frame = self.frame()
         self.client._handle_frame(frame)
