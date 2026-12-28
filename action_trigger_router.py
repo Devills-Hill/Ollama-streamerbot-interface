@@ -1504,7 +1504,11 @@ class NativeActionTriggerRouter:
                 if "maximum_bits" in config and bits > config["maximum_bits"]:
                     return False
         if trigger.get("type") == "chat.command":
-            text = event.data.get("text")
+            # Native Twitch EventSub stores the normalized chat body in message.
+            # Keep text as a compatibility fallback for older provider fixtures.
+            text = event.data.get("message")
+            if text is None:
+                text = event.data.get("text")
             command = config.get("command")
             aliases = config.get("commands")
             if ("case_sensitive" in config and not isinstance(config["case_sensitive"], bool)):
