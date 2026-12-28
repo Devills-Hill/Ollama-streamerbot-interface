@@ -2492,7 +2492,6 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
 
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.variables.to-argument", variable_to_argument)
-    registry.register("core.arguments.to-variable", argument_to_variable)
     registry.register("core.arguments.get-or-empty", argument_get_or_empty)
     registry.register("core.arguments.copy-or-default", argument_copy_or_default)
     registry.register("core.variables.get-or-default", variable_get_or_default)
@@ -2523,7 +2522,6 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"name": name, "deleted": deleted}, has_result=True)
 
     registry.register("core.variables.copy", copy_variable)
-    registry.register("core.variables.delete", delete_variable)
     registry.register("core.json.object-keys", get_object_keys)
     registry.register("core.json.object-size", get_object_size)
     registry.register("core.json.object-has-key", object_has_key)
