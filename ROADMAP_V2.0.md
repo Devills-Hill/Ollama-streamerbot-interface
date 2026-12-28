@@ -4049,3 +4049,5 @@
 
 - Both reservation and read-only inspection now validate exact bounded cooldown/rate values before calling the injected clock as well as before permission resolution. Invalid configuration cannot trigger clock or authorization callback side effects.
 - Added regression coverage asserting malformed cooldown configuration short-circuits both callbacks across both code paths. Static ordering checks passed; Python tests were not executed remotely.
+
+- Hardened AutoMod EventSub normalization: reject custom mapping/string/integer subclasses in participant details, message bodies, decision statuses and hold levels before event dispatch.
