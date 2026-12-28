@@ -1,3 +1,9 @@
+## 2026-12-28 — Canonicalize profile backup integrity checks
+
+- SHA-256 now covers a deterministic, recursively key-sorted JSON representation of the profile array, so harmless object-key reordering by editors or other JSON tools does not invalidate a backup.
+- Schema-v2 integrity metadata identifies the canonicalization scope; imports reject unsupported or missing scopes rather than silently verifying a different representation.
+- Schema-v1 imports remain compatible. Browser tests were not run in this remote editing session.
+
 ## 2026-12-28 — Add integrity verification to profile backups
 
 - New dashboard exports use a SHA-256 digest over the exact serialized profile array and identify the backup as schema version 2.
