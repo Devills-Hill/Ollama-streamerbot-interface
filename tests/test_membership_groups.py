@@ -20,6 +20,20 @@ class MembershipGroupTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,"revision conflict"):
    self.store.remove_member("regulars",**self.ident(),expected_revision=rev)
   self.assertTrue(self.store.contains("regulars",**self.ident()))
+ def test_stale_revision_rejected_for_noop_mutations(self):
+  self.store.add_member("regulars",**self.ident())
+  stale=self.store.snapshot()["revision"]-1
+  with self.assertRaisesRegex(ValueError,"revision conflict"):
+   self.store.add_member("regulars",**self.ident(),expected_revision=stale)
+  with self.assertRaisesRegex(ValueError,"revision conflict"):
+   self.store.remove_member("regulars",**self.ident(user_id="missing"),expected_revision=stale)
+  with self.assertRaisesRegex(ValueError,"revision conflict"):
+   self.store.rename_group("regulars","Regulars",expected_revision=stale)
+  self.store.create_group("Empty",group_id="empty")
+  stale=self.store.snapshot()["revision"]-1
+  with self.assertRaisesRegex(ValueError,"revision conflict"):
+   self.store.clear_members("empty",expected_revision=stale)
+
  def test_restart_and_private_permissions(self):
   self.store.add_member("regulars",**self.ident())
   self.assertEqual(self.path.stat().st_mode&0o777,0o600)
