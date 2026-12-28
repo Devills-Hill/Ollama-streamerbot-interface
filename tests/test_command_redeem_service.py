@@ -104,6 +104,29 @@ class NativeDispatchServiceTests(unittest.TestCase):
                          (False, "invalid_normalized_event"))
         self.assertEqual(service.queue.size, 0)
 
+
+    def test_reward_status_sync_rejects_malformed_status_before_storage(self):
+        class StatusStore:
+            def __init__(self):
+                self.calls = []
+            def apply_update(self, **kwargs):
+                self.calls.append(kwargs)
+                return "applied"
+
+        for status in (["fulfilled"], {"status": "fulfilled"}, None, "unfulfilled"):
+            with self.subTest(status=status):
+                store = StatusStore()
+                service = NativeDispatchService()
+                context = {
+                    "channel": "12345", "provider_redemption_id": "redemption-1",
+                    "status": status, "updated_at": "2026-12-28T10:01:00Z",
+                }
+                self.assertEqual(service.sync_twitch_reward_status(
+                    "status-delivery", {"id": "42000"}, context, store),
+                    (False, "invalid_redemption_update"))
+                self.assertEqual(store.calls, [])
+
+
     def test_twitch_status_update_is_persisted_without_dispatching_redeem(self):
         from twitch_redemption_status import TwitchRedemptionStatusStore
 
