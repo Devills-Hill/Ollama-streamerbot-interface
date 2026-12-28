@@ -1136,15 +1136,31 @@ class NativeDispatchService:
                                 self._safe_retry_grants.pop(expired_id, None)
                                 self._safe_retry_expired_count += 1
                             if len(self._safe_retry_grants) >= 512:
-                                oldest_id = min(self._safe_retry_grants,
-                                                key=lambda key: self._safe_retry_grants[key][2])
-                                self._safe_retry_grants.pop(oldest_id, None)
-                                self._safe_retry_evicted_count += 1
-                            self._safe_retry_grants[result_event_id] = (
-                                kind, profile_id, now + 600.0,
-                                outcome.get("retry_profile"), outcome.get("retry_context"),
-                                str(result)[:80],
-                            )
+                                evictable = [
+                                    key for key in self._safe_retry_grants
+                                    if key not in self._safe_retry_inflight
+                                ]
+                                if evictable:
+                                    oldest_id = min(
+                                        evictable,
+                                        key=lambda key: self._safe_retry_grants[key][2],
+                                    )
+                                    self._safe_retry_grants.pop(oldest_id, None)
+                                    self._safe_retry_evicted_count += 1
+                                else:
+                                    # Never revoke a grant while its retry is
+                                    # being submitted. If every retained grant
+                                    # is in flight, drop only this new grant.
+                                    self._safe_retry_evicted_count += 1
+                                    evictable = None
+                            else:
+                                evictable = True
+                            if evictable is not None:
+                                self._safe_retry_grants[result_event_id] = (
+                                    kind, profile_id, now + 600.0,
+                                    outcome.get("retry_profile"), outcome.get("retry_context"),
+                                    str(result)[:80],
+                                )
         processed_profile = outcome.get("profile")
         if processed_profile is not None:
             self._record_diagnostic(processed_profile, str(result),
