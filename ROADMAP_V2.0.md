@@ -1,4 +1,4 @@
-## 2026-12-28 — Refresh Twitch cursor recency on checkpoint replay
+## 2026-12-28 — Add a prominent Twitch connection entry point\n\n- Added a primary Connect to Twitch card at the top of Stream connection settings. It checks whether Twitch application credentials are configured, directs the operator to the credential fields when missing, and starts the existing bot-account OAuth flow when ready. It reports an existing bot grant and reminds the operator that broadcaster authorization is separate. Browser verification pending.\n\n## 2026-12-28 — Refresh Twitch cursor recency on checkpoint replay
 
 - Corrected LRU retention so replaying an active reward checkpoint refreshes its cursor position even when the pagination offset is unchanged, while avoiding a disk write when the cursor is already most-recently-used and its offset is unchanged. This prevents active rewards from being evicted merely because their offsets did not advance.
 - Added a regression test that replays an unchanged cursor at capacity, then inserts another reward and verifies the active cursor survives. Test added; not executed in this remote GitHub editing session.
