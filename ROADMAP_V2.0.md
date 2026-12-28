@@ -1,3 +1,7 @@
+## 2026-12-28 — Remove duplicate Native Action registration
+
+- Removed the shadowed `core.json.object-values` registration so the single stricter implementation is consistently selected. The duplicate previously caused the earlier implementation to be silently overwritten during registry construction.
+
 ## 2026-12-28 — Strict profile records at Twitch reward resolution
 
 - Reward profile lookup now accepts only plain dictionary records, avoiding execution of custom mapping overrides while resolving a provider redemption.
