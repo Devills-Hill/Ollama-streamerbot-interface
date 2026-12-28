@@ -4166,6 +4166,33 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         self.assertNotIn("next_retry_in", retry)
         self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
 
+    def test_retry_attempt_normalization_rejects_bool_and_custom_mappings(self):
+        normalize = TwitchEventSubWebSocketClient._safe_retry_attempts
+
+        class HostileDict(dict):
+            def get(self, *_args, **_kwargs):
+                raise AssertionError("custom retry mapping must not be accessed")
+
+        self.assertEqual(normalize({"attempts": True}), 0)
+        self.assertEqual(normalize({"attempts": 2.5}), 0)
+        self.assertEqual(normalize(HostileDict({"attempts": 4})), 0)
+        self.assertEqual(normalize({"attempts": 4}, maximum=True), 4)
+
+    def test_retry_deadline_requires_plain_finite_numeric_values(self):
+        due = TwitchEventSubWebSocketClient._retry_deadline_reached
+
+        class HostileDict(dict):
+            def get(self, *_args, **_kwargs):
+                raise AssertionError("custom retry mapping must not be accessed")
+
+        self.assertTrue(due(10, {"next_retry_at": True}, 0))
+        self.assertTrue(due(10, {"next_retry_at": "9"}, 0))
+        self.assertTrue(due(10, HostileDict({"next_retry_at": 0}), 0))
+        self.assertTrue(due(True, {"next_retry_at": 0}, 0))
+        self.assertTrue(due(10, {"next_retry_at": float("inf")}, 0))
+        self.assertTrue(due(10, {"next_retry_at": 10}, 0))
+        self.assertFalse(due(9, {"next_retry_at": 10}, 0))
+
     def test_retry_attempt_normalization_handles_malformed_counters(self):
         normalize = TwitchEventSubWebSocketClient._safe_retry_attempts
         self.assertEqual(normalize({"attempts": "bad"}), 0)
