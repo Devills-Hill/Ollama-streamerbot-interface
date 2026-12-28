@@ -2489,6 +2489,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Location", "/" + query)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Set-Cookie", clear_session_cookie_header(secure=TWITCH_OAUTH_COOKIE_SECURE))
         self.send_header("Content-Length", "0")
         self.end_headers()
 
