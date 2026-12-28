@@ -6471,3 +6471,7 @@
 ### Opaque Twitch chat message IDs in delete Actions
 - `twitch.chat.message.delete` no longer assumes chat message IDs are numeric or limited to 32 characters. The validator now accepts bounded opaque IDs up to 256 characters, while rejecting whitespace, control characters, missing IDs, oversized values, and unsupported fields. This supports EventSub/Helix message identifiers without weakening input bounds.
 - Updated regression coverage to accept a non-numeric opaque identifier and reject malformed/oversized values. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch AutoMod trigger dispatch
+- Fixed a runtime shape mismatch that silently prevented normalized provider-adapter AutoMod events from reaching Native Actions. The runtime previously required a nested `data.automod` object, while the adapter emits the normalized AutoMod fields directly under `data`. Event detection and dispatch now accept the adapter's flat envelope and preserve compatibility with the older nested form.
+- Added a runtime regression that feeds the flat AutoMod-held envelope and asserts a normalized `automod.message.hold` event reaches Native Actions with the message, user, channel, and hold metadata intact. Test added; not executed in this remote GitHub editing session.
