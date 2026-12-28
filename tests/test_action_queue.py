@@ -1824,9 +1824,9 @@ class ClearPendingJournalResponsivenessTests(unittest.TestCase):
         journal = BlockingJournal()
         scheduler = ActionQueueScheduler(invocation_journal=journal)
         try:
-            job_id = scheduler.submit("pending", lambda cancel: None)
-            # Pause the queue before the worker can claim the pending invocation.
+            # Pause before submission so the worker cannot race the test setup.
             scheduler.pause()
+            job_id = scheduler.submit("pending", lambda cancel: None)
             result = []
             clearer = threading.Thread(target=lambda: result.append(scheduler.clear_pending()))
             clearer.start()
