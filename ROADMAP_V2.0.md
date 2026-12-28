@@ -1,3 +1,8 @@
+## 2026-12-28 — Sanitize Twitch reward titles
+
+- Reward titles now pass through the same URL, domain and email redaction as other untrusted Twitch text before entering command context, prompts, history or action handlers.
+- Added a dispatch-level regression for email-like reward titles. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce strict reward status identity types
 
 - Twitch redemption status synchronization now rejects custom reward mappings, reward-ID string subclasses and broadcaster-ID string subclasses before storage access.
