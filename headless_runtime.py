@@ -4837,9 +4837,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             if generation != self.session_generation or self.stop_event.is_set():
                 return []
-            return self.native_action_service.dispatch_event(
+            job_ids = self.native_action_service.dispatch_event(
                 event, safety_check=safety_check,
             )
+        if job_ids:
+            event_type = event.event_type if isinstance(event.event_type, str) else "provider event"
+            self._record_activity(
+                f"Native action event {event_type[:64]} queued {len(job_ids)} action(s).",
+                category="action",
+            )
+        return job_ids
 
     def _handle_event(self, event: dict[str, Any], generation: int) -> None:
         source = str(event.get("source") or "")
