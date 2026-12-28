@@ -1,3 +1,8 @@
+## 2026-12-28 — Normalize lowercase UTC timestamps in status ordering
+
+- Fixed redemption status timestamp comparison to normalize a trailing lowercase `z` as UTC, matching the native dispatch boundary's accepted ISO-8601 forms. This prevents a valid lowercase-Z update from being misclassified as unordered and ignored behind a newer timestamp.
+- Added a regression test proving older updates remain stale across mixed lowercase/uppercase UTC suffixes. Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Validate Twitch redemption status update timestamps
 
 - The native redemption-status synchronization boundary now accepts only valid ISO-8601 timestamps with explicit timezone offsets when `updated_at` is supplied. Invalid, date-only and timezone-naive values are rejected before the status store is called; empty timestamps remain supported for unordered legacy updates.
