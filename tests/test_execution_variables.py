@@ -245,6 +245,18 @@ class DottedExecutionValueLookupTests(unittest.TestCase):
         self.assertFalse(resolve_value("event.data.missing", arguments, variables).found)
         self.assertFalse(resolve_value("event.data.items.999999999", arguments, variables).found)
 
+
+    def test_array_path_indexes_require_canonical_decimal_notation(self):
+        arguments = ExecutionArgumentStack({
+            "event": {"items": ["zero", "one", "two"]},
+        })
+        variables = ExecutionVariableScope()
+        self.assertEqual(resolve_value("event.items.0", arguments, variables).value, "zero")
+        self.assertEqual(resolve_value("event.items.2", arguments, variables).value, "two")
+        self.assertFalse(resolve_value("event.items.00", arguments, variables).found)
+        self.assertFalse(resolve_value("event.items.01", arguments, variables).found)
+        self.assertFalse(resolve_value("event.items.+1", arguments, variables).found)
+
     def test_interpolation_supports_nested_twitch_event_values(self):
         arguments = ExecutionArgumentStack({
             "event": {"guest_user_name": "Guest", "meta": {"event_type": "channel.guest_star_guest.update"}},
