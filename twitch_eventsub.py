@@ -5931,6 +5931,7 @@ class TwitchEventSubWebSocketClient:
                     # Exceptions have ambiguous side effects; never retry them.
                     self._notification_pending_admissions.pop(delivery_key, None)
                     self._notification_callback_errors += 1
+                    self._notification_rejected += 1
                     self._persist_connection_history()
                     continue
                 if admitted is False:
