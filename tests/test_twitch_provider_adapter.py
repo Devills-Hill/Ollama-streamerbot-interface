@@ -5531,6 +5531,46 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             },
         )
 
+    def test_subscription_recipient_and_subscriber_aliases_are_reconciled(self):
+        event = self.make_event(
+            False,
+            {
+                "recipient_user_id": "subscriber-1",
+                "recipient_user_login": "viewer",
+                "subscriber_user_id": "subscriber-1",
+                "subscriber_user_login": "VIEWER",
+            },
+            notice_type="sub",
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        details = mapped["data"]["notice_data"]
+        self.assertEqual(details["recipient"]["userId"], "subscriber-1")
+        self.assertEqual(details["subscriber"]["userId"], "subscriber-1")
+        self.assertEqual(details["subscriber"]["userLogin"], "viewer")
+
+    def test_subscription_rejects_conflicting_recipient_and_subscriber_aliases(self):
+        event = self.make_event(
+            False,
+            {
+                "recipient_user_id": "subscriber-1",
+                "subscriber_user_id": "subscriber-2",
+            },
+            notice_type="sub_gift",
+        )
+        with self.assertRaisesRegex(ValueError, "identities conflict"):
+            normalized_twitch_event_to_runtime(event)
+
+    def test_subscription_subscriber_alias_is_preserved_without_recipient(self):
+        event = self.make_event(
+            False,
+            {"subscriber_user_id": "subscriber-3", "subscriber_user_name": "Subscriber"},
+            notice_type="resub",
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        details = mapped["data"]["notice_data"]
+        self.assertEqual(details["subscriber"]["userId"], "subscriber-3")
+        self.assertEqual(details["recipient"]["userId"], "subscriber-3")
+
     def test_chat_notification_rejects_partial_recipient_and_gifter_identity(self):
         for role in ("recipient", "gifter"):
             for field, value in (("user_login", "viewer"), ("user_name", "Viewer")):
