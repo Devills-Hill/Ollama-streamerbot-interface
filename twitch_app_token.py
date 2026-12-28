@@ -117,8 +117,8 @@ class TwitchAppTokenProvider:
 
             self._token = token
             # Anchor expiry to the timestamp sampled before the HTTP request. A
- # second injected-clock read could fail after Twitch has issued a token.
- # Anchoring earlier is conservative by the duration of the request.
- self._expires_at = now + expires_in - _EXPIRY_SKEW_SECONDS
+            # second injected-clock read could fail after Twitch has issued a token.
+            # Anchoring earlier is conservative by the duration of the request.
+            self._expires_at = now + expires_in - _EXPIRY_SKEW_SECONDS
             self._credential_fingerprint = fingerprint
             return token
