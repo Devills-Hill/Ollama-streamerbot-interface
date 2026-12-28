@@ -4496,6 +4496,27 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
 
+    def test_durable_history_rejects_malformed_or_naive_transition_timestamps(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        invalid_timestamps = ["not-a-timestamp", "2026-12-26T12:00:00", ""]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            for timestamp in invalid_timestamps:
+                path.write_text(json.dumps({
+                    "schema_version": 1,
+                    "records": [{
+                        "at": timestamp, "from": "stopped", "to": "connected",
+                        "category": "recovered",
+                    }],
+                }), encoding="utf-8")
+                client = self.make_client(history_path=path)
+                diagnostic = client.diagnostics()
+                self.assertEqual(diagnostic["connection_history"], [])
+                self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+                self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_record")
+
     def test_invalid_required_chat_history_does_not_partially_restore_state(self):
         import json
         import tempfile
