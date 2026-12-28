@@ -686,6 +686,9 @@ async function loadHistory(profileId,offset=0){
  const currentLoad=++historyLoadToken;
  const anchor=$("commands-redeems-preview-result");if(!anchor)return;
  historyOffset=offset;
+ const operationProfileId=profileId,operationOutcome=historyOutcome;
+ const historyIsCurrent=()=>currentLoad===historyLoadToken
+  &&operationProfileId===profileId&&operationOutcome===historyOutcome;
  let panel=$("commands-redeems-history");
  if(!panel){panel=document.createElement("section");panel.id="commands-redeems-history";panel.className="card";panel.style.marginTop="12px";anchor.parentElement.append(panel);}
  panel.replaceChildren();
@@ -696,21 +699,31 @@ async function loadHistory(profileId,offset=0){
  [["","All outcomes"],["admitted","Admitted"],["dispatched_to_handler","Dispatched"],["output_blocked","Output blocked"],["suppressed","Suppressed"],["handler_failed","Handler failed"],["rng_failed","RNG failed"],["rng_unavailable","RNG unavailable"],["reservation_lost","Reservation lost"],["queue_full","Queue full"],["duplicate","Duplicate"],["invalid_profile","Invalid profile"],["unmatched_or_ambiguous","Unmatched / ambiguous"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;filter.append(option)});
  filter.value=historyOutcome;filter.onchange=()=>{historyOutcome=filter.value;loadHistory(profileId,0)};filterWrap.append(filter);controls.append(filterWrap);
  const clear=document.createElement("button");clear.type="button";clear.className="secondary";clear.textContent="Delete this profile's history";
- clear.onclick=async()=>{if(busy||!confirm("Permanently delete retained dispatch history for this profile?"))return;busy=true;clear.disabled=true;
-  try{const result=await api("/api/v1/commands-redeems/history/delete",{method:"POST",body:JSON.stringify({profile_id:profileId,expected_revision:historyRevision})});historyRevision=result.revision;status("Deleted "+result.removed+" history record(s).");await loadHistory(profileId,0);}
-  catch(error){status("History was not deleted. Refresh and retry if appropriate. "+error.message);clear.disabled=false;}
+ clear.onclick=async()=>{
+  if(busy||!historyIsCurrent()||!confirm("Permanently delete retained dispatch history for this profile?"))return;
+  busy=true;clear.disabled=true;
+  try{
+   const result=await api("/api/v1/commands-redeems/history/delete",{method:"POST",body:JSON.stringify({profile_id:operationProfileId,expected_revision:historyRevision})});
+   if(!historyIsCurrent())return;
+   historyRevision=result.revision;status("Deleted "+result.removed+" history record(s).");await loadHistory(operationProfileId,0);
+  }catch(error){if(historyIsCurrent()){status("History was not deleted. Refresh and retry if appropriate. "+error.message);clear.disabled=false;}}
   finally{busy=false;}
  };controls.append(clear);
  const clearAll=document.createElement("button");clearAll.type="button";clearAll.className="secondary";clearAll.textContent="Delete all retained history";
- clearAll.onclick=async()=>{if(busy||!confirm("Permanently delete ALL retained Commands & Redeems dispatch history? This cannot be undone."))return;busy=true;clearAll.disabled=true;
-  try{const result=await api("/api/v1/commands-redeems/history/delete",{method:"POST",body:JSON.stringify({expected_revision:historyRevision})});historyRevision=result.revision;status("Deleted all "+result.removed+" retained history record(s).");await loadHistory(profileId,0);}
-  catch(error){status("History was not deleted. Refresh and retry if appropriate. "+error.message);clearAll.disabled=false;}
+ clearAll.onclick=async()=>{
+  if(busy||!historyIsCurrent()||!confirm("Permanently delete ALL retained Commands & Redeems dispatch history? This cannot be undone."))return;
+  busy=true;clearAll.disabled=true;
+  try{
+   const result=await api("/api/v1/commands-redeems/history/delete",{method:"POST",body:JSON.stringify({expected_revision:historyRevision})});
+   if(!historyIsCurrent())return;
+   historyRevision=result.revision;status("Deleted all "+result.removed+" retained history record(s).");await loadHistory(operationProfileId,0);
+  }catch(error){if(historyIsCurrent()){status("History was not deleted. Refresh and retry if appropriate. "+error.message);clearAll.disabled=false;}}
   finally{busy=false;}
  };controls.append(clearAll);
  const exportCsv=document.createElement("button");exportCsv.type="button";exportCsv.className="secondary";exportCsv.textContent="Export matching history (CSV)";
  exportCsv.title="Export all retained records matching this profile and outcome filter.";
  exportCsv.onclick=async()=>{
-  if(busy)return;const exportToken=historyLoadToken;exportCsv.disabled=true;
+  if(busy||!historyIsCurrent())return;const exportToken=historyLoadToken;exportCsv.disabled=true;
   try{
    const records=[];let exportOffset=0,exportRevision=null,exportMatching=null;
    // Page through the retained result set rather than assuming the API accepts
@@ -720,7 +733,7 @@ async function loadHistory(profileId,offset=0){
     const exportQuery=new URLSearchParams({profile_id:profileId,limit:"200",offset:String(exportOffset)});
     if(historyOutcome)exportQuery.set("outcome",historyOutcome);
     const exported=await api("/api/v1/commands-redeems/history?"+exportQuery.toString());
-    if(exportToken!==historyLoadToken)return;
+    if(exportToken!==historyLoadToken||!historyIsCurrent())return;
     if(!Array.isArray(exported.records))throw new Error("The history response did not contain a record list.");
     if(exportRevision===null){exportRevision=exported.revision;exportMatching=exported.matching;}
     else if(exported.revision!==exportRevision||exported.matching!==exportMatching)
@@ -745,8 +758,8 @@ async function loadHistory(profileId,offset=0){
    const link=document.createElement("a");link.href=url;link.download="commands-redeems-history-"+new Date().toISOString().replace(/[:.]/g,"-")+".csv";
    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
    status("Exported "+records.length+" of "+(Number.isSafeInteger(exportMatching)?exportMatching:records.length)+" matching history record(s).");
-  }catch(error){if(exportToken===historyLoadToken)status("History export failed: "+error.message);}
-  finally{exportCsv.disabled=false;}
+  }catch(error){if(exportToken===historyLoadToken&&historyIsCurrent())status("History export failed: "+error.message);}
+  finally{if(exportToken===historyLoadToken&&historyIsCurrent())exportCsv.disabled=false;}
  };controls.append(exportCsv);panel.append(controls);
  const historySearchWrap=document.createElement("label");historySearchWrap.textContent="Search this history page ";
  const historySearch=document.createElement("input");historySearch.type="search";historySearch.placeholder="Outcome, timestamp or event fingerprint";historySearch.autocomplete="off";
@@ -774,9 +787,16 @@ async function loadHistory(profileId,offset=0){
   const retention=document.createElement("select");
   [250,500,1000,2000].forEach(value=>{const option=document.createElement("option");option.value=String(value);option.textContent=String(value)+" records";retention.append(option)});
   retention.value=String(data.retention_limit||2000);
-  retention.onchange=async()=>{if(busy)return;const value=Number(retention.value);if(!confirm("Set history retention to "+value+" records? Older retained records may be permanently deleted.")){retention.value=String(data.retention_limit||2000);return;}busy=true;retention.disabled=true;
-   try{const result=await api("/api/v1/commands-redeems/history/retention",{method:"POST",body:JSON.stringify({retention_limit:value,expected_revision:historyRevision})});historyRevision=result.revision;status("History retention set to "+result.retention_limit+" records; "+result.removed+" older record(s) removed.");await loadHistory(profileId,0);}
-   catch(error){status("Retention was not changed. Refresh history before retrying. "+error.message);retention.disabled=false;retention.value=String(data.retention_limit||2000);}
+  retention.onchange=async()=>{
+   if(busy||!historyIsCurrent())return;
+   const value=Number(retention.value);
+   if(!confirm("Set history retention to "+value+" records? Older retained records may be permanently deleted.")){retention.value=String(data.retention_limit||2000);return;}
+   busy=true;retention.disabled=true;
+   try{
+    const result=await api("/api/v1/commands-redeems/history/retention",{method:"POST",body:JSON.stringify({retention_limit:value,expected_revision:historyRevision})});
+    if(!historyIsCurrent())return;
+    historyRevision=result.revision;status("History retention set to "+result.retention_limit+" records; "+result.removed+" older record(s) removed.");await loadHistory(operationProfileId,0);
+   }catch(error){if(historyIsCurrent()){status("Retention was not changed. Refresh history before retrying. "+error.message);retention.disabled=false;retention.value=String(data.retention_limit||2000);}}
    finally{busy=false;}
   };
   retentionWrap.append(retention);panel.insertBefore(retentionWrap,controls);
