@@ -2307,6 +2307,9 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertTrue(entered.wait(2))
         self.assertEqual(service.retry_safe_delivery("concurrent-retry"),
                          (False, "safe_retry_in_progress"))
+        candidates = service.safe_retry_candidates()
+        self.assertEqual(len(candidates), 1)
+        self.assertTrue(candidates[0]["in_progress"])
         release.set()
         worker.join(2)
         self.assertFalse(worker.is_alive())
