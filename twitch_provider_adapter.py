@@ -306,15 +306,24 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 subscription_details["is_gift"] = True
             if subscription_details:
                 runtime_notice_data["subscription"] = subscription_details
+        if upgrade_metadata is not None:
+            # Expose the upgrade's gifter/plan details at the same normalized
+            # level consumed by participant mapping, while retaining the
+            # original nested EventSub object under its notice-type key.
+            for key in (
+                "gifter_is_anonymous", "gifter_user_id", "gifter_user_login",
+                "gifter_user_name", "sub_tier",
+            ):
+                if key in upgrade_metadata:
+                    runtime_notice_data[key] = upgrade_metadata[key]
         if runtime_notice_data.get("gifter_is_anonymous") is True:
             for key in ("gifter_user_id", "gifter_user_login", "gifter_user_name"):
                 runtime_notice_data.pop(key, None)
         for role in ("recipient", "gifter", "subscriber"):
-            participant = _runtime_notice_participant(event, notice_data, role)
+            participant = _runtime_notice_participant(event, runtime_notice_data, role)
             if participant is not None:
                 runtime_notice_data[role] = participant
-        if (isinstance(notice_type, str)
-                and notice_type.casefold() in subscription_notice_types):
+        if normalized_notice_type in subscription_notice_types:
             recipient = runtime_notice_data.get("recipient")
             subscriber = runtime_notice_data.get("subscriber")
             if recipient is not None and subscriber is not None:
