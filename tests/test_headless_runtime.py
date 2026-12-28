@@ -67,7 +67,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "user": {"userId": "viewer-1", "userLogin": "viewer", "userName": "Viewer"},
                 "moderator": {"userId": "moderator-1", "userLogin": "mod", "userName": "Mod"},
                 "broadcaster": {"userId": "channel-1", "userLogin": "channel", "userName": "Channel"},
-                "messageId": "opaque-message-1", "level": 60, "category": "sexuality",
+                "messageId": "opaque-message-1", "level": 4, "category": "sexuality",
                 "heldAt": "2026-12-28T12:00:00Z",
                 "meta": {"provider": "twitch", "platform": "twitch",
                          "channel_id": "channel-1", "account_id": "channel-1"},
@@ -84,7 +84,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.actor_id, "viewer-1")
         self.assertEqual(normalized.data["message_id"], "opaque-message-1")
         self.assertEqual(normalized.data["message"]["text"], "held message")
-        self.assertEqual(normalized.data["level"], 60)
+        self.assertEqual(normalized.data["level"], 4)
         runtime.native_action_service.shutdown()
 
     def test_native_automod_decision_update_alias_dispatches_to_actions(self):
