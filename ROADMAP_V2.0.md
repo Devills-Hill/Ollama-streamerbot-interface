@@ -1,3 +1,9 @@
+## 2026-12-28 — Back off chained EventSub reconnect handoffs
+
+- A replacement WebSocket that immediately requested another handoff bypassed the normal reconnect delay and could repeatedly cycle through connect/welcome without backoff.
+- Chained handoff requests now use the same capped exponential delay as transport failures, resetting only when the prior established session had remained stable for at least 30 seconds.
+- Focused tests not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Verify EventSub reconnect backoff stability
 
 - Added a deterministic worker-level regression covering the complete backoff lifecycle: initial connection failure, a short-lived session retaining exponential backoff, and a session stable for 30+ seconds resetting the next retry delay.

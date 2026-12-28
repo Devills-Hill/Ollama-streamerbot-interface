@@ -7146,9 +7146,17 @@ class TwitchEventSubWebSocketClient:
                 except _ReconnectRequested as reconnect_again:
                     # A replacement session can itself request another
                     # handoff. Carry its URL into the outer worker loop rather
-                    # than treating the protocol signal as a failed handoff.
+                    # than treating the protocol signal as a failed welcome.
+                    # Repeated handoff requests must still be rate-limited:
+                    # otherwise a server repeatedly retiring replacement
+                    # sessions can spin through connect/welcome cycles without
+                    # ever reaching the normal transport-failure backoff.
                     if not self._stop.is_set():
                         self._set_state("reconnecting")
+                        if session_started_at is not None and self._clock() - session_started_at >= 30.0:
+                            backoff = 1.0
+                        self._wait(min(30.0, backoff) + random.random() * 0.25)
+                        backoff = min(30.0, backoff * 2)
                         next_url = reconnect_again.url
                 except TwitchEventSubAuthenticationError:
                     if not self._stop.is_set():
