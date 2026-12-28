@@ -4554,6 +4554,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             path.write_bytes(b"x" * 70000)
             client = self.make_client(history_path=path)
             original_fdopen = os.fdopen
+            original_fstat = os.fstat
             observed = []
             class LimitedReader:
                 def __init__(self, stream):
@@ -4568,8 +4569,15 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             def tracked_fdopen(descriptor, *args, **kwargs):
                 stream = original_fdopen(descriptor, *args, **kwargs)
                 return LimitedReader(stream)
-            with patch("twitch_eventsub.os.fdopen", tracked_fdopen):
-                client._load_connection_history()
+            def report_pre_growth_size(descriptor):
+                result = original_fstat(descriptor)
+                # Simulate a file that grows after the initial metadata check.
+                return type("StatSnapshot", (), {
+                    "st_mode": result.st_mode, "st_size": 65536,
+                })()
+            with patch("twitch_eventsub.os.fstat", side_effect=report_pre_growth_size):
+                with patch("twitch_eventsub.os.fdopen", tracked_fdopen):
+                    client._load_connection_history()
             self.assertEqual(observed, [65537])
             self.assertEqual(client._connection_history_storage_error, "file_too_large")
 
