@@ -1900,6 +1900,8 @@ class NativeActionService:
                     or set(config) - {"name", "include_arguments", "arguments", "queue_signal"}
                     or not isinstance(config.get("name"), str)
                     or not config.get("name").strip()
+                    or len(config.get("name")) > 128
+                    or any(ord(char) < 32 or ord(char) == 127 for char in config.get("name"))
                     or not isinstance(config.get("include_arguments", False), bool)
                     or not isinstance(config.get("queue_signal", True), bool)
                     or not isinstance(config.get("arguments", {}), Mapping)):
@@ -1912,6 +1914,11 @@ class NativeActionService:
                 # Explicitly selected arguments are always included, whether or
                 # not the complete invocation argument frame is requested.
                 payload.update(config.get("arguments", {}))
+                # The broker's JSON encoder can coerce integer object keys to
+                # strings; reject them here so result metadata is deterministic
+                # and cannot fail after the signal has already been enqueued.
+                if any(not isinstance(key, str) for key in payload):
+                    return StepExecutionOutcome("Local signal payload keys must be text.")
                 if not execution_safety_check(context, cancellation, safety_check)():
                     return StepExecutionOutcome("Local signal dispatch was blocked by runtime safety policy.")
                 delivered = self.local_signal_broker.send(
@@ -1923,7 +1930,7 @@ class NativeActionService:
             if not delivered:
                 return StepExecutionOutcome("Local signal was not delivered (no waiter or queue capacity reached).")
             return StepExecutionOutcome(result={
-                "name": config["name"], "delivered": True,
+                "name": config["name"].strip(), "delivered": True,
                 "queuedWhenUnmatched": config.get("queue_signal", True),
                 "payloadKeys": sorted(payload.keys()),
             }, has_result=True)
