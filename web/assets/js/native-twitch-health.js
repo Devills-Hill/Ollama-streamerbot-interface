@@ -269,8 +269,17 @@ window.LocalCastTwitchHealth = (() => {
     });
     controls.appendChild(button);
    };
-   if (subscriptionRecovery.optional_unavailable > 0)
+   if (subscriptionRecovery.optional_unavailable > 0) {
     addRecoveryButton("Retry unavailable optional subscriptions", {});
+    revocations.filter(item => item.family !== "required" &&
+     typeof item.family === "string" && typeof item.type === "string" &&
+     ["authorization_revoked", "user_removed", "moderator_removed", "version_removed"].includes(item.status)
+    ).forEach(item => {
+     addRecoveryButton("Retry " + item.type, {
+      family: item.family, event_type: item.type
+     });
+    });
+   }
    if (subscriptionRecovery.required_chat_status === "unavailable")
     addRecoveryButton("Retry required chat subscription", { required_chat: true });
    controls.appendChild(statusMessage);
