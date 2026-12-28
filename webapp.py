@@ -662,7 +662,7 @@ def setting_apply_info(key: str) -> dict:
     if key in {"obs_websocket_host", "obs_websocket_port"}:
         return {"mode": "next_obs_reconciliation", "description": "After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next native Twitch reconnect."}
     if key == "twitch_command_prefix":
-        return {"mode": "next_event", "description": "The next native Twitch chat command is matched using the saved punctuation prefix."}
+        return {"mode": "next_event", "description": "Takes effect when the next matching Twitch event or queue operation is processed."}
     if key == "native_twitch_viewer_lookup_enabled":
         return {"mode": "next_viewer_lookup", "description": "Native Twitch Helix is the sole viewer identity source and is used for the next Twitch viewer lookup."}
     if key in {"twitch_broadcaster_user_id", "stream_events_json"}:
@@ -717,12 +717,11 @@ def setting_user_help_info(key: str) -> dict:
     groups = {
         "privacy": {"viewer_memory_enabled", "viewer_memory_retention_days", "usage_analytics_enabled"},
         "safety": {"chat_output_enabled", "event_reactions_enabled", "action_execution_enabled", "action_allowlist_json", "action_cooldown_seconds", "offline_mode", "proactive_enabled"},
-        "output": {"send_platform"},
         "events": {"stream_events_json", "event_response_events_json", "event_reaction_guidance_json", "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics"},
         "inference": {"inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "context_messages", "num_ctx", "model"},
         "personality": {"custom_instructions", "consent_prompts_enabled", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
         "proactive": {"proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour"},
-        "connections": {"bot_login", "stream_url", "obs_websocket_host", "obs_websocket_port", "provider_mode", "twitch_broadcaster_user_id", "twitch_command_prefix", "native_twitch_viewer_lookup_enabled"},
+        "connections": {"obs_websocket_host", "obs_websocket_port", "twitch_broadcaster_user_id", "twitch_command_prefix", "native_twitch_viewer_lookup_enabled"},
     }
     help_text = {
         "privacy": ("Changes what local usage or viewer information is retained. Viewer-memory retention affects stored profile lifetime; analytics is opt-in and does not retroactively erase existing records.", "Change this when enabling/disabling a privacy feature or shortening the period for which viewer information is retained."),
@@ -732,7 +731,6 @@ def setting_user_help_info(key: str) -> dict:
         "personality": ("Changes the companion's prompt and response style. Consent prompts are off by default across chat replies, event reactions and proactive messages; enabling them adds consent reminders for genuinely sensitive personal topics. This setting does not disable privacy protections or core safety boundaries.", "Enable consent prompts only if you want the bot to proactively raise consent considerations; leave it off to avoid unsolicited consent questions and lectures in ordinary conversation and fictional channel games."),
         "proactive": ("Changes how frequently the runtime may consider unsolicited messages. More restrictive quiet periods and cooldowns reduce interruptions; the hourly limit caps volume.", "Change this when proactive messages interrupt conversation too often or should be limited to fewer messages per hour."),
         "connections": ("Changes which account or service the application connects to and where connection checks are sent. Incorrect values can prevent the related integration from connecting.", "Change this when moving to a different Twitch account or OBS WebSocket endpoint."),
-        "output": ("Selects the platform used for outgoing chat messages. A mismatched platform can prevent replies from being delivered to the intended destination.", "Change this when the companion should send replies through a different configured chat platform."),
     }
     group = next((name for name, keys in groups.items() if key in keys), None)
     impact, example = help_text.get(group, ("Changes the related application behaviour. Keep the current value unless you have a specific operational reason to adjust it.", "Change this when the behaviour described above does not match the way you want the companion to operate."))
@@ -744,7 +742,6 @@ def setting_user_help_info(key: str) -> dict:
         "personality": "Start with the selected preset and moderate trait values; adjust one dimension at a time so changes remain understandable.",
         "proactive": "Start with proactive output disabled or a low hourly cap and generous cooldowns; relax limits only if the stream benefits from more interruptions.",
         "connections": "Use the known-good local/service endpoint and existing bot identity; change connection values only when the actual host or account changes.",
-        "output": "Keep the existing configured output platform unless you have verified that the runtime and destination use another platform.",
     }
     category_memberships = {}
     for category, keys in groups.items():
