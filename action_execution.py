@@ -2483,14 +2483,19 @@ class ActionExecutionEngine:
                     operator, expected = config.get("operator"), config.get("value")
                     maximum = config.get("max_iterations", 100)
                     ignore_case = config.get("ignore_case", False)
-                    outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+                    if type(maximum) is not int or not 1 <= maximum <= 100:
+                        outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While iteration limit must be an integer from 1 to 100."
+                    else:
+                        outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                     frames = context.metadata.setdefault("_native_action_loop_frames", [])
                     frame = {"signal": None}
-                    if not isinstance(frames, list):
+                    if outcome_status is not ActionExecutionStatus.COMPLETED:
+                        pass
+                    elif not isinstance(frames, list):
                         outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Loop frame state is invalid."
                     else:
                         frames.append(frame)
-                    for iteration in range(maximum):
+                    for iteration in range(maximum if outcome_status is ActionExecutionStatus.COMPLETED else 0):
                         lookup = context.variables.lookup(name) if source == "variable" else context.arguments.lookup(name)
                         if not lookup.found:
                             outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While input is missing."
