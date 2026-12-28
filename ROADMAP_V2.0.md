@@ -4753,3 +4753,10 @@
 - Twitch EventSub subscription normalization now requires a non-empty participant `user_id` and a canonical tier value (`1000`, `2000`, or `3000`) before constructing a runtime event.
 - This prevents incomplete or malformed subscription payloads from entering action dispatch with ambiguous subscriber/gifter attribution.
 - Added regression coverage for missing/blank participant IDs and unsupported or incorrectly typed tiers. Tests added, not executed.
+
+
+## 2026-12-28 — Canonical chat subscription tier validation
+
+- Twitch chat subscription notices now accept only canonical tier identifiers (`1000`, `2000`, `3000`) when `sub_tier` is supplied, matching EventSub normalization.
+- Empty, unknown, and incorrectly typed tier values are rejected before notice metadata reaches native action triggers.
+- Expanded malformed aggregation regression cases for unsupported and numeric tiers. Tests added, not executed.
