@@ -8,7 +8,10 @@ def test_bot_login_is_optional_and_normalized():
     assert normalize_bot_login(" @LocalCastBot ") == "localcastbot"
 
 
-def test_chat_identity_preserves_streamerbot_fallback_order():
+def test_chat_identity_prefers_login_over_display_name_fields():
+    assert normalize_chat_identity(
+        {"userLogin": "viewer_login", "userName": "Viewer Display"}, {}
+    ) == ("viewer_login", "Viewer Display")
     assert normalize_chat_identity({"login": " Viewer "}, {"username": "fallback"}) == ("viewer", "Viewer")
     assert normalize_chat_identity({"userName": "VIEWER"}, {}) == ("viewer", "VIEWER")
     assert normalize_chat_identity({}, {"username": "Fallback"}) == ("fallback", "Fallback")
@@ -29,10 +32,9 @@ def test_reply_target_login_normalizes_common_reply_metadata():
     assert reply_target_login(None) == ""
 
 
-def test_authenticated_native_bot_login_overrides_stale_configured_login():
+def test_broadcaster_oauth_identity_never_overrides_configured_chat_bot_login():
     from headless_chat_identity import resolve_bot_login
 
-    assert resolve_bot_login("old_bot", "CurrentBot") == "currentbot"
+    assert resolve_bot_login("saint_prototype_nr5", "devills_hill") == "saint_prototype_nr5"
     assert resolve_bot_login("@ConfiguredBot", None) == "configuredbot"
-    assert resolve_bot_login("ConfiguredBot", "") == "configuredbot"
-    assert resolve_bot_login("", "NativeBot") == "nativebot"
+    assert resolve_bot_login("", "devills_hill") == ""
