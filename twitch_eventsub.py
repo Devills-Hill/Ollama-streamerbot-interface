@@ -5880,11 +5880,15 @@ class TwitchEventSubWebSocketClient:
         stored = False
         if delivery_key is not None and isinstance(event, dict):
             try:
+                # The queue owns its payload independently of every caller,
+                # including callers other than the normalized notification path.
+                stored_event = copy.deepcopy(event)
                 event_size = len(json.dumps(
-                    event, separators=(",", ":"), allow_nan=False).encode("utf-8"))
-            except (TypeError, ValueError):
+                    stored_event, separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            except Exception:
+                stored_event = None
                 event_size = 16385
-            if event_size <= 4096:
+            if stored_event is not None and event_size <= 4096:
                 pending_bytes = sum(
                     len(json.dumps(item[0], separators=(",", ":")).encode("utf-8"))
                     for item in self._notification_pending_admissions.values()
@@ -5892,7 +5896,7 @@ class TwitchEventSubWebSocketClient:
                 if (len(self._notification_pending_admissions) < self._notification_pending_admission_limit
                         and pending_bytes + event_size <= 32768):
                     self._notification_pending_admissions[delivery_key] = (
-                        event, fingerprint)
+                        stored_event, fingerprint)
                     self._notification_pending_admissions.move_to_end(delivery_key)
                     stored = True
         if not stored:
