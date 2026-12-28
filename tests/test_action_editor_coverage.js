@@ -217,3 +217,19 @@ test("bulk duplication processes selected nested descendants even when their par
   assert.ok(!bulk.includes('if(operation==="duplicate"&&kind==="subaction")'),
     "selected ancestors must not suppress duplication of separately selected descendants");
 });
+
+
+test("rendering the selected action prunes stale bulk selections", () => {
+  const start = dashboard.indexOf("const renderDetail=");
+  const end = dashboard.indexOf("a.triggers.forEach((trigger,index)=>", start);
+  const render = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(render, "", "action detail renderer must be discoverable");
+  assert.ok(render.includes('new Set(collectIds(a.triggers,"trigger",[]))'),
+    "trigger selections must be reconciled against the selected action's live trigger IDs");
+  assert.ok(render.includes('state.selectedTriggerIds.forEach(id=>{if(!liveTriggers.has(id))state.selectedTriggerIds.delete(id)})'),
+    "removed triggers must not leave stale bulk selection IDs behind");
+  assert.ok(render.includes("pruneSubactionSelections(a)"),
+    "removed nested sub-actions must be pruned before bulk controls are refreshed");
+  assert.ok(render.indexOf("pruneSubactionSelections(a)") < render.indexOf("refreshBulkControls()"),
+    "bulk controls must use the reconciled selection state");
+});
