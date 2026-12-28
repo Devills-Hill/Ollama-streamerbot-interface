@@ -4383,7 +4383,7 @@ class TwitchEventSubWebSocketClient:
                 optional_retry_details[f"{family}:{event_type}"] = retry_detail
         required_retry_queued = int(
             required_subscription_status.get("status") == "unavailable"
-            and required_chat_retry_state.get("status") in {"manual_pending", "scheduled"}
+            and required_chat_retry_state.get("status") in {"manual_pending", "scheduled", "running"}
         )
         if required_retry_queued and retry_clock_available:
             try:
