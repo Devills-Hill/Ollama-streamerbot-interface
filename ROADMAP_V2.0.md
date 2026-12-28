@@ -3334,3 +3334,9 @@
 
 - Added a focused regression proving that if the local reconciliation checkpoint cannot be cleared after Helix results are durably applied, the next run safely replays the same batch, records it as unchanged, and clears the checkpoint without applying a duplicate transition.
 - Test added; execution remains pending in the remote-only workflow.
+
+
+## 2026-12-28 — Respect shutdown between Twitch recovery stages
+
+- The redemption recovery worker now checks its stop fence before each independent recovery operation. If disconnect begins during overflow-history recovery, it does not launch pending-delivery retries or a Helix reconciliation pass afterward.
+- Added a focused regression for shutdown during overflow recovery. Tests added, not executed.
