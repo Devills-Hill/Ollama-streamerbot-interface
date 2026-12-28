@@ -1558,7 +1558,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             config["message_contains"] = _bounded_text(config["message_contains"], "Cheer message filter", 500)
         return config
     if trigger_type == "channel.subscription":
-        allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login"}
+        allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login", "minimum_gifts", "maximum_gifts"}
         if set(config) - allowed:
             raise ValueError("Subscription trigger config contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("user_id", 32), ("user_login", 25), ("tier", 4)):
@@ -1572,6 +1572,13 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Subscription tier must be 1000, 2000 or 3000.")
         if "is_gift" in config and not isinstance(config["is_gift"], bool):
             raise ValueError("Subscription is_gift must be a boolean.")
+        for key in ("minimum_gifts", "maximum_gifts"):
+            if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int)
+                                  or not 1 <= config[key] <= 10_000_000):
+                raise ValueError(f"Subscription {key} must be an integer from 1 to 10000000.")
+        if ("minimum_gifts" in config and "maximum_gifts" in config
+                and config["minimum_gifts"] > config["maximum_gifts"]):
+            raise ValueError("Subscription minimum_gifts cannot exceed maximum_gifts.")
         if "event_types" in config:
             event_types = config["event_types"]
             supported_types = {
