@@ -4746,3 +4746,10 @@
 - Twitch EventSub subscription normalization now rejects a payload whose `user_id` conflicts with the normalized event's authoritative `actor_id`.
 - Matching identities continue to produce the account-scoped actor identity in the runtime subscription envelope; missing actor identity remains supported.
 - Added regression coverage for matching and conflicting actor/payload identities. Tests added, not executed.
+
+
+## 2026-12-28 — Required subscription participant and tier validation
+
+- Twitch EventSub subscription normalization now requires a non-empty participant `user_id` and a canonical tier value (`1000`, `2000`, or `3000`) before constructing a runtime event.
+- This prevents incomplete or malformed subscription payloads from entering action dispatch with ambiguous subscriber/gifter attribution.
+- Added regression coverage for missing/blank participant IDs and unsupported or incorrectly typed tiers. Tests added, not executed.
