@@ -1189,9 +1189,11 @@ class WebSettingsTests(unittest.TestCase):
         self.assertIs(merged["native_twitch_viewer_lookup_enabled"], True)
         with self.assertRaises(ValueError):
             webapp.validate_settings({"native_twitch_viewer_lookup_enabled": "true"}, current_settings={})
+        with self.assertRaisesRegex(ValueError, "only supported viewer identity source"):
+            webapp.validate_settings({"native_twitch_viewer_lookup_enabled": False}, current_settings={})
         inventory = {item["key"]: item for item in webapp.settings_inventory()}
         self.assertEqual(inventory["native_twitch_viewer_lookup_enabled"]["apply_mode"], "next_viewer_lookup")
-        self.assertIn("each Twitch viewer lookup", inventory["native_twitch_viewer_lookup_enabled"]["apply_description"])
+        self.assertIn("sole viewer identity source", inventory["native_twitch_viewer_lookup_enabled"]["apply_description"])
 
     def test_saved_native_twitch_lookup_selection_is_visible_to_runtime_settings_provider(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1210,9 +1212,9 @@ class WebSettingsTests(unittest.TestCase):
         app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="native-twitch-viewer-lookup-enabled"', html)
         self.assertIn('id="native-twitch-viewer-lookup-save"', html)
-        self.assertIn('/api/v1/settings/bulk', app_js)
         self.assertIn('native_twitch_viewer_lookup_enabled', app_js)
-        self.assertIn("does not yet replace chat events, EventSub or chat output", html)
+        self.assertIn("always uses Twitch Helix", html)
+        self.assertNotIn("Compatibility lookup requires", html)
 
     def test_offline_mode_setting_is_persistable_and_strictly_boolean(self):
         merged = webapp.validate_settings({"offline_mode": True})
@@ -1225,7 +1227,7 @@ class WebSettingsTests(unittest.TestCase):
         self.assertIn('id="offline-mode"', html)
         self.assertIn('id="save-offline-mode"', html)
         self.assertIn('id="offline-output"', html)
-        self.assertIn("sent to Twitch, YouTube or Kick", html)
+        self.assertIn("sent to Twitch", html)
 
     def test_guarded_action_settings_are_allowlisted_but_secrets_are_not(self):
         with self.assertRaises(ValueError):
@@ -5280,9 +5282,9 @@ class SettingsBulkAuditMetadataTests(unittest.TestCase):
                 webapp.append_audit_event("settings_reset", {"keys": ["twitch_broadcaster_user_id"]})
             records = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(records[0]["metadata"]["changed_keys"],
-                         ["provider_mode", "twitch_broadcaster_user_id"])
+                         ["twitch_broadcaster_user_id", "twitch_command_prefix"])
         self.assertEqual(records[0]["metadata"]["reset_keys"], [])
-        self.assertEqual(records[1]["metadata"]["keys"], ["provider_mode"])
+        self.assertEqual(records[1]["metadata"]["keys"], ["twitch_broadcaster_user_id"])
 
     def test_settings_bulk_audit_rejects_unknown_or_unbounded_setting_keys(self):
         with tempfile.TemporaryDirectory() as directory:
