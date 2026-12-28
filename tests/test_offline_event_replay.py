@@ -331,6 +331,7 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(result["jobs"][0]["status"], "completed")
         self.assertFalse(result["stream_live"])
         unsupported = dict(event())
+        unsupported["account_id"] = "channel-1"
         unsupported["event_type"] = "channel.unsupported"
         with self.assertRaisesRegex(ValueError, "Unsupported normalized Twitch event type"):
             execute_runtime_event_fixture(fixture([unsupported]), [])
