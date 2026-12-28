@@ -264,6 +264,11 @@ class TwitchChatSender:
                                 retry_delay = delay
                 except (AttributeError, TypeError, ValueError, OverflowError):
                     retry_delay = None
+                # A 429 is an explicit rejection even when the provider omits
+                # or corrupts its timing headers. Apply a short local backoff
+                # rather than immediately allowing another concurrent POST.
+                if retry_delay is None:
+                    retry_delay = 1.0
                 detail = ("Twitch chat rate limit was reached; retry after approximately "
                           + str(max(1, int(retry_delay + 0.999))) + " seconds."
                           if retry_delay is not None
