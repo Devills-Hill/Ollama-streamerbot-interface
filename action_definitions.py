@@ -1594,7 +1594,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             config["event_types"] = list(event_types)
         return config
     if trigger_type == "channel.chat.notification":
-        allowed = common | {"notice_type", "message_contains", "system_message_contains", "anonymous"}
+        allowed = common | {"notice_type", "notice_types", "message_contains", "system_message_contains", "anonymous"}
         if set(config) - allowed:
             raise ValueError("Chat notification trigger contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256),
@@ -1603,6 +1603,15 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                              ("system_message_contains", 500)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Chat notification {key}", maximum)
+        if "notice_types" in config:
+            supported_notices = {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward"}
+            values = config["notice_types"]
+            if (not isinstance(values, list) or not values
+                    or len(values) > len(supported_notices)
+                    or any(not isinstance(item, str) or item not in supported_notices for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Chat notification notice_types must be a unique non-empty list of supported Twitch notice types.")
+            config["notice_types"] = list(values)
         if "anonymous" in config and type(config["anonymous"]) is not bool:
             raise ValueError("Chat notification anonymous filter must be a boolean.")
         return config
