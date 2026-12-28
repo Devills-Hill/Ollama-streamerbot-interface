@@ -3383,6 +3383,14 @@ class TwitchEventSubWebSocketClient:
                 encoded_event = json.dumps(event, separators=(",", ":"), allow_nan=False).encode("utf-8")
                 if len(encoded_event) > 4096:
                     raise ValueError("invalid_record")
+                # Validate typed retry envelopes during startup, not only when
+                # a delivery eventually reaches the callback. Otherwise a
+                # malformed durable record can poison the queue until retry
+                # time and be silently discarded as an ambiguous callback error.
+                try:
+                    _deserialize_pending_event(event)
+                except Exception:
+                    raise ValueError("invalid_record") from None
                 pending_admission_bytes += len(encoded_event)
                 if pending_admission_bytes > 32768:
                     raise ValueError("invalid_document")
