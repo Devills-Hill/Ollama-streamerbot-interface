@@ -4024,3 +4024,9 @@
 - Final reservation and read-only inspection now require built-in integer cooldowns in the documented 0–86400 second range and built-in integer rate limits in the 1–120 range. Integer subclasses, booleans, floats, strings, negatives and oversized values fail closed.
 - Timestamp validation now accepts only built-in integers/floats and rejects numeric subclasses before coercion. Inspection now applies the same exact profile/context, reaction-mode and permission-policy checks as reservation, preventing eligibility previews from disagreeing with admission on malformed policies.
 - Added regression coverage for hostile numeric subclasses and documented boundaries. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate opaque dispatch reservation tokens
+
+- `DispatchGate.commit()` and `release()` now accept only the exact opaque token objects created by `reserve()`. Invalid, unhashable, subclassed, or hostile objects return `False` before dictionary lookup, so caller-supplied hash/equality hooks cannot run inside the reservation lock or disturb throttle state.
+- Added regression coverage confirming invalid tokens cannot commit/release a live reservation and the genuine token remains usable exactly once. Tests added but not executed in the remote GitHub editing workflow.
