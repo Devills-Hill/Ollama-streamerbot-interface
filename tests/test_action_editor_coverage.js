@@ -70,6 +70,9 @@ test("native Twitch charity trigger editor exposes lifecycle, donor and amount f
     '"minimum_amount"',
     '"maximum_amount"',
     "minor currency units",
+    "channel.charity_campaign.",
+    "campaignId=config.campaign_id",
+    "eventType.startsWith(\"channel.\")",
   ]) {
     assert.ok(dashboard.includes(fragment), `Missing charity trigger editor contract: ${fragment}`);
   }
