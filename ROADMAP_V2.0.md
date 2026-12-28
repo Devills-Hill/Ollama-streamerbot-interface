@@ -6280,3 +6280,8 @@
 ### Safe retry expiry during active submissions
 - Expiry cleanup in retry admission, candidate listing and diagnostics now preserves a grant while its one-shot submission is in flight. Once the attempt finishes, an expired transiently-failed grant is purged normally; concurrent callers continue to receive the in-progress outcome.
 - Added a threaded regression that advances the monotonic clock past grant expiry during a blocked submission and verifies the grant remains visible/owned until the attempt completes. Test added; not executed in this remote GitHub editing session.
+
+
+### EventSub recovery audit classification
+- Manual recovery audit events now distinguish required chat subscription retries from optional subscription-family retries. The audit metadata retains the selector and bounded scheduled count, but required chat recovery no longer appears under an optional-recovery event name.
+- Added a webapp route contract assertion for both event classifications. Test added; not executed in this remote GitHub editing session.
