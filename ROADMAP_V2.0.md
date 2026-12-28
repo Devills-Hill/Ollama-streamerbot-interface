@@ -1,3 +1,9 @@
+## 2026-12-28 — Complete community-gift actor identity
+
+- Community-gift batches now explicitly expose `isCommunityGift`.
+- The normalized event actor is projected as the gifter (ID, login and display name) only for the community-gift subtype, where Twitch defines that actor as the gifter.
+- Keeps ordinary gift and recipient semantics unchanged. Regression assertions updated; tests not executed.
+
 ## 2026-12-28 — Complete Twitch community-gift batch Action variables
 
 - Community subscription gift batches now expose the validated anonymity flag, gift count and cumulative channel gift count, matching ordinary gift-batch variables.
