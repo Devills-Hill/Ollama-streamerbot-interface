@@ -619,7 +619,8 @@ class TwitchRedemptionStatusStore:
             updated_at = record["updated_at"]
             if (not self._redemption_identity(redemption_id) or redemption_id in seen
                     or type(status) is not str or status not in _STATUSES
-                    or not self._valid_timestamp(updated_at)):
+                    or not self._valid_timestamp(updated_at)
+                    or not self._timestamp_is_parseable(updated_at)):
                 raise ValueError("Helix redemption batch record is invalid.")
             seen.add(redemption_id)
             validated.append((redemption_id, status, updated_at))
