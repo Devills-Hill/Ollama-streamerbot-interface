@@ -1,3 +1,6 @@
+### Recognize Twitch invalid_grant error descriptions
+- The refresh handler now recognizes invalid_grant when Twitch supplies it in the message/error-description field as well as the structured error field. This fixes a mismatch in the existing invalid-grant regression fixture and ensures revoked refresh credentials are cleared. Added explicit message-field coverage; tests not executed.
+
 ### Classify transient Twitch authorization-code exchange failures
 - Authorization-code exchange now treats HTTP 408/425/429 and 5xx responses as temporary service failures with a retryable connection message; permanent non-200 responses remain authorization errors. Added rate-limit and server-error regressions that verify response closure and no token persistence. Tests not executed.
 

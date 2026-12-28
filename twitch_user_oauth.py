@@ -523,6 +523,7 @@ class TwitchUserOAuthClient:
                             "message", "error_description",
                         )).lower()
                         if (isinstance(error_code, str) and error_code.lower() == "invalid_grant"
+                                or "invalid_grant" in error_message
                                 or "invalid refresh token" in error_message):
                             self.store.clear()
                             raise TwitchUserOAuthError(

@@ -510,6 +510,20 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertFalse(self.client.store.status()["connected"])
         self.assertTrue(self.session.post.return_value.closed)
 
+    def test_invalid_grant_message_clears_connected_bot_credentials(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "revoked-refresh",
+            "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(
+            status=400, payload={"message": "invalid_grant"},
+        )
+        with self.assertRaisesRegex(TwitchUserOAuthError, "no longer valid"):
+            self.client.get_valid_access_token()
+        self.assertIsNone(self.client.store.read())
+        self.assertFalse(self.client.store.status()["connected"])
+
     def test_other_bad_refresh_request_preserves_connected_credentials(self):
         self.client.store.save({
             "access_token": "old-access", "refresh_token": "retry-refresh",
