@@ -1,3 +1,8 @@
+## 2026-12-28 — Harden live EventSub redemption checkpoint writes
+
+- Applied the same exact-type and safe-integer bounds to the public checkpoint setter as startup restoration. Reward IDs and cursors must be plain strings, progress must be a plain dictionary, and first/last timestamps must be plain bounded integers with a valid ordered window. This prevents invalid state from being written only to fail on the next restart.
+- Added setter regressions for custom subclasses, booleans, and oversized integer timestamps. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Validate EventSub overflow telemetry window consistency
 
 - Startup now requires first-seen and last-seen overflow maps to contain identical event-type keys and each first timestamp to be no later than its last timestamp. Runtime updates maintain these paired invariants (`setdefault` for first-seen, update for last-seen), so mismatches indicate a corrupt or torn persisted snapshot.
