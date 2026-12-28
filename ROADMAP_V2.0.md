@@ -1,3 +1,8 @@
+## 2026-12-28 — Preserve opaque Streamer.bot command and viewer identities
+
+- Native command event validation now rejects whitespace in provider command resource IDs and viewer IDs instead of silently trimming/collapsing it. This prevents malformed identity values from being normalized into a different saved command profile or viewer cooldown bucket; ordinary display/message whitespace normalization is unchanged.
+- Added focused regressions for leading, trailing, embedded and tab whitespace in both identity fields. Tests added, not executed.
+
 ## 2026-12-28 — Expire stale command/redeem rate entries after clock rollback
 
 - DispatchGate now prunes every expired rate-window entry rather than assuming deque timestamps are ordered. A backwards clock adjustment can no longer leave stale entries trapped behind a future-dated head and cause false rate-limit denials.
