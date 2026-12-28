@@ -958,7 +958,9 @@ class NativeDispatchService:
             return False, "invalid_runtime_generation"
         if type(broadcaster_id) is not str or not re.fullmatch(r"[0-9]{1,64}", broadcaster_id):
             return False, "account_identity_missing"
-        if not _valid_delivery_identity(redemption_id):
+        redemption_event_prefix = f"twitch:{broadcaster_id}:redemption:"
+        if (not _valid_delivery_identity(redemption_id)
+                or len(redemption_event_prefix) + len(redemption_id) > 256):
             return False, "redemption_identity_missing"
         try:
             result = status_store.apply_update(
