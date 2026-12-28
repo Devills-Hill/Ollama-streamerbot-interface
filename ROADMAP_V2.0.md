@@ -6604,3 +6604,6 @@
 - Added a focused source-contract regression test. Test added; not executed in this remote GitHub editing session.
 
 - Added `tests/run_twitch_connection_checks.py`, a single focused runner covering EventSub subscription/reconnect behavior, adapter lifecycle, runtime callback generation fencing, and dashboard diagnostics; it reports one concise pass/fail summary for backend-container execution.
+### Native Actions bulk toolbar keyboard focus
+- After Select all rerenders the editor, keyboard focus moves to the now-enabled Clear selection control; after clearing, focus returns to Select all. This prevents bulk toolbar actions from dropping keyboard users back to the document body.
+- Added a focused editor regression assertion. Test added; not executed in this remote GitHub editing session.
