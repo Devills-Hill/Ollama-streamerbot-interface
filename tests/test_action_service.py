@@ -6494,6 +6494,63 @@ class NativeTwitchRecentFollowersActionTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_latest_subscriber_action_publishes_legacy_compatible_outputs(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_recent_subscribers_lookup=lambda bid, **kwargs: (
+                    calls.append((bid, kwargs)) or {
+                        "subscribers": [{"user_id": "42", "login": "viewer", "name": "Viewer",
+                                         "tier": "2000", "is_gift": True}],
+                        "total": 18, "next_cursor": None,
+                    }),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.latest_subscriber")(
+                    {"variable_name": "latest"}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result, {
+                    "userName": "Viewer", "userId": "42", "userLogin": "viewer",
+                    "tier": "2000", "planName": "Tier 2", "isGift": True,
+                })
+                self.assertEqual(context.variables.lookup("latestUserName").value, "Viewer")
+                self.assertTrue(context.variables.lookup("latestFound").value)
+                self.assertEqual(calls, [("123", {"first": 1, "after": None})])
+            finally:
+                service.shutdown()
+
+    def test_latest_subscriber_action_handles_empty_channel_without_fabricated_user(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_recent_subscribers_lookup=lambda bid, **kwargs: {
+                    "subscribers": [], "total": 0, "next_cursor": None,
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.latest_subscriber")(
+                    {}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertIsNone(outcome.result)
+                self.assertFalse(context.variables.lookup("twitchLatestSubscriberFound").value)
+            finally:
+                service.shutdown()
+
     def test_recent_subscriber_action_rejects_bad_page_size_without_lookup(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
