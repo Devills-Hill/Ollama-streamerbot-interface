@@ -1,3 +1,7 @@
+## 2026-12-28 — Enforce Twitch goal lifecycle timestamp shape
+
+- Goal begin/progress notifications now reject an end timestamp; only goal-end events may carry `ended_at`. This prevents contradictory lifecycle payloads from entering native dispatch. Added begin/progress regressions. Tests added, not executed.
+
 ## 2026-12-28 — Validate Twitch stream marker URL authority
 
 - Stream marker URLs now reject embedded credentials, nonstandard ports, fragments and malformed authorities instead of accepting any string beginning with `https://`. Added hostile-URL regression cases and retained the normal Twitch video URL path. Tests added, not executed.
