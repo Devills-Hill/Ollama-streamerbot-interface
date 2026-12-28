@@ -1,3 +1,8 @@
+## 2026-12-28 — Resolve stale EventSub revocation warnings after recovery
+
+- When a targeted optional-subscription recovery is confirmed enabled, the transport now marks matching revocation audit entries as resolved with a completion timestamp. Runtime health carries the normalized resolution fields; the dashboard retains the historical entry as “Resolved · subscription restored” but suppresses its retry button. Failed or still-unavailable subscriptions remain active and retryable. This preserves audit history without leaving stale active warnings after successful repair.
+- Added focused transport, provider-health and dashboard contract assertions. Tests were added but not executed in this remote editing session.
+
 ## 2026-12-28 — Show live EventSub revocation recovery progress
 
 - Runtime health now correlates each recent optional-subscription revocation with its current retry state and bounded attempt count, plus the latest recovery outcome when available. Dashboard revocation entries show not queued/scheduled/queued/running/blocked/exhausted/stopped, attempts and the latest recovered/failed/blocked result alongside the targeted retry action.
