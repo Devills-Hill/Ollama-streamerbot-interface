@@ -1194,6 +1194,32 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             worker.join(1)
             self.assertTrue(completed.is_set())
 
+    def test_checkpoint_write_failure_does_not_advance_in_memory_item_cursor(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="cursor-redemption",
+                reward_id="456", status="unfulfilled", delivery_id="cursor-seed",
+            )
+
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            with patch.object(adapter._redemption_status_store,
+                               "save_reconciliation_checkpoint",
+                               side_effect=OSError("disk unavailable")):
+                with self.assertRaisesRegex(OSError, "disk unavailable"):
+                    adapter.reconcile_reward_redemptions(batch_size=1)
+
+            self.assertEqual(adapter._redemption_reconcile_item_cursors, {})
+            self.assertIsNone(adapter._redemption_status_store.reconciliation_checkpoint())
+
     def test_reconciliation_prunes_item_cursors_for_rewards_without_unfulfilled_records(self):
         import json
         with tempfile.TemporaryDirectory() as root:
