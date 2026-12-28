@@ -4519,3 +4519,9 @@
 - EventSub durable-history retry backoff now uses the process monotonic clock instead of the injected host clock, eliminating host callback execution while status and persistence locks are held; regression coverage verifies backoff timing and that the injected clock is not called.
 
 - EventSub pending-notification retry now obtains its injected telemetry timestamp before acquiring the admission lock, preventing host clock callbacks from blocking shutdown/admission lock users; regression test asserts the callback runs outside the lock.
+
+
+## 2026-12-28 — Harden EventSub directory durability descriptor
+
+- Directory fsync now opens the containing directory with close-on-exec and no-follow flags where the platform supports them, in addition to directory-only access. This prevents the durability descriptor from leaking across exec and rejects a symlink substituted at the final directory component.
+- Added a focused regression asserting supported safety flags are passed and the atomic history file is still produced. Test added, not executed in this remote GitHub editing session.
