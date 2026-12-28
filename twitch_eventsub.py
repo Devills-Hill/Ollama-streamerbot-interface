@@ -4418,17 +4418,16 @@ class TwitchEventSubWebSocketClient:
                 wake_worker = True
                 response = {"scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": ""}
             else:
-                if family is not None and family not in self._optional_subscription_specs:
-                    return {"scheduled": 0, "reason": "unknown_family"}
-                if event_type is not None and (
-                        not isinstance(event_type, str) or not event_type or len(event_type) > 160):
-                    return {"scheduled": 0, "reason": "invalid_event_type"}
                 registry = self._optional_subscription_specs
                 statuses = self.optional_subscription_status
                 retries = self._optional_retry_state
                 if (type(registry) is not dict or type(statuses) is not dict
                         or type(retries) is not dict):
                     return {"scheduled": 0, "reason": "invalid_retry_state"}
+                if family is not None and family not in registry:
+                    return {"scheduled": 0, "reason": "unknown_family"}
+                if event_type is not None and (not event_type or len(event_type) > 160):
+                    return {"scheduled": 0, "reason": "invalid_event_type"}
                 selected = (
                     [(family, registry[family])]
                     if family is not None else list(registry.items())
