@@ -1,3 +1,8 @@
+## 2026-12-28 — Correct Twitch community-gift participant roles
+
+- Native `channel.subscription.community_gift` identifies the gifter, not an individual recipient. Subscription routing now treats it like the gift-batch event for participant-role filters, preventing the gifter from falsely matching recipient/subscriber filters.
+- Added regression coverage for gifter matching and fail-closed recipient/subscriber matching. Tests added; not executed.
+
 ## 2026-12-28 — Fix native Twitch charity donation routing
 
 - Charity donation EventSub uses `id` for the donation record and `campaign_id` for the campaign. Router validation now treats those identities separately instead of incorrectly requiring them to match.
