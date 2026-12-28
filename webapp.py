@@ -47,6 +47,7 @@ from command_redeem_migration import build_migration_preview, apply_migration, r
 from membership_groups import MembershipGroupStore, MembershipConflict
 from sub_counter import SubCounterStore
 from action_definitions import ActionDefinitionStore
+from action_reference_catalog import load_core_subaction_reference_catalog, search_core_subaction_reference_catalog
 from action_file_watcher_registry import FileWatcherRegistry
 from action_file_watcher_scheduler import NativeActionFileWatcherScheduler
 from action_execution import ExecutionContext
@@ -2698,15 +2699,28 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/actions/catalogue/core":
+        if urlsplit(self.path).path == "/api/v1/actions/catalogue/core":
             try:
-                catalogue_path = Path(__file__).parent / "data" / "reference" / "sub_actions.core.index.json"
-                catalogue = json.loads(catalogue_path.read_text(encoding="utf-8"))
-                if (not isinstance(catalogue, dict) or catalogue.get("kind") != "documentation-reference-index"
-                        or not isinstance(catalogue.get("records"), list) or len(catalogue["records"]) > 200):
-                    raise ValueError("Invalid catalogue")
-                self.send_json(200, catalogue)
-            except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+                query = parse_qs(urlsplit(self.path).query, keep_blank_values=True, strict_parsing=False)
+                if any(len(values) != 1 for values in query.values()) or set(query) - {"query", "category", "limit"}:
+                    raise ValueError("Invalid catalogue query")
+                raw_limit = query.get("limit", ["50"])[0]
+                if not re.fullmatch(r"[0-9]{1,3}", raw_limit):
+                    raise ValueError("Invalid catalogue limit")
+                limit = int(raw_limit)
+                catalogue = load_core_subaction_reference_catalog(
+                    Path(__file__).parent / "data" / "reference" / "sub_actions.core.index.json"
+                )
+                records = search_core_subaction_reference_catalog(
+                    query=query.get("query", [""])[0],
+                    category=query.get("category", [None])[0] or None,
+                    limit=limit,
+                    records=catalogue["records"],
+                )
+                self.send_json(200, {**catalogue, "records": records, "total": len(catalogue["records"])})
+            except ValueError:
+                self.send_json(400, {"error": "Core reference catalogue query is invalid."})
+            except (OSError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {"error": "Core reference catalogue is unavailable."})
         elif self.path == "/api/v1/actions/health":
             with RUNTIME_LOCK:
