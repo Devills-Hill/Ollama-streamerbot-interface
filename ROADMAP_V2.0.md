@@ -1,3 +1,8 @@
+## 2026-12-28 — Add JSON object property omission
+
+- Added `core.json.object-omit` to copy a JSON object while excluding a selected array of property names. Unknown keys are ignored, source order is preserved, cancellation is checked during traversal, and output is capped at 16 KB.
+- Added runtime and definition regression coverage, dashboard editor, palette entry and contextual help. Tests added, not executed.
+
 ## 2026-12-28 — Add bounded nested JSON array flattening
 
 - Added `core.json.array-flatten` with configurable expansion depth (1–16), stable item ordering, cancellation checks, and 4,096-item/16 KB output limits. The operation copies into a destination variable without mutating its source.
