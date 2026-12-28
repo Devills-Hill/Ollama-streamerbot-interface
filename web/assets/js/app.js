@@ -9189,7 +9189,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   [["Purpose",help.purpose],["Configuration",help.settings],["Requirements",help.requirements]].forEach(([label,value])=>{const line=make("p");line.append(make("strong",label+": "),document.createTextNode(value));node.append(line)});
  };
  const coreReferenceRoot=byId("actions-core-reference-results");
- let coreReferenceTimer=null,coreReferenceRequest=0;
+ const coreReferenceCategory=byId("actions-core-reference-category");
+ let coreReferenceTimer=null,coreReferenceRequest=0,coreReferenceCategoriesLoaded=false;
  const renderCoreReferenceResults=records=>{
   if(!coreReferenceRoot)return;
   coreReferenceRoot.replaceChildren();
@@ -9202,22 +9203,43 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
    row.append(heading,badge,meta);coreReferenceRoot.append(row);
   });
  };
+ const validateCoreReferenceResult=result=>{
+  if(result.kind!=="documentation-reference-index"||!Array.isArray(result.records)||result.records.some(item=>!item||item.execution_status!=="reference_only"||typeof item.key!=="string"||typeof item.title!=="string"||typeof item.category!=="string"))throw new Error("The reference catalogue response was invalid.");
+ };
+ const loadCoreReferenceCategories=async()=>{
+  if(coreReferenceCategoriesLoaded||!coreReferenceCategory)return;
+  const result=await api("/api/v1/actions/catalogue/core?"+new URLSearchParams({limit:"200"}),{feedback:false});
+  validateCoreReferenceResult(result);
+  const categories=[...new Set(result.records.map(item=>item.category))].sort((a,b)=>a.localeCompare(b));
+  coreReferenceCategory.replaceChildren(make("option","All categories"));
+  coreReferenceCategory.options[0].value="";
+  categories.forEach(category=>{const option=make("option",category);option.value=category;coreReferenceCategory.append(option)});
+  coreReferenceCategoriesLoaded=true;
+ };
  const searchCoreReference=async()=>{
   if(!coreReferenceRoot)return;
-  const request=++coreReferenceRequest,query=byId("actions-core-reference-search")?.value.trim()||"";
+  const request=++coreReferenceRequest,query=byId("actions-core-reference-search")?.value.trim()||"",category=coreReferenceCategory?.value||"";
   coreReferenceRoot.textContent="Searching Core documentation…";
   try{
-   const result=await api("/api/v1/actions/catalogue/core?"+new URLSearchParams({query,limit:"50"}),{feedback:false});
+   const params=new URLSearchParams({query,limit:"50"});if(category)params.set("category",category);
+   const result=await api("/api/v1/actions/catalogue/core?"+params,{feedback:false});
    if(request!==coreReferenceRequest)return;
-   if(result.kind!=="documentation-reference-index"||!Array.isArray(result.records)||result.records.some(item=>!item||item.execution_status!=="reference_only"||typeof item.key!=="string"||typeof item.title!=="string"||typeof item.category!=="string"))throw new Error("The reference catalogue response was invalid.");
+   validateCoreReferenceResult(result);
    renderCoreReferenceResults(result.records);
    if(result.total>result.records.length)coreReferenceRoot.append(make("p","Showing "+result.records.length+" of "+result.total+" entries. Refine the search to narrow results.","muted"));
   }catch(error){if(request===coreReferenceRequest)coreReferenceRoot.textContent="Unable to load Core documentation: "+error.message}
  };
- byId("actions-core-reference-search")?.addEventListener("input",()=>{
+ const scheduleCoreReferenceSearch=()=>{
   window.clearTimeout(coreReferenceTimer);coreReferenceTimer=window.setTimeout(()=>void searchCoreReference(),180);
+ };
+ byId("actions-core-reference-search")?.addEventListener("input",scheduleCoreReferenceSearch);
+ coreReferenceCategory?.addEventListener("change",scheduleCoreReferenceSearch);
+ byId("actions-core-reference")?.addEventListener("toggle",async event=>{
+  if(!event.target.open||coreReferenceRoot?.dataset.loaded)return;
+  if(coreReferenceRoot)coreReferenceRoot.dataset.loaded="true";
+  try{await loadCoreReferenceCategories();await searchCoreReference()}
+  catch(error){if(coreReferenceRoot)coreReferenceRoot.textContent="Unable to load Core documentation: "+error.message}
  });
- byId("actions-core-reference")?.addEventListener("toggle",event=>{if(event.target.open&&!coreReferenceRoot?.dataset.loaded){if(coreReferenceRoot)coreReferenceRoot.dataset.loaded="true";void searchCoreReference()}});
  const appendStep=(items,type,value)=>{
   let config={};
   if(type==="chat.send"||type==="chat.reply")config={message:value||""};
