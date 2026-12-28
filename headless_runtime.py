@@ -3354,9 +3354,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         except (OSError, ValueError, TypeError):
             profile_guidance = ""
             self._log("Character profile could not be loaded for event reaction; using the protected default identity.")
-        owner_guidance = "
-
-".join(
+        owner_guidance = "\\n\\n".join(
             part for part in (str(settings.get("custom_instructions", "")), profile_guidance) if part
         )
         traits = {
