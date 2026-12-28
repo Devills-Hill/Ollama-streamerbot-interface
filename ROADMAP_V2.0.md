@@ -1,3 +1,8 @@
+## 2026-12-28 — Cover reentrant redemption shutdown callbacks
+
+- Added a concurrency regression for a reconciliation status observer that synchronously calls `disconnect()` from the worker thread. This exercises the reentrant callback-admission lock and the self-join avoidance path together, asserting the worker exits and health remains stopped without scheduling another run.
+- Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Serialize redemption status callbacks with shutdown
 
 - Redemption reconciliation status observers now share a reentrant admission lock with shutdown publication. A callback already admitted is allowed to finish before shutdown proceeds, while no new callback can begin after the stop signal is published. Reentrancy preserves observers that synchronously query health or disconnect the provider.
