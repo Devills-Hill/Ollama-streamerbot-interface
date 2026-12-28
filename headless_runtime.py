@@ -700,15 +700,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Keep the EventSub panel on the same live snapshot/event stream as
         # the dashboard. The browser expects this dedicated key; publishing
         # only `native_twitch` left the panel permanently in "Not available".
-        native_health = snapshot.get("native_twitch")
-        if isinstance(native_health, dict):
-            snapshot["native_twitch_eventsub"] = {
-                **native_health,
-                "available": True,
-                "detail": self.native_twitch_detail,
-            }
-        else:
-            snapshot["native_twitch_eventsub"] = self.native_twitch_eventsub_diagnostics()
+        snapshot["native_twitch_eventsub"] = self.native_twitch_eventsub_diagnostics()
         dispatch_service = getattr(self, "command_redeem_dispatch", None)
         if dispatch_service is not None:
             try:
@@ -1297,9 +1289,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "resumed_count": 0, "rewards": [],
                 },
             }
-        reader = getattr(adapter, "runtime_health", None)
+        # The EventSub workspace needs the transport's complete protocol
+        # diagnostics (session state, required subscription, inventory,
+        # retry scheduler and connection history), not the compact aggregate
+        # runtime_health summary used by the main dashboard.
+        reader = getattr(adapter, "diagnostics", None)
         if not callable(reader):
-            reader = getattr(adapter, "diagnostics", None)
+            reader = getattr(adapter, "runtime_health", None)
         if not callable(reader):
             return {
                 "available": False, "reason": "diagnostics_unavailable",
