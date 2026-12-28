@@ -201,11 +201,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             ("recipient_user_login", "bad login"),
             ("recipient_user_name", ""),
         ):
-            with self.subTest(key=key), self.assertRaises((ValueError, TypeError)):
-                router._matches({
+            with self.subTest(key=key):
+                self.assertFalse(router._matches({
                     "type": "channel.subscription", "enabled": True,
                     "config": {key: value},
-                }, event)
+                }, event))
 
     def test_generic_chat_message_trigger_remains_provider_neutral(self):
         router = NativeActionTriggerRouter()
