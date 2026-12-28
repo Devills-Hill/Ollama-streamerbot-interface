@@ -1454,6 +1454,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 for config in (
                     None,
                     {"name": "score", "scope": "channel"},
+                    {"name": "score", "scope": ["global"]},
                     {"name": "score", "persisted": "false"},
                     {"name": "score", "unexpected": True},
                     {"scope": "global"},
