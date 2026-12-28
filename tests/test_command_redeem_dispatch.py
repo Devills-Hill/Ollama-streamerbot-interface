@@ -44,11 +44,21 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         context = build_command_context(self.event(FirstMessageTimestamp=timestamp))
         self.assertEqual(context["first_message_timestamp"], timestamp)
 
-    def test_first_message_timestamp_is_redacted_and_bounded(self):
-        context = build_command_context(self.event(FirstMessageTimestamp="https://example.com"))
-        self.assertEqual(context["first_message_timestamp"], "[link]")
+    def test_first_message_timestamp_requires_valid_timezone_aware_iso8601(self):
+        for value in ("https://example.com", "not-a-timestamp",
+                      "2026-12-26T20:15:30", "2026-12-26"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_command_triggered(self.event(FirstMessageTimestamp=value))
         with self.assertRaises(ValueError):
             validate_command_triggered(self.event(FirstMessageTimestamp="x" * 101))
+        for value in ("2026-12-26T20:15:30Z", "2026-12-26T21:15:30+01:00"):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    build_command_context(self.event(FirstMessageTimestamp=value))[
+                        "first_message_timestamp"
+                    ],
+                    value,
+                )
 
     def test_random_values_are_bounded_typed_and_copied(self):
         source = {"roll_1": 8, "decimal": 1.25}
