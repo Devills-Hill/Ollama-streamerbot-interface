@@ -1,3 +1,8 @@
+## 2026-12-28 — Fence stale file-tail trigger admissions
+
+- The file-tail scheduler now re-reads saved definitions immediately before queue admission and confirms the action, trigger, enabled state and watched path still match the active snapshot. Disabling/removing a trigger or changing its path while the safety check runs can no longer enqueue a line from stale configuration.
+- Added regression coverage for concurrent disable and path-edit cases. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Fence stale native timer admissions after definition edits
 
 - Before queueing a due timer, the scheduler now re-reads the saved definitions and confirms the action, trigger, enabled state and interval still match the configuration that became due. Edits made while safety checks run can no longer cause a deleted, disabled or rescheduled timer to enqueue from a stale snapshot.
