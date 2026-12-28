@@ -1,3 +1,7 @@
+## 2026-12-28 — Branded-content mutation credentials
+
+- Branded-content disclosure updates now enforce the same printable ASCII broadcaster-token policy as other channel mutations. Added pre-request rejection tests for whitespace, controls, and non-ASCII tokens; tests not executed.
+
 ## 2026-12-28 — Consistent channel mutation credentials
 
 - Channel language, tag, and category mutations now reject non-ASCII and control characters in broadcaster tokens before sending requests. Added regression tests across all three operations; tests not executed.
