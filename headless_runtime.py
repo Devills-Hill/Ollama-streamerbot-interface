@@ -2026,7 +2026,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             safe_context = {
                 key: preview_context.get(key)
                 for key in (
-                    "kind", "command", "input", "reward", "reward_cost",
+                    "kind", "channel", "command", "input", "reward", "reward_cost",
                     "user", "user_id", "roles", "random_values",
                     "redeemer_user_id", "redeemer_login", "redeemer_display_name",
                     "provider_redemption_id", "redeemed_at",
@@ -2136,7 +2136,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             safe_context = {
                 key: context.get(key)
                 for key in (
-                    "kind", "command", "input", "reward", "reward_cost",
+                    "kind", "channel", "command", "input", "reward", "reward_cost",
                     "user", "user_id", "roles", "random_values",
                     "redeemer_user_id", "redeemer_login", "redeemer_display_name",
                     "provider_redemption_id", "redeemed_at",

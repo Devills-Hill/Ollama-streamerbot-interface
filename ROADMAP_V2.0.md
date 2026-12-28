@@ -1,3 +1,8 @@
+## 2026-12-28 — Include channel identity in native AI command context
+
+- Added the broadcaster channel ID to the allowlisted JSON data supplied to native command/redeem AI generation and dashboard preview. Creator prompts can now use channel context without interpolating provider data into trusted instructions.
+- Extended execution and preview regressions to assert the channel ID remains in the untrusted event-data message. Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Cover chained EventSub handoff backoff
 
 - Added a worker-level regression that drives two consecutive reconnect handoffs and asserts the delay grows from one to two seconds rather than allowing immediate replacement-session churn.
