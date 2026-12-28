@@ -6475,3 +6475,7 @@
 ### Native Twitch AutoMod trigger dispatch
 - Fixed a runtime shape mismatch that silently prevented normalized provider-adapter AutoMod events from reaching Native Actions. The runtime previously required a nested `data.automod` object, while the adapter emits the normalized AutoMod fields directly under `data`. Event detection and dispatch now accept the adapter's flat envelope and preserve compatibility with the older nested form.
 - Added a runtime regression that feeds the flat AutoMod-held envelope and asserts a normalized `automod.message.hold` event reaches Native Actions with the message, user, channel, and hold metadata intact. Test added; not executed in this remote GitHub editing session.
+
+
+### Native Actions context-menu workflow
+- Added categorized right-click menus to the Triggers and Sub-Actions work areas. Menus are populated from the existing native trigger/sub-action catalogues, include live search and expandable categories, and reuse the existing add/validation flows. No external automation host is required.
