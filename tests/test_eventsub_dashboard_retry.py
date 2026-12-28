@@ -41,6 +41,13 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertIn(label, self.health_source)
 
+    def test_required_chat_retry_control_reflects_active_scheduler_state(self):
+        self.assertIn('const requiredRetryActive = ["scheduled", "manual_pending", "running"].includes(requiredRetryStatus);', self.health_source)
+        self.assertIn('requiredRetryStatus === "running"', self.health_source)
+        self.assertIn('requiredRetryStatus === "manual_pending"', self.health_source)
+        self.assertIn('requiredRetryActive ? requiredRetryLabel : "Retry required chat subscription"', self.health_source)
+        self.assertIn('{ required_chat: true }, requiredRetryActive', self.health_source)
+
     def test_revocation_rows_render_live_retry_state_and_outcome(self):
         for value in (
             "Not queued", "Scheduled", "Queued", "Running", "Blocked",
