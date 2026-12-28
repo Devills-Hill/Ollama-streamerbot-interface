@@ -4753,8 +4753,12 @@ class TwitchEventSubWebSocketClient:
         # handshake budget is too short for real deployments; use a practical
         # connect deadline, then switch the established socket to the short
         # polling timeout used by the worker's keepalive/recovery loop.
+        # create_connection forwards options to both the WebSocket constructor
+        # and connect(). enable_multithread is a constructor option, so passing
+        # it here leaks into connect() and raises TypeError. The library's
+        # default already enables multithread support.
         sock = factory(url, timeout=EVENTSUB_CONNECT_TIMEOUT_SECONDS,
-                       enable_multithread=True, suppress_origin=True)
+                       suppress_origin=True)
         set_timeout = getattr(sock, "settimeout", None)
         if callable(set_timeout):
             set_timeout(EVENTSUB_READ_TIMEOUT_SECONDS)
