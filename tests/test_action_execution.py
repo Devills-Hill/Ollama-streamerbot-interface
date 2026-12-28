@@ -10,6 +10,7 @@ from action_execution import (
     register_core_scope_executors,
 )
 from execution_variables import ExecutionVariableScope
+from action_definitions import _ALLOWED_SUBACTION_TYPES
 
 
 def action(steps, *, enabled=True):
@@ -34,6 +35,10 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertIn("core.arguments.to-variable", supported)
         self.assertIn("core.variables.delete", supported)
         self.assertEqual(len(supported), len(set(supported)))
+        self.assertTrue(
+            set(supported).issubset(_ALLOWED_SUBACTION_TYPES),
+            f"Core executors missing from the action definition allowlist: {sorted(set(supported) - _ALLOWED_SUBACTION_TYPES)}",
+        )
     def test_execution_budget_rejects_non_finite_and_unrepresentable_values(self):
         invalid_values = (
             ("nan", float("nan")),
