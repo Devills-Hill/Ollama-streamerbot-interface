@@ -330,3 +330,24 @@ test("deleting a trigger restores focus to a surviving trigger or trigger list",
   assert.ok(remove.includes('byId("actions-triggers")') && remove.includes('list.tabIndex=-1;list.focus()'),
     "deleting the final trigger should focus the trigger list");
 });
+
+test("Native Actions rows support keyboard copy cut and paste", () => {
+  const start = dashboard.indexOf('const findEditorItemLocation=(items,id,kind)=>');
+  const end = dashboard.indexOf('bindBulkControls("trigger")', start);
+  const shortcuts = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(shortcuts, "", "row keyboard shortcut handler must be discoverable");
+  assert.ok(shortcuts.includes('event.key.toLowerCase()') && shortcuts.includes('["c","x","v"]'),
+    "Ctrl/Cmd+C, X and V should be handled");
+  assert.ok(shortcuts.includes('findEditorItemLocation(item.children,id,kind)') &&
+    shortcuts.includes('findEditorItemLocation(item.else_children,id,kind)'),
+    "nested sub-actions in true and else branches must resolve to their sibling collection");
+  assert.ok(shortcuts.includes('copyEditorItem(kind,location.item,location.items,location.index,key==="x")'),
+    "copy and cut should use the existing clipboard model");
+  assert.ok(shortcuts.includes('pasteEditorItem(kind,location.items,location.index+1)'),
+    "paste should insert after the focused row");
+  assert.ok(shortcuts.includes('target?.isContentEditable') &&
+    shortcuts.includes('/^(INPUT|TEXTAREA|SELECT)$/'),
+    "shortcuts must not hijack text fields or editable controls");
+  assert.ok(shortcuts.includes('node.dataset[dataKey]===pasted.id'),
+    "paste should focus the newly inserted row");
+});
