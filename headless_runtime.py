@@ -904,6 +904,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
         if self.command_redeem_dispatch.worker_count > 0:
             raise RuntimeError("Previous command/redeem workers are still shutting down; retry Start later.")
+        try:
+            obs_snapshot = self.obs_connection_manager.snapshot()
+        except Exception as exc:
+            raise RuntimeError("Previous OBS transport state is unavailable; retry Stop before starting again.") from exc
+        if obs_snapshot.get("configured"):
+            raise RuntimeError("Previous OBS transport has not shut down; retry Stop before starting again.")
         if (self.native_twitch_adapter is not None or self.provider_adapter is not None
                 or self.connection is not None):
             raise RuntimeError(
@@ -1002,6 +1008,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             try:
                 self.obs_connection_manager.stop()
             except BaseException as cleanup_error:
+                cleanup_failures.append("OBSTransportStillRunning")
                 cleanup_failures.append(type(cleanup_error).__name__)
             try:
                 removed = self.provider_registry.unregister(provider_identity)
@@ -1178,7 +1185,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 marker in cleanup_failures
                 for marker in (
                     "CommandWorkersStillRunning", "NativeActionWorkersStillRunning",
-                    "EventConsumerStillRunning",
+                    "EventConsumerStillRunning", "OBSTransportStillRunning",
                 )
             )
             if worker_cleanup_incomplete:

@@ -1,3 +1,6 @@
+### Fence restarts when OBS transport shutdown is incomplete
+- Native startup rollback now treats an OBS stop failure as an active transport, retaining the native Twitch registration instead of disconnecting it underneath any OBS callback path. Start also checks OBS manager ownership before creating a new session, so an unclosed OBS client cannot be silently replaced. Added a rollback regression; tests not executed.
+
 ### Preserve native provider during incomplete startup rollback
 - Startup rollback now waits until command/redeem, Action scheduler and event-consumer workers are confirmed stopped before unregistering/disconnecting the native Twitch adapter. If any worker remains live, the adapter and registry entry are retained to prevent transport teardown underneath active work and to fence a fresh Start. Added a live-worker rollback regression; tests not executed.
 
