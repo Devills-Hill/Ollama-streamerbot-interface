@@ -1,3 +1,6 @@
+### Make native Twitch startup transactional from OBS initialization
+- Moved OBS event transport startup and native adapter construction inside the existing startup rollback boundary. If adapter construction or identity initialization fails after OBS starts, startup now stops OBS and leaves no half-started native provider. Added a focused constructor-failure regression; tests not executed.
+
 ### Recognize Twitch invalid_grant error descriptions
 - The refresh handler now recognizes invalid_grant when Twitch supplies it in the message/error-description field as well as the structured error field. This fixes a mismatch in the existing invalid-grant regression fixture and ensures revoked refresh credentials are cleared. Added explicit message-field coverage; tests not executed.
 

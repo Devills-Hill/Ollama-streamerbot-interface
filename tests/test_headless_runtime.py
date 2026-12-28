@@ -2373,6 +2373,20 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertIsNone(runtime.native_twitch_adapter)
             self.assertTrue(runtime.stop_event.is_set())
 
+    def test_native_twitch_adapter_construction_failure_unwinds_obs_startup(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"twitch_broadcaster_user_id": "123456789"}
+        runtime._start_obs_event_transport = Mock()
+        runtime.obs_connection_manager.stop = Mock()
+        with patch("headless_runtime.NativeTwitchProviderAdapter", side_effect=RuntimeError("adapter setup failed")):
+            with self.assertRaisesRegex(RuntimeError, "adapter setup failed"):
+                runtime.start()
+        runtime._start_obs_event_transport.assert_called_once()
+        runtime.obs_connection_manager.stop.assert_called_once()
+        self.assertTrue(runtime.stop_event.is_set())
+        self.assertIsNone(runtime.native_twitch_adapter)
+        self.assertEqual(runtime.native_twitch_state, "error")
+
     def test_native_twitch_startup_event_ingress_and_chat_egress_share_one_adapter(self):
         from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
 

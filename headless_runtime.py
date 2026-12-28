@@ -1061,7 +1061,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not isinstance(broadcaster_id, str) or not broadcaster_id.strip().isdigit():
             raise ValueError("Connect the broadcaster account or configure its numeric Twitch user ID before starting the chatbot.")
         self.stop_event.clear()
-        self._start_obs_event_transport()
         # Keep provider generation changes atomic with event admission so no
         # old-session callback can publish an item between the two checks.
         with self._event_admission_lock:
@@ -1080,8 +1079,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.capability_status = "connecting"
         self.connection = None
         self.provider_adapter = None
-        native_adapter = NativeTwitchProviderAdapter(
-            data_dir=self.data_dir,
+        native_adapter = None
+        identity = None
+        registered = False
+        try:
+            self._start_obs_event_transport()
+            native_adapter = NativeTwitchProviderAdapter(
+                data_dir=self.data_dir,
             broadcaster_user_id=broadcaster_id.strip(),
             broadcaster_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-broadcaster-user-token.json",
@@ -1095,13 +1099,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 authorization_scopes=REQUESTED_MODERATOR_SCOPES,
             ),
             on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
-            on_status=lambda state, detail="": self._native_twitch_status(
-                state, detail, generation,
-            ),
-        )
-        identity = native_adapter.identity
-        registered = False
-        try:
+                on_status=lambda state, detail="": self._native_twitch_status(
+                    state, detail, generation,
+                ),
+            )
+            identity = native_adapter.identity
             self.native_action_service.start(
                 timer_safety_check=lambda: self._native_action_safety_check(self.session_generation)
             )
@@ -1142,7 +1144,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.obs_connection_manager.stop()
             except BaseException as cleanup_error:
                 cleanup_failures.append(type(cleanup_error).__name__)
-            if registered and self.provider_registry.get(identity) is native_adapter:
+            if registered and identity is not None and native_adapter is not None and self.provider_registry.get(identity) is native_adapter:
                 try:
                     removed = self.provider_registry.unregister(identity)
                 except BaseException as cleanup_error:
@@ -1151,7 +1153,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     if removed or self.provider_registry.get(identity) is None:
                         if self.native_twitch_adapter is native_adapter:
                             self.native_twitch_adapter = None
-            elif self.native_twitch_adapter is native_adapter:
+            elif native_adapter is not None and self.native_twitch_adapter is native_adapter:
                 self.native_twitch_adapter = None
             for cleanup in (self._discard_queued_events, self._discard_queued_replies):
                 try:
