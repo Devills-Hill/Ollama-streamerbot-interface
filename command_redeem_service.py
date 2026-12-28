@@ -781,10 +781,10 @@ class NativeDispatchService:
         """Persist a Twitch redemption update without invoking a redeem handler."""
         if not _valid_delivery_identity(provider_delivery_id):
             return False, "delivery_identity_missing"
-        if not isinstance(reward, dict):
+        if type(reward) is not dict:
             return False, "invalid_reward"
         reward_id = reward.get("id")
-        if not isinstance(reward_id, str) or not re.fullmatch(r"[0-9]{1,64}", reward_id):
+        if type(reward_id) is not str or not re.fullmatch(r"[0-9]{1,64}", reward_id):
             return False, "reward_identity_missing"
         if type(context) is not dict:
             return False, "invalid_context"
@@ -803,7 +803,7 @@ class NativeDispatchService:
                 and (type(runtime_generation) is not int
                      or not 0 <= runtime_generation <= 2_147_483_647)):
             return False, "invalid_runtime_generation"
-        if not isinstance(broadcaster_id, str) or not re.fullmatch(r"[0-9]{1,64}", broadcaster_id):
+        if type(broadcaster_id) is not str or not re.fullmatch(r"[0-9]{1,64}", broadcaster_id):
             return False, "account_identity_missing"
         if not _valid_delivery_identity(redemption_id):
             return False, "redemption_identity_missing"
