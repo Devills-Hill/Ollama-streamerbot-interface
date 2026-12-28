@@ -93,6 +93,30 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["user"], "[email]")
         self.assertEqual(received[0].context["redeemer_display_name"], "[email]")
 
+    def test_twitch_reward_rejects_mapping_and_string_subclasses(self):
+        class RewardDict(dict):
+            pass
+        class RewardString(str):
+            pass
+
+        service = NativeDispatchService()
+        profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",
+                                display_name="Hydrate", template="Hydrate!")
+        context = {"channel": "12345", "provider_redemption_id": "redemption-typed",
+                   "redeemer_user_id": "23456"}
+        reward = {"id": "42000", "title": "Hydrate", "cost": 100}
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-typed-a", RewardDict(reward), context, [profile]),
+            (False, "invalid_reward"))
+        bad_id = dict(reward, id=RewardString("42000"))
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-typed-b", bad_id, context, [profile]),
+            (False, "reward_identity_missing"))
+        bad_title = dict(reward, title=RewardString("Hydrate"))
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-typed-c", bad_title, context, [profile]),
+            (False, "invalid_reward_title"))
+
     def test_normalized_twitch_reward_status_event_updates_store_only(self):
         class StatusStore:
             def __init__(self):
