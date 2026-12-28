@@ -46,7 +46,9 @@ def main() -> int:
     loader = unittest.defaultTestLoader
     try:
         for filename, class_name, method_name in TARGETS:
-            module = modules.setdefault(filename, load_test_module(filename))
+            if filename not in modules:
+                modules[filename] = load_test_module(filename)
+            module = modules[filename]
             test_class = getattr(module, class_name)
             if method_name:
                 suite.addTest(test_class(method_name))
