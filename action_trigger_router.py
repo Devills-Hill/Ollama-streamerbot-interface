@@ -394,7 +394,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.stream_marker":
             allowed = common_keys | {"description_contains", "minimum_position_seconds", "maximum_position_seconds", "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.charity":
-            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "event_types", "currency", "minimum_amount", "maximum_amount", "user_id", "user_login", "user_name"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "event_types", "campaign_id", "currency", "minimum_amount", "maximum_amount", "user_id", "user_login", "user_name"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") == "channel.follow":
@@ -2511,6 +2511,15 @@ class NativeActionTriggerRouter:
             if not _matches_twitch_identity_filter(
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
+                return False
+            campaign_id = event.data.get("campaign_id", event.data.get("id"))
+            if (not isinstance(campaign_id, str) or not campaign_id.strip()
+                    or len(campaign_id) > 256 or any(ord(char) < 32 or ord(char) == 127 for char in campaign_id)):
+                return False
+            if "campaign_id" in config and (
+                    not isinstance(config["campaign_id"], str)
+                    or not config["campaign_id"].strip()
+                    or campaign_id != config["campaign_id"]):
                 return False
             for key in ("broadcaster_user_name", "charity_name"):
                 value = event.data.get(key)
