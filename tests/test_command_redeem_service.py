@@ -708,6 +708,40 @@ class NativeDispatchServiceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             service.stop_workers(timeout=-1)
 
+    def test_twitch_profile_resolution_rejects_string_subclass_identity_fields(self):
+        class ProfileString(str):
+            pass
+
+        command_service = NativeDispatchService()
+        command_profile = valid_profile(
+            id="twitch:12345:command:hello", display_name="!hello")
+        command_profile["id"] = ProfileString(command_profile["id"])
+        self.assertEqual(command_service.submit_twitch_chat_command_event(
+            "typed-command-profile", "!hello",
+            {"user_id": "123456", "user": "Viewer", "channel": "12345"},
+            [command_profile]), (False, "unmatched_or_ambiguous"))
+        self.assertEqual(command_service.queue.size, 0)
+
+        reward_service = NativeDispatchService()
+        reward_profile = valid_profile(
+            kind="redeem", id="twitch:12345:redeem:42000",
+            display_name="Hydrate", template="Hydrate!")
+        reward_profile["kind"] = ProfileString("redeem")
+        event = SimpleNamespace(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption", channel_id="12345",
+            account_id="12345", delivery_id="typed-reward-profile",
+            data={"broadcaster_user_id": "12345",
+                  "redemption_id": "typed-reward-redemption",
+                  "user_id": "23456", "user_login": "viewer",
+                  "user_name": "Viewer", "user_input": "",
+                  "redeemed_at": "2026-12-28T10:00:00Z",
+                  "reward": {"id": "42000", "title": "Hydrate", "cost": 100}},
+        )
+        self.assertEqual(reward_service.submit_normalized_twitch_event(
+            event, [reward_profile]), (False, "unmatched_or_ambiguous"))
+        self.assertEqual(reward_service.queue.size, 0)
+
     def test_twitch_chat_command_resolution_rejects_profile_dict_subclasses(self):
         class ProfileDict(dict):
             def get(self, key, default=None):
