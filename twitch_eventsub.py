@@ -6140,7 +6140,9 @@ class TwitchEventSubWebSocketClient:
                     notification_retry_delay = min(30.0, notification_retry_delay * 2.0)
                 else:
                     notification_retry_delay = 1.0
-                next_notification_retry = self._clock() + notification_retry_delay
+                # The loop timestamp is already monotonic and validated by
+                # the scheduler; avoid a second clock read after callback work.
+                next_notification_retry = now + notification_retry_delay
             if now - self._last_activity > self._keepalive_timeout:
                 raise TwitchEventSubTransientError("Twitch EventSub keepalive deadline expired.")
             frame = self._read_json(sock)

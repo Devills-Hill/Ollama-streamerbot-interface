@@ -1,3 +1,9 @@
+## 2026-12-28 — Avoid redundant EventSub retry clock reads
+
+- Notification retry deadlines now reuse the already captured monotonic loop timestamp rather than calling the injected clock again after consumer callback work.
+- This prevents a redundant clock failure from terminating the WebSocket reader after retry processing and keeps the retry delay anchored to the scheduler's current turn.
+- Added a deterministic finite-clock regression test. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Keep EventSub delivery recovery independent of telemetry clock
 
 - Retry progress timestamps now tolerate invalid, non-finite or failing injected clocks; telemetry records a null timestamp rather than aborting delivery recovery.

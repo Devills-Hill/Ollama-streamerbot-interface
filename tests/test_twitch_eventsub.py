@@ -6522,6 +6522,29 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
             "session_id": "session-live", "session_generation": 8,
         })
 
+    def test_serve_notification_retry_deadline_reuses_loop_clock_sample(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: False,
+        )
+        with client._status_lock:
+            client._session_id = "session-live"
+            client._session_generation = 8
+        client._keepalive_timeout = 60
+        ticks = iter(index * 0.5 for index in range(1, 7))
+        client._clock = lambda: next(ticks)
+        client._retry_pending_notification_admissions = lambda **kwargs: 0
+        client._notification_pending_admissions["delivery-1"] = ({}, "fingerprint")
+        def read(_sock):
+            client._stop.set()
+            return {"metadata": {"message_type": "session_keepalive"}}
+        client._read_json = read
+        client._handle_frame = lambda frame, **kwargs: None
+
+        # Six clock samples cover initialization, both loop checks and the
+        # normal scheduler deadline. A separate post-retry sample would fail.
+        client._serve(object())
+
     def test_serve_passes_captured_generation_into_frame_admission(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
