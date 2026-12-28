@@ -7068,7 +7068,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
    remove.addEventListener("click",()=>{a.triggers.splice(index,1);markDirty();renderDetail()});actions.append(testMatch,apply);if(trigger.type==="manual")actions.append(invokeManual);row.append(actions);triggers.append(row);
   });
   if(!a.triggers.length)triggers.textContent="No triggers assigned.";
-  const renderSteps=(items,depth=0)=>{
+  const renderSteps=(items,depth=0,parentStepId=null)=>{
    let draggedIndex=null;
    items.forEach((step,index)=>{
     const row=make("div");row.className="native-subaction-row";row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
@@ -7114,7 +7114,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
      requestAnimationFrame(()=>Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===clone.id)?.focus());
      status("Sub-action duplicated, including true and else branches, with fresh IDs.");
     });
-    remove.addEventListener("click",()=>{clearInsertionTargetIfRemoved(step);items.splice(index,1);pruneSubactionSelections(a);markDirty();renderDetail()});
+    remove.addEventListener("click",()=>{const nextFocusId=items[index+1]?.id||items[index-1]?.id||parentStepId;clearInsertionTargetIfRemoved(step);items.splice(index,1);pruneSubactionSelections(a);markDirty();renderDetail();requestAnimationFrame(()=>{const target=nextFocusId?Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===nextFocusId):null;if(target){target.focus();return}const list=byId("actions-subactions");if(list){list.tabIndex=-1;list.focus()}})});
     const enabled=make("input");enabled.type="checkbox";enabled.checked=step.enabled;const label=make("label","Enabled ");label.prepend(enabled);controls.append(label);enabled.addEventListener("change",()=>{step.enabled=enabled.checked;markDirty()});
     row.append(controls);
     const stepWeight=make("input");stepWeight.type="number";stepWeight.min="1";stepWeight.max="1000000";stepWeight.value=String(step.weight||1);stepWeight.setAttribute("aria-label","Random group child weight");stepWeight.addEventListener("change",()=>{step.weight=Number(stepWeight.value);markDirty()});row.append(make("label","Selection weight "),stepWeight);
@@ -8629,7 +8629,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
      while(row.childNodes.length>configStart)fields.append(row.childNodes[configStart]);
      editor.append(summary,fields);row.append(editor);
     }
-    steps.append(row);if((step.type==="group"||step.type==="condition"||step.type==="logic.switch"||step.type==="logic.case"||step.type==="logic.default")&&step.children)renderSteps(step.children,depth+1);if(step.type==="condition"&&Array.isArray(step.else_children)&&step.else_children.length){const branch=make("p","Else branch · runs when condition does not match");branch.className="muted";branch.style.marginLeft=((depth+1)*14)+"px";steps.append(branch);renderSteps(step.else_children,depth+1)}
+    steps.append(row);if((step.type==="group"||step.type==="condition"||step.type==="logic.switch"||step.type==="logic.case"||step.type==="logic.default")&&step.children)renderSteps(step.children,depth+1,step.id);if(step.type==="condition"&&Array.isArray(step.else_children)&&step.else_children.length){const branch=make("p","Else branch · runs when condition does not match");branch.className="muted";branch.style.marginLeft=((depth+1)*14)+"px";steps.append(branch);renderSteps(step.else_children,depth+1,step.id)}
    });
   };
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
