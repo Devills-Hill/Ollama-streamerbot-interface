@@ -1264,13 +1264,17 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
             raise ValueError("Normalized Twitch AutoMod event has incomplete participant identity.")
         message = data.get("message")
-        if not isinstance(message, dict) or not isinstance(message.get("text"), str):
+        if (not isinstance(message, dict)
+                or not isinstance(message.get("text"), str)
+                or not message["text"].strip()):
             raise ValueError("Normalized Twitch AutoMod event has an invalid message body.")
         if event.event_type == "automod.message.hold":
-            if (not isinstance(data.get("held_at"), str)
-                    or isinstance(data.get("level"), bool)
-                    or not isinstance(data.get("level"), int)
-                    or not isinstance(data.get("category"), str)):
+            level = data.get("level")
+            if (not isinstance(data.get("held_at"), str) or not data["held_at"].strip()
+                    or isinstance(level, bool) or not isinstance(level, int)
+                    or not 0 <= level <= 4
+                    or not isinstance(data.get("category"), str)
+                    or not data["category"].strip()):
                 raise ValueError("Normalized Twitch AutoMod hold is incomplete.")
         elif not isinstance(data.get("status"), str) or data["status"] not in {"approved", "denied"}:
             raise ValueError("Normalized Twitch AutoMod decision is invalid.")
