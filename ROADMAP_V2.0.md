@@ -6294,3 +6294,8 @@
 
 ### EventSub dashboard retry contract test repair
 - The retry dashboard contract suite now loads the HTML fixture used by its retained-delivery control assertion. This removes a test setup `AttributeError` that previously prevented the EventSub dashboard retry regressions from completing.
+
+
+### Required EventSub retry activity telemetry
+- Required chat recovery now reports `running` as active queued scheduler work, matching optional recovery telemetry. Its retry countdown remains `None` while the provider reconciliation call is already executing.
+- Added a focused diagnostics regression for the running state. Test added; not executed in this remote GitHub editing session.
