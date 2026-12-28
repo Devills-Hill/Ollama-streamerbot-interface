@@ -1,3 +1,8 @@
+## 2026-12-28 — Make local signal result delivery atomic
+
+- The native `signal.wait` action now stages incoming payload variables and its result markers together, then commits them through the execution variable scope's atomic `set_many` operation. A malformed payload can no longer leave some variables written while later assignments fail.
+- Preserved `overwrite_variables=false` behavior and added regression tests for atomic failure and overwrite protection. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Validate native global variable deletion and clear inputs
 
 - Native `global.delete` now validates the variable name, supported global/user scope, persistence flag and optional result-variable name before invoking the store. Native non-persisted global clear operations reject unexpected configuration fields before clearing anything.
