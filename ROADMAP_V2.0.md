@@ -1,3 +1,8 @@
+## 2026-12-28 — Bound native custom-event trigger names
+
+- The trigger router now validates both saved and delivered custom-event names as non-empty, trimmed, control-free strings of at most 128 characters before matching. Malformed or oversized names fail closed instead of being eligible for routing.
+- Added focused regression coverage for empty, whitespace-only, control-character, oversized and non-string names. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Fence stale file-tail trigger admissions
 
 - The file-tail scheduler now re-reads saved definitions immediately before queue admission and confirms the action, trigger, enabled state and watched path still match the active snapshot. Disabling/removing a trigger or changing its path while the safety check runs can no longer enqueue a line from stale configuration.
