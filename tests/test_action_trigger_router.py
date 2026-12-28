@@ -9888,3 +9888,39 @@ class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
                 self.assertEqual(args["subscriptionEventType"], subtype)
                 for key, value in expected.items():
                     self.assertEqual(args[key], value)
+
+
+
+class NativeTwitchChatCommandPayloadTests(unittest.TestCase):
+    def test_command_trigger_reads_canonical_eventsub_message_field(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.message", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="native-command-message-field",
+            data={"message": "!song play Daft Punk", "user_id": "200",
+                  "user_login": "viewer", "user_name": "Viewer"},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("native-command", "chat.command",
+                   config={"command": "!song", "minimum_arguments": 2}),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["command"], "!song")
+        self.assertEqual(arguments["arguments"], "play Daft Punk")
+        self.assertEqual(arguments["argumentCount"], 2)
+
+    def test_legacy_text_field_remains_supported(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.message", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="legacy-command-text-field",
+            data={"text": "!song play"},
+        )
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [
+            action("legacy-command", "chat.command", config={"command": "!song"}),
+        ])), 1)
