@@ -2529,7 +2529,12 @@ class TwitchEventSubSubscriptionClient:
                 raise TwitchEventSubError("Twitch rejected an EventSub subscription.")
             try:
                 payload = read_bounded_json(response, _MAX_SUBSCRIPTION_RESPONSE_BYTES)
-                record = payload["data"][0]
+                records = payload["data"]
+                if not isinstance(records, list) or len(records) != 1:
+                    raise ValueError
+                record = records[0]
+                if not isinstance(record, dict):
+                    raise ValueError
                 subscription_id = record["id"]
                 status = record["status"]
                 kind = record["type"]

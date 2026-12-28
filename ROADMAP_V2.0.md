@@ -3052,3 +3052,9 @@
 
 - Fixed the moderation OAuth dashboard button: because moderator permissions are intentionally optional per Native Action, its previous check of the empty mandatory-scope list disabled reauthorization even when requested moderator permissions were missing. The button now remains available until all requested moderator scopes are granted.
 - Added a focused dashboard regression test. Not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Require a singular Twitch EventSub subscription acknowledgement
+
+- EventSub subscription creation now rejects empty or multi-record success payloads and malformed record containers before interpreting an acknowledgement. This prevents a malformed Helix response from being mistaken for a confirmed single-subscription create.
+- Added focused regressions for zero and multiple acknowledgement records, including response cleanup. Tests added but not executed in the remote-only workflow.

@@ -1946,6 +1946,31 @@ class TwitchEventSubTests(unittest.TestCase):
                 self.assertTrue(response.closed)
 
 
+    def test_subscription_rejects_empty_or_multiple_acknowledgements(self):
+        for records in ([], [{
+            "id": "sub-1", "status": "enabled", "type": "channel.chat.message",
+            "version": "1", "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }, {
+            "id": "sub-2", "status": "enabled", "type": "channel.chat.message",
+            "version": "1", "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }]):
+            with self.subTest(count=len(records)):
+                response = FakeResponse(payload={"data": records})
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=FakeSession(response)
+                )
+                body = {
+                    "type": "channel.chat.message", "version": "1",
+                    "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+                    "transport": {"method": "websocket", "session_id": "session-1"},
+                }
+                with self.assertRaises(TwitchEventSubError):
+                    client._create_subscription(
+                        body, expected_type="channel.chat.message", session_id="session-1",
+                    )
+                self.assertTrue(response.closed)
     def test_subscription_fails_closed_when_ack_is_not_enabled(self):
         response = FakeResponse(payload={"data": [{
             "id": "sub-1", "status": "websocket_disconnected",
