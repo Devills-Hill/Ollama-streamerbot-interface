@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce Twitch Hype Train end-event shape
+
+- Hype Train end notifications now require ended_at; begin/progress notifications reject terminal end timestamps.
+- Added focused lifecycle regression coverage. Tests added, not executed.
+
 ## 2026-12-28 — Enforce Twitch charity campaign lifecycle shape
 
 - Charity campaign start/progress events now reject terminal stop timestamps; only stop notifications may carry stopped_at.
