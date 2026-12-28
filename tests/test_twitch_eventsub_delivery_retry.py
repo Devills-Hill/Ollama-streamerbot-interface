@@ -23,7 +23,9 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         client._notification_deduplication_limit = 4096
         client._notification_persisted_deduplication_limit = 512
         client._notification_admitted = 0
+        client._notification_rejected = 0
         client._notification_callback_errors = 0
+        client._notification_duplicate_count = 0
         client._persist_connection_history = Mock()
         return client
 
