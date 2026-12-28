@@ -5946,6 +5946,8 @@ class TwitchEventSubWebSocketClient:
 
     def _retry_unavailable_optional_subscriptions(self, max_families=1):
         """Repair due optional contracts with single-flight, session ownership."""
+        if type(max_families) is not int or not 1 <= max_families <= 16:
+            return
         with self._status_lock:
             session_id = self._session_id
             session_generation = self._session_generation
@@ -6324,7 +6326,7 @@ class TwitchEventSubWebSocketClient:
                 if (session_id == self._session_id
                         and session_generation == self._session_generation):
                     self._optional_retry_family_cursor = name
-            if processed_families >= max(1, int(max_families)):
+            if processed_families >= max_families:
                 return
 
     @staticmethod
