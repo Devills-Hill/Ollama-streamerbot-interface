@@ -4812,3 +4812,11 @@
 - The subscriber and recipient references remain aligned, while original gifter attribution remains independent.
 - Upgrade notices without a usable non-anonymous subscriber identity are rejected instead of dispatching ambiguous upgrade events.
 - Added regression coverage for both upgrade types and missing subscriber identity. Tests added, not executed.
+
+
+## 2026-12-28 — Explicit Twitch subscription lifecycle state
+
+- Native EventSub subscription normalization now exposes `is_renewal`, `is_ended`, and `is_active` flags derived from the exact lifecycle event type.
+- Optional duration, cumulative, and streak month counters are type-checked and reject booleans, negative values, and non-integers.
+- The end event remains a subscriber event (including gift-state metadata) rather than being misattributed to the original gifter.
+- Added regression assertions for all lifecycle variants and malformed month counters. Tests added, not executed.
