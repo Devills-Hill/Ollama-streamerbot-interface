@@ -1332,6 +1332,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(revocations[0], {
                 "family": "channel.follow", "type": "channel.follow",
                 "status": "authorization_revoked",
+                "resolved": False, "resolved_at": None,
                 "recovery_action": "reauthorize_account",
                 "retry": {
                     "status": "idle", "attempts": 0,
