@@ -3670,6 +3670,40 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(event)
 
+    def test_anonymous_subscription_gift_preserves_event_without_gifter_identity(self):
+        from provider_contracts import NormalizedEvent
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift",
+            channel_id="channel-1", account_id="channel-1", actor_id=None,
+            occurred_at="2026-12-28T12:10:00Z", delivery_id="sub-anonymous-gift",
+            data={"broadcaster_user_id": "channel-1", "user_id": None,
+                  "user_login": None, "user_name": None, "is_anonymous": True,
+                  "tier": "1000", "total": 3},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        details = mapped["data"]["subscription"]
+        self.assertTrue(details["is_gift"])
+        self.assertTrue(details["gifter_is_anonymous"])
+        self.assertNotIn("gifter_user_id", details)
+        self.assertNotIn("gifter_user_login", details)
+        self.assertNotIn("gifter_user_name", details)
+        self.assertNotIn("actor_identity", details)
+        self.assertEqual(details["total"], 3)
+
+    def test_anonymous_subscription_gift_rejects_exposed_gifter_actor(self):
+        from provider_contracts import NormalizedEvent
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift",
+            channel_id="channel-1", account_id="channel-1", actor_id="gifter-1",
+            occurred_at="2026-12-28T12:10:00Z", delivery_id="sub-anonymous-actor",
+            data={"broadcaster_user_id": "channel-1", "user_id": None,
+                  "is_anonymous": True, "tier": "1000", "total": 1},
+        )
+        with self.assertRaisesRegex(ValueError, "cannot expose a gifter identity"):
+            normalized_twitch_event_to_runtime(event)
+
     def test_subscription_event_rejects_actor_payload_identity_mismatch(self):
         from provider_contracts import NormalizedEvent
         event = NormalizedEvent(
