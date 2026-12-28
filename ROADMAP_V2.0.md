@@ -6592,3 +6592,7 @@
 ### Native Actions nested bulk duplication
 - Fixed bulk sub-action duplication so selecting a parent group/condition and one of its descendants duplicates both selected items in their respective sibling collections. Previously, selecting a parent suppressed traversal into its children, silently skipping separately selected descendants.
 - Added a focused editor source-contract regression test. Test added; not executed in this remote GitHub editing session.
+
+### Native Actions bulk selection consistency
+- Reconcile selected trigger and nested sub-action IDs against the currently selected action whenever its editor rerenders. Removing a selected row individually can no longer leave stale IDs that keep bulk controls enabled or cause later bulk operations to report success without affecting a live item.
+- Added a focused editor regression assertion. Test added; not executed in this remote GitHub editing session.
