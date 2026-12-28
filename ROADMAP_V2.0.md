@@ -1,3 +1,6 @@
+### External idempotency archive identity hardening
+- Configured archive synchronization now applies the same canonical UTF-8/control/whitespace validation to job, action and queue IDs as the primary journal. This prevents a checksum-valid but malformed archive from being silently propagated during future writes. Added a tampered-archive regression; test not executed.
+
 ### Canonical interrupted-invocation review identifiers
 - Operator acknowledgement now applies the journal's canonical identifier validation to selected job IDs, rejecting padded, control-bearing and unencodable values before lookup. Added focused input regressions; tests not executed.
 

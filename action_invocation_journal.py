@@ -641,13 +641,10 @@ class ActionInvocationJournal:
             for item in current["records"]:
                 if not isinstance(item, dict) or set(item) != record_fields:
                     raise ValueError("External idempotency archive record is invalid.")
-                limits = {"idempotency_key": 256, "job_id": 64, "action_id": 128, "queue_id": 64}
-                for name, limit in limits.items():
-                    value = item.get(name)
-                    if not isinstance(value, str) or not 1 <= len(value) <= limit:
-                        raise ValueError("External idempotency archive record identity is invalid.")
-                key = item["idempotency_key"]
-                _validate_idempotency_key(key)
+                key = _validate_idempotency_key(item.get("idempotency_key"))
+                _validate_identifier(item.get("job_id"), 64, "job identifier")
+                _validate_identifier(item.get("action_id"), 128, "action identifier")
+                _validate_identifier(item.get("queue_id"), 64, "queue identifier")
                 if (key in merged or item["job_id"] in seen_jobs
                         or not isinstance(item["status"], str)
                         or item["status"] not in {"pending", "running"} | TERMINAL):

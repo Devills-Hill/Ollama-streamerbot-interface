@@ -129,6 +129,36 @@ class StartupArchiveSynchronizationRetryTests(unittest.TestCase):
             )
 
 
+class ExternalIdempotencyArchiveCanonicalIdentityTests(unittest.TestCase):
+    def test_archive_sync_rejects_noncanonical_record_identifiers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "active.json"
+            source = ActionInvocationJournal(active)
+            source.record("archive-job", "archive-action", "default", "pending",
+                          idempotency_key="archive-key")
+            exported = source.export_idempotency_archive()
+            archive_path = root / "external" / "idempotency.json"
+            archive_path.parent.mkdir(mode=0o700)
+            journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
+            journal.bootstrap_configured_idempotency_archive(exported)
+
+            archive = journal._read_configured_idempotency_archive()
+            archive["records"][0]["action_id"] = " padded "
+            payload = {key: archive[key] for key in (
+                "schema_version", "source_journal_revision", "exported_at",
+                "record_count", "records",
+            )}
+            canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                   ensure_ascii=True, allow_nan=False).encode("utf-8")
+            archive["sha256"] = hashlib.sha256(canonical).hexdigest()
+            archive_path.write_text(json.dumps(archive), encoding="utf-8")
+            archive_path.chmod(0o600)
+
+            with self.assertRaisesRegex(ValueError, "identifier"):
+                journal._write_configured_idempotency_archive(journal._read())
+
+
 class StartupReconciliationArchiveSynchronizationTests(unittest.TestCase):
     def test_reconcile_startup_updates_configured_idempotency_archive(self):
         with tempfile.TemporaryDirectory() as directory:
