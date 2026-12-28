@@ -3003,3 +3003,8 @@
 
 - Fixed over-escaped URL and email regular expressions in the shared command/redeem input normalizer. The sanitizer now matches actual whitespace boundaries and email delimiters, so the existing chat-command and reward-redemption redaction paths replace viewer links and email addresses as intended.
 - Existing focused regressions cover both native Twitch command arguments and reward redemption input. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Redact bare-domain links in Twitch viewer input
+
+- Extended the shared command/redeem input normalizer to redact common bare domains and optional paths (for example, example.org/path) in addition to scheme-prefixed and www links. Email redaction remains a separate pass so email domains are not misclassified as links.
+- Expanded the native Twitch reward regression to cover bare-domain URLs. Test added, not executed.
