@@ -8036,6 +8036,34 @@ class TwitchGuestStarEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["slot_count"], 6)
         self.assertEqual(event.data["group_layout"], "screenshare")
 
+    def test_guest_update_requires_guest_slot_and_state(self):
+        from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
+        for invalid in (
+            {"guest_user_id": None},
+            {"slot_id": None},
+            {"state": None},
+        ):
+            frame = self._frame(event=invalid)
+            with self.subTest(invalid=invalid), self.assertRaises(TwitchEventSubError):
+                normalize_guest_star_notification(frame, broadcaster_user_id="123")
+
+    def test_guest_star_session_events_reject_guest_slot_state(self):
+        from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
+        frame = self._frame("channel.guest_star_session.begin")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_guest_star_notification(frame, broadcaster_user_id="123")
+
+    def test_guest_star_settings_rejects_non_null_session_or_guest_state(self):
+        from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
+        frame = self._frame("channel.guest_star_settings.update", {
+            "session_id": "unexpected-session", "guest_user_id": None,
+            "is_moderator_send_live_enabled": True,
+            "is_browser_source_audio_enabled": False, "slot_count": 2,
+            "group_layout": "tiled",
+        })
+        with self.assertRaises(TwitchEventSubError):
+            normalize_guest_star_notification(frame, broadcaster_user_id="123")
+
     def test_guest_star_settings_update_rejects_invalid_settings(self):
         from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
         frame = self._frame("channel.guest_star_settings.update", {
