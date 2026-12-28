@@ -595,11 +595,19 @@ class NativeDispatchService:
         if event_type == "channel.chat.message":
             if data.get("broadcaster_user_id") != channel_id:
                 return False, "broadcaster_identity_mismatch"
+            # EventSub chat messages always identify the chatter by login.
+            # Keep the lower-level direct dispatch API backward-compatible,
+            # but do not admit an incomplete normalized provider event whose
+            # identity cannot be represented consistently in templates/history.
+            chatter_login = data.get("user_login")
+            if (type(chatter_login) is not str
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", chatter_login)):
+                return False, "invalid_actor_login"
             context = {
                 "channel": channel_id, "user_id": data.get("user_id"),
                 "user": data.get("user_name", data.get("user", "")),
                 "user_name": data.get("user_name", data.get("user", "")),
-                "user_login": data.get("user_login", ""),
+                "user_login": chatter_login,
                 "roles": data.get("roles", []),
                 "runtime_generation": runtime_generation,
             }

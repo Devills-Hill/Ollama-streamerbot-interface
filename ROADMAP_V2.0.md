@@ -5971,3 +5971,8 @@
 ### Native Twitch redemption update identity mapping
 - Extended runtime regression coverage to assert that Twitch redeemer login and display name survive normalization for redemption status-update events as well as new redemptions. These fields remain status-only metadata and do not trigger reward execution.
 - Test added; not executed in this remote GitHub editing session.
+
+
+### Native Twitch normalized chat identity completeness
+- Tightened the normalized EventSub chat admission boundary to require a valid Twitch chatter login before queueing. The lower-level direct dispatch API remains backward-compatible, while incomplete provider events now fail closed instead of silently losing actor identity.
+- Added regression coverage for missing and malformed logins and updated the valid normalized-event fixture. Tests added; not executed in this remote GitHub editing session.

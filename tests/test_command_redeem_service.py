@@ -69,7 +69,8 @@ class NativeDispatchServiceTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="12345", account_id="12345", delivery_id="eventsub-chat-1",
             data={"broadcaster_user_id": "12345", "message": "!hello world",
-                  "user_id": "23456", "user_name": "Viewer", "roles": []},
+                  "user_id": "23456", "user_name": "Viewer",
+                  "user_login": "Viewer", "roles": []},
         )
         self.assertEqual(service.submit_normalized_twitch_event(event, [profile]), (True, "queued"))
         received = []
@@ -82,6 +83,19 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertFalse(received[0].context["user_subscribed"])
         self.assertEqual(received[0].context["event_type"], "channel.chat.message")
         self.assertEqual(received[0].context["command_resource_id"], "twitch:12345:command:hello")
+
+    def test_normalized_twitch_chat_context_rejects_missing_login(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello")
+        event = SimpleNamespace(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="12345", account_id="12345", delivery_id="eventsub-missing-login",
+            data={"broadcaster_user_id": "12345", "message": "!hello",
+                  "user_id": "23456", "user_name": "Viewer", "roles": []},
+        )
+        self.assertEqual(service.submit_normalized_twitch_event(event, [profile]),
+                         (False, "invalid_actor_login"))
+        self.assertEqual(service.queue.size, 0)
 
     def test_normalized_twitch_chat_context_rejects_malformed_login(self):
         service = NativeDispatchService()
