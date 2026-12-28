@@ -188,7 +188,13 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
         "user_id", "user_login", "user_name", "message_id")}
     data["message"] = {"text": message_text}
     if event_type == AUTOMOD_MESSAGE_HOLD_TYPE:
+        if "status" in event:
+            raise TwitchEventSubError("An AutoMod hold notification cannot contain a decision status.")
         held_at = _validated_eventsub_timestamp(event.get("held_at"), "AutoMod held")
+        delivery_timestamp = _validated_eventsub_timestamp(
+            metadata.get("message_timestamp"), "AutoMod hold delivery")
+        if _eventsub_timestamp_datetime(delivery_timestamp) < _eventsub_timestamp_datetime(held_at):
+            raise TwitchEventSubError("An AutoMod hold delivery cannot precede its held timestamp.")
         level, category = event.get("level"), event.get("category")
         if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 100:
             raise TwitchEventSubError("EventSub AutoMod level is invalid.")
@@ -197,6 +203,8 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
         data.update({"held_at": held_at, "level": level, "category": category})
         occurred_at = held_at
     else:
+        if any(key in event for key in ("held_at", "level", "category")):
+            raise TwitchEventSubError("An AutoMod decision cannot contain hold-only details.")
         status = event.get("status")
         if not isinstance(status, str) or status not in {"approved", "denied"}:
             raise TwitchEventSubError("EventSub AutoMod decision status is invalid.")
