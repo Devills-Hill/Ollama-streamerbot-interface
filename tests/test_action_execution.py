@@ -551,6 +551,20 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.variables.lookup("replaced").value, {"status": "ready"})
         self.assertEqual(context.variables.lookup("payload").value, {"profile": {"name": "alice"}})
 
+    def test_core_json_pointer_empty_path_replaces_scalar_document(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": "original"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("replace-scalar-root", "core.json.set-path", {
+                "source_name": "payload", "path": "", "value": 42,
+                "target_name": "replaced",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("replaced").value, 42)
+        self.assertEqual(context.variables.lookup("payload").value, "original")
+
     def test_core_json_pointer_root_cannot_be_deleted(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
