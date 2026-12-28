@@ -4243,7 +4243,10 @@ class NativeActionTriggerRouter:
                         action_arguments.update({
                             key: value for key, value in reward_identity.items()
                             if (isinstance(value, str) and value)
-                            or (key == "rewardCost" and type(value) is int and value >= 0)
+                            or (key in {
+                                "rewardCost", "reward_cost", "redemptionCost",
+                                "redemption_cost", "twitchRedemptionCost",
+                            } and type(value) is int and 0 <= value <= 2_147_483_647)
                         })
                 if event.provider == "twitch" and event.event_type in {
                     "channel.ban", "channel.unban",
