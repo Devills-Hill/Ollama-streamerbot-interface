@@ -1,3 +1,8 @@
+## 2026-12-28 — Persist partial EventSub retry decisions on exceptions
+
+- Retry persistence intent is now marked before removing a queued delivery. An outer `finally` persists history only after `_notification_lock` has been released, including when deduplication/accounting raises after the callback decision. The retry-active flag remains protected by its inner `finally`.
+- Added a regression proving partial queue mutation is persisted outside the admission lock and the active guard is released when dedupe bookkeeping fails. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Release EventSub retry guard on unexpected failures
 
 - Wrapped the serialized retry critical section in `try/finally`, guaranteeing `_notification_retry_active` is cleared even if delivery bookkeeping unexpectedly raises. This prevents one internal accounting/storage defect from permanently disabling all future retry attempts with `retry_in_progress`.
