@@ -1,3 +1,8 @@
+## 2026-12-28 — Reject invalid Twitch timeout windows
+
+- Temporary ban notifications now require the end timestamp to be strictly later than the ban start, comparing parsed timezone-aware timestamps rather than raw strings.
+- Added regression coverage for equal, earlier, and offset-equivalent end times. Tests added, not executed.
+
 ## 2026-12-28 — Bind AutoMod notifications to the configured moderator identity
 
 - EventSub AutoMod notifications are now checked against both the configured broadcaster and the bot/moderator identity before normalization. This prevents a valid-looking event for another moderator in the same channel from entering the runtime dispatch path.
