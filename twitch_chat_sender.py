@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+import time
 
 import requests
 
@@ -161,8 +162,30 @@ class TwitchChatSender:
             if status_code == 429:
                 # An explicit rate-limit response rejects this request; retrying
                 # later cannot duplicate a message accepted by this response.
-                return DeliveryResult("twitch", "twitch", "retryable_failure",
-                                      detail="Twitch chat rate limit was reached.")
+                # Prefer Retry-After, then Helix's epoch-based Ratelimit-Reset.
+                # Header values are untrusted: accept only bounded numeric delays.
+                retry_delay = None
+                try:
+                    headers = response.headers
+                    raw_delay = headers.get("Retry-After") if headers is not None else None
+                    if raw_delay is not None:
+                        parsed = float(raw_delay)
+                        if 0 <= parsed <= 86400:
+                            retry_delay = parsed
+                    if retry_delay is None and headers is not None:
+                        raw_reset = headers.get("Ratelimit-Reset")
+                        if raw_reset is not None:
+                            parsed_reset = float(raw_reset)
+                            delay = parsed_reset - time.time()
+                            if 0 <= delay <= 86400:
+                                retry_delay = delay
+                except (AttributeError, TypeError, ValueError, OverflowError):
+                    retry_delay = None
+                detail = ("Twitch chat rate limit was reached; retry after approximately "
+                          + str(max(1, int(retry_delay + 0.999))) + " seconds."
+                          if retry_delay is not None
+                          else "Twitch chat rate limit was reached; retry after the provider cooldown.")
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail=detail)
             if status_code >= 500:
                 # A server error does not prove that the send was not committed.
                 # Keep the result ambiguous to prevent automatic duplicate posts.
