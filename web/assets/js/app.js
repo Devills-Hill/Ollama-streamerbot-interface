@@ -8257,7 +8257,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
      }else if(step.type==="core.arguments.get-or-default"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label","Source argument name");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.variable_name||"argumentValue";targetName.setAttribute("aria-label","Destination execution variable");
-      const fallback=make("textarea");fallback.rows=3;fallback.value=JSON.stringify(step.config.default_value??"",null,2);fallback.setAttribute("aria-label","Default value as JSON");
+      const fallback=make("textarea");fallback.rows=3;fallback.value=JSON.stringify(Object.prototype.hasOwnProperty.call(step.config,"default_value")?step.config.default_value:"",null,2);fallback.setAttribute("aria-label","Default value as JSON");
       row.append(make("label","Invocation argument name"),sourceName,make("label","Store result in variable"),targetName,make("label","Default value (valid JSON)"),fallback);
       row.append(make("p","Preserves the argument's original value and type when present. Uses the JSON default only when the argument is missing."));
       readStepConfig=()=>({name:sourceName.value,variable_name:targetName.value,default_value:JSON.parse(fallback.value)});
