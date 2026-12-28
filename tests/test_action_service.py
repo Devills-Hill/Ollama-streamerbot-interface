@@ -6582,6 +6582,64 @@ class NativeTwitchRecentFollowersActionTests(unittest.TestCase):
                 service.shutdown()
 
 
+    def test_recent_follower_action_rejects_timezone_naive_follow_timestamp(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_recent_followers_lookup=lambda *args, **kwargs: {
+                    "followers": [{"user_id": "42", "login": "viewer", "name": "Viewer",
+                                   "followed_at": "2026-12-27T12:00:00"}],
+                    "total": 1, "next_cursor": None,
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.recent_followers")(
+                    {}, context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertFalse(context.variables.lookup("twitchRecentFollowersFound").value)
+            finally:
+                service.shutdown()
+
+    def test_recent_lookup_actions_reject_control_characters_in_next_cursor(self):
+        from action_execution import ExecutionContext
+        for kind, lookup in (
+            ("twitch.channel.recent_followers", "twitch_recent_followers_lookup"),
+            ("twitch.channel.recent_subscribers", "twitch_recent_subscribers_lookup"),
+        ):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:
+                payload = {
+                    "followers": [{"user_id": "42", "login": "viewer", "name": "Viewer",
+                                   "followed_at": "2026-12-27T12:00:00Z"}],
+                    "subscribers": [{"user_id": "42", "login": "viewer", "name": "Viewer",
+                                    "tier": "1000", "is_gift": False}],
+                    "total": 1, "next_cursor": "bad" + chr(10) + "next",
+                }
+                service = NativeActionService(
+                    ActionDefinitionStore(Path(directory) / "actions.json"),
+                    ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                    **{lookup: lambda *args, **kwargs: payload},
+                )
+                try:
+                    context = ExecutionContext(
+                        arguments={"channel_id": "123"},
+                        metadata={"_native_action_safety_check": lambda: True},
+                    )
+                    outcome = service.executors.get(kind)({}, context, threading.Event())
+                    self.assertFalse(outcome.has_result)
+                    found_name = ("twitchRecentFollowersFound" if kind.endswith("followers")
+                                  else "twitchRecentSubscribersFound")
+                    self.assertFalse(context.variables.lookup(found_name).value)
+                finally:
+                    service.shutdown()
+
+
 class NativeActionServiceSharedStoreTests(unittest.TestCase):
     def test_injected_application_stores_are_shared_with_native_actions(self):
         from membership_groups import MembershipGroupStore
