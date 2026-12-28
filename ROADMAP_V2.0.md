@@ -6265,3 +6265,8 @@
 ### Safe retry grant concurrency
 - One-shot operator retry grants now reserve their provider delivery identity while a retry is being submitted. Concurrent requests for the same grant receive `safe_retry_in_progress` rather than racing the queue/dedupe transition; the reservation is always released on every return or exception path.
 - Added a threaded regression proving only one concurrent caller can submit a grant. Test added; not executed in this remote GitHub editing session.
+
+
+### Safe retry dashboard in-progress visibility
+- Safe-retry candidate snapshots now expose whether a one-shot grant is currently being submitted. The Commands & Redeems dashboard disables that candidate's retry button and labels it as in progress, avoiding confusing duplicate operator clicks while the backend rejects concurrent attempts.
+- Added service-level concurrency visibility assertions and dashboard contract coverage. Tests added; not executed in this remote GitHub editing session.
