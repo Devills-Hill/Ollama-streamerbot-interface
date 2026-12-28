@@ -9,7 +9,7 @@ import copy
 import hashlib
 import threading
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import requests
 
@@ -523,13 +523,41 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         }
     if event.event_type == STREAM_MARKER_TYPE:
         data = dict(event.data)
-        if (data.get("broadcaster_user_id") != event.channel_id
-                or not isinstance(data.get("id"), str) or not data["id"].strip()
-                or isinstance(data.get("position_seconds"), bool)
-                or not isinstance(data.get("position_seconds"), int)
-                or data["position_seconds"] < 0
-                or not isinstance(data.get("description"), str)):
-            raise ValueError("Normalized Twitch stream marker is incomplete.")
+        marker_id = data.get("id")
+        description = data.get("description")
+        position = data.get("position_seconds")
+        created_at = data.get("created_at")
+        if (
+            data.get("broadcaster_user_id") != event.channel_id
+            or not isinstance(marker_id, str) or not marker_id.strip()
+            or len(marker_id) > 256
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in marker_id)
+            or not isinstance(description, str) or len(description) > 140
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in description)
+            or isinstance(position, bool) or not isinstance(position, int)
+            or not 0 <= position <= 2**31 - 1
+            or not isinstance(created_at, str) or created_at != event.occurred_at
+        ):
+            raise ValueError("Normalized Twitch stream marker is incomplete or invalid.")
+        try:
+            parsed_created_at = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+        except (ValueError, AttributeError):
+            raise ValueError("Normalized Twitch stream marker has an invalid creation timestamp.") from None
+        if parsed_created_at.tzinfo is None or parsed_created_at.utcoffset() is None:
+            raise ValueError("Normalized Twitch stream marker timestamp must include a timezone.")
+        marker_url = data.get("url")
+        if marker_url is not None:
+            if not isinstance(marker_url, str) or not marker_url.startswith("https://") or len(marker_url) > 2048:
+                raise ValueError("Normalized Twitch stream marker URL is invalid.")
+            try:
+                parts = urlsplit(marker_url)
+                port = parts.port
+            except (TypeError, ValueError):
+                raise ValueError("Normalized Twitch stream marker URL is invalid.") from None
+            if (not parts.hostname or parts.username is not None or parts.password is not None
+                    or parts.fragment or port not in (None, 443)
+                    or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in marker_url)):
+                raise ValueError("Normalized Twitch stream marker URL is invalid.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "StreamMarker",
                 "delivery_id": event.delivery_id,
                 "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
