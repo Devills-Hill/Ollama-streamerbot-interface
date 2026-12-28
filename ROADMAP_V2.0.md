@@ -1,3 +1,8 @@
+## 2026-12-28 — Count finalizing invocations against action concurrency limits
+
+- Action-wide concurrency accounting now includes invocations in terminal journal finalization. Concurrent submissions can no longer start during the gap between execution completion and durable terminal publication.
+- Added a regression test that blocks the first terminal journal write and verifies a second concurrent invocation waits. The test fixture avoids a submit/worker scheduling race. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Serialize native action terminal journal transitions
 
 - Added an explicit finalizing boundary: terminal state and finish time are published only after the terminal journal write completes. Cancellation is rejected once this boundary begins, preventing memory/journal disagreement.
