@@ -3791,3 +3791,9 @@
 
 - Added `core.arguments.get-type`, distinguishing missing, null, boolean, number, string, array, object and other values without confusing booleans with numbers.
 - Registered the action, added its dashboard editor/palette/help and regression coverage for runtime, definition and dashboard. Tests added, not executed.
+
+
+## 2026-12-28 — Add argument-to-variable transfer
+
+- Added `core.arguments.to-variable` to copy a current/inherited invocation argument into an execution variable. Missing sources deterministically clear the destination to an empty string; structured results report source presence.
+- Added definition registration, a dedicated dashboard editor/palette/help and focused regression coverage. Tests added, not executed.
