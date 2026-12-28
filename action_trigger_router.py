@@ -4183,8 +4183,19 @@ class NativeActionTriggerRouter:
                                     "redemptionCanceled": normalized_redemption_status == "canceled",
                                 }
                                 action_arguments.update(reward_status_flags)
-                        if event.event_type == "channel.reward_redemption_update":
+                        if event.event_type == "channel.reward_redemption":
+                            action_arguments["redemptionAdded"] = True
+                            action_arguments["redemptionEventType"] = "add"
+                        elif event.event_type == "channel.reward_redemption_update":
                             action_arguments["redemptionStatusUpdated"] = True
+                            action_arguments["redemptionEventType"] = "update"
+                        redeemed_at = event.data.get("redeemed_at")
+                        if isinstance(redeemed_at, str) and len(redeemed_at) <= 64:
+                            action_arguments.update({
+                                "redemptionRedeemedAt": redeemed_at,
+                                "redeemedAt": redeemed_at,
+                                "redeemed_at": redeemed_at,
+                            })
                         reward_cost = reward.get("cost")
                         user_input = event.data.get("user_input")
                         # Publish stable snake_case event fields alongside the
