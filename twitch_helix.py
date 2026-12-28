@@ -312,7 +312,7 @@ class TwitchHelixClient:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
         if (not isinstance(access_token, str) or not access_token.strip()
                 or len(access_token) > 8192
-                or any(ord(ch) < 33 or ord(ch) == 127 for ch in access_token)):
+                or any(ord(ch) < 33 or ord(ch) > 126 for ch in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         if type(only_manageable_rewards) is not bool:
             raise ValueError("The manageable-rewards filter must be a boolean.")
@@ -356,7 +356,7 @@ class TwitchHelixClient:
             reward_id, title = item.get("id"), item.get("title")
             prompt, cost = item.get("prompt", ""), item.get("cost")
             if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 128
-                    or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in reward_id)
+                    or any(ord(ch) < 33 or ord(ch) > 126 or 0xD800 <= ord(ch) <= 0xDFFF for ch in reward_id)
                     or reward_id in seen or item.get("broadcaster_id") != ids[0]
                     or not isinstance(title, str) or not 1 <= len(title) <= 45
                     or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in title)
@@ -413,7 +413,7 @@ class TwitchHelixClient:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
         if (not isinstance(access_token, str) or not access_token.strip()
                 or len(access_token) > 8192
-                or any(ord(ch) < 33 or ord(ch) == 127 for ch in access_token)):
+                or any(ord(ch) < 33 or ord(ch) > 126 for ch in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         allowed = {"title", "cost", "prompt", "background_color", "is_enabled",
                    "is_user_input_required", "is_max_per_stream_enabled", "max_per_stream",
@@ -487,7 +487,7 @@ class TwitchHelixClient:
             raise ValueError("Valid broadcaster and reward IDs are required.")
         if (not isinstance(access_token, str) or not access_token.strip()
                 or len(access_token) > 8192
-                or any(ord(ch) < 33 or ord(ch) == 127 for ch in access_token)):
+                or any(ord(ch) < 33 or ord(ch) > 126 for ch in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         allowed = {
             "title", "prompt", "cost", "background_color", "is_enabled", "is_paused",
@@ -566,7 +566,7 @@ class TwitchHelixClient:
             raise ValueError("Valid broadcaster and reward IDs are required.")
         if (not isinstance(access_token, str) or not access_token.strip()
                 or len(access_token) > 8192
-                or any(ord(ch) < 33 or ord(ch) == 127 for ch in access_token)):
+                or any(ord(ch) < 33 or ord(ch) > 126 for ch in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         try:
             response = self._session.delete(
@@ -605,7 +605,7 @@ class TwitchHelixClient:
             raise ValueError("Redemption status must be FULFILLED or CANCELED.")
         if (not isinstance(access_token, str) or not access_token.strip()
                 or len(access_token) > 8192
-                or any(ord(ch) < 33 or ord(ch) == 127 for ch in access_token)):
+                or any(ord(ch) < 33 or ord(ch) > 126 for ch in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         url = CUSTOM_REWARDS_URL + "/redemptions"
         try:
@@ -1186,7 +1186,7 @@ class TwitchHelixClient:
         ids = self._values([broadcaster_id], "user ID")
         if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
-        if not isinstance(poll_id, str) or not poll_id.strip() or len(poll_id) > 128 or any(ord(c) < 33 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in poll_id):
+        if not isinstance(poll_id, str) or not poll_id.strip() or len(poll_id) > 128 or any(ord(c) < 33 or ord(c) > 126 or 0xD800 <= ord(c) <= 0xDFFF for c in poll_id):
             raise ValueError("A valid Twitch poll ID is required.")
         if not isinstance(access_token, str) or not access_token or len(access_token) > 8192 or any(ord(c) < 33 or ord(c) > 126 for c in access_token):
             raise ValueError("A valid broadcaster access token is required.")
