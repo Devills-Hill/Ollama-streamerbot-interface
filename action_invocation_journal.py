@@ -1773,7 +1773,9 @@ class ActionInvocationJournal:
         """Verify an exported archive and prove it covers the current live key set.
 
         Historical extra keys are allowed; every currently retained keyed record
-        must be represented with identical immutable identity and status metadata.
+        must be represented with identical identity, status and update timestamp.
+        This prevents a stale but checksum-valid export from being bootstrapped
+        after a journal transition that occurred after the export was created.
         Verification is read-only and never authorizes deletion or replay.
         """
         if not isinstance(archive, dict) or set(archive) != {
@@ -1876,7 +1878,10 @@ class ActionInvocationJournal:
             candidate = archived.get(key)
             if candidate is None:
                 missing.append(key)
-            elif any(candidate[name] != item[name] for name in ("idempotency_key", "job_id", "action_id", "queue_id", "created_at")):
+            elif any(candidate[name] != item[name] for name in (
+                "idempotency_key", "job_id", "action_id", "queue_id",
+                "created_at", "status", "updated_at",
+            )):
                 mismatched.append(key)
         return {
             "status": "verified" if not missing and not mismatched else "incomplete",
