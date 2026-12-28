@@ -50,7 +50,20 @@ function renderRedemptionReconciliationHealth(snapshot){
  const next=typeof snapshot.next_run_at==="string"&&snapshot.next_run_at.length<=80?snapshot.next_run_at:"not scheduled";
  const detail=state==="healthy"||state==="degraded"||state==="syncing"
   ?" · last pass: "+checked+" checked, "+changed+" changed, "+refreshed+" refreshed, "+stale+" stale, "+unordered+" unordered, "+misses+" outside current status filter":"";
- node.textContent="Twitch redemption reconciliation: "+state+" · runs "+runs+" · consecutive failures "+failures+detail+" · next run: "+next;
+ const issueLabels={overflow_recovery:"overflow recovery",pending_delivery_recovery:"pending EventSub delivery recovery",helix_reconciliation:"Helix reconciliation"};
+ const issues=Array.isArray(result.recovery_issues)
+  ?result.recovery_issues.filter(item=>Object.prototype.hasOwnProperty.call(issueLabels,item)).map(item=>issueLabels[item]):[];
+ const recovery=[];
+ [["overflow_recovery","overflow"],["pending_delivery_recovery","pending deliveries"]].forEach(([key,label])=>{
+  const item=result[key];
+  if(!item||typeof item!=="object")return;
+  const reasons={completed:"completed",no_recoverable_overflow:"no recoverable overflow",drained:"drained",recovery_failed:"failed",invalid_recovery_result:"invalid result",invalid_recovery_reason:"invalid reason"};
+  const reason=Object.prototype.hasOwnProperty.call(reasons,item.reason)?reasons[item.reason]:"unknown";
+  recovery.push(label+" "+reason);
+ });
+ const warning=issues.length?" · attention: "+issues.join(", "):"";
+ const recoveryDetail=recovery.length?" · repair: "+recovery.join("; "):"";
+ node.textContent="Twitch redemption reconciliation: "+state+" · runs "+runs+" · consecutive failures "+failures+detail+recoveryDetail+warning+" · next run: "+next;
  node.dataset.health=state==="degraded"||state==="unavailable"?"degraded":state==="healthy"?"healthy":"unknown";
 }
 const api=window.api;
