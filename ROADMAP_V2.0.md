@@ -6443,3 +6443,7 @@
 ### Required broadcaster identity at Twitch runtime boundary
 - `normalized_twitch_event_to_runtime` now rejects Twitch events with a missing, empty, or whitespace-only `channel_id` before mapping or enriching the payload. Twitch runtime envelopes must always be attributable to one broadcaster; generic `NormalizedEvent` keeps its optional channel field for other providers, while the Twitch-specific adapter enforces its stronger requirement.
 - Added regression coverage for all three missing/blank channel cases. Test added; not executed in this remote GitHub editing session.
+
+
+### Native Twitch connection diagnostics
+- EventSub connection retries now publish a safe failure category (exception type only) to the runtime status instead of silently reporting `reconnecting`; this helps distinguish transport, welcome, and subscription failures without exposing provider response details.
