@@ -1,3 +1,8 @@
+## 2026-12-28 — Align EventSub persistence concurrency regression with schema v8
+
+- The concurrent history-write test was still asserting schema v4 even though the persisted document now writes schema v8 and the loader validates v8-only recovery sections. Updated the assertion to verify the current durable format, preventing a guaranteed stale expectation from obscuring the concurrency test.
+- Test updated, not executed in this remote editing session.
+
 ## 2026-12-28 — Close EventSub temporary-file descriptor leaks
 
 - Persistence now explicitly retains ownership of the `mkstemp` descriptor until `os.fdopen` succeeds. If permission-setting or file-object creation fails, the descriptor is closed in the cleanup path before the temporary file is unlinked; successful handoff transfers ownership exactly once.
