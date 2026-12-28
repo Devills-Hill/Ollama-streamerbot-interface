@@ -6079,6 +6079,35 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         })
         self.assertEqual(len(outcomes["channel.cheer"]["reason"]), 80)
 
+    def test_optional_retry_scheduler_skips_duplicate_contract_identities(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 100.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 1
+        duplicate_specs = [
+            {"type": "channel.follow"},
+            {"type": "channel.follow"},
+        ]
+        client._optional_subscription_specs = {
+            "channel_events": (object(), duplicate_specs),
+        }
+        client.optional_subscription_status = {
+            "channel_events": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        calls = []
+        client._subscribe_optional = lambda *args, **kwargs: calls.append(kwargs)
+
+        client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(calls, [])
+        self.assertEqual(client._optional_retry_state, {})
+
     def test_optional_retry_scheduler_rejects_invalid_batch_limits_before_work(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
