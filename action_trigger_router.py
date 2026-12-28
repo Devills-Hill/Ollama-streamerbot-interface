@@ -2513,6 +2513,10 @@ class NativeActionTriggerRouter:
                     "broadcaster_user_name"):
                 return False
             campaign_id = event.data.get("campaign_id", event.data.get("id"))
+            legacy_campaign_id = event.data.get("id")
+            if ("campaign_id" in event.data and "id" in event.data
+                    and event.data.get("campaign_id") != legacy_campaign_id):
+                return False
             if (not isinstance(campaign_id, str) or not campaign_id.strip()
                     or len(campaign_id) > 256 or any(ord(char) < 32 or ord(char) == 127 for char in campaign_id)):
                 return False
@@ -2527,7 +2531,9 @@ class NativeActionTriggerRouter:
                         or len(value) > 200 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
                     return False
             if kind == "donate":
-                if not _is_twitch_user_id(event.data.get("user_id")):
+                donor_id = event.data.get("user_id")
+                if (not _is_twitch_user_id(donor_id)
+                        or (event.actor_id is not None and event.actor_id != donor_id)):
                     return False
                 for key in ("user_login",):
                     value = event.data.get(key)
