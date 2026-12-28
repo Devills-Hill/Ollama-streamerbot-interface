@@ -67,6 +67,30 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(parent_frames, [{"signal": None}])
         self.assertIs(parent.metadata["_native_action_stop_requested"], False)
 
+    def test_engine_restores_nested_action_stack_after_executor_mutation(self):
+        from action_execution import ExecutionBudget
+
+        registry = SubActionExecutorRegistry()
+        observed = []
+        def corrupt_stack(_config, context, _cancel):
+            budget = context.metadata["_native_action_execution_budget"]
+            budget.action_stack.clear()
+            budget.action_stack.append("injected")
+            observed.append(True)
+        registry.register("mutate_stack", corrupt_stack)
+        engine = ActionExecutionEngine(registry)
+        budget = ExecutionBudget(time.monotonic() + 10, 10, 4)
+        budget.action_stack.append("parent")
+        context = ExecutionContext(metadata={"_native_action_execution_budget": budget})
+
+        result = engine.execute(action([step("run", "mutate_stack")]), context=context)
+
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "Nested execution budget was corrupted.")
+        self.assertEqual(budget.action_stack, ["parent"])
+        self.assertIs(budget.action_stack, context.metadata["_native_action_execution_budget"].action_stack)
+        self.assertEqual(observed, [True])
+
     def test_engine_rejects_corrupted_inherited_execution_budgets(self):
         from action_execution import ExecutionBudget
 
