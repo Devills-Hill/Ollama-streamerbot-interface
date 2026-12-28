@@ -28,12 +28,12 @@ CHECKPOINT = make_checkpoint()
 
 
 class RecoveryCheckpointOutboxTests(unittest.TestCase):
-    def test_outbox_process_lock_rejects_second_instance_in_same_process(self):
+    def test_outbox_initialization_is_idempotent_in_same_process(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "recovery-checkpoint-outbox.json"
             owner = RecoveryCheckpointOutbox(path)
-            with self.assertRaises(BlockingIOError):
-                RecoveryCheckpointOutbox(path)
+            duplicate = RecoveryCheckpointOutbox(path)
+            self.assertIs(owner, duplicate)
             self.assertEqual(owner.snapshot()["process_lock"], "held")
 
     def test_failed_outbox_load_releases_process_lock(self):
