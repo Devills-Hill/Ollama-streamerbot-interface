@@ -63,13 +63,18 @@ class MembershipGroupStore:
         fd,tmp=tempfile.mkstemp(prefix=".membership-",dir=self.path.parent)
         try:
             os.fchmod(fd,0o600)
-            with os.fdopen(fd,"w",encoding="utf-8") as out:
+            out=os.fdopen(fd,"w",encoding="utf-8")
+            fd=None  # Ownership transfers to the file object only after fdopen succeeds.
+            with out:
                 json.dump(state,out,ensure_ascii=False,sort_keys=True,separators=(",",":")); out.flush(); os.fsync(out.fileno())
             os.replace(tmp,self.path)
             dfd=os.open(self.path.parent,os.O_RDONLY|getattr(os,"O_DIRECTORY",0))
             try: os.fsync(dfd)
             finally: os.close(dfd)
         except BaseException:
+            if fd is not None:
+                try: os.close(fd)
+                except OSError: pass
             try: os.unlink(tmp)
             except OSError: pass
             raise
