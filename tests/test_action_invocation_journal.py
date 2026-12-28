@@ -103,6 +103,30 @@ class JournalIdempotencyKeyCanonicalizationTests(unittest.TestCase):
             self.assertEqual(journal.find_by_idempotency_key(key)["job_id"], "unicode-key")
 
 
+class IdempotencyArchiveStatusMonotonicityTests(unittest.TestCase):
+    def test_stale_local_snapshot_cannot_regress_terminal_archive_tombstone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "active.json"
+            source = ActionInvocationJournal(active)
+            source.record("monotonic-job", "action", "default", "pending",
+                          idempotency_key="monotonic-key")
+            exported = source.export_idempotency_archive()
+            archive_path = root / "external" / "idempotency.json"
+            archive_path.parent.mkdir(mode=0o700)
+            journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
+            journal.bootstrap_configured_idempotency_archive(exported)
+
+            stale_snapshot = journal._read()
+            journal.record("monotonic-job", "action", "default", "running")
+            journal.record("monotonic-job", "action", "default", "completed")
+            journal._write_configured_idempotency_archive(stale_snapshot)
+
+            archived = journal.find_by_idempotency_key("monotonic-key")
+            self.assertEqual(archived["status"], "completed")
+            self.assertGreaterEqual(archived["updated_at"], archived["created_at"])
+
+
 class IdempotencyArchiveStatusFreshnessTests(unittest.TestCase):
     def test_verification_rejects_archive_exported_before_status_transition(self):
         with tempfile.TemporaryDirectory() as directory:

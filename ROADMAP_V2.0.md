@@ -1,3 +1,6 @@
+### Monotonic external idempotency tombstones
+- Archive synchronization now merges statuses monotonically: pending cannot replace running, and stale local snapshots cannot roll terminal tombstones back to active states. Conflicting terminal outcomes fail closed; timestamps retain the later value. Added stale-snapshot regression; test not executed.
+
 ### Clock-rollback-safe idempotency archive exports
 - Archive synchronization and export now keep `exported_at` at or after every retained record's `updated_at`, including previously installed archive history. This prevents valid monotonic journal transitions from producing exports rejected as future-dated after wall-clock rollback. Added a verification regression; test not executed.
 

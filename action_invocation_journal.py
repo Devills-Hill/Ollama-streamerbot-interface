@@ -670,6 +670,24 @@ class ActionInvocationJournal:
                     "idempotency_key", "job_id", "action_id", "queue_id", "created_at"
                 )):
                     raise ValueError("External idempotency archive identity conflicts with the journal.")
+                if prior is not None:
+                    terminal_statuses = TERMINAL
+                    if prior["status"] in terminal_statuses:
+                        if candidate["status"] in terminal_statuses and candidate["status"] != prior["status"]:
+                            raise ValueError(
+                                "External idempotency archive contains conflicting terminal outcomes."
+                            )
+                        # An older local snapshot must never roll back a durable
+                        # terminal tombstone to pending/running after restore/reset.
+                        candidate["status"] = prior["status"]
+                    elif candidate["status"] not in terminal_statuses:
+                        rank = {"pending": 0, "running": 1}
+                        candidate["status"] = max(
+                            (prior["status"], candidate["status"]), key=rank.__getitem__
+                        )
+                    candidate["updated_at"] = max(
+                        prior["updated_at"], candidate["updated_at"]
+                    )
                 merged[key] = candidate
             records = sorted(merged.values(), key=lambda item: item["idempotency_key"])
             merged_job_ids: set[str] = set()
