@@ -1,3 +1,9 @@
+## 2026-12-28 — Harden named chat-command argument projection
+
+- Named argument keys in Action variables are now normalized case-insensitively, matching trigger filter semantics.
+- Repeated named arguments preserve every value in `namedArgumentValues`; `namedArguments` retains the last value for convenient lookup.
+- Added original-key and duplicate-key metadata, with regression coverage for mixed-case repeated keys. Tests added; not executed.
+
 ## 2026-12-28 — Add named-argument filters to chat commands
 
 - Chat-command triggers support `named_argument_equals` for case-insensitive key/value matching and `named_argument_exists` for required named keys.
