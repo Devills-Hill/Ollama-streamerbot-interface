@@ -4246,7 +4246,8 @@ class NativeActionTriggerRouter:
                                 if isinstance(drop_gifter_name, str) and 0 < len(drop_gifter_name) <= 100:
                                     notice_fields["giftedDropsGifterName"] = drop_gifter_name
                         announcement_color = notice_payload.get("color")
-                        if announcement_color in {"primary", "blue", "green", "orange", "purple"}:
+                        if (isinstance(announcement_color, str)
+                                and announcement_color in {"primary", "blue", "green", "orange", "purple"}):
                             notice_fields["announcementColor"] = announcement_color
                         action_arguments.update({
                             key: value for key, value in notice_fields.items()
