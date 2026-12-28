@@ -1,3 +1,8 @@
+## 2026-12-28 — Fence reconciliation cycle startup against shutdown
+
+- The worker now rechecks its stop signal while holding the reconciliation health lock immediately before publishing `syncing`. This closes the race where shutdown could publish `stopping` between the loop's initial stop check and the state transition, allowing a late `syncing` update or a new cycle attempt.
+- Added a coordinated regression that pauses the worker at its wait boundary, requests shutdown, and verifies no run begins and health remains stopped. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Make reconciliation shutdown and result accounting atomic
 
 - Both successful and exceptional reconciliation publication now recheck the stop signal while holding the health lock. If disconnect wins the lock, late success or callback-cancellation exceptions are discarded without incrementing run counts, changing failure state, or notifying observers.
