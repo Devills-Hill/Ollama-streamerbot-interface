@@ -1,3 +1,8 @@
+## 2026-12-28 — Close remaining EventSub persisted-type gaps
+
+- Completed exact-type checks for overflow first/last-seen map keys and timestamp counters, pending delivery records, and required recovery history containers. Boolean timestamps remain rejected explicitly as non-integer values.
+- Added regression coverage for boolean overflow timestamps. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Harden remaining persisted EventSub sections
 
 - Tightened exact JSON record/container types across connection history, notification metrics, fingerprints, overflow maps, pending deliveries, and recovery checkpoints. Bounded transition counters and redemption recovery windows to safe persisted integer ranges; booleans and oversized JSON integers are rejected.
