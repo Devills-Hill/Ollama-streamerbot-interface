@@ -1,3 +1,8 @@
+## 2026-12-28 — Align EventSub persistence retry clocks
+
+- Fixed a clock-domain mismatch: persistence failures schedule retry deadlines using `time.monotonic()`, but the live retry loop previously compared them with the injectable host clock. Retry checks now sample the same monotonic clock as deadline creation, so arbitrary host clock epochs cannot suppress retries or trigger them early.
+- Updated success/failure retry tests to control the monotonic clock and deliberately use unrelated host-clock values. Tests updated, not executed in this remote editing session.
+
 ## 2026-12-28 — Report EventSub checkpoint durability accurately
 
 - The redemption recovery checkpoint setter now distinguishes an accepted in-memory checkpoint from a durable write. It returns `False` when a configured history store remains dirty after persistence (while retaining the valid in-memory checkpoint for runtime continuity); memory-only operation without a configured path still returns `True`.
