@@ -5316,7 +5316,9 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
         return NormalizedEvent(
             provider="twitch", platform="twitch",
             event_type="channel.chat.notification", channel_id="channel-1",
-            account_id="channel-1", occurred_at="2026-12-27T06:00:00Z",
+            account_id="channel-1",
+            actor_id="user-1" if anonymous is False else None,
+            occurred_at="2026-12-27T06:00:00Z",
             delivery_id="notice-delivery-1",
             data={
                 "broadcaster_user_id": "channel-1",
@@ -5334,6 +5336,15 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             with self.subTest(anonymous=anonymous):
                 mapped = normalized_twitch_event_to_runtime(self.make_event(anonymous))
                 self.assertIs(mapped["data"]["chatter"]["isAnonymous"], anonymous)
+                if anonymous is False:
+                    self.assertEqual(
+                        mapped["data"]["chatter"]["identity"]["actor_id"], "user-1"
+                    )
+                    self.assertEqual(
+                        mapped["data"]["chatter"]["identity"]["account_id"], "channel-1"
+                    )
+                else:
+                    self.assertNotIn("identity", mapped["data"]["chatter"])
 
     def test_chat_notification_does_not_infer_anonymous_when_state_is_absent(self):
         mapped = normalized_twitch_event_to_runtime(self.make_event(None))
