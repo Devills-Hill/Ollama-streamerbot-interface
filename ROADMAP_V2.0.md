@@ -1,3 +1,7 @@
+### Repair native settings dashboard metadata
+- Removed retired Streamer.bot/platform settings from the Advanced settings help taxonomy and aligned all `next_event` settings to one shared apply description. This restores settings inventory and configuration overview API responses after the standalone Native Twitch migration.
+- Added regression coverage for exact supported-setting help classification and consistent event apply metadata. Tests added; not executed in this remote GitHub editing session.
+
 ### Make overflow recovery cursor crash-safe at reward boundaries
 - Corrected the durable batch cursor to advance only after an individual reward has been scanned/admitted. A Helix/API exception or shutdown during a reward no longer skips that reward after restart; previously completed rewards remain committed so the batch can continue fairly.
 - Extended existing admission-failure and mid-page shutdown regressions to assert that the durable cursor remains unchanged. Tests added; not executed in this remote GitHub editing session.
