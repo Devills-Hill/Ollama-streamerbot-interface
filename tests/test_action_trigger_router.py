@@ -2073,6 +2073,45 @@ class TwitchSuspiciousUserIdentityNormalizationTests(unittest.TestCase):
                     "channel.suspicious_user", config=config)]), [])
 
 
+class TwitchSuspiciousUserLifecycleActionContextTests(unittest.TestCase):
+    def test_low_trust_status_updates_expose_exclusive_state_flags(self):
+        for status in ("none", "low_trust", "restricted"):
+            with self.subTest(status=status):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.suspicious_user.update",
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at=None, delivery_id="suspicious-state-" + status,
+                    data={"broadcaster_user_id": "100", "user_id": "200",
+                          "low_trust_status": status},
+                )
+                args = NativeActionTriggerRouter().route(
+                    event, [action("suspicious", "channel.suspicious_user")]
+                )[0][1].arguments.snapshot()
+                self.assertEqual(args["lowTrustStatus"], status)
+                self.assertTrue(args["suspiciousUserStatusUpdated"])
+                self.assertEqual(args["isLowTrust"], status == "low_trust")
+                self.assertEqual(args["isRestricted"], status == "restricted")
+                self.assertEqual(args["hasNoLowTrust"], status == "none")
+
+    def test_message_event_is_distinguished_from_status_update(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at=None, delivery_id="suspicious-message-flag",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "message": {"text": "potentially suspicious"}},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("suspicious", "channel.suspicious_user")]
+        )[0][1].arguments.snapshot()
+        self.assertTrue(args["suspiciousUserMessage"])
+        self.assertEqual(args["message"], "potentially suspicious")
+        self.assertNotIn("suspiciousUserStatusUpdated", args)
+        self.assertNotIn("isLowTrust", args)
+
+
 class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
     def test_message_delete_filters_target_identity_and_message_id(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
