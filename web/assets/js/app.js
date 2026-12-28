@@ -6657,7 +6657,7 @@ void initialiseDashboardAccess();
   byId("actions-always-run").checked=a.options.always_run;byId("actions-exclude-history").checked=a.options.exclude_from_history;byId("actions-offline-safe").checked=a.options.offline_safe===true;byId("actions-weight").value=a.options.random_weight;
   a.triggers.forEach((trigger,index)=>{
    const row=make("div");row.style.display="grid";row.style.gap="6px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";
-   const heading=make("strong",trigger.type+" · "+trigger.id);const selectTrigger=make("input");selectTrigger.type="checkbox";selectTrigger.checked=state.selectedTriggerIds.has(trigger.id);selectTrigger.setAttribute("aria-label","Select trigger "+trigger.id);selectTrigger.addEventListener("change",()=>toggleBulkSelection("trigger",trigger.id,selectTrigger.checked));const selectTriggerLabel=make("label","Select ");selectTriggerLabel.prepend(selectTrigger);row.append(selectTriggerLabel,heading);
+   const heading=make("strong",trigger.type+" · "+trigger.id);heading.tabIndex=0;heading.dataset.triggerId=trigger.id;heading.setAttribute("aria-label","Trigger "+trigger.type);const selectTrigger=make("input");selectTrigger.type="checkbox";selectTrigger.checked=state.selectedTriggerIds.has(trigger.id);selectTrigger.setAttribute("aria-label","Select trigger "+trigger.id);selectTrigger.addEventListener("change",()=>toggleBulkSelection("trigger",trigger.id,selectTrigger.checked));const selectTriggerLabel=make("label","Select ");selectTriggerLabel.prepend(selectTrigger);row.append(selectTriggerLabel,heading);
    const enabled=make("input");enabled.type="checkbox";enabled.checked=trigger.enabled;const enabledLabel=make("label","Enabled ");enabledLabel.prepend(enabled);row.append(enabledLabel);
    enabled.addEventListener("change",()=>{trigger.enabled=enabled.checked;markDirty()});
    let readConfig=()=>trigger.config;
@@ -7062,7 +7062,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
    up.disabled=index===0;down.disabled=index===a.triggers.length-1;
    up.addEventListener("click",()=>{[a.triggers[index-1],a.triggers[index]]=[a.triggers[index],a.triggers[index-1]];markDirty();renderDetail()});
    down.addEventListener("click",()=>{[a.triggers[index+1],a.triggers[index]]=[a.triggers[index],a.triggers[index+1]];markDirty();renderDetail()});
-   duplicate.addEventListener("click",()=>{const copy=JSON.parse(JSON.stringify(trigger));copy.id="trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16);a.triggers.splice(index+1,0,copy);markDirty();renderDetail();status("Trigger duplicated. Review its filters before saving.")});
+   duplicate.addEventListener("click",()=>{const copy=JSON.parse(JSON.stringify(trigger));copy.id="trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16);a.triggers.splice(index+1,0,copy);markDirty();renderDetail();requestAnimationFrame(()=>{const target=Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===copy.id);target?.focus()});status("Trigger duplicated. Review its filters before saving.")});
    remove.addEventListener("click",()=>{a.triggers.splice(index,1);markDirty();renderDetail()});actions.append(testMatch,apply);if(trigger.type==="manual")actions.append(invokeManual);row.append(actions);triggers.append(row);
   });
   if(!a.triggers.length)triggers.textContent="No triggers assigned.";
