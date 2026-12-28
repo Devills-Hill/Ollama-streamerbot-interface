@@ -4282,6 +4282,8 @@ class NativeActionService:
                 or options.get("enabled") is not True):
             raise PermissionError("Native action is disabled.")
         queue_id = options.get("queue") or "default"
+        if context is not None and not isinstance(context, ExecutionContext):
+            raise ValueError("A valid execution context is required.")
         # Give every queued job independent argument, variable and metadata scopes.
         # Sharing the caller's context lets concurrent submissions overwrite runtime
         # callbacks/random state and leak mutations between invocations.
@@ -4542,7 +4544,7 @@ class NativeActionService:
                         self.timer_scheduler.stop(timeout=2.0)
                     except BaseException:
                         pass
-                    # Do not                    # leave a freshly recreated execution scheduler running
+                    # Do not leave a freshly recreated execution scheduler running
                     # after the timer component rejected the restart, even
                     # when a thread/extension boundary raises a fatal error.
                     if self._owns_scheduler and recreated_scheduler:
