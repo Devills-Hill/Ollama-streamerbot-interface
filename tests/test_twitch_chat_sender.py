@@ -421,6 +421,19 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertIn("12 seconds", result.detail)
         self.assertEqual(result.retry_after_seconds, 12.0)
 
+    def test_rate_limit_cooldown_blocks_followup_http_posts(self):
+        sender, session, _ = self.make_sender(
+            FakeResponse(status=429, headers={"Retry-After": "30"}),
+        )
+        first = sender.send_chat(OutboundMessage("twitch", "first"))
+        self.assertEqual(first.retry_after_seconds, 30.0)
+        second = sender.send_chat(OutboundMessage("twitch", "second"))
+        self.assertEqual(second.status, "retryable_failure")
+        self.assertIsNotNone(second.retry_after_seconds)
+        self.assertGreater(second.retry_after_seconds, 0)
+        self.assertIn("cooldown is active", second.detail)
+        self.assertEqual(len(session.calls), 1)
+
     def test_rate_limit_uses_helix_reset_header_when_retry_after_missing(self):
         import time
         sender, _, _ = self.make_sender(FakeResponse(
