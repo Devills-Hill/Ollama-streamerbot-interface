@@ -6012,6 +6012,42 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
                 self.assertEqual(runtime_notice["subscriber"]["userId"], "viewer-1")
                 self.assertIn(nested_key, runtime_notice)
 
+    def test_upgrade_notices_require_complete_nested_provider_metadata(self):
+        cases = (
+            ("gift_paid_upgrade", None),
+            ("gift_paid_upgrade", {"gifter_is_anonymous": "false"}),
+            ("gift_paid_upgrade", {"gifter_is_anonymous": False,
+                                   "gifter_user_id": "gifter-1"}),
+            ("gift_paid_upgrade", {"gifter_is_anonymous": True,
+                                   "gifter_user_id": "hidden"}),
+            ("prime_paid_upgrade", None),
+            ("prime_paid_upgrade", {}),
+            ("shared_chat_prime_paid_upgrade", {"sub_tier": "4000"}),
+        )
+        for notice_type, nested in cases:
+            with self.subTest(notice_type=notice_type, nested=nested):
+                nested_key = notice_type
+                data = {} if nested is None else {nested_key: nested}
+                event = self.make_event(False, data, notice_type=notice_type)
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)
+
+    def test_shared_chat_upgrade_uses_chatter_when_subscriber_aliases_absent(self):
+        for notice_type, nested in (
+            ("shared_chat_gift_paid_upgrade", {
+                "gifter_is_anonymous": False, "gifter_user_id": "gifter-1",
+                "gifter_user_login": "gifter", "gifter_user_name": "Gifter",
+            }),
+            ("shared_chat_prime_paid_upgrade", {"sub_tier": "1000"}),
+        ):
+            with self.subTest(notice_type=notice_type):
+                mapped = normalized_twitch_event_to_runtime(
+                    self.make_event(False, {notice_type: nested}, notice_type=notice_type)
+                )
+                notice = mapped["data"]["notice_data"]
+                self.assertEqual(notice["subscriber"]["userId"], "viewer-1")
+                self.assertEqual(notice["recipient"]["userId"], "viewer-1")
+
     def test_prime_upgrade_rejects_malformed_nested_tier(self):
         for tier in ([], {}, True, "4000"):
             with self.subTest(tier=tier):
