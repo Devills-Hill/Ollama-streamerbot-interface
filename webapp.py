@@ -2604,7 +2604,7 @@ class Handler(BaseHTTPRequestHandler):
             # port an attacker supplied in Origin. Otherwise Origin :9999 with
             # Host lacking a port could be misclassified as same-origin.
             origin_port = parsed_origin.port or 80
-            request_port = request_host.port or 80
+            request_port = request_host.port or (443 if configured.scheme == "https" else 80)
             return (
                 parsed_origin.hostname.casefold() == request_host.hostname.casefold()
                 and origin_port == request_port

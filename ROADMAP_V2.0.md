@@ -5819,3 +5819,7 @@
 ### HTTPS Twitch OAuth session-cookie protection
 - Automatically enables the OAuth browser-binding cookie's Secure attribute whenever the configured callback uses HTTPS, even when the optional environment toggle is left at its HTTP-compatible default. Start, callback, and cookie-clearing paths share the same policy.
 - Extended the HTTPS callback-start integration test to assert the Secure attribute. Test added; not executed in this remote GitHub editing session.
+
+### HTTPS Twitch OAuth callback default-port validation
+- Callback Host validation now applies HTTPS port 443 when the browser omits an explicit port, matching the authorization-start route and the configured HTTPS redirect URI.
+- Updated the successful callback integration test to use an HTTPS localhost callback with an omitted Host port and verify the Secure clearing cookie. Test added; not executed in this remote GitHub editing session.

@@ -343,7 +343,7 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             transaction = store.create(session_binding=binding)
             record_path = next(Path(directory).glob("twitch-oauth-pending-*.json"))
             record = json.loads(record_path.read_text(encoding="utf-8"))
-            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \
+            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", "https://localhost/api/v1/twitch/oauth/callback"), \
                  patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", store), \
                  patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
                  patch.object(webapp, "append_audit_event"):
@@ -353,14 +353,15 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                 }
                 status, payload, headers = self.request(
                     "/api/v1/twitch/oauth/callback?code=one-time-code&state=" + transaction["state"],
-                    headers={"Cookie": session_cookie_header(binding)},
+                    headers={"Host": "localhost", "Cookie": session_cookie_header(binding)},
                 )
             self.assertEqual(status, 200)
             self.assertTrue(payload["connected"])
             self.assertEqual(payload["account"]["login"], "bot")
             self.assertIn("Max-Age=0", headers.get("Set-Cookie", ""))
+            self.assertIn("Secure", headers.get("Set-Cookie", ""))
             oauth.exchange_code.assert_called_once_with(
-                code="one-time-code", redirect_uri=self.redirect_uri,
+                code="one-time-code", redirect_uri="https://localhost/api/v1/twitch/oauth/callback",
                 verifier=record["verifier"],
             )
             with self.assertRaises(TwitchUserOAuthError):
