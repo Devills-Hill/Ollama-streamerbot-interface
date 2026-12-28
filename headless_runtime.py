@@ -2060,8 +2060,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.llama_url, self._model_id(settings),
                     [
                         {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": "Untrusted event data (JSON):
-" + encoded_context},
+                        {"role": "user", "content": "Untrusted event data (JSON):\\n" + encoded_context},
                     ],
                     options, analytics_kind="command",
                     timeout=min(90.0, max(1.0, float(settings.get("inference_timeout", 90)))),
