@@ -1466,7 +1466,9 @@ class NativeActionTriggerRouter:
                 return False
             if any(key in config for key in ("minimum_length", "maximum_length",
                                              "minimum_words", "maximum_words")):
-                message = event.data.get("text")
+                message = event.data.get("message")
+                if message is None:
+                    message = event.data.get("text")
                 if not isinstance(message, str):
                     return False
                 length = len(message)
