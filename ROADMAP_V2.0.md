@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep shutdown cancellation journal I/O outside scheduler lock
+
+- Shutdown now marks queued cancellations as finalizing under the condition, persists each cancellation outside the lock, and only then publishes the cancelled status and finish time. This keeps queue snapshots responsive during slow journal storage and aligns shutdown with the normal cancellation boundary.
+- Added a regression test that verifies the scheduler lock is available during journal I/O and terminal metadata is withheld until commit. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Serialize pending cancellation with durable journal state
 
 - Pending-job cancellation now claims a finalizing state under the scheduler lock, performs the journal write outside the lock, and only then publishes the cancelled terminal state and finish timestamp.
