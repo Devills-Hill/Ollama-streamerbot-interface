@@ -119,8 +119,13 @@ class BoundedDispatchQueueTests(unittest.TestCase):
                     dispatch.process_one(lambda _: None, timeout=invalid)
         self.assertFalse(dispatch.run_one(lambda _: None, timeout=0))
         self.assertEqual(dispatch.process_one(lambda _: None, timeout=0), (False, None))
-        self.assertFalse(dispatch.run_one(lambda _: None, timeout=10**100))
-        self.assertEqual(dispatch.process_one(lambda _: None, timeout=10**100), (False, None))
+        # An empty queue with the maximum supported timeout would correctly
+        # block for an extremely long time. Queue work first so this verifies
+        # oversized values are accepted/clamped without creating a hanging test.
+        self.assertTrue(dispatch.submit("large-timeout-run", {}, {})[0])
+        self.assertTrue(dispatch.run_one(lambda _: None, timeout=10**100))
+        self.assertTrue(dispatch.submit("large-timeout-process", {}, {})[0])
+        self.assertEqual(dispatch.process_one(lambda _: None, timeout=10**100), (True, None))
 
     def test_worker_receives_snapshotted_envelope_and_marks_task_done(self):
         dispatch = BoundedDispatchQueue()
