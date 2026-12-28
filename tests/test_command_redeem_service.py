@@ -1132,7 +1132,9 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_safe_retry_candidates_only_expose_unexpired_pre_delivery_grants(self):
         service = NativeDispatchService()
-        profile = valid_profile()
+        profile = valid_profile(random_values=[{
+            "name": "roll", "minimum": 1, "maximum": 10,
+        }])
         self.assertEqual(service.safe_retry_candidates(), [])
         service.submit("candidate-event-1", profile, {"kind": "command"})
         service.run_one(lambda _: None)
