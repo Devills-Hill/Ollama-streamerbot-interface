@@ -1,3 +1,7 @@
+## 2026-12-28 — Serialize membership updates across processes
+
+- Membership mutations now acquire a private OS-level lock file and reload the latest persisted state before checking revisions or applying changes. Independent runtime instances can no longer silently overwrite each other's updates; stale expected revisions fail against the on-disk revision. Added a two-instance regression. Test added, not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Close membership temporary-file descriptor leaks
 
 - Membership persistence now retains ownership of the temporary descriptor until `os.fdopen` succeeds, closing it on permission-setting or file-object setup failures before unlinking the temporary file. Added a regression for permission-setting failure. Test added, not executed in this remote editing session.
