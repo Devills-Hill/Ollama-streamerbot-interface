@@ -1259,9 +1259,14 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         data = dict(event.data)
         if data.get("broadcaster_user_id") != event.channel_id:
             raise ValueError("Normalized Twitch AutoMod event has an invalid broadcaster identity.")
-        required = ("moderator_user_id", "moderator_user_login", "moderator_user_name",
-                    "user_id", "user_login", "user_name", "message_id")
-        if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
+        required = ("moderator_user_id", "user_id", "message_id")
+        optional_identity = ("moderator_user_login", "moderator_user_name",
+                             "user_login", "user_name",
+                             "broadcaster_user_login", "broadcaster_user_name")
+        if (any(not isinstance(data.get(key), str) or not data[key].strip() for key in required)
+                or any(data.get(key) is not None and
+                       (not isinstance(data.get(key), str) or not data[key].strip())
+                       for key in optional_identity)):
             raise ValueError("Normalized Twitch AutoMod event has incomplete participant identity.")
         message = data.get("message")
         if (not isinstance(message, dict)
