@@ -453,8 +453,7 @@ async function refreshNetworkAllowlist({discard=false}={}){
  try{
   const snapshot=await readNetworkAllowlistSnapshot();
   networkAllowlistBaseline=snapshot.networks.slice();
-  $("network-allowlist").value=snapshot.networks.join("
-");
+  $("network-allowlist").value=snapshot.networks.join("\n");
   networkAllowlistSaveError="";
   renderNetworkAllowlistState("Current client IP: "+snapshot.client_ip+" · "+(snapshot.networks.length?"Restricted by "+snapshot.networks.length+" network(s).":"No app-level network restriction."));
   return true;
@@ -478,8 +477,7 @@ $("network-allowlist-save").onclick=async()=>{
   if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The server response could not confirm the applied allowlist. Refresh before retrying.");
   networkAllowlistBaseline=result.networks.slice();
   const newerEdits=JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networks);
-  if(!newerEdits)$("network-allowlist").value=result.networks.join("
-");
+  if(!newerEdits)$("network-allowlist").value=result.networks.join("\n");
   networkAllowlistSaveError="";
   renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
  }catch(error){
@@ -580,8 +578,7 @@ async function refreshUpdateStatus(){
   if(backup!==null&&backup!==undefined&&(!backup||typeof backup.filename!=="string"||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(backup.filename)||typeof backup.created_at!=="string"||!Number.isFinite(Date.parse(backup.created_at))||!/(?:Z|\+00:00)$/.test(backup.created_at)||!Number.isSafeInteger(backup.file_count)||backup.file_count<0||!Number.isSafeInteger(backup.size_bytes)||backup.size_bytes<0||backup.scope!=="application-data-only"||backup.includes_models!==false))throw new Error("The update-status response has an invalid backup record.");
   pendingMigrationCount=result.migrations.pending.length;migrationStatusKnown=true;renderMigrationApplyState();
   const backupSummary=backup?backup.filename+" · "+backup.file_count+" files":"No verified application-data backup is recorded.";
-  const migrationSummary=result.migrations.pending.length?result.migrations.pending.map(item=>"v"+item.version+" · "+item.title+" — "+item.description).join("
-"):"No pending data migrations are reported.";
+  const migrationSummary=result.migrations.pending.length?result.migrations.pending.map(item=>"v"+item.version+" · "+item.title+" — "+item.description).join("\n"):"No pending data migrations are reported.";
   const releaseNotesSummary=result.release_notes.trim()?result.release_notes:"No release notes are bundled with the installed build.";
   const maintenanceGuidance=[];
   if(!backup)maintenanceGuidance.push("No verified application-data backup is recorded. Create a pre-update backup before applying migrations or other recovery-sensitive changes; model files are stored separately.");
@@ -591,21 +588,18 @@ async function refreshUpdateStatus(){
 Branch: "+result.branch+"
 Commit: "+result.commit+"
 Configuration schema: "+result.configuration_schema+"
-Release check: "+result.release_check+"
-"+result.release_source_note+"
+Release check: "+result.release_check+"\n"+result.release_source_note+"
 
 Last verified backup: "+backupSummary+"
 
 Update method: "+result.update_method+"
-Automatic deployment: "+result.automatic_deployment+"
-"+result.deployment_boundary+"
+Automatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"
 Recovery if interrupted: "+result.recovery_method+"
 
 Pending migrations: "+migrationSummary+" (target schema "+result.migrations.target_version+")."+(maintenanceGuidance.length?"
 
 Maintenance guidance:
-"+maintenanceGuidance.map(item=>"• "+item).join("
-"):"");
+"+maintenanceGuidance.map(item=>"• "+item).join("\n"):"");
   const versionLabel=$("sidebar-app-version");if(versionLabel)versionLabel.textContent="Version "+result.version; $("update-details").textContent=report;
   const migrationEmpty=$("maintenance-migration-empty-state");
   if(migrationEmpty){
@@ -770,8 +764,7 @@ async function refreshAnalytics(){
   const dailyActivityKeys=["resource_samples","inference_requests","inference_successes","inference_failures","generated_responses","delivered_messages","delivery_failures","suppressed_messages","load_average_1m_reports","container_memory_percent_reports","prompt_tokens","completion_tokens","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
   const dailyHasActivity=(result.daily||[]).some(day=>dailyActivityKeys.some(key=>Number(day[key]||0)>0));
   const dailyOutput=$("analytics-daily");
-  const dailyText=dailyHasActivity?(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("
-"):"No daily activity is recorded in this reporting window. Keep aggregate analytics enabled and allow the companion to process chat, inference or stream events; choose a longer reporting window if activity may fall outside this period.";
+  const dailyText=dailyHasActivity?(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n"):"No daily activity is recorded in this reporting window. Keep aggregate analytics enabled and allow the companion to process chat, inference or stream events; choose a longer reporting window if activity may fall outside this period.";
   dailyOutput.className=dailyHasActivity?"muted":"empty-state";
   dailyOutput.textContent=dailyText;$("analytics-enabled").checked=result.enabled===true;savedAnalyticsEnabled=enabledControl.checked;
   lastAnalyticsReport=result;
@@ -945,8 +938,7 @@ function renderOutputDiagnostics(runtime){
   const status=typeof item?.status==="string"?item.status:"unknown";
   const reason=typeof item?.reason==="string"?item.reason:"unknown";
   return timestamp+" · "+kind+" · "+platform+" · "+status+" · "+reason;
- }).join("
-");
+ }).join("\n");
 }
 function renderProviderRegistryHealth(runtime){
  const target=$("provider-registry-health");if(!target)return;
@@ -1007,8 +999,7 @@ function renderProviderRegistryHealth(runtime){
    redemption="\n  Twitch redemption reconciliation: "+reconciliation.state+" · "+outcome+lastRun+lastSuccess+nextRun+runs+failures;
   }
   return identity+" · "+state+" · last operation: "+operation+error+diagnostic+transportDetail+redemption;
- }).join("
-");
+ }).join("\n");
 }
 function renderProviderCapabilities(runtime){
  const target=$("provider-capability-inventory");if(!target)return;
@@ -1024,14 +1015,12 @@ function renderProviderCapabilities(runtime){
   const capabilities=Array.isArray(item.capabilities)?item.capabilities.slice(0,128):[];
   if(!capabilities.length)return identity+"
   No capabilities reported.";
-  return identity+"
-"+capabilities.map(capability=>{
+  return identity+"\n"+capabilities.map(capability=>{
    const name=typeof capability?.name==="string"?capability.name:"Unnamed capability";
    const state=typeof capability?.state==="string"?capability.state:"unknown";
    const reason=typeof capability?.reason==="string"&&capability.reason?" — "+capability.reason:"";
    return "  • "+name+" · "+state+reason;
-  }).join("
-");
+  }).join("\n");
  }).join("
 
 ");
@@ -1883,8 +1872,7 @@ async function scheduleNativeEventSubRetry(family,eventType,requiredChat=false){
 }
 function renderRuntime(runtime){renderNativeTwitchEventSub(runtime);renderOutputDiagnostics(runtime);renderProviderRegistryHealth(runtime);renderProviderCapabilities(runtime);const connected=runtime.connected;const running=runtime.running;lastRuntimeRunning=running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled");$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("
 
-"):"No offline test output yet.";if(runtime.capability_status&&runtime.capability_status!==lastCapabilityStatus){lastCapabilityStatus=runtime.capability_status;if(runtime.capability_status==="ready"||runtime.capability_status==="partial"||runtime.capability_status==="failed")void refreshStreamerBotCapabilities()}const nativeTwitch=runtime.runtime_start_settings?.provider_mode==="native_twitch";const providerLabel=nativeTwitch?"Native Twitch":"Compatibility provider";const streamSource=runtime.stream_state_source||"unknown";const streamChecked=runtime.stream_state_checked_at?new Date(runtime.stream_state_checked_at).toLocaleString():"not yet checked";const streamDetail=nativeTwitch?`${providerLabel} · transport ${runtime.native_twitch_state||"unknown"} · ${streamState} · source ${streamSource} · checked ${streamChecked}${runtime.stream_state_detail?" · "+runtime.stream_state_detail:""}`:runtime.stream_state_detail||"Stream state unavailable";announceStatus("runtime-status",offlineMode?(connected?providerLabel+" connected · OFFLINE TEST MODE":running?"OFFLINE TEST MODE · waiting for "+providerLabel:"Stopped · OFFLINE TEST MODE enabled"):(connected?(streamState==="live"?providerLabel+" connected · stream live":streamState==="offline"?providerLabel+" connected · stream offline":providerLabel+" connected · "+streamDetail):(running?"Starting / reconnecting":"Chatbot stopped")));$("runtime-status").className="status "+(connected?"ok":"");const chatRecovery=runtime.native_twitch_eventsub?.required_chat_recovery_history;const latestChatRecovery=Array.isArray(chatRecovery)?chatRecovery.filter(item=>item&&["recovered","failed"].includes(item.result)&&Number.isInteger(item.attempt)).slice(-1)[0]:null;const chatRecoveryDetail=latestChatRecovery?" · Required chat "+latestChatRecovery.result+" (attempt "+latestChatRecovery.attempt+(latestChatRecovery.reason?" · "+latestChatRecovery.reason:"")+")":"";$("runtime-details").textContent=`${nativeTwitch?streamDetail+" · ":""}${runtime.generation_active?"Generating for "+runtime.current_viewer+" · ":""}Chat messages ${runtime.chat_messages_seen||0} · Events ${runtime.handled_events||0} · Replies ${runtime.replies_sent||0} · Context ${runtime.conversation_context_messages||0} · Stream topics ${runtime.stream_memory_topics||0} · Proactive ${runtime.proactive_messages_sent||0} · Event reactions ${runtime.event_reactions_sent||0} · Queue ${runtime.event_queue_depth??0}/${runtime.event_queue_capacity??"—"} (primary ${runtime.event_queue_primary_depth??0}/${runtime.event_queue_primary_capacity??"—"}, overflow ${runtime.event_queue_overflow_depth??0}/${runtime.event_queue_overflow_capacity??"—"}) · Overflow admitted ${runtime.overflow_admitted_events||0} · Overflow dropped ${runtime.overflow_dropped_events||0} · Total dropped ${runtime.dropped_events||0} · Stale callbacks ${runtime.stale_connection_events||0} · Event handler errors ${runtime.event_consumer_errors||0}${runtime.last_error?" · "+runtime.last_error:""}${chatRecoveryDetail}`;const obsTransport=runtime.obs_event_transport&&typeof runtime.obs_event_transport==="object"?runtime.obs_event_transport:{};const obsTransportState=typeof obsTransport.state==="string"?obsTransport.state:"unavailable";const obsTransportLabel=obsTransportState==="connected"?"Event transport connected":obsTransportState==="reconnecting"?"Event transport reconnecting":obsTransportState==="stopped"?"Event transport stopped":obsTransportState==="disconnected"?"Event transport disconnected":"Event transport unavailable";const obsTransportGeneration=Number.isInteger(obsTransport.generation)?" · generation "+obsTransport.generation:"";const obsTransportConnection=typeof obsTransport.connection_id==="string"&&obsTransport.connection_id?" · connection "+obsTransport.connection_id:"";const obsReconnectAttempt=Number.isInteger(obsTransport.reconnect_attempt)&&obsTransport.reconnect_attempt>0?" · retry "+obsTransport.reconnect_attempt:"";const obsReconnectDelay=typeof obsTransport.reconnect_delay_seconds==="number"&&Number.isFinite(obsTransport.reconnect_delay_seconds)&&obsTransport.reconnect_delay_seconds>0?" · next retry in "+obsTransport.reconnect_delay_seconds+"s":"";const dashboardObsDetail=$("dashboard-obs-detail");if(dashboardObsDetail){const baseObsDetail=typeof runtime.stream_state_detail==="string"&&runtime.stream_state_detail?runtime.stream_state_detail:(runtime.stream_state_source==="streamerbot_event"?"Stream state is currently sourced from Streamer.bot events.":"No successful OBS WebSocket stream-state check has been reported.");dashboardObsDetail.textContent=baseObsDetail+" · "+obsTransportLabel+obsTransportGeneration+obsTransportConnection+obsReconnectAttempt+obsReconnectDelay;}const dashboardAppDetail=$("dashboard-app-detail");if(dashboardAppDetail)dashboardAppDetail.textContent="Generation "+(runtime.generation??"—")+" · handled "+(runtime.handled_events??0)+" events · replies "+(runtime.replies_sent??0);setDashboardUptime(runtime);const recentLogs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];let latestConnection=-1;recentLogs.forEach((entry,index)=>{if(/Connected to Streamer\.bot/i.test(entry))latestConnection=index});const visibleLogs=connected&&latestConnection>=0?recentLogs.slice(latestConnection):recentLogs.slice(-12);$("runtime-log-label").textContent=connected&&latestConnection>=0?"Current connection activity":"Recent runtime activity (last 12 entries)";$("runtime-logs").textContent=visibleLogs.join("
-")||"No runtime activity recorded yet.";renderRuntimeControlState();$("runtime-start-help").textContent=running?"Unavailable while the chatbot runtime is already running.":"Start the chatbot after llama.cpp and Streamer.bot are ready."; $("runtime-stop-help").textContent=running?"Stops the chatbot runtime only; it does not stop llama.cpp or Streamer.bot.":"Unavailable because the chatbot runtime is already stopped."}
+"):"No offline test output yet.";if(runtime.capability_status&&runtime.capability_status!==lastCapabilityStatus){lastCapabilityStatus=runtime.capability_status;if(runtime.capability_status==="ready"||runtime.capability_status==="partial"||runtime.capability_status==="failed")void refreshStreamerBotCapabilities()}const nativeTwitch=runtime.runtime_start_settings?.provider_mode==="native_twitch";const providerLabel=nativeTwitch?"Native Twitch":"Compatibility provider";const streamSource=runtime.stream_state_source||"unknown";const streamChecked=runtime.stream_state_checked_at?new Date(runtime.stream_state_checked_at).toLocaleString():"not yet checked";const streamDetail=nativeTwitch?`${providerLabel} · transport ${runtime.native_twitch_state||"unknown"} · ${streamState} · source ${streamSource} · checked ${streamChecked}${runtime.stream_state_detail?" · "+runtime.stream_state_detail:""}`:runtime.stream_state_detail||"Stream state unavailable";announceStatus("runtime-status",offlineMode?(connected?providerLabel+" connected · OFFLINE TEST MODE":running?"OFFLINE TEST MODE · waiting for "+providerLabel:"Stopped · OFFLINE TEST MODE enabled"):(connected?(streamState==="live"?providerLabel+" connected · stream live":streamState==="offline"?providerLabel+" connected · stream offline":providerLabel+" connected · "+streamDetail):(running?"Starting / reconnecting":"Chatbot stopped")));$("runtime-status").className="status "+(connected?"ok":"");const chatRecovery=runtime.native_twitch_eventsub?.required_chat_recovery_history;const latestChatRecovery=Array.isArray(chatRecovery)?chatRecovery.filter(item=>item&&["recovered","failed"].includes(item.result)&&Number.isInteger(item.attempt)).slice(-1)[0]:null;const chatRecoveryDetail=latestChatRecovery?" · Required chat "+latestChatRecovery.result+" (attempt "+latestChatRecovery.attempt+(latestChatRecovery.reason?" · "+latestChatRecovery.reason:"")+")":"";$("runtime-details").textContent=`${nativeTwitch?streamDetail+" · ":""}${runtime.generation_active?"Generating for "+runtime.current_viewer+" · ":""}Chat messages ${runtime.chat_messages_seen||0} · Events ${runtime.handled_events||0} · Replies ${runtime.replies_sent||0} · Context ${runtime.conversation_context_messages||0} · Stream topics ${runtime.stream_memory_topics||0} · Proactive ${runtime.proactive_messages_sent||0} · Event reactions ${runtime.event_reactions_sent||0} · Queue ${runtime.event_queue_depth??0}/${runtime.event_queue_capacity??"—"} (primary ${runtime.event_queue_primary_depth??0}/${runtime.event_queue_primary_capacity??"—"}, overflow ${runtime.event_queue_overflow_depth??0}/${runtime.event_queue_overflow_capacity??"—"}) · Overflow admitted ${runtime.overflow_admitted_events||0} · Overflow dropped ${runtime.overflow_dropped_events||0} · Total dropped ${runtime.dropped_events||0} · Stale callbacks ${runtime.stale_connection_events||0} · Event handler errors ${runtime.event_consumer_errors||0}${runtime.last_error?" · "+runtime.last_error:""}${chatRecoveryDetail}`;const obsTransport=runtime.obs_event_transport&&typeof runtime.obs_event_transport==="object"?runtime.obs_event_transport:{};const obsTransportState=typeof obsTransport.state==="string"?obsTransport.state:"unavailable";const obsTransportLabel=obsTransportState==="connected"?"Event transport connected":obsTransportState==="reconnecting"?"Event transport reconnecting":obsTransportState==="stopped"?"Event transport stopped":obsTransportState==="disconnected"?"Event transport disconnected":"Event transport unavailable";const obsTransportGeneration=Number.isInteger(obsTransport.generation)?" · generation "+obsTransport.generation:"";const obsTransportConnection=typeof obsTransport.connection_id==="string"&&obsTransport.connection_id?" · connection "+obsTransport.connection_id:"";const obsReconnectAttempt=Number.isInteger(obsTransport.reconnect_attempt)&&obsTransport.reconnect_attempt>0?" · retry "+obsTransport.reconnect_attempt:"";const obsReconnectDelay=typeof obsTransport.reconnect_delay_seconds==="number"&&Number.isFinite(obsTransport.reconnect_delay_seconds)&&obsTransport.reconnect_delay_seconds>0?" · next retry in "+obsTransport.reconnect_delay_seconds+"s":"";const dashboardObsDetail=$("dashboard-obs-detail");if(dashboardObsDetail){const baseObsDetail=typeof runtime.stream_state_detail==="string"&&runtime.stream_state_detail?runtime.stream_state_detail:(runtime.stream_state_source==="streamerbot_event"?"Stream state is currently sourced from Streamer.bot events.":"No successful OBS WebSocket stream-state check has been reported.");dashboardObsDetail.textContent=baseObsDetail+" · "+obsTransportLabel+obsTransportGeneration+obsTransportConnection+obsReconnectAttempt+obsReconnectDelay;}const dashboardAppDetail=$("dashboard-app-detail");if(dashboardAppDetail)dashboardAppDetail.textContent="Generation "+(runtime.generation??"—")+" · handled "+(runtime.handled_events??0)+" events · replies "+(runtime.replies_sent??0);setDashboardUptime(runtime);const recentLogs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];let latestConnection=-1;recentLogs.forEach((entry,index)=>{if(/Connected to Streamer\.bot/i.test(entry))latestConnection=index});const visibleLogs=connected&&latestConnection>=0?recentLogs.slice(latestConnection):recentLogs.slice(-12);$("runtime-log-label").textContent=connected&&latestConnection>=0?"Current connection activity":"Recent runtime activity (last 12 entries)";$("runtime-logs").textContent=visibleLogs.join("\n")||"No runtime activity recorded yet.";renderRuntimeControlState();$("runtime-start-help").textContent=running?"Unavailable while the chatbot runtime is already running.":"Start the chatbot after llama.cpp and Streamer.bot are ready."; $("runtime-stop-help").textContent=running?"Stops the chatbot runtime only; it does not stop llama.cpp or Streamer.bot.":"Unavailable because the chatbot runtime is already stopped."}
 let runtimeStatusRefreshInFlight=false;
 let modelDownloadStatusRefreshInFlight=false;
 async function refreshRuntime(){
@@ -2017,8 +2005,7 @@ function renderDashboardActivity(data){
  void window.LocalCastTwitchHealth.refresh(api);
  void window.LocalCastCommandRedeemHealth.refresh(api);
  renderDashboardAttention(runtime,llama,streamerbot,data.gpu_telemetry,data.inference_gpu_uuids||[]);
- const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("
-")||"No runtime activity recorded yet.";
+ const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("\n")||"No runtime activity recorded yet.";
  const activityRoot=$("dashboard-bot-activity");activityRoot.replaceChildren();const activity=Array.isArray(runtime.recent_activity)?runtime.recent_activity:[];
  activity.slice(-80).reverse().forEach(item=>{const row=document.createElement("div");row.className="live-dashboard-audit-item";const category=document.createElement("span");category.className="live-dashboard-audit-category";category.textContent=({event:"Event",chat:"Chat",bot:"Bot"})[item.category]||"Activity";const label=document.createElement("strong");label.textContent=item.message;const time=document.createElement("time");const parsed=Date.parse(item.timestamp||"");time.textContent=Number.isFinite(parsed)?new Date(parsed).toLocaleString():"Time unavailable";row.append(category,label,time);activityRoot.appendChild(row)});
  if(!activity.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No bot activity yet. Incoming events and chatter interactions will appear here.";activityRoot.appendChild(empty)}
@@ -4360,8 +4347,7 @@ async function refreshHardware({allowPending=false}={}){
    "Recommendation: "+h.recommendations.backend_mode+" · "+h.recommendations.cpu_threads+" CPU threads · "+h.recommendations.gpu_layers+" GPU layers · context "+h.recommendations.context_size+" · parallel "+h.recommendations.parallel,
    h.recommendations.reason,
    ...(result.warnings||[]).map(item=>"WARNING: "+item)
-  ].join("
-");
+  ].join("\n");
   $("hardware-tuning").value=result.desired.tuning_mode||"automatic";
   $("hardware-mode").value=result.desired.backend_mode;
   $("hardware-threads").value=result.desired.cpu_threads;
@@ -4432,8 +4418,7 @@ $("hardware-save").onclick=async()=>{
   announceStatus("hardware-status","Hardware settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");
   announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"
 Applied: "+JSON.stringify(result.applied)+"
-Restart required: "+(result.restart_required?"YES":"No")+"
-"+(result.restart_required?"Apply with the button below.":"No apply is needed."));
+Restart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));
   const refreshed=await refreshHardware({allowPending:true});
   if(!refreshed)announceStatus("hardware-status","Hardware settings were confirmed saved, but the follow-up hardware refresh failed. The saved response was acknowledged; refresh hardware before making further changes.");
   await refreshConfigurationOverview();
@@ -4661,13 +4646,7 @@ function normalizeCharacterProfileAcknowledgement(profile){
 }
 function applyCharacterProfileEditor(profile){
  $("character-name").value=profile.name;$("character-short").value=profile.short_description;$("character-description").value=profile.description;$("character-backstory").value=profile.backstory;$("character-voice").value=profile.voice_style;$("character-vocabulary").value=profile.vocabulary;
- $("character-catchphrases").value=profile.catchphrases.join("
-");$("character-avoid").value=profile.avoid_phrases.join("
-");$("character-likes").value=profile.likes.join("
-");$("character-dislikes").value=profile.dislikes.join("
-");$("character-interests").value=profile.interests.join("
-");$("character-boundaries").value=profile.boundaries.join("
-");renderCharacterExamples(profile.examples);
+ $("character-catchphrases").value=profile.catchphrases.join("\n");$("character-avoid").value=profile.avoid_phrases.join("\n");$("character-likes").value=profile.likes.join("\n");$("character-dislikes").value=profile.dislikes.join("\n");$("character-interests").value=profile.interests.join("\n");$("character-boundaries").value=profile.boundaries.join("\n");renderCharacterExamples(profile.examples);
 }
 function validateCharacterProfileVersions(versions){
  if(!Array.isArray(versions)||versions.length>20)throw new Error("The character version history exceeds its supported size.");
@@ -5126,12 +5105,10 @@ async function refreshSetup({afterMutation=false}={}){
 ":"New installation detected.
 ")+(setupOverview.completed?"Setup was marked complete "+(setupOverview.completed_at||"")+".
 ":"Setup is not marked complete.
-")+(setupOverview.warnings.length?setupOverview.warnings.map(item=>"- "+item).join("
-"):"All required setup steps are ready.")+"
+")+(setupOverview.warnings.length?setupOverview.warnings.map(item=>"- "+item).join("\n"):"All required setup steps are ready.")+"
 
 "+(setupOverview.go_live_ready?"LIVE READINESS: Ready — required services are available and live safety gates are clear.":"LIVE READINESS: Not ready.
-"+setupOverview.live_blockers.map(item=>"- "+item).join("
-"))+"
+"+setupOverview.live_blockers.map(item=>"- "+item).join("\n"))+"
 
 "+setupOverview.note;
   root.replaceChildren(fragment);
@@ -5860,8 +5837,7 @@ async function refreshPermissions({discard=false,afterSave=false}={}){
    "Temporary stream memory: "+(p.stream_memory.enabled?"enabled":"disabled"),
    "Offline test mode: "+(p.offline_test_mode.enabled?"enabled":"disabled"),
    "Emergency stop: "+(p.emergency_stop.enabled?"ACTIVE":"inactive")
-  ].join("
-");
+  ].join("\n");
   updatePermissionEditState("Saved permissions reloaded from the server.");
   return true;
  }catch(error){updatePermissionEditState("Could not refresh permissions: "+error.message+" Previous values and unsaved edits were retained.");return false}
@@ -6191,8 +6167,7 @@ async function refreshBackups(options={}){
      const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
      const b=info?.backup;
      if(!b||b.filename!==item.filename||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(b.filename)||!isValidBackupTimestamp(b.created_at)||!Number.isSafeInteger(b.size_bytes)||b.size_bytes<0||b.scope!=="application-data-only"||b.includes_models!==false||b.integrity!=="verified"||typeof b.restore_effect!=="string"||!b.restore_effect||!Array.isArray(b.files)||!Number.isSafeInteger(b.file_count)||b.file_count<0||b.file_count!==b.files.length||b.files.some(file=>!file||typeof file.path!=="string"||!file.path||!Number.isSafeInteger(file.size_bytes)||file.size_bytes<0||typeof file.sha256!=="string"||!/^[0-9a-f]{64}$/.test(file.sha256))||new Set(b.files.map(file=>file.path)).size!==b.files.length)throw new Error("The backup inspection response has an invalid shape.");
-     const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("
-");
+     const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");
      announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".
 "+(lines||"The verified backup contains no file entries."));
     }catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}
@@ -6213,8 +6188,7 @@ async function refreshBackups(options={}){
      if(draftSnapshot.length){
       const confirmed=await window.LocalCastUI.confirmAction("A full application restore replaces saved application data. The following unsaved dashboard drafts are not part of the backup and will be discarded when restored state is reloaded:
 
-"+draftSnapshot.join("
-")+"
+"+draftSnapshot.join("\n")+"
 
 Continue with the restore?");
       if(!confirmed)return;
@@ -7728,8 +7702,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const placeholder=make("input");placeholder.maxLength=120;placeholder.value=step.config.placeholder||"";
       const timeout=make("input");timeout.type="number";timeout.min="1";timeout.max="60";timeout.step="1";timeout.value=step.config.timeout_seconds??30;
       const required=make("input");required.type="checkbox";required.checked=step.config.required!==false;
-      const choices=make("textarea");choices.rows=4;choices.maxLength=2000;choices.value=Array.isArray(step.config.choices)?step.config.choices.join("
-"):"";
+      const choices=make("textarea");choices.rows=4;choices.maxLength=2000;choices.value=Array.isArray(step.config.choices)?step.config.choices.join("\n"):"";
       const choicesLabel=make("label","Choice options (one per line; up to 20)");choicesLabel.append(choices);choicesLabel.hidden=inputType.value!=="choice";
       inputType.addEventListener("change",()=>{choicesLabel.hidden=inputType.value!=="choice"});
       row.append(make("label","Prompt shown to the operator"),prompt,make("label","Response type"),inputType,
