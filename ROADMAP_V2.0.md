@@ -1,3 +1,8 @@
+## 2026-12-28 — Tighten Twitch reward domain-boundary types
+
+- Reward execution and status synchronization now require plain dictionaries and plain-string reward IDs, preventing custom mapping/string subclasses from crossing the native dispatch boundary.
+- Added regression coverage for reward mapping, ID and title subclasses. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Redact contact details in Twitch reward redeemer names
 
 - Native reward dispatch now redacts links, domains and email addresses in redeemer display names before those names reach templates, prompts, history or action handlers.
