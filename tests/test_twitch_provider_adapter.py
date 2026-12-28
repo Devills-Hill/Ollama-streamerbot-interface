@@ -5531,6 +5531,44 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             },
         )
 
+    def test_chat_notification_rejects_partial_recipient_and_gifter_identity(self):
+        for role in ("recipient", "gifter"):
+            for field, value in (("user_login", "viewer"), ("user_name", "Viewer")):
+                with self.subTest(role=role, field=field):
+                    event = self.make_event(
+                        False, {"sub_tier": "1000", f"{role}_{field}": value},
+                        notice_type="sub",
+                    )
+                    with self.assertRaisesRegex(ValueError, "missing its user ID"):
+                        normalized_twitch_event_to_runtime(event)
+
+    def test_chat_notification_validates_recipient_and_gifter_identity_fields(self):
+        cases = (
+            {"recipient_user_id": " "},
+            {"recipient_user_id": "recipient-1", "recipient_user_login": "bad\nlogin"},
+            {"gifter_user_id": "gifter-1", "gifter_user_name": "bad\x7fname"},
+            {"gifter_is_anonymous": "true"},
+        )
+        for notice_data in cases:
+            with self.subTest(notice_data=notice_data):
+                event = self.make_event(False, notice_data, notice_type="sub_gift")
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)
+
+    def test_chat_notification_suppresses_anonymous_gifter_identity(self):
+        event = self.make_event(
+            False,
+            {"gifter_is_anonymous": True, "gifter_user_id": "must-not-leak",
+             "gifter_user_login": "hidden", "gifter_user_name": "Hidden"},
+            notice_type="sub_gift",
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        notice_data = mapped["data"]["notice_data"]
+        self.assertNotIn("gifter", notice_data)
+        self.assertNotIn("gifter_user_id", notice_data)
+        self.assertNotIn("gifter_user_login", notice_data)
+        self.assertNotIn("gifter_user_name", notice_data)
+
     def test_chat_notification_rejects_actor_chatter_identity_mismatch(self):
         event = self.make_event(False)
         event = NormalizedEvent(
