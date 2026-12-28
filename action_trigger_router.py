@@ -4226,6 +4226,10 @@ class NativeActionTriggerRouter:
                         status = event.data.get("low_trust_status")
                         if isinstance(status, str) and status in {"none", "low_trust", "restricted"}:
                             moderation_context["lowTrustStatus"] = status
+                            moderation_context["isLowTrust"] = status == "low_trust"
+                            moderation_context["isRestricted"] = status == "restricted"
+                            moderation_context["hasNoLowTrust"] = status == "none"
+                            moderation_context["suspiciousUserStatusUpdated"] = True
                         shared = event.data.get("shared_ban_channel_ids")
                         if isinstance(shared, list) and len(shared) <= 100 and all(
                             _is_twitch_user_id(item) for item in shared
@@ -4238,6 +4242,7 @@ class NativeActionTriggerRouter:
                         ):
                             moderation_context["suspiciousUserTypes"] = list(dict.fromkeys(types))
                     if event.event_type == "channel.suspicious_user.message":
+                        moderation_context["suspiciousUserMessage"] = True
                         message = event.data.get("message")
                         if isinstance(message, Mapping):
                             content = message.get("text")
