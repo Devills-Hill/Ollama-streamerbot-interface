@@ -8238,6 +8238,9 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.variable_name||"lookupResult";targetName.setAttribute("aria-label","Destination variable");
       row.append(make("label","Source variable"),sourceName,make("label","Path (dot-separated keys and zero-based array indexes)"),path,make("label","Store result in variable"),targetName);
       readStepConfig=()=>({source_name:sourceName.value,path:path.value,variable_name:targetName.value});
+     }else if(step.type==="core.variables.clear"){
+      row.append(make("p","Clears variables created in this execution scope. Inherited parent variables remain available."));
+      readStepConfig=()=>({});
      }else if(step.type==="core.variables.delete"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"";variableName.setAttribute("aria-label","Variable name to delete");
       row.append(make("label","Variable name to delete"),variableName);
