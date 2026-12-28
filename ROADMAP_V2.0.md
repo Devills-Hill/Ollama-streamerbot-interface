@@ -6353,3 +6353,7 @@
 ### Native Twitch chat context for Actions
 - The native `channel.chat.message` Action envelope now preserves reply/thread metadata, user badges, roles, and chat color from EventSub. Native Action triggers and subactions can use the same context already present in the provider event instead of receiving only flattened message text and user identity.
 - Added a runtime regression covering reply parent/thread identifiers, badge and role arrays, and color. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch chat badge and color propagation
+- EventSub chat normalization now retains validated badge metadata (`set_id`, `id`, and `info`) alongside the existing derived role list. The runtime adapter validates and maps badges plus chat color into the canonical user object consumed by native Actions.
+- Added adapter regression coverage for badge and color propagation. Test added; not executed in this remote GitHub editing session.
