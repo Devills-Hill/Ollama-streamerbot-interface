@@ -5192,6 +5192,32 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["attempt"], 2)
         self.assertEqual(client.required_subscription_status["status"], "enabled")
 
+    def test_serve_stops_before_retry_work_when_clock_replaces_session(self):
+        calls = []
+        client = None
+
+        def clock():
+            calls.append(None)
+            if len(calls) == 4:
+                with client._status_lock:
+                    client._session_generation += 1
+            return float(len(calls))
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=clock,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 7
+        retry_calls = []
+        client._retry_pending_connection_history = lambda now: retry_calls.append(now)
+
+        client._serve(object())
+
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(retry_calls, [])
+
     def test_manual_retry_clock_runs_outside_lock_and_rechecks_session(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
