@@ -1,3 +1,8 @@
+## 2026-12-28 — Add JSON object defaults
+
+- Added `core.json.object-defaults` to fill only missing properties from a defaults object. Existing values win even when explicitly null, false, zero or empty string; inputs remain unchanged and output is capped at 16 KB.
+- Added runtime and definition regression coverage, dashboard editor, palette entry and contextual help. Tests added, not executed.
+
 ## 2026-12-28 — Add JSON object property omission
 
 - Added `core.json.object-omit` to copy a JSON object while excluding a selected array of property names. Unknown keys are ignored, source order is preserved, cancellation is checked during traversal, and output is capped at 16 KB.
