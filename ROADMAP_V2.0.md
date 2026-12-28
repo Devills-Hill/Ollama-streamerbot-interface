@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate redemption status at the dispatch boundary
+
+- Native Twitch redemption-status synchronization now accepts only the terminal EventSub states `fulfilled` and `canceled` before invoking its persistence adapter. Malformed or non-terminal values are rejected consistently even when an alternate/mock store is permissive.
+- Added regression coverage proving list/dict/null and `unfulfilled` statuses never reach storage. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Bound broadcaster-scoped redemption dedupe identities
 
 - Native reward dispatch now accounts for the broadcaster-scoped prefix when validating opaque redemption IDs. An otherwise-valid maximum-length ID can no longer expand beyond the dispatch queue/durable dedupe identity limit and fail later with a misleading transport-delivery error.
