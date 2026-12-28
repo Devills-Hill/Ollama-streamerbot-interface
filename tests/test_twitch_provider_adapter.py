@@ -5384,9 +5384,9 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             self.make_event(False, notice_data)
         )
         self.assertNotIn("gifter", mapped["data"]["notice_data"])
-        self.assertEqual(
-            mapped["data"]["notice_data"]["gifter_user_id"], "should-not-leak"
-        )
+        self.assertNotIn("gifter_user_id", mapped["data"]["notice_data"])
+        self.assertNotIn("gifter_user_login", mapped["data"]["notice_data"])
+        self.assertNotIn("gifter_user_name", mapped["data"]["notice_data"])
 
     def test_chat_notification_does_not_infer_anonymous_when_state_is_absent(self):
         mapped = normalized_twitch_event_to_runtime(self.make_event(None))
