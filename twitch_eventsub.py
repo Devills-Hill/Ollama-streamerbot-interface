@@ -151,7 +151,8 @@ def build_automod_message_subscription(*, event_type: str, broadcaster_user_id: 
 
 
 def normalize_automod_message_notification(frame: dict[str, Any], *,
-                                           broadcaster_user_id: str) -> NormalizedEvent:
+                                           broadcaster_user_id: str,
+                                           moderator_user_id: str | None = None) -> NormalizedEvent:
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
@@ -169,6 +170,10 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
             raise TwitchEventSubError("EventSub AutoMod participant identity is invalid.")
     if not _safe_twitch_user_id(broadcaster_user_id) or event["broadcaster_user_id"] != broadcaster_user_id:
         raise TwitchEventSubError("EventSub AutoMod notification is for a different broadcaster.")
+    if moderator_user_id is not None and (
+            not _safe_twitch_user_id(moderator_user_id)
+            or event["moderator_user_id"] != moderator_user_id):
+        raise TwitchEventSubError("EventSub AutoMod notification is for a different moderator.")
     for key in ("broadcaster_user_login", "broadcaster_user_name", "moderator_user_login",
                 "moderator_user_name", "user_login", "user_name", "message_id"):
         if not _safe_eventsub_text(event.get(key), maximum=256):
@@ -4512,6 +4517,7 @@ class TwitchEventSubWebSocketClient:
             elif subscription_type in AUTOMOD_MESSAGE_EVENT_TYPES:
                 event = normalize_automod_message_notification(
                     frame, broadcaster_user_id=self.broadcaster_user_id,
+                    moderator_user_id=self.bot_user_id,
                 )
             elif subscription_type == FOLLOW_EVENT_TYPE:
                 event = normalize_follow_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
