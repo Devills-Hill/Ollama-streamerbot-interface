@@ -6312,3 +6312,7 @@
 ### Native Twitch bulk optional retry state
 - The bulk optional-subscription recovery action now disables only when every currently unavailable optional subscription already has scheduled, queued, or running recovery. Partially queued inventories can still schedule recovery for the remaining subscriptions.
 - Added a focused dashboard source-contract regression. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch scheduled-retry idempotency
+- Manual optional-subscription recovery now treats already scheduled retries as active, alongside queued and running work. Repeated bulk or targeted requests no longer reset their attempt counters or push their retry deadlines forward.
+- Added a focused scheduler regression asserting the existing retry state and deadline remain unchanged. Test added; not executed in this remote GitHub editing session.
