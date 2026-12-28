@@ -21,12 +21,12 @@ class StartupReconciliationArchiveSynchronizationTests(unittest.TestCase):
     def test_reconcile_startup_updates_configured_idempotency_archive(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = ActionInvocationJournal(root / "source.json")
+            active = root / "active.json"
+            source = ActionInvocationJournal(active)
             source.record("archive-job-1", "archive-action", "default", "pending", idempotency_key="event-key-1")
             source.record("archive-job-1", "archive-action", "default", "running")
             exported = source.export_idempotency_archive()
 
-            active = root / "active.json"
             archive_path = root / "external" / "idempotency.json"
             archive_path.parent.mkdir(mode=0o700)
             journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
