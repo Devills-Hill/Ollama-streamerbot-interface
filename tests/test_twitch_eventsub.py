@@ -8536,6 +8536,7 @@ class TwitchCharityEventSubTests(unittest.TestCase):
         event=normalize_charity_notification(self.campaign_frame(),broadcaster_user_id="123")
         self.assertEqual(event.data["current_amount"]["value"],25000)
         self.assertEqual(event.data["target_amount"]["currency"],"USD")
+        self.assertEqual(event.data["campaign_id"], "campaign-1")
 
     def test_active_campaign_rejects_stop_timestamp(self):
         from twitch_eventsub import normalize_charity_notification, TwitchEventSubError
