@@ -1670,6 +1670,11 @@ class NativeTwitchProviderAdapter:
                     ("overflow_recovery", self.recover_overflowed_reward_redemptions),
                     ("pending_delivery_recovery", self.retry_pending_eventsub_deliveries),
                 ):
+                    # Shutdown is a hard boundary between independent repair
+                    # operations. Do not start another API workflow once the
+                    # provider has begun disconnecting.
+                    if self._redemption_reconcile_stop.is_set():
+                        return
                     try:
                         recovery_result = recovery()
                         recovery_results[recovery_key] = (
@@ -1681,6 +1686,8 @@ class NativeTwitchProviderAdapter:
                             "reason": "recovery_failed",
                             "error": type(recovery_error).__name__,
                         }
+                if self._redemption_reconcile_stop.is_set():
+                    return
                 result = self.reconcile_reward_redemptions()
                 result = dict(result) if isinstance(result, dict) else {"result": result}
                 result.update(recovery_results)
