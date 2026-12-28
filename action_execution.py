@@ -2548,19 +2548,6 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "value": lookup.value if lookup.found else None,
         }, has_result=True)
 
-    registry.register("core.arguments.get-argument", get_argument)
-    registry.register("core.variables.to-argument", variable_to_argument)
-    registry.register("core.arguments.get-or-empty", argument_get_or_empty)
-    registry.register("core.arguments.copy-or-default", argument_copy_or_default)
-    registry.register("core.variables.get-or-default", variable_get_or_default)
-    registry.register("core.arguments.get-or-default", argument_get_or_default)
-    registry.register("core.arguments.to-variable", argument_copy_to_variable)
-    registry.register("core.arguments.get-type", argument_type)
-    registry.register("core.arguments.exists", argument_exists)
-    registry.register("core.arguments.copy-argument", copy_argument)
-    registry.register("core.arguments.clear-arguments", clear_arguments)
-    registry.register("core.arguments.set-argument", set_argument)
-    registry.register("core.arguments.delete-argument", delete_argument)
     def variable_get_or_default(config: Mapping[str, Any], context: ExecutionContext,
                                 cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -2583,6 +2570,19 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "value": value,
         }, has_result=True)
 
+    registry.register("core.arguments.get-argument", get_argument)
+    registry.register("core.variables.to-argument", variable_to_argument)
+    registry.register("core.arguments.get-or-empty", argument_get_or_empty)
+    registry.register("core.arguments.copy-or-default", argument_copy_or_default)
+    registry.register("core.variables.get-or-default", variable_get_or_default)
+    registry.register("core.arguments.get-or-default", argument_get_or_default)
+    registry.register("core.arguments.to-variable", argument_copy_to_variable)
+    registry.register("core.arguments.get-type", argument_type)
+    registry.register("core.arguments.exists", argument_exists)
+    registry.register("core.arguments.copy-argument", copy_argument)
+    registry.register("core.arguments.clear-arguments", clear_arguments)
+    registry.register("core.arguments.set-argument", set_argument)
+    registry.register("core.arguments.delete-argument", delete_argument)
     registry.register("core.variables.get", get_variable)
     registry.register("core.variables.get-type", get_variable_type);
     registry.register("core.variables.exists", variable_exists);
