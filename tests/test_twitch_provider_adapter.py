@@ -1469,6 +1469,36 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(capability().state, "unknown")
 
 
+    def test_chat_send_capabilities_require_connected_bot_write_scope(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            capabilities = {item.name: item for item in adapter.capabilities()}
+            self.assertEqual(capabilities["chat.send"].state, "supported")
+            self.assertEqual(capabilities["chat.reply"].state, "supported")
+
+            adapter.oauth.store.status.return_value = {
+                "connected": True, "user_id": "bot-1",
+                "scopes": ["user:read:chat"],
+            }
+            capabilities = {item.name: item for item in adapter.capabilities()}
+            self.assertEqual(capabilities["chat.send"].state, "unsupported")
+            self.assertIn("user:write:chat", capabilities["chat.send"].reason)
+
+            adapter.oauth.store.status.return_value = {
+                "connected": False, "user_id": "bot-1",
+                "scopes": ["user:write:chat"],
+            }
+            self.assertEqual(
+                next(item for item in adapter.capabilities() if item.name == "chat.send").state,
+                "unsupported",
+            )
+
+            adapter.oauth.store.status.side_effect = RuntimeError("secret token store detail")
+            unknown = next(item for item in adapter.capabilities() if item.name == "chat.send")
+            self.assertEqual(unknown.state, "unknown")
+            self.assertNotIn("secret", unknown.reason.lower())
+
+
     def test_native_twitch_advertises_verified_chat_reply(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
