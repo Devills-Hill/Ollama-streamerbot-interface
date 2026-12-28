@@ -7224,6 +7224,27 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "display identity is invalid"):
                     normalized_twitch_event_to_runtime(event)
 
+    def test_runtime_mapping_does_not_mutate_normalized_source_data(self):
+        source_data = {
+            "broadcaster": {"userLogin": "broadcaster"},
+            "meta": {"custom": "preserved"},
+            "title": "Title",
+        }
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.update",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="immutable-source",
+            data=source_data,
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(source_data, {
+            "broadcaster": {"userLogin": "broadcaster"},
+            "meta": {"custom": "preserved"},
+            "title": "Title",
+        })
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "100")
+        self.assertEqual(mapped["data"]["meta"]["custom"], "preserved")
+
     def test_adapter_boundary_rejects_mismatched_existing_broadcaster_identity(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.update",
