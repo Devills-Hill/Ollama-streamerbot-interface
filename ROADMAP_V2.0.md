@@ -1,3 +1,7 @@
+## 2026-12-28 — Fix membership conflict startup import
+
+- Defined the dedicated `MembershipConflict` exception as a `ValueError` subclass and raised it for optimistic revision conflicts, matching the web API's existing HTTP 409 handler. Added a focused regression test asserting the exception type and that a rejected update leaves persisted membership state unchanged. Remote GitHub edit only; tests not executed in this session.
+
 ## 2026-12-28 — Add dedicated Twitch Gift Subscription and Gift Bomb triggers
 
 - Added a Gift Subscription trigger for the recipient-side `channel.subscribe` event, requiring Twitch's `is_gift=true` and allowing recipient/tier filters. Added a separate Gift Bomb trigger for the gifter-side `channel.subscription.gift` batch event, requiring `total >= 2` and supporting gifter/tier/count filters. This keeps individual recipient alerts separate from the batch gifter event and does not invent a new EventSub subscription type. Added focused definition and routing tests; not yet executed.
