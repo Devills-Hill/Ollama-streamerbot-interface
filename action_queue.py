@@ -51,6 +51,7 @@ class _Job:
     allow_concurrent: bool = False
     progress: dict[str, Any] | None = None
     progress_updated_at: float | None = None
+    source_event_type: str | None = None
 
 
 @dataclass
@@ -210,6 +211,7 @@ class ActionQueueScheduler:
         timeout: float | None = None,
         allow_concurrent: bool = False,
         idempotency_key: str | None = None,
+        source_event_type: str | None = None,
     ) -> str:
         queue_id = self._validate_queue_id(queue_id)
         if (type(action_id) is not str or not 1 <= len(action_id) <= 128
@@ -227,6 +229,10 @@ class ActionQueueScheduler:
             raise ValueError("Queue flags must be booleans.")
         if idempotency_key is not None:
             idempotency_key = self._validate_idempotency_key(idempotency_key)
+        if (source_event_type is not None and
+                (type(source_event_type) is not str or not 1 <= len(source_event_type) <= 128
+                 or source_event_type != source_event_type.strip())):
+            raise ValueError("Source event type must be bounded canonical text.")
         if timeout is None:
             numeric_timeout = None
         else:
@@ -320,7 +326,10 @@ class ActionQueueScheduler:
                     raise QueueStoppedError("Queue scheduler is stopping.")
             self._prune_job_records_locked()
             job_id = uuid.uuid4().hex
-            job = _Job(job_id, queue_id, action_id, runner, time.monotonic(), allow_concurrent=allow_concurrent)
+            job = _Job(
+                job_id, queue_id, action_id, runner, time.monotonic(),
+                allow_concurrent=allow_concurrent, source_event_type=source_event_type,
+            )
             if self._invocation_journal is not None:
                 # Persist admission before making the job visible to a worker.
                 try:
@@ -730,6 +739,7 @@ class ActionQueueScheduler:
                         "id": job.job_id,
                         "queue_id": job.queue_id,
                         "action_id": job.action_id,
+                        "source_event_type": job.source_event_type,
                         "status": job.status,
                         "submitted_at_monotonic": job.submitted_at,
                         "started_at_monotonic": job.started_at,
