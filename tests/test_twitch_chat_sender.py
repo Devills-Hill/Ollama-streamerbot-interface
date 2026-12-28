@@ -589,6 +589,16 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status,
                          "unknown")
 
+    def test_confirmed_send_with_malformed_message_id_remains_sent(self):
+        for message_id in ("bad\nidentifier", "x" * 257, "\ud800", 123, None):
+            with self.subTest(message_id=repr(message_id)):
+                sender, _, _ = self.make_sender(FakeResponse(payload={
+                    "data": [{"is_sent": True, "message_id": message_id}],
+                }))
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.status, "sent")
+                self.assertIsNone(result.delivery_id)
+
     def test_ambiguous_or_malformed_acknowledgement_is_unknown(self):
         for payload in ({}, {"data": []}, {"data": [{"is_sent": "true"}]}):
             with self.subTest(payload=payload):
