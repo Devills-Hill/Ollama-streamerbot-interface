@@ -271,11 +271,14 @@ try:
     RECOVERY_CHECKPOINT_OUTBOX = RecoveryCheckpointOutbox(DATA_DIR / "recovery-checkpoint-outbox.json")
 except FileNotFoundError:
     RECOVERY_CHECKPOINT_OUTBOX = UnavailableRecoveryCheckpointOutbox("storage_unavailable", DATA_DIR / "recovery-checkpoint-outbox.json")
-except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+except (OSError, ValueError, UnicodeError, json.JSONDecodeError) as exc:
     # Keep the application dashboard available, but never overwrite or bypass
     # a damaged outbox. External checkpoint delivery remains disabled.
     RECOVERY_CHECKPOINT_OUTBOX = UnavailableRecoveryCheckpointOutbox("integrity_or_schema_error", DATA_DIR / "recovery-checkpoint-outbox.json")
-    LOG.error("External recovery checkpoint outbox failed startup validation; delivery is disabled.")
+    LOG.error(
+        "External recovery checkpoint outbox failed startup validation (%s): %s; delivery is disabled.",
+        type(exc).__name__, str(exc)[:240],
+    )
 
 RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_DIR = DATA_DIR / "recovery-checkpoint-outbox-recovery"
 RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY = inspect_pre_restore_evidence(
@@ -356,7 +359,13 @@ def _start_recovery_checkpoint_outbox_worker() -> None:
             anchor_document["checkpoint"] if anchor_document is not None else None,
         )
         if integrity.get("status") != "verified":
-            LOG.error("External checkpoint outbox does not match the local recovery audit chain; delivery is blocked.")
+            if integrity.get("status") == "unavailable":
+                LOG.error("External checkpoint outbox is unavailable; local audit verification succeeded but delivery remains blocked.")
+            else:
+                LOG.error(
+                    "External checkpoint outbox does not match the local recovery audit chain (reason=%s); delivery is blocked.",
+                    str(integrity.get("reason", "verification_failed"))[:120],
+                )
             return
         if not RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
             return
