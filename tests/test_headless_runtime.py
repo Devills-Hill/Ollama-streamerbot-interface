@@ -7867,3 +7867,18 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
             with self.subTest(method=method_name):
                 source = inspect.getsource(getattr(HeadlessChatbotRuntime, method_name))
                 self.assertIn("self.native_twitch_adapter is adapter", source)
+
+
+    def test_runtime_uses_dashboard_command_redeem_profile_store(self):
+        from command_redeem_profiles import ProfileStore
+        directory = Path(tempfile.mkdtemp(prefix="localcast-shared-profile-store-test-"))
+        profiles = ProfileStore(directory / "command_redeem_profiles.json")
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"bot_login": "localcastbot", "stream_url": "ws://host.docker.internal:8080/"},
+            llama_url="http://llama:8080/v1", data_dir=directory,
+            command_redeem_profile_store=profiles,
+        )
+        try:
+            self.assertIs(runtime.command_redeem_profile_store, profiles)
+        finally:
+            runtime.shutdown()
