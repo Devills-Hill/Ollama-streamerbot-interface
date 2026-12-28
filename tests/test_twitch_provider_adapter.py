@@ -5531,6 +5531,38 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             },
         )
 
+    def test_chat_notification_rejects_actor_chatter_identity_mismatch(self):
+        event = self.make_event(False)
+        event = NormalizedEvent(
+            provider=event.provider, platform=event.platform,
+            event_type=event.event_type, channel_id=event.channel_id,
+            account_id=event.account_id, actor_id="different-user",
+            occurred_at=event.occurred_at, delivery_id="notice-actor-mismatch",
+            data=event.data,
+        )
+        with self.assertRaisesRegex(ValueError, "actor does not match"):
+            normalized_twitch_event_to_runtime(event)
+
+    def test_chat_notification_rejects_control_characters_in_chatter_identity(self):
+        for key, value in (
+            ("chatter_user_id", "user\n1"),
+            ("chatter_user_login", "viewer\tname"),
+            ("chatter_user_name", "Viewer\x7fname"),
+        ):
+            with self.subTest(key=key):
+                event = self.make_event(False)
+                data = dict(event.data)
+                data[key] = value
+                malformed = NormalizedEvent(
+                    provider=event.provider, platform=event.platform,
+                    event_type=event.event_type, channel_id=event.channel_id,
+                    account_id=event.account_id, actor_id=event.actor_id,
+                    occurred_at=event.occurred_at, delivery_id=f"notice-invalid-{key}",
+                    data=data,
+                )
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(malformed)
+
     def test_chat_notification_preserves_explicit_anonymous_state(self):
         for anonymous in (True, False):
             with self.subTest(anonymous=anonymous):
