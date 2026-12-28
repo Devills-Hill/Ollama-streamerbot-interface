@@ -2634,6 +2634,19 @@ al(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertTrue(context.lookup("keep").found)
 
+    def test_core_argument_exists_stores_boolean_for_present_and_missing_names(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"present": 0})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("present", "core.arguments.exists", {"name": "present", "variable_name": "presentResult"}),
+            step("missing", "core.arguments.exists", {"name": "missing", "variable_name": "missingResult"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertIs(context.variables.lookup("presentResult").value, True)
+        self.assertIs(context.variables.lookup("missingResult").value, False)
+        self.assertEqual(context.lookup("last_result").value, {"name": "missing", "exists": False})
+
     def test_core_variable_delete_removes_local_shadow_only(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
