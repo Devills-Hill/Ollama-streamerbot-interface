@@ -1,3 +1,8 @@
+## 2026-12-28 — Actionable per-profile Commands & Redeems diagnostics
+
+- Extended the dashboard's Commands & Redeems health panel to show the eight most recently active profiles with kind, profile ID, last outcome, failure count and the dispatch service's recovery guidance. Entries are validated and rendered exclusively through text nodes; raw event payloads remain unavailable to the UI.
+- Bumped the static module cache key. Frontend tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Dashboard Commands & Redeems worker health
 
 - Added a read-only dashboard panel for the command/redeem dispatch service using the existing runtime snapshot. It exposes worker state/count, queue depth/capacity/drop count, worker errors, tracked profile count and history/dedupe persistence health without displaying profile identifiers or event payloads.

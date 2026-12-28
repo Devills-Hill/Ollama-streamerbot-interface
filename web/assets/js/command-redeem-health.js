@@ -47,6 +47,41 @@ window.LocalCastCommandRedeemHealth = (() => {
    note.textContent = "Latest worker error: " + String(snapshot.worker_last_error_type).slice(0, 80);
    fragment.appendChild(note);
   }
+  const profilesTitle = document.createElement("h4");
+  profilesTitle.textContent = "Recent profile outcomes";
+  fragment.appendChild(profilesTitle);
+  const recentProfiles = snapshot.profiles
+   .filter(profile => profile && typeof profile === "object" &&
+    (profile.last_outcome !== "never" || validCount(profile.failed) > 0))
+   .sort((left, right) => (right.last_seen_at || 0) - (left.last_seen_at || 0))
+   .slice(0, 8);
+  if (!recentProfiles.length) {
+   const empty = document.createElement("p");
+   empty.className = "configuration-overview-muted";
+   empty.textContent = "No command or redemption dispatch outcomes recorded yet.";
+   fragment.appendChild(empty);
+  }
+  recentProfiles.forEach(profile => {
+   const card = document.createElement("div");
+   card.className = "live-dashboard-audit-item";
+   const details = document.createElement("div");
+   const title = document.createElement("strong");
+   title.textContent = (profile.kind === "redeem" ? "Redeem" : "Command") +
+    " · " + String(profile.profile_id).slice(0, 80);
+   const outcome = document.createElement("p");
+   outcome.className = "configuration-overview-muted";
+   outcome.textContent = "Last outcome: " + String(profile.last_outcome).slice(0, 80) +
+    " · Failed: " + validCount(profile.failed);
+   details.append(title, outcome);
+   card.appendChild(details);
+   if (typeof profile.last_outcome_guidance === "string" && profile.last_outcome_guidance) {
+    const guidance = document.createElement("p");
+    guidance.className = "configuration-overview-muted";
+    guidance.textContent = profile.last_outcome_guidance.slice(0, 320);
+    card.appendChild(guidance);
+   }
+   fragment.appendChild(card);
+  });
   root.replaceChildren(fragment);
  }
  function validate(payload) {
@@ -57,7 +92,15 @@ window.LocalCastCommandRedeemHealth = (() => {
   if (!counts.every(key => validCount(data[key]) !== null) ||
       !["worker_health", "worker_status", "history_status", "dedupe_status"]
        .every(key => typeof data[key] === "string" && data[key].length <= 80) ||
-      !Array.isArray(data.profiles) || data.profiles.length > 2000) return null;
+      !Array.isArray(data.profiles) || data.profiles.length > 2000 ||
+      !data.profiles.every(profile => profile && typeof profile === "object" &&
+       ["command", "redeem"].includes(profile.kind) &&
+       typeof profile.profile_id === "string" && profile.profile_id.length <= 200 &&
+       typeof profile.last_outcome === "string" && profile.last_outcome.length <= 80 &&
+       (profile.last_outcome_guidance === undefined ||
+        (typeof profile.last_outcome_guidance === "string" && profile.last_outcome_guidance.length <= 500)) &&
+       ["admitted", "dispatched", "output_blocked", "suppressed", "failed"]
+        .every(key => validCount(profile[key]) !== null))) return null;
   return data;
  }
  async function refresh(api) {
