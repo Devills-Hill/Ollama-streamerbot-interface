@@ -379,14 +379,27 @@ class TwitchHelixClient:
                 if type(value) is not int or not 0 <= value <= maximum:
                     raise TwitchHelixRequestError("Twitch custom reward response contains invalid numeric settings.")
                 limits[field] = value
+            redeemed = item.get("redemptions_redeemed_current_stream")
+            if redeemed is not None and (type(redeemed) is not int or not 0 <= redeemed <= 100_000_000):
+                raise TwitchHelixRequestError("Twitch custom reward response contains an invalid redemption count.")
+            cooldown_expires_at = item.get("cooldown_expires_at")
+            if cooldown_expires_at is not None:
+                if not isinstance(cooldown_expires_at, str) or len(cooldown_expires_at) > 80:
+                    raise TwitchHelixRequestError("Twitch custom reward response contains an invalid cooldown timestamp.")
+                try:
+                    parsed_cooldown = datetime.fromisoformat(cooldown_expires_at.replace("Z", "+00:00"))
+                    if parsed_cooldown.tzinfo is None or parsed_cooldown.utcoffset() is None:
+                        raise ValueError
+                except (ValueError, OverflowError):
+                    raise TwitchHelixRequestError("Twitch custom reward response contains an invalid cooldown timestamp.") from None
             seen.add(reward_id)
             rewards.append({
                 "id": reward_id, "broadcaster_id": ids[0], "title": title,
                 "prompt": prompt, "cost": cost, "background_color": color,
                 **{field: item[field] for field in boolean_fields},
                 **limits,
-                "redemptions_redeemed_current_stream": item.get("redemptions_redeemed_current_stream"),
-                "cooldown_expires_at": item.get("cooldown_expires_at"),
+                "redemptions_redeemed_current_stream": redeemed,
+                "cooldown_expires_at": cooldown_expires_at,
             })
         return rewards
 
