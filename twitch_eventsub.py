@@ -1805,15 +1805,7 @@ def normalize_cheer_notification(frame: dict[str, Any], *, broadcaster_user_id: 
                 raise TwitchEventSubError("EventSub cheer user details are invalid.")
             data[key] = event[key]
         data["user_id"] = user_id
-    occurred_at = metadata.get("message_timestamp")
-    if not _safe_eventsub_text(occurred_at, maximum=80):
-        raise TwitchEventSubError("EventSub cheer timestamp is invalid.")
-    try:
-        parsed = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
-    except ValueError:
-        raise TwitchEventSubError("EventSub cheer timestamp is invalid.") from None
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise TwitchEventSubError("EventSub cheer timestamp must include a timezone.")
+    occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "cheer")
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=CHEER_EVENT_TYPE,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=user_id,
         occurred_at=occurred_at, delivery_id=delivery_id, data=data)
