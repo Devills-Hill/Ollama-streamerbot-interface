@@ -3524,10 +3524,42 @@ class NativeActionTriggerRouter:
                                         named_argument_original_keys.setdefault(normalized_key, key)
                                     else:
                                         positional_arguments.append(token)
+                                matched_command_aliases = []
+                                matched_command_trigger_ids = []
+                                for matched_trigger in matched_trigger_definitions:
+                                    if matched_trigger.get("type") != "chat.command":
+                                        continue
+                                    matched_config = matched_trigger.get("config", {})
+                                    configured = (
+                                        [matched_config["command"]]
+                                        if isinstance(matched_config.get("command"), str)
+                                        else matched_config.get("commands", [])
+                                    )
+                                    case_sensitive = matched_config.get("case_sensitive") is True
+                                    for configured_alias in configured:
+                                        if (isinstance(configured_alias, str) and (
+                                            configured_alias == command_token if case_sensitive
+                                            else configured_alias.casefold() == command_token.casefold()
+                                        )):
+                                            matched_command_aliases.append(configured_alias)
+                                            matched_command_trigger_ids.append(matched_trigger.get("id"))
+                                            break
                                 action_arguments.update({
                                     "command": command_token,
                                     "commandPrefix": command_match.group(1),
                                     "commandName": command_match.group(2),
+                                    "commandMatchedAlias": (
+                                        matched_command_aliases[0] if matched_command_aliases else command_token
+                                    ),
+                                    "commandAliasIndex": (
+                                        next((index for index, alias in enumerate(matched_command_aliases)
+                                              if alias.casefold() == command_token.casefold()), 0)
+                                    ),
+                                    "commandMatchedAliases": matched_command_aliases,
+                                    "commandTriggerIds": [
+                                        trigger_id for trigger_id in matched_command_trigger_ids
+                                        if isinstance(trigger_id, str)
+                                    ],
                                     "arguments": command_arguments,
                                     "argumentTokens": argument_tokens,
                                     "argumentCount": len(argument_tokens),
