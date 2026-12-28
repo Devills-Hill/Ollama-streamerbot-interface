@@ -968,6 +968,29 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.subTest(command=invalid), self.assertRaises(ValueError):
                 validate_action_definition(action)
 
+    def test_chat_command_validates_named_argument_defaults(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "command", "type": "chat.command", "enabled": True,
+            "config": {"command": "!song",
+                       "named_argument_defaults": {"artist": "Unknown", "quality": "high"}},
+        }]
+        config = validate_action_definition(action)["triggers"][0]["config"]
+        self.assertEqual(config["named_argument_defaults"], {
+            "artist": "Unknown", "quality": "high",
+        })
+        for invalid in (
+            {"named_argument_defaults": {"bad key": "x"}},
+            {"named_argument_defaults": {"artist": 12}},
+            {"named_argument_defaults": {"Artist": "a", "artist": "b"}},
+            {"named_argument_defaults": {"artist": "x" * 257}},
+            {"named_argument_defaults": {"artist": "a\\nb"}},
+            {"named_argument_defaults": {str(index): "x" for index in range(21)}},
+        ):
+            action["triggers"][0]["config"] = {"command": "!song", **invalid}
+            with self.subTest(config=invalid), self.assertRaises(ValueError):
+                validate_action_definition(action)
+
     def test_chat_command_validates_named_argument_filters(self):
         action = sample_action()
         action["triggers"] = [{
