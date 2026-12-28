@@ -321,12 +321,22 @@ class DeliveryResult:
     status: str
     delivery_id: str | None = None
     detail: str = ""
+    retry_after_seconds: float | None = None
 
     def __post_init__(self) -> None:
         for field in ("provider", "platform"):
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
         if type(self.status) is not str or self.status not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}:
             raise ValueError("Invalid delivery status.")
+        if self.retry_after_seconds is not None:
+            if (isinstance(self.retry_after_seconds, bool)
+                    or type(self.retry_after_seconds) not in {int, float}
+                    or not math.isfinite(self.retry_after_seconds)
+                    or not 0 <= self.retry_after_seconds <= 86400):
+                raise ValueError("retry_after_seconds must be a finite delay between 0 and 86400 seconds.")
+            if self.status != "retryable_failure":
+                raise ValueError("Only retryable delivery failures may include a retry delay.")
+            object.__setattr__(self, "retry_after_seconds", float(self.retry_after_seconds))
         object.__setattr__(self, "delivery_id", _bounded_text(self.delivery_id, "delivery_id", optional=True))
         if type(self.detail) is not str or len(self.detail) > 512:
             raise ValueError("Delivery detail must be bounded text.")
