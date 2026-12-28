@@ -65,6 +65,22 @@ class MembershipGroupTests(unittest.TestCase):
    os.fstat(descriptors[0])
   self.assertEqual(list(self.path.parent.glob(".membership-*")),[])
 
+ def test_directory_fsync_failure_keeps_committed_state_in_memory(self):
+  original_fsync=os.fsync
+  calls=[]
+  def fail_directory_fsync(fd):
+   calls.append(fd)
+   if len(calls)==2:
+    raise OSError("directory fsync failed")
+   return original_fsync(fd)
+  with patch("membership_groups.os.fsync",side_effect=fail_directory_fsync):
+   with self.assertWarnsRegex(RuntimeWarning,"durability is uncertain"):
+    self.assertEqual(self.store.add_member("regulars",**self.ident()),"added")
+  disk=MembershipGroupStore(self.path)
+  self.assertTrue(self.store.contains("regulars",**self.ident()))
+  self.assertTrue(disk.contains("regulars",**self.ident()))
+  self.assertEqual(self.store.snapshot()["revision"],disk.snapshot()["revision"])
+
  def test_restart_and_private_permissions(self):
   self.store.add_member("regulars",**self.ident())
   self.assertEqual(self.path.stat().st_mode&0o777,0o600)
