@@ -5790,3 +5790,7 @@
 ### Twitch OAuth revocation cleanup
 - Removed an unreachable duplicate revocation implementation after the lock-protected `revoke_and_clear` path. The active serialized revocation flow remains the single source of truth for remote revoke, response closure and local token deletion.
 - Existing focused revocation tests cover successful clearing, failure retention and refresh/revoke serialization; tests were not run in this remote GitHub editing session.
+
+### Broadcaster OAuth usability
+- Keep broadcaster authorization available when no channel ID is configured or the authorized account does not match it; populate the channel ID field from the authorized broadcaster identity and prompt the operator to save it.
+- Browser OAuth flow verification remains pending.
