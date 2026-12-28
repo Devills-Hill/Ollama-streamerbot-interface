@@ -409,7 +409,10 @@ window.LocalCastTwitchHealth = (() => {
        typeof key === "string" && key.length <= 64 && count(value) !== null))) return null;
   return { transport, reconciliation, admission, recovery_summary: recovery,
    redemption_delivery_recovery: deliveryRecovery,
-   subscription_recovery: subscriptionRecovery, subscription_recovery_detail: recoveryDetail };
+   subscription_recovery: subscriptionRecovery, subscription_recovery_detail: recoveryDetail,
+   chat_delivery_cooldown: health.chat_delivery_cooldown,
+   subscription_revocations: health.subscription_revocations,
+   recovery_history_storage: historyStorage };
  }
  async function refresh(api, force = false) {
   if (inFlight) {

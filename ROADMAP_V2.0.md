@@ -1,3 +1,8 @@
+## 2026-12-28 — Preserve native Twitch health fields through dashboard validation
+
+- Fixed a dashboard data-loss bug: the health validator checked and rendered chat cooldown, EventSub revocation history and recovery-history storage, but its normalized return object dropped those fields. As a result, those panels silently showed inactive/empty/unknown values despite valid API data.
+- The normalized health object now carries all three fields through to rendering; added a focused source-contract regression. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Parse Twitch rate-limit headers case-insensitively
 
 - Twitch HTTP header names are case-insensitive, but the chat sender previously queried Retry-After and Ratelimit-Reset with exact casing. Standard requests responses hide this issue; plain-dict/custom adapters with lowercase header keys silently lost useful cooldown timing.

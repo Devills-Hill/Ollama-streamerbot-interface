@@ -79,6 +79,11 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
         self.assertIn('health.subscription_revocations.length > 16', self.health_source)
         self.assertIn('item.status.length <= 40', self.health_source)
 
+    def test_validated_health_preserves_cooldown_revocations_and_history_storage(self):
+        self.assertIn("chat_delivery_cooldown: health.chat_delivery_cooldown", self.health_source)
+        self.assertIn("subscription_revocations: health.subscription_revocations", self.health_source)
+        self.assertIn("recovery_history_storage: historyStorage", self.health_source)
+
     def test_retry_telemetry_contract_rejects_unsafe_values(self):
         self.assertIn('"retry_attempts", "retry_admitted", "pending_admission_batch_size"', self.health_source)
         self.assertIn('["idle", "admitted", "backpressured", "callback_error", "unknown"]', self.health_source)
