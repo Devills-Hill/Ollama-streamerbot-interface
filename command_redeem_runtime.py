@@ -135,8 +135,17 @@ class DispatchGate:
             # profile that may subsequently be rejected for capacity.
             events = self._profile_events.get(profile_key)
             if events is not None:
-                while events and timestamp - events[0][0] >= 60:
-                    events.popleft()
+                # The injected/monotonic clock can move backwards (for
+                # example after a host clock source is replaced in-process).
+                # Do not assume timestamps remain ordered in this deque:
+                # stale entries behind a future-dated head must still expire.
+                events = deque(
+                    item for item in events if timestamp - item[0] < 60
+                )
+                if events:
+                    self._profile_events[profile_key] = events
+                else:
+                    self._profile_events.pop(profile_key, None)
             if events is not None and len(events) >= limit:
                 return False, "rate_limit", None
 
