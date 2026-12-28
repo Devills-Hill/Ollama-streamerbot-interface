@@ -32,6 +32,14 @@ class SafeRetryDashboardTests(unittest.TestCase):
         self.assertIn('"No retry required"', self.script)
         self.assertIn('if(guidance[outcome])row.title=guidance[outcome]', self.script)
 
+    def test_safe_retry_candidates_explain_the_original_failure(self):
+        service = (ROOT / "command_redeem_service.py").read_text(encoding="utf-8")
+        self.assertIn('str(result)[:80],', service)
+        self.assertIn('"reason": (grant[5] if len(grant) > 5', service)
+        self.assertIn('reasonLabels={rng_failed:', self.script)
+        self.assertIn('Random-value storage failed', self.script)
+        self.assertIn('Random-value store unavailable', self.script)
+
     def test_retry_action_uses_existing_safe_retry_endpoint(self):
         self.assertIn('/api/v1/commands-redeems/retry-safe-delivery', self.script)
         self.assertIn('JSON.stringify({provider_event_id:item.provider_event_id})', self.script)
