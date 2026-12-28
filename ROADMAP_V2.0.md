@@ -1,3 +1,8 @@
+## 2026-12-28 — Reserve Action capacity through terminal persistence
+
+- Queue admission now counts `finalizing` invocations against an action's reserved capacity, including when the invocation is finishing in a different named queue. This aligns capacity accounting with the scheduler's action-wide concurrency fence and prevents a slow journal terminal write from temporarily allowing excess admissions.
+- Added a cross-queue regression test. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Prune interrupted Action invocation records
 
 - Added the durable-recovery terminal state `interrupted` to scheduler history pruning. Previously interrupted invocations were treated as non-prunable, allowing recovered interrupted jobs to permanently consume the bounded in-memory history and eventually block new admissions.

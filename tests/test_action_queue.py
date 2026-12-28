@@ -536,6 +536,24 @@ class ActionQueueSchedulerTests(unittest.TestCase):
 
 
 class QueueDiagnosticTests(unittest.TestCase):
+    def test_finalizing_action_reserves_capacity_across_queues(self):
+        from action_queue import _Job, QueueFullError
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        try:
+            scheduler.configure("other", capacity=2, workers=1)
+            with scheduler._condition:
+                job = _Job("finalizing-job", "other", "shared-action",
+                           lambda _cancel: None, time.monotonic())
+                job.status = "finalizing"
+                scheduler._jobs[job.job_id] = job
+                scheduler._queues["other"].running.add(job.job_id)
+            scheduler.pause("default")
+            with self.assertRaises(QueueFullError):
+                scheduler.submit("shared-action", lambda _cancel: None)
+        finally:
+            scheduler.shutdown(cancel_pending=True, wait=True)
+
+class QueueDiagnosticTests(unittest.TestCase):
     def test_terminal_native_outcomes_are_eligible_for_retention_pruning(self):
         from action_queue import MAX_RETAINED_JOB_RECORDS, _Job
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)

@@ -295,7 +295,7 @@ class ActionQueueScheduler:
                     1 for job_id in (*queue.pending, *queue.running)
                     if (job := self._jobs.get(job_id)) is not None
                     and job.action_id == action_id
-                    and job.status in {"pending", "running"}
+                    and job.status in {"pending", "running", "finalizing"}
                 )
                 action_capacity = max(1, (queue.capacity * queue.action_capacity_percent + 99) // 100)
                 if queue_load < queue.capacity and action_load < action_capacity:
