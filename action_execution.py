@@ -488,6 +488,48 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "key": key,
             "target_name": target_name, "found": found}, has_result=True)
 
+    def apply_object_defaults(config: Mapping[str, Any], context: ExecutionContext,
+                              cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "defaults_name", "target_name"}:
+            return StepExecutionOutcome("Apply Object Defaults configuration is invalid.")
+        source_name, defaults_name, target_name = (
+            config.get("source_name"), config.get("defaults_name"), config.get("target_name")
+        )
+        for label, name in (("Source", source_name), ("Defaults", defaults_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        source = context.variables.lookup(source_name)
+        defaults = context.variables.lookup(defaults_name)
+        if not source.found or not isinstance(source.value, Mapping):
+            return StepExecutionOutcome("Source variable must contain a JSON object.")
+        if not defaults.found or not isinstance(defaults.value, Mapping):
+            return StepExecutionOutcome("Defaults variable must contain a JSON object.")
+        result = {}
+        try:
+            for key, value in defaults.value.items():
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                if not isinstance(key, str):
+                    return StepExecutionOutcome("Defaults object contains a non-string key.")
+                result[key] = value
+            for key, value in source.value.items():
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                if not isinstance(key, str):
+                    return StepExecutionOutcome("Source object contains a non-string key.")
+                result[key] = value
+            encoded = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Defaulted object exceeds the supported size.")
+            context.variables.set(target_name, result)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return StepExecutionOutcome("Source objects are not valid bounded JSON.")
+        applied = sum(1 for key in defaults.value if key not in source.value)
+        return StepExecutionOutcome(result={"source_name": source_name, "defaults_name": defaults_name,
+            "target_name": target_name, "object": result, "applied_defaults": applied,
+            "count": len(result)}, has_result=True)
     def merge_objects(config: Mapping[str, Any], context: ExecutionContext,
                       cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -2382,6 +2424,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.object-size", get_object_size)
     registry.register("core.json.object-has-key", object_has_key)
     registry.register("core.json.object-merge", merge_objects)
+    registry.register("core.json.object-defaults", apply_object_defaults)
     registry.register("core.json.object-pick", pick_object_keys)
     registry.register("core.json.object-omit", omit_object_keys)
     registry.register("core.json.object-entries", object_entries)
