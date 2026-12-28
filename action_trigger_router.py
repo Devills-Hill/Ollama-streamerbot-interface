@@ -3472,11 +3472,16 @@ class NativeActionTriggerRouter:
                             )
                             if command_match:
                                 command_arguments = command_parts[1] if len(command_parts) > 1 else ""
+                                argument_tokens = command_arguments.split()
                                 action_arguments.update({
                                     "command": command_token,
+                                    "commandPrefix": command_match.group(1),
                                     "commandName": command_match.group(2),
                                     "arguments": command_arguments,
-                                    "argumentCount": len(command_arguments.split()),
+                                    "argumentTokens": argument_tokens,
+                                    "argumentCount": len(argument_tokens),
+                                    "firstArgument": argument_tokens[0] if argument_tokens else "",
+                                    "lastArgument": argument_tokens[-1] if argument_tokens else "",
                                 })
                 elif event.event_type == "channel.follow":
                     # Streamer.bot exposes TwitchBroadcaster and TwitchUser
