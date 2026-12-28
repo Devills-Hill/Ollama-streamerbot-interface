@@ -401,34 +401,41 @@ def execute_runtime_event_fixture(
         runtime.worker = consumer
         consumer.start()
         admitted: list[bool] = []
+        # The production intake is deliberately bounded (64 primary + 256
+        # overflow). Fixtures may contain up to 500 events, so admitting the
+        # entire fixture in one burst can reject valid replay input solely
+        # because the consumer has not had a scheduling opportunity yet.
+        # Admit bounded batches and wait for semantic consumption between
+        # batches; this preserves provider backpressure without weakening the
+        # runtime's real queue limits.
+        deadline = time.monotonic() + float(max_wait_seconds)
+        handled_count = 0
+        duplicate_count = 0
         try:
-            for event in events:
-                admitted.append(runtime.queue_normalized_provider_event(event))
-            if not all(admitted):
-                raise RuntimeError("One or more fixture events were rejected by the runtime event queue.")
+            batch_size = 256
+            for batch_start in range(0, len(events), batch_size):
+                batch = events[batch_start:batch_start + batch_size]
+                batch_admitted = [
+                    runtime.queue_normalized_provider_event(event) for event in batch
+                ]
+                admitted.extend(batch_admitted)
+                if not all(batch_admitted):
+                    raise RuntimeError("One or more fixture events were rejected by the runtime event queue.")
 
-            deadline = time.monotonic() + float(max_wait_seconds)
-            # Queue.unfinished_tasks covers only the primary Queue. Native
-            # provider intake also has a bounded overflow deque whose items
-            # deliberately do not call Queue.task_done(); waiting on that
-            # counter alone can report completion while overflow events are
-            # still waiting to be consumed. Wait for the semantic completion
-            # count (handled + verified duplicate suppression) instead.
-            handled_count = 0
-            duplicate_count = 0
-            while time.monotonic() < deadline:
-                if runtime._event_consumer_error_count > consumer_error_count_before:
-                    raise RuntimeError("Offline runtime event consumer reported an error.")
-                handled_count = runtime._handled_events - handled_event_count_before
-                with duplicate_count_lock:
-                    duplicate_count = duplicate_suppressions["count"]
-                if handled_count + duplicate_count == len(admitted):
-                    break
-                time.sleep(0.005)
-            if handled_count + duplicate_count != len(admitted):
-                raise TimeoutError(
-                    "Offline runtime event consumer did not handle every admitted fixture event."
-                )
+                expected_consumed = len(admitted)
+                while time.monotonic() < deadline:
+                    if runtime._event_consumer_error_count > consumer_error_count_before:
+                        raise RuntimeError("Offline runtime event consumer reported an error.")
+                    handled_count = runtime._handled_events - handled_event_count_before
+                    with duplicate_count_lock:
+                        duplicate_count = duplicate_suppressions["count"]
+                    if handled_count + duplicate_count >= expected_consumed:
+                        break
+                    time.sleep(0.005)
+                if handled_count + duplicate_count < expected_consumed:
+                    raise TimeoutError(
+                        "Offline runtime event consumer did not handle every admitted fixture event."
+                    )
             terminal = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}
             jobs_by_id: dict[str, dict[str, Any]] = {}
             while time.monotonic() < deadline:
