@@ -1,3 +1,7 @@
+## 2026-12-28 — Fix backend Docker packaging for action reference catalog
+
+- Added `action_reference_catalog.py` to the backend image's explicit source-file COPY list. `webapp.py` imports this module during startup, but the Docker build had omitted it, causing a `ModuleNotFoundError` and restart loop. Fix committed to `develop`; container rebuild and health verification are still pending.
+
 ## 2026-12-28 — Fix action definitions startup syntax error
 
 - Corrected the accidentally concatenated `points.user_multiplier.get` validation and `points.user_multiplier.set` branch in `action_definitions.py`. The malformed statement prevented Python from importing the action-definition module, so the backend exited before startup. Remote GitHub edit only; Python compilation and runtime tests have not yet been executed.
