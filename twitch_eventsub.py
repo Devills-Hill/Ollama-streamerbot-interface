@@ -4975,11 +4975,25 @@ class TwitchEventSubWebSocketClient:
                             )
                         else:
                             state = reconcile([desired], session_id=kwargs["session_id"])
+                        if type(state) is not dict:
+                            raise TwitchEventSubError(
+                                "Optional EventSub reconciliation returned an invalid result."
+                            )
                         outcomes = state.get("outcomes")
-                        if isinstance(outcomes, list):
+                        if outcomes is not None and type(outcomes) is not list:
+                            raise TwitchEventSubError(
+                                "Optional EventSub reconciliation outcomes are malformed."
+                            )
+                        if outcomes is not None:
+                            if any(type(item) is not dict for item in outcomes):
+                                raise TwitchEventSubError(
+                                    "Optional EventSub reconciliation outcome is malformed."
+                                )
                             matches = [
                                 item for item in outcomes
-                                if isinstance(item, dict)
+                                if type(item.get("type")) is str
+                                and type(item.get("version")) is str
+                                and type(item.get("condition")) is dict
                                 and item.get("type") == desired["type"]
                                 and item.get("version") == desired["version"]
                                 and item.get("condition") == desired["condition"]
@@ -4989,6 +5003,15 @@ class TwitchEventSubWebSocketClient:
                                     "Optional EventSub outcome was not uniquely confirmed."
                                 )
                             outcome_status = matches[0].get("status")
+                            if type(outcome_status) is not str:
+                                raise TwitchEventSubError(
+                                    "Optional EventSub outcome status is malformed."
+                                )
+                            for key in ("matched", "created", "missing"):
+                                if key in state and type(state[key]) is not list:
+                                    raise TwitchEventSubError(
+                                        "Optional EventSub reconciliation records are malformed."
+                                    )
                             if outcome_status in {
                                 "matched", "created", "matched_after_conflict",
                             }:
