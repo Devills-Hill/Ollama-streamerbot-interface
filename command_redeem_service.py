@@ -25,11 +25,14 @@ MAX_COMMAND_REDEEM_PROFILES = 2000
 
 def _valid_delivery_identity(value: Any) -> bool:
     """Accept only canonical, bounded UTF-8 provider delivery identities."""
+    if (type(value) is not str or not value or value != value.strip()):
+        return False
+    try:
+        encoded = value.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        return False
     return (
-        type(value) is str
-        and bool(value)
-        and len(value) <= 256
-        and value == value.strip()
+        len(encoded) <= 256
         and not any(
             ord(char) < 32 or ord(char) == 127
             or 0xD800 <= ord(char) <= 0xDFFF
