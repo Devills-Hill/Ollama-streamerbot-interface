@@ -73,7 +73,7 @@ class TwitchAppTokenProvider:
                 if isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
                     raise ValueError("Invalid monotonic clock value.")
                 now = float(now)
-            except (Exception,):
+            except Exception:
                 raise TwitchTokenError("Twitch token cache clock is unavailable.") from None
             if (self._token and self._credential_fingerprint == fingerprint
                     and now < self._expires_at):
