@@ -7,25 +7,29 @@ from __future__ import annotations
 
 import sys
 import unittest
+from pathlib import Path
+
+# unittest discovery imports files from -s tests as top-level test_* modules.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 TESTS = (
     # EventSub welcome, required chat subscription, optional reconciliation,
     # worker lifecycle, reconnect state and diagnostics.
-    "tests.test_twitch_eventsub.TwitchEventSubLifecycleTests",
-    "tests.test_twitch_eventsub.TwitchEventSubStartStopLifecycleTests",
-    "tests.test_twitch_eventsub.TwitchEventSubConnectionHealthDiagnosticsTests",
-    "tests.test_twitch_eventsub.TwitchEventSubSessionPublicationTests",
+    "test_twitch_eventsub.TwitchEventSubLifecycleTests",
+    "test_twitch_eventsub.TwitchEventSubStartStopLifecycleTests",
+    "test_twitch_eventsub.TwitchEventSubConnectionHealthDiagnosticsTests",
+    "test_twitch_eventsub.TwitchEventSubSessionPublicationTests",
     # Provider adapter startup/shutdown and operation-bound lifecycle callbacks.
-    "tests.test_twitch_provider_adapter.NativeTwitchProviderAdapterTests",
-    "tests.test_twitch_provider_adapter.NativeTwitchAdapterDiagnosticsTests",
-    "tests.test_twitch_provider_adapter.NativeTwitchAdapterShutdownPropagationTests",
-    "tests.test_twitch_provider_adapter.NativeTwitchAdapterStoppingStateTests",
+    "test_twitch_provider_adapter.NativeTwitchProviderAdapterTests",
+    "test_twitch_provider_adapter.NativeTwitchAdapterDiagnosticsTests",
+    "test_twitch_provider_adapter.NativeTwitchAdapterShutdownPropagationTests",
+    "test_twitch_provider_adapter.NativeTwitchAdapterStoppingStateTests",
     # Runtime lifecycle callback fencing and the dashboard diagnostics contract.
-    "tests.test_headless_runtime.HeadlessRuntimeTests.test_native_twitch_status_does_not_duplicate_operation_bound_lifecycle_report",
-    "tests.test_headless_runtime.HeadlessRuntimeTests.test_native_twitch_connected_reconciliation_uses_accepted_adapter",
-    "tests.test_headless_runtime.NativeTwitchStaleCallbackTests",
-    "tests.test_headless_runtime.NativeTwitchEventSubDiagnosticsTests",
+    "test_headless_runtime.HeadlessRuntimeTests.test_native_twitch_status_does_not_duplicate_operation_bound_lifecycle_report",
+    "test_headless_runtime.HeadlessRuntimeTests.test_native_twitch_connected_reconciliation_uses_accepted_adapter",
+    "test_headless_runtime.NativeTwitchStaleCallbackTests",
+    "test_headless_runtime.NativeTwitchEventSubDiagnosticsTests",
 )
 
 
