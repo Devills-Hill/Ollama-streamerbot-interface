@@ -1,3 +1,8 @@
+## 2026-12-28 — Support the JSON Pointer document root
+
+- Native JSON path operations now recognize the RFC 6901 empty pointer as the document root: Get Path reads the whole source and Set Path replaces the target value without mutating the source. Delete Path rejects root deletion explicitly. Added focused regression coverage.
+- Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Numeric-leading execution interpolation names
 
 - Aligned template token parsing with the execution scope's accepted variable/argument names: tokens such as `${123viewer}` and `${7score}` now resolve instead of being silently left uninterpolated. Added a focused regression test.
