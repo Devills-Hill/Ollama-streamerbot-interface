@@ -610,6 +610,25 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         })
         self.assertEqual(args["resolvedPositionalArguments"], ["play", "search"])
 
+    def test_chat_command_projects_matched_alias_and_trigger_ids(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-alias-metadata",
+            data={"text": "!track Daft Punk"},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("track-action", "chat.command", config={
+                "commands": ["!song", "!track", "!music"],
+            }),
+        ])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments.snapshot()
+        self.assertEqual(args["commandMatchedAlias"], "!track")
+        self.assertEqual(args["commandAliasIndex"], 1)
+        self.assertEqual(args["commandMatchedAliases"], ["!track"])
+        self.assertEqual(args["commandTriggerIds"], ["track-action"])
+
     def test_chat_command_applies_positional_defaults_by_index(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
