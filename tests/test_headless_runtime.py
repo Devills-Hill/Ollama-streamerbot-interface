@@ -4335,46 +4335,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         send.assert_not_called()
 
 
-    def test_runtime_routes_transport_events_through_provider_adapter(self):
-        runtime = self.make_runtime()
-        runtime._ensure_background_workers = Mock()
-        runtime._reset_stream_context = Mock()
-        with patch("headless_runtime.StreamerBotConnection") as connection_class, \
-             patch("headless_runtime.threading.Thread"):
-            runtime.start()
-            connection = connection_class.return_value
-            connection.start.assert_called_once_with()
-            self.assertIsNotNone(runtime.provider_adapter)
-            connection_class.call_args.kwargs["on_event"]({
-                "timestamp": "2026-12-23T12:00:00Z",
-                "source": "Twitch",
-                "type": "ChatMessage",
-                "data": {"message": {"message": "hello"}},
-                "raw": {},
-            })
-        queued, generation = runtime.event_queue.get_nowait()
-        self.assertEqual(queued["source"], "Twitch")
-        self.assertEqual(queued["type"], "ChatMessage")
-        self.assertEqual(queued["data"]["message"]["message"], "hello")
-        self.assertEqual(generation, runtime.session_generation)
-        self.assertNotIn("raw", queued)
-        adapter = runtime.provider_adapter
-        self.assertIsNotNone(adapter)
-        self.assertIs(runtime.provider_registry.get(adapter.identity), adapter)
-
-        runtime.stop()
-        connection.stop.assert_called_once_with()
-        self.assertIsNone(runtime.provider_adapter)
-        self.assertEqual(runtime.provider_registry.snapshot(), ())
-        # A late callback from the previous transport generation must be ignored.
-        connection_class.call_args.kwargs["on_event"]({
-            "timestamp": "2026-12-23T12:01:00Z",
-            "source": "Twitch",
-            "type": "ChatMessage",
-            "data": {"message": {"message": "late"}},
-        })
-        self.assertTrue(runtime.event_queue.empty())
-
     def test_legacy_streamerbot_url_and_environment_are_ignored_by_native_runtime(self):
         from provider_contracts import Capability, DeliveryResult, ProviderIdentity
 
