@@ -3328,10 +3328,13 @@ class NativeActionTriggerRouter:
             triggers = action.get("triggers", [])
             if not isinstance(triggers, list):
                 continue
-            matched_trigger_types = sorted({
-                trigger.get("type") for trigger in triggers
+            matched_trigger_definitions = [
+                trigger for trigger in triggers
                 if isinstance(trigger, Mapping) and trigger.get("enabled") is True
                 and self._matches(trigger, event)
+            ]
+            matched_trigger_types = sorted({
+                trigger.get("type") for trigger in matched_trigger_definitions
             })
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
@@ -3535,6 +3538,27 @@ class NativeActionTriggerRouter:
                                     "namedArgumentKeys": list(named_arguments),
                                     "positionalArguments": positional_arguments,
                                     "positionalArgumentCount": len(positional_arguments),
+                                })
+                                # Defaults are applied only to the resolved view;
+                                # preserve supplied arguments separately for callers
+                                # that need to distinguish omitted from explicit values.
+                                named_defaults = {}
+                                for matched_trigger in matched_trigger_definitions:
+                                    if matched_trigger.get("type") != "chat.command":
+                                        continue
+                                    trigger_defaults = matched_trigger.get("config", {}).get(
+                                        "named_argument_defaults", {}
+                                    )
+                                    for default_key, default_value in trigger_defaults.items():
+                                        named_defaults.setdefault(default_key, default_value)
+                                resolved_named_arguments = dict(named_defaults)
+                                resolved_named_arguments.update(named_arguments)
+                                action_arguments.update({
+                                    "resolvedNamedArguments": resolved_named_arguments,
+                                    "namedArgumentDefaultKeys": [
+                                        key for key in named_defaults if key not in named_arguments
+                                    ],
+                                    "namedArgumentProvidedKeys": list(named_arguments),
                                 })
                 elif event.event_type == "channel.follow":
                     # Streamer.bot exposes TwitchBroadcaster and TwitchUser
