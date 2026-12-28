@@ -163,6 +163,16 @@ class DispatchGateTests(unittest.TestCase):
         self.assertEqual(gate.evaluate(p, {}, now=3)[1], "rate_limit")
         self.assertTrue(gate.evaluate(p, {}, now=62)[0])
 
+    def test_rate_window_expires_stale_entries_after_clock_rollback(self):
+        gate = DispatchGate()
+        p = profile(rate_limit_per_minute=2)
+        self.assertEqual(gate.evaluate(p, {}, now=100), (True, "accepted"))
+        # A rollback appends a lower timestamp behind the future-dated entry.
+        self.assertEqual(gate.evaluate(p, {}, now=50), (True, "accepted"))
+        # At 111, the first entry is still in-window, but the second is stale.
+        # Admission should prune the stale tail rather than count it forever.
+        self.assertEqual(gate.evaluate(p, {}, now=111), (True, "accepted"))
+
     def test_reservation_blocks_concurrent_event_and_release_restores_budget(self):
         gate = DispatchGate()
         p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
