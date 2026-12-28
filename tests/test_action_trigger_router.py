@@ -97,7 +97,11 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "api_key": "api-key-secret",
                 "auth_context": {"bearer": "bearer-secret"},
                 "signature": "signature-secret",
-                "safe_metadata": {"badge": "subscriber"},
+                "safe_metadata": {
+                    "badge": "subscriber",
+                    "author_id": "creator-7",
+                    "author_name": "Quote Author",
+                },
             },
         )
         matches = router.route(event, [action("safe-action", "chat.message")])
@@ -109,6 +113,8 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(payload["user"]["profile"]["colour"], "blue")
         self.assertNotIn("raw_payload", payload)
         self.assertEqual(payload["safe_metadata"]["badge"], "subscriber")
+        self.assertEqual(payload["safe_metadata"]["author_id"], "creator-7")
+        self.assertEqual(payload["safe_metadata"]["author_name"], "Quote Author")
         rendered = repr(payload)
         for secret in ("top-secret", "refresh-secret", "internal trace",
                        "Bearer hidden", "client-secret", "api-key-secret",
