@@ -452,6 +452,15 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertLessEqual(health["remaining_seconds"], 30)
         self.assertEqual(set(health), {"active", "remaining_seconds"})
 
+    def test_cooldown_health_never_rounds_positive_time_to_zero(self):
+        from unittest.mock import patch
+        sender, _, _ = self.make_sender()
+        with sender._cooldown_lock:
+            sender._cooldown_until = 100.08
+        with patch("twitch_chat_sender.time.monotonic", return_value=100.04):
+            health = sender.cooldown_health()
+        self.assertEqual(health, {"active": True, "remaining_seconds": 0.1})
+
     def test_rate_limit_cooldown_blocks_followup_http_posts(self):
         sender, session, _ = self.make_sender(
             FakeResponse(status=429, headers={"Retry-After": "30"}),

@@ -69,7 +69,9 @@ class TwitchChatSender:
             remaining = max(0.0, self._cooldown_until - time.monotonic())
         return {
             "active": remaining > 0,
-            "remaining_seconds": round(remaining, 1) if remaining > 0 else 0.0,
+            # Preserve the active/remaining invariant after rounding: a
+            # positive cooldown must never be reported as active for 0.0s.
+            "remaining_seconds": max(0.1, round(remaining, 1)) if remaining > 0 else 0.0,
         }
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:

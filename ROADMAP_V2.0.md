@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep Twitch cooldown activity consistent with displayed time
+
+- Fixed a small health-reporting edge case: a positive cooldown under 0.05 seconds rounded to `0.0` while still marked active. The sender now reports a minimum 0.1 seconds whenever a cooldown remains active, keeping dashboard state and displayed duration consistent.
+- Added a focused regression for the sub-0.05-second boundary. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Keep malformed chat cooldown diagnostics from invalidating Twitch health
 
 - Fixed a contract mismatch between provider health sanitization and the dashboard validator: malformed/missing cooldown timing previously became `null`, which caused the dashboard to reject the entire native Twitch health payload. Invalid optional cooldown data now safely degrades to inactive/zero while valid sender cooldowns remain unchanged.
