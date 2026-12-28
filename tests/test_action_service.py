@@ -1414,6 +1414,46 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
+    def test_random_number_requires_only_the_mode_specific_random_method(self):
+        from action_execution import ExecutionContext
+        class FloatOnlyRandom:
+            def random(self):
+                return 0.25
+        class IntegerOnlyRandom:
+            def randint(self, low, high):
+                return low
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                float_context = ExecutionContext(
+                    metadata={"_native_action_random": FloatOnlyRandom()},
+                )
+                floating = service.executors.get("random.number")(
+                    {"mode": "float"}, float_context, threading.Event(),
+                )
+                self.assertTrue(floating.has_result)
+                self.assertEqual(floating.result, {"mode": "float", "value": 0.25})
+
+                integer_context = ExecutionContext(
+                    metadata={"_native_action_random": IntegerOnlyRandom()},
+                )
+                integer = service.executors.get("random.number")(
+                    {"minimum": 3, "maximum": 9}, integer_context, threading.Event(),
+                )
+                self.assertTrue(integer.has_result)
+                self.assertEqual(integer.result, {"mode": "between", "value": 3})
+
+                malformed = service.executors.get("random.number")(
+                    None, integer_context, threading.Event(),
+                )
+                self.assertEqual(malformed.error, "Random number configuration is invalid.")
+            finally:
+                service.scheduler.shutdown()
+
+
     def test_random_number_publishes_structured_integer_and_float_results(self):
         import random
         from action_execution import ExecutionContext
