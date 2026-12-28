@@ -3929,7 +3929,11 @@ class NativeActionTriggerRouter:
                                     notice_fields["charityDonorLogin"] = donor_login
                                 if isinstance(donor_name, str) and 0 < len(donor_name) <= 100:
                                     notice_fields["charityDonorName"] = donor_name
-                        raid_user_id = notice_payload.get("user_id")
+                        # Only raid notices describe a raiding broadcaster.
+                        # Other notice subtypes (charity donations, modiversary,
+                        # watch streaks, etc.) also carry user_id, but that is
+                        # not raid identity and must not leak into raid variables.
+                        raid_user_id = notice_payload.get("user_id") if notice_type == "raid" else None
                         if _is_twitch_user_id(raid_user_id) and broadcaster_valid:
                             raid_login = notice_payload.get("user_login")
                             raid_name = notice_payload.get("user_name")
