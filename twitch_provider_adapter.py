@@ -555,14 +555,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         followed_at = data.get("followed_at")
         if not all(isinstance(value, str) and value.strip() for value in (user_id, login, display)):
             raise ValueError("Normalized Twitch follow event has incomplete follower identity.")
-        if not isinstance(followed_at, str) or not followed_at.strip() or len(followed_at) > 64:
-            raise ValueError("Normalized Twitch follow event has an invalid followed_at timestamp.")
-        try:
-            parsed_followed_at = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
-        except ValueError:
-            raise ValueError("Normalized Twitch follow event has an invalid followed_at timestamp.") from None
-        if parsed_followed_at.tzinfo is None or parsed_followed_at.utcoffset() is None:
-            raise ValueError("Normalized Twitch follow event followed_at timestamp must include a timezone.")
+        _validate_twitch_rfc3339_timestamp(followed_at, field="follow")
         return {
             "timestamp": event.occurred_at, "source": "Twitch", "type": "Follow",
             "delivery_id": event.delivery_id,
