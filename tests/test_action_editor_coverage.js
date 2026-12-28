@@ -1,0 +1,58 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+
+const root = path.resolve(__dirname, "..");
+const runtime = fs.readFileSync(path.join(root, "action_execution.py"), "utf8");
+const dashboard = fs.readFileSync(path.join(root, "web", "assets", "js", "app.js"), "utf8");
+const editorStart = dashboard.indexOf("const renderSteps=");
+const editorEnd = dashboard.indexOf("renderSteps(a.subactions)", editorStart);
+const editor = editorStart >= 0 && editorEnd > editorStart
+  ? dashboard.slice(editorStart, editorEnd)
+  : "";
+
+test("every registered Core executor is represented in the action editor", () => {
+  assert.notEqual(editor, "", "action editor renderSteps block must be discoverable");
+  const registered = [...runtime.matchAll(/registry\\.register\\("(core\\.[^"]+)"/g)]
+    .map((match) => match[1]);
+  assert.ok(registered.length > 0, "Core executor registrations must be discoverable");
+  const missing = [...new Set(registered)].filter((type) =>
+    !editor.includes(JSON.stringify(type)) && !editor.includes("'" + type + "'"));
+  assert.deepEqual(missing, [], "Core operations without editor coverage");
+});
+
+test("native JSON object editor groups expose all dedicated operations", () => {
+  for (const type of [
+    "core.json.object-keys", "core.json.object-values", "core.json.object-size",
+    "core.json.object-has-key", "core.json.object-entries", "core.json.object-from-entries",
+    "core.json.object-merge", "core.json.object-defaults", "core.json.object-pick",
+    "core.json.object-omit", "core.json.object-rename",
+    "core.json.get-path", "core.json.set-path", "core.json.delete-path",
+  ]) {
+    assert.ok(editor.includes(type), `Missing JSON editor operation: ${type}`);
+  }
+});
+
+test("native text editors expose runtime configuration keys", () => {
+  const contracts = {
+    "core.text.transform": ["source_name", "target_name", "operation"],
+    "core.text.replace": ["source_name", "target_name", "search", "replacement", "replace_all", "case_sensitive"],
+    "core.text.split": ["source_name", "target_name", "delimiter", "max_parts"],
+    "core.text.join": ["source_name", "target_name", "delimiter", "skip_empty"],
+    "core.text.contains": ["source_name", "target_name", "search", "case_sensitive"],
+    "core.text.starts-with": ["source_name", "target_name", "prefix", "case_sensitive"],
+    "core.text.ends-with": ["source_name", "target_name", "suffix", "case_sensitive"],
+    "core.text.length": ["source_name", "target_name", "unit"],
+    "core.text.slice": ["source_name", "target_name", "start", "end"],
+    "core.text.pad": ["source_name", "target_name", "width", "side", "pad_character"],
+  };
+  for (const [type, keys] of Object.entries(contracts)) {
+    assert.ok(editor.includes(type), `Missing text editor operation: ${type}`);
+    for (const key of keys) {
+      assert.ok(editor.includes(key), `Missing ${key} configuration key for ${type}`);
+    }
+  }
+});
