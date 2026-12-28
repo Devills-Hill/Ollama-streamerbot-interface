@@ -5134,3 +5134,8 @@
 - Corrected Action argument projection and trigger filtering to read the notice-specific EventSub object keyed by `notice_type` (for example `sub_gift`, `resub`, or `charity_donation`), rather than assuming a shared top-level subscription/recipient envelope.
 - Mapped subtype-local recipient and gifter identities and expose `isGift=true` for explicit gift notice variants.
 - Added regression coverage using Twitch's notice-specific payload shape for both Action variables and participant/tier filters. Tests added, not executed.
+
+
+### Native Twitch channel lookup startup repair
+- Restored the missing `get_twitch_channel_info` runtime method that had been left as an orphaned method body. It validates broadcaster IDs, honors the native viewer-lookup feature gate, and delegates to the Helix client.
+- Runtime startup verification is pending on the host.
