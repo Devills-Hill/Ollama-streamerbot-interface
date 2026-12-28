@@ -1,3 +1,9 @@
+## 2026-12-28 — Expose matched command alias metadata
+
+- Chat-command Action contexts now expose the configured alias that matched the incoming command, its alias index, all matching aliases and matching trigger IDs.
+- This gives downstream Actions enough context to distinguish aliases without reparsing chat text.
+- Added a router regression test for an alias match. Tests added; not executed.
+
 ## 2026-12-28 — Fix chat-command defaults rejected by runtime filtering
 
 - Runtime chat-command trigger field allowlisting now includes both named and positional argument defaults, matching action-definition validation.
