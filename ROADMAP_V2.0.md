@@ -1,3 +1,7 @@
+## 2026-12-28 — EventSub persistence clock resilience
+
+- History persistence no longer lets an injected monotonic-clock exception escape its backoff gate or error handler. Clock failure permits a recovery write; if storage also fails, the dirty state is retained with an immediate retry deadline. Added regression coverage; tests not executed.
+
 ## 2026-12-28 — EventSub retry metric consistency
 
 - Callback exceptions while retrying queued EventSub admissions now increment both callback-error and rejected counters, matching the initial-delivery path. Added a focused regression test; tests not executed.
