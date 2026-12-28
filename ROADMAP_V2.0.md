@@ -6378,3 +6378,7 @@
 ### Moderator OAuth button remains actionable during dashboard initialization failures
 - Added an early delegated click handler for the native moderator authorization control, matching the broadcaster control's resilience. It starts the existing moderator OAuth flow even if a later dashboard initializer fails, and prevents duplicate handling by the normal listener.
 - Added a dashboard regression assertion for the delegated handler. Test added; not executed in this remote GitHub editing session.
+
+### Cheer, subscription and redemption broadcaster context
+- Native Cheer, Subscription, and RewardRedemption runtime envelopes now expose a common `broadcaster` identity object using the normalized channel ID plus available broadcaster login/display name. Existing participant, reward, subscription and lifecycle payloads remain unchanged.
+- Extended focused adapter assertions across all three event families. Tests added; not executed in this remote GitHub editing session.
