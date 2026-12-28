@@ -981,7 +981,9 @@ class TwitchHelixClient:
         """Create one stream marker; never retry a potentially accepted request."""
         ids=self._values([broadcaster_id],"user ID")
         if len(ids)!=1 or re.fullmatch(r"[0-9]{1,32}",ids[0]) is None: raise ValueError("A numeric Twitch broadcaster ID is required.")
-        if not isinstance(access_token,str) or not access_token or len(access_token)>8192 or any(ord(c)<33 or ord(c)==127 for c in access_token): raise ValueError("A valid broadcaster access token is required.")
+        if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
         if not isinstance(description,str) or len(description)>140 or any(ord(c)<32 or ord(c)==127 for c in description): raise ValueError("Marker description must be at most 140 characters without control characters.")
         payload={"user_id":ids[0]}
         if description: payload["description"]=description
