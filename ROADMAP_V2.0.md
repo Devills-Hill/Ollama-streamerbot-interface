@@ -4973,3 +4973,10 @@
 - Runtime normalization now mirrors EventSub channel-update field bounds: broadcaster login/name, title, language, category ID/name, and content-classification labels.
 - Rejects control characters, surrogate code points, oversized text, and more than 100 labels; legitimate empty title/category/language values remain accepted where Twitch permits them.
 - Added regression coverage for text limits, malformed Unicode/control characters, and label-count bounds. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch stream-marker runtime contract
+
+- Runtime stream-marker mapping now enforces EventSub-compatible marker ID and description bounds, a signed 32-bit non-negative position, and a timezone-aware creation timestamp matching the normalized event occurrence time.
+- Optional marker URLs are restricted to safe HTTPS URLs without credentials, fragments, nonstandard ports, control characters, or oversized values.
+- Added regression coverage for bounds, timestamp mismatch/ambiguity, unsafe URLs, and valid clip URLs. Tests added, not executed.
