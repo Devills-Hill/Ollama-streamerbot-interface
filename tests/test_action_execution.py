@@ -56,6 +56,30 @@ class NativeActionExecutionContractTests(unittest.TestCase):
                 self.assertEqual(result.status, ActionExecutionStatus.FAILED)
                 self.assertEqual(result.error, expected)
 
+    def test_engine_rejects_unhashable_step_and_switch_branch_types(self):
+        engine = ActionExecutionEngine(SubActionExecutorRegistry())
+        malformed_step = step("bad", "placeholder")
+        malformed_step["type"] = ["not", "hashable"]
+        result = engine.execute(action([malformed_step]))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(
+            result.error,
+            "Sub-action type must be a non-empty bounded string.",
+        )
+
+        switch = step(
+            "switch", "logic.switch", {"source": "variable", "name": "choice"},
+            children=[{
+                "id": "bad-branch", "type": ["logic.case"],
+                "config": {"value": "yes"}, "children": [],
+            }],
+        )
+        result = engine.execute(
+            action([switch]), context=ExecutionContext(variables={"choice": "yes"}),
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "Switch branch definition is invalid.")
+
     def test_engine_has_no_default_executors_and_fails_closed(self):
         registry = SubActionExecutorRegistry()
         self.assertEqual(registry.supported_types(), ())
