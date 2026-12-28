@@ -1,3 +1,7 @@
+### Verify threaded command delivery at the outbound boundary
+- Added a runtime regression that exercises command response delivery and confirms only the first chunk carries the triggering Twitch message ID; follow-up chunks do not reuse the thread parent.
+- Test added; not executed in this remote GitHub editing session.
+
 ### Thread native Twitch command responses
 - Native chat command admission now preserves the triggering EventSub message ID in the validated dispatch context. The first command/redeem response chunk is sent as a Twitch thread reply; later chunks remain ordinary messages to avoid splitting one response across multiple thread roots.
 - Added service and runtime regressions for message-ID preservation. Tests added; not executed in this remote GitHub editing session.
