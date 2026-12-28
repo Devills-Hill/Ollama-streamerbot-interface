@@ -3428,8 +3428,8 @@ class TwitchEventSubWebSocketClient:
                 raise ValueError("invalid_document")
             validated_recovery_progress = {}
             for reward_id, progress in recovery_progress.items():
-                if (not isinstance(reward_id, str) or not reward_id.isdigit()
-                        or len(reward_id) > 64 or not isinstance(progress, dict)):
+                if (not isinstance(reward_id, str) or not re.fullmatch(r"[0-9]{1,64}", reward_id)
+                        or not isinstance(progress, dict)):
                     raise ValueError("invalid_document")
                 cursor, window_start, window_end = (
                     progress.get("cursor"), progress.get("first_seen"), progress.get("last_seen"))
