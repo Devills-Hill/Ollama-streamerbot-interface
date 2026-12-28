@@ -3803,3 +3803,9 @@
 
 - Added `core.arguments.get-or-default`, preserving any present argument (including null, false, zero and empty string) and using a JSON fallback only when absent.
 - Added definition registration, a dedicated dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add variable-to-argument transfer
+
+- Added `core.variables.to-argument`, copying current/inherited execution variables into the current invocation argument frame. Missing sources deterministically write an empty string and the result reports source presence.
+- Added definition registration, dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
