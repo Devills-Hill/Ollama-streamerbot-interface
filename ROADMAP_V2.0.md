@@ -1,3 +1,7 @@
+### Fail closed on malformed Twitch subscription upgrade filters
+- Validate the configured `upgrade_type` as a string before set membership. List/dict filter values now safely fail to match instead of raising `TypeError` during trigger routing.
+- Added regression cases for list and object values alongside the existing invalid upgrade-type cases. Tests added; not executed in this remote GitHub editing session.
+
 ### Tighten Native Twitch follow timestamp validation
 - Reused the corrected RFC3339 validator for normalized `channel.follow` events. This rejects malformed/non-RFC3339 timestamps consistently while retaining fractional seconds and timezone offsets.
 - Added focused follow-event acceptance and rejection regression cases. Tests added; not executed in this remote GitHub editing session.
