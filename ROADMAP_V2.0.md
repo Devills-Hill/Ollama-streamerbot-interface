@@ -1,3 +1,8 @@
+## 2026-12-28 — Correct exception-safe EventSub retry persistence
+
+- Corrected the retry refactor so there is exactly one history persistence call, in the outer `finally` after the notification lock is released. Partial queue removals now persist even when dedupe bookkeeping raises; the retry-active guard still clears in its inner `finally`.
+- The regression added in the preceding change exercises this partial-mutation failure path. Runtime structure was inspected after correction; tests remain unexecuted.
+
 ## 2026-12-28 — Persist partial EventSub retry decisions on exceptions
 
 - Retry persistence intent is now marked before removing a queued delivery. An outer `finally` persists history only after `_notification_lock` has been released, including when deduplication/accounting raises after the callback decision. The retry-active flag remains protected by its inner `finally`.
