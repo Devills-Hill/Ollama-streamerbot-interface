@@ -2544,7 +2544,8 @@ class NativeActionTriggerRouter:
                 or kind not in kinds
             ):
                 return False
-            amount_key = "amount" if kind == "donate" else "current_amount"
+            amount_key = ("amount" if kind == "donate" else
+                          "target_amount" if kind == "start" else "current_amount")
             amount = event.data.get(amount_key)
             if not isinstance(amount, Mapping):
                 return False
