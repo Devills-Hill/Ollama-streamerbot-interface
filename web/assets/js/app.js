@@ -2036,6 +2036,30 @@ async function refreshTwitchCredentialStatus(){
   status.textContent=result.configured?"Application credentials configured ("+result.source+"). The secret is never displayed.":"No application credentials configured.";
  }catch(error){status.textContent="Could not load credential status: "+error.message}
 }
+async function connectTwitchPrimary(){
+ const button=$("twitch-connect-primary"),status=$("twitch-connect-primary-status");
+ if(!button||!status)return;
+ button.disabled=true;status.textContent="Checking Twitch application setup…";
+ try{
+  const result=await api("/api/v1/twitch/oauth/status",{feedback:false});
+  if(typeof result.configured!=="boolean")throw new Error("The Twitch authorization status response is invalid.");
+  if(!result.configured){
+   status.textContent="Twitch application credentials are required. Enter your Client ID and Client Secret below, then save them.";
+   $("twitch-client-id")?.scrollIntoView({behavior:"smooth",block:"center"});
+   $("twitch-client-id")?.focus({preventScroll:true});
+   button.disabled=false;
+   return;
+  }
+  if(result.connected&&!(result.missing_required_scopes?.length)){
+   status.textContent="Twitch bot account is already connected. Use the broadcaster authorization below if you also need subscription notifications.";
+   button.disabled=false;
+   return;
+  }
+  status.textContent="Opening Twitch authorization…";
+  await connectTwitchOAuth();
+ }catch(error){status.textContent="Could not start Twitch connection: "+error.message;button.disabled=false}
+}
+$("twitch-connect-primary")?.addEventListener("click",connectTwitchPrimary);
 async function refreshTwitchOAuthStatus(){
  const status=$("twitch-oauth-status");if(!status)return;
  status.textContent="Checking Twitch bot account authorization…";
