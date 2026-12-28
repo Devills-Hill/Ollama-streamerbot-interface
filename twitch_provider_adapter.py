@@ -3171,6 +3171,7 @@ class NativeTwitchProviderAdapter:
         checked = recovered = outside_window = 0
         rewards_scanned = pages_scanned = 0
         partial_reasons = []
+        shutdown_requested = False
         if len(rewards) > max_rewards:
             partial_reasons.append("reward_limit")
         for reward in rewards[:max_rewards]:
@@ -3197,6 +3198,10 @@ class NativeTwitchProviderAdapter:
             # Helix sorts newest-first, so an older-than-window record ends
             # pagination for this reward.
             for _page_index in range(5):
+                if self._redemption_reconcile_stop.is_set():
+                    shutdown_requested = True
+                    partial_reasons.append("shutdown_requested")
+                    break
                 page = self.list_custom_reward_redemptions_page(
                     reward_id, status="UNFULFILLED", first=first,
                     after=cursor, sort="NEWEST",
@@ -3204,6 +3209,10 @@ class NativeTwitchProviderAdapter:
                 pages_scanned += 1
                 stop_reward = False
                 for redemption in page.get("redemptions", []):
+                    if self._redemption_reconcile_stop.is_set():
+                        shutdown_requested = True
+                        partial_reasons.append("shutdown_requested")
+                        break
                     checked += 1
                     redemption_id = redemption["id"]
                     try:
@@ -3253,6 +3262,10 @@ class NativeTwitchProviderAdapter:
                     )
                     self._receive_normalized_event(event)
                     recovered += 1
+                if shutdown_requested:
+                    # Do not advance the durable cursor: this page was only
+                    # partially admitted and must be replayed after reconnect.
+                    break
                 if stop_reward:
                     setter = getattr(websocket, "set_redemption_recovery_progress", None)
                     if callable(setter):
@@ -3282,6 +3295,8 @@ class NativeTwitchProviderAdapter:
                 # A cursor remains after the fifth page: this reward's
                 # history is not fully scanned in this bounded run.
                 partial_reasons.append("page_limit")
+            if shutdown_requested:
+                break
         return {
             "checked": checked, "recovered": recovered,
             "outside_recovery_window": outside_window,
