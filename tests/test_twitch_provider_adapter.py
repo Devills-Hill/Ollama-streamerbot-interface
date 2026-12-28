@@ -3427,6 +3427,53 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             adapter._websocket.diagnostics.return_value["pending_socket_close_count"] = 99999
             self.assertEqual(adapter.diagnostics()["pending_socket_close_count"], 0)
 
+    def test_runtime_health_combines_reconciliation_and_bounded_admission_metrics(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._websocket.diagnostics.return_value = {
+                "state": "connected",
+                "worker_alive": True,
+                "registered_socket_count": 1,
+                "notifications": {
+                    "admitted": 12,
+                    "rejected": 3,
+                    "callback_errors": 1,
+                    "duplicates_suppressed": 4,
+                    "pending_admissions": 2,
+                    "pending_admission_limit": 64,
+                    "pending_admission_overflow": 5,
+                    "pending_admission_overflow_by_type": {
+                        "channel.channel.chat.message": 2,
+                        "channel.channel_points_custom_reward_redemption.add": 3,
+                        "bad": "untrusted",
+                    },
+                    "storage_status": "ready",
+                    "storage_pending": True,
+                },
+            }
+            adapter._redemption_reconcile_health.update({
+                "state": "degraded", "consecutive_failures": 2,
+                "last_result": {"error": "TimeoutError"},
+            })
+
+            health = adapter.runtime_health()
+
+            self.assertEqual(health["transport"]["state"], "connected")
+            self.assertEqual(health["redemption_reconciliation"]["state"], "degraded")
+            self.assertEqual(health["redemption_reconciliation"]["last_result"], {
+                "error": "TimeoutError",
+            })
+            self.assertEqual(health["notification_admission"], {
+                "admitted": 12, "rejected": 3, "callback_errors": 1,
+                "duplicates_suppressed": 4, "pending_admissions": 2,
+                "pending_admission_limit": 64, "pending_admission_overflow": 5,
+                "pending_admission_overflow_by_type": {
+                    "channel.channel.chat.message": 2,
+                    "channel.channel_points_custom_reward_redemption.add": 3,
+                },
+                "storage_status": "ready", "storage_pending": True,
+            })
+
     def test_diagnostics_fail_closed_on_unhashable_state_and_shutdown_values(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = NativeTwitchProviderAdapter(

@@ -1,3 +1,8 @@
+## 2026-12-28 — Unified Twitch runtime health snapshot
+
+- Added `runtime_health()` to combine EventSub transport diagnostics, supervised redemption reconciliation state, and bounded notification-admission counters in one operator-facing snapshot. Per-event overflow counters are bounded and malformed metric values are omitted; raw notification payloads and pagination cursors are never exposed.
+- Added focused coverage for combined health and metric sanitization. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Keep Twitch delivery recovery running during Helix outages
 
 - Reordered the supervised cycle so EventSub overflow repair and pending-notification retries run before the Helix redemption reconciliation. A temporary Helix API failure therefore no longer starves independent local EventSub recovery; failure health now retains the recovery results for diagnosis.

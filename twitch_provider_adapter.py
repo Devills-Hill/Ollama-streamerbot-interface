@@ -1306,6 +1306,53 @@ class NativeTwitchProviderAdapter:
             },
         }
 
+    def runtime_health(self) -> dict[str, object]:
+        """Return a compact combined view of Twitch transport and recovery health."""
+        transport = self.diagnostics()
+        websocket = self._websocket
+        reader = getattr(websocket, "diagnostics", None)
+        try:
+            snapshot = reader() if callable(reader) else {}
+        except BaseException:
+            snapshot = {}
+        if not isinstance(snapshot, dict):
+            snapshot = {}
+        notifications = snapshot.get("notifications")
+        if not isinstance(notifications, dict):
+            notifications = {}
+
+        def count(name: str, maximum: int = 1_000_000_000) -> int:
+            value = notifications.get(name)
+            return value if type(value) is int and 0 <= value <= maximum else 0
+
+        raw_overflow = notifications.get("pending_admission_overflow_by_type")
+        overflow_by_type = {}
+        if isinstance(raw_overflow, dict):
+            for event_type, value in list(raw_overflow.items())[:32]:
+                if (isinstance(event_type, str) and len(event_type) <= 160
+                        and type(value) is int and 0 <= value <= 1_000_000_000):
+                    overflow_by_type[event_type] = value
+        return {
+            "transport": transport,
+            "redemption_reconciliation": self.redemption_reconciliation_health(),
+            "notification_admission": {
+                "admitted": count("admitted"),
+                "rejected": count("rejected"),
+                "callback_errors": count("callback_errors"),
+                "duplicates_suppressed": count("duplicates_suppressed"),
+                "pending_admissions": count("pending_admissions", 64),
+                "pending_admission_limit": count("pending_admission_limit", 64),
+                "pending_admission_overflow": count("pending_admission_overflow"),
+                "pending_admission_overflow_by_type": overflow_by_type,
+                "storage_status": (
+                    notifications.get("storage_status")
+                    if notifications.get("storage_status") in {"ready", "disabled", "degraded"}
+                    else "unknown"
+                ),
+                "storage_pending": notifications.get("storage_pending") is True,
+            },
+        }
+
     def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False) -> dict[str, object]:
         """Schedule optional EventSub repair on the active socket worker."""
         websocket = self._websocket
