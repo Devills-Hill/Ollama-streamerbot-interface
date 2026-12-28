@@ -2309,6 +2309,44 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertNotIn("new-capacity-event", service._safe_retry_grants)
         self.assertEqual(service.diagnostics_snapshot()["safe_retry_evicted_total"], 1)
 
+    def test_expired_safe_retry_grant_is_retained_until_inflight_submission_finishes(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        context = {"kind": "command", "channel": "12345"}
+        with patch("command_redeem_service.time.monotonic", return_value=100.0):
+            service._safe_retry_grants["slow-retry"] = (
+                profile["kind"], profile["id"], 101.0, profile, context, "rng_failed",
+            )
+        entered = threading.Event()
+        release = threading.Event()
+        results = []
+
+        def blocked_submit(event_id, retry_profile, retry_context):
+            entered.set()
+            self.assertTrue(release.wait(2))
+            return False, "queue_full"
+
+        service.submit = blocked_submit
+        worker = threading.Thread(target=lambda: results.append(
+            service.retry_safe_delivery("slow-retry")))
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        with patch("command_redeem_service.time.monotonic", return_value=200.0):
+            candidates = service.safe_retry_candidates()
+            self.assertEqual(len(candidates), 1)
+            self.assertTrue(candidates[0]["in_progress"])
+            self.assertEqual(service.retry_safe_delivery("slow-retry"),
+                             (False, "safe_retry_in_progress"))
+            service.diagnostics_snapshot()
+            self.assertIn("slow-retry", service._safe_retry_grants)
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(results, [(False, "queue_full")])
+        self.assertNotIn("slow-retry", service._safe_retry_inflight)
+        self.assertEqual(service.safe_retry_candidates(), [])
+        self.assertEqual(service.diagnostics_snapshot()["safe_retry_expired_total"], 1)
+
     def test_safe_retry_delivery_rejects_concurrent_replay_of_same_grant(self):
         service = NativeDispatchService()
         profile = valid_profile()
