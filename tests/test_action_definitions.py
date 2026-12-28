@@ -78,7 +78,8 @@ class ActionDefinitionTests(unittest.TestCase):
         config = validate_action_definition(item)["triggers"][0]["config"]
         self.assertEqual(config["gifter_user_id"], "67890")
         for key, value in (("tier", "4000"), ("is_gift", "true"),
-                           ("upgrade_type", "unknown"), ("gifter_user_id", "bad-id"),
+                           ("upgrade_type", "unknown"), ("tier", ["1000"]),
+                           ("upgrade_type", ["paid"]), ("gifter_user_id", "bad-id"),
                            ("subscriber_user_login", "bad login")):
             invalid = sample_action()
             invalid["triggers"] = [{
