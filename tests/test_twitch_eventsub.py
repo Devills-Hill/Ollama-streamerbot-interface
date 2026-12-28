@@ -447,6 +447,24 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 1)
 
+    def test_pending_retry_callback_exception_increments_rejected_metric(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(),
+            on_event=lambda _event: (_ for _ in ()).throw(RuntimeError("callback failure")),
+        )
+        event = {"source": "Twitch", "type": "Follow", "data": {}}
+        key = "twitch:delivery-retry-error"
+        fingerprint = "a" * 64
+        client._notification_pending_admissions[key] = (event, fingerprint)
+        retried = client._retry_pending_notification_admissions(
+            session_id=None, session_generation=client._session_generation,
+        )
+        self.assertEqual(retried, 0)
+        self.assertNotIn(key, client._notification_pending_admissions)
+        self.assertEqual(client._notification_callback_errors, 1)
+        self.assertEqual(client._notification_rejected, 1)
+
     def test_welcome_resets_keepalive_clock_for_new_session(self):
         clock = {"now": 250.0}
         client = TwitchEventSubWebSocketClient(
