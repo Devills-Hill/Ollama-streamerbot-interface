@@ -5228,6 +5228,40 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["attempt"], 2)
         self.assertEqual(client.required_subscription_status["status"], "enabled")
 
+    def test_manual_notification_retry_reports_backpressure(self):
+        client = self.make_client()
+        key = "delivery-backpressured"
+        client._notification_pending_admissions[key] = (
+            {"data": {"message": "queued"}},
+            hashlib.sha256(key.encode("utf-8")).hexdigest(),
+        )
+        with client._status_lock:
+            client._session_id = "session"
+            client._session_generation = 2
+            client._session_ready = True
+        result = client.retry_pending_notification_admissions()
+        self.assertEqual(result, {
+            "retried": 0, "pending": 1, "reason": "backpressured",
+        })
+        self.assertIn(key, client._notification_pending_admissions)
+
+    def test_manual_notification_retry_reports_batch_limit(self):
+        client = self.make_client()
+        client._notification_pending_admission_batch_size = 1
+        for key in ("delivery-one", "delivery-two"):
+            client._notification_pending_admissions[key] = (
+                {"data": {"message": key}},
+                hashlib.sha256(key.encode("utf-8")).hexdigest(),
+            )
+        with client._status_lock:
+            client._session_id = "session"
+            client._session_generation = 2
+            client._session_ready = True
+        result = client.retry_pending_notification_admissions()
+        self.assertEqual(result, {
+            "retried": 1, "pending": 1, "reason": "batch_limit",
+        })
+
     def test_notification_retry_stops_after_callback_requests_shutdown(self):
         client = self.make_client()
         first = {"data": {"message": "first"}}
