@@ -6340,6 +6340,56 @@ void initialiseDashboardAccess();
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
 
+ const closeActionContextMenu=()=>{document.querySelectorAll(".native-action-context-menu").forEach(node=>node.remove())};
+ const openActionContextMenu=(kind,event)=>{
+  event.preventDefault();closeActionContextMenu();
+  const action=selected();if(!action)return;
+  const trigger=kind==="trigger",picker=byId(trigger?"actions-trigger-type":"actions-step-type");
+  const add=byId(trigger?"actions-add-trigger":"actions-add-step");
+  const options=Array.from(picker.options).filter(option=>!option.disabled&&option.value);
+  const menu=make("div");menu.className="native-action-context-menu";menu.setAttribute("role","menu");menu.setAttribute("aria-label",trigger?"Add trigger":"Add sub-action");
+  const header=make("div",trigger?"Add trigger":"Add sub-action","native-action-context-menu__header");
+  const search=make("input");search.type="search";search.placeholder="Search "+(trigger?"triggers":"sub-actions")+"…";search.setAttribute("aria-label",search.placeholder);
+  menu.append(header,search);
+  const groups=new Map();
+  const categoryFor=option=>{
+   const label=option.textContent.trim(),value=option.value;
+   if(label.includes(" · "))return label.split(" · ",1)[0].trim();
+   const prefix=value.split(/[._-]/)[0];
+   const known={channel:"Twitch",chat:"Twitch",stream:"Twitch",twitch:"Twitch",automod:"Twitch",obs:"OBS",file:"Files",folder:"Files",timer:"Timers",quote:"Quotes",global:"Variables",user:"Variables",logic:"Logic",queue:"Queues",condition:"Logic",core:"Core",custom:"Custom",manual:"General"};
+   return known[prefix]||"General";
+  };
+  options.forEach(option=>{const category=categoryFor(option);if(!groups.has(category))groups.set(category,[]);groups.get(category).push(option)});
+  const list=make("div");list.className="native-action-context-menu__categories";menu.append(list);
+  const renderMenu=()=>{
+   list.replaceChildren();const query=search.value.trim().toLocaleLowerCase();let count=0;
+   [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([category,items])=>{
+    const matches=items.filter(option=>(option.textContent+" "+option.value+" "+category).toLocaleLowerCase().includes(query));
+    if(!matches.length)return;
+    const section=make("details");section.open=Boolean(query)||count===0;section.className="native-action-context-menu__category";
+    const summary=make("summary",category+" ("+matches.length+")");section.append(summary);
+    matches.forEach(option=>{
+     const button=make("button",option.textContent.trim());button.type="button";button.className="native-action-context-menu__item";button.setAttribute("role","menuitem");
+     button.addEventListener("click",()=>{
+      picker.value=option.value;picker.dispatchEvent(new Event("change",{bubbles:true}));
+      add.click();closeActionContextMenu();
+     });
+     section.append(button);count++;
+    });
+    list.append(section);
+   });
+   if(!count)list.append(make("p","No matching items.","native-action-context-menu__empty"));
+  };
+  search.addEventListener("input",renderMenu);renderMenu();
+  document.body.append(menu);
+  const rect=menu.getBoundingClientRect(),x=Math.min(event.clientX,window.innerWidth-rect.width-12),y=Math.min(event.clientY,window.innerHeight-rect.height-12);
+  menu.style.left=Math.max(8,x)+"px";menu.style.top=Math.max(8,y)+"px";search.focus();
+  const outside=ev=>{if(!menu.contains(ev.target)){closeActionContextMenu();document.removeEventListener("pointerdown",outside,true)}};
+  document.addEventListener("pointerdown",outside,true);
+  menu.addEventListener("keydown",ev=>{if(ev.key==="Escape"){closeActionContextMenu();document.removeEventListener("pointerdown",outside,true)}});
+ };
+
+
  const selected=()=>state.actions.find(item=>item.id===state.selectedId)||null;
  const selectionSet=kind=>kind==="trigger"?state.selectedTriggerIds:state.selectedSubactionIds;
  const collectIds=(items,kind,result=[])=>{for(const item of items||[]){result.push(item.id);if(kind==="subaction"){if(Array.isArray(item.children))collectIds(item.children,kind,result);if(Array.isArray(item.else_children))collectIds(item.else_children,kind,result)}}return result};
@@ -8953,6 +9003,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   markDirty();
  };
  ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight"].forEach(id=>byId(id).addEventListener("input",syncDraftField));
+ byId("actions-triggers").addEventListener("contextmenu",event=>openActionContextMenu("trigger",event));
+ byId("actions-subactions").addEventListener("contextmenu",event=>openActionContextMenu("subaction",event));
  byId("actions-trigger-search").addEventListener("input",renderTriggerCatalogue);
  byId("actions-trigger-category").addEventListener("change",renderTriggerCatalogue);
  byId("actions-trigger-type").addEventListener("change",renderTriggerCatalogue);
