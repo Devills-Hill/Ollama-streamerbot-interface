@@ -1,3 +1,9 @@
+## 2026-12-28 — Fix Twitch charity start matching and preview
+
+- Charity campaign-start triggers now validate and filter against `target_amount`, which is the amount supplied on Twitch start notifications; progress/stop continue using `current_amount`, and donations use `amount`.
+- The action editor preview now generates the configured charity lifecycle event (including donation fixtures and campaign identity) and submits native Twitch events as Twitch rather than the synthetic test provider.
+- Added regression coverage for the start amount selection and preview contract. Tests added, not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Add native Twitch charity campaign ID filtering
 
 - Added a persisted `campaign_id` filter to native charity triggers, exposed it in the trigger editor, and enforce exact campaign identity matching across start/progress/stop/donation events.
