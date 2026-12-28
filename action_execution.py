@@ -79,10 +79,19 @@ class ExecutionContext:
         child_arguments = ExecutionArgumentStack(self.arguments.snapshot())
         if arguments is not None:
             child_arguments.push(arguments)
+        # Nested actions share the root execution budget and authorization/
+        # telemetry hooks, but control-flow state belongs to one invocation.
+        # In particular, a nested flow.stop must not stop its caller, and a
+        # nested loop-break must never target a caller's active While frame.
+        child_metadata = {
+            key: value for key, value in self.metadata.items()
+            if key not in {"_native_action_stop_requested", "_native_action_loop_frames"}
+        }
+        child_metadata["_native_action_loop_frames"] = []
         return ExecutionContext(
             arguments=child_arguments,
             variables=self.variables.child(),
-            metadata=dict(self.metadata),
+            metadata=child_metadata,
         )
 
 
