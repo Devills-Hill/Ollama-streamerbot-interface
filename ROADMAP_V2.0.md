@@ -5582,3 +5582,8 @@
 - Periodic/manual EventSub recovery now drains up to four transport batches per cycle, aggregating successful admissions while preserving the transport's readiness and backpressure decisions.
 - Stops immediately on an empty queue, shutdown, no progress, or any non-batch continuation reason; recovery remains bounded even during large reconnect backlogs.
 - Added regression coverage for multi-batch draining and backpressure no-spin. Tests added, not executed.
+
+### Twitch EventSub delivery retry diagnostics
+- Exposed bounded retry-attempt/admission counters, last retry outcome and timestamps, plus the transport batch size in the combined native Twitch health payload.
+- Retry outcome is allow-listed and timestamps are finite/nonnegative validated; malformed diagnostic values fail closed without leaking arbitrary transport data.
+- Added regression coverage for valid retry telemetry and hostile/malformed values. Tests added, not executed.
