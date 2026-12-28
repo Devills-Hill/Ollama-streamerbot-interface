@@ -345,6 +345,46 @@ class NativeActionServiceTests(unittest.TestCase):
                 service.shutdown()
 
 
+    def test_custom_event_validates_runtime_config_and_dispatches_normalized_name(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                dispatched = []
+                service.dispatch_event = lambda event, safety_check=None: dispatched.append(event)
+                context = ExecutionContext(
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                execute = service.executors.get("event.custom")
+                for config in (
+                    None,
+                    {"event_name": "ready", "use_args": "yes"},
+                    {"event_name": "ready", "unexpected": True},
+                    {"event_name": "bad\nevent"},
+                ):
+                    with self.subTest(config=config):
+                        outcome = execute(config, context, threading.Event())
+                        self.assertEqual(
+                            outcome.error, "Custom event configuration is invalid.",
+                        )
+                self.assertEqual(dispatched, [])
+
+                outcome = execute(
+                    {"event_name": "  workflow.ready  "},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result["name"], "workflow.ready")
+                self.assertEqual(len(dispatched), 1)
+                self.assertEqual(dispatched[0].event_type, "custom.event")
+                self.assertEqual(dispatched[0].data["event_name"], "workflow.ready")
+            finally:
+                service.shutdown()
+
+
     def test_local_signal_executors_reject_malformed_configuration_before_side_effects(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
