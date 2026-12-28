@@ -5660,12 +5660,19 @@ class TwitchEventSubWebSocketClient:
             if (not session_id or self._stop.is_set()
                     or not isinstance(self._required_chat_spec, dict)):
                 return
-            retry = dict(self._required_chat_retry_state)
-            required_chat_spec = dict(self._required_chat_spec)
-            if isinstance(required_chat_spec.get("condition"), dict):
-                required_chat_spec["condition"] = dict(required_chat_spec["condition"])
-            if isinstance(required_chat_spec.get("transport"), dict):
-                required_chat_spec["transport"] = dict(required_chat_spec["transport"])
+            retry_record = self._required_chat_retry_state
+            if type(retry_record) is not dict:
+                return
+            retry = dict(retry_record)
+            spec_record = self._required_chat_spec
+            if type(spec_record) is not dict:
+                return
+            if (type(spec_record.get("type")) is not str
+                    or type(spec_record.get("version")) is not str
+                    or type(spec_record.get("condition")) is not dict
+                    or type(spec_record.get("transport")) is not dict):
+                return
+            required_chat_spec = copy.deepcopy(spec_record)
             if retry.get("status") not in {"manual_pending", "scheduled"}:
                 return
             try:
@@ -5674,6 +5681,12 @@ class TwitchEventSubWebSocketClient:
                         or not math.isfinite(now)):
                     return
             except Exception:
+                return
+            # The injected clock is a callback boundary: an operator or test
+            # hook may have replaced the retry while it ran. Never claim over
+            # a newer request using the stale snapshot above.
+            if (self._required_chat_retry_state is not retry_record
+                    or self._required_chat_spec is not spec_record):
                 return
             if not self._retry_deadline_reached(now, retry, 0.0):
                 return
