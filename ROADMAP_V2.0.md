@@ -2983,3 +2983,8 @@
 - Expanded the focused test fixture with the rejection and duplicate counters required by the handler. Tests were added but not executed in this connector-only environment.
 
 - Extended the restart-recovery regression fixture to verify persisted terminal delivery fingerprints are restored into the deduplication cache after process startup.
+
+## 2026-12-28 — Verify terminal EventSub fingerprints across a real persistence cycle
+
+- Added an integration-style regression that writes a terminal delivery fingerprint through the production atomic history writer, constructs a fresh client from that file, and verifies the fingerprint is restored. This closes the gap between isolated cache and loader tests.
+- Test added, not executed in the connector-only environment.
