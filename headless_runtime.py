@@ -1387,6 +1387,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                            or re.fullmatch(r"[0-9]{1,32}", stream["stream_id"]) is None
                            for stream in streams)):
                 raise ValueError("Twitch stream lookup returned an invalid broadcaster snapshot.")
+            checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         except Exception as exc:
             self._log("Native Twitch stream reconciliation failed (" + type(exc).__name__ + "); stream state remains unknown.")
             return
@@ -1405,7 +1406,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.stream_state = "offline"
                 self.stream_state_detail = "Current offline state confirmed by Twitch Helix."
             self.stream_state_source = "native_twitch_helix"
-            self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            self.stream_state_checked_at = checked_at
             self._stream_state_revision += 1
             reconciled_state = self.stream_state
         self._status("Native Twitch stream state " + reconciled_state)
