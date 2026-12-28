@@ -78,7 +78,7 @@ class StandaloneNativeTwitchSettingsTests(unittest.TestCase):
         self.assertEqual(result["model"], "kept-model")
         self.assertIs(result["native_twitch_viewer_lookup_enabled"], True)
         migrated = save.call_args.args[0]
-        self.assertEqual(migrated["twitch_broadcaster_user_id"], "native_twitch")
+        self.assertEqual(migrated["provider_mode"], "native_twitch")
         self.assertIs(migrated["native_twitch_viewer_lookup_enabled"], True)
         self.assertEqual(migrated["stream_url"], "ws://legacy:8080/")
 
