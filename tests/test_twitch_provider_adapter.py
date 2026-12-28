@@ -1316,6 +1316,14 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
                 adapter._receive_normalized_event(event)
 
+    def test_runtime_health_includes_redemption_delivery_recovery(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
+            recovery = adapter.runtime_health()["redemption_delivery_recovery"]
+            self.assertEqual(recovery["pending"], 0)
+            self.assertEqual(recovery["failed"], 0)
+            self.assertIn("last_attempt_at", recovery)
+
     def test_redemption_recovery_health_exposes_failures_and_manual_retry(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
