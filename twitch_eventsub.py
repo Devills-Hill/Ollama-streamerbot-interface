@@ -6595,11 +6595,19 @@ class TwitchEventSubWebSocketClient:
     def retry_pending_notification_admissions(self):
         """Manually retry one bounded batch of locally retained EventSub deliveries."""
         with self._status_lock:
-            if self._stop.is_set() or not self._session_id or not self._session_ready:
-                return {"retried": 0, "pending": len(self._notification_pending_admissions),
-                        "reason": "session_not_ready"}
+            session_ready = (
+                not self._stop.is_set() and bool(self._session_id)
+                and self._session_ready
+            )
             session_id = self._session_id
             session_generation = self._session_generation
+        if not session_ready:
+            # Never acquire the notification lock while holding the status
+            # lock: retry admission uses the opposite (notification -> status)
+            # order to fence session ownership.
+            with self._notification_lock:
+                pending = len(self._notification_pending_admissions)
+            return {"retried": 0, "pending": pending, "reason": "session_not_ready"}
         retried = self._retry_pending_notification_admissions(
             session_id=session_id, session_generation=session_generation,
         )
