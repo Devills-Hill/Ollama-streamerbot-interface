@@ -1,3 +1,8 @@
+## 2026-12-28 — Make startup archive synchronization self-healing
+
+- Configured idempotency archives are now reconciled on every startup when the active journal contains keyed invocations, even if no pending/running records remain. This retries a previously failed archive write after the journal-side recovery commit, avoiding a permanently stale archive.
+- Added a failure-injection regression test: first synchronization fails after the journal is recovered, and a subsequent startup repairs the archive and restores keyed lookup. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Synchronize idempotency archive during startup recovery
 
 - Startup reconciliation now refreshes the configured external idempotency archive after marking pending/running invocations interrupted. Previously, a crash-recovery status change could leave the archive stale and cause subsequent keyed lookups to fail closed indefinitely.
