@@ -40,6 +40,18 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertIn(label, self.health_source)
 
+    def test_subscription_revocation_recovery_guidance_is_allow_listed(self):
+        for label in (
+            "Reconnect Twitch account",
+            "Restore subscription access",
+            "Restore moderator access",
+            "Update subscription version",
+            "Automatic retry scheduled",
+            "Manual review required",
+        ):
+            self.assertIn(label, self.health_source)
+        self.assertIn('"automatic_retry", "manual_review"', self.health_source)
+
     def test_subscription_revocations_are_visible_and_bounded(self):
         self.assertIn('"Recent subscription revocations"', self.health_source)
         self.assertIn('"Recent EventSub subscription revocations"', self.health_source)
