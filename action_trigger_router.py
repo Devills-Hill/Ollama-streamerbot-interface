@@ -718,8 +718,10 @@ class NativeActionTriggerRouter:
                         or expected_name.casefold() != actual_name.casefold()):
                     return False
         if trigger.get("type") == "channel.subscription.pay_it_forward":
+            notice_type = event.data.get("notice_type")
             if (event.provider != "twitch" or event.event_type != "channel.chat.notification"
-                    or event.data.get("notice_type") not in {"pay_it_forward", "shared_chat_pay_it_forward"}):
+                    or not isinstance(notice_type, str)
+                    or notice_type not in {"pay_it_forward", "shared_chat_pay_it_forward"}):
                 return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
@@ -4005,7 +4007,12 @@ class NativeActionTriggerRouter:
                         _is_twitch_user_id(source_id)
                     )
                     raid_identity = {
-                        "raidNoticeType": event.data.get("raid_notice_type") if event.data.get("raid_notice_type") in {"raid", "shared_chat_raid"} else None,
+                        "raidNoticeType": (
+                            event.data.get("raid_notice_type")
+                            if isinstance(event.data.get("raid_notice_type"), str)
+                            and event.data.get("raid_notice_type") in {"raid", "shared_chat_raid"}
+                            else None
+                        ),
                         "isSharedChatRaid": event.data.get("shared_chat") if type(event.data.get("shared_chat")) is bool else None,
                         "broadcastUser": (
                             event.data.get("to_broadcaster_user_name")
