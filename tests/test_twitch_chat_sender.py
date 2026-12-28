@@ -1,6 +1,7 @@
 """Offline tests for native Twitch Helix chat delivery."""
 import unittest
 import requests
+import threading
 
 from provider_contracts import OutboundMessage
 from twitch_chat_sender import SEND_CHAT_URL, TwitchChatSender
@@ -469,6 +470,44 @@ class TwitchChatSenderTests(unittest.TestCase):
         with patch("twitch_chat_sender.time.monotonic", return_value=100.04):
             health = sender.cooldown_health()
         self.assertEqual(health, {"active": True, "remaining_seconds": 0.1})
+
+    def test_concurrent_send_waits_for_429_cooldown_before_posting(self):
+        entered_post = threading.Event()
+        release_post = threading.Event()
+
+        class BlockingRateLimitSession:
+            def __init__(self):
+                self.calls = []
+
+            def post(self, url, **kwargs):
+                self.calls.append((url, kwargs))
+                if len(self.calls) == 1:
+                    entered_post.set()
+                    if not release_post.wait(2):
+                        raise AssertionError("timed out waiting to release first send")
+                    return FakeResponse(status=429, headers={"Retry-After": "60"})
+                return FakeResponse()
+
+        session = BlockingRateLimitSession()
+        sender = TwitchChatSender("client-1", FakeTokens(), "channel-1", session=session)
+        results = []
+        first = threading.Thread(target=lambda: results.append(
+            sender.send_chat(OutboundMessage("twitch", "first"))
+        ))
+        second = threading.Thread(target=lambda: results.append(
+            sender.send_chat(OutboundMessage("twitch", "second"))
+        ))
+        first.start()
+        self.assertTrue(entered_post.wait(2))
+        second.start()
+        release_post.set()
+        first.join(2)
+        second.join(2)
+        self.assertFalse(first.is_alive())
+        self.assertFalse(second.is_alive())
+        self.assertEqual(len(session.calls), 1)
+        self.assertCountEqual([result.status for result in results], ["retryable_failure"])
+        self.assertTrue(all(result.retry_after_seconds is not None for result in results))
 
     def test_rate_limit_cooldown_blocks_followup_http_posts(self):
         sender, session, _ = self.make_sender(
