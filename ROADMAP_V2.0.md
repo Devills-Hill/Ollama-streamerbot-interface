@@ -6583,3 +6583,8 @@
 ### Native Twitch EventSub dashboard diagnostics wiring
 - Fixed the runtime snapshot contract: the dashboard's EventSub panel now receives the combined native Twitch health payload instead of looking for a field the runtime never published. The diagnostics endpoint now returns the combined transport, required/optional subscription, retry, history, and notification health data, and includes the current safe runtime detail.
 - Added the runtime detail to the operator diagnostics view and cache-busted the updated dashboard script. This repairs observability; it does not by itself prove a live Twitch connection. Focused tests and live Twitch verification remain to be run.
+
+### Native Twitch lifecycle and EventSub diagnostics repair
+- Fixed the post-subscription TypeError: the runtime was reporting each asynchronous Twitch lifecycle transition a second time directly to the provider registry, bypassing the operation-bound reporter and omitting its required generation argument. The adapter's already-installed reporter is now the sole lifecycle publisher.
+- Corrected the combined health contract so the main dashboard receives a scalar `eventsub` transport name instead of a nested object, while preserving detailed transport counters separately.
+- The EventSub workspace now receives the adapter's full transport diagnostics (actual worker/session state, required chat subscription, subscription inventory, retries and connection history), rather than the compact runtime health summary. Added/updated focused regression assertions; tests have not yet been executed in the deployment environment.
