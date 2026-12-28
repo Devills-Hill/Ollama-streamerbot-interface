@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate Twitch redemption timestamps at dispatch
+
+- The native reward-dispatch boundary now rejects malformed and timezone-naive non-empty `redeemed_at` values before they enter templates, AI context or history. Empty timestamps remain tolerated for legacy/provider-neutral callers; native EventSub normalization continues to own required-field enforcement.
+- Added regression cases for malformed, naive and date-only values. Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Validate command first-message timestamps
 
 - Streamer.bot `Command.Triggered` first-message timestamps now require valid ISO-8601 values with an explicit timezone; malformed and timezone-naive values are rejected before entering command context.
