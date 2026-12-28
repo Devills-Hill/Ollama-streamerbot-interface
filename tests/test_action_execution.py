@@ -3162,6 +3162,28 @@ class NativeActionFlowControlTests(unittest.TestCase):
                         "While iteration limit must be an integer from 1 to 100.",
                     )
 
+    def test_while_rejects_malformed_condition_configuration_without_raising(self):
+        for field, value in (
+            ("source", []), ("name", {}), ("operator", []),
+            ("operator", "unknown"), ("ignore_case", "yes"),
+        ):
+            with self.subTest(field=field, value=value):
+                config = {
+                    "source": "variable", "name": "flag",
+                    "operator": "equals", "value": True,
+                    "max_iterations": 2, "ignore_case": False,
+                }
+                config[field] = value
+                definition = action([{
+                    "id": "loop", "type": "logic.while", "enabled": True,
+                    "config": config, "children": [],
+                }])
+                result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+                    definition, context=ExecutionContext(variables={"flag": False}),
+                )
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.error, "While condition configuration is invalid.")
+
     def test_while_rechecks_runtime_authorization_each_iteration(self):
         authorization = {"allowed": True, "checks": 0}
         calls = []
