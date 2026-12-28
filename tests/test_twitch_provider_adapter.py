@@ -1316,6 +1316,26 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
                 adapter._receive_normalized_event(event)
 
+    def test_runtime_health_exposes_bounded_subscription_revocation_summary(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
+            adapter.diagnostics = lambda: {
+                "subscription_revocations": [
+                    {"family": "channel.follow", "type": "channel.follow", "status": "authorization_revoked",
+                     "subscription_id": "private-id", "token": "must-not-leak"},
+                    {"family": "channel.subscribe", "type": "channel.subscribe", "status": "user_removed",
+                     "subscription_id": "private-id-2"},
+                ]
+            }
+            revocations = adapter.runtime_health()["subscription_revocations"]
+            self.assertEqual(len(revocations), 2)
+            self.assertEqual(revocations[0], {
+                "family": "channel.follow", "type": "channel.follow",
+                "status": "authorization_revoked",
+            })
+            self.assertNotIn("private-id", str(revocations))
+            self.assertNotIn("must-not-leak", str(revocations))
+
     def test_runtime_health_reports_sanitized_chat_delivery_cooldown(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
