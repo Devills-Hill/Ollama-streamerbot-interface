@@ -3783,6 +3783,7 @@ class NativeActionTriggerRouter:
                         key: value for key, value in raid_identity.items()
                         if (isinstance(value, str) and value)
                         or (key == "viewers" and type(value) is int and 0 <= value <= 2_147_483_647)
+                        or (key == "isSharedChatRaid" and type(value) is bool)
                     })
                 elif event.event_type == "channel.chat.notification":
                     # Chat-notification EventSub records can represent
