@@ -515,6 +515,14 @@ class NativeDispatchService:
             return False, "invalid_context"
         if encoded_size > 16 * 1024:
             return False, "context_too_large"
+        # Freeze the validated JSON payload before durable claim and queue
+        # admission. This prevents caller-owned nested mappings/lists from
+        # changing between validation and the queue's later deepcopy, and
+        # ensures workers receive only the exact JSON data that was measured.
+        try:
+            context = json.loads(encoded)
+        except (TypeError, ValueError, RecursionError):
+            return False, "invalid_context"
         # Persist the provider delivery claim before queue admission and,
         # critically, before any worker can invoke a handler. If durable state
         # is corrupt or unavailable, fail closed rather than risk replay.

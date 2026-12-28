@@ -42,6 +42,20 @@ class NativeDispatchServiceTests(unittest.TestCase):
             HostileDict({"kind": "command"})), (False, "invalid_context"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_submission_freezes_context_as_validated_json_snapshot(self):
+        service = NativeDispatchService()
+        context = {"kind": "command", "nested": {"value": "before"},
+                   "items": ["original"]}
+        self.assertEqual(service.submit("context-snapshot", valid_profile(), context),
+                         (True, "queued"))
+        context["nested"]["value"] = "after"
+        context["items"].append("mutated")
+        received = []
+        self.assertEqual(service.run_one(received.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["nested"]["value"], "before")
+        self.assertEqual(received[0].context["items"], ["original"])
+
     def test_disabled_profiles_are_rejected_at_final_admission_boundary(self):
         service = NativeDispatchService()
         disabled_command = valid_profile(

@@ -1,3 +1,8 @@
+## 2026-12-28 — Freeze validated dispatch context before admission
+
+- Native dispatch now snapshots its bounded JSON context immediately after validation and before writing the durable delivery claim. Worker payloads therefore match the exact data that passed validation and size checks, even if a caller mutates nested input objects concurrently or after submission.
+- Added a regression proving nested caller mutations after admission cannot alter the queued event. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Include channel identity in native AI command context
 
 - Added the broadcaster channel ID to the allowlisted JSON data supplied to native command/redeem AI generation and dashboard preview. Creator prompts can now use channel context without interpolating provider data into trusted instructions.
