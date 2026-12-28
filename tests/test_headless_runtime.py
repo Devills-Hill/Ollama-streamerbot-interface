@@ -1995,6 +1995,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         runtime.native_action_service.shutdown()
 
+    def test_stream_lifecycle_clock_failure_preserves_existing_state(self):
+        from unittest.mock import patch
+        for route in ("online", "offline"):
+            runtime = self.make_runtime()
+            runtime.stream_state = "offline" if route == "online" else "live"
+            runtime.stream_state_source = "previous_event"
+            runtime.stream_state_detail = "Existing state."
+            runtime.stream_state_checked_at = "2026-01-01T00:00:00+00:00"
+            runtime._stream_state_revision = 8
+            runtime.stream_live.set() if route == "offline" else runtime.stream_live.clear()
+            event = Mock()
+            event.generation = runtime.session_generation
+            event.route = route
+            event.source = "twitch"
+            event.event_type = "stream." + route
+            event.data = {"meta": {"provider": "twitch", "channel_id": "123", "account_id": "123"}}
+            with patch("headless_runtime.datetime") as clock:
+                clock.now.side_effect = RuntimeError("clock unavailable")
+                runtime._handle_event(event)
+            self.assertEqual(runtime.stream_state, "offline" if route == "online" else "live")
+            self.assertEqual(runtime.stream_state_source, "previous_event")
+            self.assertEqual(runtime.stream_state_detail, "Existing state.")
+            self.assertEqual(runtime.stream_state_checked_at, "2026-01-01T00:00:00+00:00")
+            self.assertEqual(runtime._stream_state_revision, 8)
+            self.assertEqual(runtime.stream_live.is_set(), route == "offline")
+            runtime.native_action_service.shutdown()
+
     def test_native_stream_reconciliation_cannot_overwrite_newer_eventsub_state(self):
         from unittest.mock import patch
         runtime = self.make_runtime()
