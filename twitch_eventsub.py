@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import stat
 import tempfile
 from pathlib import Path
 from collections import OrderedDict
@@ -3348,13 +3349,25 @@ class TwitchEventSubWebSocketClient:
         """Load only validated, sanitized connection transitions from disk."""
         path = self._connection_history_path
         try:
-            if path.is_symlink():
-                raise ValueError("unsafe_file")
-            # Read at most one byte beyond the persisted-state limit. Using
-            # read_bytes() first would allocate an attacker-controlled file in
-            # full before the size check could reject it.
-            with path.open("rb") as history_file:
-                raw = history_file.read(65537)
+            # Open without following a final-component symlink where the
+            # platform supports it. Non-blocking open plus fstat also rejects
+            # FIFOs/devices before any read can hang or consume unbounded data.
+            flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+            flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            descriptor = os.open(str(path), flags)
+            try:
+                file_stat = os.fstat(descriptor)
+                if not stat.S_ISREG(file_stat.st_mode):
+                    raise ValueError("unsafe_file")
+                if file_stat.st_size > 65536:
+                    raise ValueError("file_too_large")
+                with os.fdopen(descriptor, "rb") as history_file:
+                    descriptor = -1
+                    # The bounded read also handles files that grow after fstat.
+                    raw = history_file.read(65537)
+            finally:
+                if descriptor >= 0:
+                    os.close(descriptor)
             if len(raw) > 65536:
                 raise ValueError("file_too_large")
             document = json.loads(raw.decode("utf-8"))
