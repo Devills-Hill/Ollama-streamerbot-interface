@@ -647,7 +647,8 @@ class TwitchHelixClient:
         ids = self._values([broadcaster_id], "user ID")
         if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
-        if not isinstance(access_token, str) or not access_token.strip() or len(access_token) > 8192:
+        if (not isinstance(access_token, str) or not access_token.strip() or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         try:
             response = self._session.get(
@@ -681,13 +682,22 @@ class TwitchHelixClient:
             goal_id, kind = item.get("id"), item.get("type")
             description, current, target = item.get("description", ""), item.get("current_amount"), item.get("target_amount")
             created_at = item.get("created_at")
-            if (not isinstance(goal_id, str) or not goal_id or len(goal_id) > 128 or goal_id in seen
-                    or item.get("broadcaster_id") != ids[0]
+            if (not isinstance(goal_id, str) or not goal_id or len(goal_id) > 128
+                    or any(ord(char) < 33 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in goal_id)
+                    or goal_id in seen or item.get("broadcaster_id") != ids[0]
                     or kind not in {"follower", "subscription", "subscription_count", "new_subscription"}
                     or not isinstance(description, str) or len(description) > 256
-                    or type(current) is not int or current < 0 or type(target) is not int or target < 1
+                    or any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in description)
+                    or type(current) is not int or not 0 <= current <= 2_147_483_647
+                    or type(target) is not int or not 1 <= target <= 2_147_483_647
                     or not isinstance(created_at, str) or len(created_at) > 80):
                 raise TwitchHelixRequestError("Twitch creator goals response contains invalid fields.")
+            try:
+                created = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+                if created.tzinfo is None or created.utcoffset() is None:
+                    raise ValueError
+            except (ValueError, OverflowError):
+                raise TwitchHelixRequestError("Twitch creator goals response contains an invalid creation timestamp.") from None
             seen.add(goal_id)
             goals.append({"id": goal_id, "type": kind, "description": description,
                           "current_amount": current, "target_amount": target, "created_at": created_at})
