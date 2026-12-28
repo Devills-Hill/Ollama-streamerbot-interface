@@ -3655,6 +3655,8 @@ class NativeActionTriggerRouter:
                 elif event.event_type in {
                     "channel.subscribe", "channel.subscription.gift",
                     "channel.subscription.message", "channel.subscription.end",
+                    "channel.subscription.gift_upgrade",
+                    "channel.subscription.prime_upgrade",
                 }:
                     # Subscription EventSub records identify the broadcaster
                     # and, where Twitch supplies one, the subscriber/gifter.
@@ -3737,7 +3739,13 @@ class NativeActionTriggerRouter:
                     gifter_id = event.data.get("gifter_user_id")
                     gifter_login = event.data.get("gifter_user_login")
                     gifter_name = event.data.get("gifter_user_name")
-                    if _is_twitch_user_id(gifter_id) and broadcaster_valid:
+                    gifter_is_anonymous = event.data.get("gifter_is_anonymous")
+                    if event.event_type == "channel.subscription.gift_upgrade" and type(gifter_is_anonymous) is bool:
+                        subscription_fields["anonymous"] = gifter_is_anonymous
+                    if (
+                        _is_twitch_user_id(gifter_id) and broadcaster_valid
+                        and not (event.event_type == "channel.subscription.gift_upgrade" and gifter_is_anonymous is True)
+                    ):
                         subscription_fields["gifterId"] = gifter_id
                         if isinstance(gifter_login, str) and re.fullmatch(
                                 r"[A-Za-z0-9_]{1,25}", gifter_login, flags=re.ASCII):
