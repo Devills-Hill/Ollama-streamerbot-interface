@@ -1631,11 +1631,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "chatter_is_anonymous": False, "notice_type": "sub_gift",
                 "system_message": "Gifted a subscription",
                 "notice_data": {
-                    "sub_gift": {"duration_months": 1, "gifter_is_anonymous": False,
-                                 "recipient_user_id": "recipient-42",
-                                 "recipient_user_login": "recipient",
-                                 "recipient_user_name": "Recipient"},
+                    "sub_gift": {"duration_months": 1, "gifter_is_anonymous": False},
                     "subscription": {"sub_tier": "2000", "is_gift": True},
+                    "subscriber": {"userId": "recipient-42", "userLogin": "recipient",
+                                   "userName": "Recipient"},
+                    "gifter": {"userId": "gifter-7", "userLogin": "gifter",
+                               "userName": "Gift Sender"},
                 },
             },
         )
@@ -1646,6 +1647,12 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(args["subscriptionTier"], "2000")
         self.assertEqual(args["tier"], "tier 2")
         self.assertTrue(args["isGift"])
+        self.assertEqual(args["recipientId"], "recipient-42")
+        self.assertEqual(args["recipientLogin"], "recipient")
+        self.assertEqual(args["recipientName"], "Recipient")
+        self.assertEqual(args["gifterId"], "gifter-7")
+        self.assertEqual(args["gifterName"], "gifter")
+        self.assertEqual(args["gifter"], "Gift Sender")
 
     def test_chat_notification_filters_distinguish_subscriber_and_gifter(self):
         router = NativeActionTriggerRouter()
