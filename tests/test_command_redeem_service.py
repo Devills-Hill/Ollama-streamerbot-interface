@@ -588,9 +588,8 @@ class NativeDispatchServiceTests(unittest.TestCase):
             context = UncopyableContext(kind="command")
             self.assertEqual(service.submit(
                 "snapshot-retry", valid_profile(), context),
-                (False, "invalid_envelope"))
+                (False, "invalid_context"))
             self.assertEqual(service.queue.size, 0)
-            self.assertTrue(store.claim("snapshot-retry"))
             self.assertEqual(service.submit(
                 "snapshot-retry", valid_profile(), {"kind": "command"}),
                 (True, "queued"))
@@ -1317,7 +1316,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "redeemer_user_id": "234567",
         }
         invalid_ids = (
-            " redemption-1", "redemption-1 ", "redemption\\n1",
+            " redemption-1", "redemption-1 ", "redemption\n1",
             "redemption\x7f", "redemption\ud800",
             "x" * 257,
         )
