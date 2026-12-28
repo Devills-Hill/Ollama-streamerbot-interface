@@ -5765,6 +5765,37 @@ def test_native_ban_mapping_requires_complete_timeout_semantics():
             normalized_twitch_event_to_runtime(event)
 
 
+def test_native_ban_and_unban_mapping_include_broadcaster_identity():
+    from provider_contracts import NormalizedEvent
+    from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+    for event_type, ban_fields in (
+        ("channel.ban", {
+            "reason": "spam", "is_permanent": True, "ends_at": None,
+            "banned_at": "2026-12-27T00:00:00Z",
+        }),
+        ("channel.unban", {
+            "reason": None, "is_permanent": None, "ends_at": None,
+            "banned_at": None,
+        }),
+    ):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="123", account_id="123", actor_id="789",
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="delivery-mod",
+            data={
+                "broadcaster_user_id": "123", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "789",
+                "user_login": "viewer", "user_name": "Viewer",
+                "moderator_user_id": "456", "moderator_user_login": "mod",
+                "moderator_user_name": "Moderator", **ban_fields,
+            },
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["data"]["broadcaster"], {
+            "userId": "123", "userLogin": "channel", "userName": "Channel",
+        })
+
 def test_native_moderation_event_maps_to_provider_marked_runtime_envelope():
     from provider_contracts import NormalizedEvent
     from twitch_provider_adapter import normalized_twitch_event_to_runtime
