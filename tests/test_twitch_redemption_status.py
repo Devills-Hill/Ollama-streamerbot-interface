@@ -230,7 +230,8 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
 
             restarted = TwitchRedemptionStatusStore(path)
             recovery = restarted.recover_pending_deliveries(limit=10)
-            self.assertEqual(recovery["results"], {"eventsub-older": "stale"})
+            self.assertEqual(recovery["results"], ["stale"])
+            self.assertNotIn("eventsub-older", str(recovery))
             self.assertEqual(restarted.get("123", "recovery-order"), {
                 "reward_id": "456", "status": "canceled",
                 "updated_at": "2026-12-26T12:05:00Z",
