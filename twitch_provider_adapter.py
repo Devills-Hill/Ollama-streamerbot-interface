@@ -1545,22 +1545,12 @@ class NativeTwitchProviderAdapter:
         self._redemption_status_store.commit_pending_delivery(event.delivery_id)
 
     def _recover_pending_redemption_deliveries(self) -> int:
-        """Finish durable status writes left incomplete by a previous process."""
-        recovered = 0
-        for delivery_id, pending in self._redemption_status_store.pending_deliveries().items():
-            common = {
-                "broadcaster_id": pending["broadcaster_id"],
-                "redemption_id": pending["redemption_id"],
-                "reward_id": pending["reward_id"],
-                "status": pending["status"],
-                "delivery_id": delivery_id,
-            }
-            # Recovery uses the same atomic commit path as live delivery;
-            # retries after an interrupted write are safe and deduplicated.
-            outcome = self._redemption_status_store.commit_pending_delivery(delivery_id)
-            if outcome not in {"missing", "duplicate"}:
-                recovered += 1
-        return recovered
+        """Finish a bounded startup batch without letting one conflict block recovery."""
+        recovery = self._redemption_status_store.recover_pending_deliveries(limit=1024)
+        return sum(
+            outcome not in {"missing", "duplicate", "error"}
+            for outcome in recovery["results"].values()
+        )
 
     def _receive_normalized_event(self, event: NormalizedEvent) -> None:
         """Admit verified events and recover persistence without duplicate enqueue."""
