@@ -111,11 +111,7 @@ class DispatchGate:
         profile_key = self._key(profile)
         if profile_key is None:
             return False, "invalid_profile_identity", None
-        user_id = context.get("user_id")
         per_user = profile.get("per_user_cooldown_seconds", 0)
-        user_key = self._user_key(profile_key, user_id) if per_user else None
-        if per_user and user_key is None:
-            return False, "user_identity_missing", None
         try:
             timestamp = self._clock() if now is None else now
         except Exception:
@@ -127,6 +123,10 @@ class DispatchGate:
                 or type(per_user) is not int or not 0 <= per_user <= 86400
                 or type(limit) is not int or not 1 <= limit <= 120):
             return False, "invalid_policy", None
+        user_id = context.get("user_id")
+        user_key = self._user_key(profile_key, user_id) if per_user > 0 else None
+        if per_user > 0 and user_key is None:
+            return False, "user_identity_missing", None
         with self._lock:
             # Keep one in-flight reservation per profile. This makes rollback
             # unambiguous even when configured cooldown is zero.
@@ -240,8 +240,8 @@ class DispatchGate:
         if profile_key is None:
             return False, "invalid_profile_identity"
         user_id = context.get("user_id")
-        user_key = self._user_key(profile_key, user_id) if per_user else None
-        if per_user and user_key is None:
+        user_key = self._user_key(profile_key, user_id) if per_user > 0 else None
+        if per_user > 0 and user_key is None:
             return False, "user_identity_missing"
         with self._lock:
             if any(item[0] == profile_key for item in self._reservations.values()):
