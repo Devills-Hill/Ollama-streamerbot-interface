@@ -660,7 +660,7 @@ if _SETTING_APPLY_CLASSIFIED_KEYS != set(SAFE_SETTINGS):
 def setting_apply_info(key: str) -> dict:
     """Describe when a persisted setting is consumed; never trigger a restart."""
     if key in {"obs_websocket_host", "obs_websocket_port"}:
-        return {"mode": "next_obs_reconciliation", "description": "After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection."}
+        return {"mode": "next_obs_reconciliation", "description": "After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next native Twitch reconnect."}
     if key == "twitch_command_prefix":
         return {"mode": "next_event", "description": "The next native Twitch chat command is matched using the saved punctuation prefix."}
     if key == "native_twitch_viewer_lookup_enabled":
@@ -683,7 +683,7 @@ def setting_apply_info(key: str) -> dict:
     if key in _SETTING_NEXT_INFERENCE:
         return {"mode": "next_inference", "description": "Takes effect on the next model inference request."}
     if key in _SETTING_NEXT_EVENT:
-        return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
+        return {"mode": "next_event", "description": "Takes effect when the next matching Twitch event or queue operation is processed."}
     if key in _SETTING_NEXT_MESSAGE:
         return {"mode": "next_message", "description": "Takes effect on the next outbound message; Offline Test Mode continues to suppress public output."}
     if key in _SETTING_NEXT_PROACTIVE:
@@ -727,11 +727,11 @@ def setting_user_help_info(key: str) -> dict:
     help_text = {
         "privacy": ("Changes what local usage or viewer information is retained. Viewer-memory retention affects stored profile lifetime; analytics is opt-in and does not retroactively erase existing records.", "Change this when enabling/disabling a privacy feature or shortening the period for which viewer information is retained."),
         "safety": ("Changes whether public messages, proactive output or external Streamer.bot actions are permitted. These controls affect live-stream behaviour; Offline Test Mode continues to suppress outbound effects.", "Change this when intentionally enabling an output capability or keeping public output/actions disabled during setup."),
-        "events": ("Changes which Streamer.bot events are received or allowed to trigger work, how duplicates are handled, and how much event-related work or temporary stream context is retained.", "Change this when an event should no longer trigger a reaction, repeats too often, or event processing needs a smaller queue/context limit."),
+        "events": ("Changes which Twitch and OBS events are processed or allowed to trigger work, how duplicates are handled, and how much event-related work or temporary stream context is retained.", "Change this when an event should no longer trigger a reaction, repeats too often, or event processing needs a smaller queue/context limit."),
         "inference": ("Changes model selection, prompt context, generation behaviour or request limits. Larger context/output limits can increase memory use and inference time; sampling changes affect response variation.", "Change this when responses need a different length or style, inference is timing out, or the model needs a different suitability target."),
         "personality": ("Changes the companion's prompt and response style. Consent prompts are off by default across chat replies, event reactions and proactive messages; enabling them adds consent reminders for genuinely sensitive personal topics. This setting does not disable privacy protections or core safety boundaries.", "Enable consent prompts only if you want the bot to proactively raise consent considerations; leave it off to avoid unsolicited consent questions and lectures in ordinary conversation and fictional channel games."),
         "proactive": ("Changes how frequently the runtime may consider unsolicited messages. More restrictive quiet periods and cooldowns reduce interruptions; the hourly limit caps volume.", "Change this when proactive messages interrupt conversation too often or should be limited to fewer messages per hour."),
-        "connections": ("Changes which account or service the application connects to and where connection checks are sent. Incorrect values can prevent the related integration from connecting.", "Change this when moving to a different bot account, Streamer.bot host or OBS WebSocket endpoint."),
+        "connections": ("Changes which account or service the application connects to and where connection checks are sent. Incorrect values can prevent the related integration from connecting.", "Change this when moving to a different Twitch account or OBS WebSocket endpoint."),
         "output": ("Selects the platform used for outgoing chat messages. A mismatched platform can prevent replies from being delivered to the intended destination.", "Change this when the companion should send replies through a different configured chat platform."),
     }
     group = next((name for name, keys in groups.items() if key in keys), None)
@@ -826,7 +826,7 @@ def settings_compatibility_warnings(
                 for event in events if isinstance(event, str) and (source.casefold(), event.casefold()) not in subscribed
             ]
             if missing:
-                add("selected_events_not_subscribed", "Some selected reaction events are not included in Streamer.bot subscriptions: " + ", ".join(missing[:12]) + ("…" if len(missing) > 12 else ""))
+                add("selected_events_not_subscribed", "Some selected reaction events are not included in native Twitch subscriptions: " + ", ".join(missing[:12]) + ("…" if len(missing) > 12 else ""))
 
     if current.get("proactive_enabled") is True and current.get("proactive_max_per_hour", 0) == 0:
         add("proactive_zero_hourly_limit", "Proactive messaging is enabled, but its hourly limit is zero, so no proactive messages can be sent.")
@@ -837,7 +837,7 @@ def settings_compatibility_warnings(
         except (TypeError, ValueError):
             allowlist = []
         if not allowlist:
-            add("actions_without_allowlist", "Action execution is enabled, but the allowlist is empty; no Streamer.bot action can be executed.")
+            add("actions_without_allowlist", "Action execution is enabled, but the allowlist is empty; no optional external action can be executed.")
 
     if current.get("viewer_memory_enabled") is True and current.get("viewer_memory_retention_days", 0) == 0:
         add("viewer_memory_no_time_expiry", "Viewer memory is enabled with time-based expiry disabled (0 days). Use the viewer controls to remove records when they are no longer needed.")
@@ -867,10 +867,10 @@ def settings_inventory() -> list[dict]:
         "twitch_broadcaster_user_id": "Numeric Twitch broadcaster account ID used by native Twitch subscriptions.",
         "twitch_command_prefix": "Punctuation prefix used to recognize native Twitch chat commands.",
         "bot_login": "Twitch bot account login used for chat identity; this is not the account password.",
-        "obs_websocket_host": "OBS WebSocket host reachable from the LocalCast AI backend container. Leave blank to use Streamer.bot lifecycle events only.",
+        "obs_websocket_host": "OBS WebSocket host reachable from the LocalCast AI backend container. Leave blank to use native Twitch lifecycle events only.",
         "obs_websocket_port": "OBS WebSocket v5 server port; the OBS default is 4455.",
-        "stream_url": "Streamer.bot WebSocket URL. Credentials and URL query strings are not accepted.",
-        "stream_events_json": "Events subscribed to from Streamer.bot. Manage these through the event subscription controls, not raw JSON.",
+        "stream_url": "Retired legacy setting; retained only for migration and never used by the standalone runtime.",
+        "stream_events_json": "Twitch event subscriptions used by the native runtime. Manage these through the event subscription controls, not raw JSON.",
         "event_response_events_json": "Event types the bot is allowed to react to. Manage these through the event reaction selectors, not raw JSON.",
         "event_reaction_guidance_json": "Owner-written per-event reaction guidance. Manage this beneath each event React checkbox, not raw JSON.",
         "event_reaction_cooldowns_json": "Per-event reaction cooldowns in seconds. Manage these in Stream → Events & reactions beside each event, not as raw JSON.",
@@ -898,7 +898,7 @@ def settings_inventory() -> list[dict]:
         "num_predict": "Maximum number of tokens generated for one response.",
         "context_messages": "Number of recent conversation messages included as context.",
         "max_pending_replies": "Maximum queued replies before new work is rejected or deferred.",
-        "deduplicate_events": "Ignore duplicate Streamer.bot event deliveries.",
+        "deduplicate_events": "Ignore duplicate provider event deliveries.",
         "event_dedup_window_seconds": "Time window used to identify duplicate event deliveries.",
         "stream_memory_enabled": "Enable temporary stream-topic memory for the current stream.",
         "stream_memory_max_topics": "Maximum number of temporary stream topics retained.",
