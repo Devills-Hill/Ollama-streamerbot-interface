@@ -1356,6 +1356,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _reconcile_native_twitch_stream_state(self, connection_generation: int,
                                              broadcaster_id: str, adapter=None) -> None:
         """Reconcile the current stream after EventSub connects, without blocking it."""
+        if type(connection_generation) is not int or connection_generation < 0:
+            self._log("Native Twitch stream reconciliation skipped: connection generation is invalid.")
+            return
         if (not isinstance(broadcaster_id, str)
                 or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None):
             self._log("Native Twitch stream reconciliation skipped: broadcaster identity is invalid.")
