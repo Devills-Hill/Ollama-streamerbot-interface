@@ -5,6 +5,13 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_twitch_reconciliation_dashboard_exposes_recovery_issues(self):
+        source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn("issueLabels={overflow_recovery:", source)
+        self.assertIn('item.reason)?reasons[item.reason]:"unknown"', source)
+        self.assertIn('const warning=issues.length?', source)
+        self.assertIn('const recoveryDetail=recovery.length?', source)
+
     def test_core_text_transform_is_available_in_native_action_palette(self):
         self.assertIn('value="core.text.transform"', self.html)
         self.assertIn("Core · Transform text variable", self.html)
