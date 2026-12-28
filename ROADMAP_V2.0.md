@@ -1,3 +1,8 @@
+## 2026-12-28 — Require plain recovery reason strings
+
+- Redemption recovery classification now requires exact built-in strings before checking status reason allowlists. This prevents custom `str` subclasses from running attacker-controlled hashing or equality code during worker health accounting.
+- Added a regression using hostile string subclasses in both recovery summaries. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Treat malformed Helix reconciliation results as degraded
 
 - A non-exact-dictionary result from the authoritative redemption reconciliation callback is now explicitly classified as a Helix reconciliation issue. The worker no longer reports a healthy cycle merely because the two independent repair callbacks succeeded; the invalid result remains visible and triggers the existing bounded exponential retry backoff.
