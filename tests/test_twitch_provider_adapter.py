@@ -7169,6 +7169,18 @@ class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
 
 
 class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
+    def test_runtime_mapping_rejects_missing_broadcaster_channel_identity(self):
+        for channel_id in (None, "", "   "):
+            with self.subTest(channel_id=repr(channel_id)):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.update",
+                    channel_id=channel_id, account_id=None, actor_id=None,
+                    occurred_at="2026-12-27T12:00:00Z", delivery_id="missing-channel",
+                    data={"title": "Title"},
+                )
+                with self.assertRaisesRegex(ValueError, "broadcaster channel identity"):
+                    normalized_twitch_event_to_runtime(event)
+
     def test_existing_chat_runtime_payload_gets_canonical_event_metadata(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
