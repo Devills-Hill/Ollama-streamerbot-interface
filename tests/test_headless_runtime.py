@@ -2166,14 +2166,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
         replacement.identity = Mock(account_id="replacement-account")
         runtime.native_twitch_adapter = original
 
-        def replace_during_report(*args, **kwargs):
-            runtime.native_twitch_adapter = replacement
-        runtime.provider_registry.report_lifecycle_state = Mock(side_effect=replace_during_report)
+        runtime.provider_registry.report_lifecycle_state = Mock()
         thread_factory = Mock()
         with patch("headless_runtime.threading.Thread", thread_factory):
             runtime._native_twitch_status("connected", generation=6)
 
         thread_factory.assert_called_once()
+        runtime.provider_registry.report_lifecycle_state.assert_not_called()
         self.assertEqual(
             thread_factory.call_args.kwargs["args"],
             (6, "original-account"),
