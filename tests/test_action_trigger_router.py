@@ -82,8 +82,17 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 event = self.event(event_type=event_type, delivery_id=f"sub-{index}")
                 matches = router.route(event, [
                     action("subscription", "channel.subscription"),
+                    action("notification-compat", "channel.chat.notification"),
                 ])
-                self.assertEqual([match[0]["id"] for match in matches], ["subscription"])
+                expected = ["subscription"]
+                if event_type in {
+                    "channel.subscription.gift",
+                    "channel.subscription.community_gift",
+                    "channel.subscription.gift_upgrade",
+                    "channel.subscription.prime_upgrade",
+                }:
+                    expected.append("notification-compat")
+                self.assertEqual([match[0]["id"] for match in matches], expected)
 
     def test_generic_chat_message_trigger_remains_provider_neutral(self):
         router = NativeActionTriggerRouter()
