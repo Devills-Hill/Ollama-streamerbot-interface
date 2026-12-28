@@ -1084,7 +1084,9 @@ class NativeActionTriggerRouter:
                     or not variable_name.strip()
                     or len(variable_name) > 256
                     or any(ord(char) < 32 or ord(char) == 127 for char in variable_name)
+                    or not isinstance(variable_scope, str)
                     or variable_scope not in {"global", "user"}
+                    or not isinstance(variable_operation, str)
                     or variable_operation not in {"created", "updated", "deleted"}
                     or not isinstance(variable_persisted, bool)):
                 return False
