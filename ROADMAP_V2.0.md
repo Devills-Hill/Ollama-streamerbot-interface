@@ -1,3 +1,8 @@
+## 2026-12-28 — Report native Twitch chat capability from live subscription state
+
+- The provider previously advertised `chat.receive` as supported unconditionally, even when the required EventSub chat subscription was unavailable or had never been confirmed. Capability reporting now follows the required subscription state: enabled → supported, unavailable → unsupported, and unconfirmed/malformed → unknown.
+- Added regression coverage for all three states and malformed provider status. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Reject stale idempotency archive status snapshots
 
 - Archive verification now checks each live keyed record's status and update timestamp as well as immutable identity. A checksum-valid export captured before a pending→running/terminal transition can no longer be accepted as current or bootstrapped over a newer journal state.
