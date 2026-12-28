@@ -4109,3 +4109,9 @@
 - EventSub retry counters now accept only plain integer values; booleans, floats, strings and custom mappings cannot be coerced into retry counts.
 - Retry deadlines now require plain finite numeric values and plain dictionary state. Malformed metadata remains safely due rather than executing custom mapping hooks or silently coercing types.
 - Added focused regression tests for hostile mappings, booleans, strings, non-finite values and deadline boundaries. Tests not executed.
+
+
+## 2026-12-28 — Fail-closed retry due checks
+
+- Optional and required EventSub retry-due checks now accept only plain internal dictionaries, tuples, lists and event records before reading scheduler metadata. Malformed state is skipped safely instead of invoking custom mapping hooks or crashing the socket worker.
+- Added regression coverage for hostile status/registration mappings and retained normal due-boundary coverage. Tests not executed.
