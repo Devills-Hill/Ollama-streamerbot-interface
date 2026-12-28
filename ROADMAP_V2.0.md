@@ -1,3 +1,7 @@
+## 2026-12-28 — Add keyboard sub-action reordering
+
+- Reorderable sub-action headings now support Arrow Up and Arrow Down, announce the move in the status area, and restore focus to the moved step after rerender. Existing pointer drag and move controls remain available. Static source verification only; browser keyboard interaction was not run.
+
 ## 2026-12-28 — Keep latest-subscriber parity gated on a reliable ordering contract
 
 - Deferred the legacy latest-subscriber action: Twitch's current Get Broadcaster Subscriptions reference documents pagination and totals but does not promise chronological ordering. The Helix response cannot safely identify the latest subscriber, so no misleading action is exposed. Also corrected the recent-subscriber page-size validation message. No tests were run in this remote editing session.
