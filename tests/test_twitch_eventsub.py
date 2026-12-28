@@ -4545,6 +4545,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
 
     def test_durable_history_size_limit_reads_only_one_byte_over_limit(self):
+        import os
         import tempfile
         from pathlib import Path
         from unittest.mock import patch
