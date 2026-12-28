@@ -7588,3 +7588,47 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
             "scheduled": 0, "reason": "clock_unavailable",
         })
         self.assertEqual(client._optional_retry_state, {})
+
+    def test_background_optional_retry_leaves_claims_untouched_when_clock_raises(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: (_ for _ in ()).throw(RuntimeError("clock failed")),
+        )
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(client._optional_retry_state, {})
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["events"]["channel.follow"]["status"],
+            "unavailable",
+        )
+
+    def test_background_optional_retry_rejects_non_finite_clock(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: float("inf"),
+        )
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(client._optional_retry_state, {})
