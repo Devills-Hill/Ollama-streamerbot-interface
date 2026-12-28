@@ -302,3 +302,18 @@ test("duplicating a sub-action restores focus to the new copy", () => {
   assert.ok(duplicate.includes('dataset.stepId===clone.id)?.focus()'),
     "the new copy must receive focus by its regenerated stable ID after rerender");
 });
+
+test("deleting a sub-action restores focus to a sibling, parent, or list", () => {
+  const start = dashboard.indexOf('remove.addEventListener("click",()=>{const nextFocusId=');
+  const end = dashboard.indexOf('const enabled=make("input")', start);
+  const remove = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(remove, "", "sub-action delete handler must be discoverable");
+  assert.ok(remove.includes('items[index+1]?.id||items[index-1]?.id||parentStepId'),
+    "deletion should prefer the next sibling, previous sibling, then parent");
+  assert.ok(remove.includes('target.focus();return'),
+    "focus should return to a surviving sibling or parent");
+  assert.ok(remove.includes('byId("actions-subactions")') && remove.includes('list.tabIndex=-1;list.focus()'),
+    "deleting the last top-level item should focus the sub-action list");
+  assert.ok(dashboard.includes('const renderSteps=(items,depth=0,parentStepId=null)=>'),
+    "recursive rendering must retain the parent ID for empty nested branches");
+});
