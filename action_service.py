@@ -1401,6 +1401,15 @@ class NativeActionService:
         def global_delete(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            if (not isinstance(config, Mapping)
+                    or set(config) - {"name", "scope", "persisted", "found_variable"}
+                    or not isinstance(config.get("name"), str)
+                    or not config.get("name")
+                    or config.get("scope", "global") not in {"global", "user"}
+                    or not isinstance(config.get("persisted", True), bool)
+                    or ("found_variable" in config
+                        and (not isinstance(config["found_variable"], str) or not config["found_variable"]))):
+                return StepExecutionOutcome("Global variable deletion configuration is invalid.")
             scope = config.get("scope", "global")
             persisted = config.get("persisted", True)
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -1446,6 +1455,8 @@ class NativeActionService:
         def global_clear(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event, *, user: bool = False):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            if not isinstance(config, Mapping) or config:
+                return StepExecutionOutcome("Global variable clear configuration is invalid.")
             safety_check = context.metadata.get("_native_action_safety_check")
             if not execution_safety_check(context, cancellation, safety_check)():
                 return StepExecutionOutcome("Global clear was blocked by runtime safety policy.")
