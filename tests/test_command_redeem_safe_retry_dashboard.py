@@ -20,6 +20,9 @@ class SafeRetryDashboardTests(unittest.TestCase):
         self.assertIn('safe_retry_candidates(limit=100)', self.api)
         self.assertIn('renderSafeRetryCandidates(dispatchHealth?.safe_retry_candidates)', self.script)
         self.assertIn('items.slice(0,100)', self.script)
+        self.assertIn('"event_fingerprint": hashlib.sha256(event_id.encode("utf-8")).hexdigest()[:24]', (ROOT / "command_redeem_service.py").read_text(encoding="utf-8"))
+        self.assertIn('Retry this delivery safely', self.script)
+        self.assertIn('entry.event_fingerprint===item.event_fingerprint', self.script)
 
     def test_retry_action_uses_existing_safe_retry_endpoint(self):
         self.assertIn('/api/v1/commands-redeems/retry-safe-delivery', self.script)
