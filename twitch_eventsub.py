@@ -5730,11 +5730,14 @@ class TwitchEventSubWebSocketClient:
             record_desired = confirmed_record.get("desired")
             subscription_id = confirmed_record.get("subscription_id")
             if (type(record_desired) is not dict
+                    or type(record_desired.get("type")) is not str
                     or record_desired.get("type") != required_chat_spec.get("type")
+                    or type(record_desired.get("version")) is not str
                     or record_desired.get("version") != required_chat_spec.get("version")
                     or type(record_desired.get("condition")) is not dict
                     or record_desired.get("condition") != required_chat_spec.get("condition")
                     or type(subscription_id) is not str or not subscription_id
+                    or type(confirmed_record.get("status")) is not str
                     or confirmed_record.get("status") != "enabled"
                     or (matched_records and created_records)):
                 raise TwitchEventSubError(
