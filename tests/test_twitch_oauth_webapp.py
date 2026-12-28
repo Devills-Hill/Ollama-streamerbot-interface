@@ -276,5 +276,18 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             oauth.exchange_code.assert_not_called()
 
 
+    def test_moderation_oauth_reauthorization_uses_missing_requested_scopes(self):
+        app_script = Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js"
+        source = app_script.read_text(encoding="utf-8")
+        self.assertIn(
+            'disabled=!result.configured||(result.connected&&!missing.length)',
+            source,
+        )
+        self.assertNotIn(
+            'disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length))',
+            source,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

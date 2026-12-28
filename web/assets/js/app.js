@@ -10714,7 +10714,7 @@ async function refreshTwitchModerationOAuthStatus(){
   const requiredMissing=Array.isArray(result.missing_required_scopes)?result.missing_required_scopes.filter(scope=>typeof scope==="string"):[];
   const grantDetail=missing.length?" · Not granted (those actions stay unavailable): "+missing.join(", "):" · All requested moderator permissions granted.";
   status.textContent=result.connected?"Connected as "+result.login+"."+grantDetail+(requiredMissing.length?" · Missing mandatory: "+requiredMissing.join(", "):""):(result.configured?"Application credentials ready; separate moderator authorization required.":"Configure Twitch application credentials first.");
-  $("twitch-moderation-oauth-connect").disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length));
+  $("twitch-moderation-oauth-connect").disabled=!result.configured||(result.connected&&!missing.length);
   $("twitch-moderation-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load moderation authorization: "+error.message}
 }

@@ -3035,3 +3035,8 @@
 
 - OAuth PKCE transactions now expire when the clock reaches `expires_at`, not one second later. Updated both callback consumption and pending-transaction pruning so equality is consistently expired.
 - Added a regression proving a transaction cannot be consumed at its exact 600-second expiry instant. Test added, not executed in the remote-only workflow.
+
+## 2026-12-28 — Keep partial Twitch moderator grants reauthorizable
+
+- Fixed the moderation OAuth dashboard button: because moderator permissions are intentionally optional per Native Action, its previous check of the empty mandatory-scope list disabled reauthorization even when requested moderator permissions were missing. The button now remains available until all requested moderator scopes are granted.
+- Added a focused dashboard regression test. Not executed in the remote-only workflow.
