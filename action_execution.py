@@ -602,6 +602,31 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "entries": entries, "count": len(entries), "listed": True}, has_result=True)
 
+    def parse_json_path(path: Any) -> list[str] | None:
+        """Accept legacy dotted paths and RFC 6901-style slash paths."""
+        if not isinstance(path, str) or not path or len(path) > 256:
+            return None
+        if path.startswith("/"):
+            raw_parts = path[1:].split("/")
+            if len(raw_parts) > 32:
+                return None
+            parts = []
+            for part in raw_parts:
+                decoded = []
+                index = 0
+                while index < len(part):
+                    if part[index] != "~":
+                        decoded.append(part[index])
+                        index += 1
+                        continue
+                    if index + 1 >= len(part) or part[index + 1] not in "01":
+                        return None
+                    decoded.append("~" if part[index + 1] == "0" else "/")
+                    index += 2
+                parts.append("".join(decoded))
+            return parts
+        parts = path.split(".")
+        return parts if len(parts) <= 32 and all(parts) else None
     def get_object_path(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -613,14 +638,15 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Source variable name must be 1-64 characters.")
         if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
             return StepExecutionOutcome("Result variable name must be 1-64 characters.")
-        if not isinstance(path, str) or not path or len(path) > 256 or any(not part for part in path.split(".")) or len(path.split(".")) > 32:
-            return StepExecutionOutcome("Object path must contain 1-32 non-empty segments.")
+        parts = parse_json_path(path)
+        if parts is None:
+            return StepExecutionOutcome("Object path must contain 1-32 valid segments.")
         try:
             source = context.variables.lookup(source_name)
             value = source.value if source.found else None
             found = source.found
             if found:
-                for part in path.split("."):
+                for part in parts:
                     if isinstance(value, Mapping) and part in value:
                         value = value[part]
                     elif isinstance(value, list) and (part.isascii() and part.isdigit()) and (part == "0" or not part.startswith("0")):
@@ -652,15 +678,15 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Source variable name must be 1-64 characters.")
         if not isinstance(target_name, str) or not target_name or len(target_name) > 64:
             return StepExecutionOutcome("Target variable name must be 1-64 characters.")
-        if not isinstance(path, str) or not path or len(path) > 256 or any(not part for part in path.split(".")) or len(path.split(".")) > 32:
-            return StepExecutionOutcome("Object path must contain 1-32 non-empty segments.")
+        parts = parse_json_path(path)
+        if parts is None:
+            return StepExecutionOutcome("Object path must contain 1-32 valid segments.")
         try:
             source = context.variables.lookup(source_name)
             if not source.found or not isinstance(source.value, (Mapping, list)):
                 return StepExecutionOutcome("Source variable must contain a JSON object or array.")
             updated = json.loads(json.dumps(source.value, ensure_ascii=False, allow_nan=False))
             current = updated
-            parts = path.split(".")
             for part in parts[:-1]:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution was cancelled.")
@@ -709,15 +735,15 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Source variable name must be 1-64 characters.")
         if not isinstance(target_name, str) or not target_name or len(target_name) > 64:
             return StepExecutionOutcome("Target variable name must be 1-64 characters.")
-        if not isinstance(path, str) or not path or len(path) > 256 or any(not part for part in path.split(".")) or len(path.split(".")) > 32:
-            return StepExecutionOutcome("Object path must contain 1-32 non-empty segments.")
+        parts = parse_json_path(path)
+        if parts is None:
+            return StepExecutionOutcome("Object path must contain 1-32 valid segments.")
         try:
             source = context.variables.lookup(source_name)
             if not source.found or not isinstance(source.value, (Mapping, list)):
                 return StepExecutionOutcome("Source variable must contain a JSON object or array.")
             updated = json.loads(json.dumps(source.value, ensure_ascii=False, allow_nan=False))
             current = updated
-            parts = path.split(".")
             for part in parts[:-1]:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution was cancelled.")
