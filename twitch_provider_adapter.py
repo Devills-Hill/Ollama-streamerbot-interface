@@ -1591,6 +1591,29 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     data = runtime.get("data")
     if not isinstance(data, dict):
         raise ValueError("Normalized Twitch runtime payload must contain an object data field.")
+    # Every native event gets the same broadcaster identity at the runtime
+    # boundary, including event families whose specialized mapper only emits
+    # flat EventSub fields. Keep specialized display fields when available.
+    broadcaster = data.get("broadcaster")
+    if broadcaster is None:
+        broadcaster = {}
+        data["broadcaster"] = broadcaster
+    elif not isinstance(broadcaster, dict):
+        raise ValueError("Normalized Twitch broadcaster identity must be an object.")
+    existing_broadcaster_id = broadcaster.get("userId")
+    if (existing_broadcaster_id is not None
+            and existing_broadcaster_id != event.channel_id):
+        raise ValueError("Normalized Twitch broadcaster identity does not match event channel.")
+    broadcaster["userId"] = event.channel_id
+    for target_key, source_key in (
+        ("userLogin", "broadcaster_user_login"),
+        ("userName", "broadcaster_user_name"),
+    ):
+        if broadcaster.get(target_key) is None:
+            value = data.get(source_key)
+            if isinstance(value, str) and value:
+                broadcaster[target_key] = value
+
     meta = data.get("meta")
     if meta is None:
         meta = {}
