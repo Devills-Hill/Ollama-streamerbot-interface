@@ -139,6 +139,15 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         normalized = validate_command_triggered(self.event(command="  !hello   world  "))
         self.assertEqual(normalized["command"], "!hello world")
 
+    def test_opaque_ids_are_not_modified_by_url_or_email_redaction(self):
+        for value in ("resource.example", "resource@example.com", "https://resource.example/id"):
+            with self.subTest(root_id=value):
+                self.assertEqual(validate_command_triggered(self.event(id=value))["id"], value)
+        for value in ("viewer.example", "viewer@example.com", "https://viewer.example/id"):
+            with self.subTest(user_id=value):
+                normalized = validate_command_triggered(self.event(user={"id": value}))
+                self.assertEqual(normalized["user"]["id"], value)
+
     def test_bare_domain_redaction_does_not_mutate_command_labels_or_ids(self):
         event = self.event(command="!hello.world", id="resource.example")
         normalized = validate_command_triggered(event)
