@@ -6789,4 +6789,5 @@ class TwitchRedemptionDeliveryRecoveryDashboardTests(unittest.TestCase):
         self.assertIn("Retry pending redemption deliveries", script)
         self.assertIn('JSON.stringify({ action: "retry_recovery" })', script)
         self.assertIn('!Number.isSafeInteger(snapshot.pending)', script)
+        self.assertIn('(snapshot.pending !== null && !Number.isSafeInteger(snapshot.pending))', script)
         self.assertIn("failure_types", script)
