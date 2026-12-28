@@ -1,3 +1,7 @@
+### Make overflow recovery cursor crash-safe at reward boundaries
+- Corrected the durable batch cursor to advance only after an individual reward has been scanned/admitted. A Helix/API exception or shutdown during a reward no longer skips that reward after restart; previously completed rewards remain committed so the batch can continue fairly.
+- Extended existing admission-failure and mid-page shutdown regressions to assert that the durable cursor remains unchanged. Tests added; not executed in this remote GitHub editing session.
+
 ### Persist Twitch redemption overflow rotation across restarts
 - Added a dedicated durable last-reward cursor to the redemption status store (schema v6, with v5 and earlier migrations). Overflow recovery sorts reward IDs, resumes after the last committed batch, and persists the next cursor before scanning so repeated process restarts cannot pin recovery to the same first batch.
 - Added store restart/migration coverage; the existing adapter regression now verifies subsequent batches wrap fairly. Tests added; not executed in this remote GitHub editing session.
