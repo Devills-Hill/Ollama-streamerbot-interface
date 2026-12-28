@@ -4496,6 +4496,31 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
 
+    def test_optional_recovery_archive_rejects_huge_integer_numbers(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        huge = 10 ** 10000
+        records = [
+            {"session_generation": 1, "family": "chat", "event_type": "message",
+             "result": "recovered", "attempt": 1, "reason": "",
+             "at": huge, "recorded_at": 1.0, "duration_ms": 1.0},
+            {"session_generation": 1, "family": "chat", "event_type": "message",
+             "result": "recovered", "attempt": 1, "reason": "",
+             "at": 1.0, "recorded_at": 1.0, "duration_ms": huge},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            for record in records:
+                path.write_text(json.dumps({
+                    "schema_version": 8, "optional_recovery_history_archive": [record],
+                }), encoding="utf-8")
+                client = self.make_client(history_path=path)
+                diagnostic = client.diagnostics()
+                self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
+                self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+                self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_record")
+
     def test_required_chat_history_rejects_huge_integer_timestamps_without_overflow(self):
         import json
         import tempfile
