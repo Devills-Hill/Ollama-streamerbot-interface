@@ -1471,6 +1471,14 @@ class NativeTwitchProviderAdapter:
                 )
             try:
                 result = self.reconcile_reward_redemptions()
+                # EventSub admission overflow is recorded by the socket worker.
+                # Recover the affected unfulfilled reward history in the same
+                # supervised cycle so the durable recovery cursor keeps moving
+                # without requiring an operator to invoke a private method.
+                overflow_recovery = self.recover_overflowed_reward_redemptions()
+                if isinstance(result, dict):
+                    result = dict(result)
+                    result["overflow_recovery"] = overflow_recovery
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
                     health = self._redemption_reconcile_health

@@ -1552,6 +1552,25 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertIsNone(adapter._redemption_status_store.get(
                 "123", "not-admitted"))
 
+    def test_supervised_reconciliation_runs_overflow_recovery_each_cycle(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_reconcile_interval = 3600
+            adapter.reconcile_reward_redemptions = Mock(return_value={"checked": 2})
+            recovery_result = {"checked": 3, "recovered": 1, "reason": "completed"}
+            def recover():
+                adapter._redemption_reconcile_stop.set()
+                return recovery_result
+            adapter.recover_overflowed_reward_redemptions = Mock(side_effect=recover)
+
+            adapter._redemption_reconciliation_loop()
+
+            adapter.recover_overflowed_reward_redemptions.assert_called_once_with()
+            self.assertEqual(adapter._redemption_reconcile_health["last_result"], {
+                "checked": 2, "overflow_recovery": recovery_result,
+            })
+            self.assertEqual(adapter._redemption_reconcile_health["state"], "stopping")
+
     def test_overflow_recovery_replays_only_unfulfilled_reward_history(self):
         with tempfile.TemporaryDirectory() as root:
             received = []

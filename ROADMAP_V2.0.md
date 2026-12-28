@@ -3112,3 +3112,9 @@
 
 - Runtime shutdown now clears the bounded command-subscription retry backoff and cancels its pending timer as soon as the stop fence is published. A delayed retry from the previous provider session can no longer linger into a subsequent Start; the callback's existing provider/stop checks remain a second fence.
 - Added focused timer-reset regression coverage. Tests not executed in the connector-only workflow.
+
+
+## 2026-12-28 — Supervise Twitch redemption overflow recovery
+
+- Wired the existing bounded Helix overflow-recovery scan into each successful native Twitch redemption reconciliation cycle. The scan is a no-op unless EventSub diagnostics report redemption-add admission overflow, and its result is exposed alongside the reconciliation health result. This makes the previously implemented recovery path operational without manual invocation.
+- Added focused coverage that the supervised loop invokes the recovery scan and records its result. Tests not executed in this connector-only workflow.
