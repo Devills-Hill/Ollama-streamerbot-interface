@@ -1,3 +1,8 @@
+## 2026-12-28 — Harden native custom-event dispatch
+
+- The `event.custom` executor now validates its runtime mapping, supported fields, bounded event name and boolean `use_args` option before dispatch. It normalizes surrounding whitespace before placeholder expansion and routing, returning a controlled outcome for malformed input rather than raising or dispatching.
+- Added regression coverage for malformed configuration, zero side effects on rejection and successful normalized event routing. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Harden local signal names and payload metadata
 
 - Native `signal.send` now enforces the broker's bounded/control-free signal-name contract before dispatch and rejects non-text payload keys before enqueue. This prevents a mixed-key payload from being accepted by JSON key coercion and then raising while constructing the success result after the signal was already queued.
