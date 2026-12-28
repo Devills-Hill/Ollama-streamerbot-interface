@@ -5803,3 +5803,6 @@
 ### Broadcaster authorization control
 - Removed status-based disabling of the broadcaster Connect action so the operator can explicitly authorize or reauthorize the broadcaster account at any time. The authorized identity remains the source for automatic channel-ID population.
 - Browser interaction verification remains pending.
+
+### Twitch OAuth browser cache
+- Bumped the application JavaScript asset version so browsers fetch the latest broadcaster OAuth control and automatic channel-ID population logic instead of reusing the cached pre-fix script.
