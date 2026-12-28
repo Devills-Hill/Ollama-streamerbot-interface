@@ -1,3 +1,9 @@
+## 2026-12-28 — Add automated profile backup integrity tests
+
+- Extracted canonical JSON serialization, SHA-256 digest generation and verification into a shared browser/CommonJS helper loaded before the Commands & Redeems editor.
+- Added Node built-in tests for recursive key-order stability, array/type sensitivity, successful digest verification, changed-profile rejection and malformed/unsupported integrity metadata.
+- Executed `node --test tests/test_profile_backup.js`: 4 tests passed.
+
 ## 2026-12-28 — Canonicalize profile backup integrity checks
 
 - SHA-256 now covers a deterministic, recursively key-sorted JSON representation of the profile array, so harmless object-key reordering by editors or other JSON tools does not invalidate a backup.
