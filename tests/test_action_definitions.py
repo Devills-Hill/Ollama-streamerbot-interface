@@ -1902,6 +1902,39 @@ class NativeQueueControlDefinitionTests(unittest.TestCase):
 
  
 class TwitchRecentChannelLookupDefinitionTests(unittest.TestCase):
+    def test_recent_followers_and_subscribers_validate_pagination_configuration(self):
+        for kind, default_name in (
+            ("twitch.channel.recent_followers", "twitchRecentFollowers"),
+            ("twitch.channel.recent_subscribers", "twitchRecentSubscribers"),
+        ):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "recent-lookup", "type": kind, "enabled": True,
+                "name": "Recent Twitch lookup", "config": {"first": "25", "after": "cursor-1"},
+            }]
+            with self.subTest(kind=kind):
+                config = validate_action_definition(definition)["subactions"][0]["config"]
+                self.assertEqual(config["first"], 25)
+                self.assertEqual(config["after"], "cursor-1")
+                self.assertEqual(config["variable_name"], default_name)
+
+    def test_recent_lookup_rejects_invalid_pagination_and_unknown_fields(self):
+        for kind in ("twitch.channel.recent_followers", "twitch.channel.recent_subscribers"):
+            for config in (
+                {"first": 0}, {"first": 101}, {"first": True},
+                {"after": "bad cursor"}, {"after": "x" * 513},
+                {"broadcaster_id": "not-numeric"}, {"unexpected": True},
+            ):
+                definition = sample_action()
+                definition["subactions"] = [{
+                    "id": "recent-lookup", "type": kind, "enabled": True,
+                    "name": "Recent Twitch lookup", "config": config,
+                }]
+                with self.subTest(kind=kind, config=config), self.assertRaises(ValueError):
+                    validate_action_definition(definition)
+
+
+
     def test_recent_followers_and_subscribers_are_persistable(self):
         for kind in ("twitch.channel.recent_followers", "twitch.channel.recent_subscribers"):
             definition = sample_action()
