@@ -7106,8 +7106,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
     cutStep.addEventListener("click",()=>copyEditorItem("subaction",step,items,index,true));
     pasteStep.dataset.clipboardPaste="subaction";pasteStep.disabled=!state.clipboard||state.clipboard.kind!=="subaction";pasteStep.addEventListener("click",()=>pasteEditorItem("subaction",items,index+1));
     up.disabled=index===0;down.disabled=index===items.length-1;
-    up.addEventListener("click",()=>{[items[index-1],items[index]]=[items[index],items[index-1]];markDirty();renderDetail()});
-    down.addEventListener("click",()=>{[items[index+1],items[index]]=[items[index],items[index+1]];markDirty();renderDetail()});
+    up.addEventListener("click",()=>{[items[index-1],items[index]]=[items[index],items[index-1]];markDirty();renderDetail();requestAnimationFrame(()=>Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===step.id)?.focus())});
+    down.addEventListener("click",()=>{[items[index+1],items[index]]=[items[index],items[index+1]];markDirty();renderDetail();requestAnimationFrame(()=>Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===step.id)?.focus())});
     duplicate.addEventListener("click",()=>{
      const clone=regenerateClipboardIds(JSON.parse(JSON.stringify(step)),"subaction");
      items.splice(index+1,0,clone);markDirty();renderDetail();
