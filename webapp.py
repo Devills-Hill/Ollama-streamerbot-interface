@@ -2639,7 +2639,7 @@ class Handler(BaseHTTPRequestHandler):
                 transaction = TWITCH_OAUTH_TRANSACTIONS.create(session_binding=binding)
                 authorization_url = TWITCH_USER_OAUTH.authorization_url(
                     redirect_uri=redirect_uri, state=transaction["state"],
-                    code_challenge=transaction["code_challenge"],
+                    code_challenge=transaction["code_challenge"], force_verify=True,
                 )
                 append_audit_event("twitch_oauth_initiated")
                 self.send_response(303)
