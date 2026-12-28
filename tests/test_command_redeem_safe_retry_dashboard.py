@@ -52,7 +52,8 @@ class SafeRetryDashboardTests(unittest.TestCase):
     def test_retry_action_uses_existing_safe_retry_endpoint(self):
         self.assertIn('/api/v1/commands-redeems/retry-safe-delivery', self.script)
         self.assertIn('JSON.stringify({provider_event_id:item.provider_event_id})', self.script)
-        self.assertIn('button.textContent="Retry safely"', self.script)
+        self.assertIn('button.textContent=retrying?"Retry in progress…":"Retry safely"', self.script)
+        self.assertIn('button.disabled=busy||retrying', self.script)
         self.assertIn('await loadProfiles()', self.script)
         self.assertIn('if(historyIsCurrent())await loadHistory(operationProfileId,offset)', self.script)
         self.assertIn('finally{busy=false;renderSafeRetryCandidates(dispatchHealth?.safe_retry_candidates);}', self.script)
