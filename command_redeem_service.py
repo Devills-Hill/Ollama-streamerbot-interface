@@ -69,6 +69,16 @@ def dispatch_persistence_warnings(diagnostics: Any) -> list[str]:
         warnings.append("dispatch_dedupe_degraded")
     elif dedupe != "healthy":
         warnings.append("dispatch_dedupe_unavailable")
+    if "dedupe_retained" in diagnostics or "dedupe_retention_limit" in diagnostics:
+        retained = diagnostics.get("dedupe_retained")
+        limit = diagnostics.get("dedupe_retention_limit")
+        if (type(retained) is not int or retained < 0
+                or type(limit) is not int or limit < 1 or retained > limit):
+            warnings.append("dispatch_dedupe_metrics_unavailable")
+        elif retained >= limit:
+            # At capacity the bounded store must evict old claims on the next
+            # admission. Surface the replay-risk boundary before it is crossed.
+            warnings.append("dispatch_dedupe_retention_exhausted")
     return warnings
 
 

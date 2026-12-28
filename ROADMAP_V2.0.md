@@ -1,3 +1,6 @@
+### Surface durable dedupe retention exhaustion in readiness
+- Persistence readiness now validates the durable dedupe retained/limit counters and warns when the bounded fingerprint store is already full. This makes the point at which the next admission evicts the oldest replay-protection claim visible to operators, rather than reporting healthy dedupe indefinitely. Added focused readiness tests; tests not executed.
+
 ### Lock in ambiguous Twitch delivery suppression across process restart
 - Added a durable recovery regression for provider outcomes marked `unknown`: the event remains claimed after an ambiguous send and is suppressed by a newly constructed dispatch service using the same dedupe store. This prevents a process restart from turning uncertain external side effects into automatic duplicate sends. Tests added; not executed.
 
