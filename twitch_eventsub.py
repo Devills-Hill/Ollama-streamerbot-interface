@@ -2408,6 +2408,34 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     chat_message_id = event.get("message_id")
     if not _safe_eventsub_text(chat_message_id, maximum=256):
         raise TwitchEventSubError("EventSub chat message identity is missing or invalid.")
+    reply_data = None
+    raw_reply = event.get("reply")
+    if raw_reply is not None:
+        raw_reply = _object(raw_reply, "chat reply")
+        parent_message_id = raw_reply.get("parent_message_id")
+        parent_user_id = raw_reply.get("parent_user_id")
+        parent_user_login = raw_reply.get("parent_user_login")
+        parent_user_name = raw_reply.get("parent_user_name")
+        thread_message_id = raw_reply.get("thread_message_id")
+        thread_user_id = raw_reply.get("thread_user_id")
+        parent_message_body = raw_reply.get("parent_message_body")
+        if (not _safe_eventsub_text(parent_message_id, maximum=256)
+                or not _safe_twitch_user_id(parent_user_id)
+                or not _safe_eventsub_text(parent_user_login, maximum=256)
+                or not _safe_eventsub_text(parent_user_name, maximum=256)
+                or not _safe_eventsub_text(thread_message_id, maximum=256)
+                or not _safe_twitch_user_id(thread_user_id)
+                or not _safe_eventsub_text(parent_message_body, maximum=5000, allow_empty=True)):
+            raise TwitchEventSubError("EventSub chat reply context is invalid.")
+        reply_data = {
+            "parent_message_id": parent_message_id,
+            "parent_user_id": parent_user_id,
+            "parent_user_login": parent_user_login,
+            "parent_user_name": parent_user_name,
+            "parent_message_body": parent_message_body,
+            "thread_message_id": thread_message_id,
+            "thread_user_id": thread_user_id,
+        }
     login = event.get("chatter_user_login")
     display_name = event.get("chatter_user_name")
     broadcaster_login = event.get("broadcaster_user_login")
@@ -2465,6 +2493,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         data={
             "message": text,
             "message_id": chat_message_id,
+            **({"reply": reply_data} if reply_data is not None else {}),
             "user": login or display_name or actor_id,
             "user_id": actor_id,
             "user_login": login,
