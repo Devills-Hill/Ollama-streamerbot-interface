@@ -1,3 +1,7 @@
+## 2026-12-28 — Harden prediction resolution
+
+- Prediction resolution/cancellation now requires safe prediction and outcome IDs and printable ASCII broadcaster tokens; request payloads use the validated IDs directly. Added malformed-input regression coverage; tests not executed.
+
 ## 2026-12-28 — Harden prediction creation
 
 - Prediction titles/outcomes now reject control characters and unpaired surrogates, broadcaster tokens require printable ASCII, and returned prediction IDs must match the safe identity format. Added regression tests; tests not executed.
