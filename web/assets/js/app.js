@@ -2393,6 +2393,14 @@ async function unlockDashboard(){
   void refreshTwitchOAuthStatus();
   void refreshTwitchBroadcasterOAuthStatus();
   void refreshTwitchModerationOAuthStatus();
+  const twitchReturn=new URLSearchParams(window.location.search);
+  const twitchOutcome=twitchReturn.get("twitch_oauth"),twitchGrant=twitchReturn.get("grant");
+  if(twitchOutcome){
+   const grantLabel=twitchGrant==="broadcaster"?"broadcaster":twitchGrant==="moderator"?"moderator":"bot";
+   const primaryStatus=$("twitch-connect-primary-status");
+   if(primaryStatus)primaryStatus.textContent=twitchOutcome==="connected"?"Twitch "+grantLabel+" account connected successfully.":twitchOutcome==="denied"?"Twitch "+grantLabel+" authorization was cancelled or denied.":"Twitch authorization could not be completed. Check the Twitch connection status and try again.";
+   window.history.replaceState({},document.title,window.location.pathname+window.location.hash);
+  }
   $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
   activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");if(accessToken)localStorage.setItem("nr5-token",accessToken);
   $("login-error").textContent="";
