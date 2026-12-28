@@ -547,6 +547,34 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if broadcaster_id is not None:
                 config["broadcaster_id"] = broadcaster_id
             config["variable_name"] = variable_name
+        if kind in {"twitch.channel.recent_followers", "twitch.channel.recent_subscribers"}:
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            first = config.get("first", 20)
+            if isinstance(first, str) and first.isdecimal():
+                first = int(first)
+            if type(first) is not int or not 1 <= first <= 100:
+                raise ValueError("Twitch lookup page size must be from 1 to 100.")
+            after = config.get("after")
+            if after is not None:
+                after = _bounded_text(after, "Twitch pagination cursor", 512)
+                if any(ord(char) < 33 or ord(char) > 126 for char in after):
+                    raise ValueError("Twitch pagination cursor contains unsupported characters.")
+            variable_name = _bounded_text(
+                config.get("variable_name", "twitchRecentFollowers" if kind.endswith("followers") else "twitchRecentSubscribers"),
+                "Twitch lookup output variable", 48,
+            )
+            if set(config) - {"broadcaster_id", "first", "after", "variable_name"}:
+                raise ValueError("Twitch recent lookup contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            config["first"] = first
+            if after is not None:
+                config["after"] = after
+            config["variable_name"] = variable_name
         if kind == "twitch.channel.follow_age":
             broadcaster_id = config.get("broadcaster_id")
             if broadcaster_id is not None:
