@@ -43,6 +43,19 @@ class NativeActionExecutionContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ActionExecutionEngine(SubActionExecutorRegistry(), max_seconds=value)
 
+    def test_engine_rejects_malformed_action_and_options_without_raising(self):
+        engine = ActionExecutionEngine(SubActionExecutorRegistry())
+        for definition, expected in (
+            (None, "Action definition must be an object."),
+            ([], "Action definition must be an object."),
+            (action([], enabled=True) | {"options": None}, "Action options must be an object."),
+            (action([], enabled=True) | {"options": []}, "Action options must be an object."),
+        ):
+            with self.subTest(definition=definition):
+                result = engine.execute(definition)
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.error, expected)
+
     def test_engine_has_no_default_executors_and_fails_closed(self):
         registry = SubActionExecutorRegistry()
         self.assertEqual(registry.supported_types(), ())
