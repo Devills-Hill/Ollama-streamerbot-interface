@@ -1,3 +1,7 @@
+## 2026-12-28 — Twitch lifecycle broadcaster fencing
+
+- Native Twitch stream online/offline events now require matching numeric channel/account IDs and, when an adapter is active, a matching adapter account identity. Compatibility lifecycle events retain their existing path. Added regression tests; tests not executed.
+
 ## 2026-12-28 — Atomic online/offline lifecycle updates
 
 - Stream online/offline handlers now acquire their timestamp before mutating runtime state. Clock failures leave stream flags, source, detail, timestamp, and revision untouched. Added regression coverage for both lifecycle routes; tests not executed.
