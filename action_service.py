@@ -4282,7 +4282,10 @@ class NativeActionService:
                 or options.get("enabled") is not True):
             raise PermissionError("Native action is disabled.")
         queue_id = options.get("queue") or "default"
-        frozen_context = context or ExecutionContext()
+        # Give every queued job independent argument, variable and metadata scopes.
+        # Sharing the caller's context lets concurrent submissions overwrite runtime
+        # callbacks/random state and leak mutations between invocations.
+        frozen_context = context.child() if context is not None else ExecutionContext()
         if not isinstance(frozen_context, ExecutionContext):
             raise ValueError("A valid execution context is required.")
 
