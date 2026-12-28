@@ -40,6 +40,12 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertIn(label, self.health_source)
 
+    def test_revocation_rows_offer_targeted_recovery_after_permissions_are_restored(self):
+        self.assertIn('revocations.filter(item => item.family !== "required"', self.health_source)
+        self.assertIn('family: item.family, event_type: item.type', self.health_source)
+        self.assertIn('"Retry " + item.type', self.health_source)
+        self.assertIn('api("/api/v1/twitch/eventsub/retry"', self.health_source)
+
     def test_subscription_revocation_recovery_guidance_is_allow_listed(self):
         for label in (
             "Reconnect Twitch account",
