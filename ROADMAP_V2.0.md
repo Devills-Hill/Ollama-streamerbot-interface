@@ -3993,3 +3993,9 @@
 
 - Added dashboard controls for Text Transform, Split, Join, Contains, Starts With, Ends With, Length, Slice, and Pad. These forms now emit the runtime's exact configuration keys and typed numeric/boolean options rather than falling back to raw JSON.
 - Isolated JavaScript syntax check of the newly added text-editor branch passed. Full browser integration and project tests remain outstanding.
+
+
+## 2026-12-28 — Guard Native Action dashboard editor coverage
+
+- Added a Node built-in test that compares Core executor registrations with action-editor coverage and asserts dedicated JSON/text editor operations and their configuration keys remain represented.
+- The test source passed a JavaScript syntax check; the remote source scan found all 79 registered Core executor types represented in the editor. The Node test runner itself was not executed in this remote-only workflow.
