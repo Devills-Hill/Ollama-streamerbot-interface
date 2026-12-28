@@ -5666,3 +5666,8 @@
 ### Twitch OAuth connect navigation reliability
 - The bot-account Connect button now has a capture-phase click handler that prevents default navigation/submission and explicitly starts the existing OAuth flow. The handler also stops duplicate bubbling handlers; the app.js URL is cache-busted so deployed browsers load the corrected handler.
 - Browser/Twitch OAuth verification was not run in this remote GitHub editing session.
+
+
+### Native Twitch bot OAuth direct navigation
+- Replaced the bot-account Connect control's JavaScript fetch-and-redirect dependency with a native GET form navigation. The backend now creates the single-use PKCE transaction, sets the HttpOnly browser-binding cookie, audits initiation, and responds with a 303 directly to Twitch. The start route only accepts same-origin dashboard navigation and local-host requests; the existing callback state/cookie validation remains unchanged.
+- Browser and live Twitch OAuth verification were not run in this remote GitHub editing session.
