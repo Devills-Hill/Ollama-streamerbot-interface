@@ -665,7 +665,7 @@ class NativeDispatchService:
         event_context = {
             "channel": channel_id,
             "user_id": actor_id,
-            "user": " ".join(display_name.strip().split()),
+            "user": _normalize_untrusted_input(display_name),
             "roles": list(dict.fromkeys(roles)),
         }
         if runtime_generation is not None:
