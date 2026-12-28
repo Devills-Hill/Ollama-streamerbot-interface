@@ -742,7 +742,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
         self.assertEqual(service.submit_twitch_chat_command_event(
-            "", "!hello", {"user_id": "viewer", "channel": "12345"}, [profile]),
+            "", "!hello", {"user_id": "123457", "channel": "12345"}, [profile]),
             (False, "delivery_identity_missing"))
         self.assertEqual(service.submit_twitch_chat_command_event(
             "delivery-1", "!hello", {"user_id": "123456", "channel": "12345"},
