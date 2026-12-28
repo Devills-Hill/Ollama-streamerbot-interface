@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate EventSub overflow telemetry window consistency
+
+- Startup now requires first-seen and last-seen overflow maps to contain identical event-type keys and each first timestamp to be no later than its last timestamp. Runtime updates maintain these paired invariants (`setdefault` for first-seen, update for last-seen), so mismatches indicate a corrupt or torn persisted snapshot.
+- Added tests for missing map counterparts and reversed time windows. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Normalize EventSub parser recursion diagnostics
 
 - Deeply nested persisted JSON now reports the stable `invalid_document` storage error instead of exposing Python's `RecursionError` implementation detail. Startup remains fail-closed and the storage state remains degraded.
