@@ -408,10 +408,13 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             callback_entered = threading.Event()
             callback_calls = []
 
+            callback_health = []
+
             def on_status(*args):
                 callback_calls.append(args)
-                callback_entered.set()
                 adapter.disconnect()
+                callback_health.append(adapter.redemption_reconciliation_health())
+                callback_entered.set()
 
             adapter.on_status = on_status
             adapter.reconcile_reward_redemptions = lambda: {
@@ -425,6 +428,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 worker.join(2)
                 self.assertFalse(worker.is_alive())
             self.assertEqual(len(callback_calls), 1)
+            self.assertEqual(callback_health[0]["state"], "stopping")
+            self.assertIsNotNone(adapter._redemption_reconcile_thread)
             health = adapter.redemption_reconciliation_health()
             self.assertEqual(health["state"], "stopped")
             self.assertIsNone(health["next_run_at"])
