@@ -1,3 +1,8 @@
+## 2026-12-28 — Show the cause of safe dispatch retries
+
+- Safe-retry grants now retain the bounded original failure outcome, and the dashboard identifies random-value storage failures separately from other pre-handler failures. This helps operators repair the actual cause before replay; provider delivery IDs remain confined to the authenticated retry operation.
+- Added focused dashboard/service contract assertions. Tests were added but not executed in this remote editing session.
+
 ## 2026-12-28 — Keep history current after safe replay
 
 - After a safe retry is accepted, the dashboard now reloads the current dispatch-history page as well as profile diagnostics, removing stale recovery affordances and showing the latest recorded outcome without requiring a manual refresh.
