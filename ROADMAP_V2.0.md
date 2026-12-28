@@ -6507,3 +6507,7 @@
 ### Native Twitch AutoMod optional identity parity
 - Aligned the normalized-event runtime mapper with the provider-envelope mapper: broadcaster, moderator, and viewer IDs remain required, while login/display-name fields are optional and validated when supplied. Valid AutoMod events are no longer rejected solely because Twitch omits optional profile fields.
 - Added regression coverage for absent optional viewer, moderator, and broadcaster profile fields while preserving required participant IDs. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch AutoMod optional-profile mapping fix
+- Fixed the runtime-envelope mapper to use optional lookups for viewer and moderator login/display names. Its validation already allowed these Twitch profile fields to be absent, but direct dictionary indexing still raised `KeyError` during envelope construction. Missing optional fields now map to `None`, consistent with the normalized-event mapper.
+- Added regression coverage for absent viewer/moderator/broadcaster profile fields through the runtime-envelope path. Test added; not executed in this remote GitHub editing session.
