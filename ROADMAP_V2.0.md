@@ -1,3 +1,7 @@
+## 2026-12-28 — Expose all native Twitch subscription event variants
+
+- Expanded the Subscription trigger's validated event-type selector to include community gift batches (Gift Bomb), gifted-subscription upgrades, and Prime upgrades. These were already normalized and routed but were missing from persisted-config validation and the editor, making them inaccessible through the normal workflow. Added focused validation coverage; tests not yet executed.
+
 ## 2026-12-28 — Add Twitch subscription notice subtype filters
 
 - Added validated multi-select notice filters to the native Chat Notification trigger for standard/community gifts, paid and Prime upgrades, Pay It Forward, and Shared Chat equivalents. Filters use Twitch's actual `notice_type` values and remain channel-notification events rather than inventing unsupported EventSub subscription types. Focused routing tests added; not yet executed.
