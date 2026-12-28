@@ -9,6 +9,7 @@ from action_execution import (
     StepExecutionOutcome, StepExecutionStatus, SubActionExecutorRegistry,
     register_core_scope_executors,
 )
+from execution_variables import ExecutionVariableScope
 
 
 def action(steps, *, enabled=True):
@@ -2527,7 +2528,30 @@ class NativeActionExecutionContractTests(unittest.TestCase):
                 "source_name": "source", "target_name": "destination", "operation": "upper",
             }),
         ]), context=ExecutionContext(variables={"source": "hello"}), cancellation=cancellation)
-        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+        self.assertEqu    def test_core_variable_delete_removes_local_value_and_preserves_parent(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        parent = ExecutionVariableScope({"inherited": "parent", "local": "parent"})
+        child = ExecutionVariableScope({"local": "child"}, parent=parent)
+        context = ExecutionContext(variables=child)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("delete-local", "core.variables.delete", {"name": "local"}),
+            step("delete-inherited", "core.variables.delete", {"name": "inherited"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("local").value, "parent")
+        self.assertEqual(context.variables.lookup("inherited").value, "parent")
+        self.assertEqual(context.lookup("last_result").value, {"name": "inherited", "deleted": False})
+
+    def test_core_variable_delete_rejects_extra_configuration(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("delete", "core.variables.delete", {"name": "x", "force": True}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+al(cancelled.status, ActionExecutionStatus.CANCELLED)
 
     def test_core_variable_copy_copies_inherited_values_without_mutating_source(self):
         registry = SubActionExecutorRegistry()
