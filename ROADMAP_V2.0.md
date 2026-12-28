@@ -1,5 +1,10 @@
 ## 2026-12-28 — Require canonical ASCII redemption timestamps
 
+## 2026-12-28 — Require parseable timestamps for Helix reconciliation batches
+- The durable redemption store now rejects Helix batch observations unless their timestamps parse as timezone-aware ISO timestamps. This prevents malformed observation metadata from being committed as authoritative reconciliation ordering data; validation remains atomic across the page.
+- Added a focused regression for malformed, timezone-naive and impossible dates. Test added, not executed.
+
+
 - Durable Twitch redemption status validation now rejects non-ASCII timestamps as well as control characters and oversized values. EventSub timestamps are protocol text; accepting Unicode lookalikes or multibyte suffixes created inconsistent representations across ordering, persistence and reconciliation.
 - Added validation regressions for full-width numerals, emoji suffixes and newline input. Tests not executed in this remote editing session.
 
