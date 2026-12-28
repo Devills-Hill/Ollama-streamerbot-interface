@@ -2330,19 +2330,32 @@ class ActionExecutionEngine:
         if not isinstance(steps, list):
             return ActionExecutionStatus.FAILED, "Sub-actions must be an ordered list."
         def record_skipped(items: list[Any]) -> None:
-            for item in items:
+            # Skipped descendants are telemetry, not executable work. Traverse
+            # iteratively and cap records so an abandoned draft cannot trigger
+            # unbounded recursion or allocate an unbounded history result.
+            pending = list(reversed(items))
+            recorded = 0
+            remaining = max(0, self.max_steps - counter[0])
+            while pending and recorded < remaining:
+                item = pending.pop()
                 if not isinstance(item, Mapping):
                     continue
                 if item.get("type") != "comment":
                     skipped_at = time.monotonic()
+                    step_id = item.get("id", "")
+                    step_type = item.get("type", "")
                     records.append(StepExecutionRecord(
-                        str(item.get("id", "")), str(item.get("type", "")),
+                        step_id if isinstance(step_id, str) else "",
+                        step_type if isinstance(step_type, str) else "",
                         StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
                     ))
+                    recorded += 1
+                nested_items = []
                 for branch_name in ("children", "else_children"):
                     nested = item.get(branch_name)
                     if isinstance(nested, list):
-                        record_skipped(nested)
+                        nested_items.extend(nested)
+                pending.extend(reversed(nested_items))
 
         for step_index, step in enumerate(steps):
             if context.metadata.get("_native_action_stop_requested") is True:
