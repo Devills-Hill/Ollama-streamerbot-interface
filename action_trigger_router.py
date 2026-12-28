@@ -229,7 +229,9 @@ def _safe_event_data(value: Any) -> Any:
             if not isinstance(key, str):
                 continue
             normalized = re.sub(r"[^a-z0-9]", "", key.casefold())
-            if any(marker in normalized for marker in _SENSITIVE_EVENT_KEY_MARKERS):
+            if normalized == "auth" or any(
+                marker in normalized for marker in _SENSITIVE_EVENT_KEY_MARKERS
+            ):
                 continue
             safe[key] = _safe_event_data(item)
         return safe
