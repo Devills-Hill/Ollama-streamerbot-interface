@@ -571,6 +571,44 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 ["overflow_recovery", "pending_delivery_recovery"],
             )
 
+    def test_reconciliation_stop_during_helix_exception_discards_failure(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            entered_helix = threading.Event()
+            release_helix = threading.Event()
+            observer_called = threading.Event()
+            adapter._redemption_reconcile_interval = 60
+            adapter.recover_overflowed_reward_redemptions = lambda: {
+                "reason": "completed", "checked": 0, "recovered": 0,
+            }
+            adapter.retry_pending_eventsub_deliveries = lambda: {
+                "reason": "completed", "pending": 0, "retried": 0,
+            }
+
+            def blocked_helix_scan():
+                entered_helix.set()
+                release_helix.wait(2)
+                raise RuntimeError("request cancelled during shutdown")
+
+            adapter.reconcile_reward_redemptions = blocked_helix_scan
+            adapter.on_status = lambda *_args: observer_called.set()
+            adapter._start_redemption_reconciliation()
+            self.assertTrue(entered_helix.wait(2))
+            stop_thread = threading.Thread(target=adapter._stop_redemption_reconciliation)
+            stop_thread.start()
+            deadline = time.monotonic() + 2
+            while not adapter._redemption_reconcile_stop.is_set() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(adapter._redemption_reconcile_stop.is_set())
+            release_helix.set()
+            stop_thread.join(2)
+            self.assertFalse(stop_thread.is_alive())
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["runs_completed"], 0)
+            self.assertIsNone(health["last_result"])
+            self.assertEqual(health["state"], "stopped")
+            self.assertFalse(observer_called.is_set())
+
     def test_reconciliation_stop_during_helix_scan_discards_cycle_result(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
