@@ -402,6 +402,33 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertTrue(stop_returned.is_set())
             self.assertEqual(adapter.redemption_reconciliation_health()["state"], "stopped")
 
+    def test_reconciliation_restart_rejects_worker_still_stopping(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            entered = threading.Event()
+            release = threading.Event()
+
+            def old_worker():
+                entered.set()
+                release.wait(2)
+
+            worker = threading.Thread(target=old_worker)
+            adapter._redemption_reconcile_thread = worker
+            adapter._redemption_reconcile_stop.set()
+            worker.start()
+            self.assertTrue(entered.wait(2))
+            try:
+                with self.assertRaisesRegex(RuntimeError, "still stopping"):
+                    adapter._start_redemption_reconciliation()
+                self.assertIs(adapter._redemption_reconcile_thread, worker)
+                self.assertTrue(adapter._redemption_reconcile_stop.is_set())
+            finally:
+                release.set()
+                worker.join(2)
+                self.assertFalse(worker.is_alive())
+                with adapter._redemption_reconcile_lock:
+                    adapter._redemption_reconcile_thread = None
+
     def test_reconciliation_status_callback_can_disconnect_reentrantly(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
