@@ -2811,6 +2811,51 @@ class TwitchSubscriptionOptionalCounterPayloadValidationTests(unittest.TestCase)
                 self.assertEqual(len(router.route(event, [action("match",
                     "channel.subscription")])), 1)
 
+
+class TwitchNoticeIdentityIsolationTests(unittest.TestCase):
+    def test_non_raid_notice_user_does_not_populate_raid_variables(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.notification",
+            channel_id="100", actor_id="viewer-9",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="notice-watch-streak",
+            data={"broadcaster_user_id": "100", "notice_type": "watch_streak",
+                  "notice_data": {"watch_streak": {
+                      "user_id": "viewer-9", "user_login": "viewer",
+                      "user_name": "Viewer", "streak": 5, "total": 12,
+                  }}},
+        )
+        matches = router.route(event, [action("notice-vars", "channel.chat.notification",
+            config={"notice_types": ["watch_streak"]})])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["watchStreak"], 5)
+        self.assertEqual(args["watchStreakTotal"], 12)
+        self.assertNotIn("raidUserId", args)
+        self.assertNotIn("raidUserLogin", args)
+        self.assertNotIn("raidUserName", args)
+
+    def test_raid_notice_exposes_raid_identity(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.notification",
+            channel_id="100", actor_id="raider-2",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="notice-raid",
+            data={"broadcaster_user_id": "100", "notice_type": "raid",
+                  "notice_data": {"raid": {
+                      "user_id": "raider-2", "user_login": "raider",
+                      "user_name": "Raider",
+                  }}},
+        )
+        matches = router.route(event, [action("notice-vars", "channel.chat.notification",
+            config={"notice_types": ["raid"]})])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["raidUserId"], "raider-2")
+        self.assertEqual(args["raidUserLogin"], "raider")
+        self.assertEqual(args["raidUserName"], "Raider")
+
+
 if __name__ == "__main__":
     unittest.main()
 
