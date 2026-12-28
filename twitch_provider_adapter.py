@@ -1751,6 +1751,8 @@ class NativeTwitchProviderAdapter:
                         if (type(reasons) is list and len(reasons) <= 32
                                 and all(type(item) is str and len(item) <= 64 for item in reasons)):
                             normalized["partial_reasons"] = list(reasons)
+                            if reasons and normalized.get("partial") is not True:
+                                normalized["invalid_summary"] = True
                         else:
                             normalized["invalid_summary"] = True
                 return normalized
