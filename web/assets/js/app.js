@@ -7086,7 +7086,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
      if(!Number.isInteger(from)||from!==draggedIndex||from<0||from>=items.length||from===index)return;
      event.preventDefault();
      const moved=items.splice(from,1)[0];const destination=from<index?index-1:index;
-     items.splice(destination,0,moved);draggedIndex=null;markDirty();renderDetail();
+     items.splice(destination,0,moved);draggedIndex=null;markDirty();renderDetail();requestAnimationFrame(()=>Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===moved.id)?.focus());
     });
     row.append(dragHandle);
     const help=subactionHelp[step.type];
