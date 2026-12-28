@@ -1,3 +1,8 @@
+## 2026-12-28 — Unify Twitch cheer timestamp validation
+
+- Routed native cheer notification timestamps through the shared strict RFC3339 validator, removing a permissive parsing path that accepted compact ISO timestamps.
+- Added a malformed timestamp regression. Test added, not executed.
+
 ## 2026-12-28 — Enforce strict RFC3339 follow timestamps
 
 - Replaced permissive follow-event timestamp parsing with the shared strict EventSub timestamp validator. Compact dates, missing timezones, invalid calendar dates and space-separated timestamps are rejected before dispatch.
