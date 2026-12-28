@@ -5467,6 +5467,44 @@ class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
                     "channel.follow", config=config)]), [])
 
 
+class TwitchUnbanRequestActionVariableTests(unittest.TestCase):
+    def test_create_and_resolution_events_expose_explicit_lifecycle_flags(self):
+        cases = (
+            ("channel.unban_request.create", {"unbanRequestCreated": True}),
+            ("channel.unban_request.resolve", {
+                "unbanRequestResolved": True, "unbanRequestApproved": True,
+                "unbanRequestDenied": False,
+            }),
+            ("channel.unban_request.resolve", {
+                "unbanRequestResolved": True, "unbanRequestApproved": False,
+                "unbanRequestDenied": True,
+            }),
+        )
+        for index, (event_type, expected) in enumerate(cases):
+            with self.subTest(event_type=event_type, expected=expected):
+                data = {"broadcaster_user_id": "100", "user_id": "200",
+                        "id": f"request-{index}", "text": "Please unban me"}
+                if "resolve" in event_type:
+                    data.update({"status": "approved" if expected.get(
+                        "unbanRequestApproved") else "denied", "moderator_id": "300"})
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at="2026-12-28T12:00:00Z",
+                    delivery_id=f"unban-request-vars-{index}", data=data,
+                )
+                matches = NativeActionTriggerRouter().route(
+                    event, [action("unban-request", "channel.unban_request")])
+                self.assertEqual(len(matches), 1)
+                args = matches[0][1].arguments
+                self.assertEqual(args["unbanRequestId"], f"request-{index}")
+                for key, value in expected.items():
+                    self.assertEqual(args[key], value)
+                if event_type.endswith("create"):
+                    self.assertNotIn("unbanRequestApproved", args)
+                    self.assertNotIn("unbanRequestDenied", args)
+
+
 class TwitchSubscriptionActionVariableTests(unittest.TestCase):
     def test_subscribe_event_exposes_recipient_and_gifter_variables(self):
         router = NativeActionTriggerRouter()
