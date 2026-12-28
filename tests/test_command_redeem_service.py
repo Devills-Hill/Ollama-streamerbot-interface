@@ -914,7 +914,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             display_name="Hydrate", template="Hydrate {user}!",
         )
         context = {
-            "user_id": "234567", "user": "Viewer", "input": "see https://example.com and email me at viewer@example.com",
+            "user_id": "234567", "user": "Viewer", "input": "see https://example.com and example.org/path; email me at viewer@example.com",
             "channel": "12345", "redeemer_user_id": "234567",
             "redeemer_login": "viewer_login", "redeemer_display_name": "Viewer",
             "provider_redemption_id": "redemption-allowlist",
@@ -929,7 +929,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.run_one(received.append),
                          (True, "dispatched_to_handler"))
         dispatched = received[0].context
-        self.assertEqual(dispatched["input"], "see [link] and email me at [email]")
+        self.assertEqual(dispatched["input"], "see [link] and [link]; email me at [email]")
         self.assertEqual(dispatched["runtime_generation"], 7)
         self.assertEqual(dispatched["channel"], "12345")
         for key in ("access_token", "raw_payload", "provider_debug"):
