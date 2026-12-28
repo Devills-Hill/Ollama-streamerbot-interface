@@ -1,3 +1,9 @@
+## 2026-12-28 — Add quote-aware native chat-command parsing
+
+- Chat-command argument matching and Action variable projection now use shell-style tokenization, preserving quoted multi-word arguments as one token.
+- Unterminated or malformed quoting fails closed for command triggers rather than producing ambiguous argument positions.
+- Added regression coverage for quoted arguments and malformed quotes. Tests added; not executed.
+
 ## 2026-12-28 — Enrich native chat-command Action arguments
 
 - Matched chat-command contexts now expose the parsed command prefix, tokenized arguments, first argument and last argument alongside the original raw argument string and count.
