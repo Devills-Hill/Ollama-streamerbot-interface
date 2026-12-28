@@ -1957,6 +1957,32 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.stream_state_source, "none")
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_reconciliation_clock_failure_does_not_partially_apply_state(self):
+        from unittest.mock import patch
+        runtime = self.make_runtime()
+        runtime._connection_generation = 14
+        runtime.connected.set()
+        runtime.stream_state = "offline"
+        runtime.stream_state_source = "native_twitch_event"
+        runtime.stream_state_detail = "Existing EventSub state."
+        runtime.stream_state_checked_at = "2026-01-01T00:00:00+00:00"
+        runtime._stream_state_revision = 4
+        client = Mock()
+        client.get_streams.return_value = [{"user_id": "123", "stream_id": "123456"}]
+        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \\
+             patch("headless_runtime.TwitchAppTokenProvider"), \\
+             patch("headless_runtime.TwitchHelixClient", return_value=client), \\
+             patch("headless_runtime.datetime") as clock:
+            clock.now.side_effect = RuntimeError("clock unavailable")
+            runtime._reconcile_native_twitch_stream_state(14, "123")
+        self.assertEqual(runtime.stream_state, "offline")
+        self.assertEqual(runtime.stream_state_source, "native_twitch_event")
+        self.assertEqual(runtime.stream_state_detail, "Existing EventSub state.")
+        self.assertEqual(runtime.stream_state_checked_at, "2026-01-01T00:00:00+00:00")
+        self.assertEqual(runtime._stream_state_revision, 4)
+        self.assertFalse(runtime.stream_live.is_set())
+        runtime.native_action_service.shutdown()
+
     def test_native_stream_reconciliation_cannot_overwrite_newer_eventsub_state(self):
         from unittest.mock import patch
         runtime = self.make_runtime()
