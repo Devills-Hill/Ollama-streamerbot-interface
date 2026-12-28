@@ -6102,7 +6102,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         try:
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="channel-1",
-                account_id="channel-1", event_type="channel.follow",
+                account_id="channel-1", event_type="channel.follow", actor_id=None, occurred_at=None,
                 delivery_id="unowned-event", data={"user_id": "viewer-1"},
             )
             self.assertFalse(runtime.queue_normalized_provider_event(event))
@@ -6153,7 +6153,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
         try:
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", channel_id="channel-1",
-                account_id="channel-1", event_type="channel.follow",
+                account_id="channel-1", event_type="channel.follow", actor_id=None, occurred_at=None,
                 delivery_id="delivery-scoped", data={"user_id": "viewer-1"},
             )
             self.assertTrue(runtime.queue_normalized_provider_event(event))
@@ -8472,9 +8472,9 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
         calls = []
-        status = {"connected": True, "user_id": "broadcaster-1", "scopes": []}
+        status = {"connected": True, "user_id": "12345", "scopes": []}
         adapter = SimpleNamespace(
-            broadcaster_user_id="broadcaster-1",
+            broadcaster_user_id="12345",
             broadcaster_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: dict(status))),
             get_recent_subscribers=lambda broadcaster_id, **kwargs: (
                 calls.append((broadcaster_id, kwargs)) or {
@@ -8485,17 +8485,17 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
         try:
             with self.assertRaises(PermissionError):
-                runtime.get_twitch_recent_subscribers("broadcaster-1")
+                runtime.get_twitch_recent_subscribers("12345")
             self.assertEqual(calls, [])
             status["scopes"] = ["channel:read:subscriptions"]
             result = runtime.get_twitch_recent_subscribers(
-                "broadcaster-1", first=25, after="opaque-cursor")
+                "12345", first=25, after="opaque-cursor")
             self.assertEqual(result["total"], 0)
-            self.assertEqual(calls, [("broadcaster-1", {"first": 25, "after": "opaque-cursor"})])
+            self.assertEqual(calls, [("12345", {"first": 25, "after": "opaque-cursor"})])
             for kwargs in ({"first": True}, {"first": 0}, {"first": 101},
                            {"after": "bad cursor"}):
                 with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
-                    runtime.get_twitch_recent_subscribers("broadcaster-1", **kwargs)
+                    runtime.get_twitch_recent_subscribers("12345", **kwargs)
         finally:
             runtime.native_action_service.shutdown()
 
