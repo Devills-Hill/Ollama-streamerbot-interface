@@ -792,8 +792,12 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
 
     def parse_json_path(path: Any) -> list[str] | None:
         """Accept legacy dotted paths and RFC 6901-style slash paths."""
-        if not isinstance(path, str) or not path or len(path) > 256:
+        if not isinstance(path, str) or len(path) > 256:
             return None
+        # RFC 6901 defines the empty pointer as the document root. Dotted
+        # paths remain non-empty to avoid treating a typo as a root lookup.
+        if path == "":
+            return []
         if path.startswith("/"):
             raw_parts = path[1:].split("/")
             if len(raw_parts) > 32:
@@ -869,11 +873,20 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         parts = parse_json_path(path)
         if parts is None:
             return StepExecutionOutcome("Object path must contain 1-32 valid segments.")
+        if not parts:
+            return StepExecutionOutcome("The document root cannot be deleted.")
         try:
             source = context.variables.lookup(source_name)
             if not source.found or not isinstance(source.value, (Mapping, list)):
                 return StepExecutionOutcome("Source variable must contain a JSON object or array.")
             updated = json.loads(json.dumps(source.value, ensure_ascii=False, allow_nan=False))
+            if not parts:
+                encoded = json.dumps(config["value"], ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+                if len(encoded.encode("utf-8")) > 16_384:
+                    return StepExecutionOutcome("Updated JSON value exceeds the supported size.")
+                context.variables.set(target_name, config["value"])
+                return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+                    "path": path, "updated": True}, has_result=True)
             current = updated
             for part in parts[:-1]:
                 if cancellation.is_set():
