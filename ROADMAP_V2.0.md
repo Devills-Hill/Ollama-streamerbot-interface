@@ -5775,3 +5775,8 @@
 ### Dashboard request-worker starvation fix
 - Replaced the persistent dashboard Server-Sent Events connection with a short-lived JSON snapshot request every two seconds. This prevents open dashboard tabs from permanently occupying Waitress workers and blocking the homepage and all API endpoints.
 - Browser and container verification is pending deployment.
+
+
+### Commands & Redeems provider retry-delay visibility
+- Typed retryable provider failures now retain a validated Retry-After delay in bounded per-profile diagnostics. The delay is advisory only: the event remains deduplicated and is never automatically replayed, avoiding duplicate chat output until a durable retry scheduler exists.
+- Extended the typed-delivery regression test to verify the delay is exposed only for retryable failures and cleared for other outcomes. Tests added; not executed in this remote GitHub editing session.

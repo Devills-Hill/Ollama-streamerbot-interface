@@ -2076,6 +2076,11 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.assertEqual(service.submit(
                     event_id, valid_profile(), {"kind": "command"}), (True, "queued"))
                 self.assertEqual(service.run_one(lambda _envelope: delivery), expected)
+                diagnostics = service.diagnostics_snapshot()["profiles"][0]
+                self.assertEqual(
+                    diagnostics["last_provider_retry_after_seconds"],
+                    12.0 if delivery.status == "retryable_failure" else None,
+                )
                 if delivery.status != "sent":
                     self.assertEqual(service.submit(
                         event_id, valid_profile(), {"kind": "command"}),

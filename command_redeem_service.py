@@ -150,13 +150,19 @@ class NativeDispatchService:
         self._worker_last_success_at: float | None = None
         self._worker_health_degraded = False
 
-    def _record_diagnostic(self, profile: Any, outcome: str) -> None:
+    def _record_diagnostic(self, profile: Any, outcome: str, *, retry_after_seconds: float | None = None) -> None:
         """Keep bounded, privacy-safe per-profile operational counters in memory."""
         # This is an observability boundary: malformed caller data must never
         # turn a completed/failed dispatch into a worker exception. Require
         # plain JSON-like values before hashing, comparing or concatenating.
         if type(profile) is not dict:
             return
+        if (retry_after_seconds is not None
+                and (isinstance(retry_after_seconds, bool)
+                     or type(retry_after_seconds) not in {int, float}
+                     or not math.isfinite(retry_after_seconds)
+                     or not 0 <= retry_after_seconds <= 86400)):
+            retry_after_seconds = None
         kind, profile_id = profile.get("kind"), profile.get("id")
         if (type(kind) is not str or kind not in {"command", "redeem"}
                 or type(profile_id) is not str or not 1 <= len(profile_id) <= 200
@@ -173,6 +179,7 @@ class NativeDispatchService:
                 "dispatched": 0, "output_blocked": 0,
                 "suppressed": 0, "failed": 0,
                 "last_outcome": "never", "last_seen_at": None,
+                "last_provider_retry_after_seconds": None,
             })
             if len(self._profile_diagnostics) > 2000:
                 # The newly inserted entry has no timestamp until below, so
@@ -194,6 +201,10 @@ class NativeDispatchService:
             else:
                 item["suppressed"] += 1
             item["last_outcome"] = outcome
+            item["last_provider_retry_after_seconds"] = (
+                float(retry_after_seconds) if outcome == "output_blocked"
+                and retry_after_seconds is not None else None
+            )
             guidance = {
                 "output_blocked": "The response was not confirmed delivered. Check the configured output destination, provider connection and transport status before retrying.",
                 "handler_failed": "Delivery may have produced an external side effect. Check provider chat/history before manually retrying to avoid duplicates.",
@@ -890,7 +901,8 @@ class NativeDispatchService:
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
                 timeout: float = 0.0) -> tuple[bool, str]:
         """Consume one queued event; only eligible items reach the supplied handler."""
-        outcome = {"reason": "empty", "profile": None, "retry_profile": None, "retry_context": None}
+        outcome = {"reason": "empty", "profile": None, "retry_profile": None,
+                   "retry_context": None, "retry_after_seconds": None}
         result_event_id = None
 
         def process(envelope: DispatchEnvelope) -> str:
@@ -944,10 +956,9 @@ class NativeDispatchService:
                         outcome["reason"] = "handler_failed"
                         return "handler_failed"
                     if handler_result.status != "sent":
-                        # Rejected, permanently failed and explicitly retryable
-                        # provider outcomes are not successful dispatches. Keep the
-                        # delivery claim; delayed retry needs a scheduler that can
-                        # preserve the original event identity and retry policy.
+                        # Retry delay is advisory only; retain dedupe until a durable scheduler exists.
+                        if handler_result.status == "retryable_failure":
+                            outcome["retry_after_seconds"] = handler_result.retry_after_seconds
                         outcome["reason"] = "output_blocked"
                         return "output_blocked"
                 elif handler_result is False:
@@ -1030,7 +1041,8 @@ class NativeDispatchService:
                             )
         processed_profile = outcome.get("profile")
         if processed_profile is not None:
-            self._record_diagnostic(processed_profile, str(result))
+            self._record_diagnostic(processed_profile, str(result),
+                                    retry_after_seconds=outcome.get("retry_after_seconds"))
             if self.history_store is not None and result != "empty":
                 try:
                     self.history_store.append(processed_profile, result_event_id or "",
