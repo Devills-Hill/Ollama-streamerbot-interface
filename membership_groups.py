@@ -23,6 +23,10 @@ def _identity(provider,platform,account_id,user_id):
         raise ValueError("provider-qualified user identity is invalid")
     return p,pl,a,u
 
+class MembershipConflict(ValueError):
+    """Optimistic-concurrency conflict for membership group updates."""
+
+
 class MembershipGroupStore:
     """Atomic JSON store; immutable provider IDs, never mutable login labels, define membership."""
     def __init__(self,path):
@@ -134,7 +138,7 @@ class MembershipGroupStore:
 
     def _check_revision(self,expected_revision):
         if expected_revision is not None and (type(expected_revision) is not int or expected_revision!=self._state["revision"]):
-            raise ValueError("membership revision conflict")
+            raise MembershipConflict("membership revision conflict")
 
     def _commit(self,state,expected_revision):
         self._check_revision(expected_revision)
