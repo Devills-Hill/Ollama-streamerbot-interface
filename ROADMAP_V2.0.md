@@ -5143,3 +5143,9 @@
 ### Twitch charity and announcement notification variables
 - Exposed charity description/logo and validated donor ID, login and display name from the `charity_donation` notice subtype, alongside the existing amount/currency fields.
 - Added focused Action-variable regression coverage for charity donations and announcement color/message context. Tests added, not executed.
+
+
+### Twitch raid and unraid Action context
+- Raid Action variables now retain the originating notice subtype and whether the raid came through Shared Chat, in addition to the validated raider, target broadcaster and viewer count.
+- Unraid chat notifications expose an explicit `isUnraid` flag and are selectable through the notice-type filter; no raider or viewer data is fabricated for an unraid notice.
+- Added focused regression coverage for Shared Chat raid projection and unraid notice projection. Tests added, not executed.
