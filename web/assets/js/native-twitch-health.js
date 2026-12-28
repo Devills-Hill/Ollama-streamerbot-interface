@@ -5,6 +5,15 @@ window.LocalCastTwitchHealth = (() => {
  let lastRefresh = 0;
  const refreshIntervalMs = 15000;
  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+ function formatRecoveryTime(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "Unknown";
+  const date = new Date(value * 1000);
+  return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
+ }
+ function formatRecoveryDuration(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 3600000) return "Unknown";
+  return value >= 1000 ? (value / 1000).toFixed(2) + " s" : Math.round(value) + " ms";
+ }
  function render(status, health, api) {
   const statusNode = document.getElementById("dashboard-twitch-runtime-status");
   const root = document.getElementById("dashboard-twitch-runtime-list");
@@ -60,7 +69,12 @@ window.LocalCastTwitchHealth = (() => {
    ["Optional retries exhausted", count(retryCounts.exhausted)],
    ["Recent recovered subscriptions", count(outcomes.recovered)],
    ["Recent failed subscriptions", count(outcomes.failed)],
-   ["Required chat last outcome", recoveryDetail.required_last_outcome || "none"]
+   ["Required chat last outcome", recoveryDetail.required_last?.outcome || "none"],
+   ["Required chat last attempt", formatRecoveryTime(recoveryDetail.required_last?.at)],
+   ["Required chat attempt duration", formatRecoveryDuration(recoveryDetail.required_last?.duration_ms)],
+   ["Optional subscription last outcome", recoveryDetail.optional_last?.outcome || "none"],
+   ["Optional subscription last attempt", formatRecoveryTime(recoveryDetail.optional_last?.at)],
+   ["Optional subscription attempt duration", formatRecoveryDuration(recoveryDetail.optional_last?.duration_ms)]
   ].forEach(([label, value]) => {
    const row = document.createElement("div");
    row.className = "live-dashboard-audit-item";
@@ -160,8 +174,15 @@ window.LocalCastTwitchHealth = (() => {
       typeof recoveryDetail !== "object" ||
       !recoveryDetail.retry_status_counts || !recoveryDetail.recent_outcomes ||
       !retryStatuses.every(key => count(recoveryDetail.retry_status_counts[key]) !== null) ||
-      !["none", "recovered", "failed"].includes(recoveryDetail.required_last_outcome) ||
-      !["recovered", "failed", "blocked"].every(key => count(recoveryDetail.recent_outcomes[key]) !== null))) return null;
+      !["recovered", "failed", "blocked"].every(key => count(recoveryDetail.recent_outcomes[key]) !== null) ||
+      !["required_last", "optional_last"].every(key => {
+       const item = recoveryDetail[key];
+       return item && typeof item === "object" &&
+        ["none", "recovered", "failed", "blocked"].includes(item.outcome) &&
+        (item.at === null || (typeof item.at === "number" && Number.isFinite(item.at) && item.at >= 0)) &&
+        (item.duration_ms === null || (typeof item.duration_ms === "number" &&
+         Number.isFinite(item.duration_ms) && item.duration_ms >= 0 && item.duration_ms <= 3600000));
+      }))) return null;
   const recovery = health.recovery_summary;
   if (recovery !== undefined && (!recovery || typeof recovery !== "object" ||
       !["healthy", "degraded", "stopping", "stopped", "unavailable"].includes(recovery.state) ||

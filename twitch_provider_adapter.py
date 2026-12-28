@@ -1364,11 +1364,29 @@ class NativeTwitchProviderAdapter:
         for record in optional_history[-32:]:
             if isinstance(record, dict) and record.get("result") in outcome_counts:
                 outcome_counts[record["result"]] += 1
-        required_last_outcome = "none"
-        for record in reversed(required_history[-32:]):
-            if isinstance(record, dict) and record.get("result") in {"recovered", "failed"}:
-                required_last_outcome = record["result"]
-                break
+        def latest_recovery(records: list[object]) -> dict[str, object]:
+            for record in reversed(records[-32:]):
+                if not isinstance(record, dict) or record.get("result") not in {
+                    "recovered", "failed", "blocked",
+                }:
+                    continue
+                at = record.get("recorded_at", record.get("at"))
+                if (isinstance(at, bool) or not isinstance(at, (int, float))
+                        or not math.isfinite(at) or at < 0):
+                    at = None
+                duration = record.get("duration_ms")
+                if (isinstance(duration, bool) or not isinstance(duration, (int, float))
+                        or not math.isfinite(duration) or duration < 0 or duration > 3_600_000):
+                    duration = None
+                return {
+                    "outcome": record["result"],
+                    "at": round(at, 3) if at is not None else None,
+                    "duration_ms": round(duration, 1) if duration is not None else None,
+                }
+            return {"outcome": "none", "at": None, "duration_ms": None}
+
+        required_last = latest_recovery(required_history)
+        optional_last = latest_recovery(optional_history)
 
         reconciliation = self.redemption_reconciliation_health()
         last_result = reconciliation.get("last_result", {})
@@ -1409,7 +1427,8 @@ class NativeTwitchProviderAdapter:
             "subscription_recovery_detail": {
                 "retry_status_counts": retry_status_counts,
                 "recent_outcomes": outcome_counts,
-                "required_last_outcome": required_last_outcome,
+                "required_last": required_last,
+                "optional_last": optional_last,
             },
             "notification_admission": {
                 "admitted": count("admitted"),

@@ -1,3 +1,9 @@
+## 2026-12-28 — Twitch recovery attempt timing
+
+- Runtime health now includes the latest required-chat and optional-subscription recovery outcome with a validated wall-clock timestamp and attempt duration.
+- Dashboard renders local attempt time and duration, while treating malformed, non-finite, negative or overlong values as unknown. Raw error details remain excluded.
+- Added focused regression coverage for valid and malformed timing data; refreshed dashboard asset version. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Twitch recovery outcomes in dashboard health
 
 - Added bounded summaries of optional subscription retry states (running, blocked, exhausted, etc.), recent recovered/failed/blocked outcomes and the last required-chat recovery outcome.

@@ -1579,6 +1579,29 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "required_last_outcome": "failed",
             })
 
+    def test_runtime_health_reports_latest_recovery_time_and_duration_safely(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {},
+                "optional_recovery_history": [
+                    {"result": "recovered", "recorded_at": 1_700_000_000.0, "duration_ms": 1250.5},
+                    {"result": "failed", "recorded_at": float("nan"), "duration_ms": -1},
+                ],
+                "required_chat_recovery_history": [
+                    {"result": "recovered", "at": 1_700_000_010.0, "duration_ms": 800.0},
+                ],
+            }
+            health = adapter.runtime_health()
+            detail = health["subscription_recovery_detail"]
+            self.assertEqual(detail["optional_last"], {
+                "outcome": "failed", "at": None, "duration_ms": None,
+            })
+            self.assertEqual(detail["required_last"], {
+                "outcome": "recovered", "at": 1_700_000_010.0, "duration_ms": 800.0,
+            })
+
     def test_runtime_health_exposes_only_bounded_subscription_recovery_state(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
