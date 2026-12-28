@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep EventSub status observers outside state locks
+
+- State/history publication remains atomic under the status lock, while optional status observers now run after releasing it. This prevents observer-triggered lifecycle calls from inverting EventSub admission and lifecycle lock ordering.
+- Added a regression asserting status observers run without status-lock ownership. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Keep EventSub frame clock callbacks outside admission locks
 
 - Notification and keepalive frame handling now samples the injected activity clock before acquiring notification/status locks, then applies the timestamp only after the existing stop and session-generation fence.
