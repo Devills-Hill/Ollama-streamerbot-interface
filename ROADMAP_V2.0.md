@@ -1,3 +1,8 @@
+## 2026-12-28 — Report pending-delivery retry outcomes accurately
+
+- Manual EventSub delivery recovery now distinguishes `backpressured`, `batch_limit`, generic `pending`, and `completed`, while preserving `shutdown_requested` as the highest-priority interruption result. Operators can tell whether a queue remains because the consumer rejected work or because the bounded batch intentionally deferred it.
+- Added regression tests for backpressure and batch-limit outcomes. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Interrupt pending EventSub delivery recovery on shutdown
 
 - Pending notification recovery now rechecks stop/session ownership before each queued callback. If an admission callback requests shutdown or replaces the active session, the callback already in flight is accounted for, but no subsequent queued delivery is invoked. Remaining entries stay queued for the next valid session, and the public result reports `shutdown_requested` rather than `completed`.
