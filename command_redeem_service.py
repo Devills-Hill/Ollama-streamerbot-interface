@@ -212,43 +212,32 @@ class NativeDispatchService:
 
     def retry_safe_delivery(self, provider_event_id: str, raw_profile: Any = None,
                             context: Any = None) -> tuple[bool, str]:
-        """Re-admit one delivery after a confirmed pre-handler failure.
-
-        A one-shot, short-lived grant is created only after the durable
-        dedupe claim was successfully released. The normal submit path then
-        revalidates the profile/context and reacquires durable dedupe before
-        queue admission. Ambiguous handler outcomes never receive a grant.
-        """
+        """Re-admit one delivery after a confirmed pre-handler failure."""
         if not _valid_delivery_identity(provider_event_id):
             return False, "delivery_identity_missing"
         event_id = provider_event_id.strip()
+        now = time.monotonic()
+        with self._diagnostic_lock:
+            for expired_id in [key for key, grant in self._safe_retry_grants.items()
+                               if grant[2] <= now]:
+                self._safe_retry_grants.pop(expired_id, None)
+            grant = self._safe_retry_grants.get(event_id)
+            if grant is None:
+                return False, "safe_retry_not_authorized"
+            retained_profile, retained_context = grant[3], grant[4]
+        if raw_profile is None:
+            raw_profile = retained_profile
+            context = retained_context
         try:
             profile = validate_profile(raw_profile)
         except (TypeError, ValueError):
             return False, "invalid_profile"
-        # Do not consume a recovery grant while the known missing
-        # prerequisite is still absent. The operator can repair configuration
-        # and invoke this same one-shot grant again.
+        if profile.get("kind") != grant[0] or profile.get("id") != grant[1]:
+            return False, "safe_retry_profile_mismatch"
+        if not isinstance(context, dict):
+            return False, "safe_retry_payload_unavailable"
         if profile.get("random_values") and self.roll_store is None:
             return False, "rng_unavailable"
-        now = time.monotonic()
-        profile_id = profile.get("id")
-        kind = profile.get("kind")
-        with self._diagnostic_lock:
-            expired = [key for key, grant in self._safe_retry_grants.items()
-                       if grant[2] <= now]
-            for key in expired:
-                self._safe_retry_grants.pop(key, None)
-            grant = self._safe_retry_grants.get(event_id)
-            if grant is None:
-                return False, "safe_retry_not_authorized"
-            if grant[0] != kind or grant[1] != profile_id:
-                return False, "safe_retry_profile_mismatch"
-            if context is None:
-                profile = grant[3]
-                context = grant[4]
-                if not isinstance(profile, dict) or not isinstance(context, dict):
-                    return False, "safe_retry_payload_unavailable"
         accepted, reason = self.submit(event_id, profile, context)
         if accepted or reason in {"duplicate", "invalid_profile", "event_profile_kind_mismatch",
                                   "invalid_context", "context_too_large"}:
