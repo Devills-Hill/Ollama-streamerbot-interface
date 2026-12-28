@@ -51,6 +51,71 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_charity_campaign_action_publishes_campaign_and_found_fields(self):
+        from action_execution import ExecutionContext
+        campaign = {
+            "id": "campaign-1", "broadcaster_id": "123", "charity_name": "Example",
+            "current_amount": {"value": 1234, "decimal_places": 2, "currency": "EUR"},
+        }
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_charity_campaign_lookup=lambda broadcaster_id: calls.append(broadcaster_id) or campaign,
+            )
+            try:
+                self.assertIn("twitch.charity.campaign.get", service.executors.supported_types())
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.charity.campaign.get")(
+                    {"variable_name": "campaign"}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result, campaign)
+                self.assertEqual(calls, ["123"])
+                self.assertTrue(context.lookup("campaignFound").value)
+                self.assertEqual(context.lookup("campaignCharity_name").value if False else
+                                 context.lookup("campaignCharityName").value, "Example")
+                self.assertTrue(context.lookup("twitchCharityCampaignFound").value)
+            finally:
+                service.shutdown()
+
+    def test_charity_campaign_action_handles_no_campaign_and_broadcaster_mismatch(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_charity_campaign_lookup=lambda _broadcaster_id: None,
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.charity.campaign.get")(
+                    {}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertIsNone(outcome.result)
+                self.assertFalse(context.lookup("twitchCharityCampaignFound").value)
+            finally:
+                service.shutdown()
+
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_charity_campaign_lookup=lambda _broadcaster_id: {
+                    "broadcaster_id": "999", "id": "campaign-1"},
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.charity.campaign.get")(
+                    {}, context, threading.Event())
+                self.assertIsNotNone(outcome.error)
+                self.assertFalse(context.lookup("twitchCharityCampaignFound").value)
+            finally:
+                service.shutdown()
+
     def test_prediction_create_action_checks_safety_and_publishes_result(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
