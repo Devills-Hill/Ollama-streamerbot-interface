@@ -224,7 +224,7 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"name": "temporary"}},
             {"id": "clear-variables", "type": "core.variables.clear", "enabled": True,
              "config": {}},
-            {"id": "copy-variable", "type": "core.variables.copy", "enabled": True,
+            {"id": "copy-variable", "type": "core.variables.copy", "core.variables.delete", "enabled": True,
              "config": {"source_name": "source", "target_name": "destination"}},
             {"id": "json-path", "type": "core.json.get-path", "enabled": True,
              "config": {"source_name": "payload", "path": "user.name", "variable_name": "name"}},
