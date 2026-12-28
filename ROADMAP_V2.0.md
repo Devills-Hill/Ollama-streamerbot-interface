@@ -4540,3 +4540,8 @@
 
 - Raid mapping now requires complete source and target broadcaster identity, and rejects partially populated optional source-broadcaster metadata instead of silently dropping it.
 - Added regression coverage for valid target mapping, missing target login/name, and partial optional source identity. Tests not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Add validated searchable Core action reference catalogue
+
+- Added a bounded, strict loader and title/key/category search for the 82-entry Core documentation index. Entries are explicitly marked `reference_only`; catalogue presence does not enable execution or bypass the executor registry and policy gates.
+- Added focused tests for search, category filtering, duplicate keys, malformed schemas, exact scalar types and bounds. Tests added, not executed in this remote GitHub editing session.
