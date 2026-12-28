@@ -1,3 +1,7 @@
+### Fix Native Twitch RFC3339 timestamp validation
+- Corrected the timestamp pattern so numeric date/time components are matched as digits rather than literal backslash sequences. Native Twitch events with valid timezone-aware timestamps (including fractional seconds and numeric offsets) can now pass adapter validation.
+- Expanded the focused shoutout cooldown timestamp regression to cover UTC, fractional-second UTC, and explicit timezone offsets. Tests added; not executed in this remote GitHub editing session.
+
 ### Native Actions clipboard shortcuts from row controls
 - The categorized Native Actions right-click picker now closes on viewport resize or page scroll and removes both viewport listeners with its existing outside-click cleanup, preventing detached menus and listener leaks.
 - Fixed nested bulk duplication so selecting a parent and one of its descendants creates independent copies without accidentally copying the descendant's new duplicate into the parent's clone.
