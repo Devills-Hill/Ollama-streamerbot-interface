@@ -114,6 +114,33 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             restarted = TwitchRedemptionStatusStore(path)
             self.assertEqual(restarted.reconciliation_last_reward_id(), "456")
 
+    def test_overflow_recovery_reward_cursor_survives_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            store = TwitchRedemptionStatusStore(path)
+            self.assertIsNone(store.overflow_recovery_last_reward_id())
+            store.save_overflow_recovery_last_reward_id("789")
+            restarted = TwitchRedemptionStatusStore(path)
+            self.assertEqual(restarted.overflow_recovery_last_reward_id(), "789")
+            restarted.save_overflow_recovery_last_reward_id("456")
+            self.assertEqual(
+                TwitchRedemptionStatusStore(path).overflow_recovery_last_reward_id(),
+                "456",
+            )
+
+    def test_schema_v5_migrates_with_empty_overflow_recovery_cursor(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_text(json.dumps({
+                "schema_version": 5, "revision": 9, "redemptions": {},
+                "deliveries": [], "pending": {}, "reconcile_pending": None,
+                "reconcile_cursors": {}, "reconcile_last_reward_id": "456",
+            }), encoding="utf-8")
+            store = TwitchRedemptionStatusStore(path)
+            self.assertEqual(store.reconciliation_last_reward_id(), "456")
+            self.assertIsNone(store.overflow_recovery_last_reward_id())
+
     def test_schema_v3_migrates_with_empty_reconciliation_cursors(self):
         import json
         with tempfile.TemporaryDirectory() as directory:
