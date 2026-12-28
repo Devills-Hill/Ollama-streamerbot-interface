@@ -5087,6 +5087,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             data={
                                 "broadcaster_user_id": channel_id,
                                 "message": message.get("text"),
+                                "message_id": message.get("message_id"),
                                 "user_id": user.get("userId"),
                                 "user_login": user.get("userLogin"),
                                 "user_name": user.get("userName"),
