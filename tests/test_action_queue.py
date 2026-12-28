@@ -541,9 +541,10 @@ class QueueDiagnosticTests(unittest.TestCase):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
         try:
             with scheduler._condition:
+                statuses = ("unsupported", "timed_out", "interrupted")
                 for index in range(MAX_RETAINED_JOB_RECORDS):
                     job = _Job(str(index), "default", "action", lambda cancel: None, time.monotonic())
-                    job.status = "unsupported" if index % 2 else "timed_out"
+                    job.status = statuses[index % len(statuses)]
                     scheduler._jobs[job.job_id] = job
                 scheduler._prune_job_records_locked()
                 self.assertEqual(len(scheduler._jobs), MAX_RETAINED_JOB_RECORDS)

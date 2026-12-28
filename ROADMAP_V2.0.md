@@ -1,3 +1,8 @@
+## 2026-12-28 — Prune interrupted Action invocation records
+
+- Added the durable-recovery terminal state `interrupted` to scheduler history pruning. Previously interrupted invocations were treated as non-prunable, allowing recovered interrupted jobs to permanently consume the bounded in-memory history and eventually block new admissions.
+- Extended the retention regression to include interrupted outcomes. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Keep queue observers responsive during pending-job cancellation
 
 - Moved durable journal writes in `clear_pending()` outside the scheduler condition lock. Jobs are first reserved as `finalizing`, then each cancellation is persisted and published, so slow storage cannot block queue snapshots or unrelated scheduler coordination.
