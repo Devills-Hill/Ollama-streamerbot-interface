@@ -433,14 +433,17 @@ class TwitchRedemptionStatusStore:
         if type(limit) is not int or not 1 <= limit <= 1024:
             raise ValueError("Recovery batch limit must be between 1 and 1024.")
         pending = list(self.pending_deliveries().items())[:limit]
-        results: dict[str, str] = {}
+        # Delivery IDs are provider identities. Keep the per-item outcomes in
+        # journal order, but never echo those identifiers into diagnostics/API
+        # responses where they could be retained or exposed to dashboard users.
+        results: list[str] = []
         failures: dict[str, int] = {}
         for delivery_id, _record in pending:
             try:
-                results[delivery_id] = self.commit_pending_delivery(delivery_id)
+                results.append(self.commit_pending_delivery(delivery_id))
             except Exception as exc:
                 # Preserve the durable record; expose only a bounded error category.
-                results[delivery_id] = "error"
+                results.append("error")
                 category = type(exc).__name__[:64]
                 failures[category] = failures.get(category, 0) + 1
         return {
