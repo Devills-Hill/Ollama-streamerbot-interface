@@ -1728,7 +1728,7 @@ class NativeTwitchProviderAdapter:
                     try:
                         recovery_result = recovery()
                         recovery_results[recovery_key] = (
-                            recovery_result if isinstance(recovery_result, dict)
+                            dict(recovery_result) if type(recovery_result) is dict
                             else {"reason": "invalid_recovery_result"}
                         )
                     except Exception as recovery_error:
@@ -1742,7 +1742,7 @@ class NativeTwitchProviderAdapter:
                 if self._redemption_reconcile_stop.is_set():
                     return
                 result = self.reconcile_reward_redemptions()
-                result = dict(result) if isinstance(result, dict) else {"result": result}
+                result = dict(result) if type(result) is dict else {"result": "invalid_reconciliation_result"}
                 result.update(recovery_results)
                 # A successful Helix reconciliation does not mean all
                 # recovery work succeeded. Surface partial/failed recovery and
