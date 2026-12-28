@@ -29,7 +29,7 @@ _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
 _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
-    "channel.follow", "channel.subscription", "channel.raid", "channel.chat.notification", "channel.chat.message_moderation", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "channel.stream_marker", "channel.shoutout", "channel.shared_chat", "channel.chat_settings", "channel.moderator", "channel.vip", "channel.shield_mode", "channel.suspicious_user", "channel.unban_request", "channel.warning", "channel.chat.clear", "channel.chat.message_delete", "twitch.automod.message.hold", "twitch.automod.message.update",
+    "channel.follow", "sub_counter.rollover", "channel.subscription", "channel.raid", "channel.chat.notification", "channel.chat.message_moderation", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "channel.stream_marker", "channel.shoutout", "channel.shared_chat", "channel.chat_settings", "channel.moderator", "channel.vip", "channel.shield_mode", "channel.suspicious_user", "channel.unban_request", "channel.warning", "channel.chat.clear", "channel.chat.message_delete", "twitch.automod.message.hold", "twitch.automod.message.update",
     "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "channel.ban", "channel.unban", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed", "manual",
     "obs.connected", "obs.disconnected", "obs.streaming.started", "obs.streaming.stopped", "obs.recording.started", "obs.recording.stopped", "obs.scene.changed", "obs.event", "obs.vendor_event",
 }
@@ -2083,6 +2083,22 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                     raise ValueError("OBS event property must be a safe dotted property path.")
                 config["event_property"] = property_path
                 config["event_value"] = _bounded_text(config["event_value"], "OBS event property value", 512, allow_empty=True)
+        return config
+    if trigger_type == "sub_counter.rollover":
+        allowed = common | {"minimum_crossings", "maximum_crossings", "minimum_rollover_count"}
+        if set(config) - allowed:
+            raise ValueError("Sub-counter rollover trigger contains unsupported fields.")
+        for key in ("platform", "channel_id", "account_id", "actor_id"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", 256 if key != "platform" else 40)
+        for key in ("minimum_crossings", "maximum_crossings", "minimum_rollover_count"):
+            if key in config:
+                value = config[key]
+                if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 2_147_483_647:
+                    raise ValueError(f"Sub-counter {key} must be a positive bounded integer.")
+        if ("minimum_crossings" in config and "maximum_crossings" in config
+                and config["minimum_crossings"] > config["maximum_crossings"]):
+            raise ValueError("Minimum rollover crossings cannot exceed maximum crossings.")
         return config
     if trigger_type == "custom.event":
         if set(config) != {"event_name"}:
