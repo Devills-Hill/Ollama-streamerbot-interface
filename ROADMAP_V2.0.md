@@ -3821,3 +3821,9 @@
 
 - Added `core.arguments.get-or-empty`, a compact lookup operation that preserves present invocation argument values and writes an empty string only when the argument is absent.
 - Added definition registration, dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add argument copy with JSON fallback
+
+- Added `core.arguments.copy-or-default`, copying an invocation argument into an execution variable while applying a configured JSON fallback only when the argument is absent. Existing null, false, zero and empty-string values remain intact.
+- Added definition registration, dashboard JSON editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
