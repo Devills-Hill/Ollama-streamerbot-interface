@@ -519,12 +519,13 @@ class ActionQueueScheduler:
     def pause(self, queue_id: str = DEFAULT_QUEUE_ID, *, clear_pending: bool = False) -> int:
         """Pause admission atomically, optionally cancelling all pending jobs.
 
-        The pause flag and pending cancellation share the scheduler condition
-        lock, so no worker can dequeue another pending job between the two
-        operations. Running jobs are deliberately not interrupted.
+        The pause flag and pending dequeue share the scheduler condition lock,
+        so no worker can claim another pending job between those operations.
+        Durable cancellation is finalized outside the lock.
         """
         if type(clear_pending) is not bool:
             raise TypeError("clear_pending must be a boolean.")
+        cancelled_jobs: list[_Job] = []
         with self._condition:
             validated = self._validate_queue_id(queue_id)
             if validated == "all":
@@ -536,9 +537,7 @@ class ActionQueueScheduler:
                 targets = (queue,)
             for queue in targets:
                 queue.paused = True
-            cancelled = 0
             if clear_pending:
-                now = time.monotonic()
                 for queue in targets:
                     while queue.pending:
                         job_id = queue.pending.popleft()
@@ -546,18 +545,25 @@ class ActionQueueScheduler:
                         if job is None or job.status != "pending":
                             continue
                         job.cancellation.set()
-                        job.status = "cancelled"
-                        job.finished_at = now
-                        cancelled += 1
-                        if self._invocation_journal is not None:
-                            try:
-                                self._invocation_journal.record(
-                                    job.job_id, job.action_id, job.queue_id, "cancelled",
-                                )
-                            except BaseException:
-                                self._journal_degraded = True
+                        job.status = "finalizing"
+                        queue.running.add(job_id)
+                        cancelled_jobs.append(job)
             self._condition.notify_all()
-            return cancelled
+
+        for job in cancelled_jobs:
+            if self._invocation_journal is not None:
+                try:
+                    self._invocation_journal.record(
+                        job.job_id, job.action_id, job.queue_id, "cancelled",
+                    )
+                except BaseException:
+                    self._mark_journal_degraded()
+            with self._condition:
+                job.status = "cancelled"
+                job.finished_at = time.monotonic()
+                self._queues[job.queue_id].running.discard(job.job_id)
+                self._condition.notify_all()
+        return len(cancelled_jobs)
 
     def resume(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
         with self._condition:

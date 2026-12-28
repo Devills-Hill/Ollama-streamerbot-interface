@@ -596,6 +596,44 @@ class ActiveActionLookupTests(unittest.TestCase):
             scheduler.shutdown(cancel_pending=True, wait=True)
 
 
+    def test_pause_clear_pending_retains_capacity_and_scheduler_lock_during_journal(self):
+        class BlockingJournal:
+            def __init__(self):
+                self.cancel_entered = threading.Event()
+                self.release_cancel = threading.Event()
+            def record(self, job_id, action_id, queue_id, status):
+                if status == "cancelled":
+                    self.cancel_entered.set()
+                    if not self.release_cancel.wait(2):
+                        raise TimeoutError("test did not release cancellation journal")
+
+        journal = BlockingJournal()
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1,
+                                         invocation_journal=journal)
+        try:
+            job_id = scheduler.submit("pause-clear-action", lambda _cancel: None)
+            pause_thread = threading.Thread(
+                target=lambda: scheduler.pause("default", clear_pending=True)
+            )
+            pause_thread.start()
+            self.assertTrue(journal.cancel_entered.wait(1))
+            self.assertEqual(scheduler.snapshot()["queues"][0]["running"], 1)
+            self.assertEqual(
+                next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)["status"],
+                "finalizing",
+            )
+            # A second observer must acquire the condition while journal I/O blocks.
+            self.assertTrue(scheduler.is_action_active("pause-clear-action"))
+            with self.assertRaises(QueueFullError):
+                scheduler.submit("pause-clear-action", lambda _cancel: None)
+            journal.release_cancel.set()
+            pause_thread.join(2)
+            self.assertFalse(pause_thread.is_alive())
+            self.assertEqual(scheduler.snapshot()["queues"][0]["running"], 0)
+        finally:
+            journal.release_cancel.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_pending_cancel_retains_queue_capacity_until_journal_finishes(self):
         class BlockingJournal:
             def __init__(self):

@@ -1,3 +1,6 @@
+### Pause-and-clear cancellation lock safety
+- `pause(clear_pending=True)` now reserves queue capacity with a `finalizing` state, performs durable cancellation writes outside the scheduler condition lock, and publishes cancellation only after persistence. Added a blocking-journal regression for observer responsiveness and capacity reservation. Test added; not executed.
+
 ## 2026-12-28 — Retain queue slots during pending cancellation persistence
 
 - Pending jobs removed from the pending deque now occupy a running-slot reservation while their durable cancellation transition is being written. The reservation is released only after the terminal state is published, covering direct cancel, clear-pending, and shutdown cancellation paths.
