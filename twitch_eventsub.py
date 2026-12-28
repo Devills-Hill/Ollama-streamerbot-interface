@@ -3366,9 +3366,17 @@ class TwitchEventSubWebSocketClient:
                     raise ValueError("invalid_record")
                 timestamp, previous, current, category = (
                     item.get("at"), item.get("from"), item.get("to"), item.get("category"))
-                if (not all(isinstance(value, str) for value in (timestamp, previous, current, category))
-                        or len(timestamp) > 40 or len(previous) > 64 or len(current) > 64
+                if (not all(type(value) is str for value in (timestamp, previous, current, category))
+                        or not timestamp or len(timestamp) > 40
+                        or not previous or len(previous) > 64
+                        or not current or len(current) > 64
                         or category not in {"authorization", "connection", "recovered", "lifecycle", "transport", "state_change"}):
+                    raise ValueError("invalid_record")
+                try:
+                    parsed_timestamp = datetime.fromisoformat(timestamp)
+                except (TypeError, ValueError):
+                    raise ValueError("invalid_record") from None
+                if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
                     raise ValueError("invalid_record")
                 validated.append({"at": timestamp, "from": previous, "to": current, "category": category})
             transition_count = document.get("transition_count", len(validated))
