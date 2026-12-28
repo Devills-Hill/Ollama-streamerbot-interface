@@ -321,6 +321,47 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertIn("c" * 64, client._notification_persisted_fingerprints)
 
 
+
+    def test_initial_callback_exception_is_terminal_and_duplicate_is_suppressed(self):
+        import hashlib
+        from unittest.mock import patch
+        from provider_contracts import NormalizedEvent
+
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="123", account_id="456", actor_id="789",
+            occurred_at="2026-12-28T00:00:00Z", delivery_id="delivery-initial-error",
+            data={"user_name": "viewer"},
+        )
+        callback = Mock(side_effect=RuntimeError("ambiguous side effect"))
+        client = self.make_client(callback)
+        client.broadcaster_user_id = "123"
+        client.bot_user_id = "456"
+        client._last_activity = 0.0
+        client._clock = lambda: 1.0
+        frame = {
+            "metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.follow",
+            },
+            "payload": {},
+        }
+        fingerprint = hashlib.sha256(
+            event.deduplication_key.encode("utf-8")
+        ).hexdigest()
+
+        with patch("twitch_eventsub.normalize_follow_notification", return_value=event):
+            client._handle_frame(frame)
+            client._handle_frame(frame)
+
+        callback.assert_called_once_with(event)
+        self.assertEqual(client._notification_callback_errors, 1)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client._notification_duplicate_count, 1)
+        self.assertIn(event.deduplication_key, client._notification_delivery_ids)
+        self.assertIn(fingerprint, client._notification_persisted_fingerprints)
+        self.assertEqual(client._notification_pending_admissions, OrderedDict())
+
     def test_rejected_normalized_event_is_restored_before_retry_callback(self):
         import hashlib
         import json
