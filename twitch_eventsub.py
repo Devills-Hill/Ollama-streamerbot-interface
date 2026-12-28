@@ -6606,6 +6606,11 @@ class TwitchEventSubWebSocketClient:
                 retried_notifications = self._retry_pending_notification_admissions(
                     session_id=session_id, session_generation=session_generation,
                 )
+                # Admission callbacks are host code and may synchronously
+                # replace the session. Do not let this reader proceed to socket
+                # I/O or recovery scheduling after that handoff.
+                if not self._session_matches(session_id, session_generation):
+                    return
                 with self._notification_lock:
                     pending_notifications = len(self._notification_pending_admissions)
                 if pending_notifications and retried_notifications <= 0:
