@@ -1,3 +1,7 @@
+## 2026-12-28 — Simplified serialized Twitch event admission
+
+- Removed a redundant nested acquisition of the adapter's reentrant delivery lock. The generic callback now relies on the single outer critical section, keeping all event admission serialized with a simpler lock boundary. Existing regression coverage verifies callback execution occurs while the delivery lock is held; tests not executed.
+
 ## 2026-12-28 — Serialized Twitch event admission
 
 - All normalized Twitch events now pass through the adapter's delivery lock, including non-redemption lifecycle/chat events. This prevents those callbacks from interleaving with redemption admission and its durable journal commit. Added focused lock-ownership regression coverage; tests not executed.
