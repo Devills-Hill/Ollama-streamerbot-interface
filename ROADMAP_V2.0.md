@@ -1,3 +1,9 @@
+## 2026-12-28 — Support server-managed Twitch OAuth application credentials
+
+- Passed `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` from the private host `.env` into the backend container, matching the existing secure environment-credential reader. Operators can configure the Twitch developer application once without entering secrets in the dashboard.
+- Documented the two environment variables in `.env.example` and clarified that the dashboard credential editor is application-owner setup; account holders use the OAuth Connect buttons.
+- No credentials were added to the repository. Backend/browser verification remains pending.
+
 ## 2026-12-28 — Keep Twitch account connect actions accessible\n\n- Bot, broadcaster and moderator OAuth buttons remain clickable before Twitch application credentials are configured. Each action checks setup on click and guides the operator directly to the Client ID/Secret fields when setup is incomplete; buttons remain disabled only when the corresponding grant is already connected with its required scopes. Browser verification pending.\n\n## 2026-12-28 — Add a prominent Twitch connection entry point\n\n- Added a primary Connect to Twitch card at the top of Stream connection settings. It checks whether Twitch application credentials are configured, directs the operator to the credential fields when missing, and starts the existing bot-account OAuth flow when ready. It reports an existing bot grant and reminds the operator that broadcaster authorization is separate. Browser verification pending.\n\n## 2026-12-28 — Refresh Twitch cursor recency on checkpoint replay
 
 - Corrected LRU retention so replaying an active reward checkpoint refreshes its cursor position even when the pagination offset is unchanged, while avoiding a disk write when the cursor is already most-recently-used and its offset is unchanged. This prevents active rewards from being evicted merely because their offsets did not advance.
