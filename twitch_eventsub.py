@@ -5503,6 +5503,10 @@ class TwitchEventSubWebSocketClient:
             self.optional_subscription_status = {}
             self._optional_retry_state = {}
             self._optional_retry_family_cursor = ""
+            # A manual wakeup belongs to the retired session's retry registry.
+            # Clear it under the same lock used by the serve loop when consuming
+            # wakeups so it cannot leak into the replacement session.
+            self._optional_retry_wakeup.clear()
             # Registrations belong to one EventSub session only. Retaining
             # an old registry can make the new scheduler retry contracts that
             # are no longer configured (or whose client belongs to the old session).
