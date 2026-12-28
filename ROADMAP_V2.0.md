@@ -1,3 +1,11 @@
+## 2026-12-28 — Improve redemption queue page search feedback
+
+- Clarified that redemption search is scoped to the current cursor page, rather than implying it searches the entire queue.
+- Added a live visible/total match count and a one-click Clear search control.
+- Search matching now safely handles missing viewer names, logins, input and timestamps without throwing.
+- Selecting visible rows is disabled when the search has no matches or the active status is not the unfulfilled queue.
+- Updated dashboard script cache key. No browser tests executed.
+
 ## 2026-12-28 — Guard manual redemption status verification
 
 - The per-redemption Verify action now captures the queue generation, selected reward and status category.
