@@ -900,3 +900,22 @@ class TwitchRedemptionPendingRecoveryTests(unittest.TestCase):
                 with self.subTest(limit=limit):
                     with self.assertRaises(ValueError):
                         store.recover_pending_deliveries(limit=limit)
+
+
+class TwitchRedemptionRecoveryDiagnosticsTests(unittest.TestCase):
+    def test_recovery_reports_failure_categories_without_exposing_delivery_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            store.stage_pending_delivery(
+                kind="update", broadcaster_id="123", redemption_id="conflict",
+                reward_id="456", status="fulfilled", delivery_id="delivery-private",
+            )
+            store.record_creation(
+                broadcaster_id="123", redemption_id="conflict", reward_id="789",
+                status="unfulfilled", delivery_id="prior-delivery",
+            )
+            result = store.recover_pending_deliveries()
+            self.assertEqual(result["failed"], 1)
+            self.assertEqual(result["failure_types"], {"ValueError": 1})
+            self.assertEqual(result["remaining"], 1)
+            self.assertNotIn("delivery-private", str(result))
