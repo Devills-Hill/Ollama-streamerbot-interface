@@ -1,3 +1,6 @@
+### Clock-rollback-safe journal transitions
+- Ordinary invocation state transitions now preserve per-record timestamp order when the system clock moves backwards, matching startup recovery and acknowledgement behavior. Added a pending-to-running restart regression; test not executed.
+
 ### Strict exported archive verification
 - Archive verification now applies canonical idempotency-key and identifier validation before accepting checksummed exports. A recomputed checksum can no longer legitimize padded, control-bearing or unencodable identities. Added a verification regression; test not executed.
 

@@ -799,7 +799,7 @@ class ActionInvocationJournal:
                 if status not in allowed.get(existing["status"], set()):
                     raise ValueError("Invalid invocation state transition.")
                 existing["status"] = status
-                existing["updated_at"] = now
+                existing["updated_at"] = _monotonic_timestamp(now, existing["updated_at"])
             doc["revision"] += 1
             self._write(doc)
             if idempotency_key is not None or existing.get("idempotency_key"):

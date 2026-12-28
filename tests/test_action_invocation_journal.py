@@ -17,6 +17,24 @@ from pathlib import Path
 from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
+class JournalTransitionClockRollbackTests(unittest.TestCase):
+    def test_running_transition_survives_clock_rollback_and_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "journal.json"
+            journal = ActionInvocationJournal(path)
+            with patch.object(journal_module, "_now", return_value="2099-01-01T00:00:00.000Z"):
+                journal.record("clock-job", "action", "default", "pending")
+            with patch.object(journal_module, "_now", return_value="2000-01-01T00:00:00.000Z"):
+                journal.record("clock-job", "action", "default", "running")
+                recovered = ActionInvocationJournal(path)
+            record = next(item for item in recovered.snapshot()["records"]
+                          if item["job_id"] == "clock-job")
+            self.assertEqual(record["status"], "interrupted")
+            self.assertEqual(record["created_at"], "2099-01-01T00:00:00.000Z")
+            self.assertEqual(record["updated_at"], "2099-01-01T00:00:00.000Z")
+            self.assertEqual(recovered.snapshot()["status"], "healthy")
+
+
 class JournalIdentifierValidationTests(unittest.TestCase):
     def test_recovery_rejects_padded_action_and_queue_identifiers(self):
         for field in ("action_id", "queue_id"):
