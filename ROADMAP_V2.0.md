@@ -4866,3 +4866,11 @@
 - Runtime normalization now bounds named gift gifter IDs and rejects whitespace/control characters that could corrupt participant identity.
 - Optional gifter login/display-name values are validated when supplied while remaining optional for compatibility with existing normalized event producers.
 - Added malformed ID, login, display-name, and wrong-type regression cases. Tests added, not executed.
+
+
+## 2026-12-28 — Subscription lifecycle participant identity consistency
+
+- New-subscription, renewal, and subscription-end events now require the normalized actor ID to exactly match the provider payload subscriber ID.
+- Optional subscriber login/display-name values are validated consistently across lifecycle variants, rejecting malformed types, blank values, control characters, and oversized values.
+- Anonymous aggregate gifts retain their explicit no-gifter-identity path.
+- Added regression coverage for missing/mismatched lifecycle actors and malformed optional subscriber fields. Tests added, not executed.
