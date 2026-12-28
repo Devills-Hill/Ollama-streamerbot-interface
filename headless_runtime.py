@@ -697,6 +697,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "transport": {"transport": "eventsub", "state": "unavailable"},
                     "diagnostics_error": type(exc).__name__[:80],
                 }
+        # Keep the EventSub panel on the same live snapshot/event stream as
+        # the dashboard. The browser expects this dedicated key; publishing
+        # only `native_twitch` left the panel permanently in "Not available".
+        snapshot["native_twitch_eventsub"] = self.native_twitch_eventsub_diagnostics()
         dispatch_service = getattr(self, "command_redeem_dispatch", None)
         if dispatch_service is not None:
             try:
@@ -1275,25 +1279,43 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             adapter = self.native_twitch_adapter
             active = not self.stop_event.is_set() and adapter is not None
         if not active:
-            return {"available": False, "reason": "session_not_active",
-                    "state": self.native_twitch_state, "redemption_recovery": {
-                        "checkpoint_count": 0, "interrupted_count": 0,
-                        "resumed_count": 0, "rewards": [],
-                    }}
-        reader = getattr(adapter, "diagnostics", None)
-        if not callable(reader):
-            return {"available": False, "reason": "diagnostics_unavailable"}
-        try:
-            snapshot = reader()
-        except Exception:
-            return {"available": False, "reason": "diagnostics_unavailable"}
-        if not isinstance(snapshot, dict):
-            return {"available": False, "reason": "diagnostics_unavailable"}
-        return {"available": True, "state": snapshot.get("state", "unknown"),
-                "redemption_recovery": snapshot.get("redemption_recovery", {
+            return {
+                "available": False,
+                "reason": "session_not_active",
+                "state": self.native_twitch_state,
+                "detail": self.native_twitch_detail,
+                "redemption_recovery": {
                     "checkpoint_count": 0, "interrupted_count": 0,
                     "resumed_count": 0, "rewards": [],
-                })}
+                },
+            }
+        reader = getattr(adapter, "diagnostics", None)
+        if not callable(reader):
+            return {
+                "available": False, "reason": "diagnostics_unavailable",
+                "state": self.native_twitch_state, "detail": self.native_twitch_detail,
+            }
+        try:
+            snapshot = reader()
+        except Exception as exc:
+            return {
+                "available": False, "reason": "diagnostics_unavailable",
+                "state": self.native_twitch_state, "detail": type(exc).__name__[:80],
+            }
+        if not isinstance(snapshot, dict):
+            return {
+                "available": False, "reason": "diagnostics_unavailable",
+                "state": self.native_twitch_state, "detail": self.native_twitch_detail,
+            }
+        # The dashboard consumes the complete bounded EventSub diagnostic
+        # contract (required/optional subscriptions, retry state, history,
+        # socket health and notification metrics). Returning only state and
+        # redemption counters made a healthy diagnostics endpoint look empty.
+        return {
+            "available": True,
+            **snapshot,
+            "detail": self.native_twitch_detail,
+        }
 
     def recover_native_twitch_overflowed_redemptions(self) -> dict[str, Any]:
         """Reconcile reward-redemption EventSub overflow against Twitch Helix history."""
