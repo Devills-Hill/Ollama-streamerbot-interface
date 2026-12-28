@@ -852,8 +852,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                     raise ValueError("Twitch broadcaster ID must be numeric.")
             labels = config.get("labels")
             allowed = {"DrugsIntoxication", "SexualThemes", "ViolentGraphic", "Gambling", "MatureGame", "Profanity"}
-            if not isinstance(labels, dict) or not labels or len(labels) > len(allowed):
-                raise ValueError("At least one supported content-classification label state is required.")
+            if not isinstance(labels, dict) or len(labels) > len(allowed):
+                raise ValueError("Content-classification labels must be an object containing supported label states.")
             if any(key not in allowed or type(value) is not bool for key, value in labels.items()):
                 raise ValueError("Content-classification labels require supported IDs and boolean states.")
             if set(config) - {"broadcaster_id", "labels"}:
