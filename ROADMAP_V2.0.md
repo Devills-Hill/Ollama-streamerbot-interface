@@ -2948,3 +2948,9 @@
 
 - Registered the existing Negate and Square Root implementations in the Core executor allowlist. Both operations were already accepted by action validation and had regression tests, but were absent from the runtime registry, causing valid workflows to fail as unsupported.
 - Existing focused execution and registry tests cover successful and invalid inputs. Tests not executed.
+
+
+## 2026-12-28 — Restore typed Twitch events from rejected-delivery queue
+
+- Fixed a critical retry-path contract mismatch: EventSub callbacks receive `NormalizedEvent` objects, but the durable queue accepted only dictionaries and replayed dictionaries. Rejected Twitch notifications were therefore silently dropped instead of retained. The queue now stores a bounded JSON record and reconstructs the original `NormalizedEvent` before retry callbacks.
+- Added a focused regression covering event type, payload and provider-scoped delivery identity across retry. Test added, not executed.
