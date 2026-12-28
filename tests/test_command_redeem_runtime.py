@@ -140,6 +140,51 @@ class DispatchGateTests(unittest.TestCase):
             self.assertTrue(result[0], (permission, result))
             self.assertEqual(calls, [] if permission == "everyone" else [permission])
 
+    def test_numeric_policy_requires_bounded_builtin_integers(self):
+        class HostileInt(int):
+            def __lt__(self, _other):
+                raise AssertionError("numeric subclass comparison must not run")
+
+        invalid = (
+            True, -1, 86401, 1.5, "10", HostileInt(5),
+        )
+        for field in ("cooldown_seconds", "per_user_cooldown_seconds"):
+            for value in invalid:
+                with self.subTest(field=field, value=repr(value)):
+                    p = profile(**{field: value})
+                    self.assertEqual(DispatchGate().evaluate(p, {"user_id": "viewer"}, now=1),
+                                     (False, "invalid_policy"))
+                    self.assertEqual(DispatchGate().inspect(p, {"user_id": "viewer"}, now=1),
+                                     (False, "invalid_policy"))
+        for value in (True, 0, 121, 1.5, "2", HostileInt(2)):
+            with self.subTest(rate_limit=value):
+                p = profile(rate_limit_per_minute=value)
+                self.assertEqual(DispatchGate().evaluate(p, {}, now=1),
+                                 (False, "invalid_policy"))
+                self.assertEqual(DispatchGate().inspect(p, {}, now=1),
+                                 (False, "invalid_policy"))
+
+    def test_numeric_policy_accepts_documented_boundaries(self):
+        p = profile(cooldown_seconds=86400, per_user_cooldown_seconds=86400,
+                    rate_limit_per_minute=120)
+        self.assertEqual(DispatchGate().evaluate(p, {"user_id": "viewer"}, now=1),
+                         (True, "accepted"))
+        self.assertEqual(DispatchGate().inspect(p, {"user_id": "viewer"}, now=1),
+                         (True, "eligible"))
+
+    def test_timestamp_requires_builtin_numeric_type(self):
+        class HostileFloat(float):
+            def __float__(self):
+                raise AssertionError("float subclass must not be coerced")
+
+        gate = DispatchGate()
+        self.assertEqual(gate.evaluate(profile(), {}, now=True),
+                         (False, "invalid_policy"))
+        self.assertEqual(gate.evaluate(profile(), {}, now=HostileFloat(1.0)),
+                         (False, "invalid_policy"))
+        self.assertEqual(gate.inspect(profile(), {}, now=HostileFloat(1.0)),
+                         (False, "invalid_policy"))
+
     def test_dispatch_rejects_unsupported_and_non_string_modes(self):
         class HostileMode:
             def __eq__(self, _other):
