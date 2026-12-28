@@ -1113,6 +1113,36 @@ class TwitchHelixTests(unittest.TestCase):
                 with self.assertRaises(TwitchHelixRequestError):
                     self.client.get_creator_goals("123", "broadcaster-token")
 
+    def test_get_creator_goals_rejects_invalid_timestamp_text_and_numeric_bounds(self):
+        valid = {
+            "id": "goal-1", "broadcaster_id": "123", "type": "follower",
+            "description": "Reach 100 followers", "current_amount": 42,
+            "target_amount": 100, "created_at": "2026-12-27T00:00:00Z",
+        }
+        invalid = (
+            {"created_at": "not-a-date"},
+            {"created_at": "2026-12-27T00:00:00"},
+            {"description": "bad\\ntext"},
+            {"description": "bad\\ud800text"},
+            {"id": "bad\\x7fid"},
+            {"current_amount": -1},
+            {"current_amount": 2_147_483_648},
+            {"target_amount": 2_147_483_648},
+            {"target_amount": True},
+        )
+        for change in invalid:
+            with self.subTest(change=change):
+                self.response.payload = {"data": [{**valid, **change}]}
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_creator_goals("123", "broadcaster-token")
+                self.assertTrue(self.response.closed)
+
+    def test_get_creator_goals_rejects_control_characters_in_access_token(self):
+        for token in ("bad token", "bad\\ntoken", "bad\\x7ftoken"):
+            with self.subTest(token=repr(token)), self.assertRaises(ValueError):
+                self.client.get_creator_goals("123", token)
+        self.assertEqual(self.session.calls, [])
+
     def test_get_creator_goals_maps_authentication_and_permission_errors(self):
         for status, error in (
             (401, TwitchHelixAuthenticationError),
