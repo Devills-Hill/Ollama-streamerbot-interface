@@ -9108,6 +9108,35 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
             "old",
         )
 
+    def test_stale_optional_shutdown_error_does_not_stop_worker(self):
+        client = self._client(lambda: 100.0)
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "old"}},
+            },
+        }
+        client._optional_retry_state[("channel_follows", "channel.follow")] = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        replacement_claim = object()
+        def replace_then_shutdown(*_args, **_kwargs):
+            client._optional_retry_state[("channel_follows", "channel.follow")] = {
+                "attempts": 2, "next_retry_at": 500.0, "status": "scheduled",
+                "_claim_token": replacement_claim,
+            }
+            raise TwitchEventSubShutdownError("stale adapter shutdown")
+        with patch.object(client, "_subscribe_optional", side_effect=replace_then_shutdown):
+            client._retry_unavailable_optional_subscriptions()
+        self.assertIs(
+            client._optional_retry_state[("channel_follows", "channel.follow")]["_claim_token"],
+            replacement_claim,
+        )
+        self.assertEqual(client._optional_recovery_history, [])
+
     def test_optional_auth_failure_is_recorded_when_clock_fails_after_claim(self):
         clock_calls = []
         def clock():
