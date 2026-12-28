@@ -9015,17 +9015,25 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   return null;
  };
  document.addEventListener("keydown",event=>{
-  if(!(event.ctrlKey||event.metaKey)||event.altKey||event.shiftKey)return;
+  if(!(event.ctrlKey||event.metaKey)||event.altKey)return;
   const target=event.target;
   if(target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName||""))return;
   const heading=target?.closest?.("[data-editor-trigger-id],[data-editor-step-id],[data-trigger-id],.native-subaction-heading");
   if(!heading)return;
+  const key=event.key.toLowerCase();
+  if(event.shiftKey&&key!=="z")return;
   const action=selected();if(!action)return;
+  if(key==="z"||key==="y"){
+   event.preventDefault();
+   if(key==="y"||event.shiftKey)redoDraft();else undoDraft();
+   return;
+  }
+  if(event.shiftKey)return;
   const trigger=heading.hasAttribute("data-trigger-id")||heading.hasAttribute("data-editor-trigger-id"),kind=trigger?"trigger":"subaction";
   const id=trigger?(heading.dataset.triggerId||heading.dataset.editorTriggerId):(heading.dataset.stepId||heading.dataset.editorStepId);
   const location=findEditorItemLocation(trigger?action.triggers:action.subactions,id,kind);
   if(!location)return;
-  const key=event.key.toLowerCase();if(!["c","x","v"].includes(key))return;
+  if(!["c","x","v"].includes(key))return;
   const selector=trigger?"[data-trigger-id]":".native-subaction-heading",dataKey=trigger?"triggerId":"stepId";
   if(key==="v"){
    if(!state.clipboard||state.clipboard.kind!==kind)return;
