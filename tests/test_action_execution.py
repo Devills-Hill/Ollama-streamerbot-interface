@@ -67,6 +67,24 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(parent_frames, [{"signal": None}])
         self.assertIs(parent.metadata["_native_action_stop_requested"], False)
 
+    def test_root_execution_cleans_owned_metadata_after_unexpected_failure(self):
+        class ExplodingSteps(list):
+            def __iter__(self):
+                raise RuntimeError("unexpected iteration failure")
+
+        context = ExecutionContext()
+        definition = action([])
+        definition["subactions"] = ExplodingSteps()
+
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=context,
+        )
+
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "Action execution failed unexpectedly.")
+        self.assertNotIn("_native_action_execution_budget", context.metadata)
+        self.assertNotIn("_native_action_stop_requested", context.metadata)
+
     def test_engine_restores_nested_action_stack_after_executor_mutation(self):
         from action_execution import ExecutionBudget
 
