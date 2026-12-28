@@ -1,3 +1,8 @@
+## 2026-12-28 — Dashboard Commands & Redeems worker health
+
+- Added a read-only dashboard panel for the command/redeem dispatch service using the existing runtime snapshot. It exposes worker state/count, queue depth/capacity/drop count, worker errors, tracked profile count and history/dedupe persistence health without displaying profile identifiers or event payloads.
+- Added throttled refresh and bounded schema validation with text-only DOM rendering. Frontend tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Dashboard native Twitch runtime health panel
 
 - Added a read-only dashboard panel backed by the unified runtime snapshot. It surfaces EventSub connection state, redemption worker state/failures, admission/rejection/callback counters, pending notifications, overflow and delivery-storage status. The panel validates its input and renders values through text nodes; it does not expose raw event payloads or internal recovery details.

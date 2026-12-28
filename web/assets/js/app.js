@@ -2017,6 +2017,7 @@ function renderDashboardActivity(data){
  renderDashboardGpuTelemetry(data.gpu_telemetry,data.inference_gpu_uuids||[]);
  void window.LocalCastTwitchRecovery.refresh(api);
  void window.LocalCastTwitchHealth.refresh(api);
+ void window.LocalCastCommandRedeemHealth.refresh(api);
  renderDashboardAttention(runtime,llama,streamerbot,data.gpu_telemetry,data.inference_gpu_uuids||[]);
  const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("
 ")||"No runtime activity recorded yet.";
