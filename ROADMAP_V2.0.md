@@ -1,3 +1,8 @@
+## 2026-12-28 — Ignore superseded required-chat authorization failures
+
+- Required-chat recovery now treats a lost retry-claim token like a retired session when handling authentication failures. A provider response from a superseded attempt can no longer terminate the live socket worker even if the session itself remains current.
+- Updated the regression test to assert the replacement retry claim remains intact and the stale auth exception is ignored. Test added/updated, not executed in this remote editing session.
+
 ## 2026-12-28 — Publish optional recovery outcomes only for owned claims
 
 - Optional recovery now filters provider outcomes against opaque claim tokens immediately before publication. If a manual retry replaces a claim while the provider request is in flight, that event's stale result is excluded from family health aggregation and retry history; if every claim was replaced, the old batch publishes nothing.
