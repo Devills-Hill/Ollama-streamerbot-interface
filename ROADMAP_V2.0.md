@@ -1,3 +1,8 @@
+## 2026-12-28 — Discard stale required-chat failures before telemetry
+
+- Required-chat recovery now fences session generation and claim ownership immediately on the generic provider-failure path, before invoking the injected completion clock. Late failures from retired sessions can no longer trigger host telemetry callbacks or influence retry publication.
+- Added a regression test asserting a stale provider failure skips the clock and recovery history. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Fence optional recovery after provider return
 
 - Optional subscription recovery now revalidates the captured session ID and generation immediately after the subscription adapter returns, before interpreting or publishing its result. A late normal return from a retired adapter is discarded just like a late exception.
