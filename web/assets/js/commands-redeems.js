@@ -803,11 +803,23 @@ async function loadHistory(profileId,offset=0){
   (data.records||[]).forEach(item=>{const row=document.createElement("li");const labels={admitted:"Admitted",dispatched_to_handler:"Dispatched",output_blocked:"Output blocked",suppressed:"Suppressed",handler_failed:"Handler failed",rng_failed:"RNG failed",rng_unavailable:"RNG unavailable",reservation_lost:"Reservation lost",queue_full:"Queue full",duplicate:"Duplicate",invalid_profile:"Invalid profile",unmatched_or_ambiguous:"Unmatched / ambiguous"};row.textContent=String(item.occurred_at||"Unknown time")+" · "+(labels[item.outcome]||String(item.outcome||"Unknown outcome"))+" · event "+String(item.event_fingerprint||"Unavailable fingerprint");list.append(row);});
   applyHistorySearch();
   if(!list.children.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No retained history matches this filter.";panel.append(empty);}else panel.append(list);
-  const paging=document.createElement("div");paging.style.marginTop="8px";
-  const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous";previous.disabled=offset<=0;previous.onclick=()=>loadHistory(profileId,Math.max(0,offset-20));
-  const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next";next.disabled=!data.has_more;next.onclick=()=>loadHistory(profileId,offset+20);
-  const page=document.createElement("span");page.textContent=" Page "+(Math.floor(offset/20)+1)+" of "+Math.max(1,Math.ceil(data.matching/20))+" · "+data.matching+" matching / "+data.retained+" retained ";
-  paging.append(previous,page,next);panel.append(paging);
+  const pageSize=20;
+  const matching=Number.isSafeInteger(data.matching)&&data.matching>=0?data.matching:0;
+  const pageCount=Math.max(1,Math.ceil(matching/pageSize));
+  const currentPage=Math.min(pageCount,Math.floor(offset/pageSize)+1);
+  const lastOffset=Math.max(0,(pageCount-1)*pageSize);
+  const paging=document.createElement("div");paging.className="grid";paging.style.marginTop="8px";
+  const first=document.createElement("button");first.type="button";first.className="secondary";first.textContent="First";first.disabled=offset<=0;first.onclick=()=>loadHistory(profileId,0);
+  const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous";previous.disabled=offset<=0;previous.onclick=()=>loadHistory(profileId,Math.max(0,offset-pageSize));
+  const page=document.createElement("span");page.setAttribute("aria-live","polite");page.textContent=" Page "+currentPage+" of "+pageCount+" · "+matching+" matching / "+(Number.isSafeInteger(data.retained)?data.retained:0)+" retained ";
+  const jumpWrap=document.createElement("label");jumpWrap.textContent="Go to page ";
+  const jump=document.createElement("input");jump.type="number";jump.min="1";jump.max=String(pageCount);jump.step="1";jump.value=String(currentPage);jump.inputMode="numeric";jump.style.maxWidth="5em";
+  const go=document.createElement("button");go.type="button";go.className="secondary";go.textContent="Go";
+  const goToPage=()=>{const requested=Number(jump.value);if(!Number.isSafeInteger(requested)||requested<1||requested>pageCount){jump.setCustomValidity("Enter a page from 1 to "+pageCount+".");jump.reportValidity();return;}jump.setCustomValidity("");loadHistory(profileId,(requested-1)*pageSize);};
+  go.onclick=goToPage;jump.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();goToPage();}});
+  jumpWrap.append(jump);const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next";next.disabled=!data.has_more;next.onclick=()=>loadHistory(profileId,offset+pageSize);
+  const last=document.createElement("button");last.type="button";last.className="secondary";last.textContent="Last";last.disabled=offset>=lastOffset||matching===0;last.onclick=()=>loadHistory(profileId,lastOffset);
+  paging.append(first,previous,page,jumpWrap,go,next,last);panel.append(paging);
  }catch(error){if(currentLoad!==historyLoadToken)return;const failure=document.createElement("p");failure.textContent="History unavailable: "+error.message;panel.append(failure);}
 }
 async function refreshRedemptionStatus(){
