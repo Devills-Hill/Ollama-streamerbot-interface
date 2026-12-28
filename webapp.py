@@ -585,6 +585,15 @@ def safe_settings() -> dict:
             LOG.warning("Ignoring invalid stored setting: %s", key)
             continue
         cleaned[key] = value
+    # Persist the standalone-provider migration once, without discarding any
+    # unrelated or legacy user settings. Re-read under the settings lock so a
+    # concurrent editor's changes are preserved.
+    if raw.get("provider_mode") != "native_twitch" or raw.get("native_twitch_viewer_lookup_enabled") is not True:
+        with SETTINGS_LOCK:
+            latest = read_settings(strict=True)
+            latest["provider_mode"] = "native_twitch"
+            latest["native_twitch_viewer_lookup_enabled"] = True
+            atomic_save_settings(latest)
     return cleaned
 
 SETTING_BOUNDS = {
