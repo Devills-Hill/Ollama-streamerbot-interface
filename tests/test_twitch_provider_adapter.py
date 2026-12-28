@@ -3502,19 +3502,61 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(len(mapped["data"]["message"]["text"]), 500)
     def test_normalized_stream_lifecycle_event_maps_to_runtime_contract(self):
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
-        for kind, expected in (("stream.online", "StreamOnline"),
-                               ("stream.offline", "StreamOffline")):
+        common = {
+            "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel",
+            "stream_id": "stream-1",
+        }
+        online_at = "2026-12-23T12:00:00Z"
+        cases = (
+            ("stream.online", "StreamOnline", {
+                **common, "stream_type": "live", "started_at": online_at,
+            }, online_at),
+            ("stream.offline", "StreamOffline", dict(common), "2026-12-23T13:00:00Z"),
+        )
+        for kind, expected, data, occurred_at in cases:
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type=kind,
-                channel_id="channel-1", actor_id=None,
-                occurred_at="2026-12-23T12:00:00Z",
-                delivery_id="delivery-" + kind,
-                data={"broadcaster_user_id": "channel-1", "stream_id": "stream-1"},
+                channel_id="channel-1", account_id="channel-1", actor_id=None,
+                occurred_at=occurred_at, delivery_id="delivery-" + kind, data=data,
             )
             mapped = normalized_twitch_event_to_runtime(event)
             self.assertEqual(mapped["type"], expected)
             self.assertEqual(mapped["data"]["meta"]["provider"], "twitch")
             self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
+            self.assertEqual(mapped["data"]["stream"], data)
+
+    def test_normalized_stream_lifecycle_rejects_invalid_identity_and_timestamps(self):
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        base = {
+            "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel",
+            "stream_id": "stream-1",
+            "stream_type": "live",
+            "started_at": "2026-12-23T12:00:00Z",
+        }
+        cases = (
+            ("stream.online", {**base, "broadcaster_user_id": "other"}, "2026-12-23T12:00:00Z"),
+            ("stream.online", {**base, "stream_id": ""}, "2026-12-23T12:00:00Z"),
+            ("stream.online", {**base, "stream_type": "unknown"}, "2026-12-23T12:00:00Z"),
+            ("stream.online", {**base, "broadcaster_user_login": "bad\x01login"}, "2026-12-23T12:00:00Z"),
+            ("stream.online", {**base, "started_at": "2026-12-23T12:00:00"}, "2026-12-23T12:00:00"),
+            ("stream.online", {**base, "started_at": "2026-12-23T12:00:00Z"},
+             "2026-12-23T12:01:00Z"),
+            ("stream.offline", {k: v for k, v in base.items() if k not in {"stream_type", "started_at"}},
+             "2026-12-23T13:00:00"),
+            ("stream.offline", base, "2026-12-23T13:00:00Z"),
+        )
+        for kind, data, occurred_at in cases:
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type=kind,
+                channel_id="channel-1", account_id="channel-1", actor_id=None,
+                occurred_at=occurred_at, delivery_id="invalid-" + kind, data=data,
+            )
+            with self.subTest(kind=kind, data=data), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(event)
 
     def test_account_scoped_actor_identity_flows_into_runtime_user(self):
         event = NormalizedEvent(
