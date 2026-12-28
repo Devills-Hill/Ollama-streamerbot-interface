@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep reconciliation health indicators fail-closed
+
+- Missing, malformed, or array-shaped reconciliation snapshots now explicitly mark the dashboard indicator degraded instead of leaving a previous healthy state visible. Unknown state values also map to degraded, and the rendered summary is reflected in the element's accessible label.
+- Added a UI contract regression for fail-closed health rendering. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Improve reconciliation health timestamps and state semantics
 
 - Dashboard now formats valid last/next run timestamps in the viewer's locale, safely falling back for malformed values. It also distinguishes stopped, pending/waiting/syncing, and stopping health states rather than marking every non-healthy state as unknown.
