@@ -90,3 +90,17 @@ test("right-click trigger menu uses catalogue categories instead of trigger name
   assert.ok(dashboard.includes("option.dataset.category=item.category"),
     "trigger options must retain catalogue category metadata");
 });
+
+
+test("right-click sub-action menu builds nested service categories", () => {
+  const menuStart = dashboard.indexOf("const openActionContextMenu=");
+  const menuEnd = dashboard.indexOf("const selected=()=>", menuStart);
+  const menu = menuStart >= 0 && menuEnd > menuStart ? dashboard.slice(menuStart, menuEnd) : "";
+  assert.notEqual(menu, "", "action context menu must be discoverable");
+  assert.ok(menu.includes("subcategory"), "menu must support nested subcategories");
+  assert.ok(menu.includes('twitch:{chat:"Chat",channel:"Channel",channel_points:"Channel Points",moderation:"Moderation"'),
+    "Twitch sub-actions must be separated by service area");
+  assert.ok(menu.includes('core:{variables:"Variables",json:"JSON",text:"Text",arguments:"Arguments"}'),
+    "Core utilities must be grouped by data type");
+  assert.ok(menu.includes('make("details")'), "nested groups must be collapsible");
+});
