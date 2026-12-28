@@ -6837,6 +6837,23 @@ class TwitchPollEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["total_votes"],6)
         self.assertEqual(event.data["choices"][0]["id"],"a")
 
+    def test_poll_status_must_match_lifecycle_notification(self):
+        from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
+        frame = self.poll_frame("channel.poll.begin")
+        frame["payload"]["event"]["status"] = "COMPLETED"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame, broadcaster_user_id="123")
+        frame = self.poll_frame("channel.poll.progress")
+        frame["payload"]["event"]["status"] = "ARCHIVED"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame, broadcaster_user_id="123")
+        frame = self.poll_frame("channel.poll.end")
+        frame["payload"]["event"]["status"] = "ACTIVE"
+        frame["payload"]["event"]["ended_at"] = "2026-12-27T00:05:00Z"
+        frame["payload"]["event"]["winning_vote_id"] = "a"
+        self.assertEqual(normalize_poll_notification(frame, broadcaster_user_id="123").event_type,
+                         "channel.poll.end")
+
     def test_poll_voting_amount_must_match_enabled_state(self):
         from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
         frame = self.poll_frame()
