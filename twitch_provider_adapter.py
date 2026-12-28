@@ -1753,21 +1753,29 @@ class NativeTwitchProviderAdapter:
                     [] if helix_result_valid else ["helix_reconciliation"]
                 )
                 overflow_result = recovery_results.get("overflow_recovery", {})
-                if (not isinstance(overflow_result, dict)
+                overflow_reason = (
+                    overflow_result.get("reason") if type(overflow_result) is dict else None
+                )
+                if (type(overflow_result) is not dict
                         or overflow_result.get("partial") is True
-                        or overflow_result.get("reason") not in {
+                        or type(overflow_reason) is not str
+                        or overflow_reason not in {
                             "completed", "no_recoverable_overflow",
                         }):
                     recovery_issues.append("overflow_recovery")
                 pending_result = recovery_results.get("pending_delivery_recovery", {})
+                pending_reason = (
+                    pending_result.get("reason") if type(pending_result) is dict else None
+                )
                 pending_count = (
-                    pending_result.get("pending") if isinstance(pending_result, dict) else None
+                    pending_result.get("pending") if type(pending_result) is dict else None
                 )
                 retried_count = (
-                    pending_result.get("retried") if isinstance(pending_result, dict) else None
+                    pending_result.get("retried") if type(pending_result) is dict else None
                 )
-                if (not isinstance(pending_result, dict)
-                        or pending_result.get("reason") not in {"completed", "drained"}
+                if (type(pending_result) is not dict
+                        or type(pending_reason) is not str
+                        or pending_reason not in {"completed", "drained"}
                         or type(pending_count) is not int or pending_count < 0
                         or type(retried_count) is not int or retried_count < 0
                         or pending_count > 0):
