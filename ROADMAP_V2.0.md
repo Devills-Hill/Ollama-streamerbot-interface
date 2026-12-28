@@ -5155,3 +5155,9 @@
 - Restored the missing `core.arguments.get-or-empty` and `core.arguments.copy-or-default` executor implementations referenced by the Core registry.
 - Both operations validate their configuration, respect cancellation, and report whether the source argument existed; missing values use the documented empty/default fallback.
 - Host runtime verification pending; tests not executed.
+
+
+### Extended Twitch chat-notification Action variables
+- Added typed Action variables for watch-streak notices (`watchStreak`, `watchStreakTotal`), modiversary notices (moderator identity and months), and gifted-drops summaries (campaign, gifter identity and total).
+- Optional numeric and user identity fields are validated before projection; invalid values are omitted.
+- Added focused regression coverage for all three notice families and invalid optional values. Tests added, not executed.
