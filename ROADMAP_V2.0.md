@@ -1,3 +1,7 @@
+## 2026-12-28 — Keep optional EventSub authorization recovery diagnosable when clocks fail
+
+- Optional-contract authorization failures now publish blocked retry state and recovery history using the scheduler's already-validated timestamp, without making additional injected-clock calls while holding the status lock. This prevents a secondary clock exception from masking the terminal auth error or leaving claimed contracts stuck as running. Added a focused regression test; tests not executed.
+
 ## 2026-12-28 — Make authorization-revocation shutdown atomic
 
 - Held the session ownership lock across the successful authorization-revocation state publication and stop request, closing a race where replacement-session initialization could otherwise be stopped by the retiring generation. Added a focused lock-boundary regression test; tests not executed.
