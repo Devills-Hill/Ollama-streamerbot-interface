@@ -5991,3 +5991,24 @@ class NativeTwitchRecentFollowersActionTests(unittest.TestCase):
                 self.assertFalse(context.variables.lookup("twitchRecentSubscribersFound").value)
             finally:
                 service.shutdown()
+
+
+class NativeActionServiceSharedStoreTests(unittest.TestCase):
+    def test_injected_application_stores_are_shared_with_native_actions(self):
+        from membership_groups import MembershipGroupStore
+        from sub_counter import SubCounterStore
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            groups = MembershipGroupStore(root / "membership_groups.json")
+            counters = SubCounterStore(root / "sub_counters.json")
+            service = NativeActionService(
+                ActionDefinitionStore(root / "actions.json"),
+                ActionExecutionHistoryStore(root / "history.json"),
+                membership_group_store=groups,
+                sub_counter_store=counters,
+            )
+            try:
+                self.assertIs(service.membership_group_store, groups)
+                self.assertIs(service.sub_counter_store, counters)
+            finally:
+                service.shutdown()
