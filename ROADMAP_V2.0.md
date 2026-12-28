@@ -1,3 +1,10 @@
+## 2026-12-28 — Guard reward deletion against account/selection changes
+
+- Native reward deletion now captures the editor generation, broadcaster and reward identity before the write.
+- Late success/error/reconciliation responses cannot clear or overwrite a newly selected reward or a different broadcaster's editor state.
+- Catalog reconciliation remains authoritative for uncertain delete acknowledgements; confirmed deletion clears the old selection only while its original context is still active.
+- Updated dashboard script cache key. No browser test runner executed.
+
 ## 2026-12-28 — Verify full Twitch reward settings after uncertain writes
 
 - Reward create/update acknowledgement recovery now compares the complete requested Twitch reward configuration, including per-stream/per-user limits, global cooldown, enabled/input/queue settings, background color and pause state.
