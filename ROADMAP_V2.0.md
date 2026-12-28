@@ -6427,3 +6427,7 @@
 ### Twitch 429 fallback cooldown
 - When Twitch explicitly rejects a chat send with HTTP 429 but omits valid `Retry-After` and `Ratelimit-Reset` timing, the sender now applies a one-second local cooldown. This avoids an immediate retry storm while keeping the fallback short; valid provider timing remains authoritative.
 - Updated regression coverage for malformed and unbounded timing headers to assert the bounded fallback and active cooldown. Test added; not executed in this remote GitHub editing session.
+
+### Confirmed Twitch send acknowledgement hardening
+- A confirmed `is_sent: true` response remains a successful delivery even if Twitch returns a malformed optional `message_id` (control characters, invalid Unicode surrogate, wrong type, empty, or oversized). Such IDs are discarded rather than allowing `DeliveryResult` validation to raise after the public message has already been sent.
+- Added regression coverage for malformed optional IDs while asserting the result remains `sent`. Test added; not executed in this remote GitHub editing session.
