@@ -3931,3 +3931,7 @@
 
 - Added `core.variables.get-or-default`, copying a current/inherited execution variable into a destination and applying a JSON fallback only when the source is absent. Existing null, false, zero and empty-string values remain intact.
 - Added definition registration, dashboard JSON editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-28 — Require plain profile records for Twitch chat command resolution
+
+- Native Twitch chat command matching now ignores custom dictionary subclasses before inspecting profile fields, matching the strict record boundary already applied to reward resolution. Added a regression proving custom mapping methods are never invoked and no event is queued. Test added; not executed in the remote-only workflow.
