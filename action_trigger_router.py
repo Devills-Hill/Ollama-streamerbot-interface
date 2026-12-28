@@ -3548,12 +3548,28 @@ class NativeActionTriggerRouter:
                         candidate_subtype = event.data.get("event_type")
                         if isinstance(candidate_subtype, str):
                             subscription_subtype = candidate_subtype
-                    if subscription_subtype in {
+                    subscription_event_types = {
                         "channel.subscribe", "channel.subscription.gift",
+                        "channel.subscription.community_gift",
                         "channel.subscription.message", "channel.subscription.end",
-                    }:
+                        "channel.subscription.gift_upgrade",
+                        "channel.subscription.prime_upgrade",
+                    }
+                    if subscription_subtype in subscription_event_types:
                         subscription_fields["subscriptionEventType"] = subscription_subtype
-                        subscription_fields["isGift"] = subscription_subtype == "channel.subscription.gift"
+                    if subscription_subtype in {
+                        "channel.subscription.gift", "channel.subscription.community_gift",
+                    }:
+                        subscription_fields["isGift"] = True
+                    elif subscription_subtype in {
+                        "channel.subscription.gift_upgrade", "channel.subscription.prime_upgrade",
+                    }:
+                        subscription_fields["isGiftUpgrade"] = (
+                            subscription_subtype == "channel.subscription.gift_upgrade"
+                        )
+                        subscription_fields["isPrimeUpgrade"] = (
+                            subscription_subtype == "channel.subscription.prime_upgrade"
+                        )
                     if isinstance(tier, str) and tier in tier_labels:
                         subscription_fields["tier"] = tier_labels[tier]
                         subscription_fields["subscriptionTier"] = int(tier)
