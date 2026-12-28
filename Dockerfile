@@ -13,6 +13,7 @@ COPY action_reference_catalog.py action_local_signals.py action_quotes.py action
 COPY VERSION CHANGELOG.md /app/
 COPY data/reference /app/data/reference
 COPY web /app/web
+COPY tests /app/tests
 RUN useradd --system --uid 10001 --create-home appuser \
     && mkdir -p /data /models \
     && chown -R appuser:appuser /app /data /models
