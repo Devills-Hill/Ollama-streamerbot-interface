@@ -2152,8 +2152,17 @@ class TwitchChannelTagsDefinitionTests(unittest.TestCase):
             validate_action_definition(item)["subactions"][0]["config"],
             {"broadcaster_id": "123", "tags": ["English", "Cozy"]},
         )
+        clear_tags = sample_action()
+        clear_tags["subactions"] = [{
+            "id": "set-tags", "type": "twitch.channel.set_tags", "enabled": True,
+            "config": {"tags": []},
+        }]
+        self.assertEqual(
+            validate_action_definition(clear_tags)["subactions"][0]["config"],
+            {"tags": []},
+        )
         for config in (
-            {"tags": []}, {"tags": [" "]}, {"tags": ["x" * 26]},
+            {"tags": [" "]}, {"tags": ["x" * 26]},
             {"tags": ["English", "english"]}, {"tags": ["one"] * 11},
             {"tags": ["bad\\nvalue"]}, {"tags": ["ok"], "extra": True},
             {"broadcaster_id": "bad", "tags": ["ok"]},
