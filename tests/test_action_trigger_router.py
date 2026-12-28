@@ -568,6 +568,40 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(args["firstArgument"], "play")
         self.assertEqual(args["lastArgument"], "Discovery Album")
 
+    def test_chat_command_projects_named_and_positional_arguments(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-named-arguments",
+            data={"text": '!song play artist="Daft Punk" album="Discovery Album" limit=3'},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("named", "chat.command", config={"command": "!song"}),
+        ])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments.snapshot()
+        self.assertEqual(args["namedArguments"], {
+            "artist": "Daft Punk", "album": "Discovery Album", "limit": "3",
+        })
+        self.assertEqual(args["namedArgumentCount"], 3)
+        self.assertEqual(args["namedArgumentKeys"], ["artist", "album", "limit"])
+        self.assertEqual(args["positionalArguments"], ["play"])
+        self.assertEqual(args["positionalArgumentCount"], 1)
+        self.assertEqual(args["argumentCount"], 4)
+
+    def test_chat_command_keeps_non_key_value_tokens_positional(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-mixed-arguments",
+            data={"text": "!song artist= Daft Punk key:value =bad"},
+        )
+        args = NativeActionTriggerRouter().route(event, [
+            action("mixed", "chat.command", config={"command": "!song"}),
+        ])[0][1].arguments.snapshot()
+        self.assertEqual(args["namedArguments"], {"artist": ""})
+        self.assertEqual(args["positionalArguments"], ["Daft", "Punk", "key:value", "=bad"])
+
     def test_chat_command_rejects_unterminated_quoted_arguments(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
