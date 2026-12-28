@@ -3702,3 +3702,8 @@
 ## 2026-12-28 — Bound skipped Native Action branch traversal
 
 - Flow-stop and loop-control skip recording now traverses nested branches iteratively and caps emitted skipped-step history to the remaining action step budget. Malformed non-string identifiers/types are normalized safely rather than stringifying arbitrary objects. Added a 1,500-level nested-branch regression with a bounded history assertion. Test added, not executed.
+
+
+## 2026-12-28 — Validate Native Action progress labels
+
+- Progress events now accept step IDs, names, and action IDs only when they are strings, avoiding arbitrary object stringification in the execution worker. Added a regression using labels whose string conversion raises. Test added, not executed.
