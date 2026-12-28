@@ -10632,10 +10632,10 @@ Each component replacement is individually atomic with its own evidence preserva
     finally{archiveReviewButton.disabled=false}
    });
    archiveHistorySection.append(archiveReviewButton,archiveReviewStatus);
-   const archiveExportButton=document.createElement("button");archiveExportButton.type="button";archiveExportButton.textContent="Export filtered review evidence (JSON)";
+   const historyEvidenceExportButton=document.createElement("button");historyEvidenceExportButton.type="button";historyEvidenceExportButton.textContent="Export filtered review evidence (JSON)";
    const archiveExportStatus=document.createElement("p");archiveExportStatus.className="muted";
-   archiveExportButton.addEventListener("click",async()=>{
-    archiveExportButton.disabled=true;archiveExportStatus.textContent="Verifying and preparing filtered evidence export…";
+   historyEvidenceExportButton.addEventListener("click",async()=>{
+    historyEvidenceExportButton.disabled=true;archiveExportStatus.textContent="Verifying and preparing filtered evidence export…";
     try{
      const params=new URLSearchParams({status:statusFilter.value,assessment:assessmentFilter.value});
      const evidence=await api("/api/v1/actions/invocations/idempotency-archive/history/export?"+params.toString());
@@ -10645,9 +10645,9 @@ Each component replacement is individually atomic with its own evidence preserva
      document.body.append(link);link.click();link.remove();URL.revokeObjectURL(objectUrl);
      archiveExportStatus.textContent="Exported "+evidence.record_count+" archive-only records and "+evidence.operator_assessments.length+" separate operator assessment(s). Archive and audit evidence remain unchanged.";
     }catch(error){archiveExportStatus.textContent="Export failed: "+error.message;}
-    finally{archiveExportButton.disabled=false;}
+    finally{historyEvidenceExportButton.disabled=false;}
    });
-   archiveHistorySection.append(archiveExportButton,archiveExportStatus);
+   archiveHistorySection.append(historyEvidenceExportButton,archiveExportStatus);
    const reviewExportFile=document.createElement("input");reviewExportFile.type="file";reviewExportFile.accept="application/json,.json";reviewExportFile.setAttribute("aria-label","Select an archive-only review evidence export to verify");
    const auditEvidenceFile=document.createElement("input");auditEvidenceFile.type="file";auditEvidenceFile.accept="application/json,.json";auditEvidenceFile.setAttribute("aria-label","Select a separately exported recovery audit chain");
    const auditEvidenceExportButton=document.createElement("button");auditEvidenceExportButton.type="button";auditEvidenceExportButton.className="secondary";auditEvidenceExportButton.textContent="Export recovery audit evidence";
