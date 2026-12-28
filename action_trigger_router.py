@@ -3758,7 +3758,14 @@ class NativeActionTriggerRouter:
                         months_subscribed = event.data.get("cumulative_months")
                         if type(months_subscribed) is int and months_subscribed >= 0:
                             subscription_fields["monthsSubscribed"] = months_subscribed
-                    if event.event_type == "channel.subscription.gift":
+                    if event.event_type in {
+                        "channel.subscription.gift",
+                        "channel.subscription.community_gift",
+                    }:
+                        # Both gift-batch EventSub variants carry the gift
+                        # count, cumulative channel total and anonymity flag.
+                        # The event actor is the gifter; Twitch does not supply
+                        # an individual recipient for a community gift batch.
                         anonymous = event.data.get("is_anonymous")
                         gifts = event.data.get("total")
                         cumulative_gifts = event.data.get("cumulative_total")
