@@ -7,6 +7,15 @@
 <link rel="stylesheet" href="/assets/css/tokens.css?v=20261217-73">
 <link rel="stylesheet" href="/assets/css/app.css?v=20261220-147">
 <link rel="stylesheet" href="/assets/css/settings-search.css?v=20261217-73">
+<style>
+/* Actions editor: retain the Streamer.bot two-pane workbench on wide screens,
+   and stack panes on narrow screens without changing editor control IDs. */
+@media(max-width:900px){
+ .actions-workbench{grid-template-columns:minmax(0,1fr)!important}
+ .actions-workbench-detail{grid-template-rows:auto auto!important}
+ .actions-workbench-detail>section{min-width:0}
+}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
