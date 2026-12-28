@@ -656,8 +656,12 @@ class NativeDispatchService:
             if (type(chatter_login) is not str
                     or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", chatter_login)):
                 return False, "invalid_actor_login"
+            message_id = data.get("message_id")
+            if message_id is not None and not _valid_delivery_identity(message_id):
+                return False, "invalid_message_identity"
             context = {
                 "channel": channel_id, "user_id": data.get("user_id"),
+                "message_id": message_id,
                 "user": data.get("user_name", data.get("user", "")),
                 "user_name": data.get("user_name", data.get("user", "")),
                 "user_login": chatter_login,
@@ -745,6 +749,9 @@ class NativeDispatchService:
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in display_name)):
             return False, "invalid_actor_name"
+        message_id = context.get("message_id")
+        if message_id is not None and not _valid_delivery_identity(message_id):
+            return False, "invalid_message_identity"
         user_login = context.get("user_login", "")
         if (type(user_login) is not str or len(user_login) > 25
                 or (user_login and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", user_login))):
@@ -793,6 +800,8 @@ class NativeDispatchService:
             "input": _normalize_untrusted_input(parts[1]) if len(parts) > 1 else "",
             "provider_delivery_id": provider_delivery_id.strip(),
         })
+        if message_id is not None:
+            event_context["message_id"] = message_id
         return self.submit(provider_delivery_id.strip(), matches[0], event_context)
 
     def submit_twitch_reward_event(self, provider_delivery_id: str, reward: Any,
