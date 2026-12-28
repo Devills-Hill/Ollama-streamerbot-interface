@@ -106,6 +106,37 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             self.assertEqual(client._connection_history_storage_status, "degraded")
             self.assertEqual(client._notification_pending_admissions, OrderedDict())
 
+    def test_pending_recovery_rejects_malformed_typed_retry_envelope(self):
+        import hashlib
+        import json
+        import tempfile
+        from pathlib import Path
+        event = {
+            "__eventsub_retry_record__": {
+                "kind": "normalized_event",
+                "payload": {"event_type": "channel.follow", "data": {}},
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_text(json.dumps({
+                "schema_version": 5, "transition_count": 0, "records": [],
+                "notification_metrics": {}, "delivery_fingerprints": [],
+                "pending_notification_admissions": [{
+                    "delivery_id": "delivery-malformed", "event": event,
+                    "fingerprint": hashlib.sha256(b"delivery-malformed").hexdigest(),
+                }],
+                "optional_recovery_history_archive": [],
+            }), encoding="utf-8")
+            client = object.__new__(TwitchEventSubWebSocketClient)
+            client._connection_history_path = path
+            client._notification_pending_admission_limit = 64
+            client._notification_persisted_deduplication_limit = 512
+            client._load_connection_history()
+            self.assertEqual(client._connection_history_storage_status, "degraded")
+            self.assertEqual(client._connection_history_storage_error, "invalid_record")
+            self.assertEqual(client._notification_pending_admissions, OrderedDict())
+
     def test_explicit_rejection_retries_and_promotes_delivery_to_dedupe(self):
         event = Mock()
         attempts = []
