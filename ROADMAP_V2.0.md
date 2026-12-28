@@ -1,3 +1,7 @@
+### Preserve provider origin through manual retries
+- Explicitly confirmed retries inherit the original job's provider event type, keeping the execution trace intact across failed attempts.
+- Regression coverage now asserts the retried job retains its original `channel.chat.message` origin. Tests added but not executed in this remote editing session.
+
 ### Trace Native Actions executions to provider events
 - Native action queue records now retain the bounded provider event type that admitted each invocation, with strict validation and no chat message contents or delivery identifiers exposed.
 - Actions dashboard active executions and recent terminal outcomes display the source event type, making Twitch trigger-to-execution tracing actionable.
