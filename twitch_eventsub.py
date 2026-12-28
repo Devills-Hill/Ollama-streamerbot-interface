@@ -3424,7 +3424,7 @@ class TwitchEventSubWebSocketClient:
                 raise ValueError("invalid_document")
             validated_overflow_last_seen = {}
             for event_type, timestamp in overflow_last_seen.items():
-                if (not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                if (type(event_type) is not str or not 1 <= len(event_type) <= 128
                         or not event_type.isascii()
                         or any(ord(char) < 33 or ord(char) > 126 for char in event_type)
                         or type(timestamp) is not int
@@ -3433,10 +3433,10 @@ class TwitchEventSubWebSocketClient:
                 validated_overflow_last_seen[event_type] = timestamp
             validated_overflow_first_seen = {}
             for event_type, timestamp in overflow_first_seen.items():
-                if (not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                if (type(event_type) is not str or not 1 <= len(event_type) <= 128
                         or not event_type.isascii()
                         or any(ord(char) < 33 or ord(char) > 126 for char in event_type)
-                        or isinstance(timestamp, bool) or not isinstance(timestamp, int)
+                        or type(timestamp) is not int
                         or not 0 <= timestamp <= 2**31 - 1):
                     raise ValueError("invalid_document")
                 validated_overflow_first_seen[event_type] = timestamp
@@ -3467,7 +3467,7 @@ class TwitchEventSubWebSocketClient:
             pending_admission_bytes = 0
             seen_delivery_ids = set()
             for item in pending_admissions:
-                if not isinstance(item, dict):
+                if type(item) is not dict:
                     raise ValueError("invalid_record")
                 delivery_id, fingerprint, event = item.get("delivery_id"), item.get("fingerprint"), item.get("event")
                 if (type(delivery_id) is not str or not 1 <= len(delivery_id) <= 256
@@ -3527,7 +3527,7 @@ class TwitchEventSubWebSocketClient:
                     "at": float(at), "recorded_at": float(recorded_at), "duration_ms": float(duration),
                 })
             required_history = document.get("required_chat_recovery_history", []) if schema_version >= 8 else []
-            if not isinstance(required_history, list) or len(required_history) > 32:
+            if type(required_history) is not list or len(required_history) > 32:
                 raise ValueError("invalid_document")
             validated_required_history = []
             for item in required_history:
