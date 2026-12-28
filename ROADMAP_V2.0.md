@@ -4705,3 +4705,11 @@
 - Fixed the native subscription trigger's `event_types` allowlist so community gifts and paid/Prime gift upgrades can be selected explicitly, matching the lifecycle aliases already routed by the runtime.
 - Added regression coverage for all seven supported subscription lifecycle variants and rejection of unknown variants.
 - Also added action-service coverage proving provider delivery identity suppresses a replay across subscription event-type aliases. Tests added, not executed.
+
+
+## 2026-12-28 — Subscription gift and recipient filters
+
+- Subscription trigger matching now recognizes all supported lifecycle aliases consistently, including community gifts and paid/Prime upgrade aliases.
+- Gift-status matching classifies gift and upgrade variants as gift-related events while preserving explicit provider `is_gift` consistency checks.
+- Added recipient ID/login/display-name filters against the structured subscription recipient payload, with strict configuration validation and fail-closed behavior.
+- Added regression coverage for gift-status/tier combinations, recipient identity matching/mismatches, and malformed recipient filters. Tests added, not executed.
