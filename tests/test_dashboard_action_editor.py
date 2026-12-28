@@ -423,3 +423,9 @@ def test_core_reference_browser_is_separate_and_explicitly_non_executable():
     assert 'loadCoreReferenceCategories' in app
     assert 'item.execution_status!=="reference_only"' in app
     assert 'renderCoreReferenceResults(result.records)' in app
+
+
+def test_core_reference_browser_allows_retry_after_initial_catalogue_failure():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'delete coreReferenceRoot.dataset.loaded' in app
+    assert 'if(!event.target.open||coreReferenceRoot?.dataset.loaded)return;' in app
