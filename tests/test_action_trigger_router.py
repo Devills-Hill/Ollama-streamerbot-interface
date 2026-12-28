@@ -8561,3 +8561,31 @@ class TwitchCommunityGiftParticipantRoleTests(unittest.TestCase):
             "type": "channel.subscription", "enabled": True,
             "config": {"subscriber_user_id": "gifter-7"},
         }, event))
+
+
+class TwitchPayItForwardNotificationTests(unittest.TestCase):
+    def test_dedicated_pay_it_forward_trigger_matches_native_notice_types(self):
+        router = NativeActionTriggerRouter()
+        for index, notice_type in enumerate(("community_pay_it_forward", "shared_chat_pay_it_forward")):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.chat.notification", channel_id="100",
+                account_id="100", occurred_at="2026-12-28T14:00:00Z",
+                delivery_id=f"pay-it-forward-{index}",
+                data={"notice_type": notice_type, "chatter_user_id": "200"})
+            self.assertTrue(router._matches({
+                "type": "channel.subscription.pay_it_forward", "enabled": True,
+                "config": {}}, event))
+            self.assertTrue(router._matches({
+                "type": "channel.chat.notification", "enabled": True,
+                "config": {"notice_types": [notice_type]}}, event))
+
+    def test_subscription_notice_does_not_match_pay_it_forward_trigger(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", occurred_at="2026-12-28T14:00:00Z",
+            delivery_id="not-pay-it-forward", data={"notice_type": "sub"})
+        self.assertFalse(router._matches({
+            "type": "channel.subscription.pay_it_forward", "enabled": True,
+            "config": {}}, event))
+
