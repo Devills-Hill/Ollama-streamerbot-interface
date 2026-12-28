@@ -1,3 +1,8 @@
+## 2026-12-28 — Ignore retired required-chat authorization failures
+
+- Required-chat recovery now returns quietly when an authentication exception arrives after its session generation has been replaced. Previously, the stale exception could escape the recovery helper and terminate the replacement session's socket worker even though the old attempt no longer owned its retry claim.
+- Added a regression covering session replacement during an in-flight provider authorization failure. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Discard stale required-chat failures before telemetry
 
 - Required-chat recovery now fences session generation and claim ownership immediately on the generic provider-failure path, before invoking the injected completion clock. Late failures from retired sessions can no longer trigger host telemetry callbacks or influence retry publication.
