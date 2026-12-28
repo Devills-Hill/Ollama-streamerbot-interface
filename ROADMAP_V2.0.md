@@ -2970,3 +2970,8 @@
 
 - Namespaced durable retry records with explicit mapping/normalized-event kinds. This prevents ordinary application dictionaries containing reserved-looking keys from being misinterpreted as typed events during retry, while preserving compatibility with pre-envelope persisted mapping records.
 - Added regression coverage for reserved-key collisions and legacy records. Tests added, not executed.
+
+
+## 2026-12-28 — Clarify terminal EventSub deduplication policy
+
+- Updated the client initialization comment to match the implemented delivery contract: successful admissions and ambiguous callback exceptions are terminal/deduplicated, while explicit `False` rejections remain locally retryable. No runtime behavior changed; focused retry regressions were added in the preceding milestone and tests remain unexecuted.
