@@ -1277,6 +1277,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "type": "AutoModMessageHold" if event.event_type.endswith(".hold") else "AutoModMessageUpdate",
             "delivery_id": event.delivery_id,
             "data": {"automod": data,
+                "broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": data.get("broadcaster_user_login"),
+                    "userName": data.get("broadcaster_user_name"),
+                },
                 "user": {"userId": data["user_id"], "userLogin": data["user_login"], "userName": data["user_name"]},
                 "moderator": {"userId": data["moderator_user_id"], "userLogin": data["moderator_user_login"], "userName": data["moderator_user_name"]},
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
