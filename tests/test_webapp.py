@@ -60,6 +60,27 @@ class StandaloneNativeTwitchSettingsTests(unittest.TestCase):
         self.assertEqual(validated["twitch_broadcaster_user_id"], "123456789")
         self.assertEqual(validated["twitch_command_prefix"], "?")
 
+    def test_native_setting_help_and_apply_metadata_match_only_supported_settings(self):
+        help_groups = {
+            key
+            for keys in {
+                "privacy": {"viewer_memory_enabled", "viewer_memory_retention_days", "usage_analytics_enabled"},
+                "safety": {"chat_output_enabled", "event_reactions_enabled", "action_execution_enabled", "action_allowlist_json", "action_cooldown_seconds", "offline_mode", "proactive_enabled"},
+                "events": {"stream_events_json", "event_response_events_json", "event_reaction_guidance_json", "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics"},
+                "inference": {"inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "context_messages", "num_ctx", "model"},
+                "personality": {"custom_instructions", "consent_prompts_enabled", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
+                "proactive": {"proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour"},
+                "connections": {"obs_websocket_host", "obs_websocket_port", "twitch_broadcaster_user_id", "twitch_command_prefix", "native_twitch_viewer_lookup_enabled"},
+            }.values()
+            for key in keys
+        }
+        self.assertEqual(help_groups, set(webapp.SAFE_SETTINGS))
+        next_event = [
+            webapp.setting_apply_info(key)["description"]
+            for key in ("twitch_command_prefix", "event_response_events_json", "event_reaction_guidance_json", "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics")
+        ]
+        self.assertEqual(len(set(next_event)), 1)
+
     def test_native_settings_are_restart_bound_and_legacy_fields_are_not_allowlisted(self):
         self.assertNotIn("provider_mode", webapp.SAFE_SETTINGS)
         self.assertNotIn("stream_url", webapp.SAFE_SETTINGS)
