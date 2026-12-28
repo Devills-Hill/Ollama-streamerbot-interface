@@ -4043,3 +4043,9 @@
 
 - Reordered both dispatch reservation and read-only eligibility inspection so bounded numeric cooldown/rate policies and canonical profile identity are validated before invoking the permission resolver. Malformed profile data can no longer trigger external authorization work or callback side effects.
 - Added regression tests asserting invalid numeric policies and invalid profile identities short-circuit before the resolver for both code paths. Static ordering checks passed; Python tests were not executed in this remote GitHub editing workflow.
+
+
+## 2026-12-28 — Short-circuit invalid throttle policy before callbacks
+
+- Both reservation and read-only inspection now validate exact bounded cooldown/rate values before calling the injected clock as well as before permission resolution. Invalid configuration cannot trigger clock or authorization callback side effects.
+- Added regression coverage asserting malformed cooldown configuration short-circuits both callbacks across both code paths. Static ordering checks passed; Python tests were not executed remotely.
