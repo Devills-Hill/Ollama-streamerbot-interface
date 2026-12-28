@@ -150,9 +150,14 @@ class TwitchChatSender:
             if status_code == 401:
                 return DeliveryResult("twitch", "twitch", "permanent_failure",
                                       detail="Twitch rejected the bot authorization.")
-            if status_code == 403 or status_code in (400, 422):
+            if status_code == 403:
+                # Helix authorization failures are configuration/account
+                # problems, not transient provider outages or message rejects.
+                return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                      detail="Twitch denied chat authorization; verify the selected account and chat permissions.")
+            if status_code in (400, 422):
                 return DeliveryResult("twitch", "twitch", "rejected",
-                                      detail="Twitch rejected the chat message.")
+                                      detail="Twitch rejected the chat message; review its content and reply context.")
             if status_code == 429:
                 # An explicit rate-limit response rejects this request; retrying
                 # later cannot duplicate a message accepted by this response.
