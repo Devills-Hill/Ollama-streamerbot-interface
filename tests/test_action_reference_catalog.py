@@ -52,5 +52,14 @@ class CoreSubactionReferenceCatalogTests(unittest.TestCase):
                 search_core_subaction_reference_catalog(**kwargs)
 
 
+    def test_dashboard_catalogue_endpoint_uses_validated_search_and_reference_only_loader(self):
+        webapp = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn("load_core_subaction_reference_catalog", webapp)
+        self.assertIn("search_core_subaction_reference_catalog", webapp)
+        self.assertIn('urlsplit(self.path).path == "/api/v1/actions/catalogue/core"', webapp)
+        self.assertIn('"query", "category", "limit"', webapp)
+        self.assertIn('"Core reference catalogue query is invalid."', webapp)
+
+
 if __name__ == "__main__":
     unittest.main()
