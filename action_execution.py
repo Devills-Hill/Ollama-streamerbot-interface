@@ -2561,6 +2561,28 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.arguments.clear-arguments", clear_arguments)
     registry.register("core.arguments.set-argument", set_argument)
     registry.register("core.arguments.delete-argument", delete_argument)
+    def variable_get_or_default(config: Mapping[str, Any], context: ExecutionContext,
+                                cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "variable_name", "default_value"}:
+            return StepExecutionOutcome("Get Variable Or Default configuration is invalid.")
+        name, variable_name = config.get("name"), config.get("variable_name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Result variable name must be 1-64 characters.")
+        try:
+            lookup = context.variables.lookup(name)
+            value = lookup.value if lookup.found else config["default_value"]
+            context.variables.set(variable_name, value)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Variable default lookup result is invalid.")
+        return StepExecutionOutcome(result={
+            "name": name, "found": lookup.found, "used_default": not lookup.found,
+            "value": value,
+        }, has_result=True)
+
     registry.register("core.variables.get", get_variable)
     registry.register("core.variables.get-type", get_variable_type);
     registry.register("core.variables.exists", variable_exists);
