@@ -717,7 +717,7 @@ def setting_user_help_info(key: str) -> dict:
         "inference": {"inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "context_messages", "num_ctx", "model"},
         "personality": {"custom_instructions", "consent_prompts_enabled", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
         "proactive": {"proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour"},
-        "connections": {"bot_login", "stream_url", "obs_websocket_host", "obs_websocket_port", "provider_mode", "twitch_broadcaster_user_id", "twitch_command_prefix"},
+        "connections": {"bot_login", "stream_url", "obs_websocket_host", "obs_websocket_port", "provider_mode", "twitch_broadcaster_user_id", "twitch_command_prefix", "native_twitch_viewer_lookup_enabled"},
     }
     help_text = {
         "privacy": ("Changes what local usage or viewer information is retained. Viewer-memory retention affects stored profile lifetime; analytics is opt-in and does not retroactively erase existing records.", "Change this when enabling/disabling a privacy feature or shortening the period for which viewer information is retained."),
@@ -2669,8 +2669,8 @@ class Handler(BaseHTTPRequestHandler):
                         or request_port != configured_port):
                     raise TwitchOAuthBrowserError("Twitch OAuth callback host does not match the configured callback.")
                 callback = parse_callback_query(request_target.query)
-                session_binding = read_session_binding(self.headers.get_all("Cookie", []))
                 callback_stage = "validate_browser_session"
+                session_binding = read_session_binding(self.headers.get_all("Cookie", []))
                 try:
                     verifier = TWITCH_OAUTH_TRANSACTIONS.consume(state=callback["state"], session_binding=session_binding)
                     oauth_client = TWITCH_USER_OAUTH
@@ -2706,8 +2706,9 @@ class Handler(BaseHTTPRequestHandler):
             except (TwitchOAuthBrowserError, TwitchUserOAuthError, OSError, ValueError, TypeError) as exc:
                 # Keep diagnostics actionable without logging authorization codes,
                 # state, PKCE verifiers, tokens, or provider response bodies.
-                LOG.warning("Twitch OAuth callback failed at %s (%s).",
-                            callback_stage, type(exc).__name__)
+                safe_reason = " ".join(str(exc).split())[:160]
+                LOG.warning("Twitch OAuth callback failed at %s (%s): %s",
+                            callback_stage, type(exc).__name__, safe_reason)
                 append_audit_event("twitch_oauth_callback_failed")
                 self.send_twitch_oauth_return("error")
             return
