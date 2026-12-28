@@ -127,6 +127,18 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertIsNone(resolve_command_profile(
             self.event(id="unknown", command="!hello"), [profile]))
 
+    def test_rejects_whitespace_in_opaque_provider_and_viewer_ids(self):
+        for value in (" resource-id", "resource-id ", "resource id", "\\tresource-id"):
+            with self.subTest(root_id=value), self.assertRaises(ValueError):
+                validate_command_triggered(self.event(id=value))
+        for value in (" viewer-1", "viewer-1 ", "viewer 1", "\\tviewer-1"):
+            with self.subTest(user_id=value), self.assertRaises(ValueError):
+                validate_command_triggered(self.event(user={"id": value}))
+
+        # Non-identity display fields still receive normal whitespace cleanup.
+        normalized = validate_command_triggered(self.event(command="  !hello   world  "))
+        self.assertEqual(normalized["command"], "!hello world")
+
     def test_bare_domain_redaction_does_not_mutate_command_labels_or_ids(self):
         event = self.event(command="!hello.world", id="resource.example")
         normalized = validate_command_triggered(event)
