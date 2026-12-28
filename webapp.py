@@ -2821,10 +2821,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"prompts": [], "operator_connected": False})
             else:
                 self.send_json(200, runtime.native_action_service.input_prompt_broker.list_pending())
-        elif self.path == "/api/v1/actions/queues":
+        elif urlsplit(self.path).path == "/api/v1/actions/queues":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
-            self.send_json(200, runtime.native_action_service.snapshot() if runtime else {"queues": [], "jobs": []})
+            query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+            include_completed_values = query.get("include_completed", ["false"])
+            if len(include_completed_values) != 1 or include_completed_values[0] not in {"true", "false"}:
+                self.send_json(400, {"error": "include_completed must be true or false."})
+                return
+            include_completed = include_completed_values[0] == "true"
+            self.send_json(
+                200,
+                runtime.native_action_service.snapshot(include_completed=include_completed)
+                if runtime else {"queues": [], "jobs": []},
+            )
         elif self.path == "/api/v1/actions/queues/policy-health":
             with RUNTIME_LOCK:
                 recovery = dict(QUEUE_POLICY_RECOVERY)
