@@ -29,7 +29,7 @@ _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
 _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
-    "channel.follow", "channel.subscription.pay_it_forward", "sub_counter.rollover", "channel.subscription", "channel.raid", "channel.chat.notification", "channel.chat.message_moderation", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "channel.stream_marker", "channel.shoutout", "channel.shared_chat", "channel.chat_settings", "channel.moderator", "channel.vip", "channel.shield_mode", "channel.suspicious_user", "channel.unban_request", "channel.warning", "channel.chat.clear", "channel.chat.message_delete", "twitch.automod.message.hold", "twitch.automod.message.update",
+    "channel.follow", "channel.subscription.pay_it_forward", "channel.subscription.gift_subscription", "channel.subscription.gift_bomb", "sub_counter.rollover", "channel.subscription", "channel.raid", "channel.chat.notification", "channel.chat.message_moderation", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "channel.stream_marker", "channel.shoutout", "channel.shared_chat", "channel.chat_settings", "channel.moderator", "channel.vip", "channel.shield_mode", "channel.suspicious_user", "channel.unban_request", "channel.warning", "channel.chat.clear", "channel.chat.message_delete", "twitch.automod.message.hold", "twitch.automod.message.update",
     "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "channel.ban", "channel.unban", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed", "manual",
     "obs.connected", "obs.disconnected", "obs.streaming.started", "obs.streaming.stopped", "obs.recording.started", "obs.recording.stopped", "obs.scene.changed", "obs.event", "obs.vendor_event",
 }
@@ -1353,6 +1353,27 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
 def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
     config = _validate_json_object(value, "Trigger config")
     common = {"platform", "channel_id", "account_id", "actor_id"}
+    if trigger_type in {"channel.subscription.gift_subscription", "channel.subscription.gift_bomb"}:
+        gift_trigger_type = trigger_type
+        if gift_trigger_type == "channel.subscription.gift_subscription":
+            allowed_gift_fields = common | {
+                "tier", "recipient_user_id", "recipient_user_login", "recipient_user_name",
+                "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
+            }
+            if set(config) - allowed_gift_fields:
+                raise ValueError("Gift Subscription trigger accepts recipient and tier filters only.")
+            config["is_gift"] = True
+            config["event_types"] = ["channel.subscribe"]
+        else:
+            allowed_gift_fields = common | {
+                "tier", "gifter_user_id", "gifter_user_login", "gifter_user_name",
+                "minimum_gifts", "maximum_gifts",
+            }
+            if set(config) - allowed_gift_fields:
+                raise ValueError("Gift Bomb trigger accepts gifter, tier and gift-count filters only.")
+            config["event_types"] = ["channel.subscription.gift"]
+            config.setdefault("minimum_gifts", 2)
+        trigger_type = "channel.subscription"
     if trigger_type == "chat.message":
         # Accept the earlier draft key and normalize it to the canonical field.
         if "contains" in config:
