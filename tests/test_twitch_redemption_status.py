@@ -265,6 +265,26 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             self.assertEqual(store.get("123", "batch-second")["status"], "unfulfilled")
             self.assertEqual(store.snapshot()["revision"], before_revision)
 
+    def test_helix_batch_rejects_unparseable_observation_timestamps_atomically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            store.apply_update(
+                broadcaster_id="123", redemption_id="batch-time",
+                reward_id="456", status="unfulfilled",
+                delivery_id="seed-batch-time",
+            )
+            before = store.snapshot()
+            for timestamp in ("not-a-timestamp", "2026-12-26T12:00:00", "2026-99-99T12:00:00Z"):
+                with self.subTest(timestamp=timestamp):
+                    with self.assertRaisesRegex(ValueError, "batch record"):
+                        store.reconcile_status_batch(
+                            broadcaster_id="123", reward_id="456",
+                            records=[{"redemption_id": "batch-time",
+                                      "status": "fulfilled", "updated_at": timestamp}],
+                        )
+                    self.assertEqual(store.snapshot(), before)
+                    self.assertEqual(store.get("123", "batch-time")["status"], "unfulfilled")
+
     def test_helix_batch_commits_all_valid_statuses_in_one_revision(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
