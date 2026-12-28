@@ -115,6 +115,10 @@ class TwitchHelixTests(unittest.TestCase):
             ("123", "question", ["same", "SAME"], 300),
             ("bad", "question", ["yes", "no"], 300),
             ("123", "x" * 46, ["yes", "no"], 300),
+            ("123", "question\\ninvalid", ["yes", "no"], 300),
+            ("123", "question\\ud800", ["yes", "no"], 300),
+            ("123", "question", ["yes\\ninvalid", "no"], 300),
+            ("123", "question", ["yes\\ud800", "no"], 300),
             ("123", "question", ["yes"], 300),
             ("123", "question", ["yes", "no"], True),
             ("123", "question", ["yes", "no"], 29),
@@ -122,6 +126,23 @@ class TwitchHelixTests(unittest.TestCase):
         for args in cases:
             with self.subTest(args=args), self.assertRaises(ValueError):
                 self.client.create_prediction(*args, "broadcaster-token")
+        self.assertEqual(self.session.calls, [])
+
+    def test_create_prediction_rejects_malformed_acknowledgement_identity(self):
+        for prediction_id in ("", "bad/id", "bad\\nidentity", "x" * 129):
+            with self.subTest(prediction_id=prediction_id):
+                self.session.response = FakeResponse(payload={"data": [{
+                    "id": prediction_id, "broadcaster_id": "123", "title": "Question?",
+                    "status": "ACTIVE", "outcomes": [{"title": "Yes"}, {"title": "No"}],
+                }]})
+                with self.assertRaises(TwitchHelixMutationUnknownError):
+                    self.client.create_prediction("123", "Question?", ["Yes", "No"], 300, "token")
+                self.assertTrue(self.session.response.closed)
+
+    def test_create_prediction_rejects_invalid_access_token_before_request(self):
+        for token in ("bad token", "bad\\ntoken", "token\\x7f", "tökén"):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.create_prediction("123", "Question?", ["Yes", "No"], 300, token)
         self.assertEqual(self.session.calls, [])
 
     def test_create_prediction_marks_server_error_unknown(self):
