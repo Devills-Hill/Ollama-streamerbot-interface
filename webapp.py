@@ -3533,73 +3533,24 @@ class Handler(BaseHTTPRequestHandler):
                                  "credential_revision": credential_revision,
                                  "runtime_transport": transport})
         elif self.path == "/api/v1/events":
-            self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Accel-Buffering", "no")
-            self.send_header("Connection", "keep-alive")
-            self.end_headers()
-            last_payload = None
-            last_heartbeat = time.monotonic()
+            # Return one snapshot per request. A persistent SSE response ties up
+            # one Waitress worker for every open dashboard tab and can starve all
+            # ordinary API/page requests when enough tabs reconnect.
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            snapshot = runtime.snapshot() if runtime else {
+                "running": False, "connected": False, "stream_live": False,
+            }
             try:
-                while True:
-                    with RUNTIME_LOCK:
-                        runtime = RUNTIME
-                    snapshot = runtime.snapshot() if runtime else {
-                        "running": False, "connected": False, "stream_live": False,
-                    }
-                    payload = {
-                        "runtime": snapshot,
-                        "download": model_download_snapshot(),
-                        "gpu_telemetry": read_host_gpu_telemetry(),
-                    }
-                    # Sampling timestamps and ages change even when the underlying
-                    # readings do not. Exclude those bookkeeping fields from the
-                    # change key so unchanged telemetry does not trigger a full push.
-                    comparison = dict(payload)
-                    runtime_payload = payload.get("runtime")
-                    if isinstance(runtime_payload, dict):
-                        comparable_runtime = dict(runtime_payload)
-                        # Uptime is a monotonic counter; the browser advances it
-                        # locally so it does not turn the SSE stream into polling.
-                        comparable_runtime.pop("uptime_seconds", None)
-                        comparison["runtime"] = comparable_runtime
-                    telemetry = payload.get("gpu_telemetry")
-                    if isinstance(telemetry, dict):
-                        comparable_telemetry = dict(telemetry)
-                        comparable_telemetry.pop("captured_at", None)
-                        comparable_telemetry.pop("age_seconds", None)
-                        system = comparable_telemetry.get("system")
-                        if isinstance(system, dict):
-                            system = dict(system)
-                            comparable_telemetry["system"] = system
-                            metrics = system.get("metrics")
-                            if isinstance(metrics, dict):
-                                system["metrics"] = {
-                                    name: {key: value for key, value in metric.items()
-                                           if key not in {"age_seconds", "captured_at"}}
-                                    if isinstance(metric, dict) else metric
-                                    for name, metric in metrics.items()
-                                }
-                        comparison["gpu_telemetry"] = comparable_telemetry
-                    current = json.dumps(comparison, separators=(",", ":"), sort_keys=True)
-                    # Push only changed state. Keep the connection alive with an
-                    # inexpensive SSE comment rather than repeating full snapshots.
-                    if current != last_payload:
-                        frame = "event: snapshot\ndata: " + json.dumps(
-                            payload, separators=(",", ":"), sort_keys=True
-                        ) + "\n\n"
-                        self.wfile.write(frame.encode("utf-8"))
-                        self.wfile.flush()
-                        last_payload = current
-                        last_heartbeat = time.monotonic()
-                    elif time.monotonic() - last_heartbeat >= 15:
-                        self.wfile.write(b": keepalive\n\n")
-                        self.wfile.flush()
-                        last_heartbeat = time.monotonic()
-                    time.sleep(0.1)
-            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
-                return
+                inference_gpu_uuids = read_hardware_settings(DATA_DIR).get("inference_gpu_uuids", [])
+            except (OSError, ValueError, TypeError):
+                inference_gpu_uuids = []
+            self.send_json(200, {
+                "runtime": snapshot,
+                "download": model_download_snapshot(),
+                "gpu_telemetry": read_host_gpu_telemetry(),
+                "inference_gpu_uuids": inference_gpu_uuids,
+            })
         elif self.path == "/api/v1/commands-redeems/safe-retries":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
@@ -8080,20 +8031,8 @@ class WSGIHandlerAdapter(Handler):
             time.sleep(1)
 
     def dispatch(self):
-        # WSGI responses must stream SSE chunks instead of buffering the
-        # original infinite handler into memory.
-        if self.command == "GET" and self.path == "/api/v1/events":
-            if not self.request_host_is_local():
-                self.send_json(421, {"error": "Request Host must be a local address"})
-            elif not self.authorized():
-                self.send_json(401, {"error": "Authentication required"})
-            else:
-                self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("X-Accel-Buffering", "no")
-                self.streaming_body = self._event_stream()
-        elif self.command == "GET":
+        # All routes, including dashboard snapshots, use short-lived WSGI responses.
+        if self.command == "GET":
             self.do_GET()
         elif self.command == "POST":
             self.do_POST()
@@ -8102,8 +8041,6 @@ class WSGIHandlerAdapter(Handler):
         else:
             self.send_json(405, {"error": "Method not allowed"})
             self._response_headers.append(("Allow", "GET, POST, DELETE"))
-        if self.streaming_body is not None:
-            return b""
         body = self._body.getvalue()
         if not any(name.casefold() == "content-length" for name, _ in self._response_headers):
             self._response_headers.append(("Content-Length", str(len(body))))
