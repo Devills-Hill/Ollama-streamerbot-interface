@@ -1,3 +1,8 @@
+## 2026-12-28 — Release EventSub retry guard on unexpected failures
+
+- Wrapped the serialized retry critical section in `try/finally`, guaranteeing `_notification_retry_active` is cleared even if delivery bookkeeping unexpectedly raises. This prevents one internal accounting/storage defect from permanently disabling all future retry attempts with `retry_in_progress`.
+- Added a regression that forces deduplication bookkeeping to raise and checks the active guard is released. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Surface reentrant retry status in dashboard
 
 - Added a fixed dashboard label for the EventSub `retry_in_progress` outcome so a nested/manual retry attempt is not shown as an unknown recovery reason.
