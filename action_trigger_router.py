@@ -2114,7 +2114,8 @@ class NativeActionTriggerRouter:
                                   "horizontal_bottom", "vertical_left", "vertical_right"}:
                     return False
                 if "group_layout" in config and (
-                        config["group_layout"] not in {"tiled", "screenshare", "horizontal_top",
+                        not isinstance(config["group_layout"], str)
+                        or config["group_layout"] not in {"tiled", "screenshare", "horizontal_top",
                             "horizontal_bottom", "vertical_left", "vertical_right"}
                         or layout != config["group_layout"]):
                     return False
