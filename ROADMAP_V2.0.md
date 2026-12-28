@@ -3773,3 +3773,9 @@
 
 - Added a no-configuration dashboard editor for `core.variables.clear`, with explicit scope behavior so users understand that only variables created in the current invocation are removed and inherited values remain available.
 - Added dashboard source regression coverage. Test added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Complete the invocation-argument clear editor
+
+- Added a no-configuration dashboard editor for `core.arguments.clear-arguments`, documenting that only the current invocation frame is cleared and inherited arguments remain accessible.
+- Added dashboard source regression coverage. Test added, not executed in the remote-only workflow.
