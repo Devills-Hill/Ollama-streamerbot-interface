@@ -312,7 +312,7 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertTrue(self.session.response.closed)
 
     def test_create_clip_returns_validated_identity_and_closes_response(self):
-        self.session.response=FakeResponse(status=202,payload={"data":[{"id":"clip123","edit_url":"https://clips.twitch.tv/clip123"}]})
+        self.session.response=FakeResponse(status=202,payload={"data":[{"id":"clip123","edit_url":"https://clips.twitch.tv/clip123/edit"}]})
         result=self.client.create_clip("123","broadcaster-token",has_delay=True)
         self.assertEqual(result["clip_id"],"clip123")
         self.assertEqual(result["broadcaster_id"],"123")
@@ -321,6 +321,24 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(call["params"],[("broadcaster_id","123"),("has_delay","true")])
         self.assertFalse(call["allow_redirects"])
         self.assertTrue(self.session.response.closed)
+
+    def test_create_clip_rejects_untrusted_or_mismatched_edit_urls(self):
+        for edit_url in (
+            "http://clips.twitch.tv/clip123/edit",
+            "https://clips.twitch.tv.evil.example/clip123/edit",
+            "https://user@clips.twitch.tv/clip123/edit",
+            "https://clips.twitch.tv/other/edit",
+            "https://clips.twitch.tv/clip123/edit?next=https://evil.example",
+            "https://clips.twitch.tv/clip123/edit#fragment",
+            "https://clips.twitch.tv:443/clip123/edit",
+        ):
+            with self.subTest(edit_url=edit_url):
+                self.session.response = FakeResponse(status=202, payload={"data": [
+                    {"id": "clip123", "edit_url": edit_url}]})
+                with self.assertRaises(TwitchHelixMutationUnknownError):
+                    self.client.create_clip("123", "broadcaster-token")
+                self.assertTrue(self.session.response.closed)
+        self.assertEqual(len(self.session.calls), 7)
 
     def test_create_clip_marks_server_failure_unknown_without_retry(self):
         self.session.response=FakeResponse(status=503)
