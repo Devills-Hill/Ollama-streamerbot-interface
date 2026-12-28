@@ -30,6 +30,31 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_subscription_trigger_accepts_gift_bomb_and_upgrade_event_filters(self):
+        event_types = [
+            "channel.subscribe", "channel.subscription.gift",
+            "channel.subscription.message", "channel.subscription.end",
+            "channel.subscription.community_gift",
+            "channel.subscription.gift_upgrade",
+            "channel.subscription.prime_upgrade",
+        ]
+        item = sample_action()
+        item["triggers"] = [{
+            "id": "subscriptions", "type": "channel.subscription", "enabled": True,
+            "config": {"event_types": event_types},
+        }]
+        self.assertEqual(
+            validate_action_definition(item)["triggers"][0]["config"]["event_types"],
+            event_types,
+        )
+        invalid = sample_action()
+        invalid["triggers"] = [{
+            "id": "subscriptions", "type": "channel.subscription", "enabled": True,
+            "config": {"event_types": ["channel.subscription.community_gift", "unknown"]},
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
     def test_membership_member_actions_require_only_group_id(self):
         item = sample_action()
         item["subactions"] = [
