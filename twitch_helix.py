@@ -1498,7 +1498,7 @@ class TwitchHelixClient:
                 raise TwitchHelixRequestError("Twitch stream lookup returned invalid category metadata.")
             if bool(normalized["game_id"]) != bool(normalized["game_name"].strip()):
                 raise TwitchHelixRequestError("Twitch stream lookup returned inconsistent category metadata.")
-            if normalized["type"] not in {"live", ""}:
+            if normalized["type"] != "live":
                 raise TwitchHelixRequestError("Twitch stream lookup returned an unsupported stream type.")
             tags = item.get("tags", [])
             is_mature = item.get("is_mature", False)
