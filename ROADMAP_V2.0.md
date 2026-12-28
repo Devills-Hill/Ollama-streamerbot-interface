@@ -2988,3 +2988,8 @@
 
 - Added an integration-style regression that writes a terminal delivery fingerprint through the production atomic history writer, constructs a fresh client from that file, and verifies the fingerprint is restored. This closes the gap between isolated cache and loader tests.
 - Test added, not executed in the connector-only environment.
+
+## 2026-12-28 — Enforce Twitch chat message length at the provider boundary
+
+- Native Twitch event mapping now rejects normalized chat payloads exceeding Twitch's 500-character message limit before they enter runtime command/action dispatch. Exactly 500 characters remain valid; Unicode regression cases ensure the boundary is character-based rather than an accidental UTF-8 byte limit.
+- Added focused boundary tests. Tests added, not executed in the connector-only workflow.
