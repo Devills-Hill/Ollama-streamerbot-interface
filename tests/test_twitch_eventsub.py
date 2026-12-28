@@ -4496,6 +4496,22 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
 
+    def test_durable_history_rejects_excessively_nested_json(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            nested = "[" * 1500 + "0" + "]" * 1500
+            path.write_text(
+                '{"schema_version":8,"records":[' + nested + ']}',
+                encoding="utf-8",
+            )
+            client = self.make_client(history_path=path)
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["connection_history"], [])
+            self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+            self.assertEqual(diagnostic["connection_history_storage"]["error"], "RecursionError")
+
     def test_overflow_history_timestamps_reject_boolean_values(self):
         import json
         import tempfile
