@@ -175,3 +175,15 @@ test("duplicating a trigger moves keyboard focus to the new trigger", () => {
   assert.ok(triggerEditor.includes("copy.id"),
     "focus restoration must target the duplicated trigger, not the original");
 });
+
+test("reordering a trigger restores focus to that trigger", () => {
+  const triggerStart = dashboard.indexOf("a.triggers.forEach((trigger,index)=>");
+  const triggerEnd = dashboard.indexOf("const renderSteps=", triggerStart);
+  const triggerEditor = triggerStart >= 0 && triggerEnd > triggerStart
+    ? dashboard.slice(triggerStart, triggerEnd)
+    : "";
+  assert.ok(triggerEditor.includes("node.dataset.triggerId===trigger.id"),
+    "trigger move controls must restore focus by stable trigger identity");
+  assert.ok(triggerEditor.includes("requestAnimationFrame"),
+    "trigger focus restoration must wait until after rerender");
+});
