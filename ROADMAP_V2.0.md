@@ -1,3 +1,8 @@
+## 2026-12-28 — Isolate native action invocation contexts
+
+- Queued actions now receive child argument/variable scopes and private metadata instead of mutating/reusing the caller's context; this prevents concurrent submissions from sharing invocation callbacks and state.
+- Added a focused regression test for two queued submissions using the same caller context. Tests not executed (remote GitHub-only editing session).
+
 ## 2026-12-28 — Surface safe Commands & Redeems recovery in dashboard
 
 - Added a dedicated dashboard section for eligible pre-delivery failures, reusing the existing guarded safe-retry flow and explaining that the underlying issue should be repaired before retrying.
