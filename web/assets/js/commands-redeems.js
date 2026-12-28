@@ -39,7 +39,7 @@ function redemptionRecoveryIsCurrent(result){
 }
 function renderRedemptionReconciliationHealth(snapshot){
  const node=$("commands-redeems-reconciliation-health");if(!node)return;
- if(!snapshot||typeof snapshot!=="object"){node.textContent="Twitch redemption reconciliation health unavailable.";return;}
+ if(!snapshot||typeof snapshot!=="object"||Array.isArray(snapshot)){node.textContent="Twitch redemption reconciliation health unavailable.";node.dataset.health="degraded";node.setAttribute("aria-label","Twitch redemption reconciliation health unavailable");return;}
  const states=["unavailable","stopped","waiting","syncing","healthy","degraded","stopping"];
  const state=states.includes(snapshot.state)?snapshot.state:"unknown";
  const count=value=>Number.isSafeInteger(value)&&value>=0?String(value):"unknown";
@@ -78,7 +78,8 @@ function renderRedemptionReconciliationHealth(snapshot){
  const warning=issues.length?" · attention: "+issues.join(", "):"";
  const recoveryDetail=recovery.length?" · repair: "+recovery.join("; "):"";
  node.textContent="Twitch redemption reconciliation: "+state+" · runs "+runs+" · consecutive failures "+failures+" · last run: "+lastRun+detail+recoveryDetail+warning+" · next run: "+next;
- node.dataset.health=state==="degraded"||state==="unavailable"?"degraded":state==="healthy"?"healthy":state==="stopped"?"stopped":state==="stopping"?"degraded":"pending";
+ node.dataset.health=state==="degraded"||state==="unavailable"||state==="unknown"?"degraded":state==="healthy"?"healthy":state==="stopped"?"stopped":state==="stopping"?"degraded":"pending";
+ node.setAttribute("aria-label",node.textContent);
 }
 const api=window.api;
 function profileId(item){
