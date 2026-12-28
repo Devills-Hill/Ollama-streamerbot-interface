@@ -261,6 +261,8 @@ class DispatchGate:
 
     def commit(self, token: object) -> bool:
         """Make a successful reservation permanent for cooldown/rate accounting."""
+        if type(token) is not object:
+            return False
         with self._lock:
             reservation = self._reservations.pop(token, None)
             if reservation is None:
@@ -283,6 +285,8 @@ class DispatchGate:
 
     def release(self, token: object) -> bool:
         """Roll back a failed reservation without disturbing committed history."""
+        if type(token) is not object:
+            return False
         with self._lock:
             reservation = self._reservations.pop(token, None)
             if reservation is None:
