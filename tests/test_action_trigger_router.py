@@ -589,6 +589,26 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(args["positionalArgumentCount"], 1)
         self.assertEqual(args["argumentCount"], 4)
 
+    def test_chat_command_normalizes_and_preserves_repeated_named_arguments(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-repeated-named-arguments",
+            data={"text": "!song Artist=Daft artist=Punk album=Discovery"},
+        )
+        args = NativeActionTriggerRouter().route(event, [
+            action("repeat", "chat.command", config={"command": "!song"}),
+        ])[0][1].arguments.snapshot()
+        self.assertEqual(args["namedArguments"], {"artist": "Punk", "album": "Discovery"})
+        self.assertEqual(args["namedArgumentValues"], {
+            "artist": ["Daft", "Punk"], "album": ["Discovery"],
+        })
+        self.assertEqual(args["namedArgumentOriginalKeys"], {
+            "artist": "Artist", "album": "album",
+        })
+        self.assertEqual(args["namedArgumentDuplicateKeys"], ["artist"])
+        self.assertEqual(args["namedArgumentCount"], 2)
+
     def test_chat_command_keeps_non_key_value_tokens_positional(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
