@@ -6523,6 +6523,18 @@ class TwitchEventSubWebSocketClient:
 
     def _retry_pending_notification_admissions(self, *, session_id, session_generation):
         """Retry explicitly rejected deliveries while preserving provider order."""
+        # The injected clock is host code. Read it before taking the admission
+        # lock so a slow/reentrant clock cannot block shutdown or notifications.
+        try:
+            retry_timestamp = self._clock()
+            if (isinstance(retry_timestamp, bool)
+                    or not isinstance(retry_timestamp, (int, float))
+                    or not math.isfinite(retry_timestamp)):
+                retry_timestamp = None
+        except Exception:
+            # Telemetry must never prevent an already queued delivery from
+            # reaching its consumer.
+            retry_timestamp = None
         with self._notification_lock:
             with self._status_lock:
                 if (self._stop.is_set() or self._session_id != session_id
@@ -6535,16 +6547,6 @@ class TwitchEventSubWebSocketClient:
                 :self._notification_pending_admission_batch_size]
             for delivery_key, (event, fingerprint) in pending_batch:
                 self._notification_retry_attempts += 1
-                try:
-                    retry_timestamp = self._clock()
-                    if (isinstance(retry_timestamp, bool)
-                            or not isinstance(retry_timestamp, (int, float))
-                            or not math.isfinite(retry_timestamp)):
-                        retry_timestamp = None
-                except Exception:
-                    # Telemetry must never prevent an already queued delivery
-                    # from reaching its consumer.
-                    retry_timestamp = None
                 self._notification_retry_last_attempt_at = retry_timestamp
                 try:
                     # Consumer code receives a disposable copy. The queued
