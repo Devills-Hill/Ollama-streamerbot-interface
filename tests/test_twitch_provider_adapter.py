@@ -7081,3 +7081,18 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
             self.assertEqual(result["durable_delivery_recovery"]["pending"], 0)
             self.assertEqual(result["durable_delivery_recovery"]["retried"], 3072)
 
+
+    def test_eventsub_recovery_reports_retained_queue_while_reconnecting(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            class ReconnectingWebSocket:
+                state = "reconnecting"
+                def retry_pending_notification_admissions(self):
+                    return {"retried": 0, "pending": 3, "reason": "session_not_ready"}
+            adapter._websocket = ReconnectingWebSocket()
+
+            result = adapter.retry_pending_eventsub_deliveries()
+
+            self.assertEqual(result["pending"], 3)
+            self.assertEqual(result["reason"], "session_not_ready")
+\n
