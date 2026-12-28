@@ -105,6 +105,7 @@ class NativeActionService:
         twitch_user_profile_lookup: Callable[..., Any] | None = None,
         twitch_channel_info_lookup: Callable[..., Any] | None = None,
         twitch_creator_goals_lookup: Callable[..., Any] | None = None,
+        twitch_charity_campaign_lookup: Callable[..., Any] | None = None,
         twitch_stream_schedule_lookup: Callable[..., Any] | None = None,
         twitch_viewer_count_lookup: Callable[..., Any] | None = None,
         twitch_subscriber_count_lookup: Callable[..., Any] | None = None,
@@ -226,6 +227,9 @@ class NativeActionService:
             raise ValueError("Twitch channel information lookup must be callable.")
         self.twitch_channel_info_lookup = twitch_channel_info_lookup
         self.twitch_creator_goals_lookup = twitch_creator_goals_lookup
+        if twitch_charity_campaign_lookup is not None and not callable(twitch_charity_campaign_lookup):
+            raise ValueError("Twitch charity campaign lookup must be callable.")
+        self.twitch_charity_campaign_lookup = twitch_charity_campaign_lookup
         if twitch_stream_schedule_lookup is not None and not callable(twitch_stream_schedule_lookup): raise ValueError("Twitch stream schedule lookup must be callable.")
         self.twitch_stream_schedule_lookup = twitch_stream_schedule_lookup
         if twitch_channel_title_update is not None and not callable(twitch_channel_title_update):
@@ -3231,6 +3235,47 @@ class NativeActionService:
             except (PermissionError, ValueError, LookupError, OSError, RuntimeError, ConnectionError) as exc:
                 return StepExecutionOutcome(str(exc) or "Twitch creator goals lookup failed.")
 
+        def twitch_charity_campaign(config, context, cancellation):
+            """Read the active charity campaign without exposing the broadcaster token."""
+            base = config.get("variable_name", "twitchCharityCampaign")
+            context.variables.set(base + "Found", False)
+            if cancellation.is_set() or not callable(self.twitch_charity_campaign_lookup):
+                return StepExecutionOutcome("Native Twitch charity campaign lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch charity campaign lookup.")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    lookup = context.arguments.lookup("broadcaster_id")
+                    channel = context.arguments.lookup("channel_id")
+                    broadcaster_id = lookup.value if lookup.found else channel.value if channel.found else None
+                if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii()
+                        or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32):
+                    raise ValueError("A numeric broadcaster ID is required.")
+                campaign = self.twitch_charity_campaign_lookup(broadcaster_id)
+                if campaign is None:
+                    context.variables.set(base, {})
+                    context.variables.set(base + "Found", False)
+                    context.variables.set("twitchCharityCampaign", {})
+                    context.variables.set("twitchCharityCampaignFound", False)
+                    return StepExecutionOutcome(result=None, has_result=True)
+                if not isinstance(campaign, Mapping) or campaign.get("broadcaster_id") != broadcaster_id:
+                    raise ValueError("Twitch charity campaign response did not match the requested broadcaster.")
+                context.variables.set(base, dict(campaign))
+                for key, value in campaign.items():
+                    if isinstance(key, str) and key:
+                        context.variables.set(base + key[0].upper() + key[1:], value)
+                context.variables.set(base + "Found", True)
+                context.variables.set("twitchCharityCampaign", dict(campaign))
+                context.variables.set("twitchCharityCampaignFound", True)
+                return StepExecutionOutcome(result=dict(campaign), has_result=True)
+            except (PermissionError, ValueError, LookupError, OSError, RuntimeError, ConnectionError) as exc:
+                context.variables.set(base + "Found", False)
+                return StepExecutionOutcome(str(exc) or "Twitch charity campaign lookup failed.")
+
         def twitch_stream_schedule(config, context, cancellation):
             base=config.get("variable_name","twitchSchedule");context.variables.set(base+"Found",False)
             if cancellation.is_set() or not callable(self.twitch_stream_schedule_lookup): return StepExecutionOutcome("Native Twitch stream schedule lookup is unavailable.")
@@ -4186,6 +4231,7 @@ class NativeActionService:
             ("twitch.user.profile", twitch_user_profile),
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.goals", twitch_creator_goals),
+            ("twitch.charity.campaign.get", twitch_charity_campaign),
             ("twitch.channel.schedule", twitch_stream_schedule),
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.channel_points.rewards.get", twitch_custom_rewards),
