@@ -3088,6 +3088,49 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                     self.assertEqual(args[key], key == expected)
                 self.assertNotIn("redemptionStatusUpdated", args)
 
+    def test_redemption_input_metadata_distinguishes_empty_and_nonempty_input(self):
+        for user_input, has_input, expected_length in (
+            ("Dance please", True, 13),
+            ("", False, 0),
+            ("   ", False, 3),
+        ):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption", channel_id="100",
+                account_id="100", actor_id="200", occurred_at=None,
+                delivery_id=f"redemption-input-{expected_length}-{has_input}",
+                data={"broadcaster_user_id": "100", "user_id": "200",
+                      "redemption_id": "redemption-1", "status": "unfulfilled",
+                      "user_input": user_input,
+                      "reward": {"id": "reward-1", "title": "Reward",
+                                 "prompt": "Request", "cost": 250}},
+            )
+            args = NativeActionTriggerRouter().route(
+                event, [action("redemption-input", "channel.reward_redemption")]
+            )[0][1].arguments.snapshot()
+            self.assertEqual(args["redemptionHasUserInput"], has_input)
+            self.assertEqual(args["redemptionInputIsEmpty"], not has_input)
+            self.assertEqual(args["redemptionUserInputLength"], expected_length)
+
+    def test_redemption_input_metadata_omitted_for_invalid_input_type(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption", channel_id="100",
+            account_id="100", actor_id="200", occurred_at=None,
+            delivery_id="redemption-input-invalid",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "redemption_id": "redemption-1", "status": "unfulfilled",
+                  "user_input": ["invalid"],
+                  "reward": {"id": "reward-1", "title": "Reward",
+                             "prompt": "Request", "cost": 250}},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("redemption-input-invalid", "channel.reward_redemption")]
+        )[0][1].arguments.snapshot()
+        self.assertNotIn("redemptionHasUserInput", args)
+        self.assertNotIn("redemptionInputIsEmpty", args)
+        self.assertNotIn("redemptionUserInputLength", args)
+
     def test_redemption_cost_is_exposed_through_all_compatibility_aliases(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
