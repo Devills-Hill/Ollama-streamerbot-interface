@@ -123,6 +123,57 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             invalid, self.event(event_type="channel.subscription.unknown")
         ))
 
+    def test_subscription_eventsub_uses_distinct_subscriber_and_gifter_filters(self):
+        router = NativeActionTriggerRouter()
+        gift = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift", channel_id="100",
+            account_id="100", actor_id="gifter-7",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="eventsub-gift-role",
+            data={
+                "broadcaster_user_id": "100", "user_id": "gifter-7",
+                "user_login": "gifter_login", "user_name": "Gifter Name",
+                "tier": "1000", "is_gift": True,
+            },
+        )
+        self.assertTrue(router._matches({
+            "type": "channel.subscription", "enabled": True,
+            "config": {"gifter_user_id": "gifter-7",
+                       "gifter_user_login": "gifter_login",
+                       "gifter_user_name": "Gifter Name"},
+        }, gift))
+        self.assertFalse(router._matches({
+            "type": "channel.subscription", "enabled": True,
+            "config": {"subscriber_user_id": "gifter-7"},
+        }, gift))
+        self.assertFalse(router._matches({
+            "type": "channel.subscription", "enabled": True,
+            "config": {"recipient_user_id": "gifter-7"},
+        }, gift))
+
+        resub = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.message", channel_id="100",
+            account_id="100", actor_id="subscriber-42",
+            occurred_at="2026-12-28T12:01:00Z", delivery_id="eventsub-resub-role",
+            data={
+                "broadcaster_user_id": "100", "user_id": "subscriber-42",
+                "user_login": "subscriber_login", "user_name": "Subscriber Name",
+                "tier": "2000", "is_gift": False,
+            },
+        )
+        self.assertTrue(router._matches({
+            "type": "channel.subscription", "enabled": True,
+            "config": {"subscriber_user_id": "subscriber-42",
+                       "subscriber_user_login": "subscriber_login",
+                       "subscriber_user_name": "Subscriber Name",
+                       "recipient_user_id": "subscriber-42"},
+        }, resub))
+        self.assertFalse(router._matches({
+            "type": "channel.subscription", "enabled": True,
+            "config": {"gifter_user_id": "subscriber-42"},
+        }, resub))
+
     def test_subscription_gift_filters_include_all_gift_lifecycle_variants(self):
         router = NativeActionTriggerRouter()
         gift_variants = (
