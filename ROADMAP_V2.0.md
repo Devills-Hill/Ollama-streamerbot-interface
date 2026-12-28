@@ -5021,3 +5021,6 @@
 
 ### Chat history tail reader syntax correction
 - Fixed a malformed bytes newline literal in the headless runtime's bounded chat-history tail reader that prevented automatic chatbot startup. Backend dashboard startup remains independent; runtime verification is pending.
+
+
+- Fixed malformed newline literals in `headless_runtime.py` chat-history tail reading and JSONL persistence; awaiting a fresh container rebuild to verify automatic runtime startup.
