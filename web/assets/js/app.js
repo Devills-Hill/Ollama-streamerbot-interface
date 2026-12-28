@@ -8254,6 +8254,12 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target variable name");
       row.append(make("label","Copy from variable"),sourceName,make("label","Copy to variable"),targetName);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
+     }else if(step.type==="core.arguments.to-variable"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label","Source argument name");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.variable_name||"argumentValue";targetName.setAttribute("aria-label","Destination execution variable");
+      row.append(make("label","Copy from invocation argument"),sourceName,make("label","Store in execution variable"),targetName);
+      row.append(make("p","Copies the current or inherited argument value. A missing argument stores an empty string to avoid stale data."));
+      readStepConfig=()=>({name:sourceName.value,variable_name:targetName.value});
      }else if(["core.variables.get","core.variables.get-type","core.variables.exists","core.arguments.get-argument","core.arguments.exists","core.arguments.get-type"].includes(step.type)){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label",["core.arguments.get-argument","core.arguments.exists","core.arguments.get-type"].includes(step.type)?"Argument name to inspect":"Variable name to inspect");
       const resultName=make("input");resultName.maxLength=64;resultName.value=step.config.variable_name||"lookupResult";resultName.setAttribute("aria-label","Store found value in execution variable");
@@ -8945,6 +8951,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "core.json.array-insert":{purpose:"Inserts a JSON value at a selected position in an array and stores the updated copy.",settings:"Source array variable, destination variable, zero-based insertion index and JSON value.",requirements:"Index must be between zero and the current array length. Source remains unchanged; publishes new length and inserted index."},
   "core.json.array-append":{purpose:"Appends a JSON value to an existing array and stores the result in a destination variable.",settings:"Source array variable, destination variable and JSON value to append.",requirements:"The source must be an array. The source remains unchanged; publishes the resulting array length."},
   "core.variables.toggle":{purpose:"Toggles a boolean execution variable.",settings:"Variable name.",requirements:"A missing variable is initialized to true; existing values must be boolean. Publishes the resulting value."},
+  "core.arguments.to-variable":{purpose:"Copies an invocation argument into an execution variable.",settings:"Source argument name and destination variable name.",requirements:"Reads current or inherited argument frames; missing values clear the destination to an empty string."},
   "core.arguments.get-type":{purpose:"Identifies the JSON value type of an invocation argument.",settings:"Argument name and destination variable name.",requirements:"Stores one of missing, null, boolean, number, string, array, object or other and publishes the type."},
   "core.arguments.exists":{purpose:"Checks whether an invocation argument exists.",settings:"Argument name and destination variable name.",requirements:"Stores a boolean in the destination and publishes {name, exists}."},
   "core.arguments.get-argument":{purpose:"Reads an argument from the current or inherited invocation frame.",settings:"Argument name and destination variable name.",requirements:"Publishes found/value metadata as the step result; a missing argument does not overwrite the destination."},
