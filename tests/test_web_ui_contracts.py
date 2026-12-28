@@ -5,6 +5,13 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_twitch_reconciliation_dashboard_formats_run_timestamps_safely(self):
+        source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"})', source)
+        self.assertIn('Number.isNaN(date.getTime())?"unknown"', source)
+        self.assertIn('" · last run: "+lastRun', source)
+        self.assertIn('state==="stopping"?"degraded":"pending"', source)
+
     def test_twitch_reconciliation_dashboard_exposes_recovery_issues(self):
         source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
         self.assertIn("issueLabels={overflow_recovery:", source)
