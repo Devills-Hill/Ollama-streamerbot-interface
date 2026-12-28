@@ -447,6 +447,17 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 1)
 
+    def test_rejected_delivery_snapshot_isolated_from_callback_mutation(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        original = {"data": {"message": "original"}, "meta": {"delivery_id": "d-1"}}
+        client._store_pending_notification_admission("twitch:d-1", original, "a" * 64)
+        original["data"]["message"] = "mutated"
+        stored = client._notification_pending_admissions["twitch:d-1"][0]
+        self.assertEqual(stored["data"]["message"], "original")
+
     def test_pending_retry_callback_exception_increments_rejected_metric(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
