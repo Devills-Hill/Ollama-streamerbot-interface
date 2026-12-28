@@ -7136,6 +7136,23 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertEqual(diagnostic["subscription_inventory"]["desired"], 2)
         self.assertEqual(diagnostic["subscription_inventory"]["unknown"], 2)
 
+    def test_optional_retry_due_wakes_for_malformed_retry_record(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._optional_subscription_specs = {
+            "follows": (None, [{"type": "channel.follow"}]),
+        }
+        client.optional_subscription_status = {
+            "follows": {"events": {
+                "channel.follow": {"status": "unavailable"},
+            }},
+        }
+        client._optional_retry_state[("follows", "channel.follow")] = ["corrupt"]
+
+        self.assertTrue(client._optional_subscription_retry_due(10.0))
+
     def test_optional_retry_due_treats_malformed_deadline_as_due(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
