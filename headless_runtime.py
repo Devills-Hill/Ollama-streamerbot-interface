@@ -6333,7 +6333,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return result
 
 
+    def get_twitch_channel_info(self, broadcaster_id: str):
         """Return minimized public channel metadata when native viewer lookup is enabled."""
+        if not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+            raise ValueError("A valid Twitch broadcaster ID is required.")
         settings = self.settings_provider()
         if settings.get("native_twitch_viewer_lookup_enabled") is not True:
             raise PermissionError("Native Twitch viewer lookup is disabled.")
