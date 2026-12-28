@@ -1,3 +1,8 @@
+## 2026-12-28 — Add Native Action JSON object values
+
+- Added `core.json.object-values` to extract property values into an ordered array without mutating the source. It validates JSON-compatible values and enforces the existing 16 KB output bound.
+- Added runtime and definition regression coverage, dashboard editor and palette entry. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Add Native Action JSON object key rename\n\n- Added `core.json.object-rename` to rename an existing property in a copied object, preserving property order and values. Missing keys and collisions fail without mutating the source; output is capped at 16 KB.\n- Added runtime and definition regression coverage, dashboard editor, palette entry and contextual help. Tests have not yet been executed.\n\n## 2026-12-28 — Add JSON object defaults
 
 - Added `core.json.object-defaults` to fill only missing properties from a defaults object. Existing values win even when explicitly null, false, zero or empty string; inputs remain unchanged and output is capped at 16 KB.
