@@ -6285,3 +6285,8 @@
 ### EventSub recovery audit classification
 - Manual recovery audit events now distinguish required chat subscription retries from optional subscription-family retries. The audit metadata retains the selector and bounded scheduled count, but required chat recovery no longer appears under an optional-recovery event name.
 - Added a webapp route contract assertion for both event classifications. Test added; not executed in this remote GitHub editing session.
+
+
+### Repair Commands & Redeems native dispatch regressions
+- Fixed the Twitch adapter regression test's malformed mock setup, corrected native profile identity and malformed-input fixtures, and aligned safe-retry/dispatch diagnostics expectations with the current fail-closed admission contract.
+- Hardened reward-status validation ordering, preserved punctuation during URL redaction, and normalized invalid queue-envelope outcomes to the public context-validation result. Focused service and adapter tests must be rerun in the deployed backend image.
