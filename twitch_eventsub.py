@@ -3225,7 +3225,8 @@ class TwitchEventSubWebSocketClient:
         self._redemption_recovery_progress = {}
         self._notification_callback_errors = 0
         # EventSub may redeliver the same provider message after reconnect.
-        # Remember only successfully admitted deliveries and keep the cache bounded.
+        # Remember terminal outcomes (admitted or ambiguous callback failures),
+        # while explicit no-admission results remain locally retryable. Keep the cache bounded.
         self._notification_delivery_ids = OrderedDict()
         self._notification_persisted_fingerprints = OrderedDict()
         self._notification_persisted_deduplication_limit = 512
