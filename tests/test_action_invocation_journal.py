@@ -17,6 +17,28 @@ from pathlib import Path
 from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
+class IdempotencyArchiveStatusFreshnessTests(unittest.TestCase):
+    def test_verification_rejects_archive_exported_before_status_transition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            journal.record(
+                "freshness-job", "freshness-action", "default",
+                "pending", idempotency_key="freshness-key",
+            )
+            stale_export = journal.export_idempotency_archive()
+            journal.record("freshness-job", "freshness-action", "default", "running")
+
+            verification = journal.verify_idempotency_archive(stale_export)
+            self.assertEqual(verification["status"], "incomplete")
+            self.assertEqual(verification["mismatched_current_identities"], 1)
+            self.assertFalse(verification["covers_current_identities"])
+
+            current_export = journal.export_idempotency_archive()
+            current_verification = journal.verify_idempotency_archive(current_export)
+            self.assertEqual(current_verification["status"], "verified")
+            self.assertTrue(current_verification["covers_current_identities"])
+
+
 class StartupArchiveSynchronizationRetryTests(unittest.TestCase):
     def test_next_startup_repairs_archive_after_first_sync_failure(self):
         with tempfile.TemporaryDirectory() as directory:
