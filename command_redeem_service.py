@@ -652,9 +652,10 @@ class NativeDispatchService:
         canonical_id = f"twitch:{channel_id}:command:{command_key}"
         matches = [
             item for item in profiles
-            if type(item) is dict and item.get("kind") == "command"
-            and item.get("id") == canonical_id
-            and isinstance(item.get("display_name"), str)
+            if type(item) is dict
+            and type(item.get("kind")) is str and item["kind"] == "command"
+            and type(item.get("id")) is str and item["id"] == canonical_id
+            and type(item.get("display_name")) is str
             and item["display_name"].strip().casefold() == command.casefold()
         ]
         if len(matches) != 1:
@@ -710,8 +711,9 @@ class NativeDispatchService:
         canonical_id = f"twitch:{channel_id}:redeem:{reward_id}"
         matches = [
             item for item in profiles
-            if type(item) is dict and item.get("kind") == "redeem"
-            and item.get("id") == canonical_id
+            if type(item) is dict
+            and type(item.get("kind")) is str and item["kind"] == "redeem"
+            and type(item.get("id")) is str and item["id"] == canonical_id
         ]
         if len(matches) != 1:
             return False, "unmatched_or_ambiguous"
