@@ -5077,3 +5077,8 @@
 - Fixed the remaining malformed viewer-guidance separator in the headless runtime; recovery outbox validation remains under investigation.
 - Added bounded, non-secret diagnostics for checkpoint outbox startup validation and distinguished unavailable storage from chain mismatches.
 - Fixed remaining malformed viewer-memory prompt separators and made checkpoint outbox initialization idempotent within one process, preserving the OS-level single-writer lock across processes; added a focused regression test (not yet executed).
+
+
+### Runtime import repair
+- Repaired the malformed blocked-term moderation validation/authorization branch in `twitch_moderation.py`; moderator identity is now resolved and validated before the API request.
+- Static scan of the same file found no further instances of the malformed adjacent return-string pattern. Runtime import still requires host verification.
