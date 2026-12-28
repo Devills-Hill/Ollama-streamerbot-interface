@@ -1,3 +1,7 @@
+## 2026-12-28 — Enforce selected Twitch subscription event types
+
+- Fixed a routing gap: Subscription trigger event-type selections were validated and displayed but did not constrain runtime matching. The router now rejects events outside the configured selection; added positive and mismatch coverage for each supported subscription variant.
+
 ## 2026-12-28 — Expose all native Twitch subscription event variants
 
 - Expanded the Subscription trigger's validated event-type selector to include community gift batches (Gift Bomb), gifted-subscription upgrades, and Prime upgrades. These were already normalized and routed but were missing from persisted-config validation and the editor, making them inaccessible through the normal workflow. Added focused validation coverage; tests not yet executed.
