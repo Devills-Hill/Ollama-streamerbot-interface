@@ -77,3 +77,16 @@ test("native Twitch charity trigger editor exposes lifecycle, donor and amount f
     assert.ok(dashboard.includes(fragment), `Missing charity trigger editor contract: ${fragment}`);
   }
 });
+
+
+test("right-click trigger menu uses catalogue categories instead of trigger names", () => {
+  const menuStart = dashboard.indexOf("const openActionContextMenu=");
+  const menuEnd = dashboard.indexOf("const selected=()=>", menuStart);
+  const menu = menuStart >= 0 && menuEnd > menuStart ? dashboard.slice(menuStart, menuEnd) : "";
+  assert.notEqual(menu, "", "action context menu must be discoverable");
+  assert.ok(menu.includes("option.dataset?.category"), "menu must prefer declared catalogue category");
+  assert.ok(!menu.includes('if(label.includes(" · "))return label.split(" · ",1)[0].trim()'),
+    "trigger display labels must not be mistaken for category names");
+  assert.ok(dashboard.includes("option.dataset.category=item.category"),
+    "trigger options must retain catalogue category metadata");
+});
