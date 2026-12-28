@@ -5048,3 +5048,4 @@
 - No active campaign returns a successful `None` result with `Found=false`; mismatched broadcaster data fails closed.
 - Added service-level tests for successful mapping, no campaign, and broadcaster mismatch. Tests added, not executed.
 - Fixed the malformed newline separator in event-reaction owner guidance, another import-time syntax blocker in the headless runtime.
+- Repaired malformed multiline prompt literals across event reactions, proactive context, and viewer conversation assembly; source scan found no remaining quote-only multiline fragments in `headless_runtime.py`.
