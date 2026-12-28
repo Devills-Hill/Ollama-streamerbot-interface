@@ -1,3 +1,8 @@
+## 2026-12-28 — Unify Twitch chat timestamp validation
+
+- Chat-message notifications now use the shared strict RFC3339 validator when provider metadata includes a message timestamp. Invalid compact/extension formats are rejected instead of being forwarded to triggers.
+- Added a focused malformed metadata timestamp regression. Test added, not executed.
+
 ## 2026-12-28 — Unify Twitch cheer timestamp validation
 
 - Routed native cheer notification timestamps through the shared strict RFC3339 validator, removing a permissive parsing path that accepted compact ISO timestamps.
