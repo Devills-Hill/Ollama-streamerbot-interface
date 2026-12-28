@@ -44,6 +44,12 @@ window.LocalCastTwitchHealth = (() => {
    ["Next recovery attempt", typeof recovery.next_run_at === "string"
     ? recovery.next_run_at : "Not scheduled"],
    ["Notifications admitted", count(admission.admitted)],
+   ["EventSub retry attempts", count(admission.retry_attempts)],
+   ["EventSub retry admissions", count(admission.retry_admitted)],
+   ["EventSub last retry outcome", admission.retry_last_outcome],
+   ["EventSub last retry attempt", formatRecoveryTime(admission.retry_last_attempt_at)],
+   ["EventSub last retry success", formatRecoveryTime(admission.retry_last_success_at)],
+   ["EventSub pending batch size", count(admission.pending_admission_batch_size)],
    ["Notifications rejected", count(admission.rejected)],
    ["Callback errors", count(admission.callback_errors)],
    ["Pending notifications", count(admission.pending_admissions)],
@@ -304,8 +310,13 @@ window.LocalCastTwitchHealth = (() => {
   if (!transport || typeof transport !== "object" || typeof transport.state !== "string" ||
       !reconciliation || typeof reconciliation !== "object" || typeof reconciliation.state !== "string" ||
       !admission || typeof admission !== "object") return null;
-  const keys = ["admitted", "rejected", "callback_errors", "pending_admissions", "pending_admission_overflow"];
+  const keys = ["admitted", "rejected", "callback_errors", "pending_admissions", "pending_admission_overflow",
+   "retry_attempts", "retry_admitted", "pending_admission_batch_size"];
   if (!keys.every(key => count(admission[key]) !== null) ||
+      !["idle", "admitted", "backpressured", "callback_error", "unknown"].includes(admission.retry_last_outcome) ||
+      !["retry_last_attempt_at", "retry_last_success_at"].every(key =>
+       admission[key] === null || (typeof admission[key] === "number" &&
+        Number.isFinite(admission[key]) && admission[key] >= 0)) ||
       count(reconciliation.consecutive_failures) === null) return null;
   const deliveryRecovery = health.redemption_delivery_recovery;
   if (deliveryRecovery !== undefined && (!deliveryRecovery || typeof deliveryRecovery !== "object" ||
