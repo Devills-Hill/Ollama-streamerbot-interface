@@ -1,3 +1,7 @@
+### Validate Twitch announcement color metadata
+- Chat notification action-context construction now checks announcement color is a string before supported-value membership, safely ignoring malformed list/object payload values.
+- Added regression coverage asserting the notification still routes and omits the invalid optional color. Tests added but not executed in this remote editing session.
+
 ### Harden Twitch notice metadata handling
 - Dedicated Pay It Forward trigger matching now type-checks incoming `notice_type` before supported-value membership checks.
 - Raid action context now safely normalizes malformed `raid_notice_type` values instead of risking an unhashable-value exception.
