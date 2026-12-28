@@ -4011,3 +4011,9 @@
 
 - `DispatchGate` now rejects custom `dict` subclasses for profiles and contexts before invoking mapping accessors. Profile identity validation applies the same exact-record requirement, preventing hostile mapping overrides from influencing permission checks or cooldown identity.
 - Added regression coverage for hostile profile/context mappings and confirmed normal built-in dictionary dispatch remains covered. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate reaction mode at dispatch admission
+
+- The final dispatch gate now validates reaction mode against the supported `ai_prompt`, `fixed_template`, `built_in`, and `observe_only` values using exact built-in strings. Unsupported values and hostile objects fail closed before authorization or cooldown reservation.
+- Added regression coverage for unsupported modes, non-string/hostile values, and all dispatchable modes. Tests added but not executed remotely.
