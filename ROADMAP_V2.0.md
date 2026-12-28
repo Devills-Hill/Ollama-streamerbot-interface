@@ -1,3 +1,7 @@
+## 2026-12-28 — Fix action palette parity regression matcher
+
+- Corrected the palette parity test's regular expression so it matches whitespace between the HTML option tag and its value attribute. The prior escaped pattern matched a literal backslash and would not discover real palette options. Test execution is pending.
+
 ## 2026-12-28 — Correct EventSub recovery fixture fingerprint
 
 - Updated the pending-delivery restart fixture to use the SHA-256 digest of its delivery ID, matching the production history-loader integrity contract. This prevents a false degraded-state result in the recovery test. Focused test execution remains pending.
