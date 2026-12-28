@@ -1,3 +1,11 @@
+## 2026-12-28 — Make full redemption exports all-or-nothing
+
+- Full queue CSV export now captures broadcaster, reward, status and load generation and checks them around every page request.
+- A queue/account/status switch aborts the export without downloading data from a stale context.
+- Reaching the 100-page pagination safety cap now fails closed instead of downloading a misleading partial file labelled as a complete export.
+- Export deduplicates only non-empty redemption IDs and reports success only after every page is fetched.
+- Updated dashboard script cache key. No browser tests executed.
+
 ## 2026-12-28 — Improve redemption queue page search feedback
 
 - Clarified that redemption search is scoped to the current cursor page, rather than implying it searches the entire queue.
