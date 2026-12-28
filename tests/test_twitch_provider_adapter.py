@@ -353,6 +353,33 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertTrue(stop_returned.is_set())
             self.assertEqual(adapter.redemption_reconciliation_health()["state"], "stopped")
 
+    def test_reconciliation_status_callback_can_disconnect_reentrantly(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            callback_entered = threading.Event()
+            callback_calls = []
+
+            def on_status(*args):
+                callback_calls.append(args)
+                callback_entered.set()
+                adapter.disconnect()
+
+            adapter.on_status = on_status
+            adapter.reconcile_reward_redemptions = lambda: {
+                "checked": 0, "reconciled": 0, "unchanged": 0,
+                "stale_ignored": 0, "not_in_status_filter": 0, "missing": 0,
+            }
+            adapter._start_redemption_reconciliation()
+            self.assertTrue(callback_entered.wait(2), "status callback did not run")
+            worker = adapter._redemption_reconcile_thread
+            if worker is not None:
+                worker.join(2)
+                self.assertFalse(worker.is_alive())
+            self.assertEqual(len(callback_calls), 1)
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "stopped")
+            self.assertIsNone(health["next_run_at"])
+
     def test_reconciliation_health_remains_stopping_during_inflight_shutdown(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
