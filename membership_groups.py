@@ -1,6 +1,7 @@
 """Durable provider-neutral viewer membership groups."""
 from __future__ import annotations
 import json, os, re, tempfile, threading, unicodedata, uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 _SCHEMA=1
@@ -27,6 +28,33 @@ class MembershipGroupStore:
     def __init__(self,path):
         self.path=Path(path); self._lock=threading.RLock()
         self._state=self._load()
+
+
+    @contextmanager
+    def _process_lock(self):
+        """Serialize read-modify-write transactions across runtime processes."""
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        lock_path=self.path.with_name(self.path.name+".lock")
+        fd=os.open(lock_path,os.O_CREAT|os.O_RDWR|getattr(os,"O_NOFOLLOW",0),0o600)
+        try:
+            os.fchmod(fd,0o600)
+            if os.name=="nt":
+                import msvcrt
+                if os.fstat(fd).st_size==0:
+                    os.write(fd,b"\\0")
+                os.lseek(fd,0,os.SEEK_SET)
+                msvcrt.locking(fd,msvcrt.LK_LOCK,1)
+                try: yield
+                finally:
+                    os.lseek(fd,0,os.SEEK_SET)
+                    msvcrt.locking(fd,msvcrt.LK_UNLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(fd,fcntl.LOCK_EX)
+                try: yield
+                finally: fcntl.flock(fd,fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
 
     def _empty(self): return {"schema_version":_SCHEMA,"revision":0,"groups":{}}
 
@@ -94,7 +122,8 @@ class MembershipGroupStore:
 
     def create_group(self,name,*,group_id=None,expected_revision=None):
         name=_value(name,"group name")
-        with self._lock:
+        with self._lock, self._process_lock():
+            self._state=self._load()
             s=self.snapshot()
             if len(s["groups"])>=_MAX_GROUPS: raise ValueError("membership group limit reached")
             if any(g["name"].casefold()==name.casefold() for g in s["groups"].values()): raise ValueError("membership group name already exists")
@@ -113,7 +142,8 @@ class MembershipGroupStore:
             login=member.get("login"); display_name=member.get("display_name")
         ident=_identity(provider,platform,account_id,user_id); key=":".join(ident)
         labels={f:(_value(v,f) if v is not None else None) for f,v in (("login",login),("display_name",display_name))}
-        with self._lock:
+        with self._lock, self._process_lock():
+            self._state=self._load()
             self._check_revision(expected_revision)
             s=self.snapshot(); g=s["groups"].get(group_id)
             if g is None: raise KeyError("membership group not found")
@@ -129,7 +159,8 @@ class MembershipGroupStore:
             provider=member.get("provider"); platform=member.get("platform")
             account_id=member.get("account_id"); user_id=member.get("user_id")
         key=":".join(_identity(provider,platform,account_id,user_id))
-        with self._lock:
+        with self._lock, self._process_lock():
+            self._state=self._load()
             self._check_revision(expected_revision)
             s=self.snapshot(); g=s["groups"].get(group_id)
             if g is None: raise KeyError("membership group not found")
@@ -154,7 +185,8 @@ class MembershipGroupStore:
 
     def rename_group(self,group_id,name,*,expected_revision=None):
         name=_value(name,"group name")
-        with self._lock:
+        with self._lock, self._process_lock():
+            self._state=self._load()
             self._check_revision(expected_revision)
             s=self.snapshot(); group=s["groups"].get(group_id)
             if group is None: raise KeyError("membership group not found")
@@ -167,7 +199,8 @@ class MembershipGroupStore:
             return {"id":group_id,"name":name,"member_count":len(group["members"]),"revision":self._state["revision"]}
 
     def delete_group(self,group_id,*,expected_revision=None):
-        with self._lock:
+        with self._lock, self._process_lock():
+            self._state=self._load()
             self._check_revision(expected_revision)
             s=self.snapshot()
             if group_id not in s["groups"]: raise KeyError("membership group not found")
@@ -175,7 +208,8 @@ class MembershipGroupStore:
             return True
 
     def clear_members(self,group_id,*,expected_revision=None):
-        with self._lock:
+        with self._lock, self._process_lock():
+            self._state=self._load()
             self._check_revision(expected_revision)
             s=self.snapshot(); group=s["groups"].get(group_id)
             if group is None: raise KeyError("membership group not found")
