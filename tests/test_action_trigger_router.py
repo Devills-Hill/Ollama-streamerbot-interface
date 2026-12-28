@@ -8490,3 +8490,42 @@ class TwitchCharityCampaignStartAmountTests(unittest.TestCase):
                 "target_amount": {"value": 5000, "decimal_places": 2, "currency": "USD"}})
         self.assertEqual(len(router.route(event, [action("match", "channel.charity",
             config={"minimum_amount": 5000, "maximum_amount": 5000})])), 1)
+
+class TwitchCharityDonationIdentityRegressionTests(unittest.TestCase):
+    def test_donation_id_is_not_mistaken_for_campaign_id(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity_campaign.donate", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="charity-donation-distinct-identities",
+            data={
+                "broadcaster_user_id": "100",
+                "id": "donation-456",
+                "campaign_id": "campaign-123",
+                "user_id": "200",
+                "user_login": "donor",
+                "user_name": "Donor",
+                "charity_name": "Example Charity",
+                "amount": {"value": 500, "decimal_places": 2, "currency": "USD"},
+            })
+        matched = router.route(event, [action("donation", "channel.charity",
+            config={"event_types": ["donate"], "campaign_id": "campaign-123"})])
+        self.assertEqual(len(matched), 1)
+
+    def test_donation_requires_explicit_campaign_id(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity_campaign.donate", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="charity-donation-missing-campaign",
+            data={
+                "broadcaster_user_id": "100",
+                "id": "donation-456",
+                "user_id": "200",
+                "user_login": "donor",
+                "user_name": "Donor",
+                "charity_name": "Example Charity",
+                "amount": {"value": 500, "decimal_places": 2, "currency": "USD"},
+            })
+        self.assertEqual(router.route(event, [action("reject", "channel.charity")]), [])
+
