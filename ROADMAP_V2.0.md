@@ -1,3 +1,8 @@
+## 2026-12-28 — Explain partial overflow recovery causes
+
+- The Commands & Redeems health panel now translates known partial-recovery reason codes into concise labels (history window, scan/page limits, time budget, API availability). Unknown codes are omitted, and provider-supplied free text is never inserted into the dashboard.
+- Expanded the dashboard UI contract test for the partial-reason allowlist. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Show recovery progress counts in dashboard
 
 - Extended the Twitch reconciliation health panel to show recovered/checked overflow totals and retried/pending EventSub delivery totals, plus an explicit partial marker. Counts use the existing safe-integer formatter; recovery reason labels remain allowlisted and untrusted provider text is not rendered.
