@@ -1,3 +1,7 @@
+## 2026-12-28 — Consistent channel mutation credentials
+
+- Channel language, tag, and category mutations now reject non-ASCII and control characters in broadcaster tokens before sending requests. Added regression tests across all three operations; tests not executed.
+
 ## 2026-12-28 — Harden poll creation
 
 - Poll creation now requires printable ASCII broadcaster tokens, matches acknowledgement choices against normalized submitted values, and requires a safe poll ID plus an explicit ACTIVE status. Added regression tests; tests not executed.
