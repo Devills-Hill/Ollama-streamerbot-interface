@@ -31,7 +31,12 @@ function renderDispatchHealth(snapshot){
  if(dropped!=="0"&&dropped!=="unknown")warnings.push(dropped+" queue drop(s)");
  const queuePressure=Number.isSafeInteger(snapshot.queue_depth)&&Number.isSafeInteger(snapshot.queue_capacity)&&snapshot.queue_capacity>0&&snapshot.queue_depth/snapshot.queue_capacity>=0.8;
  if(queuePressure)warnings.push("queue near capacity");
- node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+"/"+capacity+" pending · dropped "+dropped+" · worker errors "+errors+" · output blocked "+blocked+" · history "+history+" · durable dedupe "+dedupe+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
+ const retryCount=count(snapshot.safe_retry_grants),retryExpiring=count(snapshot.safe_retry_expiring_within_60s);
+ const retryExpired=count(snapshot.safe_retry_expired_total),retryEvicted=count(snapshot.safe_retry_evicted_total);
+ const retryNext=typeof snapshot.safe_retry_next_expiry_seconds==="number"&&Number.isFinite(snapshot.safe_retry_next_expiry_seconds)&&snapshot.safe_retry_next_expiry_seconds>=0?Math.ceil(snapshot.safe_retry_next_expiry_seconds)+"s":"none";
+ const retrySummary="safe retries "+retryCount+" active (next expiry "+retryNext+", "+retryExpiring+" expiring within 60s; "+retryExpired+" expired, "+retryEvicted+" evicted)";
+ if(retryExpiring!=="0"&&retryExpiring!=="unknown")warnings.push(retryExpiring+" safe retry grant(s) expiring soon");
+ node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+"/"+capacity+" pending · dropped "+dropped+" · worker errors "+errors+" · output blocked "+blocked+" · history "+history+" · durable dedupe "+dedupe+" · "+retrySummary+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
  node.dataset.health=warnings.length?"degraded":"healthy";
 }
 function renderSafeRetryCandidates(candidates){
