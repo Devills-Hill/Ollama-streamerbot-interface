@@ -4496,6 +4496,40 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
 
+    def test_required_chat_history_rejects_custom_record_and_scalar_types(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        class RecordDict(dict):
+            pass
+
+        class OutcomeString(str):
+            pass
+
+        invalid_records = [
+            RecordDict({"result": "recovered", "recorded_at": 1.0,
+                        "duration_ms": 1.0, "attempt": 1}),
+            {"result": OutcomeString("recovered"), "recorded_at": 1.0,
+             "duration_ms": 1.0, "attempt": 1},
+            {"result": "recovered", "recorded_at": True,
+             "duration_ms": 1.0, "attempt": 1},
+            {"result": "recovered", "recorded_at": 1.0,
+             "duration_ms": 1.0, "attempt": True},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            for record in invalid_records:
+                path.write_text(json.dumps({
+                    "schema_version": 8,
+                    "required_chat_recovery_history": [record],
+                }), encoding="utf-8")
+                client = self.make_client(history_path=path)
+                diagnostic = client.diagnostics()
+                self.assertEqual(diagnostic["required_chat_recovery_history"], [])
+                self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+                self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_record")
+
     def test_durable_history_rejects_malformed_or_naive_transition_timestamps(self):
         import json
         import tempfile
