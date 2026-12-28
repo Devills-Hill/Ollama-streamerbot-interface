@@ -859,6 +859,18 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
             raise ValueError("Normalized Twitch subscription event has an invalid subscription tier.")
         if event.event_type == "channel.subscription.gift":
+            # EventSub gift notifications are aggregate batch events; they do
+            # not identify individual recipients. Never accept recipient or
+            # subscriber aliases here, since doing so would imply attribution
+            # the provider event does not establish.
+            recipient_fields = (
+                "recipient_user_id", "recipient_user_login", "recipient_user_name",
+                "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
+            )
+            if any(field in data and data[field] is not None for field in recipient_fields):
+                raise ValueError(
+                    "Aggregate Twitch subscription gift cannot include recipient identity."
+                )
             gift_total = data.get("total")
             if (isinstance(gift_total, bool) or not isinstance(gift_total, int)
                     or gift_total < 1 or gift_total > 10_000_000):
