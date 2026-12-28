@@ -6407,7 +6407,29 @@ void initialiseDashboardAccess();
   menu.style.left=Math.max(8,x)+"px";menu.style.top=Math.max(8,y)+"px";search.focus();
   const outside=ev=>{if(!menu.contains(ev.target)){closeActionContextMenu();document.removeEventListener("pointerdown",outside,true)}};
   document.addEventListener("pointerdown",outside,true);
-  menu.addEventListener("keydown",ev=>{if(ev.key==="Escape"){closeActionContextMenu();document.removeEventListener("pointerdown",outside,true)}});
+  menu.addEventListener("keydown",ev=>{
+   if(ev.key==="Escape"){ev.preventDefault();closeActionContextMenu();document.removeEventListener("pointerdown",outside,true);return}
+   const items=Array.from(menu.querySelectorAll('button[role="menuitem"]:not(:disabled)'));
+   if(!items.length)return;
+   const current=items.indexOf(document.activeElement);
+   if(ev.key==="ArrowDown"||ev.key==="ArrowUp"||ev.key==="Home"||ev.key==="End"){
+    ev.preventDefault();
+    const next=ev.key==="Home"?0:ev.key==="End"?items.length-1:
+     ev.key==="ArrowDown"?(current+1+items.length)%items.length:(current<=0?items.length-1:current-1);
+    items[next].focus();return;
+   }
+   if(ev.key==="ArrowRight"&&document.activeElement.matches('summary')){
+    const group=document.activeElement.parentElement;
+    if(group?.tagName==="DETAILS"){group.open=true;group.querySelector('button[role="menuitem"]')?.focus();ev.preventDefault()}
+    return;
+   }
+   if(ev.key==="ArrowLeft"){
+    const group=document.activeElement.closest('details[open]');
+    if(group&&group!==menu.querySelector(':scope > .native-action-context-menu__categories > details')){
+     group.open=false;group.querySelector("summary")?.focus();ev.preventDefault();
+    }
+   }
+  });
  };
 
 
