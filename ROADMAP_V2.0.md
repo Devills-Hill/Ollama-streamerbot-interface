@@ -5617,3 +5617,8 @@
 ### Twitch OAuth dashboard return routing
 - Fixed the dashboard root handler to match the URL path independently of its query string, so OAuth return parameters such as `?twitch_oauth=error&grant=bot` load the dashboard instead of returning JSON 404.
 - Added a focused HTTP integration regression test for the query-string return URL. Tests not executed in this remote editing session.
+
+
+### Native Commands & Redeems safe-failure recovery workflow
+- The workspace API now includes the dispatch service's bounded (maximum 100), expiring safe-retry candidate metadata. The dashboard renders a dedicated recovery panel and lets operators requeue only deliveries already authorized by the service as failed before the output-handler boundary, using the existing authenticated retry endpoint. Candidate IDs remain scoped to this authenticated operator workflow; ambiguous post-handler failures are not offered for automatic retry.
+- Added focused dashboard/API contract tests in `tests/test_command_redeem_safe_retry_dashboard.py`. Tests and browser verification were not executed in this remote GitHub editing session.
