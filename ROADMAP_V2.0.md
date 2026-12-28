@@ -1,3 +1,9 @@
+## 2026-12-28 — Add integrity verification to profile backups
+
+- New dashboard exports use a SHA-256 digest over the exact serialized profile array and identify the backup as schema version 2.
+- Import verifies the digest before profile validation or any server write; damaged or altered v2 backups are rejected. Existing schema-version-1 backups remain importable for compatibility.
+- Verification uses the browser Web Crypto API. Focused manual/browser verification remains outstanding; tests were not run in this remote editing session.
+
 ## 2026-12-28 — Connect profile backup to the dashboard
 
 - The Commands & Redeems export button now fetches a fresh, authoritative server-side profile snapshot before creating the downloadable backup, instead of exporting potentially stale browser state.
