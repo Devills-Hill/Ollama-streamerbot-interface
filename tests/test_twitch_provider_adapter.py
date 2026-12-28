@@ -5856,6 +5856,18 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["automod"]["status"], "denied")
 
+    def test_automod_hold_rejects_non_rfc3339_timestamp_shapes(self):
+        for held_at in (
+            "2026-12-27 02:00:00Z",
+            "20261227T020000Z",
+            "2026-12-27T02:00:00",
+            "2026-12-27T02:00:00+0000",
+        ):
+            with self.subTest(held_at=held_at):
+                event = self.make_event(held_at=held_at)
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)
+
     def test_automod_hold_rejects_invalid_or_timezone_naive_held_at(self):
         base = {
             "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
