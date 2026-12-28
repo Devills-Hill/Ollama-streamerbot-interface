@@ -6139,7 +6139,14 @@ class TwitchEventSubWebSocketClient:
                         and session_generation == self._session_generation
                     )
                     stopping = self._stop.is_set()
-                    if owns_session and stopping:
+                    owns_claim = any(
+                        type(self._optional_retry_state.get((name, spec["type"]), {})) is dict
+                        and claimed_retries.get((name, spec["type"]), {}).get("token") is not None
+                        and self._optional_retry_state[(name, spec["type"])].get("_claim_token")
+                            is claimed_retries[(name, spec["type"])]["token"]
+                        for spec in due
+                    )
+                    if owns_session and owns_claim and stopping:
                         for spec in due:
                             key = (name, spec["type"])
                             retry = self._optional_retry_state.get(key, {})
@@ -6151,7 +6158,9 @@ class TwitchEventSubWebSocketClient:
                                 **retry, "status": "stopped", "next_retry_at": 0.0,
                             }
                             self._optional_retry_state[key].pop("_claim_token", None)
-                if not owns_session:
+                if not owns_session or not owns_claim:
+                    # A superseded retry batch cannot block the worker, even
+                    # when the session itself is still current.
                     return
                 # A concurrent user shutdown takes precedence over an auth
                 # failure returned by an adapter that was already in flight.
