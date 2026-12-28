@@ -28,9 +28,9 @@ def _safe_text(value: Any, label: str, maximum: int) -> str | None:
     # saved profile or merge two distinct viewer cooldown buckets.
     if label in {"id", "user.id"} and any(char.isspace() for char in value):
         raise ValueError(label + " must not contain whitespace.")
-    value = " ".join(value.strip().split())
     if any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
         raise ValueError(label + " contains invalid text characters.")
+    value = " ".join(value.strip().split())
     # Identity tokens are not viewer-authored prose. Preserve them exactly;
     # URL/email redaction would corrupt opaque provider IDs and break correlation.
     if label in {"id", "user.id"}:
