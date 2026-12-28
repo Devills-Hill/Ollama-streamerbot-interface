@@ -800,6 +800,19 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 0)
 
+    def test_follow_rejects_non_rfc3339_timestamps(self):
+        for timestamp in (
+            "20261223T120000Z",
+            "2026-12-23T12:00:00",
+            "2026-12-23 12:00:00+00:00",
+            "2026-02-30T12:00:00Z",
+        ):
+            frame = self.follow_frame()
+            frame["payload"]["event"]["followed_at"] = timestamp
+            with self.subTest(timestamp=timestamp):
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_follow_notification(frame, broadcaster_user_id="channel-1")
+
     def test_follow_subscription_v2_and_normalization(self):
         body = build_follow_subscription(
             broadcaster_user_id="channel-1", moderator_user_id="bot-1", session_id="session-1",
