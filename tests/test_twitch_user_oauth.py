@@ -66,6 +66,18 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         with self.assertRaises(TwitchUserOAuthTransientError):
             client.get_valid_access_token()
 
+    def test_authorization_url_can_force_twitch_consent_verification(self):
+        from urllib.parse import parse_qs, urlsplit
+        save_twitch_credentials(self.root, {"client_id": "client", "client_secret": "secret"})
+        client = TwitchUserOAuthClient(self.root)
+        url = client.authorization_url(
+            redirect_uri="http://localhost/callback",
+            state="s" * 32, code_challenge="c" * 43, force_verify=True,
+        )
+        query = parse_qs(urlsplit(url).query)
+        self.assertEqual(query.get("force_verify"), ["true"])
+        self.assertEqual(query.get("response_type"), ["code"])
+
     def test_optional_moderator_scope_is_requested_without_becoming_required(self):
         from urllib.parse import parse_qs, urlsplit
         required = frozenset({
