@@ -1,3 +1,8 @@
+## 2026-12-28 — Retain queue slots during pending cancellation persistence
+
+- Pending jobs removed from the pending deque now occupy a running-slot reservation while their durable cancellation transition is being written. The reservation is released only after the terminal state is published, covering direct cancel, clear-pending, and shutdown cancellation paths.
+- Added a blocking-journal regression proving same-action queue admission remains bounded while cancellation persistence is in flight. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Reserve Action queue capacity through terminal persistence
 
 - Queue admission now counts `finalizing` invocations against an action's reserved capacity, including when the invocation is finishing in a different named queue. This aligns capacity accounting with the scheduler's action-wide concurrency fence and prevents a slow journal terminal write from temporarily allowing excess admissions.

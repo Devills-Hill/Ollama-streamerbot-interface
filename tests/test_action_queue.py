@@ -596,6 +596,37 @@ class ActiveActionLookupTests(unittest.TestCase):
             scheduler.shutdown(cancel_pending=True, wait=True)
 
 
+    def test_pending_cancel_retains_queue_capacity_until_journal_finishes(self):
+        class BlockingJournal:
+            def __init__(self):
+                self.cancel_entered = threading.Event()
+                self.release_cancel = threading.Event()
+            def record(self, job_id, action_id, queue_id, status):
+                if status == "cancelled":
+                    self.cancel_entered.set()
+                    if not self.release_cancel.wait(2):
+                        raise TimeoutError("test did not release cancellation journal")
+
+        journal = BlockingJournal()
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1,
+                                         invocation_journal=journal)
+        try:
+            scheduler.pause("default")
+            job_id = scheduler.submit("reserved-action", lambda _cancel: None)
+            cancel_thread = threading.Thread(target=lambda: scheduler.cancel(job_id))
+            cancel_thread.start()
+            self.assertTrue(journal.cancel_entered.wait(1))
+            self.assertEqual(scheduler.snapshot()["queues"][0]["running"], 1)
+            with self.assertRaises(QueueFullError):
+                scheduler.submit("reserved-action", lambda _cancel: None)
+            journal.release_cancel.set()
+            cancel_thread.join(2)
+            self.assertFalse(cancel_thread.is_alive())
+            self.assertEqual(scheduler.snapshot()["queues"][0]["running"], 0)
+        finally:
+            journal.release_cancel.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_shutdown_persists_pending_invocation_cancellation(self):
         import tempfile
         from pathlib import Path

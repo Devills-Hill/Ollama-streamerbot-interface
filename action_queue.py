@@ -595,6 +595,8 @@ class ActionQueueScheduler:
                     # Reserve the terminal transition before journal I/O so a
                     # worker/cancel request cannot race this pending cancellation.
                     job.status = "finalizing"
+                    # Retain a queue slot until durable cancellation is published.
+                    queue.running.add(job_id)
                     cancelled_jobs.append(job)
             self._condition.notify_all()
 
@@ -611,6 +613,7 @@ class ActionQueueScheduler:
             with self._condition:
                 job.status = "cancelled"
                 job.finished_at = time.monotonic()
+                self._queues[job.queue_id].running.discard(job.job_id)
                 self._condition.notify_all()
         return len(cancelled_jobs)
 
@@ -659,6 +662,7 @@ class ActionQueueScheduler:
                 # Claim the terminal transition before durable I/O. The job
                 # remains visible/active until its cancellation record commits.
                 job.status = "finalizing"
+                queue.running.add(job_id)
                 self._condition.notify_all()
                 pending_cancel = True
             elif job.status == "running":
@@ -679,6 +683,7 @@ class ActionQueueScheduler:
         with self._condition:
             job.status = "cancelled"
             job.finished_at = time.monotonic()
+            self._queues[job.queue_id].running.discard(job.job_id)
             self._condition.notify_all()
         return True
 
@@ -778,6 +783,7 @@ class ActionQueueScheduler:
                             # Keep cancellation visible as an in-progress durable
                             # transition until its journal record has been written.
                             job.status = "finalizing"
+                            queue.running.add(job_id)
                             cancelled_jobs.append(job)
                 if cancel_pending:
                     for job_id in tuple(queue.running):
@@ -798,6 +804,7 @@ class ActionQueueScheduler:
             with self._condition:
                 job.status = "cancelled"
                 job.finished_at = time.monotonic()
+                self._queues[job.queue_id].running.discard(job.job_id)
                 self._condition.notify_all()
         if wait:
             deadline = time.monotonic() + max(0.0, min(timeout, 30.0))
