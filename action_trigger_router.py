@@ -313,7 +313,13 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "chat.message":
             allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "chat.command":
-            allowed = common_keys | {"command", "commands", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "arguments_equals", "arguments_starts_with", "arguments_ends_with", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals", "named_argument_equals", "named_argument_exists"}
+            allowed = common_keys | {
+                "command", "commands", "case_sensitive", "required_roles", "excluded_roles",
+                "arguments_contains", "arguments_equals", "arguments_starts_with", "arguments_ends_with",
+                "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals",
+                "named_argument_equals", "named_argument_exists", "named_argument_defaults",
+                "positional_argument_defaults",
+            }
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
         elif trigger.get("type") == "sub_counter.rollover":
