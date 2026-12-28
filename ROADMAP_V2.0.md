@@ -1,3 +1,8 @@
+## 2026-12-28 — Require ASCII reward IDs in persisted recovery checkpoints
+
+- EventSub connection-history restoration now validates redemption-recovery reward IDs as canonical ASCII decimal identifiers. Python's Unicode-aware `isdigit()` previously admitted non-ASCII numerals into persisted recovery state, despite Twitch IDs being ASCII provider identifiers.
+- Added a schema-v7 recovery-progress fixture using Arabic-Indic numerals and verified the existing corruption/degraded-state test rejects it without partially restoring diagnostics. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Validate Twitch redemption update timestamps before storage
 
 - The native dispatch boundary now validates the update timestamp's type, length and control/surrogate characters before calling the status adapter. This keeps permissive adapters from accepting malformed EventSub metadata and standardizes the rejection reason.
