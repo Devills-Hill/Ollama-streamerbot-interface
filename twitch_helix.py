@@ -1454,6 +1454,7 @@ class TwitchHelixClient:
                 headers={"Authorization": f"Bearer {token}", "Client-Id": self._client_id},
                 timeout=_TIMEOUT,
                 stream=True,
+                allow_redirects=False,
             )
         except TwitchTokenError:
             raise
