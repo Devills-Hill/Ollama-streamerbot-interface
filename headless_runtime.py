@@ -4839,7 +4839,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             event_key = event_type.casefold()
             suffix = data.get("event_type")
             mapping = lifecycle_types.get(event_key)
-            if mapping is not None and suffix in mapping[0]:
+            if event_key == "chatnotification" and suffix is None:
+                # Twitch surfaces subscription upgrades and gifts as chat
+                # notifications rather than subscription EventSub types.
+                # Promote known notice_type values to the subscription action
+                # family while retaining notice_type in event data.
+                notice_type = data.get("notice_type")
+                subscription_notice_types = {
+                    "sub": "channel.subscribe",
+                    "resub": "channel.subscription.message",
+                    "sub_gift": "channel.subscription.gift",
+                    "community_sub_gift": "channel.subscription.community_gift",
+                    "gift_paid_upgrade": "channel.subscription.gift_upgrade",
+                    "prime_paid_upgrade": "channel.subscription.prime_upgrade",
+                }
+                if isinstance(notice_type, str):
+                    native_twitch_action_event_type = subscription_notice_types.get(
+                        notice_type.casefold()
+                    )
+            if (native_twitch_action_event_type is None
+                    and mapping is not None and suffix in mapping[0]):
                 prefix = mapping[1]
                 native_twitch_action_event_type = (
                     prefix if suffix is None or event_key == "chatmessagedeleted"
