@@ -1712,6 +1712,38 @@ class NativeTwitchProviderAdapter:
                     next_run_at=None,
                 )
             recovery_results = {}
+
+            def plain_count(value):
+                return value if type(value) is int and 0 <= value <= 1_000_000_000 else None
+
+            def normalize_recovery_summary(kind, value):
+                if type(value) is not dict:
+                    return {"reason": "invalid_recovery_result"}
+                reason = value.get("reason")
+                normalized = {
+                    "reason": reason if type(reason) is str and len(reason) <= 64
+                    else "invalid_recovery_reason",
+                }
+                count_fields = (
+                    ("checked", "recovered", "outside_recovery_window",
+                     "rewards_available", "rewards_scanned", "pages_scanned",
+                     "overflow_observed")
+                    if kind == "overflow_recovery" else ("pending", "retried")
+                )
+                for field in count_fields:
+                    count = plain_count(value.get(field))
+                    if count is not None:
+                        normalized[field] = count
+                if kind == "overflow_recovery":
+                    partial = value.get("partial")
+                    if type(partial) is bool:
+                        normalized["partial"] = partial
+                    reasons = value.get("partial_reasons")
+                    if (type(reasons) is list and len(reasons) <= 32
+                            and all(type(item) is str and len(item) <= 64 for item in reasons)):
+                        normalized["partial_reasons"] = list(reasons)
+                return normalized
+
             try:
                 # Run bounded repair work before the authoritative Helix scan:
                 # a transient Helix failure must not starve retained EventSub
@@ -1727,9 +1759,8 @@ class NativeTwitchProviderAdapter:
                         return
                     try:
                         recovery_result = recovery()
-                        recovery_results[recovery_key] = (
-                            dict(recovery_result) if type(recovery_result) is dict
-                            else {"reason": "invalid_recovery_result"}
+                        recovery_results[recovery_key] = normalize_recovery_summary(
+                            recovery_key, recovery_result,
                         )
                     except Exception as recovery_error:
                         recovery_results[recovery_key] = {
@@ -1743,9 +1774,19 @@ class NativeTwitchProviderAdapter:
                     return
                 raw_result = self.reconcile_reward_redemptions()
                 helix_result_valid = type(raw_result) is dict
-                result = dict(raw_result) if helix_result_valid else {
-                    "result": "invalid_reconciliation_result",
-                }
+                result = (
+                    {
+                        field: plain_count(raw_result.get(field))
+                        for field in (
+                            "checked", "reconciled", "unchanged",
+                            "stale_ignored", "not_in_status_filter", "missing",
+                        )
+                        if plain_count(raw_result.get(field)) is not None
+                    }
+                    if helix_result_valid else {
+                        "result": "invalid_reconciliation_result",
+                    }
+                )
                 result.update(recovery_results)
                 # A malformed Helix result is not a successful reconciliation:
                 # keep health degraded and retry with the normal bounded backoff.
