@@ -4690,7 +4690,7 @@ class TwitchEventSubWebSocketClient:
                         retry = retries.get(key, {})
                         if type(retry) is not dict:
                             continue
-                        if retry.get("status") in {"running", "manual_pending"}:
+                        if retry.get("status") in {"scheduled", "running", "manual_pending"}:
                             continue
                         self._optional_retry_state[key] = {
                             "attempts": 0, "next_retry_at": now, "status": "manual_pending",
