@@ -1819,6 +1819,16 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             data={"broadcaster_user_id": "100", "notice_type": "sub"})
         self.assertEqual(router.route(unrelated, [action("pay-forward",
             "channel.subscription.pay_it_forward")]), [])
+        for malformed_notice in ([], {}):
+            malformed = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.chat.notification", channel_id="100", actor_id="200",
+                occurred_at="2026-12-28T12:00:00Z",
+                delivery_id="forward-malformed",
+                data={"broadcaster_user_id": "100", "notice_type": malformed_notice},
+            )
+            self.assertEqual(router.route(malformed, [action(
+                "pay-forward", "channel.subscription.pay_it_forward")]), [])
 
     def test_chat_notification_notice_type_filter_covers_twitch_subscription_lifecycle(self):
         router = NativeActionTriggerRouter()
