@@ -455,6 +455,8 @@ class NativeDispatchService:
                context: Any) -> tuple[bool, str]:
         if not _valid_delivery_identity(provider_event_id):
             return False, "delivery_identity_missing"
+        if type(raw_profile) is not dict:
+            return False, "invalid_profile"
         try:
             profile = validate_profile(raw_profile)
         except (TypeError, ValueError):
@@ -464,7 +466,9 @@ class NativeDispatchService:
         # (including direct/native callers) fails closed consistently.
         if profile["enabled"] is not True:
             return False, "profile_disabled"
-        if not isinstance(context, dict) or context.get("kind") != profile["kind"]:
+        if type(context) is not dict:
+            return False, "invalid_context"
+        if context.get("kind") != profile["kind"]:
             return False, "event_profile_kind_mismatch"
         try:
             encoded = json.dumps(context, ensure_ascii=False, allow_nan=False)
