@@ -1577,6 +1577,34 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             })
             self.assertEqual(adapter._redemption_reconcile_health["state"], "stopping")
 
+    def test_supervised_recovery_failures_are_isolated_and_reported(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_reconcile_interval = 3600
+            adapter.reconcile_reward_redemptions = Mock(return_value={"checked": 4})
+            adapter.recover_overflowed_reward_redemptions = Mock(
+                side_effect=RuntimeError("overflow scan failed"))
+            pending_result = {"retried": 1, "pending": 2, "reason": "partial"}
+            def retry_pending():
+                adapter._redemption_reconcile_stop.set()
+                return pending_result
+            adapter.retry_pending_eventsub_deliveries = Mock(side_effect=retry_pending)
+
+            adapter._redemption_reconciliation_loop()
+
+            adapter.recover_overflowed_reward_redemptions.assert_called_once_with()
+            adapter.retry_pending_eventsub_deliveries.assert_called_once_with()
+            health = adapter._redemption_reconcile_health
+            self.assertEqual(health["state"], "stopping")
+            self.assertEqual(health["consecutive_failures"], 0)
+            self.assertEqual(health["last_result"], {
+                "checked": 4,
+                "overflow_recovery": {
+                    "reason": "recovery_failed", "error": "RuntimeError",
+                },
+                "pending_delivery_recovery": pending_result,
+            })
+
     def test_overflow_recovery_replays_only_unfulfilled_reward_history(self):
         with tempfile.TemporaryDirectory() as root:
             received = []

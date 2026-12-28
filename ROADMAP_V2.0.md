@@ -1,3 +1,8 @@
+## 2026-12-28 — Isolate supervised Twitch recovery channels
+
+- Separated EventSub overflow-history repair and retained-notification retries from the authoritative Helix redemption reconciliation result. Each bounded recovery pass now runs even if the other fails; its error is recorded in health diagnostics without incorrectly marking a successful reconciliation as degraded.
+- Added regression coverage for recovery failure isolation and diagnostic reporting. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Supervise retained EventSub delivery recovery
 
 - The native Twitch redemption reconciliation worker now also drains one bounded batch of locally retained EventSub notification admissions per successful cycle. Retry remains on the supervised worker rather than the WebSocket callback thread, and the batch result is exposed in reconciliation health for visibility into retried and still-pending deliveries.

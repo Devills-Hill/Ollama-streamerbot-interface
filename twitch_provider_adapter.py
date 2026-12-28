@@ -1471,21 +1471,26 @@ class NativeTwitchProviderAdapter:
                 )
             try:
                 result = self.reconcile_reward_redemptions()
-                # EventSub admission overflow is recorded by the socket worker.
-                # Recover the affected unfulfilled reward history in the same
-                # supervised cycle so the durable recovery cursor keeps moving
-                # without requiring an operator to invoke a private method.
-                overflow_recovery = self.recover_overflowed_reward_redemptions()
-                # Retry locally retained EventSub admissions from the same
-                # supervised worker. The socket method drains one bounded
-                # batch and preserves anything it cannot admit for a later
-                # cycle; keeping this outside the socket thread avoids
-                # competing callback delivery with live WebSocket messages.
-                pending_delivery_recovery = self.retry_pending_eventsub_deliveries()
-                if isinstance(result, dict):
-                    result = dict(result)
-                    result["overflow_recovery"] = overflow_recovery
-                    result["pending_delivery_recovery"] = pending_delivery_recovery
+                # Recovery channels are independent of the authoritative
+                # redemption reconciliation. A transient failure in one
+                # bounded repair pass must not suppress the other pass or mark
+                # a successful Helix reconciliation as failed.
+                result = dict(result) if isinstance(result, dict) else {"result": result}
+                for recovery_key, recovery in (
+                    ("overflow_recovery", self.recover_overflowed_reward_redemptions),
+                    ("pending_delivery_recovery", self.retry_pending_eventsub_deliveries),
+                ):
+                    try:
+                        recovery_result = recovery()
+                        result[recovery_key] = (
+                            recovery_result if isinstance(recovery_result, dict)
+                            else {"reason": "invalid_recovery_result"}
+                        )
+                    except Exception as recovery_error:
+                        result[recovery_key] = {
+                            "reason": "recovery_failed",
+                            "error": type(recovery_error).__name__,
+                        }
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
                     health = self._redemption_reconcile_health
