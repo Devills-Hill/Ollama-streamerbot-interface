@@ -30,6 +30,28 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_subscription_trigger_validates_resubscription_month_filters(self):
+        item = sample_action()
+        item["triggers"] = [{"id": "resub", "type": "channel.subscription", "enabled": True,
+                             "config": {"minimum_cumulative_months": 6,
+                                        "maximum_cumulative_months": 24,
+                                        "minimum_duration_months": 3,
+                                        "minimum_streak_months": 4}}]
+        config = validate_action_definition(item)["triggers"][0]["config"]
+        self.assertEqual(config["minimum_cumulative_months"], 6)
+        for invalid_value in (True, 0, 10_000_001, "6"):
+            invalid = sample_action()
+            invalid["triggers"] = [{"id": "resub", "type": "channel.subscription",
+                                    "enabled": True, "config": {"minimum_duration_months": invalid_value}}]
+            with self.subTest(invalid_value=invalid_value), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+        invalid = sample_action()
+        invalid["triggers"] = [{"id": "resub", "type": "channel.subscription", "enabled": True,
+                                "config": {"minimum_cumulative_months": 25,
+                                           "maximum_cumulative_months": 12}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
     def test_sub_counter_rollover_trigger_validates_crossing_filters(self):
         item = sample_action()
         item["triggers"] = [{"id": "rollover", "type": "sub_counter.rollover", "enabled": True,
