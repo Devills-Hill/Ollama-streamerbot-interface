@@ -2747,4 +2747,4 @@
 ## 2026-12-28 — Harden background EventSub subscription recovery clock handling
 
 - Optional-subscription recovery now fails closed when its scheduler clock raises or returns a non-finite/invalid value, before claiming any retry work. It reuses the validated scheduler timestamp for recovery start and falls back to that timestamp if the completion clock fails, ensuring claimed retries can still be published and released.
-- Added focused tests for raising and non-finite scheduler clocks. Tests added, not executed.
+- Required-chat background recovery now applies the same finite-clock guard before claiming its single-flight slot and uses the last validated timestamp if completion-time clock reads fail. Added focused tests for raising and non-finite clocks across both recovery paths. Tests added, not executed.
