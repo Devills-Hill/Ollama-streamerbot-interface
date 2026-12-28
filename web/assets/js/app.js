@@ -6341,10 +6341,15 @@ void initialiseDashboardAccess();
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
 
- let actionContextMenuOutsideHandler=null;
+ let actionContextMenuOutsideHandler=null,actionContextMenuViewportHandler=null;
  const closeActionContextMenu=()=>{
   document.querySelectorAll(".native-action-context-menu").forEach(node=>node.remove());
   if(actionContextMenuOutsideHandler){document.removeEventListener("pointerdown",actionContextMenuOutsideHandler,true);actionContextMenuOutsideHandler=null}
+  if(actionContextMenuViewportHandler){
+   window.removeEventListener("resize",actionContextMenuViewportHandler);
+   window.removeEventListener("scroll",actionContextMenuViewportHandler,true);
+   actionContextMenuViewportHandler=null;
+  }
  };
  const openActionContextMenu=(kind,event)=>{
   event.preventDefault();closeActionContextMenu();
@@ -6412,6 +6417,9 @@ void initialiseDashboardAccess();
   menu.style.left=Math.max(8,x)+"px";menu.style.top=Math.max(8,y)+"px";search.focus();
   actionContextMenuOutsideHandler=ev=>{if(!menu.contains(ev.target))closeActionContextMenu()};
   document.addEventListener("pointerdown",actionContextMenuOutsideHandler,true);
+  actionContextMenuViewportHandler=()=>closeActionContextMenu();
+  window.addEventListener("resize",actionContextMenuViewportHandler);
+  window.addEventListener("scroll",actionContextMenuViewportHandler,true);
   menu.addEventListener("keydown",ev=>{
    if(ev.key==="Escape"){ev.preventDefault();closeActionContextMenu();picker.focus();return}
    const items=Array.from(menu.querySelectorAll('button[role="menuitem"]:not(:disabled)'));
