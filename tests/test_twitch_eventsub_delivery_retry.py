@@ -27,6 +27,27 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         client._persist_connection_history = Mock()
         return client
 
+    def test_notification_diagnostics_include_consistent_storage_health_snapshot(self):
+        client = self.make_client(lambda event: True)
+        client._redemption_recovery_progress = {}
+        client._connection_history_storage_status = "degraded"
+        client._connection_history_storage_error = "disk_unavailable"
+        client._connection_history_storage_failures = 2
+        client._connection_history_storage_dirty = True
+        client._notification_rejected = 1
+        client._notification_duplicate_count = 0
+        client._notification_pending_admission_overflow = 0
+        client._notification_pending_admission_overflow_by_type = {}
+        client._notification_pending_admission_overflow_first_seen_by_type = {}
+        client._notification_pending_admission_overflow_last_seen_by_type = {}
+        client._notification_pending_admission_limit = 64
+        client._notification_pending_admission_batch_size = 8
+        snapshot = client._notification_diagnostics_snapshot()
+        self.assertEqual(snapshot["storage_status"], "degraded")
+        self.assertEqual(snapshot["storage_error"], "disk_unavailable")
+        self.assertEqual(snapshot["storage_failures"], 2)
+        self.assertTrue(snapshot["storage_pending"])
+
     def test_pending_rejections_survive_process_restart(self):
         import hashlib
         import json
