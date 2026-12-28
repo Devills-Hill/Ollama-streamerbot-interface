@@ -1,3 +1,8 @@
+## 2026-12-28 — Degrade health for malformed overflow metadata
+
+- Recovery summary normalization now records malformed known fields instead of silently dropping them. Invalid reason strings, counters, `partial` flags, and partial-reason arrays mark overflow recovery as invalid and degrade the reconciliation cycle, even if the top-level reason claims completion.
+- Added regression coverage for a string-valued `partial` flag falsely accompanying a completed result. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Cover reconciliation thread-start rollback
 
 - Added focused regression coverage for operating-system/thread-runtime failure during reconciliation worker startup. The test verifies the adapter does not retain a phantom worker reference, leaves the stop signal set, and returns health to a terminal stopped state. Existing runtime rollback was already present; this milestone closes its missing test coverage. Test added, not executed in this remote editing session.
