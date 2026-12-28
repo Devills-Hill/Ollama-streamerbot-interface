@@ -741,6 +741,26 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertTrue(self.session.post.return_value.closed)
 
 
+    def test_exchange_rate_limit_is_retryable_and_response_is_closed(self):
+        self.session.post.return_value = FakeResponse(status=429)
+        with self.assertRaises(TwitchUserOAuthTransientError):
+            self.client.exchange_code(
+                code="code", redirect_uri="http://localhost/callback",
+                verifier="v" * 64,
+            )
+        self.assertIsNone(self.client.store.read())
+        self.assertTrue(self.session.post.return_value.closed)
+
+    def test_exchange_server_error_is_retryable_and_response_is_closed(self):
+        self.session.post.return_value = FakeResponse(status=503)
+        with self.assertRaises(TwitchUserOAuthTransientError):
+            self.client.exchange_code(
+                code="code", redirect_uri="http://localhost/callback",
+                verifier="v" * 64,
+            )
+        self.assertIsNone(self.client.store.read())
+        self.assertTrue(self.session.post.return_value.closed)
+
     def test_oversized_exchange_response_is_rejected_and_closed(self):
         self.session.post.return_value = FakeResponse(chunks=[b"x" * 32769])
         with self.assertRaises(TwitchUserOAuthError):

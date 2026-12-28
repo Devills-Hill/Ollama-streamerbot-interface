@@ -379,6 +379,10 @@ class TwitchUserOAuthClient:
                 "code_verifier": verifier,
             }, timeout=_TIMEOUT, stream=True)
             try:
+                if response.status_code in (408, 425, 429) or response.status_code >= 500:
+                    raise TwitchUserOAuthTransientError(
+                        "Twitch authorization-code exchange is temporarily unavailable; retry the connection."
+                    )
                 if response.status_code != 200:
                     raise TwitchUserOAuthError("Twitch authorization-code exchange was rejected.")
                 payload = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)

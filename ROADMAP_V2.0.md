@@ -1,3 +1,6 @@
+### Classify transient Twitch authorization-code exchange failures
+- Authorization-code exchange now treats HTTP 408/425/429 and 5xx responses as temporary service failures with a retryable connection message; permanent non-200 responses remain authorization errors. Added rate-limit and server-error regressions that verify response closure and no token persistence. Tests not executed.
+
 ## 2026-12-28 — Isolate legacy Streamer.bot screens from standalone runtime
 - Moved Streamer.bot guarded-action and command/trigger discovery panels into clearly marked optional-integration references. Their controls are disabled, the navigation labels identify them as inactive, and dashboard code no longer initiates discovery.
 - Retired the legacy discovery refresh API with an explicit 410 response while keeping native provider capability reporting internal to the runtime. Updated automatic-start logging to describe Native Twitch.
