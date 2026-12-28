@@ -2220,7 +2220,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 )
                 body = {
                     "type": "channel.chat.message", "version": "1",
-                    "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+                    "condition": {"broadcaster_user_id": "12345", "user_id": "67890"},
                     "transport": {"method": "websocket", "session_id": "session-1"},
                 }
                 with self.assertRaises(TwitchEventSubError):
