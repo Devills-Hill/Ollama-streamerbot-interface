@@ -2175,7 +2175,29 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Argument type lookup is invalid.")
         return StepExecutionOutcome(result={"name": name, "found": lookup.found, "type": value_type}, has_result=True)
 
+    def argument_copy_to_variable(config: Mapping[str, Any], context: ExecutionContext,
+                                  cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "variable_name"}:
+            return StepExecutionOutcome("Copy Argument To Variable configuration is invalid.")
+        name, variable_name = config.get("name"), config.get("variable_name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Argument name must be 1-64 characters.")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Target variable name must be 1-64 characters.")
+        try:
+            lookup = context.arguments.lookup(name)
+            context.variables.set(variable_name, lookup.value if lookup.found else "")
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Argument copy to variable is invalid.")
+        return StepExecutionOutcome(result={
+            "name": name, "variable_name": variable_name, "found": lookup.found,
+            "value": lookup.value if lookup.found else None,
+        }, has_result=True)
+
     registry.register("core.arguments.get-argument", get_argument)
+    registry.register("core.arguments.to-variable", argument_copy_to_variable)
     registry.register("core.arguments.get-type", argument_type)
     registry.register("core.arguments.exists", argument_exists)
     registry.register("core.arguments.copy-argument", copy_argument)
