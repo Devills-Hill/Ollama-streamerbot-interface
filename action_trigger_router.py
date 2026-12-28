@@ -2512,11 +2512,19 @@ class NativeActionTriggerRouter:
                     config, event, "broadcaster_user_id", "broadcaster_user_login",
                     "broadcaster_user_name"):
                 return False
-            campaign_id = event.data.get("campaign_id", event.data.get("id"))
-            legacy_campaign_id = event.data.get("id")
-            if ("campaign_id" in event.data and "id" in event.data
-                    and event.data.get("campaign_id") != legacy_campaign_id):
-                return False
+            # Campaign lifecycle events use Twitch's campaign ID in both
+            # fields for compatibility. Donation events instead use "id" for
+            # the donation record and "campaign_id" for its parent campaign.
+            # Comparing those two values would silently drop every real donation.
+            if kind == "donate":
+                campaign_id = event.data.get("campaign_id")
+                if "campaign_id" not in event.data:
+                    return False
+            else:
+                campaign_id = event.data.get("campaign_id", event.data.get("id"))
+                if ("campaign_id" in event.data and "id" in event.data
+                        and event.data.get("campaign_id") != event.data.get("id")):
+                    return False
             if (not isinstance(campaign_id, str) or not campaign_id.strip()
                     or len(campaign_id) > 256 or any(ord(char) < 32 or ord(char) == 127 for char in campaign_id)):
                 return False
