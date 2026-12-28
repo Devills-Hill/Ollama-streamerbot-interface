@@ -361,6 +361,16 @@ def build_diagnostics(
             "status": inventory_status,
             "capabilities": safe_capabilities,
         })
+    consumer_errors = _safe_nonnegative_int(runtime.get("event_consumer_errors"))
+    raw_consumer_types = runtime.get("event_consumer_error_types", {})
+    if not isinstance(raw_consumer_types, dict):
+        raw_consumer_types = {}
+    consumer_error_types: dict[str, int] = {}
+    for error_name, count in list(raw_consumer_types.items())[:12]:
+        if isinstance(error_name, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", error_name):
+            safe_count = _safe_nonnegative_int(count)
+            if safe_count:
+                consumer_error_types[error_name] = safe_count
     components = {
         "backend": {"state": "healthy", "detail": "Dashboard API is responding."},
         "llama_cpp": {
@@ -462,16 +472,6 @@ def build_diagnostics(
                 and _safe_nonnegative_int(runtime.get("event_queue_primary_depth")) >= _safe_nonnegative_int(runtime.get("event_queue_primary_capacity"))
             else "normal" if queue_capacity else "unknown"
         )
-    consumer_errors = _safe_nonnegative_int(runtime.get("event_consumer_errors"))
-    raw_consumer_types = runtime.get("event_consumer_error_types", {})
-    if not isinstance(raw_consumer_types, dict):
-        raw_consumer_types = {}
-    consumer_error_types: dict[str, int] = {}
-    for error_name, count in list(raw_consumer_types.items())[:12]:
-        if isinstance(error_name, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", error_name):
-            safe_count = _safe_nonnegative_int(count)
-            if safe_count:
-                consumer_error_types[error_name] = safe_count
     overflow_dropped = _safe_nonnegative_int(runtime.get("overflow_dropped_events"))
     output_rows = runtime.get("output_diagnostics", [])
     if not isinstance(output_rows, list):
