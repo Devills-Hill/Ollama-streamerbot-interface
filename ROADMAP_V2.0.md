@@ -5493,3 +5493,5 @@
 - Fixed malformed multiline newline literals in `web/assets/js/app.js` that prevented the dashboard script from executing; normalized affected `join`/`split` delimiters to escaped `\n` strings.
 
 - Follow-up dashboard startup repair: normalized raw line breaks inside JavaScript single- and double-quoted literals to escaped newline sequences throughout `web/assets/js/app.js`; the prior narrow repair left multiline concatenation strings intact.
+
+- Fixed Twitch connection cards being hidden by workspace navigation: nested Twitch credential/OAuth sections inside Connection settings no longer register as top-level workspace panels. (Commit `4db2884c1a168c00e64eb89eb9fff10210339aad`; focused browser verification still pending.)
