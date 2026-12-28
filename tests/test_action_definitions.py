@@ -968,6 +968,30 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.subTest(command=invalid), self.assertRaises(ValueError):
                 validate_action_definition(action)
 
+    def test_chat_command_validates_named_argument_filters(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "command", "type": "chat.command", "enabled": True,
+            "config": {"command": "!song",
+                "named_argument_equals": {"artist": "Daft Punk"},
+                "named_argument_exists": ["album", "limit"]},
+        }]
+        config = validate_action_definition(action)["triggers"][0]["config"]
+        self.assertEqual(config["named_argument_equals"], {"artist": "Daft Punk"})
+        self.assertEqual(config["named_argument_exists"], ["album", "limit"])
+        for invalid in (
+            {"named_argument_equals": {}},
+            {"named_argument_equals": {"bad key": "x"}},
+            {"named_argument_equals": {"artist": 12}},
+            {"named_argument_equals": {"Artist": "a", "artist": "b"}},
+            {"named_argument_exists": []},
+            {"named_argument_exists": ["bad key"]},
+            {"named_argument_exists": ["Album", "album"]},
+        ):
+            action["triggers"][0]["config"] = {"command": "!song", **invalid}
+            with self.subTest(config=invalid), self.assertRaises(ValueError):
+                validate_action_definition(action)
+
     def test_chat_command_aliases_roles_arguments_and_viewer_identity_are_validated(self):
         action = sample_action()
         action["triggers"] = [{
