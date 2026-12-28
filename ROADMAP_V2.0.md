@@ -1,3 +1,8 @@
+## 2026-12-28 — Interrupt pending EventSub delivery recovery on shutdown
+
+- Pending notification recovery now rechecks stop/session ownership before each queued callback. If an admission callback requests shutdown or replaces the active session, the callback already in flight is accounted for, but no subsequent queued delivery is invoked. Remaining entries stay queued for the next valid session, and the public result reports `shutdown_requested` rather than `completed`.
+- Added a regression test that requests shutdown from the first callback and verifies the second delivery remains pending. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Stop overflow replay promptly during provider shutdown
 
 - Overflow recovery now checks the reconciliation stop signal before each Helix page and before admitting each redemption. If shutdown begins mid-page, the scan stops immediately, reports `shutdown_requested`, and deliberately leaves the durable cursor unchanged so the partially processed page is replayed after reconnect (already admitted redemptions remain protected by the status store's dedupe).
