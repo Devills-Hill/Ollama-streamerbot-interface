@@ -9041,6 +9041,40 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         self.assertEqual(len(clock_calls), 1)
         self.assertEqual(client._optional_recovery_history, [])
 
+    def test_optional_retry_does_not_publish_outcome_for_replaced_claim(self):
+        client = self._client(lambda: 100.0)
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        original = {"status": "unavailable", "reason": "original"}
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "original",
+                "events": {"channel.follow": dict(original)},
+            },
+        }
+        client._optional_retry_state[("channel_follows", "channel.follow")] = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        replacement_claim = object()
+        def reconcile(*_args, **_kwargs):
+            client._optional_retry_state[("channel_follows", "channel.follow")] = {
+                "attempts": 4, "next_retry_at": 500.0, "status": "scheduled",
+                "_claim_token": replacement_claim,
+            }
+            return None
+        with patch.object(client, "_subscribe_optional", side_effect=reconcile):
+            client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["events"]["channel.follow"],
+            original,
+        )
+        self.assertIs(
+            client._optional_retry_state[("channel_follows", "channel.follow")]["_claim_token"],
+            replacement_claim,
+        )
+        self.assertEqual(client._optional_recovery_history, [])
+
     def test_optional_auth_failure_is_recorded_when_clock_fails_after_claim(self):
         clock_calls = []
         def clock():
