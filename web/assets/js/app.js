@@ -9006,6 +9006,45 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   };
   byId("actions-new").addEventListener("click",newAction);byId("actions-save").addEventListener("click",save);byId("actions-delete").addEventListener("click",remove);byId("actions-duplicate").addEventListener("click",()=>void duplicate());
  byId("actions-undo").addEventListener("click",undoDraft);byId("actions-redo").addEventListener("click",redoDraft);
+
+ const findEditorItemLocation=(items,id,kind)=>{
+  for(let index=0;index<(items||[]).length;index++){
+   const item=items[index];if(item.id===id)return {items,index,item};
+   if(kind==="subaction"){const nested=findEditorItemLocation(item.children,id,kind)||findEditorItemLocation(item.else_children,id,kind);if(nested)return nested}
+  }
+  return null;
+ };
+ document.addEventListener("keydown",event=>{
+  if(!(event.ctrlKey||event.metaKey)||event.altKey||event.shiftKey)return;
+  const target=event.target;
+  if(target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName||""))return;
+  const heading=target?.closest?.("[data-trigger-id],.native-subaction-heading");
+  if(!heading)return;
+  const action=selected();if(!action)return;
+  const trigger=heading.hasAttribute("data-trigger-id"),kind=trigger?"trigger":"subaction";
+  const id=trigger?heading.dataset.triggerId:heading.dataset.stepId;
+  const location=findEditorItemLocation(trigger?action.triggers:action.subactions,id,kind);
+  if(!location)return;
+  const key=event.key.toLowerCase();if(!["c","x","v"].includes(key))return;
+  const selector=trigger?"[data-trigger-id]":".native-subaction-heading",dataKey=trigger?"triggerId":"stepId";
+  if(key==="v"){
+   if(!state.clipboard||state.clipboard.kind!==kind)return;
+   event.preventDefault();
+   if(!pasteEditorItem(kind,location.items,location.index+1))return;
+   const pasted=location.items[location.index+1];
+   requestAnimationFrame(()=>Array.from(document.querySelectorAll(selector)).find(node=>node.dataset[dataKey]===pasted.id)?.focus());
+   return;
+  }
+  event.preventDefault();
+  const fallbackId=location.items[location.index+1]?.id||location.items[location.index-1]?.id||null;
+  copyEditorItem(kind,location.item,location.items,location.index,key==="x");
+  if(key==="x")requestAnimationFrame(()=>{
+   const fallback=fallbackId?Array.from(document.querySelectorAll(selector)).find(node=>node.dataset[dataKey]===fallbackId):null;
+   if(fallback){fallback.focus();return}
+   const list=byId(trigger?"actions-triggers":"actions-subactions");if(list){list.tabIndex=-1;list.focus()}
+  });
+ });
+
  bindBulkControls("trigger");bindBulkControls("subaction");
  byId("actions-paste-trigger").addEventListener("click",()=>{const a=selected();if(a&&state.clipboard?.kind==="trigger")pasteEditorItem("trigger",a.triggers,a.triggers.length)});
  byId("actions-paste-subaction").addEventListener("click",()=>{const a=selected();if(!a||state.clipboard?.kind!=="subaction")return;const destination=consumeInsertionTarget(a);if(destination)pasteEditorItem("subaction",destination,destination.length)});
