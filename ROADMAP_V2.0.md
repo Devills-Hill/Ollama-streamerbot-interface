@@ -4962,3 +4962,11 @@
 - Runtime normalization now mirrors EventSub channel-update field bounds: broadcaster login/name, title, language, category ID/name, and content-classification labels.
 - Rejects control characters, surrogate code points, oversized text, and more than 100 labels; legitimate empty title/category/language values remain accepted where Twitch permits them.
 - Added regression coverage for text limits, malformed Unicode/control characters, and label-count bounds. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch stream lifecycle runtime contract
+
+- Runtime mapping for `stream.online` and `stream.offline` now validates broadcaster login/display name and stream ID, including length and unsafe-character bounds.
+- Online events require a supported stream type and a timezone-aware `started_at` exactly matching the normalized event occurrence timestamp.
+- Offline events reject online-only fields and require a timezone-aware occurrence timestamp.
+- Expanded lifecycle mapping tests with valid online/offline payloads and invalid identity, type, mixed-shape, and timestamp cases. Tests added, not executed.
