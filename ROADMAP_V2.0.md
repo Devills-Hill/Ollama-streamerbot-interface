@@ -1,3 +1,8 @@
+## 2026-12-28 — Persist EventSub revocation audit history
+
+- Extended the existing atomic Twitch connection-history document to schema v9 with a bounded 32-entry EventSub revocation section. Revocation reason, event family/type, recovery classification and resolved timestamp are validated on load and survive process recreation; successful targeted recovery persists the resolved state. Unknown Twitch revocation reasons are normalized to a safe `unknown` classification before writing so future/unsupported reasons cannot poison history restoration.
+- Added a recreation/resolution persistence regression test and updated the schema-version assertion. Tests were added but not executed in this remote editing session.
+
 ## 2026-12-28 — Resolve stale EventSub revocation warnings after recovery
 
 - When a targeted optional-subscription recovery is confirmed enabled, the transport now marks matching revocation audit entries as resolved with a completion timestamp. Runtime health carries the normalized resolution fields; the dashboard retains the historical entry as “Resolved · subscription restored” but suppresses its retry button. Failed or still-unavailable subscriptions remain active and retryable. This preserves audit history without leaving stale active warnings after successful repair.
