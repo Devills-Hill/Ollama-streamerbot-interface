@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce EventSub keepalive deadline at its exact boundary
+
+- The socket worker previously used a strict greater-than check, allowing one extra read-poll interval after the server's advertised keepalive deadline. It now expires the session when elapsed time reaches the deadline, before another socket read.
+- Added a focused regression proving the exact-boundary timeout prevents further socket I/O. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Keep Twitch cooldown activity consistent with displayed time
 
 - Fixed a small health-reporting edge case: a positive cooldown under 0.05 seconds rounded to `0.0` while still marked active. The sender now reports a minimum 0.1 seconds whenever a cooldown remains active, keeping dashboard state and displayed duration consistent.

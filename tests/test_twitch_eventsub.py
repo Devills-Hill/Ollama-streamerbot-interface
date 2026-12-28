@@ -7749,6 +7749,27 @@ class TwitchBanEventSubContractTests(unittest.TestCase):
 
 
 class TwitchEventSubServeOwnershipTests(unittest.TestCase):
+    def test_keepalive_deadline_expires_at_exact_boundary_before_socket_read(self):
+        ticks = iter((0.0, 10.0))
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: next(ticks),
+        )
+        with client._status_lock:
+            client._session_id = "session-live"
+            client._session_generation = 1
+        client._keepalive_timeout = 10
+        reads = []
+        client._read_json = lambda _sock: reads.append(True)
+
+        with self.assertRaises(TwitchEventSubTransientError):
+            client._serve(object())
+
+        self.assertEqual(reads, [])
+
+
+
     def test_retired_socket_does_not_dispatch_frame_after_generation_changes(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
