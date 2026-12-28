@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import OrderedDict
 import json
 import re
+import shlex
 import threading
 from typing import Any, Mapping
 
@@ -1529,7 +1530,13 @@ class NativeActionTriggerRouter:
                 return False
             if "arguments_ends_with" in config and not folded_arguments.endswith(config["arguments_ends_with"].casefold()):
                 return False
-            argument_tokens = text.strip().split()[1:]
+            try:
+                # Shell-style tokenization keeps quoted multi-word arguments
+                # together and rejects incomplete quoting rather than silently
+                # dispatching a different argument layout.
+                argument_tokens = shlex.split(arguments, comments=False, posix=True)
+            except ValueError:
+                return False
             argument_count = len(argument_tokens)
             if "minimum_arguments" in config and argument_count < config["minimum_arguments"]:
                 return False
@@ -3472,7 +3479,14 @@ class NativeActionTriggerRouter:
                             )
                             if command_match:
                                 command_arguments = command_parts[1] if len(command_parts) > 1 else ""
-                                argument_tokens = command_arguments.split()
+                                try:
+                                    argument_tokens = shlex.split(
+                                        command_arguments, comments=False, posix=True,
+                                    )
+                                except ValueError:
+                                    # The trigger matcher rejects malformed
+                                    # quoting, so this is a defensive guard.
+                                    argument_tokens = []
                                 action_arguments.update({
                                     "command": command_token,
                                     "commandPrefix": command_match.group(1),
