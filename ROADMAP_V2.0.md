@@ -1,3 +1,9 @@
+## 2026-12-28 — Validate Native Action loop conditions
+
+- While conditions now validate selector, input name, operator and ignore-case flag before lookup/comparison. Malformed or unhashable configuration values return a structured failure instead of raising during set membership or being interpreted as an implicit argument lookup.
+- Switch selector validation also requires a non-empty string name and safely rejects unhashable selector values.
+- Added focused malformed-condition regression coverage. Tests added, not executed.
+
 ## 2026-12-28 — Bound Native Action While iteration limits
 
 - Runtime While execution now accepts only integer iteration limits from 1 through 100. Invalid values, including booleans and non-integers, return a structured failure before loop execution rather than raising from range() or silently running an unbounded/zero-iteration loop.
