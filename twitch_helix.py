@@ -1184,7 +1184,7 @@ class TwitchHelixClient:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
         if not isinstance(poll_id, str) or not poll_id.strip() or len(poll_id) > 128 or any(ord(c) < 33 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in poll_id):
             raise ValueError("A valid Twitch poll ID is required.")
-        if not isinstance(access_token, str) or not access_token or len(access_token) > 8192 or any(ord(c) < 33 or ord(c) == 127 for c in access_token):
+        if not isinstance(access_token, str) or not access_token or len(access_token) > 8192 or any(ord(c) < 33 or ord(c) > 126 for c in access_token):
             raise ValueError("A valid broadcaster access token is required.")
         try:
             response = self._session.patch("https://api.twitch.tv/helix/polls",
@@ -1225,7 +1225,7 @@ class TwitchHelixClient:
                 or re.fullmatch(r"[a-z]{2,3}", language) is None):
             raise ValueError("A Twitch broadcaster language must be a 2-3 letter lowercase language code.")
         if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
-                or any(ord(char) < 33 or ord(char) == 127 for char in access_token)):
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         try:
             response = self._session.patch(
@@ -1269,7 +1269,7 @@ class TwitchHelixClient:
         if len({tag.casefold() for tag in normalized}) != len(normalized):
             raise ValueError("Duplicate Twitch channel tags are not allowed.")
         if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
-                or any(ord(char) < 33 or ord(char) == 127 for char in access_token)):
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         try:
             response = self._session.patch(
@@ -1353,7 +1353,7 @@ class TwitchHelixClient:
         if any(key not in allowed or type(value) is not bool for key, value in labels.items()):
             raise ValueError("Content-classification labels must use supported IDs and boolean states.")
         if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
-                or any(ord(char) < 33 or ord(char) == 127 for char in access_token)):
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         payload = {"content_classification_labels": [
             {"id": key, "is_enabled": value} for key, value in labels.items()
@@ -1402,7 +1402,7 @@ class TwitchHelixClient:
             raise ValueError("A channel title must contain 1-140 printable characters.")
         if (not isinstance(access_token, str) or not access_token
                 or len(access_token) > 8192
-                or any(ord(char) < 33 or ord(char) == 127 for char in access_token)):
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         try:
             response = self._session.patch(
