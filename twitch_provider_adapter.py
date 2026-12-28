@@ -850,10 +850,20 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 if payload_actor_id is not None or event.actor_id is not None:
                     raise ValueError("Anonymous Twitch subscription gifts cannot expose a gifter identity.")
             elif (not isinstance(payload_actor_id, str) or not payload_actor_id.strip()
-                    or len(payload_actor_id) > 256):
+                    or len(payload_actor_id) > 32
+                    or any(ord(char) < 33 or ord(char) == 127 for char in payload_actor_id)):
                 raise ValueError("Normalized Twitch subscription gift has an invalid gifter identity.")
+            else:
+                for key in ("user_login", "user_name"):
+                    value = data.get(key)
+                    if (not isinstance(value, str) or not value.strip() or len(value) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                        raise ValueError(
+                            f"Normalized Twitch subscription gift has an invalid {key}."
+                        )
         elif (not isinstance(payload_actor_id, str) or not payload_actor_id.strip()
-                or len(payload_actor_id) > 256):
+                or len(payload_actor_id) > 32
+                or any(ord(char) < 33 or ord(char) == 127 for char in payload_actor_id)):
             raise ValueError("Normalized Twitch subscription event has an invalid participant identity.")
         tier = data.get("tier")
         if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
