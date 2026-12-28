@@ -5,50 +5,56 @@ Run inside the backend container:
 """
 from __future__ import annotations
 
-import importlib
+import importlib.util
 import sys
 import unittest
 from pathlib import Path
 
 TEST_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(TEST_DIR))
 
-# (module, test class, optional single method)
 TARGETS = (
-    ("test_twitch_eventsub", "TwitchEventSubLifecycleTests", None),
-    ("test_twitch_eventsub", "TwitchEventSubStartStopLifecycleTests", None),
-    ("test_twitch_eventsub", "TwitchEventSubConnectionHealthDiagnosticsTests", None),
-    ("test_twitch_eventsub", "TwitchEventSubSessionPublicationTests", None),
-    ("test_twitch_provider_adapter", "NativeTwitchProviderAdapterTests", None),
-    ("test_twitch_provider_adapter", "NativeTwitchAdapterDiagnosticsTests", None),
-    ("test_twitch_provider_adapter", "NativeTwitchAdapterShutdownPropagationTests", None),
-    ("test_twitch_provider_adapter", "NativeTwitchAdapterStoppingStateTests", None),
-    ("test_headless_runtime", "HeadlessRuntimeTests", "test_native_twitch_status_does_not_duplicate_operation_bound_lifecycle_report"),
-    ("test_headless_runtime", "HeadlessRuntimeTests", "test_native_twitch_connected_reconciliation_uses_accepted_adapter"),
-    ("test_headless_runtime", "NativeTwitchStaleCallbackTests", None),
-    ("test_headless_runtime", "NativeTwitchEventSubDiagnosticsTests", None),
+    ("test_twitch_eventsub.py", "TwitchEventSubLifecycleTests", None),
+    ("test_twitch_eventsub.py", "TwitchEventSubStartStopLifecycleTests", None),
+    ("test_twitch_eventsub.py", "TwitchEventSubConnectionHealthDiagnosticsTests", None),
+    ("test_twitch_eventsub.py", "TwitchEventSubSessionPublicationTests", None),
+    ("test_twitch_provider_adapter.py", "NativeTwitchProviderAdapterTests", None),
+    ("test_twitch_provider_adapter.py", "NativeTwitchAdapterDiagnosticsTests", None),
+    ("test_twitch_provider_adapter.py", "NativeTwitchAdapterShutdownPropagationTests", None),
+    ("test_twitch_provider_adapter.py", "NativeTwitchAdapterStoppingStateTests", None),
+    ("test_headless_runtime.py", "HeadlessRuntimeTests", "test_native_twitch_status_does_not_duplicate_operation_bound_lifecycle_report"),
+    ("test_headless_runtime.py", "HeadlessRuntimeTests", "test_native_twitch_connected_reconciliation_uses_accepted_adapter"),
+    ("test_headless_runtime.py", "NativeTwitchStaleCallbackTests", None),
+    ("test_headless_runtime.py", "NativeTwitchEventSubDiagnosticsTests", None),
 )
 
 
+def load_test_module(filename: str):
+    path = TEST_DIR / filename
+    module_name = "_localcast_" + path.stem
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot create import spec for {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def main() -> int:
-    loader = unittest.defaultTestLoader
+    modules = {}
     suite = unittest.TestSuite()
-    for module_name, class_name, method_name in TARGETS:
-        try:
-            module = importlib.import_module(module_name)
+    loader = unittest.defaultTestLoader
+    try:
+        for filename, class_name, method_name in TARGETS:
+            module = modules.setdefault(filename, load_test_module(filename))
             test_class = getattr(module, class_name)
             if method_name:
                 suite.addTest(test_class(method_name))
             else:
                 suite.addTests(loader.loadTestsFromTestCase(test_class))
-        except Exception as exc:
-            print(
-                f"Could not load {module_name}.{class_name}"
-                f"{'.' + method_name if method_name else ''}: "
-                f"{type(exc).__name__}: {exc}",
-                file=sys.stderr,
-            )
-            return 2
+    except Exception as exc:
+        print(f"Test loading failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
 
     count = suite.countTestCases()
     print(f"Running {count} focused Native Twitch connection tests across {len(TARGETS)} targets.")
