@@ -3939,3 +3939,8 @@
 ## 2026-12-28 — Enforce exact profile identity strings at Twitch resolution
 
 - Native Twitch command and reward profile matching now requires plain strings for profile kind and canonical ID; command display names also require plain strings. String subclasses cannot influence identity comparisons or matching. Added focused command/reward regression coverage. Tests added, not executed in the remote-only workflow.
+
+## 2026-12-28 — Enforce enabled profiles at dispatch admission
+
+- Native dispatch now rejects disabled command/redeem profiles at the final admission boundary, including direct submissions and native Twitch event paths. This prevents a disabled profile from executing even if an upstream resolver or caller supplies it.
+- Added regression coverage for disabled Twitch chat-command and reward profiles; tests added, not executed in the remote-only workflow.
