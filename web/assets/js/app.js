@@ -8238,6 +8238,11 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.variable_name||"lookupResult";targetName.setAttribute("aria-label","Destination variable");
       row.append(make("label","Source variable"),sourceName,make("label","Path (dot-separated keys and zero-based array indexes)"),path,make("label","Store result in variable"),targetName);
       readStepConfig=()=>({source_name:sourceName.value,path:path.value,variable_name:targetName.value});
+     }else if(step.type==="core.variables.delete"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"";variableName.setAttribute("aria-label","Variable name to delete");
+      row.append(make("label","Variable name to delete"),variableName);
+      row.append(make("p","Deletes only from the current execution scope; inherited parent variables remain available."));
+      readStepConfig=()=>({name:variableName.value});
      }else if(step.type==="core.variables.copy"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"";sourceName.setAttribute("aria-label","Source variable name");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target variable name");
@@ -8909,6 +8914,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
   "core.variables.get":{purpose:"Reads a variable from the current or inherited execution scope.",settings:"Variable name and destination variable name.",requirements:"Publishes found/value metadata as the step result; a missing value does not overwrite the destination."},
   "core.variables.copy":{purpose:"Copies a variable value into another execution variable.",settings:"Source variable name and target variable name.",requirements:"Reads current or inherited values and writes only to the current scope. Missing sources leave the target unchanged; publishes whether a value was copied."},
+  "core.variables.delete":{purpose:"Deletes a variable from the current execution scope.",settings:"Variable name.",requirements:"Inherited parent variables are never deleted; publishes whether a local value was removed."},
   "core.json.object-keys":{purpose:"Lists the keys of a JSON object into a destination array variable.",settings:"Source object variable and destination array variable.",requirements:"Source must contain a JSON object. Key order follows the source object; output is limited to 16 KB."},
   "core.json.object-values":{purpose:"Lists the values of a JSON object into a destination array variable.",settings:"Source object variable and destination array variable.",requirements:"Source must contain a JSON object. Value order follows the source object; values must be valid JSON and output is limited to 16 KB."},
   "core.json.object-size":{purpose:"Counts the properties in a JSON object.",settings:"Source object variable and destination number variable.",requirements:"Source must contain a JSON object. Stores the number of own properties without modifying the source."},
