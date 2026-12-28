@@ -1,3 +1,6 @@
+### Backend startup repair — file watcher syntax
+- Fixed a literal escaped newline in the file-watcher state-directory capability guard that prevented `action_file_watcher_scheduler.py` from importing. Runtime health still requires confirmation after rebuilding.
+
 ## 2026-12-28 — Fix backend Docker packaging for action reference catalog
 
 - Added `action_reference_catalog.py` to the backend image's explicit source-file COPY list. `webapp.py` imports this module during startup, but the Docker build had omitted it, causing a `ModuleNotFoundError` and restart loop. Fix committed to `develop`; container rebuild and health verification are still pending.
