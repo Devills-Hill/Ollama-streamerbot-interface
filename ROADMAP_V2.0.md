@@ -1,3 +1,8 @@
+## 2026-12-28 — Add bounded nested JSON array flattening
+
+- Added `core.json.array-flatten` with configurable expansion depth (1–16), stable item ordering, cancellation checks, and 4,096-item/16 KB output limits. The operation copies into a destination variable without mutating its source.
+- Added runtime and definition regressions, dashboard editor, palette entry and contextual help. Tests added, not executed.
+
 ## 2026-12-28 — Support escaped JSON property paths
 
 - Native JSON path operations now accept both existing dot-separated paths and RFC 6901-style slash paths. Slash paths support literal property names containing dots, slashes and tildes (`~1` and `~0` escapes) while preserving existing array-index and copy-on-write behavior.
