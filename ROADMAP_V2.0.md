@@ -3767,3 +3767,9 @@
 
 - Added a dedicated editor for `core.variables.delete`, including the variable-name field and explicit current-scope/inherited-scope behavior. Added discoverable palette entry and contextual help.
 - Added dashboard source regression coverage. Test added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Complete the execution-variable clear editor
+
+- Added a no-configuration dashboard editor for `core.variables.clear`, with explicit scope behavior so users understand that only variables created in the current invocation are removed and inherited values remain available.
+- Added dashboard source regression coverage. Test added, not executed in the remote-only workflow.
