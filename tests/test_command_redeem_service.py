@@ -1216,6 +1216,9 @@ class NativeDispatchServiceTests(unittest.TestCase):
             ({"input": "x" * 501}, "invalid_redemption_input"),
             ({"input": "bad\\ud800"}, "invalid_redemption_input"),
             ({"redeemed_at": "bad\\ud800"}, "invalid_redemption_timestamp"),
+            ({"redeemed_at": "not-a-timestamp"}, "invalid_redemption_timestamp"),
+            ({"redeemed_at": "2026-12-28T10:00:00"}, "invalid_redemption_timestamp"),
+            ({"redeemed_at": "2026-12-28"}, "invalid_redemption_timestamp"),
             ({"runtime_generation": True}, "invalid_runtime_generation"),
         ):
             with self.subTest(patch=patch):
