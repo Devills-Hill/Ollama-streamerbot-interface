@@ -2634,6 +2634,22 @@ al(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertTrue(context.lookup("keep").found)
 
+    def test_core_argument_to_variable_copies_value_and_clears_missing_variable(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext()
+        context.arguments.set("payload", {"nested": [1, False]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("copy", "core.arguments.to-variable", {"name": "payload", "variable_name": "copied"}),
+            step("missing", "core.arguments.to-variable", {"name": "absent", "variable_name": "fallback"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("copied").value, {"nested": [1, False]})
+        self.assertEqual(context.variables.lookup("fallback").value, "")
+        self.assertEqual(context.lookup("last_result").value, {
+            "name": "absent", "variable_name": "fallback", "found": False, "value": None,
+        })
+
     def test_core_variable_to_argument_copies_value_and_clears_missing_argument(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
