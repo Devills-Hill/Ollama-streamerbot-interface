@@ -637,6 +637,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         viewers = data.get("viewers")
         target_login = data.get("to_broadcaster_user_login")
         target_name = data.get("to_broadcaster_user_name")
+        shared_chat = data.get("shared_chat", False)
+        raid_notice_type = data.get("raid_notice_type")
         source_identity = (data.get("source_broadcaster_user_id"),
                            data.get("source_broadcaster_user_login"),
                            data.get("source_broadcaster_user_name"))
@@ -645,6 +647,10 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     for value in (source_id, source_login, source_name,
                                   target_login, target_name))
                 or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0
+                or not isinstance(shared_chat, bool)
+                or (raid_notice_type is not None and (
+                    not isinstance(raid_notice_type, str) or not raid_notice_type.strip()
+                ))
                 or (source_identity_present and not all(
                     isinstance(value, str) and value.strip() for value in source_identity))):
             raise ValueError("Normalized Twitch raid event has incomplete broadcaster identity or viewer count.")
@@ -661,7 +667,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "to_broadcaster_login": data.get("to_broadcaster_user_login"),
                 "to_broadcaster_name": data.get("to_broadcaster_user_name"),
                 "viewers": viewers,
-                "shared_chat": data.get("shared_chat", False) is True,
+                "shared_chat": shared_chat,
                 "raid_notice_type": data.get("raid_notice_type"),
                 "source_broadcaster": (
                     {"userId": data.get("source_broadcaster_user_id"),
