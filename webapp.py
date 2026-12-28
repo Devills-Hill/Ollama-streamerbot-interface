@@ -2708,16 +2708,18 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"[0-9]{1,3}", raw_limit):
                     raise ValueError("Invalid catalogue limit")
                 limit = int(raw_limit)
+                if not 1 <= limit <= 200:
+                    raise ValueError("Invalid catalogue limit")
                 catalogue = load_core_subaction_reference_catalog(
                     Path(__file__).parent / "data" / "reference" / "sub_actions.core.index.json"
                 )
-                records = search_core_subaction_reference_catalog(
+                matches = search_core_subaction_reference_catalog(
                     query=query.get("query", [""])[0],
                     category=query.get("category", [None])[0] or None,
-                    limit=limit,
+                    limit=200,
                     records=catalogue["records"],
                 )
-                self.send_json(200, {**catalogue, "records": records, "total": len(catalogue["records"])})
+                self.send_json(200, {**catalogue, "records": matches[:limit], "total": len(matches)})
             except ValueError:
                 self.send_json(400, {"error": "Core reference catalogue query is invalid."})
             except (OSError, UnicodeError, json.JSONDecodeError):
