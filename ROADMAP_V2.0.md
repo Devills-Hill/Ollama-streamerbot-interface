@@ -1,3 +1,8 @@
+## 2026-12-28 — Isolate reconciliation observer payloads from health state
+
+- Reconciliation health now stores a deep-copied result snapshot and status observers receive a separate deep copy. A callback can no longer mutate nested recovery summaries or issue lists retained in internal health state.
+- Added a regression where an observer deliberately mutates nested payload fields and verifies the stored health snapshot remains intact. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Whitelist reconciliation health summaries
 
 - Recovery and Helix callbacks now publish only a bounded allowlist of exact primitive summary fields. Unknown keys and arbitrary object values are discarded before health snapshots or status observers receive them; counts are exact non-negative integers with a hard upper bound, and partial-reason arrays are bounded plain strings.
