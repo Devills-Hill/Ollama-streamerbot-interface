@@ -1,5 +1,8 @@
 ## 2026-12-28 — Add actionable EventSub revocation recovery classification
 
+- Twitch OAuth callback parsing now accepts and validates Twitch's successful-grant `scope` parameter while retaining strict duplicate/unknown-parameter rejection; the token response remains the authority for granted permissions. Added focused parser tests (not executed in this remote editing session).
+
+
 - EventSub revocation history now classifies each known Twitch reason into a bounded recovery action: reauthorize the account, restore subscription or moderator access, update the subscription version, automatic retry for beta maintenance, or manual review for unknown reasons. Runtime health exposes only this allow-listed action alongside the existing sanitized event family/type/status summary.
 - Dashboard revocation entries now show the recommended next step, distinguishing the beta-maintenance auto-retry path from permission and configuration work that requires operator intervention. Added focused provider and dashboard contract assertions; tests were not executed in this remote editing session.
 
