@@ -315,7 +315,7 @@ class TwitchUserOAuthClient:
         )
         self._refresh_lock = threading.Lock()
 
-    def authorization_url(self, *, redirect_uri: str, state: str, code_challenge: str) -> str:
+    def authorization_url(self, *, redirect_uri: str, state: str, code_challenge: str, force_verify: bool = False) -> str:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise TwitchUserOAuthError("Twitch application credentials are not configured.")
@@ -332,6 +332,8 @@ class TwitchUserOAuthClient:
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
         })
+        if force_verify:
+            query += "&" + urlencode({"force_verify": "true"})
         return AUTHORIZE_URL + "?" + query
 
     def exchange_code(self, *, code: str, redirect_uri: str, verifier: str) -> dict[str, Any]:
