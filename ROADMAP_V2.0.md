@@ -1,3 +1,6 @@
+### Resume admitted dispatch backlog after a clean worker stop
+- Split worker-generation shutdown state from queue backlog state. Runtime Start now fences only live/draining prior consumer generations, while allowing a cleanly stopped dispatch service to start fresh consumers for already-admitted work. This fixes a deadlock where queued work without active workers made Start permanently reject the very workers needed to drain it. Added focused backlog recovery tests; tests not executed.
+
 ### Finalize timed-out command/redeem worker generations before restart
 - Added an explicit worker-shutdown-pending signal covering live threads, timed-out draining generations whose threads have since exited, and admitted backlog without consumers. Runtime Start now performs a zero-wait finalization attempt before creating a new worker generation, preventing stale lifecycle state from surfacing later as a partial startup failure. Added focused lifecycle tests; tests not executed.
 

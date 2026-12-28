@@ -706,6 +706,31 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertTrue(service.stop_workers(timeout=0.0))
         self.assertFalse(service.worker_shutdown_pending)
 
+    def test_worker_generation_shutdown_pending_excludes_stopped_backlog(self):
+        service = NativeDispatchService()
+        self.assertEqual(service.submit(
+            "queued-before-workers", valid_profile(), {"kind": "command"}
+        ), (True, "queued"))
+        self.assertTrue(service.worker_shutdown_pending)
+        self.assertFalse(service.worker_generation_shutdown_pending)
+
+    def test_start_workers_resumes_admitted_backlog_without_prior_consumers(self):
+        service = NativeDispatchService()
+        entered = threading.Event()
+        seen = []
+        self.assertEqual(service.submit(
+            "queued-before-workers", valid_profile(), {"kind": "command"}
+        ), (True, "queued"))
+
+        def handler(envelope):
+            seen.append(envelope.provider_event_id)
+            entered.set()
+
+        self.assertEqual(service.start_workers(handler), 1)
+        self.assertTrue(entered.wait(1))
+        self.assertTrue(service.stop_workers(timeout=1))
+        self.assertEqual(seen, ["queued-before-workers"])
+
     def test_worker_shutdown_pending_tracks_admitted_backlog_without_consumers(self):
         service = NativeDispatchService()
         self.assertEqual(service.submit(

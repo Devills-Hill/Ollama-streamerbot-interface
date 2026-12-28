@@ -902,15 +902,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if self.stop_event.is_set():
                     raise RuntimeError("The previous chatbot session is still shutting down; retry shortly.")
                 return
-        if self.command_redeem_dispatch.worker_shutdown_pending:
+        if self.command_redeem_dispatch.worker_generation_shutdown_pending:
             # A worker may have exited after a timed-out Stop while its
             # generation is still marked draining. Finalize that generation
             # explicitly before allowing start_workers() to create a new one.
             if (not self.command_redeem_dispatch.stop_workers(timeout=0.0)
-                    or self.command_redeem_dispatch.worker_shutdown_pending):
+                    or self.command_redeem_dispatch.worker_generation_shutdown_pending):
                 raise RuntimeError(
-                    "Previous command/redeem workers or queued dispatches are still shutting down; retry Start later."
+                    "Previous command/redeem workers are still shutting down; retry Start later."
                 )
+        # A stopped service may still own admitted in-memory work (for
+        # example, events accepted before consumers were started). That work
+        # is safe to resume with the new generation's handler; it must not
+        # deadlock Start merely because the queue is non-empty.
         try:
             obs_snapshot = self.obs_connection_manager.snapshot()
         except Exception as exc:

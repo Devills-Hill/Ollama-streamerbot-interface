@@ -368,6 +368,14 @@ class NativeDispatchService:
                 or self.queue.size > 0
             )
 
+    @property
+    def worker_generation_shutdown_pending(self) -> bool:
+        """Whether a prior consumer generation still needs explicit finalization."""
+        with self._worker_lock:
+            return self._worker_draining or any(
+                worker.is_alive() for worker in self._workers
+            )
+
     def start_workers(self, handler: Callable[[DispatchEnvelope], Any], *,
                       workers: int = 1,
                       permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None) -> int:
