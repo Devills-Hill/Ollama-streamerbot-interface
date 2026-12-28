@@ -547,6 +547,12 @@ class TwitchHelixTests(unittest.TestCase):
             self.assertFalse(call["allow_redirects"])
             self.assertTrue(self.session.response.closed)
 
+    def test_update_channel_branded_content_rejects_invalid_tokens_before_request(self):
+        for token in ("bad token", "bad\\ntoken", "token\\x7f", "tökén"):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.update_channel_branded_content("123", True, token)
+        self.assertEqual(self.session.calls, [])
+
     def test_update_channel_branded_content_conflict_and_server_failure(self):
         self.session.response=FakeResponse(status=409)
         with self.assertRaises(TwitchHelixRequestError): self.client.update_channel_branded_content("123",True,"token")
