@@ -4082,3 +4082,10 @@
 
 - Required-chat recovery now accepts only plain reconciliation result/record containers and requires exactly one enabled confirmation whose desired type, version and condition match the requested contract and whose subscription ID is present. Missing, duplicate, malformed or mismatched confirmations remain unavailable and follow the normal retry path.
 - Added regression coverage for mismatched confirmation identity and hostile mapping subclasses; updated the stale-claim success fixture to use the confirmed record contract. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Fence required-chat retry scheduling callbacks
+
+- Required-chat retry scheduling now snapshots exact retry/spec records and rechecks their identity after the injected clock callback, before claiming the recovery slot. A re-entrant clock/operator callback can no longer let a stale scheduler overwrite a replacement retry request.
+- Required-chat contract snapshots are copied only from plain dictionaries with validated type/version/condition/transport fields.
+- Added a regression test that replaces the retry claim from inside the clock callback. Test added but not executed.
