@@ -4184,6 +4184,30 @@ class TwitchModerationCapabilityReportingTests(unittest.TestCase):
                               if item.name == "chat.moderation")
             self.assertEqual(capability.state, "unsupported")
 
+    def test_moderation_capability_requires_all_core_operations(self):
+        class PartialModerationClient:
+            def timeout_user(self, *args, **kwargs):
+                pass
+            def ban_user(self, *args, **kwargs):
+                pass
+
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            oauth.store.status.return_value = {
+                "connected": True, "user_id": "2002",
+                "scopes": ["moderator:manage:banned_users"],
+            }
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                moderation_oauth_client=oauth,
+                moderation_client=PartialModerationClient(),
+            )
+            capability = next(item for item in adapter.capabilities()
+                              if item.name == "chat.moderation")
+            self.assertEqual(capability.state, "unsupported")
+
+
     def test_valid_moderator_grant_reports_supported(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = NativeTwitchProviderAdapter(
