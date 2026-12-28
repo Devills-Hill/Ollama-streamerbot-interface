@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep Core reference discovery retryable
+
+- Corrected the documentation browser's first-open failure path: a failed category discovery or initial search now clears its lazy-load marker, so closing and reopening the panel retries instead of leaving the browser permanently stuck in an error state.
+- Added a focused dashboard source-contract regression. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Add category filtering to the Core reference browser
 
 - The Native Actions documentation browser now discovers the bounded Core catalogue's available categories on first open, exposes an accessible category selector, and combines category filtering with text search through the existing validated API. Entries remain explicitly reference-only and cannot be inserted into workflows.
