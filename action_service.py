@@ -1525,17 +1525,19 @@ class NativeActionService:
         def random_number(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            if not isinstance(config, Mapping):
+                return StepExecutionOutcome("Random number configuration is invalid.")
             mode = config.get("mode", "between")
             target = config.get("variable")
             if target is not None and (
                     not isinstance(target, str) or not target.strip() or len(target) > 64):
                 return StepExecutionOutcome("Random number output variable is invalid.")
             source = context.metadata.get("_native_action_random")
-            if not all(callable(getattr(source, method, None)) for method in ("random", "randint", "sample")):
-                return StepExecutionOutcome("Random number source is unavailable.")
             if mode == "float":
                 if set(config) - {"mode", "variable"}:
                     return StepExecutionOutcome("Float random number configuration is invalid.")
+                if not callable(getattr(source, "random", None)):
+                    return StepExecutionOutcome("Random number source is unavailable.")
                 value = source.random()
                 context.variables.set("randomFloat", value)
                 context.variables.set("randomPercent", int(round(value * 100)))
@@ -1548,6 +1550,8 @@ class NativeActionService:
                     or low > high or low < -1_000_000_000 or high > 1_000_000_000
                     or set(config) - {"mode", "minimum", "maximum", "variable"}):
                 return StepExecutionOutcome("Random number configuration is invalid.")
+            if not callable(getattr(source, "randint", None)):
+                return StepExecutionOutcome("Random number source is unavailable.")
             value = source.randint(low, high)
             context.variables.set("random_number", value)
             context.variables.set("randomNumber", value)
