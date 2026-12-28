@@ -2914,3 +2914,9 @@
 
 - Injected the dashboard-owned action definition, file-watcher, execution-history, and moderation-audit stores into the headless runtime. Dashboard edits and runtime dispatch/history/audit operations now share the same in-memory instances instead of independently caching the same JSON files.
 - Added a focused runtime identity regression, including the stores passed into NativeActionService. Test added, not executed.
+
+
+## 2026-12-28 — Share command/redeem event-roll state
+
+- Wired the dashboard-owned event-roll store into the headless dispatch service so dashboard roll inspection and live command/redeem dispatch use the same in-memory state.
+- Added a focused store-identity regression. Test added, not executed.
