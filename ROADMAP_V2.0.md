@@ -1,3 +1,8 @@
+## 2026-12-28 — Harden native command catalog text validation
+
+- GetCommands discovery now rejects control characters, DEL and invalid Unicode surrogate code points in command labels before normalization or profile-ID derivation. Command names and provider IDs must be plain strings, preventing hostile string subclasses from entering identity resolution.
+- Added focused catalog regressions for invalid Unicode/control text and string subclasses. Tests added; not executed in this remote editing session.
+
 ## 2026-12-28 — Add automated profile backup integrity tests
 
 - Extracted canonical JSON serialization, SHA-256 digest generation and verification into a shared browser/CommonJS helper loaded before the Commands & Redeems editor.
