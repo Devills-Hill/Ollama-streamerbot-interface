@@ -5012,3 +5012,8 @@
 
 ### Runtime bring-up follow-up
 - Moved invocation-journal recovery diagnostics from `_guard()` into `ActionInvocationJournal.__init__()`. The misplaced code accessed `_recovery` while startup reconciliation was still constructing it and also ran after every journal transaction. Rebuild and runtime health confirmation remain pending.
+
+
+### Invocation journal startup correction
+- Corrected the recovery diagnostics placement: they now run once after startup reconciliation completes, rather than from the transaction guard. This prevents startup reconciliation from accessing `_recovery` before it has been assigned and avoids rescanning recovery artifacts on every journal transaction.
+- Runtime rebuild and focused journal tests remain pending operator verification.
