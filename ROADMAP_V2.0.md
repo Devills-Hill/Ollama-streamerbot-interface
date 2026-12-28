@@ -5611,3 +5611,5 @@
 ### Commands & Redeems retry-safety visibility
 - Profile-list diagnostics now show the backend's bounded retry-safety classification (safe after repair, manual review before retry, or no retry required). This makes the distinction between pre-delivery failures and potentially side-effecting handler failures visible without requiring operators to open each profile or infer safety from raw outcome codes.
 - Existing diagnostic guidance remains available in the profile row tooltip. Browser verification was not run in this remote editing session.
+
+- Added `tests/test_command_redeem_dashboard.py` to lock the retry-safety labels, allowlist fallback and bounded guidance tooltip contract. Tests were added but not executed in this remote editing session.
