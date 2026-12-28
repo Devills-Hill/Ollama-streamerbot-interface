@@ -2152,7 +2152,7 @@ class NativeTwitchProviderAdapter:
 
     def runtime_health(self) -> dict[str, object]:
         """Return a compact combined view of Twitch transport and recovery health."""
-        transport = self.diagnostics()
+        transport_diagnostics = self.diagnostics()
         websocket = self._websocket
         reader = getattr(websocket, "diagnostics", None)
         try:
@@ -2310,7 +2310,8 @@ class NativeTwitchProviderAdapter:
                 "remaining_seconds": round(cooldown_remaining, 1)
                 if cooldown_remaining is not None else None,
             },
-            "transport": transport,
+            "transport": transport_diagnostics.get("transport", "eventsub"),
+            "transport_diagnostics": transport_diagnostics,
             "redemption_reconciliation": reconciliation,
             "recovery_summary": {
                 "state": reconciliation.get("state", "unavailable"),
@@ -2348,12 +2349,12 @@ class NativeTwitchProviderAdapter:
                     "status": item.get("status", "")[:40],
                     "family": item.get("family", "")[:80],
                 }
-                for item in transport.get("subscription_revocations", [])[-16:]
+                for item in transport_diagnostics.get("subscription_revocations", [])[-16:]
                 if isinstance(item, dict)
                 and isinstance(item.get("type"), str)
                 and isinstance(item.get("status"), str)
                 and isinstance(item.get("family"), str)
-            ] if isinstance(transport.get("subscription_revocations"), list) else [],
+            ] if isinstance(transport_diagnostics.get("subscription_revocations"), list) else [],
             "subscription_recovery_detail": {
                 "retry_status_counts": retry_status_counts,
                 "recent_outcomes": outcome_counts,
