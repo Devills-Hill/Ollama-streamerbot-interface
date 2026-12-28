@@ -3717,3 +3717,9 @@
 ## 2026-12-28 — Reject cyclic Native Action result payloads cleanly
 
 - Result publication now treats recursion exhaustion during JSON validation as an invalid result payload, preserving the existing invocation scope instead of reporting an executor crash. Added a cyclic-list regression asserting the prior `last_result` remains unchanged. Test added, not executed.
+
+
+## 2026-12-28 — Isolate nested Native Action control flow
+
+- Child execution contexts now share the root execution budget and inherited authorization/telemetry hooks while receiving independent loop-frame and stop-flow state. Nested flow-stop and loop-control signals can no longer leak into or mutate the caller's active workflow.
+- Added focused context-isolation coverage for shared budget/hooks and independent control-flow state. Test added, not executed.
