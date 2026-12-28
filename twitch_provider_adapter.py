@@ -786,13 +786,38 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             if event.event_type == "channel.shoutout.create"
             else ("from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name")
         )
-        if (data.get("broadcaster_user_id") != event.channel_id
-                or any(not isinstance(data.get(key), str) or not data[key].strip()
-                       for key in (*common_identity, *participant_identity))
-                or isinstance(data.get("viewer_count"), bool)
-                or not isinstance(data.get("viewer_count"), int)
-                or data["viewer_count"] < 0):
+        viewer_count = data.get("viewer_count")
+        participant_fields = (*common_identity, *participant_identity)
+        if (
+            data.get("broadcaster_user_id") != event.channel_id
+            or any(
+                not isinstance(data.get(key), str) or not data[key].strip()
+                or len(data[key]) > 256
+                or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in data[key])
+                for key in participant_fields
+            )
+            or isinstance(viewer_count, bool) or not isinstance(viewer_count, int)
+            or not 0 <= viewer_count <= 10_000_000
+        ):
             raise ValueError("Normalized Twitch shoutout event has incomplete identity or viewer count.")
+        try:
+            shoutout_at = datetime.fromisoformat(event.occurred_at.replace("Z", "+00:00"))
+        except (ValueError, AttributeError):
+            raise ValueError("Normalized Twitch shoutout event has an invalid timestamp.") from None
+        if shoutout_at.tzinfo is None or shoutout_at.utcoffset() is None:
+            raise ValueError("Normalized Twitch shoutout timestamp must include a timezone.")
+        for key in ("cooldown_ends_at", "target_cooldown_ends_at"):
+            cooldown = data.get(key)
+            if cooldown is None:
+                continue
+            if not isinstance(cooldown, str) or len(cooldown) > 64:
+                raise ValueError("Normalized Twitch shoutout cooldown timestamp is invalid.")
+            try:
+                cooldown_at = datetime.fromisoformat(cooldown.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("Normalized Twitch shoutout cooldown timestamp is invalid.") from None
+            if cooldown_at.tzinfo is None or cooldown_at.utcoffset() is None or cooldown_at < shoutout_at:
+                raise ValueError("Normalized Twitch shoutout cooldown cannot precede its start timestamp.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "Shoutout", "delivery_id": event.delivery_id,
                 "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,
                          "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id}}}
