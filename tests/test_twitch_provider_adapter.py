@@ -188,7 +188,7 @@ class NativeTwitchCheerMappingTests(unittest.TestCase):
         }
         data.update(overrides)
         return NormalizedEvent(
-            provider="twitch", platform="twitch", event_type=CHEER_EVENT_TYPE,
+            provider="twitch", platform="twitch", event_type="channel.cheer",
             channel_id="channel-1", account_id="channel-1",
             actor_id=actor_id, delivery_id="cheer-delivery-1", data=data,
         )
