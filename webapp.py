@@ -4119,6 +4119,7 @@ class Handler(BaseHTTPRequestHandler):
                     authorization_url = oauth_client.authorization_url(
                         redirect_uri=redirect_uri, state=transaction["state"],
                         code_challenge=transaction["code_challenge"],
+                        force_verify=True,
                     )
                     headers = {"Set-Cookie": session_cookie_header(binding, secure=TWITCH_OAUTH_COOKIE_SECURE)} if set_cookie else None
                     append_audit_event("twitch_moderation_oauth_initiated" if is_moderation_grant else "twitch_broadcaster_oauth_initiated" if is_broadcaster_grant else "twitch_oauth_initiated")
