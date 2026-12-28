@@ -4378,8 +4378,12 @@ class TwitchEventSubWebSocketClient:
         Returns a bounded summary; reconciliation always runs on the WebSocket
         worker so callers never race provider subscription state themselves.
         """
-        if not isinstance(required_chat, bool):
+        if type(required_chat) is not bool:
             return {"scheduled": 0, "reason": "invalid_required_chat_selector"}
+        if family is not None and type(family) is not str:
+            return {"scheduled": 0, "reason": "unknown_family"}
+        if event_type is not None and type(event_type) is not str:
+            return {"scheduled": 0, "reason": "invalid_event_type"}
         wake_worker = False
         with self._status_lock:
             session_id = self._session_id
@@ -4396,13 +4400,17 @@ class TwitchEventSubWebSocketClient:
             if required_chat:
                 if family is not None or event_type is not None:
                     return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
-                required_state = self._required_chat_retry_state.get("status")
+                retry_state = self._required_chat_retry_state
+                required_status = self.required_subscription_status
+                if type(retry_state) is not dict or type(required_status) is not dict:
+                    return {"scheduled": 0, "reason": "invalid_retry_state"}
+                required_state = retry_state.get("status")
                 if required_state == "running":
                     return {"scheduled": 0, "reason": "required_chat_recovery_in_progress"}
                 if required_state == "manual_pending":
                     return {"scheduled": 0, "reason": "required_chat_recovery_already_scheduled"}
-                if (self.required_subscription_status.get("status") != "unavailable"
-                        or not isinstance(self._required_chat_spec, dict)):
+                if (required_status.get("status") != "unavailable"
+                        or type(self._required_chat_spec) is not dict):
                     return {"scheduled": 0, "reason": "required_chat_not_unavailable"}
                 self._required_chat_retry_state = {
                     "attempts": 0, "next_retry_at": now, "status": "manual_pending",
@@ -4410,29 +4418,45 @@ class TwitchEventSubWebSocketClient:
                 wake_worker = True
                 response = {"scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": ""}
             else:
-                if family is not None and (
-                        not isinstance(family, str) or family not in self._optional_subscription_specs):
+                if family is not None and family not in self._optional_subscription_specs:
                     return {"scheduled": 0, "reason": "unknown_family"}
                 if event_type is not None and (
                         not isinstance(event_type, str) or not event_type or len(event_type) > 160):
                     return {"scheduled": 0, "reason": "invalid_event_type"}
+                registry = self._optional_subscription_specs
+                statuses = self.optional_subscription_status
+                retries = self._optional_retry_state
+                if (type(registry) is not dict or type(statuses) is not dict
+                        or type(retries) is not dict):
+                    return {"scheduled": 0, "reason": "invalid_retry_state"}
                 selected = (
-                    [(family, self._optional_subscription_specs[family])]
-                    if family is not None else list(self._optional_subscription_specs.items())
+                    [(family, registry[family])]
+                    if family is not None else list(registry.items())
                 )
                 scheduled = []
-                for name, (_, specs) in selected:
-                    current = self.optional_subscription_status.get(name, {})
-                    event_states = current.get("events", {}) if isinstance(current, dict) else {}
-                    for spec in specs:
-                        candidate_type = spec.get("type")
+                for name, registration in selected:
+                    if (type(name) is not str or type(registration) is not tuple
+                            or len(registration) != 2 or type(registration[1]) is not list):
+                        continue
+                    current = statuses.get(name, {})
+                    if type(current) is not dict:
+                        continue
+                    event_states = current.get("events", {})
+                    if type(event_states) is not dict:
+                        continue
+                    for spec in registration[1]:
+                        if type(spec) is not dict or type(spec.get("type")) is not str:
+                            continue
+                        candidate_type = spec["type"]
                         if event_type is not None and candidate_type != event_type:
                             continue
                         state = event_states.get(candidate_type)
-                        if not isinstance(state, dict) or state.get("status") != "unavailable":
+                        if type(state) is not dict or state.get("status") != "unavailable":
                             continue
                         key = (name, candidate_type)
-                        retry = self._optional_retry_state.get(key, {})
+                        retry = retries.get(key, {})
+                        if type(retry) is not dict:
+                            continue
                         if retry.get("status") in {"running", "manual_pending"}:
                             continue
                         self._optional_retry_state[key] = {
