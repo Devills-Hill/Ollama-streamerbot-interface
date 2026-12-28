@@ -307,8 +307,8 @@ def normalize_ban_notification(frame: dict[str, Any], *, broadcaster_user_id: st
         data["banned_at"] = _validated_eventsub_timestamp(event.get("banned_at"), "ban start")
         if not data["is_permanent"]:
             try:
-                ban_started = datetime.fromisoformat(data["banned_at"].replace("Z", "+00:00"))
-                ban_ends = datetime.fromisoformat(data["ends_at"].replace("Z", "+00:00"))
+                ban_started = _eventsub_timestamp_datetime(data["banned_at"])
+                ban_ends = _eventsub_timestamp_datetime(data["ends_at"])
             except (TypeError, ValueError):
                 raise TwitchEventSubError("EventSub ban timestamps are invalid.")
             if ban_ends <= ban_started:
@@ -323,8 +323,8 @@ def normalize_ban_notification(frame: dict[str, Any], *, broadcaster_user_id: st
     occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "moderation event")
     if event_type == "channel.ban":
         try:
-            event_time = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
-            ban_time = datetime.fromisoformat(data["banned_at"].replace("Z", "+00:00"))
+            event_time = _eventsub_timestamp_datetime(occurred_at)
+            ban_time = _eventsub_timestamp_datetime(data["banned_at"])
         except (TypeError, ValueError):
             raise TwitchEventSubError("EventSub moderation timestamps are invalid.")
         if event_time < ban_time:
@@ -1621,8 +1621,8 @@ def normalize_goal_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     data["started_at"] = _validated_eventsub_timestamp(event.get("started_at"), "goal started_at")
     if event_type == "channel.goal.end":
         data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "goal ended_at")
-        started = datetime.fromisoformat(data["started_at"].replace("Z", "+00:00"))
-        ended = datetime.fromisoformat(data["ended_at"].replace("Z", "+00:00"))
+        started = _eventsub_timestamp_datetime(data["started_at"])
+        ended = _eventsub_timestamp_datetime(data["ended_at"])
         if ended < started:
             raise TwitchEventSubError("EventSub goal end timestamp precedes its start.")
     occurred_at = data.get("ended_at", data["started_at"])
@@ -1670,18 +1670,18 @@ def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user
             "title": title, "outcomes": normalized}
     for field in ("started_at", "locks_at"):
         data[field] = _validated_eventsub_timestamp(event.get(field), "prediction " + field)
-    started = datetime.fromisoformat(data["started_at"].replace("Z", "+00:00"))
-    locks = datetime.fromisoformat(data["locks_at"].replace("Z", "+00:00"))
+    started = _eventsub_timestamp_datetime(data["started_at"])
+    locks = _eventsub_timestamp_datetime(data["locks_at"])
     if locks < started:
         raise TwitchEventSubError("EventSub prediction lock time precedes its start.")
     if event_type in {"channel.prediction.lock", "channel.prediction.end"}:
         data["locked_at"] = _validated_eventsub_timestamp(event.get("locked_at"), "prediction locked_at")
-        locked = datetime.fromisoformat(data["locked_at"].replace("Z", "+00:00"))
+        locked = _eventsub_timestamp_datetime(data["locked_at"])
         if locked < started or locked < locks:
             raise TwitchEventSubError("EventSub prediction lock timestamp is inconsistent.")
     if event_type == "channel.prediction.end":
         data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "prediction ended_at")
-        ended = datetime.fromisoformat(data["ended_at"].replace("Z", "+00:00"))
+        ended = _eventsub_timestamp_datetime(data["ended_at"])
         if ended < locked:
             raise TwitchEventSubError("EventSub prediction end timestamp precedes its lock.")
         winning = event.get("winning_outcome_id")
