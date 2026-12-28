@@ -7399,6 +7399,16 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
             delivery_id="automod-identity-1", data=data,
         )
 
+    def test_automod_mapping_allows_absent_optional_profile_fields(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event(
+            user_login=None, user_name=None,
+            moderator_user_login=None, moderator_user_name=None,
+            broadcaster_user_login=None, broadcaster_user_name=None,
+        ))
+        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["data"]["moderator"]["userId"], "mod-1")
+        self.assertIsNone(mapped["data"]["user"]["userLogin"])
+
     def test_automod_hold_rejects_missing_required_identity_and_empty_text(self):
         for overrides in (
             {"user_id": ""}, {"moderator_user_id": None}, {"message_id": " "},
