@@ -2008,7 +2008,7 @@ const validDashboardActivity=item=>!!item&&typeof item==="object"&&!Array.isArra
 async function refreshLiveDashboard(){if(!hasDashboardSession()||dashboardRefreshInFlight)return;dashboardRefreshInFlight=true;const requestSequence=++dashboardRequestSequence;try{const data=await api("/api/v1/dashboard");if(requestSequence!==dashboardRequestSequence)return;if(!data||!data.runtime||typeof data.runtime!=="object"||typeof data.runtime.running!=="boolean"||typeof data.runtime.connected!=="boolean"||typeof data.runtime.stream_live!=="boolean"||(data.runtime.uptime_seconds!==undefined&&(!Number.isFinite(data.runtime.uptime_seconds)||data.runtime.uptime_seconds<0))||!Array.isArray(data.runtime.recent_logs)||data.runtime.recent_logs.some(line=>typeof line!=="string")||(data.runtime.recent_activity!==undefined&&(!Array.isArray(data.runtime.recent_activity)||data.runtime.recent_activity.length>80||data.runtime.recent_activity.some(item=>!validDashboardActivity(item))))||!data.llama||typeof data.llama!=="object"||typeof data.llama.state!=="string"||!Array.isArray(data.llama.models)||data.llama.models.some(model=>typeof model!=="string")||!data.streamerbot||typeof data.streamerbot!=="object"||typeof data.streamerbot.connected!=="boolean"||!data.gpu_telemetry||typeof data.gpu_telemetry!=="object"||!Array.isArray(data.gpu_telemetry.gpus)||!Array.isArray(data.inference_gpu_uuids)||data.inference_gpu_uuids.some(id=>typeof id!=="string")||!data.inference_hardware||typeof data.inference_hardware.backend_mode!=="string"||typeof data.inference_hardware.tuning_mode!=="string")throw new Error("The live dashboard response has an invalid shape.");const capturedAt=parseStrictDashboardTimestamp(data.captured_at);if(capturedAt===null||capturedAt>Date.now()+60000)throw new Error("The live dashboard response has a missing or invalid server capture time.");if(capturedAt<dashboardLastCapturedAt)return;dashboardLastCapturedAt=capturedAt;renderDashboardActivity(data)}catch(error){if(requestSequence!==dashboardRequestSequence)return;const previous=$("dashboard-updated").textContent;const previousLabel=dashboardLastCapturedAt?" Last successful snapshot: "+new Date(dashboardLastCapturedAt).toLocaleTimeString()+".":"";$("dashboard-updated").textContent="Refresh failed: "+error.message+" Previous snapshot retained."+previousLabel;}finally{dashboardRefreshInFlight=false}}
 $("dashboard-refresh").onclick=refreshLiveDashboard;
 async function connectRuntimeEvents(){while(hasDashboardSession()){try{const payload=await api("/api/v1/events",{timeoutMs:10000,feedback:false});if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download);if(Array.isArray(payload.inference_gpu_uuids))window.dashboardInferenceGpuUuids=payload.inference_gpu_uuids;if(payload.gpu_telemetry)renderDashboardGpuTelemetry(payload.gpu_telemetry,window.dashboardInferenceGpuUuids||[]);await new Promise(resolve=>window.setTimeout(resolve,2000))}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,5000))}}}
-async function loadSettings(){const {settings}=await api("/api/v1/settings");nativeTwitchLookupExpected={is_set:Object.prototype.hasOwnProperty.call(settings,"native_twitch_viewer_lookup_enabled"),value:Object.prototype.hasOwnProperty.call(settings,"native_twitch_viewer_lookup_enabled")?settings.native_twitch_viewer_lookup_enabled:null};$("native-twitch-viewer-lookup-enabled").checked=settings.native_twitch_viewer_lookup_enabled===true;updateNativeTwitchLookupStatus();const eventKeys=["stream_events_json","event_response_events_json","event_reaction_guidance_json","event_reaction_cooldowns_json"];const behaviourKeys=["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics","proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"];const connectionKeys=["bot_login","stream_url","send_platform","provider_mode","twitch_broadcaster_user_id","twitch_command_prefix"];savedStreamerBotConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamEventExpectedValues=Object.fromEntries(eventKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamBehaviourExpectedValues=Object.fromEntries(behaviourKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));$("offline-mode").checked=settings.offline_mode??false;acceptOfflineModeState();$("consent-prompts-enabled").checked=settings.consent_prompts_enabled===true;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;acceptActionSettings();updateActionSettingsSaveState();$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("provider-mode").value=settings.provider_mode||"compatibility";$("twitch-broadcaster-user-id").value=settings.twitch_broadcaster_user_id||"";$("twitch-command-prefix").value=settings.twitch_command_prefix||"!";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidanceIsSet=Object.prototype.hasOwnProperty.call(settings,"custom_instructions");savedViewerRetentionIsSet=Object.prototype.hasOwnProperty.call(settings,"viewer_memory_retention_days");savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptStreamerBotConnectionState();acceptStreamEventSettings();acceptStreamBehaviourSettings();updateStreamEventSaveState();updateStreamBehaviourSaveState();acceptPersonalityEditorState();acceptLegacyModelControls();}
+async function loadSettings(){const {settings}=await api("/api/v1/settings");nativeTwitchLookupExpected={is_set:Object.prototype.hasOwnProperty.call(settings,"native_twitch_viewer_lookup_enabled"),value:Object.prototype.hasOwnProperty.call(settings,"native_twitch_viewer_lookup_enabled")?settings.native_twitch_viewer_lookup_enabled:null};$("native-twitch-viewer-lookup-enabled").checked=settings.native_twitch_viewer_lookup_enabled===true;updateNativeTwitchLookupStatus();const eventKeys=["stream_events_json","event_response_events_json","event_reaction_guidance_json","event_reaction_cooldowns_json"];const behaviourKeys=["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics","proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"];const connectionKeys=["twitch_broadcaster_user_id","twitch_command_prefix"];savedNativeConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamEventExpectedValues=Object.fromEntries(eventKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamBehaviourExpectedValues=Object.fromEntries(behaviourKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));$("offline-mode").checked=settings.offline_mode??false;acceptOfflineModeState();$("consent-prompts-enabled").checked=settings.consent_prompts_enabled===true;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;acceptActionSettings();updateActionSettingsSaveState();$("twitch-broadcaster-user-id").value=settings.twitch_broadcaster_user_id||"";$("twitch-command-prefix").value=settings.twitch_command_prefix||"!";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidanceIsSet=Object.prototype.hasOwnProperty.call(settings,"custom_instructions");savedViewerRetentionIsSet=Object.prototype.hasOwnProperty.call(settings,"viewer_memory_retention_days");savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptNativeConnectionState();acceptStreamEventSettings();acceptStreamBehaviourSettings();updateStreamEventSaveState();updateStreamBehaviourSaveState();acceptPersonalityEditorState();acceptLegacyModelControls();}
 
 let nativeTwitchLookupExpected={is_set:false,value:null};
 let twitchCredentialRevision="none";
@@ -2337,33 +2337,29 @@ $("save-viewer-retention").onclick=async()=>{
  }
  finally{button.dataset.saving="false";updateViewerRetentionSaveState()}
 };
-const streamerBotConnectionFieldIds=["bot-login","stream-url","send-platform","provider-mode","twitch-broadcaster-user-id","twitch-command-prefix"];
-let savedStreamerBotConnectionState=null,savedStreamerBotConnectionExpectedValues=null,streamerBotConnectionSaveError="";
-function currentStreamerBotConnectionState(){
+const nativeConnectionFieldIds=["twitch-broadcaster-user-id","twitch-command-prefix"];
+let savedNativeConnectionState=null,savedNativeConnectionExpectedValues=null,nativeConnectionSaveError="";
+function currentNativeConnectionState(){
  return JSON.stringify({
-  bot_login:$("bot-login").value.trim(),
-  stream_url:$("stream-url").value.trim(),
-  send_platform:$("send-platform").value,
-  provider_mode:$("provider-mode").value,
   twitch_broadcaster_user_id:$("twitch-broadcaster-user-id").value.trim(),
   twitch_command_prefix:$("twitch-command-prefix").value.trim()
  });
 }
-function updateStreamerBotConnectionEditState(){
- const dirty=savedStreamerBotConnectionState!==null&&currentStreamerBotConnectionState()!==savedStreamerBotConnectionState;
+function updateNativeConnectionEditState(){
+ const dirty=savedNativeConnectionState!==null&&currentNativeConnectionState()!==savedNativeConnectionState;
  const button=$("save-connection-settings");
  if(button)button.disabled=!dirty||button.dataset.saving==="true";
  const state=$("connection-settings-edit-state");
- if(state)state.textContent=streamerBotConnectionSaveError||(dirty?"Unsaved changes — save before leaving this page.":"All connection settings saved.");
+ if(state)state.textContent=nativeConnectionSaveError||(dirty?"Unsaved Twitch settings — save before leaving this page.":"Native Twitch settings saved.");
  return dirty;
 }
-function acceptStreamerBotConnectionState(state=currentStreamerBotConnectionState()){
- savedStreamerBotConnectionState=state;
- updateStreamerBotConnectionEditState();
+function acceptNativeConnectionState(state=currentNativeConnectionState()){
+ savedNativeConnectionState=state;
+ updateNativeConnectionEditState();
 }
-streamerBotConnectionFieldIds.forEach(id=>{
- $(id).addEventListener("input",()=>{streamerBotConnectionSaveError="";updateStreamerBotConnectionEditState()});
- $(id).addEventListener("change",()=>{streamerBotConnectionSaveError="";updateStreamerBotConnectionEditState()});
+nativeConnectionFieldIds.forEach(id=>{
+ $(id).addEventListener("input",()=>{nativeConnectionSaveError="";updateNativeConnectionEditState()});
+ $(id).addEventListener("change",()=>{nativeConnectionSaveError="";updateNativeConnectionEditState()});
 });
 async function unlockDashboard(){
  const button=$("unlock");const token=$("token").value.trim();
@@ -3324,66 +3320,39 @@ $("save-stream-behaviour").onclick=async()=>{
 };
 $("save-connection-settings").onclick=async()=>{
  const button=$("save-connection-settings");
- if(button.dataset.saving==="true")return;
- if(!updateStreamerBotConnectionEditState())return;
- const submittedState=currentStreamerBotConnectionState();
- const submittedValues=JSON.parse(submittedState);
- streamerBotConnectionSaveError="";
- button.dataset.saving="true";button.disabled=true;
- announceStatus("connection-settings-status","Saving provider connection settings…");
- let saveRequestSubmitted=false;
+ if(button.dataset.saving==="true"||!updateNativeConnectionEditState())return;
+ const submittedState=currentNativeConnectionState(),submitted=JSON.parse(submittedState);
+ button.dataset.saving="true";button.disabled=true;nativeConnectionSaveError="";
+ announceStatus("connection-settings-status","Saving native Twitch settings…");
+ let submittedRequest=false;
  try{
-  if(!savedStreamerBotConnectionExpectedValues)throw new Error("The saved Streamer.bot connection baseline is unavailable. Refresh settings before saving.");
-  const savedValues=JSON.parse(savedStreamerBotConnectionState||"{}");
-  const changes=Object.fromEntries(Object.entries(submittedValues).filter(([key,value])=>value!==savedValues[key]));
-  const expectedValues=Object.fromEntries(Object.keys(changes).map(key=>[key,savedStreamerBotConnectionExpectedValues[key]]));
-  if(!Object.keys(changes).length)throw new Error("No connection settings differ from the saved baseline.");
-  const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:expectedValues})});
-  saveRequestSubmitted=true;
-  const result=await saveRequest;
-  const expectedKeys=Object.keys(changes).sort();
-  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys)||!validateSettingsApplyAcknowledgement(result,{bot_login:"next_event",stream_url:"runtime_restart",send_platform:"next_message",provider_mode:"runtime_restart",twitch_broadcaster_user_id:"runtime_restart",twitch_command_prefix:"next_event"}))throw new Error("The server did not confirm the exact Streamer.bot connection settings and apply metadata submitted.");
-  const newerEdits=currentStreamerBotConnectionState()!==submittedState;
-  acceptStreamerBotConnectionState(submittedState);
-  // The next save must compare against this editor's confirmed write, not
-  // the page-load snapshot that the server has now correctly rejected.
-  savedStreamerBotConnectionExpectedValues={...savedStreamerBotConnectionExpectedValues,...Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,{is_set:true,value}]))};
-  announceStatus("connection-settings-status","Provider settings saved. Provider selection and broadcaster identity require a runtime restart."+(newerEdits?" Changes made while the save was in progress remain unsaved; review the editor and save again when ready." :""));
+  if(!savedNativeConnectionExpectedValues)throw new Error("Saved native Twitch settings are unavailable. Refresh settings before saving.");
+  const baseline=JSON.parse(savedNativeConnectionState||"{}");
+  const changes=Object.fromEntries(Object.entries(submitted).filter(([key,value])=>value!==baseline[key]));
+  const expected_values=Object.fromEntries(Object.keys(changes).map(key=>[key,savedNativeConnectionExpectedValues[key]]));
+  if(!Object.keys(changes).length)throw new Error("No native Twitch settings differ from the saved baseline.");
+  submittedRequest=true;
+  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values})});
+  if(!result||result.saved!==true)throw new Error("The server did not confirm the native Twitch settings save.");
+  const newerEdits=currentNativeConnectionState()!==submittedState;
+  acceptNativeConnectionState(submittedState);
+  savedNativeConnectionExpectedValues={...savedNativeConnectionExpectedValues,...Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,{is_set:true,value}]))};
+  announceStatus("connection-settings-status","Native Twitch settings saved. Broadcaster identity changes require a runtime restart."+(newerEdits?" Newer editor changes remain unsaved.":""));
   void refresh();
  }catch(error){
-  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
-  if(saveRequestSubmitted){
+  if(submittedRequest){
    try{
-    const latest=await api("/api/v1/settings");
-    const settings=latest&&latest.settings;
-    if(!settings||typeof settings!=="object"||Array.isArray(settings))throw new Error("The settings response was invalid.");
-    const connectionDefaults={bot_login:"",stream_url:"",send_platform:"twitch",provider_mode:"compatibility",twitch_broadcaster_user_id:"",twitch_command_prefix:"!"};
-    const connectionKeys=Object.keys(connectionDefaults);
-    if(connectionKeys.some(key=>Object.prototype.hasOwnProperty.call(settings,key)&&typeof settings[key]!=="string"))throw new Error("A saved connection setting had an invalid value.");
-    savedStreamerBotConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
-    const canonical=JSON.stringify(Object.fromEntries(connectionKeys.map(key=>[key,(settings[key]??connectionDefaults[key]).trim? (settings[key]??connectionDefaults[key]).trim() : settings[key]??connectionDefaults[key]])));
-    savedStreamerBotConnectionState=canonical;
-    const submittedMatches=canonical===submittedState;
-    const newerEdits=currentStreamerBotConnectionState()!==submittedState;
-    const conflictKeys=error.status===409&&Array.isArray(error.responseData?.conflict_keys)?error.responseData.conflict_keys.filter(key=>connectionKeys.includes(key)):[];
-     const conflictDetail=conflictKeys.length?" Conflicting fields: "+conflictKeys.join(", ")+".":" The server did not identify which field changed.";
-     streamerBotConnectionSaveError=error.status===409?"Streamer.bot connection settings changed after this editor loaded."+conflictDetail+" The canonical baseline was refreshed and your editor draft was preserved. Review the named fields before retrying.":"The save response was not confirmed: "+error.message+" A fresh settings read completed. "+(submittedMatches?"Canonical read-back confirms the submitted connection values are saved."+(newerEdits?" Newer edits made while the save was in progress remain unsaved; review the editor before saving again.":""):"Canonical read-back differs from the submitted connection values; your editor draft was preserved. Review the saved baseline before retrying.");
-    announceStatus("connection-settings-status",streamerBotConnectionSaveError);
-   }catch(refreshError){
-    savedStreamerBotConnectionState=null;savedStreamerBotConnectionExpectedValues=null;
-    streamerBotConnectionSaveError="Streamer.bot settings outcome is unknown: "+error.message+" The save request was submitted and the follow-up settings read failed ("+refreshError.message+"). Your editor values were retained; refresh settings before retrying.";
-    announceStatus("connection-settings-status",streamerBotConnectionSaveError);
-   }
-  }else{
-   streamerBotConnectionSaveError="Streamer.bot settings were not submitted: "+error.message+" Your editor values and previously verified saved baseline were retained.";
-   announceStatus("connection-settings-status",streamerBotConnectionSaveError);
-  }
- }finally{
-  button.dataset.saving="false";
-  updateStreamerBotConnectionEditState();
- }
+    const latest=await api("/api/v1/settings"),settings=latest&&latest.settings;
+    if(!settings||typeof settings!=="object"||Array.isArray(settings))throw new Error("Settings response was invalid.");
+    const keys=["twitch_broadcaster_user_id","twitch_command_prefix"];
+    savedNativeConnectionExpectedValues=Object.fromEntries(keys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
+    savedNativeConnectionState=JSON.stringify({twitch_broadcaster_user_id:settings.twitch_broadcaster_user_id||"",twitch_command_prefix:settings.twitch_command_prefix||"!"});
+    nativeConnectionSaveError=error.status===409?"Native Twitch settings changed in another editor. The saved baseline was refreshed; review your draft before retrying.":"Save response was unconfirmed: "+error.message+" Canonical settings were refreshed; review the saved values.";
+   }catch(readError){savedNativeConnectionExpectedValues=null;savedNativeConnectionState=null;nativeConnectionSaveError="Native Twitch save outcome is unknown: "+error.message+" Settings refresh failed: "+readError.message}
+  }else nativeConnectionSaveError="Native Twitch settings were not submitted: "+error.message;
+  announceStatus("connection-settings-status",nativeConnectionSaveError);
+ }finally{button.dataset.saving="false";updateNativeConnectionEditState()}
 };
- 
 const PERSONALITY_EDITOR_FIELDS=["consent-prompts-enabled","preset","state","intensity","humour","response-length","trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity","temperature","top-p","top-k","repeat-penalty","num-ctx","num-predict","context-messages","max-pending-replies"];
 let savedPersonalityEditor=null,personalitySaveBusy=false,personalitySaveError="",personalityPreviewBusy=false;
 function readPersonalityEditor(){
