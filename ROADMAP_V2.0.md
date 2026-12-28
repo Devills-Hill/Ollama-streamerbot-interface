@@ -1,3 +1,6 @@
+### Queue policy reconfiguration is fenced during cancellation finalization
+- Extended the blocked-journal cancellation regression to prove both single-queue and batch policy changes are rejected while a pending job retains its running-capacity reservation in `finalizing`. This guards against replacing queue state while terminal persistence is unresolved; test not executed.
+
 ### Archive terminal-conflict and active-state regression coverage
 - Added regressions proving conflicting terminal snapshots fail closed without replacing the durable archive, and stale pending snapshots cannot downgrade a running tombstone. Existing synchronization behavior was retained; tests not executed.
 

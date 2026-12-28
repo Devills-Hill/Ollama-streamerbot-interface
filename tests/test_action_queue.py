@@ -1797,6 +1797,13 @@ class PendingCancellationJournalBoundaryTests(unittest.TestCase):
             self.assertEqual(job["status"], "finalizing")
             self.assertIsNone(job["finished_at_monotonic"])
             self.assertFalse(scheduler.cancel(job_id))
+            with self.assertRaises(QueueSchedulerError):
+                scheduler.configure("default", capacity=8, workers=2)
+            with self.assertRaises(QueueSchedulerError):
+                scheduler.configure_many([{
+                    "id": "default", "capacity": 8, "workers": 2,
+                    "action_capacity_percent": 25, "action_worker_percent": 50,
+                }])
             journal.release.set()
             thread.join(1)
             self.assertFalse(thread.is_alive())
