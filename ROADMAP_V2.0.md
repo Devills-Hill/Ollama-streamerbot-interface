@@ -1,3 +1,8 @@
+## 2026-12-28 — Surface reentrant retry status in dashboard
+
+- Added a fixed dashboard label for the EventSub `retry_in_progress` outcome so a nested/manual retry attempt is not shown as an unknown recovery reason.
+- Extended the dashboard contract test. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Prevent reentrant EventSub delivery retries
 
 - Added an admission-lock-protected retry-active guard. If consumer callback code synchronously invokes manual retry while the current batch is still processing that same queued delivery, the nested attempt returns `retry_in_progress` instead of recursively invoking the callback or duplicating delivery.
