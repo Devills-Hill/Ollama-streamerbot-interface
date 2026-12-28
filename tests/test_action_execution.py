@@ -2731,6 +2731,24 @@ class ConditionalActionExecutionTests(unittest.TestCase):
         result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(definition, context=context)
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
 
+    def test_condition_rejects_unhashable_operator_and_invalid_auto_type(self):
+        for operator, auto_type in (([], True), ({}, True), ("equals", "false"), ("equals", 1)):
+            with self.subTest(operator=operator, auto_type=auto_type):
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "value",
+                               "operator": operator, "value": "yes",
+                               "auto_type": auto_type},
+                    "children": [step("child", "noop")],
+                }])
+                registry = SubActionExecutorRegistry()
+                registry.register("noop", lambda config, context, cancel: None)
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables={"value": "yes"})
+                )
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.error, "Condition configuration is invalid.")
+
     def test_condition_executes_children_when_variable_matches(self):
         registry = SubActionExecutorRegistry()
         calls = []
