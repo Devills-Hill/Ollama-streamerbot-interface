@@ -5521,6 +5521,42 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         self.assertNotIn("gifter", args)
 
 
+class TwitchSubscriptionUpgradeActionVariableTests(unittest.TestCase):
+    def test_community_gift_and_upgrade_events_expose_explicit_semantics(self):
+        cases = (
+            ("channel.subscription.community_gift", {"isGift": True}),
+            ("channel.subscription.gift_upgrade", {
+                "isGiftUpgrade": True, "isPrimeUpgrade": False,
+            }),
+            ("channel.subscription.prime_upgrade", {
+                "isGiftUpgrade": False, "isPrimeUpgrade": True,
+            }),
+        )
+        for index, (event_type, expected) in enumerate(cases):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="300",
+                    occurred_at="2026-12-28T12:00:00Z",
+                    delivery_id=f"sub-upgrade-vars-{index}",
+                    data={"broadcaster_user_id": "100", "user_id": "300",
+                          "user_name": "Viewer", "user_login": "viewer",
+                          "tier": "1000"},
+                )
+                matches = NativeActionTriggerRouter().route(
+                    event, [action("subscription", "channel.subscription")])
+                self.assertEqual(len(matches), 1)
+                args = matches[0][1].arguments
+                self.assertEqual(args["subscriptionEventType"], event_type)
+                for key, value in expected.items():
+                    self.assertEqual(args[key], value)
+                if event_type == "channel.subscription.community_gift":
+                    self.assertNotIn("isGiftUpgrade", args)
+                    self.assertNotIn("isPrimeUpgrade", args)
+                else:
+                    self.assertNotIn("isGift", args)
+
+
 class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
     def test_resub_message_exposes_only_validated_emote_ranges(self):
         event = NormalizedEvent(
