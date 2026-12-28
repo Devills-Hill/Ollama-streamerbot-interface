@@ -253,6 +253,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                         f"Normalized Twitch shared-chat subscription has conflicting {key} metadata."
                     )
                 subscription_notice_data[key] = value
+                if key in runtime_notice_data and runtime_notice_data[key] != value:
+                    raise ValueError(
+                        f"Normalized Twitch shared-chat runtime has conflicting {key} metadata."
+                    )
+                runtime_notice_data[key] = value
         if normalized_notice_type in {
                 "gift_paid_upgrade", "shared_chat_gift_paid_upgrade"}:
             upgrade_metadata = nested_notice_metadata if nested_notice_metadata is not None else notice_data.get(
