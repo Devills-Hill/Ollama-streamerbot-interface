@@ -5163,3 +5163,5 @@
 - Added focused regression coverage for all three notice families and invalid optional values. Tests added, not executed.
 
 - Runtime startup repair: implemented the missing `core.variables.get-or-default` executor referenced by the native action registry; host rebuild verification is pending.
+
+- Bits badge-tier notices now expose the validated threshold as `bitsBadgeTier`, with regression coverage for valid and invalid values.
