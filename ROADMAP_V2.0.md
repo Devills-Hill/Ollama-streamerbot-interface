@@ -5172,3 +5172,8 @@
 
 - Restrict `raidUserId`, `raidUserLogin` and `raidUserName` projection to the `raid` notice subtype. Other notice types also contain `user_id`; they must not be misrepresented as raids.
 - Added regression coverage for watch-streak identity isolation and valid raid identity projection. Tests added; not executed.
+
+## 2026-12-28 — Preserve raid notice payloads during Twitch EventSub normalization
+
+- Added the native `raid` subtype to the structured `channel.chat.notification` payload allowlist so raid-specific identity and viewer-count data survive normalization and reach Action variables.
+- Added a normalizer regression test using a raid notice payload. Tests added; not executed.
