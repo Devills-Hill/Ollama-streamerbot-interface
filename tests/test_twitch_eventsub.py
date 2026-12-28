@@ -4301,7 +4301,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 twitch_eventsub.os.replace = original_replace
             self.assertEqual(maximum_active, 1)
             stored = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(stored["schema_version"], 4)
+            self.assertEqual(stored["schema_version"], 8)
 
     def test_history_persistence_lock_order_is_safe_for_status_callbacks(self):
         import tempfile
