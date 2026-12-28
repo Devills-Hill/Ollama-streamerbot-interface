@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate native global variable deletion and clear inputs
+
+- Native `global.delete` now validates the variable name, supported global/user scope, persistence flag and optional result-variable name before invoking the store. Native non-persisted global clear operations reject unexpected configuration fields before clearing anything.
+- Malformed non-string scopes are handled as controlled validation failures. Added regression coverage for unknown fields, missing names, invalid scope/persistence values and malformed clear payloads. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Validate native global variable read/write contracts
 
 - Native `global.get` and `global.set` now validate mapping shape, required identifiers/value fields and allowed options before touching the global store. Unknown fields and malformed payloads return controlled execution outcomes rather than reaching persistence logic.
