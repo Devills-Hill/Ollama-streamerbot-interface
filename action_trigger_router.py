@@ -85,6 +85,7 @@ EVENT_TRIGGER_TYPES = {
     "quote.added": {"quote.added"},
     "quote.shown": {"quote.shown"},
     "custom.event": {"custom.event"},
+    "sub_counter.rollover": {"sub_counter.rollover"},
     "global.variable.changed": {"global.variable.changed"},
     "global.variable.created": {"global.variable.changed"},
     "global.variable.updated": {"global.variable.changed"},
@@ -289,6 +290,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"command", "commands", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "arguments_equals", "arguments_starts_with", "arguments_ends_with", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals"}
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
+        elif trigger.get("type") == "sub_counter.rollover":
+            allowed = common_keys | {"minimum_crossings", "maximum_crossings", "minimum_rollover_count"}
         elif trigger.get("type") in {"global.variable.changed", "global.variable.created",
                                      "global.variable.updated", "global.variable.deleted",
                                      "user.global.variable.updated"}:
@@ -1244,6 +1247,20 @@ class NativeActionTriggerRouter:
                 if "user_id" in config and config["user_id"] != identity.get("actor_id"):
                     return False
             elif "user_platform" in config or "user_id" in config:
+                return False
+        if trigger.get("type") == "sub_counter.rollover":
+            crossings = event.data.get("crossings")
+            rollover_count = event.data.get("rollover_count")
+            if (event.provider != "local" or event.platform != "twitch"
+                    or event.channel_id is None or event.data.get("channel_id") != event.channel_id
+                    or isinstance(crossings, bool) or not isinstance(crossings, int) or crossings < 1
+                    or isinstance(rollover_count, bool) or not isinstance(rollover_count, int) or rollover_count < 1):
+                return False
+            if "minimum_crossings" in config and crossings < config["minimum_crossings"]:
+                return False
+            if "maximum_crossings" in config and crossings > config["maximum_crossings"]:
+                return False
+            if "minimum_rollover_count" in config and rollover_count < config["minimum_rollover_count"]:
                 return False
         if trigger.get("type") == "custom.event" and config.get("event_name") != event.data.get("event_name"):
             return False
