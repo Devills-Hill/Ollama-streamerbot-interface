@@ -4984,3 +4984,6 @@
 ### File watcher import repair follow-up
 - Rewrote the descriptor-capability guard as a parenthesized multiline condition; the previous formatting correction still left the first line syntactically incomplete.
 - Rebuild and backend health confirmation are still pending.
+
+### Runtime bring-up follow-up
+- Fixed the missing `contextmanager` import in `action_recovery_audit.py` exposed during backend startup. Rebuild and runtime health confirmation are still pending.
