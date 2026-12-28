@@ -2926,6 +2926,10 @@ class ActionExecutionEngine:
                     status, message = ActionExecutionStatus.TIMED_OUT, "Execution time limit exceeded."
                 elif outcome is not None and not isinstance(outcome, StepExecutionOutcome):
                     status, message = ActionExecutionStatus.FAILED, "Executor returned an invalid result."
+                elif (outcome is not None
+                      and (type(outcome.has_result) is not bool
+                           or (outcome.error is not None and not isinstance(outcome.error, str)))):
+                    status, message = ActionExecutionStatus.FAILED, "Executor returned an invalid result."
                 elif outcome is not None and outcome.error:
                     status, message = ActionExecutionStatus.FAILED, "Sub-action execution failed."
                 elif outcome is not None and outcome.has_result:
