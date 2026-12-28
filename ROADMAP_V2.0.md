@@ -1,3 +1,8 @@
+## 2026-12-28 — Verify Twitch bot reconnect after revocation
+
+- Added an HTTP-level lifecycle regression that revokes a real stored bot grant through the disconnect route, then immediately starts the native browser OAuth route with the same client. It asserts the old token is cleared and the fresh 303 targets Twitch authorization with the configured client, local callback, code flow and `force_verify=true`.
+- Test added; not executed in this remote GitHub editing session. Live browser consent remains a deployment acceptance check.
+
 ## 2026-12-28 — Fail closed on incomplete user-global-variable identity
 
 - Native user-global-variable update triggers now require a bounded, non-empty provider platform and actor ID in the event identity before matching. Previously any mapping (including an empty mapping or malformed IDs) could pass when no identity filters were configured.
