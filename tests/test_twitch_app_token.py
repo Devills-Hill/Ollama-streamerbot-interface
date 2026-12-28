@@ -66,6 +66,22 @@ class TwitchAppTokenTests(unittest.TestCase):
             "access_token": token, "expires_in": expires, "token_type": "bearer"
         })
 
+    def test_token_expiry_uses_single_pre_request_clock_sample(self):
+        class CountingClock:
+            def __init__(self):
+                self.calls = 0
+            def __call__(self):
+                self.calls += 1
+                return 100.0
+
+        clock = CountingClock()
+        provider = TwitchAppTokenProvider(
+            self.data, session=FakeSession([self.response()]), clock=clock
+        )
+        self.assertEqual(provider.get_access_token(), "app-token")
+        self.assertEqual(clock.calls, 1)
+        self.assertEqual(provider._expires_at, 100.0 + 3600 - 60)
+
     def test_acquires_and_caches_token_without_repeated_http(self):
         session = FakeSession([self.response()])
         provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
