@@ -5124,3 +5124,4 @@
 ### Twitch token runtime import repair
 - Corrected the three misindented lines in the application-token expiry block. Expiry remains anchored to the pre-request clock sample, as intended.
 - Static indentation scan of `twitch_app_token.py` found no remaining tabs or non-four-space indentation. Host rebuild is still needed to verify runtime startup.
+\n\n### Twitch chat notification Action variable mapping\n- Corrected notification Action argument projection to read the normalized `notice_data` envelope (retaining legacy `notice` fallback). This restores notice-specific subscription tier, gift, recipient and other supported variables for native `channel.chat.notification` events.\n- Added a focused regression test using the normalized EventSub payload shape; tests added, not executed.\n
