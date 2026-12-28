@@ -5959,3 +5959,7 @@
 ### Native chat command identity context
 - Preserved the Twitch chatter login through normalized EventSub command admission and exposed validated user_login, display name, primary role, subscription flag, event type and canonical command resource identity to command templates/AI JSON context. Login values are strictly validated at the dispatch boundary; malformed logins fail closed.
 - Added service and runtime regression coverage for context propagation and malformed-login rejection. Tests added; not executed in this remote GitHub editing session.
+
+### Native Twitch redemption event identity context
+- Reward dispatch now exposes the normalized channel.reward_redemption event type and canonical Twitch reward-definition ID alongside the existing redemption delivery identity, redeemer and reward metadata.
+- Added the canonical reward resource ID to both live and preview AI context allowlists, with service/runtime assertions covering the real normalized event path. Tests added; not executed in this remote GitHub editing session.

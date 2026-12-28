@@ -2032,7 +2032,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "user_counter", "first_message", "returning_chatter",
                     "first_message_timestamp", "random_values", "redeemer_user_id",
                     "redeemer_login", "redeemer_display_name", "provider_redemption_id",
-                    "redeemed_at",
+                    "reward_resource_id", "redeemed_at",
                 )
                 if key in preview_context
             }
@@ -2145,7 +2145,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "user_counter", "first_message", "returning_chatter",
                     "first_message_timestamp", "random_values", "redeemer_user_id",
                     "redeemer_login", "redeemer_display_name", "provider_redemption_id",
-                    "redeemed_at",
+                    "reward_resource_id", "redeemed_at",
                 )
                 if key in context
             }

@@ -820,7 +820,9 @@ class NativeDispatchService:
         # enter command templates, AI prompts, history or action handlers.
         event_context = {
             "kind": "redeem",
+            "event_type": "channel.reward_redemption",
             "channel": channel_id,
+            "reward_resource_id": reward_id,
             "reward": _normalize_untrusted_input(reward_title),
             "reward_cost": reward_cost,
             "provider_delivery_id": provider_delivery_id.strip(),

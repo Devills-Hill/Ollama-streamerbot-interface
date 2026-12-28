@@ -111,6 +111,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.event_type, "channel.reward_redemption")
         self.assertEqual(normalized.data["redemption_id"], "redemption-1")
         self.assertEqual(normalized.data["reward"]["id"], "789")
+        self.assertEqual(normalized.data["user_login"], "viewer")
+        self.assertEqual(normalized.data["user_name"], "Viewer")
         self.assertEqual(call.kwargs["runtime_generation"], 5)
         runtime.native_action_service.shutdown()
 

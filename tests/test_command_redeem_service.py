@@ -128,7 +128,12 @@ class NativeDispatchServiceTests(unittest.TestCase):
                          (True, "queued"))
         self.assertEqual(service.submit_normalized_twitch_event(make_event("delivery-b"), [profile]),
                          (False, "duplicate"))
-        self.assertEqual(service.queue.size, 1)
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["event_type"], "channel.reward_redemption")
+        self.assertEqual(received[0].context["reward_resource_id"], "42000")
+        self.assertEqual(received[0].context["provider_redemption_id"], "redemption-1")
+        self.assertEqual(service.queue.size, 0)
 
     def test_normalized_twitch_reward_redacts_redeemer_display_name(self):
         service = NativeDispatchService()
