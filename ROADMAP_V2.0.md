@@ -1,3 +1,8 @@
+## 2026-12-28 — Reject reconnect while the previous redemption worker is exiting
+
+- Reconciliation startup now distinguishes an active worker from a worker whose stop signal is already set. It remains idempotent for a healthy active worker, but fails startup while an older worker is still unwinding rather than silently treating that worker as the new connection's scheduler.
+- Added a regression test that holds a stopping worker alive and verifies restart fails closed without clearing its reference or stop signal. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Publish reconciliation stopped state only on worker exit
 
 - Self-initiated disconnect from a reconciliation status callback previously marked the worker stopped and cleared its thread reference before the current thread had actually exited. The worker now owns terminal-state publication in a `finally` block; self-stop leaves health at `stopping` until the thread exits, while external stop continues to join and publish completion.
