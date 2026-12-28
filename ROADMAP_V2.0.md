@@ -3013,3 +3013,7 @@
 
 - Wrapped the bulk fulfil/cancel workflow in a guaranteed cleanup path. Unexpected errors now restore the busy state and re-enable visible-row selection controls instead of leaving the redemption panel permanently locked; the UI also warns operators to inspect remote state before retrying.
 - JavaScript verification was not run in this remote-only workflow.
+
+## 2026-12-28 — Separate command/redeem chat output from Native Action enablement
+
+- Native command and reward responses now use the shared Twitch output boundary without requiring the separate Native Action execution switch. Chat-output, offline, emergency-stop, provider, and runtime-generation interlocks remain enforced. Native Actions retain their existing execution-switch requirement. Focused runtime tests not executed in this remote-only workflow.
