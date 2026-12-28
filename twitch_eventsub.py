@@ -5989,6 +5989,12 @@ class TwitchEventSubWebSocketClient:
                                or type(spec.get("type")) is not str
                                for spec in registration[1])):
                     continue
+                # A family must have one contract per event type. Duplicate
+                # identities collapse retry claims and can otherwise cause the
+                # same provider reconciliation to be counted more than once.
+                event_types = [spec["type"] for spec in registration[1]]
+                if len(event_types) != len(set(event_types)):
+                    continue
                 registrations.append((
                     name, registration[0], copy.deepcopy(registration[1]),
                 ))
