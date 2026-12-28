@@ -4663,3 +4663,10 @@
 - Subscription chat notices now expose structured, account-scoped recipient and gifter identities in the runtime notice payload when provider IDs are present.
 - Anonymous gifter metadata is suppressed from the runtime copy, while the original normalized event remains unchanged.
 - Added adapter coverage for recipient/gifter identity scope, source immutability, and anonymous-gifter suppression. Tests added, not executed.
+
+
+## 2026-12-28 — Structured Twitch subscription notice metadata
+
+- Native subscription chat notices now expose a stable `notice_data.subscription` summary for tier, cumulative/streak months, gift months, mass-gift counts, sender counts, totals, and Prime status when supplied by Twitch.
+- Provider-native `notice_data` fields remain available at their original locations; non-subscription notices are not decorated with subscription metadata.
+- Added adapter regression tests for field preservation and notice-type gating. Tests added, not executed.
