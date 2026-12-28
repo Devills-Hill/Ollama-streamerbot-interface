@@ -229,7 +229,10 @@ except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
     )
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
-TWITCH_OAUTH_COOKIE_SECURE = os.environ.get("TWITCH_OAUTH_COOKIE_SECURE", "false").strip().lower() == "true"
+TWITCH_OAUTH_COOKIE_SECURE = (
+    os.environ.get("TWITCH_OAUTH_COOKIE_SECURE", "false").strip().lower() == "true"
+    or urlsplit(TWITCH_OAUTH_REDIRECT_URI).scheme == "https"
+)
 TWITCH_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR)
 TWITCH_USER_OAUTH = TwitchUserOAuthClient(DATA_DIR)
 TWITCH_BROADCASTER_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR, prefix="twitch-broadcaster-oauth-pending-")

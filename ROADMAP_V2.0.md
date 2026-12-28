@@ -5815,3 +5815,7 @@
 - Broadcaster OAuth connect now uses an early delegated click handler so a later dashboard initializer error cannot silently prevent the button from binding; dashboard JS cache key bumped. Browser verification still required.
 
 - Removed Twitch's rejected `channel:read:stream_schedule` permission from broadcaster OAuth requests and added a regression test that validates the generated authorization scope list. Focused test added; execution pending.
+
+### HTTPS Twitch OAuth session-cookie protection
+- Automatically enables the OAuth browser-binding cookie's Secure attribute whenever the configured callback uses HTTPS, even when the optional environment toggle is left at its HTTP-compatible default. Start, callback, and cookie-clearing paths share the same policy.
+- Extended the HTTPS callback-start integration test to assert the Secure attribute. Test added; not executed in this remote GitHub editing session.

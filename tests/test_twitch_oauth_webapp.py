@@ -332,6 +332,7 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                     response = error
                 with response:
                     self.assertEqual(response.status, 303)
+                    self.assertIn("Secure", response.headers.get("Set-Cookie", ""))
                 self.assertEqual(oauth.authorization_url.call_args.kwargs["redirect_uri"],
                                  "https://localhost/api/v1/twitch/oauth/callback")
 
