@@ -8754,3 +8754,68 @@ class TwitchRaidAndUnraidActionVariableTests(unittest.TestCase):
         self.assertEqual(args["systemMessage"], "The raid has ended.")
         self.assertNotIn("raidUserId", args)
         self.assertNotIn("viewers", args)
+
+
+class TwitchExtendedChatNoticeActionVariableTests(unittest.TestCase):
+    def _route_notice(self, notice_type, payload):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T15:30:00Z",
+            delivery_id=f"{notice_type}-notice-vars",
+            data={
+                "broadcaster_user_id": "100",
+                "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "chatter_user_id": "200",
+                "chatter_user_login": "viewer",
+                "chatter_user_name": "Viewer",
+                "chatter_is_anonymous": False,
+                "notice_type": notice_type,
+                "notice_data": {notice_type: payload},
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action(f"{notice_type}-vars", "channel.chat.notification",
+                           config={"notice_types": [notice_type]})])
+        self.assertEqual(len(matches), 1)
+        return matches[0][1].arguments
+
+    def test_watch_streak_exposes_streak_and_total(self):
+        args = self._route_notice("watch_streak", {"streak": 7, "total": 42})
+        self.assertEqual(args["watchStreak"], 7)
+        self.assertEqual(args["watchStreakTotal"], 42)
+
+    def test_modiversary_exposes_valid_user_and_months(self):
+        args = self._route_notice("modiversary", {
+            "user_id": "300", "user_login": "moderator",
+            "user_name": "Moderator Display", "months": 24,
+        })
+        self.assertEqual(args["modiversaryUserId"], "300")
+        self.assertEqual(args["modiversaryUserLogin"], "moderator")
+        self.assertEqual(args["modiversaryUserName"], "Moderator Display")
+        self.assertEqual(args["modiversaryMonths"], 24)
+
+    def test_gifted_drops_summary_exposes_campaign_gifter_and_total(self):
+        args = self._route_notice("gifted_drops_summary", {
+            "campaign_id": "campaign-1", "total_drops": 12,
+            "gifter_user_id": "300", "gifter_user_login": "gifter",
+            "gifter_user_name": "Gift Giver",
+        })
+        self.assertEqual(args["giftedDropsCampaignId"], "campaign-1")
+        self.assertEqual(args["giftedDropsTotal"], 12)
+        self.assertEqual(args["giftedDropsGifterId"], "300")
+        self.assertEqual(args["giftedDropsGifterLogin"], "gifter")
+        self.assertEqual(args["giftedDropsGifterName"], "Gift Giver")
+
+    def test_invalid_optional_counts_and_identity_are_not_projected(self):
+        args = self._route_notice("gifted_drops_summary", {
+            "campaign_id": "campaign-1", "total_drops": True,
+            "gifter_user_id": "not-an-id", "gifter_user_login": "bad login",
+            "gifter_user_name": "x" * 101,
+        })
+        self.assertNotIn("giftedDropsTotal", args)
+        self.assertNotIn("giftedDropsGifterId", args)
+        self.assertNotIn("giftedDropsGifterLogin", args)
+        self.assertNotIn("giftedDropsGifterName", args)
