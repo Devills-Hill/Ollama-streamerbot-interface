@@ -2130,7 +2130,23 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.get", get_variable)
     registry.register("core.variables.get-type", get_variable_type);
     registry.register("core.variables.exists", variable_exists);
+    def delete_variable(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name"}:
+            return StepExecutionOutcome("Delete Variable configuration is invalid.")
+        name = config.get("name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        try:
+            deleted = context.variables.delete(name)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Variable deletion is invalid.")
+        return StepExecutionOutcome(result={"name": name, "deleted": deleted}, has_result=True)
+
     registry.register("core.variables.copy", copy_variable)
+    registry.register("core.variables.delete", delete_variable)
     registry.register("core.json.object-keys", get_object_keys)
     registry.register("core.json.object-size", get_object_size)
     registry.register("core.json.object-has-key", object_has_key)
