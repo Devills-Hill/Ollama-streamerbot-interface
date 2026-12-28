@@ -1,3 +1,9 @@
+## 2026-12-28 — Add named-argument filters to chat commands
+
+- Chat-command triggers support `named_argument_equals` for case-insensitive key/value matching and `named_argument_exists` for required named keys.
+- Definition validation bounds filter counts and lengths, validates key syntax, and rejects duplicate keys ignoring case.
+- Added focused router and definition-validation regression tests. Tests added; not executed.
+
 ## 2026-12-28 — Add named and positional chat-command argument variables
 
 - Chat-command Action contexts now split valid `key=value` tokens into a named-argument mapping while preserving non-key/value tokens as positional arguments.
