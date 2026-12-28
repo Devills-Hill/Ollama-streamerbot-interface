@@ -5819,10 +5819,18 @@ class TwitchEventSubWebSocketClient:
             # The registry is replaced as sessions are initialized. Snapshot
             # its contents with session ownership so this worker cannot iterate
             # a mixed registry or retain mutable contract dictionaries.
-            registrations = tuple(
-                (name, client, copy.deepcopy(specs))
-                for name, (client, specs) in self._optional_subscription_specs.items()
-            )
+            registrations = []
+            for name, registration in tuple(self._optional_subscription_specs.items()):
+                if (type(name) is not str or type(registration) is not tuple
+                        or len(registration) != 2 or type(registration[1]) is not list
+                        or any(type(spec) is not dict
+                               or type(spec.get("type")) is not str
+                               for spec in registration[1])):
+                    continue
+                registrations.append((
+                    name, registration[0], copy.deepcopy(registration[1]),
+                ))
+            registrations = tuple(registrations)
             cursor = self._optional_retry_family_cursor
             if registrations and cursor:
                 names = [item[0] for item in registrations]
@@ -5837,6 +5845,12 @@ class TwitchEventSubWebSocketClient:
             # No retry deadlines can be evaluated safely without a valid clock.
             # Leave every contract untouched so the next scheduler tick can retry.
             return
+        # The clock is injectable and may run arbitrary test/host code. Recheck
+        # ownership after it returns before claiming any work for this session.
+        with self._status_lock:
+            if (self._stop.is_set() or session_id != self._session_id
+                    or session_generation != self._session_generation):
+                return
         max_attempts = 5
         processed_families = 0
         for name, client, specs in registrations:
