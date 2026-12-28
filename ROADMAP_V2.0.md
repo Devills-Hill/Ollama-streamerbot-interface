@@ -6329,3 +6329,7 @@
 ### Native Twitch retry-state validation
 - Required and optional retry scheduling, manual retry admission, and diagnostics now type-check retry status values before set membership. Malformed/unhashable status data is treated as inactive instead of raising and interrupting the EventSub worker or API path.
 - Added regression coverage for list-valued retry statuses in both due helpers. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch malformed retry-record recovery
+- Optional retry scheduling now replaces a malformed non-dictionary retry record with a clean scheduled record before inspecting or mutating it. Corrupt internal retry state can no longer raise an attribute error and terminate the EventSub worker.
+- Added a focused scheduler regression for a list-valued retry record. Test added; not executed in this remote GitHub editing session.
