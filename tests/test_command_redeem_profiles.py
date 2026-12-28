@@ -54,7 +54,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
         self.assertEqual(scoped["resource_id"], "greet")
         self.assertEqual(scoped["identity_scope"], "account_scoped")
         legacy = validate_profile({
-            "id": "twitch:123456:command:pp", "kind": "command", "display_name": "!pp",
+            "id": "twitch:command:pp", "kind": "command", "display_name": "!pp",
         })
         self.assertEqual(legacy["identity_scope"], "legacy_unscoped")
         streamerbot = validate_profile({
@@ -354,8 +354,8 @@ class CommandRedeemProfileTests(unittest.TestCase):
             first = self.profile()
             saved = store.save(first, 0)
             changed = {**first, "display_name": "!changed", "enabled": True}
-            second = {**first, "id": "twitch:123456:command:other", "display_name": "!other",
-                      "enabled": True}
+            second = self.profile(id="twitch:123456:command:other", display_name="!other",
+                                  enabled=True)
             imported = store.import_disabled([changed, second], saved["revision"])
             self.assertEqual(imported["revision"], saved["revision"] + 1)
             self.assertEqual(len(imported["profiles"]), 2)
