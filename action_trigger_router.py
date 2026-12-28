@@ -302,6 +302,7 @@ class NativeActionTriggerRouter:
                 "recipient_user_id", "recipient_user_login", "recipient_user_name",
                 "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
                 "gifter_user_id", "gifter_user_login", "gifter_user_name",
+                "minimum_gifts", "maximum_gifts",
             }
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "source_channel_name", "target_channel_id", "target_channel_login", "target_channel_name"}
@@ -676,6 +677,24 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.subscription" and "is_gift" in config and (
                 not isinstance(config["is_gift"], bool)):
             return False
+        if trigger.get("type") == "channel.subscription":
+            for key in ("minimum_gifts", "maximum_gifts"):
+                value = config.get(key)
+                if key in config and (isinstance(value, bool) or not isinstance(value, int)
+                                      or not 1 <= value <= 10_000_000):
+                    return False
+            if ("minimum_gifts" in config and "maximum_gifts" in config
+                    and config["minimum_gifts"] > config["maximum_gifts"]):
+                return False
+            if "minimum_gifts" in config or "maximum_gifts" in config:
+                if event.event_type != "channel.subscription.gift":
+                    return False
+                gift_total = event.data.get("total")
+                if (isinstance(gift_total, bool) or not isinstance(gift_total, int)
+                        or not 1 <= gift_total <= 10_000_000
+                        or "minimum_gifts" in config and gift_total < config["minimum_gifts"]
+                        or "maximum_gifts" in config and gift_total > config["maximum_gifts"]):
+                    return False
         if trigger.get("type") == "channel.subscription" and "event_types" in config:
             supported_event_types = {
                 "channel.subscribe", "channel.subscription.gift",
@@ -2888,7 +2907,13 @@ class NativeActionTriggerRouter:
                 supplied_is_gift = event.data["is_gift"]
                 if not isinstance(supplied_is_gift, bool):
                     return False
-                if subscription_event_type in subscription_types:
+                # channel.subscribe is the provider's new-subscription event;
+                # its is_gift flag distinguishes a recipient's gifted sub from
+                # a self-paid/Prime subscription. Other event types have an
+                # authoritative lifecycle classification of their own.
+                if subscription_event_type == "channel.subscribe":
+                    is_gift = supplied_is_gift
+                elif subscription_event_type in subscription_types:
                     if supplied_is_gift is not is_gift:
                         return False
                 else:
