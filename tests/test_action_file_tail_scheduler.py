@@ -100,6 +100,74 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
                     scheduler._root_fd = None
 
 
+    def test_disabled_definition_during_safety_check_is_not_submitted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "events.log"
+            target.write_bytes(b"")
+            definitions = _Definitions()
+            submitted = []
+            scheduler = NativeActionFileTailScheduler(
+                definitions, root,
+                lambda action_id, **kwargs: submitted.append(kwargs["context"].arguments["file_line"]) or "job",
+            )
+            scheduler._root_fd = os.open(
+                str(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+            )
+            calls = 0
+            def safety():
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    definitions.value["actions"][0]["enabled"] = False
+                return True
+            scheduler._safety_check = safety
+            try:
+                scheduler._tick()
+                with target.open("ab") as stream:
+                    stream.write(b"should not run\n")
+                scheduler._tick()
+                self.assertEqual(submitted, [])
+            finally:
+                scheduler.stop()
+                if scheduler._root_fd is not None:
+                    os.close(scheduler._root_fd)
+                    scheduler._root_fd = None
+
+    def test_path_edit_during_safety_check_fences_old_file_event(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "events.log"
+            target.write_bytes(b"")
+            definitions = _Definitions()
+            submitted = []
+            scheduler = NativeActionFileTailScheduler(
+                definitions, root,
+                lambda action_id, **kwargs: submitted.append(kwargs["context"].arguments["file_line"]) or "job",
+            )
+            scheduler._root_fd = os.open(
+                str(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+            )
+            calls = 0
+            def safety():
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    definitions.value["actions"][0]["triggers"][0]["config"]["path"] = "replacement.log"
+                return True
+            scheduler._safety_check = safety
+            try:
+                scheduler._tick()
+                with target.open("ab") as stream:
+                    stream.write(b"stale path event\n")
+                scheduler._tick()
+                self.assertEqual(submitted, [])
+            finally:
+                scheduler.stop()
+                if scheduler._root_fd is not None:
+                    os.close(scheduler._root_fd)
+                    scheduler._root_fd = None
+
     def test_root_open_rejects_replaced_intermediate_directory_symlink(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory) / "base"
