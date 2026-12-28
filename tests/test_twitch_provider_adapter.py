@@ -316,6 +316,7 @@ class NativeTwitchStreamMarkerMappingTests(unittest.TestCase):
             "id": "marker-1",
             "position_seconds": 42,
             "description": "Segment start",
+            "created_at": "2026-12-27T05:00:00Z",
         }
         data.update(overrides)
         return NormalizedEvent(
@@ -343,6 +344,35 @@ class NativeTwitchStreamMarkerMappingTests(unittest.TestCase):
     def test_stream_marker_rejects_boolean_position(self):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(self.make_event(position_seconds=True))
+
+    def test_stream_marker_enforces_provider_bounds_and_timestamp(self):
+        invalid = (
+            {"id": "x" * 257},
+            {"id": "bad\\x01id"},
+            {"description": "x" * 141},
+            {"description": "bad\\x01description"},
+            {"position_seconds": 2**31},
+            {"created_at": "2026-12-27T05:00:00"},
+            {"created_at": "2026-12-27T05:01:00Z"},
+        )
+        for overrides in invalid:
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**overrides))
+
+    def test_stream_marker_rejects_unsafe_urls(self):
+        for url in (
+            "http://clips.twitch.tv/marker", "https://user:pass@example.com/marker",
+            "https://example.com:8443/marker", "https://example.com/marker#fragment",
+            "https:///missing-host", "https://example.com/" + ("x" * 2050),
+        ):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(url=url))
+
+    def test_stream_marker_accepts_valid_https_url(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(url="https://clips.twitch.tv/marker-1")
+        )
+        self.assertEqual(mapped["data"]["url"], "https://clips.twitch.tv/marker-1")
 
 class NativeTwitchSharedChatRuntimeValidationTests(unittest.TestCase):
     def make_event(self, event_type="channel.shared_chat.begin", **overrides):
