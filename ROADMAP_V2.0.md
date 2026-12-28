@@ -3981,3 +3981,9 @@
 
 - Added dedicated dashboard configuration controls for Object Keys, Object Values, Object Size, and Object Has Key. These common JSON operations no longer require users to edit raw sub-action configuration JSON; editor field names match the runtime contracts.
 - Dashboard JavaScript syntax/runtime checks were not available in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Expanded Native JSON action editors
+
+- Added dedicated dashboard editors for object entries/from-entries, merge/defaults, pick/omit keys, rename-key, and JSON path get/set/delete. The forms serialize the exact runtime configuration keys and parse JSON values before applying draft changes.
+- Browser-level validation was not run in the remote GitHub editing workflow.
