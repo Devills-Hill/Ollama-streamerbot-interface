@@ -1,3 +1,8 @@
+## 2026-12-28 — Serialize native action terminal journal transitions
+
+- Added an explicit finalizing boundary: terminal state and finish time are published only after the terminal journal write completes. Cancellation is rejected once this boundary begins, preventing memory/journal disagreement.
+- Queue snapshots and active-action checks include finalizing jobs. Added a blocking-journal regression test. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Make terminal queue snapshots internally consistent
 
 - Publish a job's terminal timestamp under the scheduler condition alongside removal from the running set. Readers can no longer observe a terminal status with incomplete finalization metadata.
