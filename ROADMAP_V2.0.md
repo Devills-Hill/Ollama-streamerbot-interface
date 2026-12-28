@@ -1,3 +1,8 @@
+## 2026-12-28 — Align native Action dispatch fixtures with broadcaster binding
+
+- Updated Twitch delivery fixtures in the Action service tests to include the explicit account/channel binding now required for durable delivery idempotency. Kept the dedicated negative cases for missing and mismatched account identities unchanged.
+- Test fixtures updated; tests not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Require broadcaster binding for native Action deliveries
 
 - Native Action dispatch now rejects Twitch events with a real provider delivery ID unless the normalized account identity matches the channel/broadcaster identity. This keeps the durable action idempotency key authoritative and prevents redeliveries from bypassing deduplication when account scope is absent or mismatched.

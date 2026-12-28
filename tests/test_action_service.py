@@ -856,7 +856,7 @@ class NativeActionServiceTests(unittest.TestCase):
                                    "enabled": True, "config": {}}]
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
-                channel_id="channel", actor_id="viewer", occurred_at=None,
+                channel_id="channel", account_id="channel", actor_id="viewer", occurred_at=None,
                 delivery_id="ambiguous-action-id", data={},
             )
             try:
@@ -1530,7 +1530,7 @@ class NativeActionServiceTests(unittest.TestCase):
             try:
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.chat.message",
-                    channel_id="channel", actor_id="actor", occurred_at=None,
+                    channel_id="channel", account_id="channel", actor_id="actor", occurred_at=None,
                     delivery_id="delivery", data={"text": "hello"},
                 )
                 first = service.dispatch_event(event, safety_check=lambda: True)
@@ -1558,7 +1558,7 @@ class NativeActionServiceTests(unittest.TestCase):
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.chat.message",
-                channel_id="channel", actor_id="actor", occurred_at=None,
+                channel_id="channel", account_id="channel", actor_id="actor", occurred_at=None,
                 delivery_id="delivery", data={"text": "hello"},
             )
             try:
@@ -1587,7 +1587,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 with self.assertRaises(PermissionError):
                     service.submit("native-test", safety_check=fatal_check)
                 event = NormalizedEvent(provider="twitch", platform="twitch",
-                    event_type="channel.chat.message", channel_id="channel", actor_id="actor",
+                    event_type="channel.chat.message", channel_id="channel", account_id="channel", actor_id="actor",
                     occurred_at=None, delivery_id="delivery-fatal-safety", data={"text": "hello"})
                 with self.assertRaises(PermissionError):
                     service.dispatch_event(event, safety_check=fatal_check)
@@ -2256,7 +2256,7 @@ class ConcurrentEventDispatchRetryTests(unittest.TestCase):
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
             )
             event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type="channel.chat.message", channel_id="channel-1", actor_id="actor-1",
+                event_type="channel.chat.message", channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
                 occurred_at=None, delivery_id="interrupted-acquire", data={"text": "hello"})
             service._event_dispatch_locks[event.deduplication_key] = [InterruptedLock(), 0]
             try:
@@ -2279,7 +2279,7 @@ class ConcurrentEventDispatchRetryTests(unittest.TestCase):
             )
             service._event_dispatch_lock_timeout_seconds = 0.01
             event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type="channel.chat.message", channel_id="channel-1", actor_id="actor-1",
+                event_type="channel.chat.message", channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
                 occurred_at=None, delivery_id="bounded-lock-wait", data={"text": "hello"})
             entered = threading.Event()
             release = threading.Event()
@@ -2317,7 +2317,7 @@ class ConcurrentEventDispatchRetryTests(unittest.TestCase):
                 store.save(item, revision)
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
             event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type="channel.chat.message", channel_id="channel-1", actor_id="actor-1",
+                event_type="channel.chat.message", channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
                 occurred_at=None, delivery_id="concurrent-admission-retry", data={"text": "hello"})
             original_submit = service._submit_definition
             first_entered = threading.Event()
@@ -2388,7 +2388,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
                 store.save(item, revision)
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
             event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type="channel.chat.message", channel_id="channel-1", actor_id="actor-1",
+                event_type="channel.chat.message", channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
                 occurred_at=None, delivery_id="queue-admission-retry", data={"text": "hello"})
             original_submit = service._submit_definition
             def fail_second(action, *, safety_check, context=None):
@@ -2422,7 +2422,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             )
             event = NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.chat.message",
-                channel_id="channel-1", actor_id="actor-1", occurred_at=None,
+                channel_id="channel-1", account_id="channel-1", actor_id="actor-1", occurred_at=None,
                 delivery_id="fatal-queue-admission-retry", data={"text": "hello"},
             )
             original_submit = service._submit_definition
@@ -2458,7 +2458,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             store.save(item, 0)
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
             event = NormalizedEvent(provider="twitch", platform="twitch",
-                event_type="stream.offline", channel_id="channel-1", actor_id=None,
+                event_type="stream.offline", channel_id="channel-1", account_id="channel-1", actor_id=None,
                 occurred_at=None, delivery_id="offline-policy-filter", data={})
             try:
                 self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), [])
@@ -2496,7 +2496,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             service.trigger_router.route = route_then_replace
             try:
                 event = NormalizedEvent(provider="twitch", platform="twitch",
-                    event_type="stream.offline", channel_id="channel-1", actor_id=None,
+                    event_type="stream.offline", channel_id="channel-1", account_id="channel-1", actor_id=None,
                     occurred_at=None, delivery_id="offline-snapshot-race", data={})
                 jobs = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(jobs), 1)
@@ -2533,7 +2533,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
             try:
                 event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
-                    channel_id="channel-1", actor_id=None, occurred_at=None, delivery_id="offline-1", data={})
+                    channel_id="channel-1", account_id="channel-1", actor_id=None, occurred_at=None, delivery_id="offline-1", data={})
                 jobs = service.dispatch_event(event, safety_check=lambda: True)
                 self.assertEqual(len(jobs), 1)
                 deadline = time.monotonic() + 2
