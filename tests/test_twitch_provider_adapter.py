@@ -6012,6 +6012,53 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
                 self.assertEqual(runtime_notice["subscriber"]["userId"], "viewer-1")
                 self.assertIn(nested_key, runtime_notice)
 
+    def test_shared_chat_subscription_metadata_is_flattened_for_runtime(self):
+        cases = (
+            ("shared_chat_sub", {"sub_tier": "2000"}, "sub_tier", "2000"),
+            ("shared_chat_resub", {
+                "sub_tier": "1000", "cumulative_months": 8, "streak_months": 4,
+            }, "cumulative_months", 8),
+            ("shared_chat_sub_gift", {
+                "sub_tier": "3000", "gifter_is_anonymous": False,
+                "gifter_user_id": "gifter-1", "gifter_user_login": "gifter",
+                "gifter_user_name": "Gifter",
+            }, "sub_tier", "3000"),
+            ("shared_chat_community_sub_gift", {
+                "total": 5, "gifter_is_anonymous": True,
+                "gifter_user_id": None, "gifter_user_login": None,
+                "gifter_user_name": None,
+            }, "total", 5),
+        )
+        for notice_type, nested, field, expected in cases:
+            with self.subTest(notice_type=notice_type):
+                mapped = normalized_twitch_event_to_runtime(
+                    self.make_event(False, {notice_type: nested}, notice_type=notice_type)
+                )
+                notice = mapped["data"]["notice_data"]
+                self.assertEqual(notice["subscription"][field], expected)
+                self.assertEqual(notice[field], expected)
+                self.assertEqual(notice[notice_type], nested)
+                if notice_type == "shared_chat_sub_gift":
+                    self.assertEqual(notice["gifter"]["userId"], "gifter-1")
+                if notice_type == "shared_chat_community_sub_gift":
+                    self.assertNotIn("gifter", notice)
+
+    def test_shared_chat_subscription_rejects_conflicting_flat_and_nested_identity(self):
+        event = self.make_event(
+            False,
+            {
+                "shared_chat_sub_gift": {
+                    "sub_tier": "1000", "gifter_is_anonymous": False,
+                    "gifter_user_id": "nested-gifter",
+                    "gifter_user_login": "nested", "gifter_user_name": "Nested",
+                },
+                "gifter_user_id": "different-gifter",
+            },
+            notice_type="shared_chat_sub_gift",
+        )
+        with self.assertRaisesRegex(ValueError, "conflicting gifter_user_id"):
+            normalized_twitch_event_to_runtime(event)
+
     def test_upgrade_notices_require_complete_nested_provider_metadata(self):
         cases = (
             ("gift_paid_upgrade", None),
