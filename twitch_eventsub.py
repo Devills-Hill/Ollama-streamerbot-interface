@@ -6310,6 +6310,25 @@ class TwitchEventSubWebSocketClient:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
                     return
+                # A manual retry may replace only some claims while this
+                # provider request is in flight. Publish outcomes exclusively
+                # for event types whose original opaque claim is still owned;
+                # otherwise a stale result could overwrite newer UI health.
+                publishable_outcomes = {}
+                for spec in due:
+                    event_type = spec["type"]
+                    key = (name, event_type)
+                    current_claim = self._optional_retry_state.get(key, {})
+                    claimed = claimed_retries.get(key, {})
+                    if (type(current_claim) is dict
+                            and claimed.get("token") is not None
+                            and current_claim.get("_claim_token") is claimed.get("token")):
+                        if event_type in merged:
+                            publishable_outcomes[event_type] = merged[event_type]
+                if not publishable_outcomes:
+                    return
+                merged = dict(before)
+                merged.update(publishable_outcomes)
                 for spec in due:
                     event_type = spec["type"]
                     key = (name, event_type)
