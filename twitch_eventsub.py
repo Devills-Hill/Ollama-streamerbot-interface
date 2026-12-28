@@ -1019,6 +1019,8 @@ def normalize_shared_chat_notification(frame: dict[str, Any], *, broadcaster_use
             data[key] = value
     if data["broadcaster_user_id"] != broadcaster_user_id:
         raise TwitchEventSubError("EventSub shared chat broadcaster identity does not match.")
+    if event_type == "channel.shared_chat.end" and "participants" in event:
+        raise TwitchEventSubError("A shared chat end notification cannot contain active participants.")
     if event_type in {"channel.shared_chat.begin", "channel.shared_chat.update"}:
         participants = event.get("participants")
         if not isinstance(participants, list) or not participants or len(participants) > 100:
