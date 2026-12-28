@@ -3698,7 +3698,12 @@ class TwitchEventSubWebSocketClient:
                 # The file contents are durable, but POSIX filesystems also need
                 # the containing directory synced to make the rename survive a crash.
                 if os.name == "posix":
-                    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                    directory_flags = (
+                        os.O_RDONLY
+                        | getattr(os, "O_DIRECTORY", 0)
+                        | getattr(os, "O_CLOEXEC", 0)
+                        | getattr(os, "O_NOFOLLOW", 0)
+                    )
                     directory_fd = os.open(str(path.parent), directory_flags)
                     try:
                         os.fsync(directory_fd)
