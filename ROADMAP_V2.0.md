@@ -2993,3 +2993,8 @@
 
 - Native Twitch event mapping now rejects normalized chat payloads exceeding Twitch's 500-character message limit before they enter runtime command/action dispatch. Exactly 500 characters remain valid; Unicode regression cases ensure the boundary is character-based rather than an accidental UTF-8 byte limit.
 - Added focused boundary tests. Tests added, not executed in the connector-only workflow.
+
+## 2026-12-28 — Redact viewer-supplied URLs and email addresses in native Twitch dispatch
+
+- Native Twitch command arguments and reward redemption input now normalize whitespace and replace URLs/email addresses before they enter templates, AI prompts, dispatch history or action handlers. Provider identity and non-text metadata remain unchanged.
+- Added a focused command-dispatch regression. Tests added, not executed in the connector-only workflow.
