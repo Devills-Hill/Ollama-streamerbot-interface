@@ -193,7 +193,16 @@ window.LocalCastTwitchHealth = (() => {
     name.className = "live-dashboard-audit-category";
     name.textContent = item.family + " · " + item.type;
     const detail = document.createElement("strong");
-    detail.textContent = item.status;
+    const guidance = {
+     reauthorize_account: "Reconnect Twitch account",
+     restore_subscription_access: "Restore subscription access",
+     restore_moderator_access: "Restore moderator access",
+     update_subscription_version: "Update subscription version",
+     automatic_retry: "Automatic retry scheduled",
+     manual_review: "Manual review required"
+    };
+    detail.textContent = item.status + " · " +
+     (guidance[item.recovery_action] || guidance.manual_review);
     row.append(name, detail);
     fragment.appendChild(row);
    });
@@ -303,7 +312,9 @@ window.LocalCastTwitchHealth = (() => {
        !health.subscription_revocations.every(item => item && typeof item === "object" &&
         typeof item.family === "string" && item.family.length <= 80 &&
         typeof item.type === "string" && item.type.length <= 160 &&
-        typeof item.status === "string" && item.status.length <= 40))) return null;
+        typeof item.status === "string" && item.status.length <= 40 &&
+        ["reauthorize_account", "restore_subscription_access", "restore_moderator_access",
+         "update_subscription_version", "automatic_retry", "manual_review"].includes(item.recovery_action)))) return null;
   const recoveryDetail = health.subscription_recovery_detail;
   const retryStatuses = ["scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped"];
   if (recoveryDetail !== undefined && (!recoveryDetail ||
