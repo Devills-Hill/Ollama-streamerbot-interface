@@ -5229,6 +5229,39 @@ class RecoveryAuditAnchorDeliveryTests(unittest.TestCase):
         outbox.verify_against_audit.assert_not_called()
         thread_factory.assert_not_called()
 
+class SettingsBulkCompareAndSetConflictTests(unittest.TestCase):
+    def test_bulk_settings_conflict_returns_exact_stale_keys_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            settings_path = root / "settings.json"
+            settings_path.write_text(json.dumps({
+                "bot_login": "newer-login",
+                "stream_url": "ws://127.0.0.1:8080/",
+            }), encoding="utf-8")
+            payload = {
+                "changes": {"bot_login": "draft-login"},
+                "reset_keys": [],
+                "expected_values": {
+                    "bot_login": {"is_set": True, "value": "older-login"},
+                },
+            }
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
+                 patch.object(webapp, "DATA_DIR", root), \\
+                 patch.object(webapp, "SETTINGS_FILE", settings_path):
+                captured, body = WaitressWSGIAdapterTests._request(
+                    "/api/v1/settings/bulk", method="POST",
+                    headers={"Content-Type": "application/json"},
+                    body=json.dumps(payload).encode(),
+                )
+            self.assertTrue(captured["status"].startswith("409 "), body.decode())
+            result = json.loads(body)
+            self.assertEqual(result["conflict_keys"], ["bot_login"])
+            self.assertEqual(json.loads(settings_path.read_text(encoding="utf-8")), {
+                "bot_login": "newer-login",
+                "stream_url": "ws://127.0.0.1:8080/",
+            })
+
+
 class SettingsBulkAuditMetadataTests(unittest.TestCase):
     def test_settings_bulk_audit_accepts_bounded_allowlisted_setting_key_arrays(self):
         with tempfile.TemporaryDirectory() as directory:

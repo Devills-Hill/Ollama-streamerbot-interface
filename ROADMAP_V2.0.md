@@ -1,3 +1,9 @@
+## 2026-12-28 — Cover provider settings compare-and-set conflicts
+
+- Added an HTTP-level regression for the bulk settings endpoint: a stale provider-field snapshot returns HTTP 409 with the exact conflicting key and leaves the newer saved value untouched.
+- This locks in the structured conflict response consumed by the connection editor; no production behaviour changed in this follow-up.
+- Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Repair connection-settings conflict handling
 
 - Corrected literal escaped newline sequences in the provider connection save handler that made the JavaScript invalid around its stale-save/read-back branch.
