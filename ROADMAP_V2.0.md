@@ -6455,3 +6455,7 @@
 ### Keep dashboard snapshots alive when an optional panel fails
 - Guarded native Twitch/recovery dashboard panel refreshes so a missing or stale-cached optional script cannot throw during snapshot rendering and make the entire Dashboard report a failed refresh. Panel failures are isolated to the affected panel; the authoritative runtime snapshot still renders.
 - Browser verification not run in this remote GitHub editing session.
+
+### Surface Native Twitch subscription progress on the Dashboard
+- The runtime snapshot now carries a bounded, credential-safe Native Twitch lifecycle detail. EventSub reports when it is confirming the required `channel.chat.message` subscription and when that subscription succeeds before optional event families are reconciled; the Dashboard displays this detail instead of a generic state label.
+- Browser and Python tests were not run in this remote GitHub editing session. The dashboard snapshot renderer now isolates optional panel failures, and the app script URL was cache-busted so deployed browsers load the fix.
