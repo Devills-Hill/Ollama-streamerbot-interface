@@ -3797,3 +3797,9 @@
 
 - Added `core.arguments.to-variable` to copy a current/inherited invocation argument into an execution variable. Missing sources deterministically clear the destination to an empty string; structured results report source presence.
 - Added definition registration, a dedicated dashboard editor/palette/help and focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add Native Action argument fallback lookup
+
+- Added `core.arguments.get-or-default`, preserving any present argument (including null, false, zero and empty string) and using a JSON fallback only when absent.
+- Added definition registration, a dedicated dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
