@@ -1556,6 +1556,9 @@ class NativeActionService:
             return StepExecutionOutcome(result={"mode": "between", "value": value}, has_result=True)
 
         def delay(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if (not isinstance(config, Mapping)
+                    or set(config) - {"milliseconds", "random", "to_milliseconds"}):
+                return StepExecutionOutcome("Delay configuration is invalid.")
             milliseconds = config.get("milliseconds")
             random_delay = config.get("random", False)
             if isinstance(milliseconds, bool) or not isinstance(milliseconds, int) or not 0 <= milliseconds <= 3_600_000 or not isinstance(random_delay, bool):
