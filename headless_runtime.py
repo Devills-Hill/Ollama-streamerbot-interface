@@ -5440,19 +5440,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
             self.last_chat_activity = time.monotonic()
         self._remember_stream_context(text, expected_generation=generation)
-        # In native Twitch mode the OAuth-validated bot account is authoritative.
-        # A stale/blank dashboard bot_login setting must not silently disable @mentions.
-        authenticated_bot_login = None
-        native_adapter = self.native_twitch_adapter
-        if native_adapter is not None:
-            try:
-                oauth_status = native_adapter.oauth.store.status()
-                if isinstance(oauth_status, dict):
-                    authenticated_bot_login = oauth_status.get("login")
-            except Exception:
-                # Keep the compatibility setting as a safe fallback; never guess an identity.
-                authenticated_bot_login = None
-        bot_login = resolve_bot_login(settings.get("bot_login"), authenticated_bot_login)
+        # The native adapter's primary OAuth identity is the broadcaster, not necessarily
+        # the chat bot. Use the explicitly configured bot login for @mention routing.
+        bot_login = resolve_bot_login(settings.get("bot_login"))
         login, display = normalize_chat_identity(chatter, data)
         if not bot_login or login == bot_login:
             return
