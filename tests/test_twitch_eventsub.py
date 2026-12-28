@@ -4641,6 +4641,30 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
                 self.assertEqual(client._next_history_storage_retry, 110.0)
                 self.assertEqual(client._connection_history_storage_failures, 2)
 
+    def test_final_shutdown_persistence_bypasses_retry_backoff(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            )
+            client._connection_history_path = Path(directory) / "history.json"
+            client._clock = lambda: 100.0
+            with patch("os.replace", side_effect=OSError("disk unavailable")):
+                client._persist_connection_history()
+            self.assertTrue(client._connection_history_storage_dirty)
+            self.assertEqual(client._next_history_storage_retry, 105.0)
+
+            client._persist_connection_history(force=True)
+
+            self.assertFalse(client._connection_history_storage_dirty)
+            self.assertEqual(client._connection_history_storage_status, "healthy")
+            self.assertEqual(json.loads(client._connection_history_path.read_text())["schema_version"], 8)
+
 class TwitchEventSubCallbackProcessControlTests(unittest.TestCase):
     def test_keyboard_interrupt_from_callback_is_not_swallowed_as_delivery_failure(self):
         def interrupt(_event):

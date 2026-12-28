@@ -1,3 +1,9 @@
+## 2026-12-28 — Final Twitch history flush on shutdown
+
+- Fixed a shutdown durability gap: the final persistence attempt now bypasses the normal five-second retry backoff, so a transient write failure shortly before shutdown does not suppress the last flush.
+- Normal runtime writes retain the bounded retry cadence; only the explicit final shutdown flush is forced.
+- Added a focused regression test covering a failed write followed by successful forced flush. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Twitch recovery-history retry visibility
 
 - Exposed whether durable history is dirty and awaiting its bounded automatic retry, plus a capped write-failure count.

@@ -3500,7 +3500,7 @@ class TwitchEventSubWebSocketClient:
             self._persist_connection_history()
             return True
 
-    def _persist_connection_history(self):
+    def _persist_connection_history(self, *, force=False):
         """Persist a consistent state snapshot atomically."""
         # Lock order is status -> persistence everywhere; notification and
         # lifecycle paths may persist while already holding the reentrant status lock.
@@ -3508,7 +3508,7 @@ class TwitchEventSubWebSocketClient:
             path = self._connection_history_path
             if path is None:
                 return
-            if self._connection_history_storage_dirty:
+            if self._connection_history_storage_dirty and not force:
                 try:
                     retry_clock = self._clock()
                 except Exception:
@@ -3864,7 +3864,7 @@ class TwitchEventSubWebSocketClient:
             # when shutdown does not change the state. Always make one final
             # bounded persistence attempt before returning to the caller.
             if self._connection_history_storage_dirty:
-                self._persist_connection_history()
+                self._persist_connection_history(force=True)
             return stopped
         finally:
             self._lifecycle_lock.release()
