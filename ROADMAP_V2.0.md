@@ -1,3 +1,8 @@
+## 2026-12-28 — Handle deeply nested EventSub history JSON safely
+
+- The durable-history loader now treats JSON parser recursion exhaustion as a corrupt document instead of allowing `RecursionError` to escape startup. The existing 64 KiB file cap remains in place; recursion failures are surfaced as a degraded storage diagnostic.
+- Added a deeply nested JSON regression. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Close remaining EventSub persisted-type gaps
 
 - Completed exact-type checks for overflow first/last-seen map keys and timestamp counters, pending delivery records, and required recovery history containers. Boolean timestamps remain rejected explicitly as non-integer values.
