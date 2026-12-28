@@ -6331,9 +6331,13 @@ class TwitchEventSubWebSocketClient:
                     if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
                         continue
                     key = (name, event_type)
-                    retry = self._optional_retry_state.setdefault(key, {
-                        "attempts": 0, "next_retry_at": now + 30.0, "status": "scheduled",
-                    })
+                    retry = self._optional_retry_state.get(key)
+                    if type(retry) is not dict:
+                        retry = {
+                            "attempts": 0, "next_retry_at": now + 30.0,
+                            "status": "scheduled",
+                        }
+                        self._optional_retry_state[key] = retry
                     if retry.get("status") == "running":
                         continue
                     if self._safe_retry_attempts(retry, max_attempts) >= max_attempts:
