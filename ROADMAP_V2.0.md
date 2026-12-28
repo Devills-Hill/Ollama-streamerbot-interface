@@ -1,3 +1,8 @@
+## 2026-12-28 — Redact contact details in Twitch reward redeemer names
+
+- Native reward dispatch now redacts links, domains and email addresses in redeemer display names before those names reach templates, prompts, history or action handlers.
+- Added a normalized EventSub regression asserting both user-facing display-name fields are sanitized. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Redact contact details in Twitch chat display names
 
 - Native chat dispatch now applies the same link/domain/email redaction to the viewer display name that it already applies to command input, before the value reaches prompts, history or action handlers.
