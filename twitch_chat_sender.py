@@ -62,6 +62,10 @@ class TwitchChatSender:
         self.session = session or requests.Session()
         self._cooldown_lock = threading.Lock()
         self._cooldown_until = 0.0
+        # Serialize the cooldown check and provider request as one operation.
+        # Otherwise concurrent callers can all pass the check before one
+        # receives a 429 and establishes the shared cooldown.
+        self._send_lock = threading.Lock()
 
     def cooldown_health(self) -> dict[str, object]:
         """Return bounded, identity-free diagnostics for the sender-wide cooldown."""
@@ -75,6 +79,10 @@ class TwitchChatSender:
         }
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
+        with self._send_lock:
+            return self._send_chat_serialized(message)
+
+    def _send_chat_serialized(self, message: OutboundMessage) -> DeliveryResult:
         if not isinstance(message, OutboundMessage):
             raise TypeError("message must be an OutboundMessage.")
         if message.platform.casefold() != "twitch":
