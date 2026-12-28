@@ -1,3 +1,6 @@
+### Preserve Twitch credentials for non-grant HTTP 400 responses
+- Refresh handling now parses the bounded error body and clears local credentials only for explicit invalid_grant or Twitch's invalid-refresh-token message. Other HTTP 400 responses retain the current pair and report an application/request configuration error. Added a regression for invalid-client responses; tests not executed.
+
 ### Classify Twitch refresh endpoint failures
 - Invalid-grant responses now clear the unusable bot token pair; rate limiting and server errors are classified as transient and retain credentials for a safe retry. Other rejected responses remain actionable OAuth errors. Corrected a legacy malformed user-ID fixture and added status-classification regressions; tests not executed.
 

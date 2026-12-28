@@ -503,11 +503,29 @@ class TwitchUserOAuthClient:
                 }, timeout=self._request_timeout(timeout, timeout_provider), stream=True)
                 try:
                     if response.status_code == 400:
-                        # invalid_grant means the rotating refresh credential is
-                        # no longer usable; do not keep reporting this account connected.
-                        self.store.clear()
+                        # Only invalidate local credentials when Twitch explicitly
+                        # identifies the refresh grant as invalid. Other 400s can
+                        # reflect request/application configuration problems.
+                        try:
+                            error_payload = read_bounded_json(
+                                response, max_bytes=_MAX_TOKEN_BYTES,
+                            )
+                        except (ValueError, TypeError):
+                            error_payload = {}
+                        if not isinstance(error_payload, dict):
+                            error_payload = {}
+                        error_code = error_payload.get("error")
+                        error_message = " ".join(str(error_payload.get(key, "")) for key in (
+                            "message", "error_description",
+                        )).lower()
+                        if (isinstance(error_code, str) and error_code.lower() == "invalid_grant"
+                                or "invalid refresh token" in error_message):
+                            self.store.clear()
+                            raise TwitchUserOAuthError(
+                                "Twitch refresh grant is no longer valid; reconnect the bot account."
+                            )
                         raise TwitchUserOAuthError(
-                            "Twitch refresh grant is no longer valid; reconnect the bot account."
+                            "Twitch rejected the refresh request; check application credentials."
                         )
                     if response.status_code == 429 or response.status_code >= 500:
                         raise TwitchUserOAuthTransientError(
