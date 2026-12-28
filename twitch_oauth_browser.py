@@ -7,6 +7,7 @@ local-Host/authentication/origin checks before using these helpers.
 from __future__ import annotations
 
 import http.cookies
+import ipaddress
 import re
 import secrets
 from urllib.parse import parse_qs, urlsplit
@@ -107,7 +108,16 @@ def validate_redirect_uri(value: object) -> str:
             or (port is not None and not 1 <= port <= 65535)):
         raise TwitchOAuthBrowserError("Configured Twitch OAuth redirect URI is invalid.")
     if hostname not in {"localhost", "127.0.0.1", "::1", "host.docker.internal"}:
-        raise TwitchOAuthBrowserError("Twitch OAuth redirect URI must use a configured local callback host.")
+        try:
+            address = ipaddress.ip_address(hostname)
+        except ValueError:
+            raise TwitchOAuthBrowserError(
+                "Twitch OAuth redirect URI must use localhost, a private LAN IP, or the configured Docker host."
+            ) from None
+        if not (address.is_private or address.is_loopback):
+            raise TwitchOAuthBrowserError(
+                "Twitch OAuth redirect URI must use a private LAN or loopback address."
+            )
     return value
 
 
