@@ -5567,6 +5567,25 @@ class NativeTwitchChannelUpdateMappingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     normalized_twitch_event_to_runtime(self._event(**{key: value}))
 
+    def test_channel_update_enforces_eventsub_text_and_label_bounds(self):
+        for key, value in (
+            ("title", "x" * 501), ("language", "x" * 33),
+            ("category_id", "x" * 65), ("category_name", "x" * 257),
+            ("broadcaster_user_login", "x" * 65),
+            ("broadcaster_user_name", "x" * 129),
+            ("title", "bad\x01title"),
+            ("category_name", "bad\ud800name"),
+        ):
+            with self.subTest(field=key, value_length=len(value)), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self._event(**{key: value}))
+        for labels in (
+            ["x" * 129], ["bad\x01label"], ["label"] * 101,
+        ):
+            with self.subTest(labels_length=len(labels)), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(
+                    self._event(content_classification_labels=labels)
+                )
+
     def test_channel_update_rejects_invalid_label_entries(self):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(self._event(content_classification_labels=["   "]))
