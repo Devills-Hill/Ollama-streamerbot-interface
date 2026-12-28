@@ -147,3 +147,16 @@ test("Escape from the Actions context picker restores focus to its source select
   assert.ok(menu.includes('if(ev.key==="Escape"){ev.preventDefault();closeActionContextMenu();picker.focus();return}'),
     "Escape must return keyboard focus to the trigger/sub-action select");
 });
+
+test("adding a sub-action moves keyboard focus to the newly rendered step", () => {
+  const appendStart = dashboard.indexOf("const appendStep=");
+  const appendEnd = dashboard.indexOf("const recordRecentType=", appendStart);
+  const append = appendStart >= 0 && appendEnd > appendStart ? dashboard.slice(appendStart, appendEnd) : "";
+  assert.ok(append.includes("return item;"), "appendStep must return the created step identity");
+  const addHandler = dashboard.indexOf('byId("actions-add-step").addEventListener("click"');
+  const addEnd = dashboard.indexOf('byId("actions-add-group").addEventListener("click"', addHandler);
+  const handler = addHandler >= 0 && addEnd > addHandler ? dashboard.slice(addHandler, addEnd) : "";
+  assert.ok(handler.includes("requestAnimationFrame"), "focus should wait until the editor rerender completes");
+  assert.ok(handler.includes('node.dataset.stepId===added.id'), "focus must target the newly added step, not an existing row");
+  assert.ok(handler.includes("heading?.focus()"), "the new step heading must receive focus");
+});
