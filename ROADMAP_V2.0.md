@@ -6598,3 +6598,7 @@
 - Added a focused editor regression assertion. Test added; not executed in this remote GitHub editing session.
 
 - Twitch EventSub reconnect diagnostics now include the safe source file, line, and function for unexpected exceptions (without exposing exception messages or credentials), so the remaining post-subscription TypeError can be traced precisely on the next runtime attempt.
+
+### Native Actions bulk selection feedback
+- Bulk controls now count live trigger/sub-action rows (including nested sub-actions), display available/selected counts, disable Select all when there are no rows or all rows are selected, and disable Clear selection when the selection is empty. This keeps the toolbar's enabled state aligned with the actual editor contents.
+- Added a focused source-contract regression test. Test added; not executed in this remote GitHub editing session.
