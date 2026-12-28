@@ -4485,6 +4485,10 @@ class TwitchEventSubWebSocketClient:
                         self._notification_delivery_ids.popitem(last=False)
                     self._persist_connection_history()
                     return
+                # Preserve the normalized delivery before invoking external
+                # code: a rejecting callback may mutate its argument before
+                # returning False, but the retry must retain the original payload.
+                pending_event = copy.deepcopy(event) if delivery_key is not None else event
                 try:
                     admitted = self.on_event(event)
                 except Exception:
@@ -4503,7 +4507,7 @@ class TwitchEventSubWebSocketClient:
                     # Preserve FIFO ownership: a full retry queue must not
                     # discard an older delivery that is already waiting.
                     self._store_pending_notification_admission(
-                        delivery_key, event, delivery_fingerprint,
+                        delivery_key, pending_event, delivery_fingerprint,
                         subscription_type=subscription_type,
                     )
                     self._persist_connection_history()
