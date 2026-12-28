@@ -1497,6 +1497,9 @@ def normalize_shoutout_notification(frame: dict[str, Any], *, broadcaster_user_i
             raise TwitchEventSubError("EventSub shoutout broadcaster details are invalid.")
         data[key] = event[key]
     if event_type == "channel.shoutout.create":
+        if "from_broadcaster_user_id" in event or any(
+                key in event for key in ("from_broadcaster_user_login", "from_broadcaster_user_name")):
+            raise TwitchEventSubError("A sent shoutout cannot contain received-shoutout sender fields.")
         fields = ("moderator_user_id", "moderator_user_login", "moderator_user_name",
                   "to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name")
         actor_id = event.get("moderator_user_id")
@@ -1509,7 +1512,14 @@ def normalize_shoutout_notification(frame: dict[str, Any], *, broadcaster_user_i
         for key in ("cooldown_ends_at", "target_cooldown_ends_at"):
             if key in event:
                 data[key] = _validated_eventsub_timestamp(event[key], key, optional=True)
+                if data[key] is not None and _eventsub_timestamp_datetime(data[key]) < _eventsub_timestamp_datetime(occurred_at):
+                    raise TwitchEventSubError("A shoutout cooldown cannot end before the shoutout starts.")
     else:
+        if any(key in event for key in (
+                "moderator_user_id", "moderator_user_login", "moderator_user_name",
+                "to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name",
+                "cooldown_ends_at", "target_cooldown_ends_at")):
+            raise TwitchEventSubError("A received shoutout cannot contain sent-shoutout details.")
         actor_id = event.get("from_broadcaster_user_id")
         if not _safe_twitch_user_id(actor_id):
             raise TwitchEventSubError("EventSub shoutout sender identity is invalid.")
