@@ -29,7 +29,7 @@ _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
 _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
-    "channel.follow", "sub_counter.rollover", "channel.subscription", "channel.raid", "channel.chat.notification", "channel.chat.message_moderation", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "channel.stream_marker", "channel.shoutout", "channel.shared_chat", "channel.chat_settings", "channel.moderator", "channel.vip", "channel.shield_mode", "channel.suspicious_user", "channel.unban_request", "channel.warning", "channel.chat.clear", "channel.chat.message_delete", "twitch.automod.message.hold", "twitch.automod.message.update",
+    "channel.follow", "channel.subscription.pay_it_forward", "sub_counter.rollover", "channel.subscription", "channel.raid", "channel.chat.notification", "channel.chat.message_moderation", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "channel.stream_marker", "channel.shoutout", "channel.shared_chat", "channel.chat_settings", "channel.moderator", "channel.vip", "channel.shield_mode", "channel.suspicious_user", "channel.unban_request", "channel.warning", "channel.chat.clear", "channel.chat.message_delete", "twitch.automod.message.hold", "twitch.automod.message.update",
     "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "channel.ban", "channel.unban", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed", "manual",
     "obs.connected", "obs.disconnected", "obs.streaming.started", "obs.streaming.stopped", "obs.recording.started", "obs.recording.stopped", "obs.scene.changed", "obs.event", "obs.vendor_event",
 }
@@ -2091,6 +2091,13 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                     raise ValueError("OBS event property must be a safe dotted property path.")
                 config["event_property"] = property_path
                 config["event_value"] = _bounded_text(config["event_value"], "OBS event property value", 512, allow_empty=True)
+        return config
+    if trigger_type == "channel.subscription.pay_it_forward":
+        if set(config) - common:
+            raise ValueError("Pay It Forward trigger accepts only common channel identity filters.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
     if trigger_type == "sub_counter.rollover":
         allowed = common | {"minimum_crossings", "maximum_crossings", "minimum_rollover_count"}
