@@ -6760,6 +6760,33 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
 
 
 
+    def test_optional_reconciliation_rejects_malformed_provider_outcomes(self):
+        class HostileDict(dict):
+            def get(self, *args, **kwargs):
+                raise AssertionError("hostile provider mapping accessed")
+        class HostileList(list):
+            pass
+        desired = {"type": "channel.follow", "version": "2",
+                   "condition": {"broadcaster_user_id": "100", "moderator_user_id": "200"},
+                   "transport": {"method": "websocket", "session_id": "session"}}
+        for response in (
+            HostileDict({"outcomes": []}),
+            {"outcomes": HostileList([{"type": "channel.follow"}])},
+            {"outcomes": [{"type": "channel.follow", "version": "2",
+                           "condition": desired["condition"], "status": []}]},
+        ):
+            client = object.__new__(TwitchEventSubWebSocketClient)
+            client._status_lock = threading.RLock()
+            client._stop = threading.Event()
+            client._session_generation = 1
+            client._optional_subscription_specs = {}
+            client._subscribe_optional(
+                "follows", None, {}, desired_specs=[desired],
+                reconciliation_client=type("Adapter", (), {
+                    "reconcile_subscriptions": staticmethod(lambda *_a, **_k: response)
+                })(),
+                expected_session_generation=1, session_id="session")
+
     def test_optional_subscription_contracts_reject_custom_containers_before_copy(self):
         class HostileList(list):
             def __iter__(self):
