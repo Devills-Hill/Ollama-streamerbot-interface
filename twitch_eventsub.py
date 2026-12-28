@@ -4437,6 +4437,15 @@ class TwitchEventSubWebSocketClient:
                     if (type(name) is not str or type(registration) is not tuple
                             or len(registration) != 2 or type(registration[1]) is not list):
                         continue
+                    registration_types = [
+                        spec.get("type") for spec in registration[1]
+                        if type(spec) is dict and type(spec.get("type")) is str
+                    ]
+                    if (len(registration_types) != len(registration[1])
+                            or len(registration_types) != len(set(registration_types))):
+                        # Match the worker's recovery contract validation: a
+                        # duplicate identity cannot be scheduled successfully.
+                        continue
                     current = statuses.get(name, {})
                     if type(current) is not dict:
                         continue
