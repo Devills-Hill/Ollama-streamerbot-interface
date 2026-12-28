@@ -832,7 +832,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "delivery-ai", "!hello", {"user_id": "123456", "channel": "12345"},
             [ai_profile]), (True, "queued"))
         self.assertEqual(service.submit_twitch_chat_command_event(
-            "delivery-built-in", "!greet", {"user_id": "viewer", "channel": "12345"},
+            "delivery-built-in", "!greet", {"user_id": "123457", "channel": "12345"},
             [builtin_profile]), (True, "queued"))
         self.assertEqual(service.queue.size, 2)
 
