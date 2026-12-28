@@ -585,22 +585,43 @@ async function loadRedemptions(rewardId, requestedCursor){
     };row.append(verify);
     [["FULFILLED","Fulfil"],["CANCELED","Cancel"]].forEach(([value,label])=>{
      const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
-     button.onclick=async()=>{if(busy)return;if(!confirm(label+" this Twitch reward redemption?"))return;busy=true;button.disabled=true;
-      try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});if(redemptionRewardId===rewardId){status("Redemption "+label.toLowerCase()+"ed.");await loadRedemptions(rewardId);}}
-      catch(error){if(redemptionRewardId===rewardId){
+     button.onclick=async()=>{
+      if(busy)return;
+      if(!confirm(label+" this Twitch reward redemption?"))return;
+      const operationToken=redemptionLoadToken,operationRewardId=redemptionRewardId;
+      const operationIsCurrent=()=>redemptionLoadToken===operationToken
+       &&redemptionRewardId===operationRewardId&&operationRewardId===rewardId;
+      busy=true;button.disabled=true;
+      try{
+       await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});
+       if(!operationIsCurrent())return;
+       status("Redemption "+label.toLowerCase()+" acknowledged. Refreshing Twitch queue…");
+       await loadRedemptions(rewardId);
+      }catch(error){
+       if(!operationIsCurrent())return;
        status("Update acknowledgement was not confirmed. Checking Twitch's authoritative status…");
-       try{const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
+       try{
+        const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
+        if(!operationIsCurrent())return;
         if(recovered.confirmed&&recovered.status===value){
          status(redemptionRecoveryIsCurrent(recovered)
           ?"Twitch confirms the redemption is "+value.toLowerCase()+". Local status synchronized."
           :"Twitch confirms "+value.toLowerCase()+" remotely, but a newer or unordered local event remains authoritative. Refreshing the queue.");
          await loadRedemptions(rewardId);
+        }else if(recovered.confirmed){
+         status("Twitch reports "+recovered.status.toLowerCase()+". The redemption state differs from the requested update.");
+         await loadRedemptions(rewardId);
+        }else{
+         status("Twitch could not confirm the redemption's current state. Do not retry until it can be verified.");
+         button.disabled=false;
         }
-        else if(recovered.confirmed){status("Twitch reports "+recovered.status.toLowerCase()+". The redemption state differs from the requested update.");await loadRedemptions(rewardId);}
-        else{status("Twitch could not confirm the redemption's current state. Do not retry until it can be verified.");button.disabled=false;}
-       }catch(recoveryError){status("Update outcome remains unknown; status recovery also failed. Do not retry blindly. "+recoveryError.message);button.disabled=false;}
-      }}
-      finally{busy=false;}
+       }catch(recoveryError){
+        if(operationIsCurrent()){
+         status("Update outcome remains unknown; status recovery also failed. Do not retry blindly. "+recoveryError.message);
+         button.disabled=false;
+        }
+       }
+      }finally{busy=false;}
      };row.append(button);
     });
    }else{const state=document.createElement("span");state.textContent=" "+redemptionStatus.toLowerCase();row.append(state);}
