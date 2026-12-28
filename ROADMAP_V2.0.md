@@ -1,3 +1,9 @@
+## 2026-12-28 — Stabilize EventSub reconnect backoff
+
+- EventSub no longer resets exponential reconnect backoff immediately after a successful welcome/reconciliation. Rapidly flapping sessions therefore retain their accumulated delay instead of retrying at the minimum interval forever.
+- Backoff returns to its initial value only after an established session has remained active for at least 30 seconds; applies to normal transport failures and failed reconnect handoffs.
+- Existing reconnect tests were reviewed for this lifecycle change. Tests not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Cover provider settings compare-and-set conflicts
 
 - Added an HTTP-level regression for the bulk settings endpoint: a stale provider-field snapshot returns HTTP 409 with the exact conflicting key and leaves the newer saved value untouched.
