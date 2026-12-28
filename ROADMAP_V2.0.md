@@ -1,3 +1,8 @@
+## 2026-12-28 — Require complete reconciliation summary counters
+
+- Overflow recovery summaries must include valid `checked` and `recovered` counts; pending-delivery summaries must include `pending` and `retried`; Helix summaries must include `checked`. Missing counters can no longer be interpreted as a successful empty reconciliation.
+- Added regression coverage for empty Helix results and omitted overflow counters. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce consistency of partial-recovery metadata
 
 - Overflow recovery summaries now reject non-empty `partial_reasons` unless `partial` is explicitly true. This prevents contradictory summaries from being accepted as complete merely because the top-level reason says completed.
