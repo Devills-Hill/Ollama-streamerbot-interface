@@ -5602,9 +5602,13 @@ class TwitchEventSubWebSocketClient:
                                 "result": "blocked",
                                 "attempt": min(max_attempts, self._safe_retry_attempts(retry, max_attempts) + 1),
                                 "reason": type(exc).__name__,
-                                "at": round(self._clock(), 3),
+                                # The scheduler timestamp was validated before
+                                # claiming these contracts. Do not call an injected
+                                # clock while holding the status lock: a failure here
+                                # would mask the terminal auth error and strand claims.
+                                "at": round(recovery_started_at, 3),
                                 "recorded_at": round(time.time(), 3),
-                                "duration_ms": round(max(0.0, self._clock() - recovery_started_at) * 1000.0, 1),
+                                "duration_ms": 0.0,
                             }
                             self._optional_recovery_history.append(dict(recovery_record))
                             self._optional_recovery_history_archive.append(recovery_record)
