@@ -10010,3 +10010,30 @@ class NativeTwitchFirstMessageEventSubTests(unittest.TestCase):
             action("not-first", "chat.message",
                    config={"first_message": True}),
         ]), [])
+
+class NativeTwitchCheerPayloadTests(unittest.TestCase):
+    def test_chat_message_minimum_bits_reads_eventsub_cheer_object(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="cheer-bits-1",
+            data={"message": "cheer100", "user_id": "200",
+                  "cheer": {"bits": 100}},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("cheer", "chat.message", config={"minimum_bits": 100}),
+        ])
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0][1].arguments.snapshot()["bits"], 100)
+
+    def test_flat_legacy_bits_field_remains_supported(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="cheer-bits-2",
+            data={"message": "cheer100", "user_id": "200", "bits": 100},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("cheer-legacy", "chat.message", config={"minimum_bits": 100}),
+        ])
+        self.assertEqual(len(matches), 1)
