@@ -866,6 +866,19 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 or len(payload_actor_id) > 32
                 or any(ord(char) < 33 or ord(char) == 127 for char in payload_actor_id)):
             raise ValueError("Normalized Twitch subscription event has an invalid participant identity.")
+        if not anonymous_gift:
+            if event.actor_id != payload_actor_id:
+                raise ValueError(
+                    "Normalized Twitch subscription actor does not match the provider payload user."
+                )
+            for key in ("user_login", "user_name"):
+                value = data.get(key)
+                if value is not None and (
+                        not isinstance(value, str) or not value.strip() or len(value) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    raise ValueError(
+                        f"Normalized Twitch subscription event has an invalid {key}."
+                    )
         tier = data.get("tier")
         if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
             raise ValueError("Normalized Twitch subscription event has an invalid subscription tier.")
@@ -896,11 +909,6 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     "Normalized Twitch subscription gift has an invalid cumulative total."
                 )
         subscription = dict(data)
-        if (event.actor_id is not None and payload_actor_id is not None
-                and event.actor_id != payload_actor_id):
-            raise ValueError(
-                "Normalized Twitch subscription actor does not match the provider payload user."
-            )
         subscription["event_type"] = event.event_type
         subscription["notice_type"] = {
             "channel.subscribe": "sub",
