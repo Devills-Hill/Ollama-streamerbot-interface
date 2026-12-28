@@ -6290,3 +6290,7 @@
 ### Repair Commands & Redeems native dispatch regressions
 - Fixed the Twitch adapter regression test's malformed mock setup, corrected native profile identity and malformed-input fixtures, and aligned safe-retry/dispatch diagnostics expectations with the current fail-closed admission contract.
 - Hardened reward-status validation ordering, preserved punctuation during URL redaction, and normalized invalid queue-envelope outcomes to the public context-validation result. Focused service and adapter tests must be rerun in the deployed backend image.
+
+
+### EventSub dashboard retry contract test repair
+- The retry dashboard contract suite now loads the HTML fixture used by its retained-delivery control assertion. This removes a test setup `AttributeError` that previously prevented the EventSub dashboard retry regressions from completing.
