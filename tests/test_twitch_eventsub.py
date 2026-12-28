@@ -7633,6 +7633,42 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client._retry_unavailable_optional_subscriptions()
         self.assertEqual(client._optional_retry_state, {})
 
+    def test_optional_auth_failure_is_recorded_when_clock_fails_after_claim(self):
+        clock_calls = []
+        def clock():
+            clock_calls.append(None)
+            if len(clock_calls) == 1:
+                return 42.0
+            raise RuntimeError("clock failed after provider response")
+
+        client = self._client(clock)
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._optional_retry_state[("channel_follows", "channel.follow")] = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        with patch.object(
+            client, "_subscribe_optional",
+            side_effect=TwitchEventSubAuthenticationError("authorization expired"),
+        ):
+            with self.assertRaises(TwitchEventSubAuthenticationError):
+                client._retry_unavailable_optional_subscriptions()
+
+        retry = client._optional_retry_state[("channel_follows", "channel.follow")]
+        self.assertEqual(retry["status"], "blocked")
+        self.assertEqual(client.optional_subscription_status["channel_follows"]["events"]["channel.follow"]["reason"],
+                         "TwitchEventSubAuthenticationError")
+        self.assertEqual(client._optional_recovery_history[-1]["at"], 42.0)
+        self.assertEqual(client._optional_recovery_history[-1]["duration_ms"], 0.0)
+        self.assertEqual(len(clock_calls), 1)
+
     def test_background_required_chat_retry_leaves_claim_untouched_when_clock_raises(self):
         client = self._client(lambda: (_ for _ in ()).throw(RuntimeError("clock failed")))
         client.required_subscription_status = {"status": "unavailable"}
