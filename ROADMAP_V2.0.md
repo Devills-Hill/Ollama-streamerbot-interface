@@ -4698,3 +4698,10 @@
 - Added an action-service regression proving a repeated provider delivery identity is claimed once even if a replay is presented under a different normalized subscription lifecycle alias.
 - The assertion covers the durable queue boundary: the first event is admitted and the replay alias creates no second job. Delivery identity remains scoped to provider, platform, account, and provider-issued delivery ID rather than event label or timestamp.
 - Test added, not executed.
+
+
+## 2026-12-28 — Subscription trigger filter parity
+
+- Fixed the native subscription trigger's `event_types` allowlist so community gifts and paid/Prime gift upgrades can be selected explicitly, matching the lifecycle aliases already routed by the runtime.
+- Added regression coverage for all seven supported subscription lifecycle variants and rejection of unknown variants.
+- Also added action-service coverage proving provider delivery identity suppresses a replay across subscription event-type aliases. Tests added, not executed.
