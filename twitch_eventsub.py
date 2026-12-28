@@ -3350,7 +3350,11 @@ class TwitchEventSubWebSocketClient:
         try:
             if path.is_symlink():
                 raise ValueError("unsafe_file")
-            raw = path.read_bytes()
+            # Read at most one byte beyond the persisted-state limit. Using
+            # read_bytes() first would allocate an attacker-controlled file in
+            # full before the size check could reject it.
+            with path.open("rb") as history_file:
+                raw = history_file.read(65537)
             if len(raw) > 65536:
                 raise ValueError("file_too_large")
             document = json.loads(raw.decode("utf-8"))
@@ -3687,7 +3691,7 @@ class TwitchEventSubWebSocketClient:
                 self._connection_history_storage_error = ""
                 self._connection_history_storage_dirty = False
                 self._next_history_storage_retry = 0.0
-            except (OSError, ValueError, TypeError) as exc:
+            except (OSError, ValueError, TypeError, RecursionError) as exc:
                 self._connection_history_storage_status = "degraded"
                 self._connection_history_storage_dirty = True
                 self._next_history_storage_retry = time.monotonic() + 5.0
