@@ -1,3 +1,7 @@
+## 2026-12-28 — Add native latest-subscriber lookup action
+
+- Added `twitch.channel.latest_subscriber` using the existing broadcaster-authorized, bounded recent-subscriber transport. It requests one provider-ordered record, publishes legacy-compatible identity/tier/gift fields and aliases, and represents an empty channel without inventing a subscriber. Added focused success and empty-result service tests. Tests have not been executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Improve sub-action workflow hierarchy and keyboard focus
 
 - Added semantic workflow-row and reorder-handle classes, clearer handle presentation, visible focus-within treatment, and a keyboard-visible focus outline while preserving drag/drop and move-button behavior. No browser interaction tests were run in this remote editing session.
