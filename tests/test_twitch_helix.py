@@ -1234,6 +1234,31 @@ if __name__ == "__main__":
     unittest.main()
 
  
+class TwitchChannelMetadataUniquenessTests(unittest.TestCase):
+    def test_channel_info_rejects_empty_or_duplicate_tags(self):
+        for tags in ([""], ["  "], ["Gaming", "Gaming"]):
+            with self.subTest(tags=tags):
+                self.session.response = FakeResponse(payload={"data": [{
+                    "broadcaster_id": "123", "broadcaster_name": "SomeUser",
+                    "tags": tags,
+                }]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_channel_info("123")
+                self.assertTrue(self.session.response.closed)
+
+    def test_channel_info_rejects_blank_classification_identity(self):
+        for label in ({"id": "   ", "name": "Label"},
+                      {"id": "Profanity", "name": "   "}):
+            with self.subTest(label=label):
+                self.session.response = FakeResponse(payload={"data": [{
+                    "broadcaster_id": "123", "broadcaster_name": "SomeUser",
+                    "content_classification_labels": [label],
+                }]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_channel_info("123")
+                self.assertTrue(self.session.response.closed)
+
+
 class TwitchChannelMetadataControlCharacterTests(unittest.TestCase):
     def test_channel_info_rejects_control_and_unpaired_surrogate_metadata(self):
         base = {"broadcaster_id": "123", "broadcaster_name": "SomeUser"}
