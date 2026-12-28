@@ -355,6 +355,12 @@ class ActionInvocationJournal:
                 raise ValueError("Idempotency archive must be stored outside the active runtime data directory.")
         self._lock = threading.RLock()
         self._recovery = self.reconcile_startup()
+        self._recovery["orphaned_restore_temps"] = inspect_interrupted_restore_temps(self.path.parent)
+        self._recovery["orphaned_candidate_temps"] = inspect_interrupted_candidate_temps(self.path.parent / "journal-recovery")
+        self._recovery["unverified_evidence_files"] = inspect_unverified_evidence_files(self.path.parent / "journal-recovery")
+        self._recovery["pre_restore_backups"] = inspect_pre_restore_backups(self.path.parent / "journal-recovery")
+        self._recovery["initialization_complete"] = True
+        self._recovery["initialized_at"] = _now()
 
     @contextmanager
     def _guard(self):
@@ -398,12 +404,6 @@ class ActionInvocationJournal:
                             msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
                 finally:
                     os.close(fd)
-        self._recovery["orphaned_restore_temps"] = inspect_interrupted_restore_temps(self.path.parent)
-        self._recovery["orphaned_candidate_temps"] = inspect_interrupted_candidate_temps(self.path.parent / "journal-recovery")
-        self._recovery["unverified_evidence_files"] = inspect_unverified_evidence_files(self.path.parent / "journal-recovery")
-        self._recovery["pre_restore_backups"] = inspect_pre_restore_backups(self.path.parent / "journal-recovery")
-        self._recovery["initialization_complete"] = True
-        self._recovery["initialized_at"] = _now()
 
     @staticmethod
     def _empty() -> dict[str, Any]:
