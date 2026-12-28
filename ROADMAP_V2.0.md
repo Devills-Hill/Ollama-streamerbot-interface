@@ -1,3 +1,8 @@
+## 2026-12-28 — Bind manual EventSub retry results to their own batch
+
+- Manual retry now receives the outcome captured by its own serialized batch instead of rereading the shared last-outcome diagnostic after releasing the admission lock. Concurrent socket/manual retries can no longer overwrite the result reason between completion and response formatting. Existing internal callers retain the integer return contract.
+- Added a regression simulating a competing retry updating shared diagnostics immediately after the manual batch returns. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Avoid EventSub retry lock-order inversion
 
 - Manual pending-delivery retry now snapshots session readiness under `_status_lock`, releases it, and only then reads the pending queue under `_notification_lock`. This removes an unsynchronized queue-length read and avoids introducing the reverse of the notification-to-status lock order used by retry admission.
