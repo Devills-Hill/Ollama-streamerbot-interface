@@ -4037,3 +4037,9 @@
 - Fixed a dispatch-boundary ordering flaw: per-user cooldown values are now validated as exact bounded integers before any truthiness/comparison operation or provider user-ID handling. Hostile objects can no longer execute custom `__bool__`/comparison methods through policy evaluation.
 - Both reservation and read-only inspection now use the same validated positive-cooldown condition before resolving the provider identity. Added regressions for hostile policy objects and malformed/missing provider IDs.
 - Static source-order checks passed; Python tests were added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate policy before authorization callbacks
+
+- Reordered both dispatch reservation and read-only eligibility inspection so bounded numeric cooldown/rate policies and canonical profile identity are validated before invoking the permission resolver. Malformed profile data can no longer trigger external authorization work or callback side effects.
+- Added regression tests asserting invalid numeric policies and invalid profile identities short-circuit before the resolver for both code paths. Static ordering checks passed; Python tests were not executed in this remote GitHub editing workflow.
