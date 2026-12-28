@@ -1721,6 +1721,23 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 ProviderLifecycleState.CONNECTING,
             ])
 
+    def test_disconnect_stops_eventsub_even_when_reconciliation_shutdown_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket)
+            reporter_calls = []
+            adapter.set_lifecycle_reporter(lambda state: reporter_calls.append(state) or True)
+            adapter.connect()
+            with patch.object(
+                adapter, "_stop_redemption_reconciliation",
+                side_effect=RuntimeError("reconciliation worker stuck"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "workers did not stop cleanly"):
+                    adapter.disconnect()
+            self.assertEqual(socket.stopped, 1)
+            self.assertIsNotNone(adapter._lifecycle_reporter)
+            self.assertEqual(reporter_calls, [])
+
     def test_disconnect_reports_registered_only_after_eventsub_stops(self):
         from provider_contracts import ProviderLifecycleState
         with tempfile.TemporaryDirectory() as root:
