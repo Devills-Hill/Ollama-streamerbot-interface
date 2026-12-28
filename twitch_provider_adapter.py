@@ -2405,6 +2405,37 @@ class NativeTwitchProviderAdapter:
         return token
 
     def capabilities(self) -> list[Capability]:
+        bot_chat_state = "unknown"
+        bot_chat_reason = "Bot chat authorization has not been confirmed."
+        try:
+            bot_grant = self.oauth.store.status()
+        except Exception:
+            bot_grant = None
+        if isinstance(bot_grant, dict):
+            bot_scopes = bot_grant.get("scopes")
+            bot_user_id = bot_grant.get("user_id")
+            if bot_grant.get("connected") is not True:
+                bot_chat_state = "unsupported"
+                bot_chat_reason = "The Twitch bot account is not connected."
+            elif (not isinstance(bot_user_id, str) or not bot_user_id.strip()
+                  or len(bot_user_id) > 256
+                  or not isinstance(bot_scopes, (list, tuple))
+                  or any(not isinstance(scope, str) for scope in bot_scopes)):
+                bot_chat_state = "unknown"
+                bot_chat_reason = "Twitch bot authorization metadata is incomplete."
+            elif "user:write:chat" not in bot_scopes:
+                bot_chat_state = "unsupported"
+                bot_chat_reason = "The Twitch bot account is missing the user:write:chat scope."
+            elif self._chat_sender is None or not callable(getattr(self._chat_sender, "send_chat", None)):
+                bot_chat_state = "unsupported"
+                bot_chat_reason = "The native Twitch chat sender is unavailable."
+            else:
+                bot_chat_state = "supported"
+                bot_chat_reason = "The connected Twitch bot account has user:write:chat and a native Helix sender."
+        else:
+            bot_chat_state = "unknown"
+            bot_chat_reason = "Twitch bot authorization status could not be verified."
+
         required_chat_status = (
             getattr(self._websocket, "required_subscription_status", {})
             if self._websocket is not None else {}
@@ -2462,8 +2493,8 @@ class NativeTwitchProviderAdapter:
 
         return [
             Capability("chat.receive", chat_receive_state, chat_receive_reason),
-            Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
-            Capability("chat.reply", "supported", "Helix Send Chat Message replies to the verified triggering chat message ID."),
+            Capability("chat.send", bot_chat_state, bot_chat_reason),
+            Capability("chat.reply", bot_chat_state, bot_chat_reason + " Replies additionally require a verified triggering message ID."),
             Capability("chat.notifications", subscription_capability("chat_notifications"), "Structured Twitch chat notices are subscribed separately; Shared Chat raid notices become raid events, not AI chat input."),
             Capability("stream.lifecycle", subscription_capability("stream_lifecycle"), "Availability reflects the latest EventSub stream lifecycle subscription attempt."),
             Capability("channel.follow", subscription_capability("follows"), "Availability reflects the latest EventSub follow subscription attempt."),
