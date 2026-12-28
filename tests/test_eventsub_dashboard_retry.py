@@ -6,6 +6,7 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = (Path(__file__).resolve().parents[1] / "web/assets/js/app.js").read_text(encoding="utf-8")
+        cls.health_source = (Path(__file__).resolve().parents[1] / "web/assets/js/native-twitch-health.js").read_text(encoding="utf-8")
 
     def test_retry_requests_are_single_flight_per_scope(self):
         self.assertIn("const nativeEventSubRetryRequests=new Set();", self.source)
@@ -26,6 +27,24 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
     def test_conflicts_are_reported_and_canonical_state_is_refreshed(self):
         self.assertIn('error.status===409?"Retry conflict: "', self.source)
         self.assertIn("try{await refreshRuntime()}catch(error)", self.source)
+
+    def test_retry_telemetry_is_rendered_in_native_health_panel(self):
+        for label in (
+            "EventSub retry attempts",
+            "EventSub retry admissions",
+            "EventSub last retry outcome",
+            "EventSub last retry attempt",
+            "EventSub last retry success",
+            "EventSub pending batch size",
+        ):
+            with self.subTest(label=label):
+                self.assertIn(label, self.health_source)
+
+    def test_retry_telemetry_contract_rejects_unsafe_values(self):
+        self.assertIn('"retry_attempts", "retry_admitted", "pending_admission_batch_size"', self.health_source)
+        self.assertIn('["idle", "admitted", "backpressured", "callback_error", "unknown"]', self.health_source)
+        self.assertIn('["retry_last_attempt_at", "retry_last_success_at"]', self.health_source)
+        self.assertIn('Number.isFinite(admission[key]) && admission[key] >= 0', self.health_source)
 
 
 if __name__ == "__main__":
