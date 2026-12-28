@@ -1,3 +1,7 @@
+### Preserve keyboard focus while reordering Native Actions triggers
+- Trigger move-up and move-down controls now restore focus to the same trigger after rerender, using its stable ID. This complements the duplicate-trigger focus improvement and avoids forcing keyboard users to restart navigation after each reorder.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Improve Native Actions trigger duplication workflow
 - Duplicating a trigger now restores keyboard focus to the newly created trigger heading after the editor rerenders, matching the sub-action insertion workflow and making repeated keyboard-driven authoring smoother.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
