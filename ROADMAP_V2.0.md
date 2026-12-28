@@ -1,3 +1,9 @@
+## 2026-12-28 — Complete subscription upgrade Action semantics
+
+- Native subscription Action contexts now expose the canonical subscription event type for community gift, gift-upgrade, and Prime-upgrade events.
+- Community gift events explicitly set `isGift`; gift and Prime upgrades expose mutually exclusive `isGiftUpgrade` / `isPrimeUpgrade` flags without inferring gift status.
+- Added focused regression coverage for all three event variants. Tests added; not executed.
+
 ## 2026-12-28 — Correct Twitch Pay It Forward notice value
 
 - Corrected the notification subtype to Twitch's actual `pay_it_forward` value (plus `shared_chat_pay_it_forward`); `community_pay_it_forward` is not a valid notice type.
