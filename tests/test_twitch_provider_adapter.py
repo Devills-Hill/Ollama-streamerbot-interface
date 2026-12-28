@@ -7228,6 +7228,7 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
         source_data = {
             "broadcaster": {"userLogin": "broadcaster"},
             "meta": {"custom": "preserved"},
+            "message": {"text": "hello", "fragments": [{"text": "hello"}]},
             "title": "Title",
         }
         event = NormalizedEvent(
@@ -7240,8 +7241,11 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
         self.assertEqual(source_data, {
             "broadcaster": {"userLogin": "broadcaster"},
             "meta": {"custom": "preserved"},
+            "message": {"text": "hello", "fragments": [{"text": "hello"}]},
             "title": "Title",
         })
+        mapped["data"]["message"]["fragments"][0]["text"] = "changed"
+        self.assertEqual(source_data["message"]["fragments"][0]["text"], "hello")
         self.assertEqual(mapped["data"]["broadcaster"]["userId"], "100")
         self.assertEqual(mapped["data"]["meta"]["custom"], "preserved")
 
