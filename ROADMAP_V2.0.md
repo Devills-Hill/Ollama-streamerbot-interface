@@ -1,3 +1,8 @@
+## 2026-12-28 — Fence required-chat shutdown exceptions by claim
+
+- Required-chat recovery now propagates a shutdown exception only while both the captured session generation and original opaque retry claim remain current. A late shutdown signal from a superseded provider attempt is discarded rather than escaping into the live socket worker; genuine owned shutdown still marks the retry stopped.
+- Added a regression test for replacement of the retry claim before a late shutdown exception. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Fence optional recovery shutdown exceptions by claim
 
 - Optional recovery now propagates a shutdown exception only while the current session still owns at least one original retry claim. A stale adapter exception after all claims have been superseded is discarded, so it cannot terminate the active worker or disturb replacement retry state. Owned claims are still marked stopped before a genuine shutdown exception propagates.
