@@ -1,3 +1,10 @@
+## 2026-12-28 — Protect history mutations and exports from stale views
+
+- Profile history deletion, global history deletion, retention changes and CSV export now capture the history load generation, profile and outcome filter.
+- Late responses from a prior profile/filter cannot report success, trigger stale reloads, or alter controls in the currently displayed history view.
+- Export checks its context after each paginated request and only restores its control while the originating view remains active.
+- Updated dashboard script cache key. No browser tests executed.
+
 ## 2026-12-28 — Add searchable dispatch history pages
 
 - Added current-page search across dispatch-history timestamps, outcome labels and event fingerprints.
