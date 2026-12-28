@@ -589,6 +589,28 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(args["positionalArgumentCount"], 1)
         self.assertEqual(args["argumentCount"], 4)
 
+    def test_chat_command_applies_named_defaults_without_overwriting_supplied_values(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-named-defaults",
+            data={"text": "!song artist=Justice"},
+        )
+        args = NativeActionTriggerRouter().route(event, [
+            action("defaults", "chat.command", config={
+                "command": "!song",
+                "named_argument_defaults": {
+                    "artist": "Unknown", "album": "Discovery", "quality": "high",
+                },
+            }),
+        ])[0][1].arguments.snapshot()
+        self.assertEqual(args["namedArguments"], {"artist": "Justice"})
+        self.assertEqual(args["resolvedNamedArguments"], {
+            "artist": "Justice", "album": "Discovery", "quality": "high",
+        })
+        self.assertEqual(args["namedArgumentDefaultKeys"], ["album", "quality"])
+        self.assertEqual(args["namedArgumentProvidedKeys"], ["artist"])
+
     def test_chat_command_normalizes_and_preserves_repeated_named_arguments(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
