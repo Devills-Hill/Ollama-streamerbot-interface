@@ -6658,7 +6658,7 @@ void initialiseDashboardAccess();
   byId("actions-enabled").checked=a.enabled;byId("actions-concurrent").checked=a.options.concurrent;
   byId("actions-always-run").checked=a.options.always_run;byId("actions-exclude-history").checked=a.options.exclude_from_history;byId("actions-offline-safe").checked=a.options.offline_safe===true;byId("actions-weight").value=a.options.random_weight;
   a.triggers.forEach((trigger,index)=>{
-   const row=make("div");row.style.display="grid";row.style.gap="6px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";
+   const row=make("div");row.style.display="grid";row.style.gap="6px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.dataset.editorTriggerId=trigger.id;
    const heading=make("strong",trigger.type+" · "+trigger.id);heading.tabIndex=0;heading.dataset.triggerId=trigger.id;heading.setAttribute("role","button");heading.setAttribute("aria-label","Reorder trigger "+trigger.type);heading.setAttribute("aria-roledescription","Reorderable trigger");heading.setAttribute("aria-keyshortcuts","ArrowUp ArrowDown");heading.addEventListener("keydown",event=>{if(event.key!=="ArrowUp"&&event.key!=="ArrowDown")return;const destination=index+(event.key==="ArrowUp"?-1:1);if(destination<0||destination>=a.triggers.length)return;event.preventDefault();[a.triggers[index],a.triggers[destination]]=[a.triggers[destination],a.triggers[index]];markDirty();renderDetail();requestAnimationFrame(()=>Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===trigger.id)?.focus());status("Trigger moved "+(event.key==="ArrowUp"?"up":"down")+".")});const selectTrigger=make("input");selectTrigger.type="checkbox";selectTrigger.checked=state.selectedTriggerIds.has(trigger.id);selectTrigger.setAttribute("aria-label","Select trigger "+trigger.id);selectTrigger.addEventListener("change",()=>toggleBulkSelection("trigger",trigger.id,selectTrigger.checked));const selectTriggerLabel=make("label","Select ");selectTriggerLabel.prepend(selectTrigger);row.append(selectTriggerLabel,heading);
    const enabled=make("input");enabled.type="checkbox";enabled.checked=trigger.enabled;const enabledLabel=make("label","Enabled ");enabledLabel.prepend(enabled);row.append(enabledLabel);
    enabled.addEventListener("change",()=>{trigger.enabled=enabled.checked;markDirty()});
@@ -7071,7 +7071,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   const renderSteps=(items,depth=0,parentStepId=null)=>{
    let draggedIndex=null;
    items.forEach((step,index)=>{
-    const row=make("div");row.className="native-subaction-row";row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
+    const row=make("div");row.className="native-subaction-row";row.dataset.editorStepId=step.id;row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
     if(step.type==="comment"&&typeof step.config.color==="string"&&/^#[0-9a-f]{6}$/i.test(step.config.color))row.style.borderLeft="4px solid "+step.config.color;
     const selectStep=make("input");selectStep.type="checkbox";selectStep.checked=state.selectedSubactionIds.has(step.id);selectStep.setAttribute("aria-label","Select sub-action "+(step.name||step.id));selectStep.addEventListener("change",()=>toggleBulkSelection("subaction",step.id,selectStep.checked));const selectStepLabel=make("label","Select for bulk actions ");selectStepLabel.prepend(selectStep);row.append(selectStepLabel);
     const dragHandle=make("strong","↕ "+(index+1)+". "+step.type+" — "+(step.name||step.id));dragHandle.className="native-subaction-heading";
@@ -9018,11 +9018,11 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   if(!(event.ctrlKey||event.metaKey)||event.altKey||event.shiftKey)return;
   const target=event.target;
   if(target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName||""))return;
-  const heading=target?.closest?.("[data-trigger-id],.native-subaction-heading");
+  const heading=target?.closest?.("[data-editor-trigger-id],[data-editor-step-id],[data-trigger-id],.native-subaction-heading");
   if(!heading)return;
   const action=selected();if(!action)return;
-  const trigger=heading.hasAttribute("data-trigger-id"),kind=trigger?"trigger":"subaction";
-  const id=trigger?heading.dataset.triggerId:heading.dataset.stepId;
+  const trigger=heading.hasAttribute("data-trigger-id")||heading.hasAttribute("data-editor-trigger-id"),kind=trigger?"trigger":"subaction";
+  const id=trigger?(heading.dataset.triggerId||heading.dataset.editorTriggerId):(heading.dataset.stepId||heading.dataset.editorStepId);
   const location=findEditorItemLocation(trigger?action.triggers:action.subactions,id,kind);
   if(!location)return;
   const key=event.key.toLowerCase();if(!["c","x","v"].includes(key))return;
