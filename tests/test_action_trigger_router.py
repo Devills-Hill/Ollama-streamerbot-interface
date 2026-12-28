@@ -115,6 +115,35 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                     expected.append("notification-compat")
                 self.assertEqual([match[0]["id"] for match in matches], expected)
 
+    def test_resubscription_month_filters_require_and_match_message_counters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            channel_id="100", actor_id="200", occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="resub-months", data={"broadcaster_user_id": "100",
+                "user_id": "200", "cumulative_months": 12, "duration_months": 3,
+                "streak_months": 6},
+        )
+        trigger = action("resub-months", "channel.subscription", config={
+            "minimum_cumulative_months": 12, "maximum_cumulative_months": 18,
+            "minimum_duration_months": 3, "minimum_streak_months": 6})
+        self.assertEqual([item[0]["id"] for item in router.route(event, [trigger])],
+                         ["resub-months"])
+        for config in ({"minimum_cumulative_months": 13},
+                       {"maximum_cumulative_months": 11},
+                       {"minimum_duration_months": 4},
+                       {"minimum_streak_months": 7}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("filtered", "channel.subscription", config=config)]), [])
+        non_resub = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscribe",
+            channel_id="100", actor_id="200", occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="new-sub-months", data={"broadcaster_user_id": "100",
+                "user_id": "200", "cumulative_months": 12, "duration_months": 3,
+                "streak_months": 6},
+        )
+        self.assertEqual(router.route(non_resub, [trigger]), [])
+
     def test_subscription_event_type_filter_accepts_gift_and_upgrade_aliases(self):
         router = NativeActionTriggerRouter()
         variants = (
