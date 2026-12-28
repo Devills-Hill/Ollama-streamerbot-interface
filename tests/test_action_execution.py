@@ -3142,24 +3142,25 @@ class NativeActionFlowControlTests(unittest.TestCase):
 
     def test_while_rejects_invalid_iteration_limits_without_raising(self):
         for maximum in (None, [], {}, True, 0, 101, 1.5):
-            with self.subTest(max_iterations=maximum):
-                definition = action([{
-                    "id": "loop", "type": "logic.while", "enabled": True,
-                    "config": {
-                        "source": "variable", "name": "flag",
-                        "operator": "equals", "value": True,
-                        "max_iterations": maximum,
-                    },
-                    "children": [],
-                }])
-                result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
-                    definition, context=ExecutionContext(variables={"flag": False}),
-                )
-                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
-                self.assertEqual(
-                    result.error,
-                    "While iteration limit must be an integer from 1 to 100.",
-                )
+            for flag in (False, True):
+                with self.subTest(max_iterations=maximum, flag=flag):
+                    definition = action([{
+                        "id": "loop", "type": "logic.while", "enabled": True,
+                        "config": {
+                            "source": "variable", "name": "flag",
+                            "operator": "equals", "value": True,
+                            "max_iterations": maximum,
+                        },
+                        "children": [],
+                    }])
+                    result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+                        definition, context=ExecutionContext(variables={"flag": flag}),
+                    )
+                    self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                    self.assertEqual(
+                        result.error,
+                        "While iteration limit must be an integer from 1 to 100.",
+                    )
 
     def test_while_rechecks_runtime_authorization_each_iteration(self):
         authorization = {"allowed": True, "checks": 0}
