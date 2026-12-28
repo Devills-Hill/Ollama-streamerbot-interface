@@ -929,7 +929,26 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if event.event_type == "channel.subscription.gift":
             subscription["gifter_is_anonymous"] = anonymous_gift
         subscription["is_upgrade"] = False
-        subscription["is_renewal"] = event.event_type == "channel.subscription.message"
+        subscription["is_resubscription_notice"] = (
+            event.event_type == "channel.subscription.message"
+        )
+        # This is a chat resubscription notice, not an automatic billing
+        # renewal signal; Twitch does not emit this EventSub type for every
+        # recurring renewal.
+        subscription["is_renewal"] = False
+        if event.event_type == "channel.subscription.message":
+            for required_month in ("cumulative_months", "duration_months"):
+                month_value = data.get(required_month)
+                if (isinstance(month_value, bool) or not isinstance(month_value, int)
+                        or month_value < 1 or month_value > 10_000_000):
+                    raise ValueError(
+                        f"Normalized Twitch resubscription notice has an invalid {required_month}."
+                    )
+            streak_months = data.get("streak_months")
+            if streak_months is not None and streak_months > data["cumulative_months"]:
+                raise ValueError(
+                    "Normalized Twitch resubscription streak exceeds cumulative months."
+                )
         subscription["is_ended"] = event.event_type == "channel.subscription.end"
         subscription["is_active"] = not subscription["is_ended"]
         for month_field in ("duration_months", "cumulative_months", "streak_months"):
