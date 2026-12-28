@@ -8561,6 +8561,53 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        readStepConfig=()=>({source_name:source.value.trim(),path:path.value,target_name:target.value.trim()});
       }
       const note=make("p",step.type==="core.json.get-path"?"Reads a nested object property or array index. Missing paths store an empty string; inspect the step result's found flag.":step.type==="core.json.set-path"?"Creates a copy and writes the JSON value at the selected path; parent objects are created when needed.":"Creates a copy and removes the selected object property or array item.");note.className="muted";row.append(note);
+     }else if(step.type==="core.text.transform"){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"output";
+      const operation=make("select");[["trim","Trim whitespace"],["lower","Lowercase"],["upper","Uppercase"],["title","Title Case"],["capitalize","Capitalize"],["reverse","Reverse characters"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;operation.append(option)});operation.value=step.config.operation||"trim";
+      row.append(make("label","Source text variable"),source,make("label","Destination text variable"),target,make("label","Transformation"),operation);
+      readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),operation:operation.value});
+     }else if(["core.text.split","core.text.join"].includes(step.type)){
+      const joining=step.type==="core.text.join";
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||(joining?"parts":"input");
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||(joining?"output":"parts");
+      const delimiter=make("textarea");delimiter.rows=2;delimiter.maxLength=4096;delimiter.value=step.config.delimiter??(joining?",":" ");
+      row.append(make("label",joining?"Source text array variable":"Source text variable"),source,make("label",joining?"Destination text variable":"Destination array variable"),target,make("label",joining?"Join delimiter":"Split delimiter"),delimiter);
+      if(joining){
+       const skip=make("input");skip.type="checkbox";skip.checked=step.config.skip_empty===true;const label=make("label","Skip empty items");label.prepend(skip);row.append(label);
+       readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),delimiter:delimiter.value,skip_empty:skip.checked});
+      }else{
+       const max=make("input");max.type="number";max.min="1";max.max="256";max.step="1";max.value=step.config.max_parts??"256";
+       row.append(make("label","Maximum parts (1–256)"),max);
+       readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),delimiter:delimiter.value,max_parts:Number(max.value)});
+      }
+     }else if(["core.text.contains","core.text.starts-with","core.text.ends-with"].includes(step.type)){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||"matched";
+      const mode=step.type==="core.text.contains"?"search":step.type==="core.text.starts-with"?"prefix":"suffix";
+      const pattern=make("textarea");pattern.rows=2;pattern.maxLength=4096;pattern.value=step.config[mode]??"";
+      const sensitive=make("input");sensitive.type="checkbox";sensitive.checked=step.config.case_sensitive!==false;const label=make("label","Case-sensitive comparison");label.prepend(sensitive);
+      row.append(make("label","Source text variable"),source,make("label","Destination boolean variable"),target,make("label",mode==="search"?"Text to find":mode==="prefix"?"Required prefix":"Required suffix"),pattern,label);
+      readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),[mode]:pattern.value,case_sensitive:sensitive.checked});
+     }else if(["core.text.length","core.text.slice","core.text.pad"].includes(step.type)){
+      const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";
+      const target=make("input");target.maxLength=64;target.value=step.config.target_name||(step.type==="core.text.length"?"length":"output");
+      row.append(make("label","Source text variable"),source,make("label",step.type==="core.text.length"?"Destination number variable":"Destination text variable"),target);
+      if(step.type==="core.text.length"){
+       const unit=make("select");[["characters","Unicode characters"],["bytes","UTF-8 bytes"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;unit.append(option)});unit.value=step.config.unit||"characters";row.append(make("label","Measure"),unit);
+       readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),unit:unit.value});
+      }else if(step.type==="core.text.slice"){
+       const start=make("input");start.type="number";start.min="0";start.max="16384";start.step="1";start.value=step.config.start??0;
+       const end=make("input");end.type="number";end.min="0";end.max="16384";end.step="1";end.value=step.config.end??16384;
+       row.append(make("label","Start character index"),start,make("label","End character index (exclusive)"),end);
+       readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),start:Number(start.value),end:Number(end.value)});
+      }else{
+       const width=make("input");width.type="number";width.min="0";width.max="4096";width.step="1";width.value=step.config.width??0;
+       const side=make("select");[["left","Pad on left"],["right","Pad on right"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;side.append(option)});side.value=step.config.side||"left";
+       const character=make("input");character.maxLength=2;character.value=step.config.pad_character||" ";
+       row.append(make("label","Target width"),width,make("label","Padding side"),side,make("label","Single padding character"),character);
+       readStepConfig=()=>({source_name:source.value.trim(),target_name:target.value.trim(),width:Number(width.value),side:side.value,pad_character:character.value});
+      }
      }else if(step.type==="core.text.replace"){
 
       const source=make("input");source.maxLength=64;source.value=step.config.source_name||"input";source.setAttribute("aria-label","Source text variable");
