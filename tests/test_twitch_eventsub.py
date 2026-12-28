@@ -8755,6 +8755,11 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
                     "subscription_id": "subscription-1", "status": "enabled",
                 }],
                 "created": [], "missing": [],
+                "outcomes": [{
+                    "type": "channel.chat.message", "version": "1",
+                    "condition": {}, "status": "matched",
+                    "subscription_id": "subscription-1",
+                }],
             }
 
         client.subscription_client = type(
@@ -8792,6 +8797,11 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
                     "subscription_id": "subscription-1", "status": "enabled",
                 }],
                 "created": [], "missing": [],
+                "outcomes": [{
+                    "type": "channel.chat.message", "version": "1",
+                    "condition": {"broadcaster_user_id": "other-channel"},
+                    "status": "matched", "subscription_id": "subscription-1",
+                }],
             })},
         )()
 
