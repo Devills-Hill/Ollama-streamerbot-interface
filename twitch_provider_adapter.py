@@ -1785,19 +1785,25 @@ class NativeTwitchProviderAdapter:
                     return
                 raw_result = self.reconcile_reward_redemptions()
                 helix_result_valid = type(raw_result) is dict
-                result = (
-                    {
-                        field: plain_count(raw_result.get(field))
-                        for field in (
-                            "checked", "reconciled", "unchanged",
-                            "stale_ignored", "not_in_status_filter", "missing",
-                        )
-                        if plain_count(raw_result.get(field)) is not None
-                    }
-                    if helix_result_valid else {
-                        "result": "invalid_reconciliation_result",
-                    }
-                )
+                result = {"result": "invalid_reconciliation_result"}
+                if helix_result_valid:
+                    result = {}
+                    helix_summary_invalid = False
+                    for field in (
+                        "checked", "reconciled", "unchanged",
+                        "stale_ignored", "not_in_status_filter", "missing",
+                    ):
+                        if field not in raw_result:
+                            continue
+                        count = plain_count(raw_result.get(field))
+                        if count is None:
+                            helix_summary_invalid = True
+                        else:
+                            result[field] = count
+                    if helix_summary_invalid:
+                        result["invalid_summary"] = True
+                        helix_result_valid = False
+                        result["result"] = "invalid_reconciliation_result"
                 result.update(recovery_results)
                 # A malformed Helix result is not a successful reconciliation:
                 # keep health degraded and retry with the normal bounded backoff.
