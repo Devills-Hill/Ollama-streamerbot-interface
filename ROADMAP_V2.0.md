@@ -1,3 +1,8 @@
+## 2026-12-28 — Surface EventSub retry outcomes in dashboard
+
+- The Commands & Redeems recovery summary now recognizes EventSub retry outcomes for shutdown interruption, consumer backpressure, bounded batch deferral, and remaining pending work. Labels are fixed local strings; unknown reason codes remain safely generalized.
+- Expanded the dashboard contract regression for the new outcome labels. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Report pending-delivery retry outcomes accurately
 
 - Manual EventSub delivery recovery now distinguishes `backpressured`, `batch_limit`, generic `pending`, and `completed`, while preserving `shutdown_requested` as the highest-priority interruption result. Operators can tell whether a queue remains because the consumer rejected work or because the bounded batch intentionally deferred it.
