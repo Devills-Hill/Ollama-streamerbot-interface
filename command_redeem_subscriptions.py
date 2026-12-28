@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from command_redeem_catalog import normalize_command_catalog
+from command_redeem_profiles import validate_profile
 
 
 def _valid_subscription_name(value: Any, maximum: int) -> bool:
@@ -103,13 +104,19 @@ def plan_native_command_subscriptions(
         available_ids = {item["profile_id"].casefold() for item in discovered}
         available_names = {item["name"].casefold() for item in discovered
                            if item["identity_source"] == "name_fallback"}
-        enabled_profiles = [
-            profile for profile in enabled_profiles
-            if (isinstance(profile.get("id"), str)
-                and profile["id"].casefold() in available_ids)
-            or (isinstance(profile.get("display_name"), str)
-                and profile["display_name"].strip().casefold() in available_names)
-        ]
+        ready_profiles: list[dict[str, Any]] = []
+        for candidate in enabled_profiles:
+            try:
+                profile = validate_profile(candidate)
+            except (TypeError, ValueError):
+                continue
+            if not profile["enabled"] or profile["kind"] != "command":
+                continue
+            if (profile["id"].casefold() in available_ids
+                    or (profile["display_name"].casefold() in available_names
+                        and profile["identity_scope"] == "legacy_unscoped")):
+                ready_profiles.append(profile)
+        enabled_profiles = ready_profiles
     if not enabled_profiles or not _has_command_triggered(event_catalog):
         return planned
     source = next((key for key in planned if key.casefold() == "command"), "Command")

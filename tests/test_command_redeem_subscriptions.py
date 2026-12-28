@@ -28,7 +28,7 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
 
     def test_live_catalog_gates_subscription_to_existing_profile_identity(self):
         profile = {"kind": "command", "id": "streamerbot:command:cmd-1",
-                   "enabled": True, "mode": "fixed_template"}
+                   "enabled": True, "mode": "fixed_template", "template": "Hi {user}"}
         commands = [{"id": "cmd-1", "name": "!hello"}]
         self.assertEqual(
             plan_native_command_subscriptions(self.configured, [profile], self.catalog, commands)["Command"],
@@ -37,6 +37,29 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
         self.assertEqual(
             plan_native_command_subscriptions(self.configured, [profile], self.catalog,
                                               [{"id": "cmd-2", "name": "!other"}]),
+            self.configured,
+        )
+
+    def test_invalid_saved_profile_does_not_enable_native_subscription(self):
+        invalid = {"kind": "command", "id": "streamerbot:command:cmd-1",
+                   "enabled": True, "mode": "fixed_template", "template": ""}
+        commands = [{"id": "cmd-1", "name": "!hello"}]
+        self.assertEqual(
+            plan_native_command_subscriptions(
+                self.configured, [invalid], self.catalog, commands
+            ),
+            self.configured,
+        )
+
+    def test_live_catalog_profile_identity_is_not_overridden_by_name_fallback(self):
+        profile = {"kind": "command", "id": "streamerbot:command:other-id",
+                   "display_name": "!hello", "enabled": True,
+                   "mode": "fixed_template", "template": "Hi"}
+        commands = [{"id": "cmd-1", "name": "!hello"}]
+        self.assertEqual(
+            plan_native_command_subscriptions(
+                self.configured, [profile], self.catalog, commands
+            ),
             self.configured,
         )
 

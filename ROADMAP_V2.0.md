@@ -3087,3 +3087,9 @@
 
 - Native Streamer.bot command observation now validates the uniquely matched saved profile against the dispatch schema before reporting it as correlated. Invalid drafts are surfaced as `invalid_profile` rather than a false-ready match; profile snapshots are bounded to the same 2,000-entry runtime limit.
 - Added focused regressions for invalid matching drafts and oversized profile collections. Tests added, not executed in the connector-only workflow.
+
+
+## 2026-12-28 — Gate native subscriptions on dispatch-ready profiles
+
+- Live Streamer.bot subscription planning now validates enabled command profiles with the same profile schema used by dispatch before adding `Command.Triggered`. Invalid drafts cannot trigger unnecessary native subscriptions. Canonical provider IDs remain authoritative; legacy name fallback is restricted to genuinely legacy-scoped profiles.
+- Added focused regressions for invalid matching drafts and prevention of name-based fallback overriding a mismatched canonical identity. Tests added, not executed in the connector-only workflow.
