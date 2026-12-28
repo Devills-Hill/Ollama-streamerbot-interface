@@ -165,6 +165,8 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
     if not _safe_eventsub_text(delivery_id, maximum=256):
         raise TwitchEventSubError("EventSub delivery identity is invalid.")
     event = _object(_object(frame.get("payload"), "payload").get("event"), "AutoMod message event")
+    if type(event) is not dict:
+        raise TwitchEventSubError("EventSub AutoMod message event must be a plain object.")
     for key in ("broadcaster_user_id", "moderator_user_id", "user_id"):
         if not _safe_twitch_user_id(event.get(key)):
             raise TwitchEventSubError("EventSub AutoMod participant identity is invalid.")
@@ -176,11 +178,16 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub AutoMod notification is for a different moderator.")
     for key in ("broadcaster_user_login", "broadcaster_user_name", "moderator_user_login",
                 "moderator_user_name", "user_login", "user_name", "message_id"):
-        if not _safe_eventsub_text(event.get(key), maximum=256):
+        if type(event.get(key)) is not str or not _safe_eventsub_text(event.get(key), maximum=256):
             raise TwitchEventSubError("EventSub AutoMod message details are invalid.")
     message = event.get("message")
-    message_text = message.get("text") if isinstance(message, dict) else message
-    if not _safe_eventsub_text(message_text, maximum=5000, allow_empty=True):
+    if type(message) is dict:
+        message_text = message.get("text")
+    elif type(message) is str:
+        message_text = message
+    else:
+        raise TwitchEventSubError("EventSub AutoMod message body must be a plain object or string.")
+    if type(message_text) is not str or not _safe_eventsub_text(message_text, maximum=5000, allow_empty=True):
         raise TwitchEventSubError("EventSub AutoMod message body is invalid.")
     data = {key: event[key] for key in (
         "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name",
@@ -196,9 +203,9 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
         if _eventsub_timestamp_datetime(delivery_timestamp) < _eventsub_timestamp_datetime(held_at):
             raise TwitchEventSubError("An AutoMod hold delivery cannot precede its held timestamp.")
         level, category = event.get("level"), event.get("category")
-        if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 100:
+        if type(level) is not int or not 0 <= level <= 100:
             raise TwitchEventSubError("EventSub AutoMod level is invalid.")
-        if not _safe_eventsub_text(category, maximum=128):
+        if type(category) is not str or not _safe_eventsub_text(category, maximum=128):
             raise TwitchEventSubError("EventSub AutoMod category is invalid.")
         data.update({"held_at": held_at, "level": level, "category": category})
         occurred_at = held_at
@@ -206,7 +213,7 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
         if any(key in event for key in ("held_at", "level", "category")):
             raise TwitchEventSubError("An AutoMod decision cannot contain hold-only details.")
         status = event.get("status")
-        if not isinstance(status, str) or status not in {"approved", "denied"}:
+        if type(status) is not str or status not in {"approved", "denied"}:
             raise TwitchEventSubError("EventSub AutoMod decision status is invalid.")
         data["status"] = status
         occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "AutoMod decision")
