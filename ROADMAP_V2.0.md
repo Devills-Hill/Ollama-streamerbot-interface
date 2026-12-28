@@ -5813,3 +5813,5 @@
 - Bumped the application JavaScript asset version so browsers fetch the latest broadcaster OAuth control and automatic channel-ID population logic instead of reusing the cached pre-fix script.
 
 - Broadcaster OAuth connect now uses an early delegated click handler so a later dashboard initializer error cannot silently prevent the button from binding; dashboard JS cache key bumped. Browser verification still required.
+
+- Removed Twitch's rejected `channel:read:stream_schedule` permission from broadcaster OAuth requests and added a regression test that validates the generated authorization scope list. Focused test added; execution pending.
