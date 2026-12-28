@@ -786,6 +786,18 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if data.get("broadcaster_user_id") != event.channel_id:
             raise ValueError("Normalized Twitch subscription event has an invalid broadcaster identity.")
         subscription = dict(data)
+        payload_actor_id = data.get("user_id")
+        if (event.actor_id is not None and payload_actor_id is not None
+                and event.actor_id != payload_actor_id):
+            raise ValueError(
+                "Normalized Twitch subscription actor does not match the provider payload user."
+            )
+        if payload_actor_id is not None and (
+                not isinstance(payload_actor_id, str)
+                or not payload_actor_id.isascii()
+                or not payload_actor_id.isdigit()
+                or len(payload_actor_id) > 32):
+            raise ValueError("Normalized Twitch subscription event has an invalid participant ID.")
         subscription["event_type"] = event.event_type
         subscription["notice_type"] = {
             "channel.subscribe": "sub",
