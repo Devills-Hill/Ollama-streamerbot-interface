@@ -1,3 +1,8 @@
+## 2026-12-28 — Reject unsafe Twitch chat sender identity fields
+
+- Native Helix chat sender construction now rejects control characters and unpaired Unicode surrogates in the configured Twitch client ID and broadcaster ID before those values can reach HTTP headers or request payloads.
+- Added constructor regressions for newline, carriage-return, NUL and surrogate input. Focused tests not executed in this remote editing session.
+
 ## 2026-12-28 — Fail closed on malformed held-chat moderation status
 
 - Native Twitch held-message mapping now checks moderation status type before membership validation. A list/dict status supplied through a malformed normalized event produces the documented `ValueError` instead of leaking a `TypeError` from set membership.
