@@ -3537,9 +3537,11 @@ class TwitchEventSubWebSocketClient:
                 attempt = item.get("attempt", 0)
                 if (type(outcome) is not str or outcome not in {"recovered", "failed", "blocked"}
                         or type(recorded_at) not in (int, float)
-                        or not math.isfinite(recorded_at) or recorded_at < 0
+                        or recorded_at < 0 or recorded_at > 2**53
+                        or (type(recorded_at) is float and not math.isfinite(recorded_at))
                         or type(duration) not in (int, float)
-                        or not math.isfinite(duration) or duration < 0 or duration > 3_600_000
+                        or duration < 0 or duration > 3_600_000
+                        or (type(duration) is float and not math.isfinite(duration))
                         or type(attempt) is not int or not 0 <= attempt <= 5):
                     raise ValueError("invalid_record")
                 validated_required_history.append({
