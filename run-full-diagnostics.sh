@@ -64,6 +64,32 @@ else
   NODE_STATUS="${NODE_STATUS:-1}"
 fi
 
+TWITCH_LOG="$REPORT_DIR/native-twitch-lifecycle-tests.txt"
+TWITCH_STATUS=2
+{
+  echo "Focused Native Twitch connection and lifecycle regression checks"
+  echo "==============================================================="
+  if [[ -f "$ROOT_DIR/tests/run_twitch_connection_checks.py" ]]; then
+    if [[ -n "${PYTHON:-}" ]]; then
+      TEST_PYTHON="$PYTHON"
+    elif [[ -x "$ROOT_DIR/.venv/bin/python" ]]; then
+      TEST_PYTHON="$ROOT_DIR/.venv/bin/python"
+    else
+      TEST_PYTHON="python3"
+    fi
+    "$TEST_PYTHON" -u "$ROOT_DIR/tests/run_twitch_connection_checks.py"
+    TWITCH_STATUS=$?
+    echo
+    echo "Native Twitch lifecycle test exit code: $TWITCH_STATUS"
+  else
+    echo "SKIP: tests/run_twitch_connection_checks.py is not present."
+  fi
+} 2>&1 | "$ROOT_DIR/${PYTHON:-python3}" "$ROOT_DIR/tools/redact_test_output.py" > "$TWITCH_LOG"
+if [[ -f "$TWITCH_LOG" ]]; then
+  TWITCH_STATUS="$(grep -Eo 'Native Twitch lifecycle test exit code: [0-9]+' "$TWITCH_LOG" | tail -1 | awk '{print $7}')"
+  TWITCH_STATUS="${TWITCH_STATUS:-1}"
+fi
+
 FULL_REPORT="$REPORT_ROOT/full-diagnostic-$(basename "$REPORT_DIR").txt"
 {
   echo "============================================================"
@@ -72,6 +98,7 @@ FULL_REPORT="$REPORT_ROOT/full-diagnostic-$(basename "$REPORT_DIR").txt"
   echo "Generated (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "Report directory: $REPORT_DIR"
   echo "Python/static/coverage runner exit: $PYTHON_RUN_STATUS"
+  echo "Focused Native Twitch lifecycle exit: $TWITCH_STATUS"
   if [[ "$NODE_STATUS" -eq 0 ]]; then
     echo "JavaScript runtime tests: PASS"
   elif [[ "$NODE_STATUS" -eq 2 ]]; then
@@ -87,6 +114,7 @@ FULL_REPORT="$REPORT_ROOT/full-diagnostic-$(basename "$REPORT_DIR").txt"
     "PYTHON UNITTESTS — COMPLETE OUTPUT|python-tests.txt" \
     "PYTHON BRANCH COVERAGE|coverage.txt" \
     "JAVASCRIPT NODE TESTS|javascript-tests.txt" \
+    "FOCUSED NATIVE TWITCH LIFECYCLE TESTS|native-twitch-lifecycle-tests.txt" \
     "FAILURES AND TRACEBACKS|failures.txt"; do
     label="${entry%%|*}"
     file="${entry#*|}"
@@ -114,7 +142,7 @@ echo "COMPLETE REPORT CREATED"
 echo "$FULL_REPORT"
 echo "============================================================"
 echo "Upload this ONE .txt file for review."
-if [[ "$PYTHON_RUN_STATUS" -ne 0 || ( "$NODE_STATUS" -ne 0 && "$NODE_STATUS" -ne 2 ) ]]; then
+if [[ "$PYTHON_RUN_STATUS" -ne 0 || ( "$NODE_STATUS" -ne 0 && "$NODE_STATUS" -ne 2 ) || ( "$TWITCH_STATUS" -ne 0 && "$TWITCH_STATUS" -ne 2 ) ]]; then
   exit 1
 fi
 exit 0
