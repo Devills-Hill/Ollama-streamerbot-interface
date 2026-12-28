@@ -988,3 +988,20 @@ No GitHub Actions or other hosted CI workflow is used. Developers run the checks
 After each run, `run-tests.sh` writes every extracted unittest `FAIL:` and `ERROR:` diagnostic, including its traceback, into one complete `failures.txt` file. The file is intentionally not split into numbered chunks. It can be large; attach the file (or the report ZIP) when sharing a failed run. The complete raw output remains available separately as `python-tests.txt`.
 
 Successful runs with no failures produce an empty `failures.txt`.
+
+
+## Complete one-file diagnostic run
+
+For a single uploadable text report containing the complete automated Python suite, branch coverage, static checks, JavaScript runtime tests and all captured failure tracebacks, run this from the repository root on the `develop` checkout:
+
+```bash
+bash run-full-diagnostics.sh
+```
+
+The runner:
+- Executes `run-tests.sh --all` (all discovered `tests/test_*.py` unittest modules, branch coverage, Python compilation, Bash syntax, JavaScript syntax, Docker Compose validation when available, and Docker startup import inventory).
+- Runs discovered Node.js test files (`tests/*.test.mjs` and `tests/test_*.js`) when Node.js is installed.
+- Keeps the existing detailed report directory and ZIP archive, and additionally combines the summary, environment, static checks, complete Python output, coverage, Node output and failure tracebacks into one file under `test-results/full-diagnostic-*.txt`.
+- Redacts the one-time first-run dashboard token from captured test output. Review the report for other sensitive information before uploading it.
+
+Upload only the generated `full-diagnostic-*.txt` file for a consolidated review. A non-zero exit means one or more required checks failed; a missing Node.js installation is reported as a skip, not a pass. This is an offline automated test run: it does not prove live Twitch OAuth/EventSub delivery, a real Streamer.bot/OBS connection, GPU inference, or Windows VM connectivity.
