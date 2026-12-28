@@ -41,9 +41,10 @@ function renderRedemptionReconciliationHealth(snapshot){
  const node=$("commands-redeems-reconciliation-health");if(!node)return;
  if(!snapshot||typeof snapshot!=="object"||Array.isArray(snapshot)){node.textContent="Twitch redemption reconciliation health unavailable.";node.dataset.health="degraded";node.setAttribute("aria-label","Twitch redemption reconciliation health unavailable");return;}
  const states=["unavailable","stopped","waiting","syncing","healthy","degraded","stopping"];
- const state=states.includes(snapshot.state)?snapshot.state:"unknown";
+ const state=typeof snapshot.state==="string"&&states.includes(snapshot.state)?snapshot.state:"unknown";
+ const isRecord=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
  const count=value=>Number.isSafeInteger(value)&&value>=0?String(value):"unknown";
- const result=snapshot.last_result&&typeof snapshot.last_result==="object"?snapshot.last_result:{};
+ const result=isRecord(snapshot.last_result)?snapshot.last_result:{};
  const checked=count(result.checked),changed=count(result.reconciled),refreshed=count(result.refreshed);
  const stale=count(result.stale_ignored),unordered=count(result.unordered),misses=count(result.not_in_status_filter);
  const failures=count(snapshot.consecutive_failures),runs=count(snapshot.runs_completed);
@@ -71,7 +72,7 @@ function renderRedemptionReconciliationHealth(snapshot){
   const partial=item.partial===true?" · partial": "";
   const partialLabels={history_window_limited:"history window limited",reward_scan_limited:"reward scan limited",page_limit_reached:"page limit reached",time_budget_exhausted:"time budget exhausted",api_unavailable:"API unavailable"};
   const partialReasons=Array.isArray(item.partial_reasons)
-   ?item.partial_reasons.filter(code=>Object.prototype.hasOwnProperty.call(partialLabels,code)).map(code=>partialLabels[code]):[];
+   ?item.partial_reasons.filter(code=>typeof code==="string"&&Object.prototype.hasOwnProperty.call(partialLabels,code)).map(code=>partialLabels[code]):[];
   const partialDetail=partialReasons.length?" ("+partialReasons.join(", ")+")":"";
   recovery.push(label+" "+reason+progress+partial+partialDetail);
  });
