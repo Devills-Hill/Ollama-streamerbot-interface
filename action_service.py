@@ -1896,6 +1896,14 @@ class NativeActionService:
         def send_local_signal(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            if (not isinstance(config, Mapping)
+                    or set(config) - {"name", "include_arguments", "arguments", "queue_signal"}
+                    or not isinstance(config.get("name"), str)
+                    or not config.get("name").strip()
+                    or not isinstance(config.get("include_arguments", False), bool)
+                    or not isinstance(config.get("queue_signal", True), bool)
+                    or not isinstance(config.get("arguments", {}), Mapping)):
+                return StepExecutionOutcome("Local signal configuration is invalid.")
             safety_check = context.metadata.get("_native_action_safety_check")
             if not execution_safety_check(context, cancellation, safety_check)():
                 return StepExecutionOutcome("Local signal dispatch was blocked by runtime safety policy.")
@@ -1921,6 +1929,17 @@ class NativeActionService:
             }, has_result=True)
 
         def wait_local_signal(config, context, cancellation):
+            if (not isinstance(config, Mapping)
+                    or set(config) - {"name", "timeout_ms", "overwrite_variables"}
+                    or not isinstance(config.get("name"), str)
+                    or not config.get("name").strip()
+                    or isinstance(config.get("timeout_ms"), bool)
+                    or not isinstance(config.get("timeout_ms"), int)
+                    or not 1 <= config.get("timeout_ms") <= 30_000
+                    or not isinstance(config.get("overwrite_variables", True), bool)):
+                return StepExecutionOutcome("Local signal wait configuration is invalid.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
             try:
                 payload = self.local_signal_broker.wait(
                     config["name"], config["timeout_ms"] / 1000.0, cancellation,
