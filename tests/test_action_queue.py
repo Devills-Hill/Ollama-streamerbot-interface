@@ -10,6 +10,7 @@ from action_queue import (
 from action_invocation_journal import UnavailableActionInvocationJournal
 
 
+class ActionQueueSchedulerTests(unittest.TestCase):
     def test_completion_outcome_is_fenced_before_cancel_can_be_accepted(self):
         class BlockingJournal:
             def __init__(self):
@@ -43,7 +44,6 @@ from action_invocation_journal import UnavailableActionInvocationJournal
             journal.release_terminal.set()
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
 
-class ActionQueueSchedulerTests(unittest.TestCase):
     def setUp(self):
         self.scheduler = ActionQueueScheduler(default_capacity=4, default_workers=1)
 
