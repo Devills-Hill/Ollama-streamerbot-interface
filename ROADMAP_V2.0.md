@@ -3987,3 +3987,9 @@
 
 - Added dedicated dashboard editors for object entries/from-entries, merge/defaults, pick/omit keys, rename-key, and JSON path get/set/delete. The forms serialize the exact runtime configuration keys and parse JSON values before applying draft changes.
 - Browser-level validation was not run in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Complete dedicated Core text action editors
+
+- Added dashboard controls for Text Transform, Split, Join, Contains, Starts With, Ends With, Length, Slice, and Pad. These forms now emit the runtime's exact configuration keys and typed numeric/boolean options rather than falling back to raw JSON.
+- Isolated JavaScript syntax check of the newly added text-editor branch passed. Full browser integration and project tests remain outstanding.
