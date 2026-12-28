@@ -147,6 +147,26 @@ class StreamerBotProtocolTests(unittest.TestCase):
                     "ok",
                 )
 
+    def test_get_commands_requires_names_and_validates_unique_provider_ids(self):
+        valid = {"status": "ok", "commands": [
+            {"id": "command-1", "name": "!hello"},
+            {"name": "!legacy"},
+        ]}
+        self.assertEqual(
+            StreamerBotProtocol.validate_discovery_response("GetCommands", valid)["commands"],
+            valid["commands"],
+        )
+        invalid = (
+            {"status": "ok", "commands": [{"id": "command-1"}]},
+            {"status": "ok", "commands": [{"id": "bad id", "name": "!hello"}]},
+            {"status": "ok", "commands": [
+                {"id": "same", "name": "!hello"}, {"id": "SAME", "name": "!other"},
+            ]},
+        )
+        for response in invalid:
+            with self.subTest(response=response), self.assertRaises(ValueError):
+                StreamerBotProtocol.validate_discovery_response("GetCommands", response)
+
     def test_subscribe_acknowledgement_matches_documented_request_response_fixture(self):
         requested = {"Twitch": ["Follow", "Cheer"], "YouTube": ["Message"]}
         response = {

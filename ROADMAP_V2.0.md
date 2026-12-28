@@ -3070,3 +3070,9 @@
 
 - Updated the shared command-profile resolver to use the documented `Command.Triggered` resource ID against canonical `streamerbot:command:<id>` profile IDs whenever the event supplies an ID. A supplied but unmatched ID now fails closed instead of falling back to a potentially misleading command label; label matching remains available for ID-less legacy events.
 - Added regressions for ID precedence and mismatch rejection. Tests not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Validate native command discovery identity at the protocol boundary
+
+- Streamer.bot GetCommands discovery now requires a bounded nonempty command name, validates provider IDs against the canonical profile identity alphabet, and rejects case-insensitive duplicate provider IDs. Invalid catalogs are marked unavailable during capability discovery rather than being treated as usable and failing later during event correlation.
+- Added focused discovery validation regressions for valid ID-less legacy entries, missing names, malformed IDs and duplicate IDs. Tests added, not executed in this remote-only workflow.
