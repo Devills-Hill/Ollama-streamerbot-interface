@@ -2563,9 +2563,9 @@ let runtimeControlBusy=false;
 let lastRuntimeRunning=null;
 function renderRuntimeControlState(message){
  const operationBusy=runtimeControlBusy||offlineModeSaving;
- ["runtime-start","runtime-stop","clear-stream-context"].forEach(id=>{const control=$(id);if(!control)return;const runtimeStateUnavailable=lastRuntimeRunning===null;const stateDisablesControl=id==="runtime-start"?lastRuntimeRunning===true:id==="runtime-stop"?lastRuntimeRunning===false:false;control.disabled=operationBusy||runtimeStateUnavailable&&id!=="clear-stream-context"||stateDisablesControl});
+ ["runtime-start","runtime-stop","dashboard-runtime-start","dashboard-runtime-stop","clear-stream-context"].forEach(id=>{const control=$(id);if(!control)return;const runtimeStateUnavailable=lastRuntimeRunning===null;const stateDisablesControl=id==="runtime-start"?lastRuntimeRunning===true:id==="runtime-stop"?lastRuntimeRunning===false:false;control.disabled=operationBusy||runtimeStateUnavailable&&id!=="clear-stream-context"||stateDisablesControl});
  $("runtime-status")?.closest(".card")?.setAttribute("aria-busy",String(operationBusy));
- if(message)announceStatus("runtime-control-status",message);
+ const dashboardStart=$("dashboard-runtime-start"),dashboardStop=$("dashboard-runtime-stop");if(dashboardStart)dashboardStart.disabled=operationBusy||lastRuntimeRunning===null||lastRuntimeRunning===true;if(dashboardStop)dashboardStop.disabled=operationBusy||lastRuntimeRunning===null||lastRuntimeRunning===false;const dashboardStatus=$("dashboard-runtime-status");if(dashboardStatus)dashboardStatus.textContent=lastRuntimeRunning===null?"Checking…":lastRuntimeRunning?"Running":"Stopped";const dashboardControlStatus=$("dashboard-runtime-control-status");if(dashboardControlStatus&&message)dashboardControlStatus.textContent=message;if(message)announceStatus("runtime-control-status",message);
 }
 async function runRuntimeControl(label,operation,{success,refresh=true}={}){
  if(runtimeControlBusy)return false;
@@ -2589,6 +2589,8 @@ async function runRuntimeControl(label,operation,{success,refresh=true}={}){
 }
 $("runtime-start").onclick=()=>runRuntimeControl("Starting companion runtime",()=>api("/api/v1/runtime/start",{method:"POST"}),{success:"Companion runtime start request completed; check runtime health for its current state."});
 $("runtime-stop").onclick=()=>runRuntimeControl("Stopping companion runtime",()=>api("/api/v1/runtime/stop",{method:"POST"}),{success:"Companion runtime stop request completed; check runtime health for its current state."});
+$("dashboard-runtime-start").onclick=()=>runRuntimeControl("Starting companion runtime",()=>api("/api/v1/runtime/start",{method:"POST"}),{success:"Companion runtime start request completed; check runtime health for its current state."});
+$("dashboard-runtime-stop").onclick=()=>runRuntimeControl("Stopping companion runtime",()=>api("/api/v1/runtime/stop",{method:"POST"}),{success:"Companion runtime stop request completed; check runtime health for its current state."});
 $("clear-stream-context").onclick=async()=>{
  let confirmed=false;
  try{confirmed=await window.LocalCastUI.confirmAction("Clear the temporary stream context and permanently remove the saved channel conversation transcript and channel digest? Queued and in-flight replies using the old context will be invalidated. Owner-managed viewer profiles and facts, saved settings and the running/stopped state are not deleted or changed.");}
