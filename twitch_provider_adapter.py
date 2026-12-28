@@ -492,6 +492,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     "moderator_user_login", "moderator_user_name")
         if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
             raise ValueError("Normalized Twitch moderation event has incomplete participant identity.")
+        for key in ("broadcaster_user_login", "broadcaster_user_name"):
+            value = data.get(key)
+            if value is not None and (
+                    not isinstance(value, str) or not value.strip() or len(value) > 100):
+                raise ValueError("Normalized Twitch moderation event has invalid broadcaster identity.")
         is_ban = event.event_type == "channel.ban"
         if is_ban:
             if (not isinstance(data.get("reason"), str)
@@ -505,8 +510,13 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             raise ValueError("Normalized Twitch unban event contains fabricated ban details.")
         user = {"userId": data["user_id"], "userLogin": data["user_login"], "userName": data["user_name"]}
         moderator = {"userId": data["moderator_user_id"], "userLogin": data["moderator_user_login"], "userName": data["moderator_user_name"]}
+        broadcaster = {
+            "userId": event.channel_id,
+            "userLogin": data.get("broadcaster_user_login"),
+            "userName": data.get("broadcaster_user_name"),
+        }
         runtime_data = {
-            "user": user, "moderator": moderator,
+            "user": user, "moderator": moderator, "broadcaster": broadcaster,
             "reason": data.get("reason"),
             "is_permanent": data.get("is_permanent"),
             "ends_at": data.get("ends_at"),
