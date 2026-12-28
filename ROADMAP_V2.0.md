@@ -4135,3 +4135,10 @@
 - The optional recovery scheduler now accepts only exact integer batch limits from 1 through 16 and returns before reading scheduler state or invoking the clock for invalid limits.
 - Removed late integer coercion from the scheduler's completion boundary.
 - Added regression coverage for bool, out-of-range, float, string and integer-subclass limits. Tests not executed.
+
+
+## 2026-12-28 — Fail-closed optional recovery outcome publication
+
+- Added a bounded outcome normalizer for optional EventSub recovery. Only exact records with explicit `enabled` or `unavailable` status can influence health publication.
+- Missing, hostile, malformed or unsupported provider outcome records become `unavailable` with a safe diagnostic reason; provider-supplied reason text is capped.
+- Added regression coverage for unsupported status, hostile mapping records and oversized reason text. Tests not executed.
