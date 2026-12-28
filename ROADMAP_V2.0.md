@@ -1,3 +1,8 @@
+## 2026-12-28 — Respect Twitch chat rate-limit cooldown hints
+
+- Native Helix chat delivery now reads a bounded numeric `Retry-After` delay, falling back to Twitch's epoch-based `Ratelimit-Reset` header. The retryable 429 result includes a sanitized approximate cooldown; invalid, negative, or excessively long header values fall back to a generic provider-cooldown instruction.
+- Added focused tests for both header formats and malformed/unbounded values. Tests were added but not executed in this remote editing session.
+
 ## 2026-12-28 — Distinguish Twitch chat authorization from message rejection
 
 - Native Helix chat HTTP 403 responses now classify as permanent authorization/configuration failures with actionable guidance to verify the selected account and chat permissions. HTTP 400/422 remain message/content rejections; 429 remains retryable; transport timeouts and server errors after POST remain ambiguous to prevent duplicate public messages.
