@@ -1741,6 +1741,21 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertNotIn("private-event", repr(item))
         self.assertNotIn("private exception text", repr(item))
 
+    def test_safe_retry_is_not_granted_when_queue_fingerprint_release_fails(self):
+        service = NativeDispatchService()
+        profile = valid_profile(random_values=[{"min": 1, "max": 10}])
+        self.assertEqual(service.submit(
+            "queue-release-failure", profile, {"kind": "command"}), (True, "queued"))
+        with patch.object(service.queue, "release_event_id", return_value=False):
+            self.assertEqual(service.run_one(lambda _: self.fail("handler must not run")),
+                             (False, "queue_dedupe_release_failed"))
+        self.assertEqual(service.safe_retry_candidates(), [])
+        self.assertEqual(service.diagnostics_snapshot()["profiles"][0]["retry_safety"],
+                         "manual_review")
+        self.assertEqual(service.submit(
+            "queue-release-failure", profile, {"kind": "command"}),
+            (False, "duplicate"))
+
     def test_submit_fails_closed_when_durable_release_returns_false(self):
         class ReleaseFailureStore:
             def claim(self, _event_id):

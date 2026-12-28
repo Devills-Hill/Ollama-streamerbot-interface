@@ -5995,3 +5995,7 @@
 
 ### Commands & Redeems confirmed-dispatch telemetry
 - Corrected worker diagnostics so `worker_last_success_at` advances only after a confirmed successful dispatch; classified failures no longer appear as successful work. Added a focused regression for blocked output followed by confirmed success. Tests added; not executed in this remote GitHub editing session.
+
+
+### Commands & Redeems safe-retry admission consistency
+- Safe retry grants are now issued only when both durable and in-memory delivery fingerprints were successfully released. Partial cleanup failure is classified for operator review rather than exposing a retry action that the queue would reject. Added a focused regression; tests not executed in this remote GitHub editing session.

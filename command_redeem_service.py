@@ -196,7 +196,7 @@ class NativeDispatchService:
                 item["dispatched"] += 1
             elif outcome == "output_blocked":
                 item["output_blocked"] += 1
-            elif outcome in {"handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "dispatch_internal_error"}:
+            elif outcome in {"handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "queue_dedupe_release_failed", "dispatch_internal_error"}:
                 item["failed"] += 1
             else:
                 item["suppressed"] += 1
@@ -212,6 +212,7 @@ class NativeDispatchService:
                 "rng_unavailable": "This profile requires persistent random values but no roll store is available. Configure the roll store before retrying.",
                 "reservation_lost": "The cooldown/rate-limit reservation could not be committed after handler execution. Review delivery history before retrying.",
                 "durable_dedupe_release_failed": "The durable duplicate-suppression claim could not be released. Check dedupe storage health; automatic retry is intentionally blocked.",
+                "queue_dedupe_release_failed": "The in-memory duplicate-suppression claim could not be released after a pre-delivery failure. Automatic retry is blocked; review recovery before replay.",
                 "dispatch_internal_error": "An internal dispatch step failed before its outcome could be classified. The delivery remains suppressed because the side-effect boundary is uncertain; inspect worker diagnostics before retrying.",
             }
             item["last_outcome_guidance"] = guidance.get(
@@ -224,7 +225,7 @@ class NativeDispatchService:
                 "safe_after_repair" if outcome in {"rng_failed", "rng_unavailable"}
                 else "manual_review" if outcome in {
                     "output_blocked", "handler_failed", "reservation_lost",
-                    "durable_dedupe_release_failed", "dispatch_internal_error",
+                    "durable_dedupe_release_failed", "queue_dedupe_release_failed", "dispatch_internal_error",
                 } else "not_applicable"
             )
             item["last_seen_at"] = time.time()
@@ -1052,8 +1053,12 @@ class NativeDispatchService:
                     self._dedupe_error = True
                     result = "durable_dedupe_release_failed"
             if durable_released:
-                self.queue.release_event_id(result_event_id)
-                if result_event_id and outcome.get("profile") is not None:
+                queue_released = self.queue.release_event_id(result_event_id)
+                if not queue_released:
+                    # Do not advertise a safe retry when the in-memory
+                    # fingerprint still blocks re-admission.
+                    result = "queue_dedupe_release_failed"
+                if queue_released and result_event_id and outcome.get("profile") is not None:
                     profile = outcome["profile"]
                     kind, profile_id = profile.get("kind"), profile.get("id")
                     if (kind in {"command", "redeem"} and isinstance(profile_id, str)
@@ -1081,7 +1086,7 @@ class NativeDispatchService:
             if self.history_store is not None and result != "empty":
                 try:
                     self.history_store.append(processed_profile, result_event_id or "",
-                                              str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "output_blocked", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "dispatch_internal_error"} else "suppressed")
+                                              str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "output_blocked", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "queue_dedupe_release_failed", "dispatch_internal_error"} else "suppressed")
                     self._history_error = False
                 except BaseException:
                     self._history_error = True
