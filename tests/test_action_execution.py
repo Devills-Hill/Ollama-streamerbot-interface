@@ -179,6 +179,22 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(calls, ["first"])
         self.assertEqual(result.error, "Runtime authorization was revoked.")
 
+    def test_progress_metadata_ignores_non_string_step_labels(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("test", lambda config, context, cancel: None)
+        progress = []
+        class InvalidLabel:
+            def __str__(self):
+                raise RuntimeError("must not stringify arbitrary metadata")
+        result = ActionExecutionEngine(registry).execute(
+            action([{"id": InvalidLabel(), "type": "test", "name": InvalidLabel(), "enabled": True, "config": {}}]),
+            context=ExecutionContext(metadata={"_native_action_progress": progress.append}),
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(progress[0]["step_id"], "")
+        self.assertEqual(progress[0]["step_name"], "")
+        self.assertEqual(progress[0]["step_type"], "test")
+
     def test_executor_failure_stops_following_steps_and_is_sanitized(self):
         registry = SubActionExecutorRegistry()
         calls = []
