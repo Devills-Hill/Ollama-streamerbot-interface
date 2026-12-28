@@ -30,6 +30,7 @@ def runtime_chat_event(delivery_id="runtime-delivery-1"):
         "provider": "twitch",
         "platform": "twitch",
         "event_type": "channel.chat.message",
+        "account_id": "channel-1",
         "channel_id": "channel-1",
         "actor_id": "viewer-1",
         "delivery_id": delivery_id,
