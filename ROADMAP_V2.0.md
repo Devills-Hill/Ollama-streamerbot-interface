@@ -4089,3 +4089,10 @@
 - Required-chat retry scheduling now snapshots exact retry/spec records and rechecks their identity after the injected clock callback, before claiming the recovery slot. A re-entrant clock/operator callback can no longer let a stale scheduler overwrite a replacement retry request.
 - Required-chat contract snapshots are copied only from plain dictionaries with validated type/version/condition/transport fields.
 - Added a regression test that replaces the retry claim from inside the clock callback. Test added but not executed.
+
+
+## 2026-12-28 — Require explicit required-chat reconciliation outcomes
+
+- Required-chat recovery now requires exactly one explicit reconciliation outcome and verifies its type, version, condition, status and subscription ID against the independently confirmed enabled record.
+- Missing, contradictory or mismatched outcomes fail closed and remain retryable; fixtures now cover mismatched outcomes and stale-claim success.
+- Regression tests added; not executed.
