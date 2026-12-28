@@ -1463,8 +1463,9 @@ class TwitchHelixClient:
             )
             if timestamp_valid:
                 try:
-                    datetime.fromisoformat(started_at.replace("Z", "+00:00"))
-                except ValueError:
+                    parsed_started_at = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+                    timestamp_valid = parsed_started_at.tzinfo is not None and parsed_started_at.utcoffset() is not None
+                except (ValueError, OverflowError):
                     timestamp_valid = False
             viewer_count = item.get("viewer_count")
             if (not isinstance(user_id, str) or user_id not in ids
@@ -1487,25 +1488,26 @@ class TwitchHelixClient:
                 if (not isinstance(value, str) or len(value) > maximum
                         or any(ord(char) < 32 or ord(char) == 127
                                or 0xD800 <= ord(char) <= 0xDFFF for char in value)
-                        or (required and not value)):
+                        or (required and not value.strip())):
                     raise TwitchHelixRequestError("Twitch stream lookup returned invalid metadata.")
                 normalized[field] = value
             if (re.fullmatch(r"[a-zA-Z0-9_]{1,25}", normalized["user_login"]) is None
-                    or not normalized["user_name"]):
+                    or not normalized["user_name"].strip()):
                 raise TwitchHelixRequestError("Twitch stream lookup returned invalid broadcaster metadata.")
             if normalized["game_id"] and re.fullmatch(r"[0-9]{1,32}", normalized["game_id"]) is None:
                 raise TwitchHelixRequestError("Twitch stream lookup returned invalid category metadata.")
-            if bool(normalized["game_id"]) != bool(normalized["game_name"]):
+            if bool(normalized["game_id"]) != bool(normalized["game_name"].strip()):
                 raise TwitchHelixRequestError("Twitch stream lookup returned inconsistent category metadata.")
             if normalized["type"] not in {"live", ""}:
                 raise TwitchHelixRequestError("Twitch stream lookup returned an unsupported stream type.")
             tags = item.get("tags", [])
             is_mature = item.get("is_mature", False)
             if (not isinstance(tags, list) or len(tags) > 100
-                    or any(not isinstance(tag, str) or len(tag) > 64
+                    or any(not isinstance(tag, str) or not tag.strip() or len(tag) > 64
                            or any(ord(char) < 32 or ord(char) == 127
                                   or 0xD800 <= ord(char) <= 0xDFFF for char in tag)
                            for tag in tags)
+                    or len(set(tags)) != len(tags)
                     or type(is_mature) is not bool):
                 raise TwitchHelixRequestError("Twitch stream lookup returned invalid metadata.")
             seen_user_ids.add(user_id)
