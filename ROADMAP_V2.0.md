@@ -1,3 +1,8 @@
+## 2026-12-28 — Make terminal queue snapshots internally consistent
+
+- Publish a job's terminal timestamp under the scheduler condition alongside removal from the running set. Readers can no longer observe a terminal status with incomplete finalization metadata.
+- Added a focused queue snapshot regression test. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Freeze queued native action context values
 
 - Queue admission now snapshots argument and variable values into independent scopes. Caller mutations made after submission can no longer alter the queued invocation's inputs.
