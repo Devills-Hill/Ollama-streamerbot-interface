@@ -103,6 +103,17 @@ class JournalIdempotencyKeyCanonicalizationTests(unittest.TestCase):
             self.assertEqual(journal.find_by_idempotency_key(key)["job_id"], "unicode-key")
 
 
+class JournalTimestampRepresentationTests(unittest.TestCase):
+    def test_monotonic_timestamp_compares_instants_not_iso_strings(self):
+        later = "2026-12-28 10:00:00+00:00"
+        earlier = "2026-12-28T09:00:00Z"
+        self.assertGreater(earlier, later)
+        self.assertEqual(
+            journal_module._monotonic_timestamp(earlier, later),
+            later,
+        )
+
+
 class IdempotencyArchiveStatusMonotonicityTests(unittest.TestCase):
     def test_stale_local_snapshot_cannot_regress_terminal_archive_tombstone(self):
         with tempfile.TemporaryDirectory() as directory:

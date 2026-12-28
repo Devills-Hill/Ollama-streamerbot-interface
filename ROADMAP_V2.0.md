@@ -1,3 +1,6 @@
+### Compare archive timestamps as UTC instants
+- Replaced lexical string ordering in external archive merges with parsed UTC timestamp comparison. Valid ISO representations with different separators/offset notation can no longer make an older timestamp appear newer. Added a mixed-representation regression; test not executed.
+
 ### Monotonic external idempotency tombstones
 - Archive synchronization now merges statuses monotonically: pending cannot replace running, and stale local snapshots cannot roll terminal tombstones back to active states. Conflicting terminal outcomes fail closed; timestamps retain the later value. Added stale-snapshot regression; test not executed.
 

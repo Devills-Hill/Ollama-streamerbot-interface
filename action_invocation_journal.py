@@ -685,8 +685,8 @@ class ActionInvocationJournal:
                         candidate["status"] = max(
                             (prior["status"], candidate["status"]), key=rank.__getitem__
                         )
-                    candidate["updated_at"] = max(
-                        prior["updated_at"], candidate["updated_at"]
+                    candidate["updated_at"] = _monotonic_timestamp(
+                        candidate["updated_at"], prior["updated_at"]
                     )
                 merged[key] = candidate
             records = sorted(merged.values(), key=lambda item: item["idempotency_key"])
