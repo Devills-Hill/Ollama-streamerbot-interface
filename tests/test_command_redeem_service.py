@@ -84,7 +84,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             channel_id="12345", account_id="12345", delivery_id="eventsub-chat-1",
             data={"broadcaster_user_id": "12345", "message": "!hello world",
                   "user_id": "23456", "user_name": "Viewer",
-                  "user_login": "Viewer", "roles": []},
+                  "user_login": "Viewer", "message_id": "chat-message-1", "roles": []},
         )
         self.assertEqual(service.submit_normalized_twitch_event(event, [profile]), (True, "queued"))
         received = []
@@ -97,6 +97,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertFalse(received[0].context["user_subscribed"])
         self.assertEqual(received[0].context["event_type"], "channel.chat.message")
         self.assertEqual(received[0].context["command_resource_id"], "twitch:12345:command:hello")
+        self.assertEqual(received[0].context["message_id"], "chat-message-1")
 
     def test_normalized_chat_and_reward_events_require_explicit_account_identity(self):
         profile = valid_profile(id="twitch:12345:command:hello")
