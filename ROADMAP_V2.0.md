@@ -1,3 +1,7 @@
+### Complete Native Twitch chat trigger payload alignment
+- Updated the remaining generic chat message filters and command argument context builder to read normalized EventSub `message` payloads, with legacy `text` fallback. This closes two additional paths that could otherwise reject filter matches or omit parsed command variables from action arguments.
+- Added regression coverage for message filters and command context. Tests added; not executed in this remote GitHub editing session.
+
 ### Fix Native Twitch chat trigger payload handling
 - Fixed `chat.command` and `chat.message` length/word filters to consume the canonical normalized EventSub `message` field. Previously these paths read only the legacy `text` field, causing live chat commands to miss and configured message length filters to reject native chat events. Legacy `text` remains supported as a fallback.
 - Added regression coverage for native EventSub payloads and legacy command compatibility. Tests added; not executed in this remote GitHub editing session.
