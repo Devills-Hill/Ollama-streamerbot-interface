@@ -2072,20 +2072,48 @@ class NativeTwitchProviderAdapter:
         }
 
     def retry_pending_eventsub_deliveries(self) -> dict[str, object]:
-        """Retry one bounded batch of locally retained EventSub notifications."""
+        """Drain a bounded number of retained EventSub notification batches."""
         websocket = self._websocket
         if websocket is None:
             return {"retried": 0, "pending": 0, "reason": "session_not_active"}
-        # Delegate session readiness to the transport. Its retry API reports
-        # the actual retained queue length even while reconnecting; gating on
-        # the public connected state here used to hide queued deliveries as 0.
+        # Delegate readiness and queue ownership to the transport. Repeated
+        # bounded calls let a healthy session drain more than its per-call
+        # batch size without allowing a large backlog to monopolize a cycle.
         retry = getattr(websocket, "retry_pending_notification_admissions", None)
         if not callable(retry):
             return {"retried": 0, "pending": 0, "reason": "recovery_unavailable"}
-        result = retry()
-        return result if isinstance(result, dict) else {
-            "retried": 0, "pending": 0, "reason": "recovery_unavailable",
-        }
+        total_retried = 0
+        pending = None
+        reason = "recovery_unavailable"
+        for _ in range(4):
+            if self._redemption_reconcile_stop.is_set():
+                reason = "shutdown_requested"
+                break
+            result = retry()
+            if type(result) is not dict:
+                reason = "invalid_recovery_result"
+                break
+            current_retried = result.get("retried")
+            current_pending = result.get("pending")
+            current_reason = result.get("reason")
+            if (type(current_retried) is not int or current_retried < 0
+                    or type(current_pending) is not int or current_pending < 0
+                    or type(current_reason) is not str):
+                reason = "invalid_recovery_result"
+                break
+            total_retried += current_retried
+            pending, reason = current_pending, current_reason
+            if pending == 0:
+                reason = "drained"
+                break
+            # batch_limit means the transport filled its bounded batch. Keep
+            # draining only when that call made progress; all other reasons
+            # represent backpressure, a missing session, or an error.
+            if current_reason not in {"batch_limit", "pending"} or current_retried == 0:
+                break
+        if pending is None:
+            pending = 0
+        return {"retried": total_retried, "pending": pending, "reason": reason}
 
     def set_lifecycle_reporter(self, reporter: Callable[[ProviderLifecycleState], bool]) -> None:
         """Capture the registry reporter for the next provider lifecycle operation."""
