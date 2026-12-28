@@ -4800,3 +4800,11 @@
 - Recipient and subscriber aliases are reconciled as the same person: matching IDs and case-insensitive login/display-name aliases are accepted, while conflicting identities fail closed.
 - When only one subscriber representation is present, both runtime `subscriber` and `recipient` references are populated consistently. Gifter identity remains separate.
 - Added regression coverage for matching aliases, conflicts, and subscriber-only payloads. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch subscription upgrade subscriber attribution
+
+- Paid and Prime upgrade chat notices now fall back to the validated chatter identity when explicit subscriber/recipient aliases are absent.
+- The subscriber and recipient references remain aligned, while original gifter attribution remains independent.
+- Upgrade notices without a usable non-anonymous subscriber identity are rejected instead of dispatching ambiguous upgrade events.
+- Added regression coverage for both upgrade types and missing subscriber identity. Tests added, not executed.
