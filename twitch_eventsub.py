@@ -6265,6 +6265,22 @@ class TwitchEventSubWebSocketClient:
                             self._optional_retry_state[key].pop("_claim_token", None)
                 raise
             except Exception as exc:
+                # A failure from a retired adapter is no longer actionable.
+                # Fence it before the completion clock or any other host hook,
+                # and require that this batch still owns at least one claim.
+                with self._status_lock:
+                    if (session_id != self._session_id
+                            or session_generation != self._session_generation):
+                        return
+                    owns_claim = any(
+                        type(self._optional_retry_state.get((name, spec["type"]), {})) is dict
+                        and self._optional_retry_state[(name, spec["type"])].get("_claim_token")
+                            is claimed_retries.get((name, spec["type"]), {}).get("token")
+                        and claimed_retries.get((name, spec["type"]), {}).get("token") is not None
+                        for spec in due
+                    )
+                    if not owns_claim:
+                        return
                 # A provider failure must flow through the normal bounded
                 # retry bookkeeping below; never strand claimed events as
                 # "running". Keep only the exception class in diagnostics.
