@@ -1,3 +1,7 @@
+### Improve Native Actions sub-action insertion workflow
+- The add-step handler now retains the created step identity and, after rerendering the editor, moves keyboard focus to that new sub-action's heading. This makes repeated keyboard-driven action authoring continue from the item just inserted rather than losing focus during rerender.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Improve keyboard focus recovery in Native Actions picker
 - Pressing Escape in the categorized trigger/sub-action context menu now closes the menu and restores focus to the originating select control. This keeps keyboard navigation in the Actions editor instead of leaving focus on a removed menu element.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
