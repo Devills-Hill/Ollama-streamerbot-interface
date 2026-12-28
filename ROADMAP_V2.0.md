@@ -1,5 +1,8 @@
 ## 2026-12-28 — Surface EventSub subscription revocations
 
+- Settings inventory now classifies the native Twitch viewer-lookup feature flag, and diagnostics initializes event-consumer failure summaries before assembling the health response. Twitch OAuth callback validation now reports its bounded, non-secret validation reason and separates callback-query parsing from browser-cookie validation. Focused tests remain pending; not executed in this remote editing session.
+
+
 - Native Twitch runtime health now exposes a bounded summary of recent EventSub subscription revocations (family, event type and revocation status only). The dashboard shows the count and a recent-revocations section so operators can spot revoked follow/subscription/chat event feeds alongside the existing retry controls. Subscription IDs and other transport identifiers are excluded.
 - Added provider-health and dashboard contract assertions. Tests were added but not executed in this remote editing session.
 
