@@ -3888,8 +3888,10 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/streamerbot/capabilities":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
-            self.send_json(200, runtime.capability_snapshot() if runtime else {
-                "status": "disconnected", "capabilities": {},
+            self.send_json(200, {
+                "status": "not_configured", "integration": "streamerbot",
+                "capabilities": {},
+                "message": "Streamer.bot is an optional inactive integration in standalone V2.0.",
             })
         elif self.path.startswith("/api/v1/models/search"):
             query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
@@ -7671,11 +7673,11 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             if self.path == "/api/v1/streamerbot/capabilities/refresh":
-                if payload != {}:
-                    raise ValueError("Capability refresh request body must be an empty object.")
-                runtime = get_runtime()
-                runtime.refresh_capabilities()
-                self.send_json(202, {"refresh_requested": True, **runtime.capability_snapshot()})
+                self.send_json(410, {
+                    "error": "Streamer.bot discovery is inactive in standalone V2.0.",
+                    "integration": "streamerbot",
+                    "native_alternative": "Use Native Twitch and Commands & Redeems.",
+                })
                 return
             if self.path == "/api/v1/models/cancel":
                 if payload != {}:
@@ -8094,7 +8096,7 @@ def start_runtime_on_server_boot() -> bool:
         # runtime cannot initialize; the owner can still use the manual Start control.
         LOG.exception("Automatic chatbot startup failed; dashboard remains available.")
         return False
-    LOG.info("Automatic chatbot startup requested; waiting for Streamer.bot connection.")
+    LOG.info("Native Twitch runtime started; waiting for Twitch chat and EventSub connection.")
     return True
 
 
