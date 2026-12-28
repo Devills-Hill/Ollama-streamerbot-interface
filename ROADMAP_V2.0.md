@@ -5681,3 +5681,8 @@
 ### Native Twitch bot OAuth direct navigation
 - Replaced the bot-account Connect control's JavaScript fetch-and-redirect dependency with a native GET form navigation. The backend now creates the single-use PKCE transaction, sets the HttpOnly browser-binding cookie, audits initiation, and responds with a 303 directly to Twitch. The start route only accepts same-origin dashboard navigation and local-host requests; the existing callback state/cookie validation remains unchanged.
 - Browser and live Twitch OAuth verification were not run in this remote GitHub editing session.
+
+
+### Twitch dashboard primary connect navigation
+- The prominent dashboard-level “Connect to Twitch” control now uses the same native browser-navigation OAuth start route as the bot-account card. Removed its JavaScript click binding so it cannot race the native form submission. Both visible entry points now share the same server-side PKCE redirect path.
+- Browser and live Twitch verification remain outstanding.
