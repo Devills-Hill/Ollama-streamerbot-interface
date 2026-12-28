@@ -6050,6 +6050,35 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         }
         self.assertTrue(client._required_chat_retry_due(10.0))
 
+    def test_optional_recovery_outcomes_are_normalized_and_fail_closed(self):
+        class HostileDict(dict):
+            def get(self, *_args, **_kwargs):
+                raise AssertionError("hostile provider outcome must not be accessed")
+
+        due = [
+            {"type": "channel.follow"},
+            {"type": "channel.subscribe"},
+            {"type": "channel.raid"},
+            {"type": "channel.cheer"},
+        ]
+        outcomes = TwitchEventSubWebSocketClient._validated_optional_recovery_outcomes(
+            {
+                "channel.follow": {"status": "enabled", "reason": ""},
+                "channel.subscribe": {"status": "mystery"},
+                "channel.raid": HostileDict({"status": "enabled"}),
+                "channel.cheer": {"status": "unavailable", "reason": "x" * 200},
+            },
+            due,
+        )
+        self.assertEqual(outcomes["channel.follow"]["status"], "enabled")
+        self.assertEqual(outcomes["channel.subscribe"], {
+            "status": "unavailable", "reason": "InvalidRecoveryOutcome",
+        })
+        self.assertEqual(outcomes["channel.raid"], {
+            "status": "unavailable", "reason": "InvalidRecoveryOutcome",
+        })
+        self.assertEqual(len(outcomes["channel.cheer"]["reason"]), 80)
+
     def test_optional_retry_scheduler_rejects_invalid_batch_limits_before_work(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
