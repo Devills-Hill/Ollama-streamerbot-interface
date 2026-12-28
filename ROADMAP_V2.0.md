@@ -5056,3 +5056,4 @@
 - Fixed the malformed newline separator in event-reaction owner guidance, another import-time syntax blocker in the headless runtime.
 - Repaired malformed multiline prompt literals across event reactions, proactive context, and viewer conversation assembly; source scan found no remaining quote-only multiline fragments in `headless_runtime.py`.
 - Fixed the remaining malformed viewer-guidance separator in the headless runtime; recovery outbox validation remains under investigation.
+- Added bounded, non-secret diagnostics for checkpoint outbox startup validation and distinguished unavailable storage from chain mismatches.
