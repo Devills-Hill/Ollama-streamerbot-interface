@@ -1,3 +1,8 @@
+## 2026-12-28 — Reject stale idempotency archive status snapshots
+
+- Archive verification now checks each live keyed record's status and update timestamp as well as immutable identity. A checksum-valid export captured before a pending→running/terminal transition can no longer be accepted as current or bootstrapped over a newer journal state.
+- Added regression coverage proving stale exports are incomplete while a fresh export verifies. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Make startup archive synchronization self-healing
 
 - Configured idempotency archives are now reconciled on every startup when the active journal contains keyed invocations, even if no pending/running records remain. This retries a previously failed archive write after the journal-side recovery commit, avoiding a permanently stale archive.
