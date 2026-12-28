@@ -4677,3 +4677,10 @@
 - Raid normalization now validates the optional `shared_chat` flag as a real boolean and rejects malformed optional `raid_notice_type` values instead of silently coercing them.
 - Valid raid notice type and shared-chat state are preserved exactly in runtime payloads.
 - Added cheer regression coverage for bits/message mapping, verified actor identity, actor mismatch, anonymity, and malformed bit counts; added raid semantic validation coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch community gift aggregation validation
+
+- Subscription notice summaries now validate tier labels, month values, community gift counts, totals, and anonymity/Prime flags before exposing structured metadata.
+- Integer counts must be non-negative integers (booleans are rejected); provider boolean fields must be actual booleans. Zero counts remain valid.
+- Corrected the aggregation regression fixture to use the actual `community_sub_gift` notice type and added malformed-field coverage. Tests added, not executed.
