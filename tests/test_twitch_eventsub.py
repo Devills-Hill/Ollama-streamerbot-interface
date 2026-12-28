@@ -3941,7 +3941,35 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 "result": "recovered", "recorded_at": 12.0,
                 "duration_ms": 250.0, "attempt": 1,
             }])
-            self.assertEqual(json.loads(path.read_text())["schema_version"], 8)
+            self.assertEqual(json.loads(path.read_text())["schema_version"], 9)
+
+    def test_subscription_revocations_survive_client_recreation_and_resolution(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            first = self.make_client(history_path=path)
+            first._subscription_revocations = [{
+                "family": "channel_follows", "type": "channel.follow",
+                "status": "authorization_revoked", "recovery_action": "reauthorize_account",
+                "received_at": 1700000000.0, "resolved": False, "resolved_at": None,
+            }]
+            first._persist_connection_history()
+            second = self.make_client(history_path=path)
+            self.assertEqual(second.diagnostics()["subscription_revocations"], [{
+                "family": "channel_follows", "type": "channel.follow",
+                "status": "authorization_revoked", "recovery_action": "reauthorize_account",
+                "received_at": 1700000000.0, "resolved": False, "resolved_at": None,
+            }])
+            second._subscription_revocations[0]["resolved"] = True
+            second._subscription_revocations[0]["resolved_at"] = 1700000100.0
+            second._persist_connection_history()
+            third = self.make_client(history_path=path)
+            restored = third.diagnostics()["subscription_revocations"]
+            self.assertIs(restored[0]["resolved"], True)
+            self.assertEqual(restored[0]["resolved_at"], 1700000100.0)
+            self.assertEqual(json.loads(path.read_text())["schema_version"], 9)
 
     def test_connection_history_survives_client_recreation(self):
         import json
