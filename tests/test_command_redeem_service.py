@@ -135,6 +135,22 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["provider_redemption_id"], "redemption-1")
         self.assertEqual(service.queue.size, 0)
 
+    def test_normalized_twitch_reward_rejects_malformed_redeemer_login(self):
+        service = NativeDispatchService()
+        profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",
+                                display_name="Hydrate", template="Hydrate!")
+        event = SimpleNamespace(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="12345", account_id="12345", delivery_id="delivery-invalid-redeemer-login",
+            data={"broadcaster_user_id": "12345", "redemption_id": "redemption-invalid-login",
+                  "user_id": "23456", "user_login": "bad login", "user_name": "Viewer",
+                  "user_input": "", "redeemed_at": "",
+                  "reward": {"id": "42000", "title": "Hydrate", "cost": 100}},
+        )
+        self.assertEqual(service.submit_normalized_twitch_event(event, [profile]),
+                         (False, "invalid_redeemer_identity"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_normalized_twitch_reward_redacts_redeemer_display_name(self):
         service = NativeDispatchService()
         profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",

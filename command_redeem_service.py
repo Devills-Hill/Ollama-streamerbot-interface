@@ -803,6 +803,8 @@ class NativeDispatchService:
                     or any(ord(char) < 32 or ord(char) == 127
                            or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
                 return False, error
+        if redeemer_login and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", redeemer_login):
+            return False, "invalid_redeemer_identity"
         if redeemed_at:
             try:
                 parsed_redeemed_at = datetime.fromisoformat(
@@ -830,7 +832,7 @@ class NativeDispatchService:
             "user_id": redeemer_id,
             "user": _normalize_untrusted_input(redeemer_name),
             "redeemer_user_id": redeemer_id,
-            "redeemer_login": " ".join(redeemer_login.strip().split()),
+            "redeemer_login": redeemer_login.casefold(),
             "redeemer_display_name": _normalize_untrusted_input(redeemer_name),
             "redeemed_at": redeemed_at,
             "input": _normalize_untrusted_input(user_input),

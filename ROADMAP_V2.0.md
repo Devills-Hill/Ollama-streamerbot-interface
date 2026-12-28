@@ -5963,3 +5963,7 @@
 ### Native Twitch redemption event identity context
 - Reward dispatch now exposes the normalized channel.reward_redemption event type and canonical Twitch reward-definition ID alongside the existing redemption delivery identity, redeemer and reward metadata.
 - Added the canonical reward resource ID to both live and preview AI context allowlists, with service/runtime assertions covering the real normalized event path. Tests added; not executed in this remote GitHub editing session.
+
+### Native Twitch redeemer identity validation
+- Tightened the reward dispatch boundary to accept only Twitch-compatible redeemer logins (1–25 ASCII letters, digits or underscores) when a login is supplied, and normalize accepted logins to lowercase before templates/history/AI context.
+- Added a regression test proving malformed normalized redemption logins are rejected before queue admission. Test added; not executed in this remote GitHub editing session.
