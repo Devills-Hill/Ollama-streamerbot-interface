@@ -666,9 +666,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             config["user_id"] = user_id
 
         if kind == "twitch.chat.message.delete":
-            message_id = _bounded_text(config.get("message_id"), "Twitch chat message ID", 32)
-            if re.fullmatch(r"[0-9]{1,32}", message_id) is None:
-                raise ValueError("Twitch chat message ID must contain 1-32 ASCII digits.")
+            message_id = _bounded_text(config.get("message_id"), "Twitch chat message ID", 256)
+            if any(ord(char) < 33 or ord(char) == 127 for char in message_id):
+                raise ValueError("Twitch chat message ID must not contain whitespace or control characters.")
             if set(config) != {"message_id"}:
                 raise ValueError("Twitch chat deletion accepts only a message ID.")
             config["message_id"] = message_id
