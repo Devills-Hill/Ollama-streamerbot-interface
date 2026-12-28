@@ -1681,6 +1681,32 @@ class TwitchEventSubTests(unittest.TestCase):
                 frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
             )
 
+    def test_chat_notification_rejects_custom_role_badge_containers_and_fields(self):
+        class BadgeDict(dict):
+            def get(self, key, default=None):
+                raise AssertionError("custom badge mapping must not be inspected")
+
+        class BadgeList(list):
+            pass
+
+        class BadgeString(str):
+            pass
+
+        cases = (
+            BadgeList([{"set_id": "moderator", "id": "1"}]),
+            [BadgeDict({"set_id": "moderator", "id": "1"})],
+            [{"set_id": BadgeString("moderator"), "id": "1"}],
+            [{"set_id": "moderator", "id": BadgeString("1")}],
+        )
+        for badges in cases:
+            with self.subTest(badges_type=type(badges).__name__):
+                frame = self.frame()
+                frame["payload"]["event"]["badges"] = badges
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
+
     def test_chat_notification_requires_real_message_id_separate_from_delivery_id(self):
         frame = self.frame()
         frame["payload"]["event"].pop("message_id")
