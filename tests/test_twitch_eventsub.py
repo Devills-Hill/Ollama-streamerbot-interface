@@ -2631,6 +2631,24 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(self.client.optional_subscription_status["follows"]["reason"], "subscription_revoked")
         self.assertEqual(self.client.optional_subscription_status["raids"]["status"], "enabled")
 
+    def test_automod_revocation_degrades_only_automod_message_family(self):
+        self.client.optional_subscription_status = {
+            "automod_messages": {"status": "enabled", "reason": ""},
+            "moderation": {"status": "enabled", "reason": ""},
+        }
+        frame = {
+            "metadata": {"message_id": "revoke-automod-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "automod.message.hold", "status": "authorization_revoked"
+            }},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(
+            self.client.optional_subscription_status["automod_messages"]["status"], "unavailable")
+        self.assertEqual(
+            self.client.optional_subscription_status["automod_messages"]["reason"], "subscription_revoked")
+        self.assertEqual(self.client.optional_subscription_status["moderation"]["status"], "enabled")
+
     def test_beta_maintenance_revocation_records_time_and_schedules_optional_retry(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
