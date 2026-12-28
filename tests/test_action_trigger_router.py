@@ -1617,6 +1617,25 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             if notice_type != "pay_it_forward":
                 self.assertEqual(router.route(event, [other]), [], notice_type)
 
+    def test_extended_notice_types_pass_runtime_filter_validation(self):
+        router = NativeActionTriggerRouter()
+        for notice_type in (
+            "unraid", "announcement", "bits_badge_tier", "charity_donation",
+            "watch_streak", "modiversary", "gifted_drops_summary", "raid",
+            "shared_chat_announcement", "shared_chat_modiversary",
+            "shared_chat_gifted_drops_summary",
+        ):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.chat.notification",
+                channel_id="100", actor_id="200", occurred_at="2026-12-28T12:00:00Z",
+                delivery_id="extended-" + notice_type,
+                data={"broadcaster_user_id": "100", "notice_type": notice_type, "notice_data": {}},
+            )
+            configured = action("extended", "channel.chat.notification",
+                                config={"notice_types": [notice_type]})
+            self.assertEqual([item[0] for item in router.route(event, [configured])],
+                             ["extended"], notice_type)
+
     def test_chat_notification_action_variables_read_normalized_notice_data(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
