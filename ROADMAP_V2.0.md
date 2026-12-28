@@ -5606,3 +5606,8 @@
 ### Twitch localhost OAuth callback resolution consistency
 - Fixed the callback handler to resolve the same localhost redirect URI from the validated local request Host when no explicit override is configured, matching the authorization-start flow.
 - Updated the successful callback integration test to exercise the blank-override localhost path. Tests not executed in this remote editing session.
+
+
+### Commands & Redeems retry-safety visibility
+- Profile-list diagnostics now show the backend's bounded retry-safety classification (safe after repair, manual review before retry, or no retry required). This makes the distinction between pre-delivery failures and potentially side-effecting handler failures visible without requiring operators to open each profile or infer safety from raw outcome codes.
+- Existing diagnostic guidance remains available in the profile row tooltip. Browser verification was not run in this remote editing session.
