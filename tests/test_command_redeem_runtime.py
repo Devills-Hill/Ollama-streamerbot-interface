@@ -129,8 +129,8 @@ class DispatchGateTests(unittest.TestCase):
                 self.assertEqual(calls, [])
 
     def test_all_supported_permission_policies_reach_authorizer(self):
-        gate = DispatchGate()
         for permission in ("everyone", "subscriber", "vip", "moderator", "broadcaster"):
+            gate = DispatchGate()
             calls = []
             result = gate.evaluate(
                 profile(permission=permission), {"user_id": "viewer"},
