@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce consistency of partial-recovery metadata
+
+- Overflow recovery summaries now reject non-empty `partial_reasons` unless `partial` is explicitly true. This prevents contradictory summaries from being accepted as complete merely because the top-level reason says completed.
+- Added regression coverage for a completed result with `partial: false` and a non-empty partial-reason list. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Degrade health for malformed Helix counters
 
 - Helix reconciliation result validation now distinguishes a valid empty summary from malformed known counters. Boolean, negative, oversized, or non-integer counter values invalidate the summary and mark the reconciliation cycle degraded instead of silently omitting the field and reporting success.
