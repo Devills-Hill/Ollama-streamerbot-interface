@@ -5709,17 +5709,19 @@ class TwitchEventSubWebSocketClient:
             required_chat_spec = copy.deepcopy(spec_record)
             if retry.get("status") not in {"manual_pending", "scheduled"}:
                 return
-            try:
-                now = self._clock()
-                if (isinstance(now, bool) or not isinstance(now, (int, float))
-                        or not math.isfinite(now)):
-                    return
-            except Exception:
+        # The injected clock is host code. Sample it without the status lock,
+        # then fence the snapshot before claiming the recovery slot.
+        try:
+            now = self._clock()
+            if (isinstance(now, bool) or not isinstance(now, (int, float))
+                    or not math.isfinite(now)):
                 return
-            # The injected clock is a callback boundary: an operator or test
-            # hook may have replaced the retry while it ran. Never claim over
-            # a newer request using the stale snapshot above.
-            if (self._required_chat_retry_state is not retry_record
+        except Exception:
+            return
+        with self._status_lock:
+            if (self._stop.is_set() or session_id != self._session_id
+                    or session_generation != self._session_generation
+                    or self._required_chat_retry_state is not retry_record
                     or self._required_chat_spec is not spec_record):
                 return
             if not self._retry_deadline_reached(now, retry, 0.0):
