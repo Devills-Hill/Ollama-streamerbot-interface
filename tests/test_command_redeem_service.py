@@ -142,6 +142,36 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(store.calls[0]["redemption_id"], "redemption-1")
         self.assertEqual(store.calls[0]["status"], "fulfilled")
 
+    def test_reward_status_sync_rejects_custom_reward_identity_types(self):
+        class RewardDict(dict):
+            pass
+        class RewardString(str):
+            pass
+
+        class StatusStore:
+            def __init__(self):
+                self.calls = []
+            def apply_update(self, **kwargs):
+                self.calls.append(kwargs)
+                return "applied"
+
+        cases = [
+            (RewardDict({"id": "42000"}), {"channel": "12345",
+             "provider_redemption_id": "redemption-typed", "status": "fulfilled"}),
+            ({"id": RewardString("42000")}, {"channel": "12345",
+             "provider_redemption_id": "redemption-typed", "status": "fulfilled"}),
+            ({"id": "42000"}, {"channel": RewardString("12345"),
+             "provider_redemption_id": "redemption-typed", "status": "fulfilled"}),
+        ]
+        for reward, context in cases:
+            with self.subTest(reward=type(reward), channel=type(context["channel"])):
+                store = StatusStore()
+                self.assertEqual(NativeDispatchService().sync_twitch_reward_status(
+                    "status-typed", reward, context, store),
+                    (False, "invalid_reward") if type(reward) is not dict
+                    else (False, "account_identity_missing"))
+                self.assertEqual(store.calls, [])
+
     def test_normalized_twitch_event_router_fails_closed(self):
         service = NativeDispatchService()
         base = dict(provider="twitch", platform="twitch",
