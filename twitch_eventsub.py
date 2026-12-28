@@ -3332,6 +3332,7 @@ class TwitchEventSubWebSocketClient:
                         or delivery_id in seen_delivery_ids
                         or not isinstance(fingerprint, str) or len(fingerprint) != 64
                         or any(char not in "0123456789abcdef" for char in fingerprint)
+                        or fingerprint != hashlib.sha256(delivery_id.encode("utf-8")).hexdigest()
                         or not isinstance(event, dict)):
                     raise ValueError("invalid_record")
                 encoded_event = json.dumps(event, separators=(",", ":"), allow_nan=False).encode("utf-8")
