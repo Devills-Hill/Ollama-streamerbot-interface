@@ -5799,3 +5799,7 @@
 ### HTTPS Twitch OAuth callback host validation
 - Corrected browser OAuth start default-port comparison so HTTPS callbacks without explicit ports use 443 rather than HTTP port 80, while retaining same-host/port enforcement.
 - Added a focused HTTP integration regression test for an HTTPS localhost callback with an omitted port. Test added; not executed in this remote GitHub editing session.
+
+### Broadcaster authorization control
+- Removed status-based disabling of the broadcaster Connect action so the operator can explicitly authorize or reauthorize the broadcaster account at any time. The authorized identity remains the source for automatic channel-ID population.
+- Browser interaction verification remains pending.
