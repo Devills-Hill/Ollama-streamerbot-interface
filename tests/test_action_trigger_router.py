@@ -1664,11 +1664,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             occurred_at="2026-12-28T12:00:00Z", delivery_id="notice-gift-roles",
             data={"broadcaster_user_id": "100", "notice_type": "sub_gift",
                   "notice_data": {
-                      "subscription": {"sub_tier": "1000", "is_gift": True},
-                      "subscriber": {"userId": "recipient-1", "userLogin": "recipient",
-                                     "userName": "Recipient"},
-                      "gifter": {"userId": "gifter-7", "userLogin": "gifter",
-                                 "userName": "Gift Sender"},
+                      "sub_gift": {"sub_tier": "1000", "is_gift": True,
+                                   "recipient_user_id": "recipient-1",
+                                   "recipient_user_login": "recipient",
+                                   "recipient_user_name": "Recipient",
+                                   "gifter_user_id": "gifter-7",
+                                   "gifter_user_login": "gifter",
+                                   "gifter_user_name": "Gift Sender"},
                   }},
         )
         self.assertTrue(router._matches({
