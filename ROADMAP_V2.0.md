@@ -3737,3 +3737,9 @@
 ## 2026-12-28 — Guarantee Native Action root-scope cleanup
 
 - Root-owned execution-budget and stop-flow metadata are now released from a `finally` block. Unexpected failures escaping sequence processing become a bounded failed result instead of leaving stale invocation state attached to a reusable context. Added a focused cleanup regression. Test added, not executed.
+
+
+## 2026-12-28 — Reset root Native Action loop-control scope
+
+- Root action invocations now begin with fresh loop-control frames and clear that root-owned state on every exit. Reusing an execution context cannot inherit stale `break`/`continue` signals from a previous or aborted run.
+- Added focused tests for stale-frame isolation and cleanup after unexpected sequence failure. Tests added, not executed.
