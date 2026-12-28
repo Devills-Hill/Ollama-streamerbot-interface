@@ -5241,6 +5241,34 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             "retried": 0, "pending": 1, "reason": "session_not_ready",
         })
 
+    def test_manual_notification_retry_uses_its_own_pending_snapshot(self):
+        client = self.make_client()
+        key = "delivery-snapshot"
+        client._notification_pending_admissions[key] = (
+            {"data": {"message": "queued"}}, hashlib.sha256(key.encode()).hexdigest(),
+        )
+        with client._status_lock:
+            client._session_id = "session"
+            client._session_generation = 6
+            client._session_ready = True
+        original = client._retry_pending_notification_admissions
+
+        def run_retry(**kwargs):
+            result = original(**kwargs)
+            with client._notification_lock:
+                client._notification_pending_admissions["concurrent"] = (
+                    {"data": {"message": "later"}}, "b" * 64,
+                )
+            return result
+
+        client._retry_pending_notification_admissions = run_retry
+        client.on_event = Mock(return_value=True)
+        result = client.retry_pending_notification_admissions()
+        self.assertEqual(result["retried"], 1)
+        self.assertEqual(result["pending"], 0)
+        self.assertEqual(result["reason"], "completed")
+        self.assertIn("concurrent", client._notification_pending_admissions)
+
     def test_manual_notification_retry_uses_its_own_batch_outcome(self):
         client = self.make_client()
         key = "delivery-one"
