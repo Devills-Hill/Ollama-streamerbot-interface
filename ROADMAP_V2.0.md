@@ -5188,3 +5188,9 @@
 
 - Added `channel.guest_star` to the validated native Action trigger allowlist. Runtime matching and the trigger catalogue already supported Guest Star session begin/end, guest updates and settings updates, but definition persistence rejected the type, preventing users from saving the trigger through the Actions workflow.
 - Existing Guest Star scope and moderator authorization requirements remain unchanged. Focused tests were not run in this remote GitHub editing session; backend health was confirmed by the operator before this change.
+
+## 2026-12-28 — Explicit Twitch ban and timeout Action flags
+
+- Twitch `channel.ban` Actions now expose `userBanned` and derive `isTimeout` from the validated `is_permanent` field; permanent bans expose false and temporary bans true.
+- Twitch `channel.unban` Actions expose `userUnbanned` without fabricating ban permanence or timeout context.
+- Added regression coverage for temporary bans, permanent bans and unbans. Tests added; not executed.
