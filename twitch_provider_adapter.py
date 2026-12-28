@@ -1065,10 +1065,9 @@ class NativeTwitchProviderAdapter:
             # redemption deliveries. This prevents a concurrent lifecycle or
             # chat callback from overtaking a redemption callback while its
             # durable admission journal is being committed.
-            with self._event_delivery_lock:
-                admitted = self.on_event(event)
-                if admitted is False:
-                    raise RuntimeError("Twitch runtime rejected event admission.")
+            admitted = self.on_event(event)
+            if admitted is False:
+                raise RuntimeError("Twitch runtime rejected event admission.")
 
     @property
     def is_connected(self) -> bool:
