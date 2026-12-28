@@ -1858,8 +1858,13 @@ class NativeTwitchProviderAdapter:
                     return
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
+                    # Make stop publication and cycle accounting atomic. A
+                    # disconnect that wins this lock discards the in-flight
+                    # result rather than recording a completed run afterward.
+                    if self._redemption_reconcile_stop.is_set():
+                        return
                     health = self._redemption_reconcile_health
-                    stopping = self._redemption_reconcile_stop.is_set()
+                    stopping = False
                     failures = (
                         min(1_000_000_000, health["consecutive_failures"] + 1)
                         if recovery_issues else 0
@@ -1891,8 +1896,12 @@ class NativeTwitchProviderAdapter:
             except Exception as exc:
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
+                    # Exceptions raised by callbacks after disconnect begins
+                    # are shutdown fallout, not a failed reconciliation cycle.
+                    if self._redemption_reconcile_stop.is_set():
+                        return
                     health = self._redemption_reconcile_health
-                    stopping = self._redemption_reconcile_stop.is_set()
+                    stopping = False
                     failures = min(1_000_000_000, health["consecutive_failures"] + 1)
                     wait_seconds = min(
                         3600,
