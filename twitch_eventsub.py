@@ -6650,72 +6650,81 @@ class TwitchEventSubWebSocketClient:
             # reaching its consumer.
             retry_timestamp = None
         should_persist = False
-        with self._notification_lock:
-            with self._status_lock:
-                if (self._stop.is_set() or self._session_id != session_id
-                        or self._session_generation != session_generation):
-                    return (0, "shutdown_requested", len(self._notification_pending_admissions)) if include_outcome else 0
-            if self._notification_retry_active:
-                pending = len(self._notification_pending_admissions)
-                return (0, "retry_in_progress", pending) if include_outcome else 0
-            self._notification_retry_active = True
-            try:
-                retried = 0
-                # Bound callback work per socket turn so a full recovery queue
-                # cannot monopolize the reader or delay keepalive processing.
-                pending_batch = list(self._notification_pending_admissions.items())[
-                    :self._notification_pending_admission_batch_size]
-                self._notification_retry_last_outcome = "idle"
-                callback_error_seen = False
-                for delivery_key, (event, fingerprint) in pending_batch:
-                    # A callback may synchronously request provider shutdown or
-                    # replace the active session. Finish accounting for the
-                    # callback already in flight, but do not begin another one.
-                    with self._status_lock:
-                        if (self._stop.is_set() or self._session_id != session_id
-                                or self._session_generation != session_generation):
-                            break
-                    self._notification_retry_attempts += 1
-                    self._notification_retry_last_attempt_at = retry_timestamp
-                    try:
-                        # Consumer code receives a disposable copy. The queued
-                        # payload remains immutable across explicit rejections.
-                        callback_event = _deserialize_pending_event(event)
-                        admitted = self.on_event(callback_event)
-                    except Exception:
-                        # Exceptions have ambiguous side effects; never retry them.
-                        self._notification_pending_admissions.pop(delivery_key, None)
-                        self._notification_callback_errors += 1
-                        self._notification_rejected += 1
-                        self._notification_retry_last_outcome = "callback_error"
-                        callback_error_seen = True
-                        # Suppress provider duplicates rather than invoking an
-                        # ambiguously completed callback a second time.
-                        self._remember_notification_delivery(delivery_key, fingerprint)
+        try:
+            with self._notification_lock:
+                with self._status_lock:
+                    if (self._stop.is_set() or self._session_id != session_id
+                            or self._session_generation != session_generation):
+                        return (0, "shutdown_requested", len(self._notification_pending_admissions)) if include_outcome else 0
+                if self._notification_retry_active:
+                    pending = len(self._notification_pending_admissions)
+                    return (0, "retry_in_progress", pending) if include_outcome else 0
+                self._notification_retry_active = True
+                try:
+                    retried = 0
+                    # Bound callback work per socket turn so a full recovery queue
+                    # cannot monopolize the reader or delay keepalive processing.
+                    pending_batch = list(self._notification_pending_admissions.items())[
+                        :self._notification_pending_admission_batch_size]
+                    self._notification_retry_last_outcome = "idle"
+                    callback_error_seen = False
+                    for delivery_key, (event, fingerprint) in pending_batch:
+                        # A callback may synchronously request provider shutdown or
+                        # replace the active session. Finish accounting for the
+                        # callback already in flight, but do not begin another one.
+                        with self._status_lock:
+                            if (self._stop.is_set() or self._session_id != session_id
+                                    or self._session_generation != session_generation):
+                                break
+                        self._notification_retry_attempts += 1
+                        self._notification_retry_last_attempt_at = retry_timestamp
+                        try:
+                            # Consumer code receives a disposable copy. The queued
+                            # payload remains immutable across explicit rejections.
+                            callback_event = _deserialize_pending_event(event)
+                            admitted = self.on_event(callback_event)
+                        except Exception:
+                            # Exceptions have ambiguous side effects; never retry them.
+                            should_persist = True
                         should_persist = True
-                        continue
-                    if admitted is False:
-                        self._notification_retry_last_outcome = "backpressured"
-                        break
                     self._notification_pending_admissions.pop(delivery_key, None)
-                    self._notification_admitted += 1
-                    self._notification_retry_admitted += 1
-                    self._notification_retry_last_success_at = retry_timestamp
-                    self._notification_retry_last_outcome = "admitted"
-                    self._remember_notification_delivery(delivery_key, fingerprint)
-                    retried += 1
-                    should_persist = True
-                if callback_error_seen and self._notification_retry_last_outcome != "backpressured":
-                    self._notification_retry_last_outcome = "callback_error"
-                batch_outcome = self._notification_retry_last_outcome
-                batch_pending = len(self._notification_pending_admissions)
+                            self._notification_callback_errors += 1
+                            self._notification_rejected += 1
+                            self._notification_retry_last_outcome = "callback_error"
+                            callback_error_seen = True
+                            # Suppress provider duplicates rather than invoking an
+                            # ambiguously completed callback a second time.
+                            self._remember_notification_delivery(delivery_key, fingerprint)
+                            should_persist = True
+                            continue
+                        if admitted is False:
+                            self._notification_retry_last_outcome = "backpressured"
+                            break
+                        self._notification_pending_admissions.pop(delivery_key, None)
+                        self._notification_admitted += 1
+                        self._notification_retry_admitted += 1
+                        self._notification_retry_last_success_at = retry_timestamp
+                        self._notification_retry_last_outcome = "admitted"
+                        self._remember_notification_delivery(delivery_key, fingerprint)
+                        retried += 1
+                        should_persist = True
+                    if callback_error_seen and self._notification_retry_last_outcome != "backpressured":
+                        self._notification_retry_last_outcome = "callback_error"
+                    batch_outcome = self._notification_retry_last_outcome
+                    batch_pending = len(self._notification_pending_admissions)
+        
+                finally:
+                    self._notification_retry_active = False
+            # History persistence can acquire status/history locks and touch the
+            # configured store. Never perform it while holding the admission lock.
+            if should_persist:
+                self._persist_connection_history()
     
-            finally:
-                self._notification_retry_active = False
-        # History persistence can acquire status/history locks and touch the
-        # configured store. Never perform it while holding the admission lock.
-        if should_persist:
-            self._persist_connection_history()
+        finally:
+            # Persist even when internal dedupe/accounting raises after the
+            # callback decision has already removed a queued delivery.
+            if should_persist:
+                self._persist_connection_history()
         if include_outcome:
             return retried, batch_outcome, batch_pending
         return retried
