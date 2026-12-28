@@ -4128,3 +4128,10 @@
 
 - Moved exact registry/status/retry-state validation ahead of family membership checks in the operator retry API, preventing malformed registry objects from receiving selector operations.
 - Added a hostile-membership regression case alongside the existing retry-state validation coverage. Tests not executed.
+
+
+## 2026-12-28 — Bound optional EventSub recovery batches
+
+- The optional recovery scheduler now accepts only exact integer batch limits from 1 through 16 and returns before reading scheduler state or invoking the clock for invalid limits.
+- Removed late integer coercion from the scheduler's completion boundary.
+- Added regression coverage for bool, out-of-range, float, string and integer-subclass limits. Tests not executed.
