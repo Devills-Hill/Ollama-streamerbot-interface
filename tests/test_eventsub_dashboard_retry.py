@@ -43,7 +43,7 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
     def test_revocation_rows_render_live_retry_state_and_outcome(self):
         for value in (
             "Not queued", "Scheduled", "Queued", "Running", "Blocked",
-            "Attempts exhausted", "Stopped", "last " + "retryLast",
+            "Attempts exhausted", "Stopped", "last ", "retryLast",
             "item.retry.attempts", "item.retry.last.outcome",
         ):
             self.assertIn(value, self.health_source)
