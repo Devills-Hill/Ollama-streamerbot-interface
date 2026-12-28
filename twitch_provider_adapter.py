@@ -796,6 +796,9 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         supplied_gift_flag = data.get("is_gift")
         if supplied_gift_flag is not None and not isinstance(supplied_gift_flag, bool):
             raise ValueError("Normalized Twitch subscription event has an invalid is_gift flag.")
+        if (event.event_type == "channel.subscription.gift"
+                and supplied_gift_flag is False):
+            raise ValueError("Twitch subscription gift event cannot be marked as non-gift.")
         subscription["is_gift"] = (
             True if event.event_type == "channel.subscription.gift"
             else supplied_gift_flag if supplied_gift_flag is not None else False
@@ -803,8 +806,6 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         subscription["is_upgrade"] = False
         if event.event_type == "channel.subscription.gift":
             subscription["gifter_user_id"] = data.get("user_id")
-        elif data.get("is_gift") is True:
-            subscription["subscriber_user_id"] = data.get("user_id")
         else:
             subscription["subscriber_user_id"] = data.get("user_id")
         actor_identity = _runtime_actor_identity(event, data.get("user_id"))
