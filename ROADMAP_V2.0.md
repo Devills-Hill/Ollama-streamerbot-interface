@@ -1,3 +1,8 @@
+## 2026-12-28 — Automatically retry durable Twitch redemption journal
+
+- Integrated the bounded durable redemption-delivery journal retry into the existing periodic reconciliation worker. Pending records are retried alongside EventSub queue and overflow recovery, without requiring an operator to open the dashboard; unresolved journal entries keep reconciliation health degraded for visibility.
+- Retry work remains bounded by the store's 1,024-record batch limit and respects provider shutdown boundaries. Code updated; automated tests and live Twitch verification have not been run.
+
 ## 2026-12-28 — Return Twitch OAuth directly to the dashboard
 
 - Successful, denied and failed Twitch callbacks now return the browser to the dashboard rather than leaving a JSON response page. The dashboard displays the outcome and refreshes the account connection statuses.
