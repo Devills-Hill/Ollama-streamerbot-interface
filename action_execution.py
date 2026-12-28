@@ -2941,7 +2941,10 @@ class ActionExecutionEngine:
                         if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,63}", step_id):
                             published[f"step.{step_id}.result"] = outcome.result
                         context.variables.set_many(published)
-                    except (TypeError, ValueError):
+                    except (TypeError, ValueError, RecursionError):
+                        # Cyclic/deep containers can exhaust Python recursion
+                        # during JSON validation; treat them as invalid data,
+                        # not as an executor crash.
                         status, message = ActionExecutionStatus.FAILED, "Sub-action returned an invalid result value."
                     else:
                         status, message = ActionExecutionStatus.COMPLETED, None
