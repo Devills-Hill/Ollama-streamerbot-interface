@@ -1521,6 +1521,34 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             request.assert_not_called()
             self.assertEqual(adapter._redemption_reconcile_item_cursors, {})
 
+    def test_reconciliation_accepts_read_only_redemption_grant(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="read-only-redemption",
+                reward_id="456", status="unfulfilled", delivery_id="read-only-seed",
+            )
+            class ReadOnlyBroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+            adapter.broadcaster_oauth = ReadOnlyBroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": [{
+                "id": "read-only-redemption", "status": "FULFILLED",
+                "reward": {"id": "456"},
+            }]}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                result = adapter.reconcile_reward_redemptions()
+            self.assertEqual(result["reconciled"], 1)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "read-only-redemption")["status"], "fulfilled")
+
     def test_reward_selection_rotates_across_restart(self):
         import json
         with tempfile.TemporaryDirectory() as root:
