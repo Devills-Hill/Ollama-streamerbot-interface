@@ -301,6 +301,31 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertFalse(call["allow_redirects"])
         self.assertTrue(self.session.response.closed)
 
+    def test_create_poll_normalizes_choices_and_validates_acknowledgement_identity(self):
+        self.session.response = FakeResponse(status=200, payload={"data": [{
+            "id": "poll_123", "broadcaster_id": "123", "title": "Choose",
+            "choices": [{"title": "A"}, {"title": "B"}], "status": "ACTIVE"}]})
+        result = self.client.create_poll("123", " Choose ", [" A ", "B"], 90, "token")
+        self.assertEqual(result["poll_id"], "poll_123")
+        self.assertEqual(self.session.calls[0][2]["json"]["choices"],
+                         [{"title": "A"}, {"title": "B"}])
+        self.assertTrue(self.session.response.closed)
+
+    def test_create_poll_rejects_malformed_acknowledgement_and_token(self):
+        for poll_id, status in (("bad/id", "ACTIVE"), ("x" * 129, "ACTIVE"),
+                                ("poll-1", "UNKNOWN"), ("poll-1", None)):
+            with self.subTest(poll_id=poll_id, status=status):
+                self.session.response = FakeResponse(status=200, payload={"data": [{
+                    "id": poll_id, "broadcaster_id": "123", "title": "Choose",
+                    "choices": [{"title": "A"}, {"title": "B"}], "status": status}]})
+                with self.assertRaises(TwitchHelixMutationUnknownError):
+                    self.client.create_poll("123", "Choose", ["A", "B"], 90, "token")
+                self.assertTrue(self.session.response.closed)
+        for token in ("bad token", "bad\\ntoken", "token\\x7f", "tökén"):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.create_poll("123", "Choose", ["A", "B"], 90, token)
+        self.assertEqual(len(self.session.calls), 4)
+
     def test_create_poll_rejects_bad_input_and_marks_ambiguous_server_failure(self):
         for args in (("bad", "x", ["A", "B"], 60), ("123", "x", ["A"], 60),
                      ("123", "x", ["A", "A"], 60), ("123", "x", ["A", "B"], 14)):
