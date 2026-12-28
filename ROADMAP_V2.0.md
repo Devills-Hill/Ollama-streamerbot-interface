@@ -1,3 +1,10 @@
+## 2026-12-28 — Add positional chat-command argument defaults
+
+- Chat-command triggers can configure up to 20 positional defaults using `positional_argument_defaults`.
+- Action context exposes `resolvedPositionalArguments`, the indexes filled by defaults, and the number of supplied positional arguments. Explicit positional values always win.
+- Defaults from multiple matched command triggers merge by index; the first configured default wins for each index.
+- Added router and definition-validation regression tests. Tests added; not executed.
+
 ## 2026-12-28 — Add named chat-command argument defaults
 
 - Chat-command triggers can declare bounded `named_argument_defaults` for optional named parameters.
