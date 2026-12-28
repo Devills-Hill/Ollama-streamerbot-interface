@@ -5015,11 +5015,50 @@ class TwitchEventSubWebSocketClient:
                             if outcome_status in {
                                 "matched", "created", "matched_after_conflict",
                             }:
-                                confirmed = state.get("matched") or state.get("created") or []
-                                if state.get("missing") or len(confirmed) != 1:
+                                matched_records = state.get("matched", [])
+                                created_records = state.get("created", [])
+                                missing_records = state.get("missing", [])
+                                if (missing_records or len(matched_records) + len(created_records) != 1):
                                     raise TwitchEventSubError(
-                                        "Optional EventSub subscription was not confirmed."
+                                        "Optional EventSub subscription was not uniquely confirmed."
                                     )
+                                subscription_id = matches[0].get("subscription_id")
+                                if type(subscription_id) is not str or not subscription_id:
+                                    raise TwitchEventSubError(
+                                        "Optional EventSub subscription identity is malformed."
+                                    )
+                                if outcome_status == "matched":
+                                    if len(matched_records) != 1 or created_records:
+                                        raise TwitchEventSubError(
+                                            "Optional EventSub matched record is inconsistent."
+                                        )
+                                    record = matched_records[0]
+                                    if type(record) is not dict:
+                                        raise TwitchEventSubError(
+                                            "Optional EventSub matched record is malformed."
+                                        )
+                                    record_desired = record.get("desired")
+                                    if (type(record_desired) is not dict
+                                            or record_desired.get("type") != desired["type"]
+                                            or record_desired.get("version") != desired["version"]
+                                            or type(record_desired.get("condition")) is not dict
+                                            or record_desired.get("condition") != desired["condition"]
+                                            or record.get("subscription_id") != subscription_id
+                                            or record.get("status") != "enabled"):
+                                        raise TwitchEventSubError(
+                                            "Optional EventSub matched record does not match the requested subscription."
+                                        )
+                                else:
+                                    if len(created_records) != 1 or matched_records:
+                                        raise TwitchEventSubError(
+                                            "Optional EventSub created record is inconsistent."
+                                        )
+                                    record = created_records[0]
+                                    if (type(record) is not dict
+                                            or record.get("subscription_id") != subscription_id):
+                                        raise TwitchEventSubError(
+                                            "Optional EventSub created record does not match the confirmed outcome."
+                                        )
                                 value[event_type] = {"status": "enabled"}
                                 break
                             if outcome_status == "missing" and attempt == 0:
