@@ -516,8 +516,12 @@ async function loadRedemptions(rewardId, requestedCursor){
   filterWrap.append(refresh,exportPage,exportAll,refreshed);panel.append(filterWrap);
   const selected=new Set();
   const toolbar=document.createElement("div");toolbar.className="grid";toolbar.style.margin="8px 0";
-  const searchWrap=document.createElement("label");searchWrap.textContent="Search this page ";
-  const search=document.createElement("input");search.type="search";search.placeholder="Username or redemption text";search.autocomplete="off";searchWrap.append(search);
+  const searchWrap=document.createElement("label");searchWrap.textContent="Search current page ";
+  const search=document.createElement("input");search.type="search";search.placeholder="Username, login or redemption text";search.autocomplete="off";
+  search.setAttribute("aria-label","Search redemptions on the current page");searchWrap.append(search);
+  const searchCount=document.createElement("span");searchCount.className="muted";searchCount.setAttribute("aria-live","polite");searchCount.textContent=items.length+" redemptions on this page";
+  const clearSearch=document.createElement("button");clearSearch.type="button";clearSearch.className="secondary";clearSearch.textContent="Clear search";clearSearch.disabled=true;
+  clearSearch.onclick=()=>{search.value="";applySearch();search.focus();};
   const selectVisible=document.createElement("button");selectVisible.type="button";selectVisible.className="secondary";selectVisible.textContent="Select visible";
   const fulfilSelected=document.createElement("button");fulfilSelected.type="button";fulfilSelected.className="secondary";fulfilSelected.textContent="Fulfil selected";fulfilSelected.disabled=redemptionStatus!=="UNFULFILLED";
   const cancelSelected=document.createElement("button");cancelSelected.type="button";cancelSelected.className="secondary";cancelSelected.textContent="Cancel selected";cancelSelected.disabled=redemptionStatus!=="UNFULFILLED";
@@ -525,8 +529,17 @@ async function loadRedemptions(rewardId, requestedCursor){
   toolbar.append(searchWrap,selectVisible,fulfilSelected,cancelSelected,selectionLabel);panel.append(toolbar);
   const rows=[];
   const updateSelection=()=>{selectionLabel.textContent=selected.size+" selected";const enabled=redemptionStatus==="UNFULFILLED"&&selected.size>0&&!busy;fulfilSelected.disabled=!enabled;cancelSelected.disabled=!enabled;};
-  const applySearch=()=>{const query=search.value.trim().toLowerCase();rows.forEach(({row,item})=>{row.hidden=!!query&&!((item.user_name+" "+item.user_login+" "+item.user_input+" "+item.redeemed_at).toLowerCase().includes(query));});};
+  const applySearch=()=>{
+   const query=search.value.trim().toLowerCase();let visible=0;
+   rows.forEach(({row,item})=>{
+    const haystack=[item.user_name,item.user_login,item.user_input,item.redeemed_at].map(value=>String(value??"")).join(" ").toLowerCase();
+    const matches=!query||haystack.includes(query);row.hidden=!matches;if(matches)visible++;
+   });
+   searchCount.textContent=query?visible+" of "+items.length+" redemptions on this page":items.length+" redemptions on this page";
+   clearSearch.disabled=!query;selectVisible.disabled=visible===0||redemptionStatus!=="UNFULFILLED";
+  };
   search.addEventListener("input",applySearch);
+  toolbar.append(searchWrap,searchCount,clearSearch);
   selectVisible.onclick=()=>{const visible=rows.filter(entry=>!entry.row.hidden);const allSelected=visible.length>0&&visible.every(entry=>selected.has(entry.item.id));visible.forEach(({item,check})=>{check.checked=!allSelected;if(allSelected)selected.delete(item.id);else selected.add(item.id);});updateSelection();};
   const runBulk=async targetStatus=>{
    const ids=Array.from(selected);if(!ids.length||busy)return;
