@@ -1741,13 +1741,17 @@ class NativeTwitchProviderAdapter:
                 # this next request just as it prevents the next recovery pass.
                 if self._redemption_reconcile_stop.is_set():
                     return
-                result = self.reconcile_reward_redemptions()
-                result = dict(result) if type(result) is dict else {"result": "invalid_reconciliation_result"}
+                raw_result = self.reconcile_reward_redemptions()
+                helix_result_valid = type(raw_result) is dict
+                result = dict(raw_result) if helix_result_valid else {
+                    "result": "invalid_reconciliation_result",
+                }
                 result.update(recovery_results)
-                # A successful Helix reconciliation does not mean all
-                # recovery work succeeded. Surface partial/failed recovery and
-                # back off so persistent admission pressure is observable.
-                recovery_issues = []
+                # A malformed Helix result is not a successful reconciliation:
+                # keep health degraded and retry with the normal bounded backoff.
+                recovery_issues = (
+                    [] if helix_result_valid else ["helix_reconciliation"]
+                )
                 overflow_result = recovery_results.get("overflow_recovery", {})
                 if (not isinstance(overflow_result, dict)
                         or overflow_result.get("partial") is True
