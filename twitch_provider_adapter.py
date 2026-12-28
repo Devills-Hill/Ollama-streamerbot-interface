@@ -2330,7 +2330,22 @@ class NativeTwitchProviderAdapter:
                 # Run bounded repair work before the authoritative Helix scan:
                 # a transient Helix failure must not starve retained EventSub
                 # delivery retries or overflow-history recovery.
+                def recover_durable_redemption_deliveries():
+                    health = self.retry_pending_redemption_recovery()
+                    pending = health.get("pending")
+                    recovered = health.get("recovered")
+                    failed = health.get("failed")
+                    if (type(pending) is not int or pending < 0
+                            or type(recovered) is not int or recovered < 0
+                            or type(failed) is not int or failed < 0):
+                        return {"reason": "invalid_recovery_result"}
+                    return {
+                        "reason": "completed" if pending == 0 and failed == 0 else "pending",
+                        "pending": pending, "retried": recovered,
+                    }
+
                 for recovery_key, recovery in (
+                    ("durable_delivery_recovery", recover_durable_redemption_deliveries),
                     ("overflow_recovery", self.recover_overflowed_reward_redemptions),
                     ("pending_delivery_recovery", self.retry_pending_eventsub_deliveries),
                 ):
@@ -2395,6 +2410,17 @@ class NativeTwitchProviderAdapter:
                             "completed", "no_recoverable_overflow",
                         }):
                     recovery_issues.append("overflow_recovery")
+                durable_result = recovery_results.get("durable_delivery_recovery", {})
+                durable_reason = (
+                    durable_result.get("reason") if type(durable_result) is dict else None
+                )
+                durable_pending = (
+                    durable_result.get("pending") if type(durable_result) is dict else None
+                )
+                if (type(durable_result) is not dict
+                        or durable_reason != "completed"
+                        or type(durable_pending) is not int or durable_pending != 0):
+                    recovery_issues.append("durable_delivery_recovery")
                 pending_result = recovery_results.get("pending_delivery_recovery", {})
                 pending_reason = (
                     pending_result.get("reason") if type(pending_result) is dict else None
