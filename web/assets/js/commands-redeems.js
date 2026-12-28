@@ -64,7 +64,7 @@ function renderRedemptionReconciliationHealth(snapshot){
  [["overflow_recovery","overflow"],["pending_delivery_recovery","pending deliveries"]].forEach(([key,label])=>{
   const item=result[key];
   if(!item||typeof item!=="object")return;
-  const reasons={completed:"completed",no_recoverable_overflow:"no recoverable overflow",drained:"drained",recovery_failed:"failed",invalid_recovery_result:"invalid result",invalid_recovery_reason:"invalid reason"};
+  const reasons={completed:"completed",no_recoverable_overflow:"no recoverable overflow",drained:"drained",recovery_failed:"failed",invalid_recovery_result:"invalid result",invalid_recovery_reason:"invalid reason",shutdown_requested:"stopped for shutdown",backpressured:"consumer backpressured",batch_limit:"batch limit reached",pending:"deliveries remain pending"};
   const reason=Object.prototype.hasOwnProperty.call(reasons,item.reason)?reasons[item.reason]:"unknown";
   const progress=key==="overflow_recovery"
    ?" · "+count(item.recovered)+" recovered / "+count(item.checked)+" checked"
