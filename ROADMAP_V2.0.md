@@ -1,3 +1,9 @@
+## 2026-12-28 — Respect anonymous Twitch community-gift identity
+
+- Anonymous community-gift batches no longer expose the event actor through generic `user` / `userName` / `userId` Action variables or gifter-specific variables.
+- Non-anonymous community gifts continue to expose the validated gifter identity and batch counts.
+- Updated regression coverage for anonymous suppression and named-gifter projection. Tests added; not executed.
+
 ## 2026-12-28 — Complete Twitch subscription-upgrade identity context
 
 - Gift-upgrade and Prime-upgrade Action events now project the subscriber and broadcaster identity fields just like other subscriber lifecycle events.
