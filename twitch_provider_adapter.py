@@ -14,7 +14,8 @@ from urllib.parse import urlencode
 import requests
 
 from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, OutboundMessage,
-                                ProviderIdentity, ProviderLifecycleState, ProviderResourceIdentity)
+                                ProviderIdentity, ProviderLifecycleState, ProviderResourceIdentity,
+                                ViewerIdentity)
 from twitch_chat_sender import TwitchChatSender
 from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient,
                              STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE,
@@ -48,6 +49,33 @@ def _runtime_actor_identity(event: NormalizedEvent, expected_user_id: str) -> di
         "account_id": identity.account_id,
         "actor_id": identity.user_id,
         "key": identity.key,
+    }
+
+
+def _runtime_notice_participant(
+    event: NormalizedEvent, notice_data: dict, role: str,
+) -> dict | None:
+    """Map a notice recipient/gifter without treating display names as identity."""
+    user_id = notice_data.get(f"{role}_user_id")
+    if not isinstance(user_id, str) or not user_id.strip():
+        return None
+    login = notice_data.get(f"{role}_user_login")
+    display_name = notice_data.get(f"{role}_user_name")
+    if login is not None and (not isinstance(login, str) or not login.strip()):
+        login = None
+    if display_name is not None and (not isinstance(display_name, str) or not display_name.strip()):
+        display_name = None
+    identity = ViewerIdentity(
+        provider="twitch", platform="twitch", account_id=event.account_id or event.channel_id,
+        user_id=user_id, login=login, display_name=display_name,
+    )
+    return {
+        "userId": user_id, "userLogin": login, "userName": display_name,
+        "identity": {
+            "provider": identity.provider, "platform": identity.platform,
+            "account_id": identity.account_id, "actor_id": identity.user_id,
+            "key": identity.key,
+        },
     }
 
 
@@ -165,6 +193,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         chatter_identity = _runtime_actor_identity(event, data.get("chatter_user_id"))
         if chatter_identity is not None:
             chatter["identity"] = chatter_identity
+        runtime_notice_data = copy.deepcopy(notice_data)
+        for role in ("recipient", "gifter"):
+            participant = _runtime_notice_participant(event, notice_data, role)
+            if participant is not None:
+                runtime_notice_data[role] = participant
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChatNotification",
             "delivery_id": event.delivery_id, "data": {
                 "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),
@@ -173,7 +206,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "notice_type": data["notice_type"], "system_message": data["system_message"],
                 "message": data.get("message"), "message_id": data.get("message_id"),
                 "color": data.get("color"), "badges": data.get("badges", []),
-                "notice_data": data.get("notice_data", {}),
+                "notice_data": runtime_notice_data,
                 "source_broadcaster": {"userId": data.get("source_broadcaster_user_id"),
                     "userLogin": data.get("source_broadcaster_user_login"), "userName": data.get("source_broadcaster_user_name")}
                     if data.get("source_broadcaster_user_id") is not None else None,
