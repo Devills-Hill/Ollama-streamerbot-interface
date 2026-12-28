@@ -3021,3 +3021,4 @@
 ## 2026-12-28 — Command output authorization regression coverage
 
 - Added a runtime-boundary regression proving native command/redeem chat can be delivered when Native Action execution is disabled, while chat output remains enabled. Updated two command-dispatch test doubles for the explicit authorization mode argument. Tests added but not executed in this remote-only workflow.
+- Commands/Redeems preview: expose Twitch Founder badge as a selectable viewer role; runtime permission policy treats founders as subscribers, so offline eligibility previews can model that real role accurately.
