@@ -4183,6 +4183,13 @@ class NativeActionTriggerRouter:
                                     "redemptionCanceled": normalized_redemption_status == "canceled",
                                 }
                                 action_arguments.update(reward_status_flags)
+                                action_arguments.update({
+                                    "redemptionIsUnfulfilled": normalized_redemption_status == "unfulfilled",
+                                    "redemptionIsFulfilled": normalized_redemption_status == "fulfilled",
+                                    "redemptionIsCanceled": normalized_redemption_status == "canceled",
+                                    "redemptionStatusIsTerminal": normalized_redemption_status in {"fulfilled", "canceled"},
+                                    "redemptionStatusNormalized": normalized_redemption_status,
+                                })
                         if event.event_type == "channel.reward_redemption":
                             action_arguments["redemptionAdded"] = True
                             action_arguments["redemptionEventType"] = "add"
