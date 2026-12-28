@@ -3132,8 +3132,12 @@ class NativeTwitchProviderAdapter:
                 "stale_ignored": 0, "unordered": 0,
                 "not_in_status_filter": 0, "missing": 0,
             }
+        # This worker only reads redemption state from Helix. Requiring the
+        # manage scope here incorrectly disables reconciliation for a valid
+        # read-only broadcaster grant; mutation endpoints enforce manage scope
+        # independently at their own boundaries.
         token = self._broadcaster_access_token(
-            {"channel:read:redemptions", "channel:manage:redemptions"},
+            {"channel:read:redemptions"},
             "The broadcaster grant lacks redemption-read authorization.",
         )
         # Resume an interrupted batch before reserving new round-robin work.
