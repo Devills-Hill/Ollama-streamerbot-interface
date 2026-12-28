@@ -2111,14 +2111,6 @@ async function disconnectTwitchOAuth(){
   await refreshTwitchOAuthStatus();
  }catch(error){status.textContent="Could not disconnect Twitch account: "+error.message;button.disabled=false}
 }
-// Capture the OAuth button before any surrounding dashboard handlers can submit or navigate.
-document.addEventListener("click",event=>{
- const target=event.target instanceof Element?event.target.closest("#twitch-oauth-connect"):null;
- if(!target)return;
- event.preventDefault();
- event.stopImmediatePropagation();
- connectTwitchOAuth(event);
-},true);
 $("twitch-oauth-refresh")?.addEventListener("click",refreshTwitchOAuthStatus);
 $("twitch-oauth-disconnect")?.addEventListener("click",disconnectTwitchOAuth);
 async function saveTwitchCredentials(){
