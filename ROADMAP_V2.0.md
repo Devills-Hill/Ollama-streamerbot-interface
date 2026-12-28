@@ -1,3 +1,7 @@
+## 2026-12-28 — Validate Twitch stream marker acknowledgements
+
+- Marker creation now validates safe marker IDs, timezone-aware creation timestamps, bounded integer positions, and returned descriptions before exposing an acknowledgement. Ambiguous accepted mutations remain explicitly non-retryable. Added focused regression tests; tests not executed.
+
 ## 2026-12-28 — Enforce live stream response semantics
 
 - Twitch Get Streams records must now explicitly identify as `live`; empty or unexpected stream types are rejected instead of being normalized as live. Added focused regression tests; tests not executed.
