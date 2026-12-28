@@ -2250,8 +2250,7 @@ class ActionExecutionEngine:
     def _valid_execution_budget(budget: ExecutionBudget) -> bool:
         """Validate mutable shared budget state before trusting nested execution."""
         if (not isinstance(budget, ExecutionBudget)
-                or isinstance(budget.deadline, bool)
-                or not isinstance(budget.deadline, (int, float))
+                or type(budget.deadline) is not float
                 or not math.isfinite(budget.deadline)
                 or type(budget.max_steps) is not int
                 or not 1 <= budget.max_steps <= MAX_EXECUTION_STEPS
