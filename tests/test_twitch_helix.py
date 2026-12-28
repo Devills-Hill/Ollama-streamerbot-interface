@@ -429,6 +429,11 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(self.session.calls, [])
 
     def test_update_channel_language_marks_server_failure_unknown(self):
+        for token in ("bad token", "bad\\ntoken", "token\\x7f", "tökén"):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.update_channel_language("123", "en", token)
+        self.assertEqual(self.session.calls, [])
+
         self.session.response = FakeResponse(status=503)
         with self.assertRaises(TwitchHelixMutationUnknownError):
             self.client.update_channel_language("123", "en", "broadcaster-token")
@@ -458,11 +463,22 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(self.session.calls, [])
 
     def test_update_channel_tags_marks_server_failure_unknown(self):
+        for token in ("bad token", "bad\\ntoken", "token\\x7f", "tökén"):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.update_channel_tags("123", ["English"], token)
+        self.assertEqual(self.session.calls, [])
+
         self.session.response = FakeResponse(status=503)
         with self.assertRaises(TwitchHelixMutationUnknownError):
             self.client.update_channel_tags("123", ["English"], "broadcaster-token")
         self.assertEqual(len(self.session.calls), 1)
         self.assertTrue(self.session.response.closed)
+
+    def test_update_channel_category_rejects_non_ascii_or_control_token(self):
+        for token in ("bad token", "bad\\ntoken", "token\\x7f", "tökén"):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.update_channel_category("123", "456", token)
+        self.assertEqual(self.session.calls, [])
 
     def test_update_channel_category_uses_game_id_and_broadcaster_token(self):
         self.session.response = FakeResponse(status=204)
