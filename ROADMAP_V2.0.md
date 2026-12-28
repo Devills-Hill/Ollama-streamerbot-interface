@@ -1,3 +1,8 @@
+## 2026-12-28 — Preserve terminal EventSub callback-error outcomes
+
+- Manual retry now reports `callback_error` even when the failed delivery was the final queued item. Previously the queue becoming empty incorrectly converted an ambiguous consumer failure into `completed`, hiding the failure from operators. Shutdown still takes precedence; backpressure remains prioritized when more work is queued.
+- Added a regression for a callback error that drains the queue. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Persist EventSub retry history outside admission lock
 
 - Pending notification retry now records whether a callback outcome changed durable delivery/deduplication state, releases `_notification_lock`, and only then persists connection history. This removes storage/status-lock work from the admission critical section while keeping queue mutation and callback ordering serialized.
