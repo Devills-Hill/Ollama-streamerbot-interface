@@ -4,7 +4,7 @@ window.LocalCastTwitchHealth = (() => {
  let lastRefresh = 0;
  const refreshIntervalMs = 15000;
  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
- function render(status, health) {
+ function render(status, health, api) {
   const statusNode = document.getElementById("dashboard-twitch-runtime-status");
   const root = document.getElementById("dashboard-twitch-runtime-list");
   if (!statusNode || !root) return;
@@ -50,6 +50,51 @@ window.LocalCastTwitchHealth = (() => {
    row.append(name, detail);
    fragment.appendChild(row);
   });
+  if (typeof api === "function") {
+   const controls = document.createElement("div");
+   controls.className = "dashboard-twitch-recovery-controls";
+   const statusMessage = document.createElement("p");
+   statusMessage.className = "configuration-overview-muted";
+   statusMessage.setAttribute("role", "status");
+   const addRecoveryButton = (label, body) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button button-secondary";
+    button.textContent = label;
+    button.addEventListener("click", async () => {
+     if (button.disabled) return;
+     button.disabled = true;
+     const original = label;
+     button.textContent = "Scheduling…";
+     statusMessage.textContent = "";
+     try {
+      const result = await api("/api/v1/twitch/eventsub/retry", {
+       method: "POST", body: JSON.stringify(body), timeoutMs: 10000
+      });
+      const retry = result && result.retry;
+      if (!retry || !Number.isSafeInteger(retry.scheduled) || retry.scheduled < 0 ||
+          !Array.isArray(retry.event_types) || retry.event_types.length > 64 ||
+          typeof retry.reason !== "string") throw new Error("Invalid retry response");
+      statusMessage.textContent = retry.scheduled
+       ? "Recovery scheduled for " + retry.scheduled + " subscription(s)."
+       : "No recovery scheduled: " + retry.reason;
+      button.textContent = retry.scheduled ? "Scheduled" : original;
+      if (!retry.scheduled) button.disabled = false;
+     } catch (error) {
+      statusMessage.textContent = error && error.status === 409
+       ? "The EventSub session is not ready, or recovery is already queued."
+       : "Could not schedule subscription recovery. Check Twitch connection health.";
+      button.textContent = original;
+      button.disabled = false;
+     }
+    });
+    controls.appendChild(button);
+   };
+   addRecoveryButton("Retry unavailable optional subscriptions", {});
+   addRecoveryButton("Retry required chat subscription", { required_chat: true });
+   controls.appendChild(statusMessage);
+   fragment.appendChild(controls);
+  }
   if (recovery.state === "degraded" || (Array.isArray(recovery.issues) && recovery.issues.length)) {
    const warning = document.createElement("p");
    warning.className = "configuration-overview-muted";
@@ -85,7 +130,7 @@ window.LocalCastTwitchHealth = (() => {
   const keys = ["admitted", "rejected", "callback_errors", "pending_admissions", "pending_admission_overflow"];
   if (!keys.every(key => count(admission[key]) !== null) ||
       count(reconciliation.consecutive_failures) === null) return null;
-  return { transport, reconciliation, admission };
+  return { transport, reconciliation, admission, recovery_summary: recovery };
  }
  async function refresh(api) {
   if (inFlight || Date.now() - lastRefresh < refreshIntervalMs) return;
@@ -94,7 +139,7 @@ window.LocalCastTwitchHealth = (() => {
   try {
    const payload = await api("/api/v1/runtime", { feedback: false, timeoutMs: 8000 });
    const health = validate(payload);
-   if (health) render("Available", health);
+   if (health) render("Available", health, api);
    else render("Unavailable", null);
   } catch (error) {
    render("Unavailable", null);

@@ -1,3 +1,9 @@
+## 2026-12-28 — Twitch dashboard subscription recovery controls
+
+- Fixed the dashboard health validator dropping the newly added recovery summary before rendering, so degraded-state details now actually reach the UI.
+- Added operator controls to schedule recovery for all unavailable optional subscriptions or the required chat subscription using the existing authenticated EventSub retry endpoint. Controls validate the bounded response, prevent duplicate clicks and report session/readiness conflicts without exposing provider payloads.
+- Bumped the dashboard asset version to refresh cached clients. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Twitch recovery dashboard detail
 
 - Extended the compact native Twitch health contract with a bounded recovery summary: worker state, allowlisted recovery issue categories, last successful Helix scan, next scheduled attempt and consecutive failures.
