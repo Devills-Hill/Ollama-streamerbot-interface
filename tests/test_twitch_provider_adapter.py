@@ -556,6 +556,39 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 ["overflow_recovery", "pending_delivery_recovery"],
             )
 
+    def test_reconciliation_worker_sanitizes_exact_dict_result_fields(self):
+        class HostileValue:
+            def __repr__(self):
+                raise AssertionError("untrusted value repr invoked")
+
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_reconcile_interval = 60
+            adapter.recover_overflowed_reward_redemptions = lambda: {
+                "reason": "completed", "recovered": 2, "unexpected": HostileValue(),
+            }
+            adapter.retry_pending_eventsub_deliveries = lambda: {
+                "reason": "completed", "pending": 0, "retried": 1,
+                "unexpected": HostileValue(),
+            }
+            adapter.reconcile_reward_redemptions = lambda: {
+                "checked": 3, "reconciled": 2, "unexpected": HostileValue(),
+            }
+            adapter._start_redemption_reconciliation()
+            deadline = time.monotonic() + 2
+            health = adapter.redemption_reconciliation_health()
+            while health["runs_completed"] < 1 and time.monotonic() < deadline:
+                time.sleep(0.01)
+                health = adapter.redemption_reconciliation_health()
+            adapter._stop_redemption_reconciliation()
+            result = health["last_result"]
+            self.assertEqual(result["checked"], 3)
+            self.assertEqual(result["reconciled"], 2)
+            self.assertEqual(result["overflow_recovery"]["recovered"], 2)
+            self.assertEqual(result["pending_delivery_recovery"]["retried"], 1)
+            self.assertNotIn("unexpected", result)
+            self.assertEqual(health["state"], "healthy")
+
     def test_reconciliation_worker_exponentially_backs_off_after_failures(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
