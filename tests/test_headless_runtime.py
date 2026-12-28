@@ -2348,7 +2348,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 return DeliveryResult("twitch", "twitch", "sent", "fixture")
 
         settings = {
-            "provider_mode": "native_twitch",
+            "provider_mode": "compatibility",
+            "stream_url": "wss://legacy-streamerbot.example/ws",
             "twitch_broadcaster_user_id": "123456789",
             "action_execution_enabled": True,
             "offline_mode": False,
@@ -4373,38 +4374,38 @@ class HeadlessRuntimeTests(unittest.TestCase):
         })
         self.assertTrue(runtime.event_queue.empty())
 
-    def test_streamerbot_environment_host_and_port_are_used_as_default_url(self):
-        runtime = self.make_runtime()
-        runtime._ensure_background_workers = Mock()
-        runtime._reset_stream_context = Mock()
-        with patch.dict("os.environ", {
-            "STREAMERBOT_HOST": "192.168.122.17",
-            "STREAMERBOT_PORT": "8080",
-        }), patch("headless_runtime.StreamerBotConnection") as connection_class, \
-             patch("headless_runtime.threading.Thread") as thread_class:
-            runtime.start()
-        self.assertEqual(
-            connection_class.call_args.kwargs["url"],
-            "ws://192.168.122.17:8080/",
-        )
-        thread_class.return_value.start.assert_called_once()
+    def test_legacy_streamerbot_url_and_environment_are_ignored_by_native_runtime(self):
+        from provider_contracts import Capability, DeliveryResult, ProviderIdentity
 
-    def test_saved_streamerbot_url_overrides_environment_default(self):
-        runtime = self.make_runtime()
-        runtime.settings_provider = lambda: {"stream_url": "wss://saved.example:9443/ws"}
-        runtime._ensure_background_workers = Mock()
-        runtime._reset_stream_context = Mock()
-        with patch.dict("os.environ", {
-            "STREAMERBOT_HOST": "192.168.122.17",
-            "STREAMERBOT_PORT": "8080",
-        }), patch("headless_runtime.StreamerBotConnection") as connection_class, \
-             patch("headless_runtime.threading.Thread"):
-            runtime.start()
-        self.assertEqual(
-            connection_class.call_args.kwargs["url"],
-            "wss://saved.example:9443/ws",
-        )
+        class FakeNativeAdapter:
+            def __init__(self, *, data_dir, broadcaster_user_id, on_event, on_status):
+                self.identity = ProviderIdentity("twitch", "twitch", broadcaster_user_id)
+                self.on_status = on_status
+            @property
+            def is_connected(self):
+                return True
+            def connect(self):
+                self.on_status("connected", "fixture connected")
+            def disconnect(self):
+                self.on_status("stopped", "fixture stopped")
+            def capabilities(self):
+                return [Capability("chat.receive", "supported", "fixture")]
+            def send_chat(self, message):
+                return DeliveryResult("twitch", "twitch", "sent", "fixture")
 
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "provider_mode": "compatibility",
+            "stream_url": "wss://legacy-streamerbot.example/ws",
+            "twitch_broadcaster_user_id": "123456789",
+        }
+        with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter), \
+             patch("headless_runtime.StreamerBotConnection") as compatibility_transport:
+            runtime.start()
+            self.assertIsNotNone(runtime.native_twitch_adapter)
+            self.assertIsNone(runtime.connection)
+            compatibility_transport.assert_not_called()
+            runtime.stop()
 
     def test_setup_event_preview_forces_offline_and_never_dispatches_external_effects(self):
         with tempfile.TemporaryDirectory() as directory:
