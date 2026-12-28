@@ -6523,3 +6523,7 @@
 ### Native Actions categorized context-menu correction
 - Fixed right-click trigger/sub-action menus grouping each trigger under its display name. Trigger catalogue options now retain their declared category in `data-category`, and the context menu uses that metadata before applying prefix-based fallback grouping for sub-actions. Added `moderation` to the Twitch fallback category map.
 - Added static editor regression coverage ensuring declared catalogue categories drive grouping and display labels are not parsed as category names. Test added; not executed in this remote GitHub editing session.
+
+### Native Actions nested sub-action categories
+- Expanded the right-click picker to support collapsible nested categories. Twitch operations are split into Chat, Channel, Channel Points, Moderation, Stream, Clips, Raids, and Community; Core helpers are grouped into Variables, JSON, Text, and Arguments; points and membership operations receive dedicated subgroups. Trigger catalogue categories remain authoritative and unchanged.
+- Added editor contract coverage for nested category rendering and representative Twitch/Core groupings. Test added; not executed in this remote GitHub editing session.
