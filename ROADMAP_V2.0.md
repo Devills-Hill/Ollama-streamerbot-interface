@@ -1,3 +1,8 @@
+## 2026-12-28 — Correct bounded-read race regression
+
+- Adjusted the history-file bounded-read test to simulate a file growing after its initial `fstat` size check. The test now reaches and verifies the 65,537-byte read cap despite the early oversized-file rejection path, covering the intended time-of-check/time-of-use race.
+- Test updated, not executed in this remote editing session.
+
 ## 2026-12-28 — Harden EventSub history file opening
 
 - Replaced the check-then-open history read with descriptor-based opening using `O_NOFOLLOW` where supported, non-blocking mode, and `fstat` regular-file validation. This closes the final-component symlink race and prevents a FIFO/device path from hanging the provider during startup. The 64 KiB cap is checked before and during the bounded read.
