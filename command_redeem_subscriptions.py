@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from command_redeem_catalog import normalize_command_catalog
+
 
 def _valid_subscription_name(value: Any, maximum: int) -> bool:
     """Require canonical printable provider identifiers, not whitespace aliases."""
@@ -53,6 +55,7 @@ def plan_native_command_subscriptions(
     configured: dict[str, list[str]],
     profiles: list[dict[str, Any]],
     event_catalog: Any,
+    command_catalog: Any = ...,
 ) -> dict[str, list[str]]:
     """Preserve configured subscriptions and add command trigger only when needed."""
     if not isinstance(configured, dict):
@@ -80,15 +83,34 @@ def plan_native_command_subscriptions(
         planned[source] = list(events)
     if not isinstance(profiles, list) or len(profiles) > 2000:
         return planned
-    enabled = any(
-        isinstance(profile, dict)
+    enabled_profiles = [
+        profile for profile in profiles
+        if isinstance(profile, dict)
         and profile.get("kind") == "command"
         and profile.get("enabled") is True
         and type(profile.get("mode")) is str
         and profile["mode"] in {"ai_prompt", "fixed_template", "built_in"}
-        for profile in profiles
-    )
-    if not enabled or not _has_command_triggered(event_catalog):
+    ]
+    if command_catalog is not ...:
+        # In the live adapter path, do not subscribe for stale enabled drafts
+        # whose provider command was deleted or whose identity no longer exists.
+        if not isinstance(command_catalog, list):
+            return planned
+        try:
+            discovered = normalize_command_catalog(command_catalog)
+        except (TypeError, ValueError):
+            return planned
+        available_ids = {item["profile_id"].casefold() for item in discovered}
+        available_names = {item["name"].casefold() for item in discovered
+                           if item["identity_source"] == "name_fallback"}
+        enabled_profiles = [
+            profile for profile in enabled_profiles
+            if (isinstance(profile.get("id"), str)
+                and profile["id"].casefold() in available_ids)
+            or (isinstance(profile.get("display_name"), str)
+                and profile["display_name"].strip().casefold() in available_names)
+        ]
+    if not enabled_profiles or not _has_command_triggered(event_catalog):
         return planned
     source = next((key for key in planned if key.casefold() == "command"), "Command")
     current = planned.setdefault(source, [])

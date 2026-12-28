@@ -128,7 +128,12 @@ class StreamerBotProviderAdapter:
         discovered = getattr(self.connection, "discovered", {})
         event_result = discovered.get("GetEvents", {}) if isinstance(discovered, dict) else {}
         event_catalog = event_result.get("events") if event_result.get("status") == "ok" else None
-        planned = plan_native_command_subscriptions(configured, profiles, event_catalog)
+        command_result = discovered.get("GetCommands", {}) if isinstance(discovered, dict) else {}
+        command_catalog = (command_result.get("commands")
+                           if command_result.get("status") == "ok" else None)
+        planned = plan_native_command_subscriptions(
+            configured, profiles, event_catalog, command_catalog
+        )
         if planned == self.connection.subscriptions:
             return False
         self.connection.update_subscriptions(planned)

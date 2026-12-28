@@ -464,27 +464,11 @@ class StreamerBotProtocol:
                 raise ValueError(f"Streamer.bot {request_name} response contains an invalid {field} list.")
             if any(not isinstance(item, dict) for item in entries):
                 raise ValueError(f"Streamer.bot {request_name} response contains an invalid {field} entry.")
-            seen_command_ids: set[str] = set()
             for item in entries:
                 for key in ("name", "id", "eventName"):
                     value = item.get(key)
                     if value is not None and (not isinstance(value, str) or len(value) > 256):
                         raise ValueError(f"Streamer.bot {request_name} response contains an invalid {key} field.")
-                if request_name == "GetCommands":
-                    name, provider_id = item.get("name"), item.get("id")
-                    if not isinstance(name, str) or not name.strip() or len(name) > 140:
-                        raise ValueError("Streamer.bot GetCommands entry requires a valid command name.")
-                    if provider_id is not None and (
-                        not isinstance(provider_id, str) or not provider_id.strip() or len(provider_id) > 160
-                        or any(character not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:_-"
-                               for character in provider_id.strip())
-                    ):
-                        raise ValueError("Streamer.bot GetCommands entry contains an invalid provider ID.")
-                    if isinstance(provider_id, str) and provider_id.strip():
-                        folded_id = provider_id.strip().casefold()
-                        if folded_id in seen_command_ids:
-                            raise ValueError("Streamer.bot GetCommands contains duplicate provider IDs.")
-                        seen_command_ids.add(folded_id)
                 if request_name == "GetCodeTriggers" and (
                     not isinstance(item.get("eventName"), str) or not item["eventName"].strip()
                 ):

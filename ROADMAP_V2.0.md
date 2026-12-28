@@ -1,3 +1,8 @@
+## 2026-12-28 — Gate native command subscriptions against live command discovery
+
+- The live Streamer.bot adapter now adds Command.Triggered only when GetCommands is also available and an enabled command profile matches a currently discovered provider command identity. Deleted/stale drafts no longer keep an unnecessary command event subscription active; unavailable or malformed command catalogs fail closed while preserving configured subscriptions.
+- Added focused planner regressions for matching live identities, stale profiles, and unavailable/malformed command catalogs. Tests not executed in this remote-only workflow.
+
 ## 2026-12-28 — Enforce complete Twitch AutoMod participant identity
 
 - AutoMod hold/update mapping now rejects empty or missing user, moderator and message IDs, empty held text, and malformed optional participant names/logins before runtime dispatch. Added focused identity-validation regressions; tests not executed in this remote-only workflow.

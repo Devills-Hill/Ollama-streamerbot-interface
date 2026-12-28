@@ -26,6 +26,32 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
         self.assertEqual(result["Twitch"], self.configured["Twitch"])
         self.assertEqual(result["Command"], ["Triggered"])
 
+    def test_live_catalog_gates_subscription_to_existing_profile_identity(self):
+        profile = {"kind": "command", "id": "streamerbot:command:cmd-1",
+                   "enabled": True, "mode": "fixed_template"}
+        commands = [{"id": "cmd-1", "name": "!hello"}]
+        self.assertEqual(
+            plan_native_command_subscriptions(self.configured, [profile], self.catalog, commands)["Command"],
+            ["Triggered"],
+        )
+        self.assertEqual(
+            plan_native_command_subscriptions(self.configured, [profile], self.catalog,
+                                              [{"id": "cmd-2", "name": "!other"}]),
+            self.configured,
+        )
+
+    def test_live_catalog_unavailable_or_malformed_fails_closed(self):
+        profile = {"kind": "command", "id": "streamerbot:command:cmd-1",
+                   "enabled": True, "mode": "fixed_template"}
+        for commands in (None, "invalid", [{"id": "bad id", "name": "!hello"}]):
+            with self.subTest(commands=commands):
+                self.assertEqual(
+                    plan_native_command_subscriptions(
+                        self.configured, [profile], self.catalog, commands
+                    ),
+                    self.configured,
+                )
+
     def test_existing_subscription_is_not_duplicated(self):
         configured = {"command": ["triggered", "Cooldown"]}
         result = plan_native_command_subscriptions(
