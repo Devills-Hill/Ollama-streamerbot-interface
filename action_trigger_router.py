@@ -708,7 +708,8 @@ class NativeActionTriggerRouter:
                     or len(configured_event_types) > len(supported_event_types)
                     or any(not isinstance(item, str) or item not in supported_event_types
                            for item in configured_event_types)
-                    or len(set(configured_event_types)) != len(configured_event_types)):
+                    or len(set(configured_event_types)) != len(configured_event_types)
+                    or event.event_type not in configured_event_types):
                 return False
         if trigger.get("type") == "channel.chat.message_moderation":
             if event.provider != "twitch":
