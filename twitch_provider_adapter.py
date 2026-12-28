@@ -123,10 +123,29 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                          "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == "channel.chat.notification":
         data = event.data
-        if data.get("broadcaster_user_id") != event.channel_id:
-            raise ValueError("Normalized Twitch chat notice has an invalid broadcaster identity.")
-        if not isinstance(data.get("notice_type"), str) or not isinstance(data.get("system_message"), str):
-            raise ValueError("Normalized Twitch chat notice is incomplete.")
+        anonymous = data.get("chatter_is_anonymous")
+        badges = data.get("badges", [])
+        notice_data = data.get("notice_data", {})
+        message = data.get("message")
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in ("broadcaster_user_login", "broadcaster_user_name", "notice_type"))
+                or not isinstance(data.get("system_message"), str)
+                or not isinstance(anonymous, bool)
+                or not isinstance(badges, list)
+                or any(not isinstance(badge, dict) for badge in badges)
+                or not isinstance(notice_data, dict)
+                or (message is not None and not isinstance(message, dict))):
+            raise ValueError("Normalized Twitch chat notice is incomplete or malformed.")
+        if not anonymous and any(
+                not isinstance(data.get(key), str) or not data[key].strip()
+                for key in ("chatter_user_id", "chatter_user_login", "chatter_user_name")):
+            raise ValueError("Normalized Twitch chat notice has incomplete chatter identity.")
+        source_id = data.get("source_broadcaster_user_id")
+        if source_id is not None and any(
+                not isinstance(data.get(key), str) or not data[key].strip()
+                for key in ("source_broadcaster_user_login", "source_broadcaster_user_name")):
+            raise ValueError("Normalized Twitch chat notice has incomplete source broadcaster identity.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChatNotification",
             "delivery_id": event.delivery_id, "data": {
                 "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),

@@ -4638,3 +4638,45 @@ class NativeTwitchHeldChatMessageValidationTests(unittest.TestCase):
         ):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 normalized_twitch_event_to_runtime(self.make_event(**overrides))
+
+
+class NativeTwitchChatNotificationValidationTests(unittest.TestCase):
+    def make_event(self, **overrides):
+        data = {
+            "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer",
+            "chatter_user_id": "viewer-1",
+            "chatter_user_login": "viewer",
+            "chatter_user_name": "Viewer",
+            "chatter_is_anonymous": False,
+            "notice_type": "sub",
+            "system_message": "Viewer subscribed",
+            "badges": [],
+            "notice_data": {},
+            "message": None,
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.notification",
+            channel_id="channel-1", account_id="channel-1",
+            delivery_id="notice-validation-1", data=data,
+        )
+
+    def test_valid_notice_and_anonymous_chatter_are_supported(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event())
+        self.assertEqual(mapped["type"], "ChatNotification")
+        anonymous = normalized_twitch_event_to_runtime(self.make_event(
+            chatter_user_id=None, chatter_user_login=None, chatter_user_name=None,
+            chatter_is_anonymous=True))
+        self.assertIs(anonymous["data"]["chatter"]["isAnonymous"], True)
+
+    def test_notice_rejects_malformed_collections_and_chatter_identity(self):
+        for overrides in (
+            {"badges": {}}, {"badges": [None]}, {"notice_data": []},
+            {"chatter_user_id": "", "chatter_is_anonymous": False},
+            {"broadcaster_user_login": " "},
+            {"source_broadcaster_user_id": "source-1"},
+        ):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**overrides))

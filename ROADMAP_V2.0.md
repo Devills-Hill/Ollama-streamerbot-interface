@@ -1,3 +1,7 @@
+## 2026-12-28 — Validate Twitch chat notification payloads
+
+- Native chat-notification mapping now validates broadcaster and non-anonymous chatter identities, anonymous-chatter semantics, badge/notice-data collection shapes, optional message shape, and shared-chat source broadcaster identity before dispatch. Added focused mapping regressions; tests not executed in this remote-only workflow.
+
 ## 2026-12-28 — Validate held Twitch chat message identity and moderation decisions
 
 - The native event adapter now requires complete broadcaster/viewer/message identity and textual message content before exposing held-message events. Moderation-update events accept only Twitch's approved/denied decisions, preventing incomplete or invented states from reaching runtime triggers. Added focused mapping regressions; tests not executed in this remote-only workflow.
