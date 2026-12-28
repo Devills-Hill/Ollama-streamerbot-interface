@@ -2110,8 +2110,9 @@ class NativeActionTriggerRouter:
                         or slots != config["slot_count"]):
                     return False
                 layout = event.data.get("group_layout")
-                if layout not in {"tiled", "screenshare", "horizontal_top",
-                                  "horizontal_bottom", "vertical_left", "vertical_right"}:
+                if (not isinstance(layout, str)
+                        or layout not in {"tiled", "screenshare", "horizontal_top",
+                                          "horizontal_bottom", "vertical_left", "vertical_right"}):
                     return False
                 if "group_layout" in config and (
                         not isinstance(config["group_layout"], str)
