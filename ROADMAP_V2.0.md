@@ -1,3 +1,7 @@
+## 2026-12-28 — Enforce complete Twitch AutoMod participant identity
+
+- AutoMod hold/update mapping now rejects empty or missing user, moderator and message IDs, empty held text, and malformed optional participant names/logins before runtime dispatch. Added focused identity-validation regressions; tests not executed in this remote-only workflow.
+
 ## 2026-12-28 — Validate Twitch chat notification payloads
 
 - Native chat-notification mapping now validates broadcaster and non-anonymous chatter identities, anonymous-chatter semantics, badge/notice-data collection shapes, optional message shape, and shared-chat source broadcaster identity before dispatch. Added focused mapping regressions; tests not executed in this remote-only workflow.

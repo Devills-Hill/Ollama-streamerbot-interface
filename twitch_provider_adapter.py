@@ -60,12 +60,20 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise ValueError("Normalized Twitch event account does not match its broadcaster channel.")
     if event.event_type in {"automod.message.hold", "automod.message.update"}:
         data = event.data
+        message = data.get("message")
+        required_identity = ("user_id", "moderator_user_id", "message_id")
+        optional_identity = ("user_login", "user_name", "moderator_user_login",
+                             "moderator_user_name", "broadcaster_user_login",
+                             "broadcaster_user_name")
         if (data.get("broadcaster_user_id") != event.channel_id
-                or not isinstance(data.get("message"), dict)
-                or not isinstance(data["message"].get("text"), str)
-                or not isinstance(data.get("user_id"), str)
-                or not isinstance(data.get("moderator_user_id"), str)):
-            raise ValueError("Normalized Twitch AutoMod event is incomplete.")
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in required_identity)
+                or not isinstance(message, dict)
+                or not isinstance(message.get("text"), str) or not message["text"].strip()
+                or any(data.get(key) is not None and
+                       (not isinstance(data.get(key), str) or not data[key].strip())
+                       for key in optional_identity)):
+            raise ValueError("Normalized Twitch AutoMod event has incomplete message or participant identity.")
         held = event.event_type == "automod.message.hold"
         if held:
             level, category, held_at = data.get("level"), data.get("category"), data.get("held_at")

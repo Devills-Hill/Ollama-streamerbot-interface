@@ -4680,3 +4680,39 @@ class NativeTwitchChatNotificationValidationTests(unittest.TestCase):
         ):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 normalized_twitch_event_to_runtime(self.make_event(**overrides))
+
+
+class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
+    def make_event(self, **overrides):
+        data = {
+            "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer",
+            "moderator_user_id": "mod-1",
+            "moderator_user_login": "moderator",
+            "moderator_user_name": "Moderator",
+            "user_id": "viewer-1",
+            "user_login": "viewer",
+            "user_name": "Viewer",
+            "message_id": "message-1",
+            "message": {"text": "held text"},
+            "level": 3,
+            "category": "aggressive",
+            "held_at": "2026-12-28T00:00:00Z",
+            "status": "denied",
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="automod.message.hold",
+            channel_id="channel-1", account_id="channel-1",
+            delivery_id="automod-identity-1", data=data,
+        )
+
+    def test_automod_hold_rejects_missing_required_identity_and_empty_text(self):
+        for overrides in (
+            {"user_id": ""}, {"moderator_user_id": None}, {"message_id": " "},
+            {"message": {"text": ""}}, {"message": {"text": None}},
+            {"moderator_user_login": ""},
+        ):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**overrides))
