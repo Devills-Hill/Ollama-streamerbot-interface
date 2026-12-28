@@ -1785,6 +1785,8 @@ def normalize_poll_notification(frame: dict[str, Any], *, broadcaster_user_id: s
         if winner is not None and (not _safe_eventsub_text(winner, maximum=256) or winner not in ids):
             raise TwitchEventSubError("EventSub poll winning choice is invalid.")
         data["winning_vote_id"] = winner
+    elif event.get("ended_at") is not None or event.get("winning_vote_id") is not None:
+        raise TwitchEventSubError("An active EventSub poll cannot include end details.")
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
         occurred_at=data.get("ended_at") if event_type == "channel.poll.end" else data["started_at"],
