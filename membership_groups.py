@@ -1,6 +1,6 @@
 """Durable provider-neutral viewer membership groups."""
 from __future__ import annotations
-import json, os, re, tempfile, threading, unicodedata, uuid
+import json, os, re, tempfile, threading, unicodedata, uuid, warnings
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -96,9 +96,14 @@ class MembershipGroupStore:
             with out:
                 json.dump(state,out,ensure_ascii=False,sort_keys=True,separators=(",",":")); out.flush(); os.fsync(out.fileno())
             os.replace(tmp,self.path)
-            dfd=os.open(self.path.parent,os.O_RDONLY|getattr(os,"O_DIRECTORY",0))
-            try: os.fsync(dfd)
-            finally: os.close(dfd)
+            # Replacement is already visible. A directory-fsync failure means
+            # durability is uncertain, not that the transaction was rolled back.
+            try:
+                dfd=os.open(self.path.parent,os.O_RDONLY|getattr(os,"O_DIRECTORY",0))
+                try: os.fsync(dfd)
+                finally: os.close(dfd)
+            except OSError as exc:
+                warnings.warn("membership state was replaced but directory fsync failed; durability is uncertain",RuntimeWarning)
         except BaseException:
             if fd is not None:
                 try: os.close(fd)
@@ -114,7 +119,8 @@ class MembershipGroupStore:
     def _commit(self,state,expected_revision):
         self._check_revision(expected_revision)
         state["revision"]=self._state["revision"]+1
-        self._save(state); self._state=state
+        self._save(state)
+        self._state=state
         return state["revision"]
 
     def snapshot(self):
