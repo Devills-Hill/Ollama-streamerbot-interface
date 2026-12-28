@@ -1356,11 +1356,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _reconcile_native_twitch_stream_state(self, connection_generation: int,
                                              broadcaster_id: str, adapter=None) -> None:
         """Reconcile the current stream after EventSub connects, without blocking it."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None):
+            self._log("Native Twitch stream reconciliation skipped: broadcaster identity is invalid.")
+            return
         with self._lock:
             if (connection_generation != self._connection_generation
                     or (adapter is not None and self.native_twitch_adapter is not adapter)
                     or not self.connected.is_set() or self.stop_event.is_set()):
                 return
+            if adapter is not None:
+                identity = getattr(adapter, "identity", None)
+                if getattr(identity, "account_id", None) != broadcaster_id:
+                    self._log("Native Twitch stream reconciliation skipped: adapter identity does not match broadcaster.")
+                    return
             revision = self._stream_state_revision
         try:
             credentials = read_twitch_credentials(self.data_dir)
@@ -1391,7 +1400,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.stream_state_source = "native_twitch_helix"
             self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
             self._stream_state_revision += 1
-        self._status("Native Twitch stream state " + self.stream_state)
+            reconciled_state = self.stream_state
+        self._status("Native Twitch stream state " + reconciled_state)
 
     def _stop_locked(self) -> None:
         # Wait for the currently executing event handler before committing
