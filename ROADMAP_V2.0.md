@@ -4848,3 +4848,10 @@
 - Subscription tier validation now checks the value type before set membership, converting malformed list/object tiers into a controlled contract error instead of leaking `TypeError`.
 - Updated lifecycle fixtures to model the required gift batch metadata and added regression cases for malformed tiers, booleans, fractional/zero totals, and cumulative-total inconsistencies.
 - Tests added, not executed.
+
+
+## 2026-12-28 — Aggregate gift recipient attribution boundary
+
+- Aggregate `channel.subscription.gift` notifications now reject recipient/subscriber identity aliases because Twitch's batch event reports gift counts and gifter metadata, not individual recipients.
+- This prevents aggregate gift batches from fabricating subscriber attribution; individual recipient attribution remains available only through event types that actually identify the recipient.
+- Added regression coverage for all supported recipient/subscriber alias fields. Tests added, not executed.
