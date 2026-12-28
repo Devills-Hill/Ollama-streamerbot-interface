@@ -33,6 +33,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('shutdown_requested:"stopped for shutdown"', source)
         self.assertIn('backpressured:"consumer backpressured"', source)
         self.assertIn('callback_error:"consumer callback failed"', source)
+        self.assertIn('retry_in_progress:"retry already in progress"', source)
         self.assertIn('batch_limit:"batch limit reached"', source)
         self.assertIn('const warning=issues.length?', source)
         self.assertIn('const recoveryDetail=recovery.length?', source)
