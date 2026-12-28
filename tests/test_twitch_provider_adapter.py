@@ -3681,7 +3681,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             ({"total": 1.5}, "invalid total"),
             ({"cumulative_total": 0}, "invalid cumulative total"),
             ({"cumulative_total": True}, "invalid cumulative total"),
-            ({"cumulative_total": 2}, "invalid cumulative total"),
+            ({"total": 3, "cumulative_total": 2}, "invalid cumulative total"),
         )
         for index, (changes, error) in enumerate(cases):
             with self.subTest(changes=changes):
