@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate EventSub notification subscription metadata
+
+- The frame parser now rejects malformed subscription type/version metadata before dispatch, preventing unhashable or invalid values from escaping the protocol boundary and disrupting the WebSocket worker.
+- Added focused malformed-metadata regression coverage; tests not executed.
+
 ## 2026-12-28 — Enforce Twitch Guest Star event-specific payloads
 
 - Guest update notifications now require a guest identity, slot and state; session begin/end notifications reject guest-slot fields.
