@@ -3618,6 +3618,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                         "tier": "1000", "is_gift": is_gift,
                         **({"total": 1, "is_anonymous": False}
                            if event_type == "channel.subscription.gift" else {}),
+                        **({"cumulative_months": 2, "duration_months": 1,
+                            "message": {"text": "resub"}}
+                           if event_type == "channel.subscription.message" else {}),
                     },
                 )
                 mapped = normalized_twitch_event_to_runtime(event)
@@ -3637,6 +3640,40 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 )
                 self.assertEqual(details[participant_key], "viewer-1")
                 self.assertEqual(details["actor_identity"]["actor_id"], "viewer-1")
+
+    def test_resubscription_notice_requires_cumulative_and_duration_months(self):
+        from provider_contracts import NormalizedEvent
+        base = {
+            "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+            "tier": "1000", "cumulative_months": 2, "duration_months": 1,
+            "message": {"text": ""},
+        }
+        for field in ("cumulative_months", "duration_months"):
+            data = dict(base)
+            data.pop(field)
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.subscription.message",
+                channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+                occurred_at="2026-12-28T12:10:00Z",
+                delivery_id=f"sub-missing-{field}", data=data,
+            )
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, f"invalid {field}"):
+                normalized_twitch_event_to_runtime(event)
+
+    def test_resubscription_streak_cannot_exceed_cumulative_months(self):
+        from provider_contracts import NormalizedEvent
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.message",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-28T12:10:00Z", delivery_id="sub-streak-range",
+            data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                  "tier": "1000", "cumulative_months": 2, "streak_months": 3,
+                  "duration_months": 1, "message": {"text": ""}},
+        )
+        with self.assertRaisesRegex(ValueError, "streak exceeds cumulative"):
+            normalized_twitch_event_to_runtime(event)
 
     def test_subscription_lifecycle_requires_matching_actor_identity(self):
         from provider_contracts import NormalizedEvent
@@ -3840,7 +3877,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             actor_id="different-viewer", occurred_at="2026-12-28T12:10:00Z",
             delivery_id="sub-actor-mismatch",
             data={"broadcaster_user_id": "channel-1", "user_id": "subscriber-1",
-                  "tier": "1000", "is_gift": False},
+                  "tier": "1000", "is_gift": False, "cumulative_months": 2,
+                  "duration_months": 1, "message": {"text": ""}},
         )
         with self.assertRaisesRegex(ValueError, "actor does not match"):
             normalized_twitch_event_to_runtime(event)
@@ -3853,7 +3891,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             actor_id="subscriber-1", occurred_at="2026-12-28T12:10:00Z",
             delivery_id="sub-actor-match",
             data={"broadcaster_user_id": "channel-1", "user_id": "subscriber-1",
-                  "tier": "1000", "is_gift": False},
+                  "tier": "1000", "is_gift": False, "cumulative_months": 2,
+                  "duration_months": 1, "message": {"text": ""}},
         )
         mapped = normalized_twitch_event_to_runtime(event)
         details = mapped["data"]["subscription"]
@@ -3864,7 +3903,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         from provider_contracts import NormalizedEvent
         base = {
             "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
-            "tier": "1000", "is_gift": False,
+            "tier": "1000", "is_gift": False, "cumulative_months": 2,
+            "duration_months": 1, "message": {"text": ""},
         }
         for label, changes in (
             ("missing-user", {"user_id": None}),
