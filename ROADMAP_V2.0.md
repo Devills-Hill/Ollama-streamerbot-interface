@@ -6624,3 +6624,5 @@
 - Hardened the focused Twitch test runner again: it now imports top-level test modules directly and builds suites from test classes/methods, avoiding `unittest.loadTestsFromName` package resolution in the container.
 
 - Reworked the focused Twitch test runner to load the three test modules directly from their file paths, bypassing Python package-name resolution entirely; module objects are cached for the selected test targets.
+
+- Fixed the focused Twitch runner's project-module resolution by adding the repository root to `sys.path` before loading test files. Runner loading had reached the test files but could not import application modules such as `twitch_user_oauth`; tests have not yet been executed.
