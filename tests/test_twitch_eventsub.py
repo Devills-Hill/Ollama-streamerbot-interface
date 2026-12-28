@@ -1391,6 +1391,20 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             parse_eventsub_frame(" " * (256 * 1024 + 1))
 
+    def test_parse_rejects_malformed_notification_subscription_metadata(self):
+        base = self.frame()
+        for key, value in (
+            ("subscription_type", []), ("subscription_type", ""),
+            ("subscription_type", "x" * 129),
+            ("subscription_version", {}), ("subscription_version", ""),
+            ("subscription_version", "x" * 33),
+        ):
+            with self.subTest(key=key, value=type(value).__name__):
+                frame = json.loads(json.dumps(base))
+                frame["metadata"][key] = value
+                with self.assertRaises(TwitchEventSubError):
+                    parse_eventsub_frame(json.dumps(frame))
+
     def test_parse_rejects_unpaired_unicode_surrogates(self):
         invalid_frames = (
             '{"metadata":{"message_type":"ping"},"payload":{"text":"\\ud800"}}',
