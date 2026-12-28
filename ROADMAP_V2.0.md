@@ -6316,3 +6316,7 @@
 ### Native Twitch scheduled-retry idempotency
 - Manual optional-subscription recovery now treats already scheduled retries as active, alongside queued and running work. Repeated bulk or targeted requests no longer reset their attempt counters or push their retry deadlines forward.
 - Added a focused scheduler regression asserting the existing retry state and deadline remain unchanged. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch scheduler clock consistency
+- EventSub now reuses the validated loop timestamp when setting the next periodic retry check after provider recovery. It no longer invokes the injected clock again after recovery callbacks, avoiding unnecessary host-code execution and a late clock exception that could terminate the worker.
+- Updated the focused serve-loop regression to assert no extra clock sample is required. Test updated; not executed in this remote GitHub editing session.
