@@ -373,6 +373,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.queue.size, 0)
 
 
+    def test_reward_status_sync_rejects_overlong_redemption_identity_before_storage(self):
+        class StatusStore:
+            def __init__(self):
+                self.calls = []
+            def apply_update(self, **kwargs):
+                self.calls.append(kwargs)
+                return "applied"
+
+        store = StatusStore()
+        context = {
+            "channel": "12345",
+            "provider_redemption_id": "r" * 230,
+            "status": "fulfilled",
+            "updated_at": "2026-12-28T10:00:00Z",
+        }
+        self.assertEqual(NativeDispatchService().sync_twitch_reward_status(
+            "status-overlong-redemption",
+            {"id": "42000"}, context, store,
+        ), (False, "redemption_identity_missing"))
+        self.assertEqual(store.calls, [])
+
     def test_reward_status_sync_rejects_malformed_status_before_storage(self):
         class StatusStore:
             def __init__(self):
