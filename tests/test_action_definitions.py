@@ -258,7 +258,7 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "items", "target_name": "filtered", "match_value": "x", "keep_matches": True}},
             {"id": "array-sort", "type": "core.json.array-sort", "enabled": True,
              "config": {"source_name": "items", "target_name": "sorted", "order": "ascending"}},
-            {"id": "array-reverse", "type": "core.json.array-reverse", "enabled": True,
+            {"id": "array-reverse", "type": "core.json.array-reverse", "core.json.array-flatten", "enabled": True,
              "config": {"source_name": "items", "target_name": "reversed"}},
             {"id": "array-slice", "type": "core.json.array-slice", "enabled": True,
              "config": {"source_name": "items", "target_name": "selected", "start": 0, "end": 1}},
