@@ -293,7 +293,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 for field in ("userId", "userLogin", "userName"):
                     left, right = recipient.get(field), subscriber.get(field)
                     if left is not None and right is not None and (
-                            left.casefold() != right.casefold()
+                            (left != right if field == "userId" else
+                             left.casefold() != right.casefold())
                             if isinstance(left, str) and isinstance(right, str)
                             else left != right):
                         raise ValueError(
