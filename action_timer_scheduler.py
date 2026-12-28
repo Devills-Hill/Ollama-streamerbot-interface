@@ -83,6 +83,38 @@ class NativeActionTimerScheduler:
         maximum = min(30.0, float(interval) * 0.10)
         return random.SystemRandom().uniform(0.0, maximum)
 
+    @staticmethod
+    def _trigger_is_current(snapshot: Any, action_id: str, trigger_id: str, interval: int) -> bool:
+        """Confirm a due timer still matches the latest saved, enabled definition."""
+        if not isinstance(snapshot, Mapping):
+            return False
+        actions = snapshot.get("actions")
+        if not isinstance(actions, list):
+            return False
+        for action in actions:
+            if not isinstance(action, Mapping) or action.get("id") != action_id:
+                continue
+            options = action.get("options", {})
+            if action.get("enabled") is not True or not isinstance(options, Mapping) or options.get("enabled") is not True:
+                return False
+            triggers = action.get("triggers")
+            if not isinstance(triggers, list):
+                return False
+            for trigger in triggers:
+                if not isinstance(trigger, Mapping) or trigger.get("id") != trigger_id:
+                    continue
+                config = trigger.get("config", {})
+                return (
+                    trigger.get("type") == "timer.interval"
+                    and trigger.get("enabled") is True
+                    and isinstance(config, Mapping)
+                    and isinstance(config.get("interval_seconds"), int)
+                    and not isinstance(config.get("interval_seconds"), bool)
+                    and config.get("interval_seconds") == interval
+                )
+            return False
+        return False
+
     def _schedule_next(self, key: tuple[str, str], now: float, interval: int) -> None:
         jitter = self._jitter_for_interval(interval)
         self._jitter_by_trigger[key] = round(jitter, 3)
@@ -205,7 +237,20 @@ class NativeActionTimerScheduler:
                                     generation == self._generation and not self._stop.is_set()
                                 )
                             if admission_current:
-                                self.submit(action_id, safety_check=timer_safety_check, context=context)
+                                # Definitions may have been edited after this tick's
+                                # initial snapshot or while safety checks ran. Re-read
+                                # immediately before admission so a disabled/deleted
+                                # timer cannot enqueue from stale configuration.
+                                latest = self.definitions.snapshot()
+                                still_configured = self._trigger_is_current(
+                                    latest, action_id, trigger_id, interval,
+                                )
+                                with self._lock:
+                                    admission_current = (
+                                        generation == self._generation and not self._stop.is_set()
+                                    )
+                                if admission_current and still_configured:
+                                    self.submit(action_id, safety_check=timer_safety_check, context=context)
                     except BaseException as exc:
                         # Submission may have admitted the job before the
                         # integration raised. Treat the outcome as ambiguous:
