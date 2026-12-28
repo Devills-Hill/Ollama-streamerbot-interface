@@ -30,3 +30,13 @@ class CommandRedeemDashboardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_dashboard_health_displays_provider_retry_after_advisory(self):
+        source = (ROOT / "web/assets/js/command-redeem-health.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("last_provider_retry_after_seconds", source)
+        self.assertIn("Provider requested a retry wait of ", source)
+        self.assertIn("no automatic retry is scheduled", source)
+        self.assertIn("profile.last_provider_retry_after_seconds <= 86400", source)
+

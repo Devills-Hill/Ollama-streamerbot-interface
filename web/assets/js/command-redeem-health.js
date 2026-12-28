@@ -74,6 +74,17 @@ window.LocalCastCommandRedeemHealth = (() => {
     " · Failed: " + validCount(profile.failed);
    details.append(title, outcome);
    card.appendChild(details);
+   if (profile.last_outcome === "output_blocked" &&
+       typeof profile.last_provider_retry_after_seconds === "number" &&
+       Number.isFinite(profile.last_provider_retry_after_seconds) &&
+       profile.last_provider_retry_after_seconds >= 0 &&
+       profile.last_provider_retry_after_seconds <= 86400) {
+    const retryDelay = document.createElement("p");
+    retryDelay.className = "configuration-overview-muted";
+    retryDelay.textContent = "Provider requested a retry wait of " +
+     Math.ceil(profile.last_provider_retry_after_seconds) + "s. This is advisory; no automatic retry is scheduled.";
+    card.appendChild(retryDelay);
+   }
    if (typeof profile.last_outcome_guidance === "string" && profile.last_outcome_guidance) {
     const guidance = document.createElement("p");
     guidance.className = "configuration-overview-muted";
@@ -182,6 +193,12 @@ window.LocalCastCommandRedeemHealth = (() => {
         (typeof profile.last_outcome_guidance === "string" && profile.last_outcome_guidance.length <= 500)) &&
        (profile.retry_safety === undefined ||
         ["safe_after_repair", "manual_review", "not_applicable"].includes(profile.retry_safety)) &&
+       (profile.last_provider_retry_after_seconds === undefined ||
+        profile.last_provider_retry_after_seconds === null ||
+        (typeof profile.last_provider_retry_after_seconds === "number" &&
+         Number.isFinite(profile.last_provider_retry_after_seconds) &&
+         profile.last_provider_retry_after_seconds >= 0 &&
+         profile.last_provider_retry_after_seconds <= 86400)) &&
        ["admitted", "dispatched", "output_blocked", "suppressed", "failed"]
         .every(key => validCount(profile[key]) !== null))) return null;
   return data;

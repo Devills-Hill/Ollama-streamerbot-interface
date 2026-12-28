@@ -5780,3 +5780,8 @@
 ### Commands & Redeems provider retry-delay visibility
 - Typed retryable provider failures now retain a validated Retry-After delay in bounded per-profile diagnostics. The delay is advisory only: the event remains deduplicated and is never automatically replayed, avoiding duplicate chat output until a durable retry scheduler exists.
 - Extended the typed-delivery regression test to verify the delay is exposed only for retryable failures and cleared for other outcomes. Tests added; not executed in this remote GitHub editing session.
+
+
+### Commands & Redeems retry-delay dashboard visibility
+- The dashboard's Commands & Redeems processing panel now displays a bounded provider-requested retry wait for retryable output failures. It explicitly labels the delay advisory and confirms that no automatic retry is scheduled.
+- Runtime snapshot validation accepts only null/absent or finite 0–86400 second delays. Added a focused dashboard source-contract test; not executed in this remote editing session.
