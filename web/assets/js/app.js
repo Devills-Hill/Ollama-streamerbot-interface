@@ -6778,6 +6778,31 @@ void initialiseDashboardAccess();
      });
      return result;
     };
+   }else if(trigger.type==="channel.charity"){
+    const draft={...trigger.config};
+    const eventOptions=[["start","Campaign started"],["progress","Campaign progress"],["stop","Campaign stopped"],["donate","Charity donation"]];
+    const eventWrap=make("label","Event types (optional; empty means all)");
+    const eventSelect=make("select");eventSelect.multiple=true;eventSelect.size=4;
+    eventOptions.forEach(([value,label])=>{const option=make("option",label);option.value=value;option.selected=Array.isArray(draft.event_types)&&draft.event_types.includes(value);eventSelect.append(option)});
+    eventSelect.addEventListener("change",()=>{draft.event_types=Array.from(eventSelect.selectedOptions,option=>option.value)});
+    eventWrap.append(eventSelect);row.append(eventWrap);
+    const textField=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
+    textField("Broadcaster channel ID (optional)","channel_id",32);
+    textField("Currency code (optional, e.g. USD)","currency",3);
+    textField("Donor Twitch user ID (donations only)","user_id",32);
+    textField("Donor login (donations only)","user_login",25);
+    const numberField=(label,key)=>{const wrap=make("label",label);const input=make("input");input.type="number";input.min="0";input.max="10000000000";input.step="1";input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value===""?undefined:Number(input.value)});wrap.append(input);row.append(wrap)};
+    numberField("Minimum amount in minor currency units (optional)","minimum_amount");
+    numberField("Maximum amount in minor currency units (optional)","maximum_amount");
+    row.append(make("p","Native Twitch Charity EventSub filters. Amount limits use the integer minor-unit value supplied by Twitch (for example, cents for USD). Donor identity filters apply only to donation events."));
+    readConfig=()=>{
+     const result={};
+     if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...draft.event_types];
+     ["channel_id","currency","user_id","user_login"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});
+     ["minimum_amount","maximum_amount"].forEach(key=>{if(draft[key]!==undefined&&draft[key]!==""){if(!Number.isSafeInteger(draft[key])||draft[key]<0||draft[key]>10000000000)throw new Error(key+" must be a whole amount in minor currency units.");result[key]=draft[key]}});
+     if(result.minimum_amount!==undefined&&result.maximum_amount!==undefined&&result.minimum_amount>result.maximum_amount)throw new Error("Minimum amount cannot exceed maximum amount.");
+     return result;
+    };
    }else if(trigger.type==="channel.ad_break.begin"){
     const draft={...trigger.config};
     const field=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]||"";input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap)};
