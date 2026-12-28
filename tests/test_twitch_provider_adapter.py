@@ -222,6 +222,7 @@ class NativeTwitchCheerMappingTests(unittest.TestCase):
         self.assertEqual(mapped["type"], "Cheer")
         self.assertEqual(mapped["data"]["bits"], 250)
         self.assertEqual(mapped["data"]["message"], "Cheer250 Thanks!")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["user"]["identity"]["actor_id"], "cheerer-1")
         self.assertEqual(mapped["data"]["user"]["identity"]["account_id"], "channel-1")
 
@@ -3972,6 +3973,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Subscription")
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.subscription.message")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["subscription"]["message"]["text"], "Thanks!")
         self.assertEqual(mapped["data"]["subscription"]["actor_identity"]["account_id"], "channel-1")
         self.assertEqual(mapped["data"]["subscription"]["actor_identity"]["actor_id"], "viewer-1")
@@ -4332,6 +4334,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "RewardRedemption")
         self.assertEqual(mapped["data"]["reward"]["title"], "Say hello")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["user"]["actor_id"], "viewer-1")
         self.assertEqual(mapped["delivery_id"], "redeem-1")
 
