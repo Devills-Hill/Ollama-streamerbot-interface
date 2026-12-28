@@ -3267,7 +3267,8 @@ class NativeActionService:
                 context.variables.set(base, dict(campaign))
                 for key, value in campaign.items():
                     if isinstance(key, str) and key:
-                        context.variables.set(base + key[0].upper() + key[1:], value)
+                        suffix = "".join(part[:1].upper() + part[1:] for part in key.split("_") if part)
+                        context.variables.set(base + suffix, value)
                 context.variables.set(base + "Found", True)
                 context.variables.set("twitchCharityCampaign", dict(campaign))
                 context.variables.set("twitchCharityCampaignFound", True)
