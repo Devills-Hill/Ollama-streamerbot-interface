@@ -9924,3 +9924,22 @@ class NativeTwitchChatCommandPayloadTests(unittest.TestCase):
         self.assertEqual(len(NativeActionTriggerRouter().route(event, [
             action("legacy-command", "chat.command", config={"command": "!song"}),
         ])), 1)
+
+    def test_chat_message_length_filters_read_canonical_eventsub_message(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.message", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="native-chat-length-filter",
+            data={"message": "hello from Twitch", "user_id": "200"},
+        )
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [
+            action("length-match", "chat.message",
+                   config={"minimum_length": 10, "minimum_words": 3}),
+        ])), 1)
+        self.assertEqual(router.route(event, [
+            action("length-miss", "chat.message",
+                   config={"minimum_length": 100}),
+        ]), [])
