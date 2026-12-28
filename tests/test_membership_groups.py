@@ -41,6 +41,11 @@ class MembershipGroupTests(unittest.TestCase):
  def test_duplicate_group_name_and_bad_identity_rejected(self):
   with self.assertRaises(ValueError): self.store.create_group("REGULARS")
   with self.assertRaises(ValueError): self.store.add_member("regulars",**self.ident(user_id="１２３"))
+ def test_boolean_schema_version_is_rejected(self):
+  self.path.parent.mkdir(parents=True,exist_ok=True)
+  self.path.write_text('{"schema_version":true,"revision":0,"groups":{}}')
+  with self.assertRaisesRegex(ValueError,"schema is invalid"):
+   MembershipGroupStore(self.path)
  def test_symlink_state_fails_closed(self):
   target=Path(self.tmp.name)/"target"; target.write_text('{"schema_version":1,"revision":0,"groups":{}}')
   self.path.symlink_to(target)
