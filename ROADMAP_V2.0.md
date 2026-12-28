@@ -5200,3 +5200,9 @@
 - Twitch `channel.ban` Actions now expose `userBanned` and derive `isTimeout` from the validated `is_permanent` field; permanent bans expose false and temporary bans true.
 - Twitch `channel.unban` Actions expose `userUnbanned` without fabricating ban permanence or timeout context.
 - Added regression coverage for temporary bans, permanent bans and unbans. Tests added; not executed.
+
+
+## 2026-12-28 — Surface Twitch charity campaign lookup in the Actions editor
+
+- Added the existing `twitch.charity.campaign.get` native subaction to the Actions editor's subaction selector. The provider client, service executor, validation allowlist and execution-local result mapping were already implemented; the UI omission made the capability inaccessible to users creating or editing workflows.
+- No backend behavior or OAuth handling changed. UI/browser tests were not run in this remote GitHub editing session.
