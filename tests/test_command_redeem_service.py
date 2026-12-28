@@ -2283,6 +2283,32 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.diagnostics_snapshot()["worker_error_count"], 1)
 
 
+    def test_safe_retry_grant_capacity_never_evicts_inflight_grants(self):
+        service = NativeDispatchService()
+        now = time.monotonic()
+        profile = valid_profile(random_values=[{"name": "roll", "min": 1, "max": 10}])
+        context = {"kind": "command"}
+        for index in range(512):
+            event_id = f"inflight-{index:03d}"
+            service._safe_retry_grants[event_id] = (
+                profile["kind"], profile["id"], now + 600,
+                profile, context, "rng_failed",
+            )
+            service._safe_retry_inflight.add(event_id)
+
+        self.assertEqual(service.submit(
+            "new-capacity-event", profile, context), (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: self.fail("RNG failure occurs before handler")),
+                         (False, "rng_unavailable"))
+
+        self.assertEqual(len(service._safe_retry_grants), 512)
+        self.assertTrue(all(
+            event_id in service._safe_retry_grants
+            for event_id in [f"inflight-{index:03d}" for index in range(512)]
+        ))
+        self.assertNotIn("new-capacity-event", service._safe_retry_grants)
+        self.assertEqual(service.diagnostics_snapshot()["safe_retry_evicted_total"], 1)
+
     def test_safe_retry_delivery_rejects_concurrent_replay_of_same_grant(self):
         service = NativeDispatchService()
         profile = valid_profile()
