@@ -1,3 +1,8 @@
+## 2026-12-28 — Avoid EventSub retry lock-order inversion
+
+- Manual pending-delivery retry now snapshots session readiness under `_status_lock`, releases it, and only then reads the pending queue under `_notification_lock`. This removes an unsynchronized queue-length read and avoids introducing the reverse of the notification-to-status lock order used by retry admission.
+- Added a regression confirming queued work is accurately reported while no session is ready. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Preserve terminal EventSub callback-error outcomes
 
 - Manual retry now reports `callback_error` even when the failed delivery was the final queued item. Previously the queue becoming empty incorrectly converted an ambiguous consumer failure into `completed`, hiding the failure from operators. Shutdown still takes precedence; backpressure remains prioritized when more work is queued.
