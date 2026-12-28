@@ -4632,3 +4632,6 @@
 
 - Offline runtime replay now admits fixture events in bounded batches and waits for semantic event consumption between batches, allowing valid fixtures up to the parser's 500-event limit without spuriously overflowing the runtime's 320-slot intake.
 - Added a 400-event slow-consumer regression asserting complete admission/handling and zero drops. Tests added, not executed in this remote GitHub editing session.
+
+
+- Follow-up fixture audit found the shared runtime chat-event helper still omitted the verified fake account ID; corrected the helper so existing native replay cases exercise account-scoped admission rather than failing before dispatch.
