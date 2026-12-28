@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep required-chat recovery clock outside status lock
+
+- Required-chat retry now snapshots session/spec/retry state under lock, samples the injected clock outside it, then revalidates the session and object identities before claiming the single-flight recovery slot. This avoids executing host callbacks inside the status critical section without weakening stale-claim fencing.
+- Added a lock-ownership regression test. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Fence EventSub reader after notification retry callbacks
 
 - The socket reader now rechecks its captured session generation immediately after pending-notification retry callbacks. If application admission synchronously replaces the session, the retired reader exits before socket I/O or later recovery scheduling.
