@@ -7278,7 +7278,6 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
 
             self.assertEqual(result["pending"], 3)
             self.assertEqual(result["reason"], "session_not_ready")
-\n
 
     def test_eventsub_recovery_drains_multiple_bounded_batches(self):
         with tempfile.TemporaryDirectory() as root:
