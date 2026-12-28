@@ -6495,3 +6495,7 @@
 ### Twitch AutoMod level contract alignment
 - Tightened normalized AutoMod hold-event validation to accept only Twitch's supported AutoMod levels 0–4, matching the Native Action trigger router's existing level filter contract. The adapter previously admitted values up to 100, allowing malformed events that could never match a valid level-filtered trigger.
 - Added rejection coverage for negative, over-range, boolean, and fractional levels; corrected the runtime dispatch fixture to use level 4. Tests added/updated; not executed in this remote GitHub editing session.
+
+### Native Twitch AutoMod mapper validation parity
+- Tightened the provider's runtime-envelope mapper to enforce the same AutoMod hold contract as the normalized-event mapper: levels must be integer 0–4 (excluding booleans), category and held timestamp must be nonblank, and message text must be nonblank. This prevents malformed normalized events from slipping through the second mapping boundary.
+- Added regression coverage for negative/over-range/fractional/boolean levels and blank category, timestamp, or message text. Test added; not executed in this remote GitHub editing session.
