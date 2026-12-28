@@ -1122,6 +1122,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._runtime_start_settings = {
                 "provider_mode": "native_twitch",
                 "twitch_broadcaster_user_id": broadcaster_id.strip(),
+                "stream_events_json": str(settings.get("stream_events_json") or '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}'),
             }
             self._runtime_connection_url_source = "native Twitch EventSub"
             self._runtime_started_monotonic = time.monotonic()
@@ -1345,6 +1346,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     )
 
         if normalized == "connected" and adapter is not None:
+            self._schedule_obs_stream_reconciliation(generation)
             # Capability snapshotting calls provider adapters. Bind the result
             # to the exact adapter that emitted this lifecycle callback, not
             # merely to an account identity that a replacement may reuse.
@@ -1644,7 +1646,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._status(status)
 
     def _schedule_obs_stream_reconciliation(self, connection_generation: int | None) -> None:
-        """Query OBS once after each Streamer.bot connection without blocking its transport."""
+        """Query OBS directly after a native Twitch connection without blocking its transport."""
         try:
             obs_config = self.obs_config_provider() if self.obs_config_provider else {
                 "host": os.environ.get("OBS_WEBSOCKET_HOST", "").strip(),
