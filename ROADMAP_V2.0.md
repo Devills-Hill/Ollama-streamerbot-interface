@@ -4739,3 +4739,10 @@
 - Added regression coverage for EventSub lifecycle semantics, invalid gift flags, and subscriber/gifter role matching. Tests added, not executed.
 
 - Tightened gift-event normalization to reject a contradictory provider payload that marks `channel.subscription.gift` as `is_gift: false`; regression test added.
+
+
+## 2026-12-28 — Subscription actor identity consistency
+
+- Twitch EventSub subscription normalization now rejects a payload whose `user_id` conflicts with the normalized event's authoritative `actor_id`.
+- Matching identities continue to produce the account-scoped actor identity in the runtime subscription envelope; missing actor identity remains supported.
+- Added regression coverage for matching and conflicting actor/payload identities. Tests added, not executed.
