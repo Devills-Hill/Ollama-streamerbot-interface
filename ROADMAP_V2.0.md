@@ -6609,3 +6609,6 @@
 - Added a focused editor regression assertion. Test added; not executed in this remote GitHub editing session.
 
 - Fixed the focused Native Twitch test runner to import test modules using the same top-level module layout as `unittest discover -s tests`, avoiding false failures caused by treating the tests directory as an importable package.
+### Native Actions bulk-operation focus recovery
+- After a bulk edit clears the selection and rerenders the editor, keyboard focus returns to Select all when rows remain. If the operation removed the final row, focus moves to the corresponding trigger/sub-action list instead of being lost.
+- Added a focused editor regression assertion. Test added; not executed in this remote GitHub editing session.
