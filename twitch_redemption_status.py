@@ -301,11 +301,13 @@ class TwitchRedemptionStatusStore:
                 # Refresh recency even when the offset is unchanged: reaching
                 # this checkpoint is still evidence that the reward is active.
                 if was_tracked or next_offset != 0:
-                    cursors.pop(reward_id, None)
-                    if len(cursors) >= 1000:
-                        cursors.pop(next(iter(cursors)))
-                    cursors[reward_id] = next_offset
-                    changed = changed or previous_offset != next_offset or was_tracked
+                    was_most_recent = was_tracked and next(reversed(cursors)) == reward_id
+                    if previous_offset != next_offset or not was_most_recent:
+                        cursors.pop(reward_id, None)
+                        if len(cursors) >= 1000:
+                            cursors.pop(next(iter(cursors)))
+                        cursors[reward_id] = next_offset
+                        changed = True
             if last_reward_id is not None and data["reconcile_last_reward_id"] != last_reward_id:
                 data["reconcile_last_reward_id"] = last_reward_id
                 changed = True
