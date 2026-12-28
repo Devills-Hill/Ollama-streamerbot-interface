@@ -113,3 +113,17 @@ test("Channel Points sub-actions are not swallowed by Channel category", () => {
   assert.ok(menu.includes('option.value.startsWith("twitch.channel_points.")'),
     "Channel Points needs a specific category match before generic channel");
 });
+
+
+test("right-click action picker supports keyboard navigation and nested expansion", () => {
+  const menuStart = dashboard.indexOf("const openActionContextMenu=");
+  const menuEnd = dashboard.indexOf("const selected=()=>", menuStart);
+  const menu = dashboard.slice(menuStart, menuEnd);
+  assert.ok(menu.includes('ev.key==="ArrowDown"'), "ArrowDown must move through menu items");
+  assert.ok(menu.includes('ev.key==="ArrowUp"'), "ArrowUp must move through menu items");
+  assert.ok(menu.includes('ev.key==="Home"') && menu.includes('ev.key==="End"'),
+    "Home and End must jump to menu boundaries");
+  assert.ok(menu.includes('ev.key==="ArrowRight"') && menu.includes('ev.key==="ArrowLeft"'),
+    "arrow keys must open and close nested categories");
+  assert.ok(menu.includes('ev.key==="Escape"'), "Escape must close the picker");
+});
