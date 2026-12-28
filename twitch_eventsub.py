@@ -1849,8 +1849,10 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
         data.update({"stream_type": stream_type, "started_at": started_at})
         occurred_at = started_at
     else:
-        # stream.offline has no started_at or stream type fields. Its v1
-        # payload contains the stream id and broadcaster identity only.
+        # stream.offline has no started_at or stream type fields. Reject an
+        # online-shaped envelope instead of silently normalizing mixed data.
+        if "started_at" in event or "type" in event:
+            raise TwitchEventSubError("EventSub offline stream fields do not match the lifecycle event.")
         occurred_at = _validated_eventsub_timestamp(
             metadata.get("message_timestamp"), "stream offline delivery",
         )
