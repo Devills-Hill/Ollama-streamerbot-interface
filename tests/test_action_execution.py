@@ -3908,8 +3908,7 @@ class WhileIterationLimitComparisonRegressionTests(unittest.TestCase):
 class JsonObjectRenameKeyTests(unittest.TestCase):
     def _run(self, source, key="old", new_key="new"):
         registry = SubActionExecutorRegistry()
-        from action_execution import register_core_subactions
-        register_core_subactions(registry)
+        register_core_scope_executors(registry)
         context = ExecutionContext(variables={"source": source})
         definition = action([step("rename", "core.json.object-rename", {
             "source_name": "source", "key": key, "new_key": new_key, "target_name": "result"
@@ -3918,14 +3917,14 @@ class JsonObjectRenameKeyTests(unittest.TestCase):
 
     def test_renames_property_without_mutating_source_and_preserves_order(self):
         source = {"first": 1, "old": None, "last": False}
-        result = self._run(source)
+        result, context = self._run(source)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
-        self.assertEqual(result.context.variables.lookup("result").value,
+        self.assertEqual(context.variables.lookup("result").value,
                          {"first": 1, "new": None, "last": False})
         self.assertEqual(source, {"first": 1, "old": None, "last": False})
 
     def test_rejects_missing_or_colliding_keys_without_overwriting_target(self):
         for source, old, new in [({"other": 1}, "missing", "new"),
                                  ({"old": 1, "new": 2}, "old", "new")]:
-            result = self._run(source, old, new)
+            result, _context = self._run(source, old, new)
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
