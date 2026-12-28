@@ -1278,9 +1278,6 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 raise ValueError("Normalized Twitch stream-online event has an invalid start time.") from None
             if parsed_start.tzinfo is None or parsed_start.utcoffset() is None:
                 raise ValueError("Normalized Twitch stream-online start time must include a timezone.")
-            if "type" in data or "started_at" in data:
-                # These aliases are not part of the normalized provider payload.
-                raise ValueError("Normalized Twitch stream-online event contains ambiguous aliases.")
         else:
             if "stream_type" in data or "started_at" in data:
                 raise ValueError("Normalized Twitch stream-offline event contains online-only fields.")
