@@ -1,3 +1,8 @@
+## 2026-12-28 — Verify native Twitch moderation operation surface
+
+- `chat.moderation` now reports supported only when the configured moderation client exposes callable timeout, permanent-ban, and unban operations in addition to the verified moderator grant. A partially wired client can no longer advertise a complete moderation capability.
+- Added regression coverage for a correctly authorized but incomplete moderation client. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Verify native Twitch chat send capability against bot grant
 
 - `chat.send` and `chat.reply` now require a readable connected bot grant containing `user:write:chat` and an available native sender before reporting supported. Missing scope/disconnected grants report unsupported; unreadable or malformed grant metadata reports unknown without exposing provider exception details.
