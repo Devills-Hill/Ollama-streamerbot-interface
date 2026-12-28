@@ -74,8 +74,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 self.assertEqual(outcome.result, campaign)
                 self.assertEqual(calls, ["123"])
                 self.assertTrue(context.lookup("campaignFound").value)
-                self.assertEqual(context.lookup("campaignCharity_name").value if False else
-                                 context.lookup("campaignCharityName").value, "Example")
+                self.assertEqual(context.lookup("campaignCharityName").value, "Example")
                 self.assertTrue(context.lookup("twitchCharityCampaignFound").value)
             finally:
                 service.shutdown()
