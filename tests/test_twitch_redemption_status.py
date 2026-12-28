@@ -753,3 +753,31 @@ class TwitchRedemptionPendingCommitDurabilityTests(unittest.TestCase):
             self.assertIn("delivery-conflict", store.pending_deliveries())
             self.assertFalse(store.has_delivery("delivery-conflict"))
             self.assertEqual(store.get("123", "redeem-1")["reward_id"], "456")
+
+
+
+class TwitchRedemptionCursorRetentionTests(unittest.TestCase):
+    def test_new_reward_cursor_evicts_oldest_before_schema_limit_is_exceeded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            cursors = {str(index): index for index in range(1, 1001)}
+            path.write_text(__import__("json").dumps({
+                "schema_version": 5,
+                "revision": 0,
+                "redemptions": {},
+                "deliveries": [],
+                "pending": {},
+                "reconcile_pending": None,
+                "reconcile_cursors": cursors,
+                "reconcile_last_reward_id": None,
+            }), encoding="utf-8")
+            store = TwitchRedemptionStatusStore(path)
+
+            store.save_reconciliation_checkpoint(
+                reward_id="1001", redemption_ids=["redeem-1001"], next_offset=7,
+            )
+
+            self.assertEqual(store.reconciliation_cursor("1001"), 7)
+            self.assertEqual(store.reconciliation_cursor("1"), 0)
+            self.assertEqual(store.reconciliation_cursor("2"), 2)
+            self.assertEqual(len(store._read()["reconcile_cursors"]), 1000)
