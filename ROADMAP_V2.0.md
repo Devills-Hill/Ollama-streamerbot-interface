@@ -1,3 +1,8 @@
+## 2026-12-28 — Normalize EventSub parser recursion diagnostics
+
+- Deeply nested persisted JSON now reports the stable `invalid_document` storage error instead of exposing Python's `RecursionError` implementation detail. Startup remains fail-closed and the storage state remains degraded.
+- Updated the nested-document regression to assert the stable public diagnostic. Test added/updated, not executed in this remote editing session.
+
 ## 2026-12-28 — Handle deeply nested EventSub history JSON safely
 
 - The durable-history loader now treats JSON parser recursion exhaustion as a corrupt document instead of allowing `RecursionError` to escape startup. The existing 64 KiB file cap remains in place; recursion failures are surfaced as a degraded storage diagnostic.
