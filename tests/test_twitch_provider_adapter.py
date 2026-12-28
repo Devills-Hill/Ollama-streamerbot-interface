@@ -3588,7 +3588,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             channel_id="channel-1", actor_id="viewer-1",
             occurred_at="2026-12-23T12:10:00Z", delivery_id="sub-1",
             data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
-                  "tier": "1000", "message": {"text": "Thanks!"}},
+                  "tier": "1000", "cumulative_months": 1, "duration_months": 1, "message": {"text": "Thanks!"}},
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Subscription")
@@ -3627,7 +3627,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 self.assertIs(details["is_gift"], is_gift)
                 self.assertIs(details["is_upgrade"], is_upgrade)
                 self.assertIs(
-                    details["is_renewal"], event_type == "channel.subscription.message"
+                    details["is_resubscription_notice"], event_type == "channel.subscription.message"
                 )
                 self.assertIs(
                     details["is_ended"], event_type == "channel.subscription.end"
@@ -3668,7 +3668,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     occurred_at="2026-12-28T12:10:00Z",
                     delivery_id=f"sub-invalid-{field}",
                     data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
-                          "tier": "1000", field: value},
+                          "tier": "1000", "cumulative_months": 1, "duration_months": 1, field: value},
                 )
                 with self.assertRaisesRegex(ValueError, f"invalid {field}"):
                     normalized_twitch_event_to_runtime(event)
@@ -3689,7 +3689,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     actor_id="viewer-1", occurred_at="2026-12-28T12:10:00Z",
                     delivery_id=f"sub-month-{field}-{value}",
                     data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
-                          "tier": "1000", field: value},
+                          "tier": "1000", "cumulative_months": 1, "duration_months": 1, field: value},
                 )
                 with self.assertRaisesRegex(ValueError, f"invalid {field}"):
                     normalized_twitch_event_to_runtime(event)
@@ -3702,7 +3702,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             channel_id="channel-1", account_id="channel-1", actor_id="gifter-1",
             occurred_at="2026-12-28T12:10:00Z", delivery_id="sub-contradictory-gift",
             data={"broadcaster_user_id": "channel-1", "user_id": "gifter-1",
-                  "tier": "1000", "is_gift": False},
+                  "tier": "1000", "is_gift": False, "cumulative_months": 1, "duration_months": 1, "cumulative_months": 1, "duration_months": 1},
         )
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(event)
