@@ -6686,8 +6686,7 @@ class TwitchEventSubWebSocketClient:
                         except Exception:
                             # Exceptions have ambiguous side effects; never retry them.
                             should_persist = True
-                        should_persist = True
-                    self._notification_pending_admissions.pop(delivery_key, None)
+                            self._notification_pending_admissions.pop(delivery_key, None)
                             self._notification_callback_errors += 1
                             self._notification_rejected += 1
                             self._notification_retry_last_outcome = "callback_error"
@@ -6695,11 +6694,11 @@ class TwitchEventSubWebSocketClient:
                             # Suppress provider duplicates rather than invoking an
                             # ambiguously completed callback a second time.
                             self._remember_notification_delivery(delivery_key, fingerprint)
-                            should_persist = True
                             continue
                         if admitted is False:
                             self._notification_retry_last_outcome = "backpressured"
                             break
+                        should_persist = True
                         self._notification_pending_admissions.pop(delivery_key, None)
                         self._notification_admitted += 1
                         self._notification_retry_admitted += 1
@@ -6707,22 +6706,15 @@ class TwitchEventSubWebSocketClient:
                         self._notification_retry_last_outcome = "admitted"
                         self._remember_notification_delivery(delivery_key, fingerprint)
                         retried += 1
-                        should_persist = True
                     if callback_error_seen and self._notification_retry_last_outcome != "backpressured":
                         self._notification_retry_last_outcome = "callback_error"
                     batch_outcome = self._notification_retry_last_outcome
                     batch_pending = len(self._notification_pending_admissions)
-        
                 finally:
                     self._notification_retry_active = False
-            # History persistence can acquire status/history locks and touch the
-            # configured store. Never perform it while holding the admission lock.
-            if should_persist:
-                self._persist_connection_history()
-    
         finally:
-            # Persist even when internal dedupe/accounting raises after the
-            # callback decision has already removed a queued delivery.
+            # This runs after the admission lock has been released, including
+            # when internal bookkeeping raises after a delivery was removed.
             if should_persist:
                 self._persist_connection_history()
         if include_outcome:
