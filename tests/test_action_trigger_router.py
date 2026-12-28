@@ -1830,6 +1830,26 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             self.assertEqual(router.route(malformed, [action(
                 "pay-forward", "channel.subscription.pay_it_forward")]), [])
 
+    def test_malformed_announcement_color_is_ignored_in_action_context(self):
+        router = NativeActionTriggerRouter()
+        for malformed_color in ([], {}):
+            with self.subTest(color=malformed_color):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.chat.notification", channel_id="100",
+                    actor_id="200", occurred_at="2026-12-28T12:00:00Z",
+                    delivery_id="announcement-color-malformed",
+                    data={
+                        "broadcaster_user_id": "100", "notice_type": "announcement",
+                        "notice_data": {"announcement": {"color": malformed_color}},
+                    },
+                )
+                matches = router.route(event, [action(
+                    "announcement", "channel.chat.notification")])
+                self.assertEqual(len(matches), 1)
+                self.assertNotIn("announcementColor",
+                                 matches[0][1].arguments.snapshot())
+
     def test_chat_notification_notice_type_filter_covers_twitch_subscription_lifecycle(self):
         router = NativeActionTriggerRouter()
         for notice_type in ("gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward",
