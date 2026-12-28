@@ -483,9 +483,12 @@ class ActionQueueScheduler:
             return False
         if not isinstance(progress, dict):
             return False
-        allowed = {"step_id", "step_type", "step_name", "state", "action_id", "depth", "step_started_at_monotonic"}
+        required = {"step_id", "step_type", "step_name", "state", "action_id", "depth", "step_started_at_monotonic"}
+        allowed = required | {"error"}
         string_fields = ("step_id", "step_type", "step_name", "state", "action_id")
-        if (set(progress) != allowed
+        if (not required.issubset(progress) or not set(progress).issubset(allowed)
+                or ("error" in progress and progress["error"] is not None
+                    and not isinstance(progress["error"], str))
                 or any(not isinstance(progress.get(key), str) for key in string_fields)
                 or isinstance(progress.get("depth"), bool) or not isinstance(progress.get("depth"), int)
                 or not 0 <= progress["depth"] <= 12
@@ -502,6 +505,8 @@ class ActionQueueScheduler:
                    (("step_id", 128), ("step_type", 64), ("step_name", 100), ("state", 32), ("action_id", 128))}
         bounded["depth"] = progress["depth"]
         bounded["step_started_at_monotonic"] = step_started_at
+        if "error" in progress:
+            bounded["error"] = progress["error"][:240] if isinstance(progress["error"], str) else None
         with self._condition:
             job = self._jobs.get(job_id)
             if job is None or job.status != "running" or progress["action_id"] != job.action_id:
