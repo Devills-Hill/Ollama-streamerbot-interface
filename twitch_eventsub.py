@@ -5455,7 +5455,14 @@ class TwitchEventSubWebSocketClient:
                 if cursor in names:
                     start = (names.index(cursor) + 1) % len(registrations)
                     registrations = registrations[start:] + registrations[:start]
-        now = self._clock()
+        try:
+            now = self._clock()
+            if isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
+                return
+        except Exception:
+            # No retry deadlines can be evaluated safely without a valid clock.
+            # Leave every contract untouched so the next scheduler tick can retry.
+            return
         max_attempts = 5
         processed_families = 0
         for name, client, specs in registrations:
@@ -5504,7 +5511,9 @@ class TwitchEventSubWebSocketClient:
                     for spec in due
                 }
             result = {}
-            recovery_started_at = self._clock()
+            # Reuse the validated scheduler timestamp. A second clock read
+            # here could strand the just-claimed contracts in the running state.
+            recovery_started_at = now
             try:
                 self._subscribe_optional(
                     name, None, result, desired_specs=due,
@@ -5645,7 +5654,16 @@ class TwitchEventSubWebSocketClient:
             merged = dict(before)
             if isinstance(repaired, dict):
                 merged.update(repaired)
-            completed_at = self._clock()
+            try:
+                completed_at = self._clock()
+                if (isinstance(completed_at, bool)
+                        or not isinstance(completed_at, (int, float))
+                        or not math.isfinite(completed_at)):
+                    completed_at = recovery_started_at
+            except Exception:
+                # Preserve recovery publication and release single-flight claims
+                # even if the injected clock fails after the provider call.
+                completed_at = recovery_started_at
             recovery_duration_ms = round(max(0.0, completed_at - recovery_started_at) * 1000.0, 1)
             with self._status_lock:
                 # A retired worker must never publish recovery results into a
