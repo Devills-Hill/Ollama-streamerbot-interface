@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep EventSub frame clock callbacks outside admission locks
+
+- Notification and keepalive frame handling now samples the injected activity clock before acquiring notification/status locks, then applies the timestamp only after the existing stop and session-generation fence.
+- Added a regression checking the clock callback owns neither lock for notification nor keepalive handling. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Repair Native Action registry construction
 
 - Removed a stale registration referencing an undefined `argument_to_variable` executor. Core registry construction now retains the implemented `argument_copy_to_variable` handler and registers variable deletion once.
