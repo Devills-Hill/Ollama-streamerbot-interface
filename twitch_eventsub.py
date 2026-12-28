@@ -4050,7 +4050,10 @@ class TwitchEventSubWebSocketClient:
             broadcaster_status = self.broadcaster_subscriptions_status
             broadcaster_error = self.broadcaster_subscriptions_error
             required_subscription_status = dict(self.required_subscription_status)
-            required_chat_retry_state = dict(self._required_chat_retry_state)
+            required_chat_retry_state = {
+                field: value for field, value in self._required_chat_retry_state.items()
+                if field != "_claim_token"
+            }
             subscription_revocations = [dict(item) for item in self._subscription_revocations[-32:]]
             optional_recovery_history = [dict(item) for item in self._optional_recovery_history[-32:]]
             optional_recovery_history_archive = [dict(item) for item in self._optional_recovery_history_archive[-128:]]
@@ -5676,8 +5679,9 @@ class TwitchEventSubWebSocketClient:
                 return
             # Claim the single recovery slot before releasing the lock. A
             # concurrent operator retry must not replace the attempt being run.
+            retry_claim = object()
             self._required_chat_retry_state = {
-                **retry, "status": "running",
+                **retry, "status": "running", "_claim_token": retry_claim,
             }
         try:
             reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
@@ -5697,6 +5701,10 @@ class TwitchEventSubWebSocketClient:
             with self._status_lock:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
+                    return
+                current_retry = self._required_chat_retry_state
+                if (type(current_retry) is not dict
+                        or current_retry.get("_claim_token") is not retry_claim):
                     return
             confirmed = result.get("matched") or result.get("created") or []
             if result.get("missing") or len(confirmed) != 1:
@@ -5721,6 +5729,10 @@ class TwitchEventSubWebSocketClient:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
                     return
+                current_retry = self._required_chat_retry_state
+                if (type(current_retry) is not dict
+                        or current_retry.get("_claim_token") is not retry_claim):
+                    return
                 if self._stop.is_set():
                     raise TwitchEventSubShutdownError(
                         "EventSub required chat recovery stopped before publishing."
@@ -5743,7 +5755,12 @@ class TwitchEventSubWebSocketClient:
                     and session_generation == self._session_generation
                 )
                 stopping = self._stop.is_set()
-                if owns_session:
+                current_retry = self._required_chat_retry_state
+                owns_claim = (
+                    type(current_retry) is dict
+                    and current_retry.get("_claim_token") is retry_claim
+                )
+                if owns_session and owns_claim:
                     self._required_chat_retry_state = {
                         **retry,
                         "status": "stopped" if stopping else "blocked",
@@ -5762,8 +5779,11 @@ class TwitchEventSubWebSocketClient:
             # The worker is terminating; release the single-flight claim so
             # shutdown diagnostics cannot leave a retry looking in progress.
             with self._status_lock:
+                current_retry = self._required_chat_retry_state
                 if (session_id == self._session_id
-                        and session_generation == self._session_generation):
+                        and session_generation == self._session_generation
+                        and type(current_retry) is dict
+                        and current_retry.get("_claim_token") is retry_claim):
                     self._required_chat_retry_state = {
                         **retry, "status": "stopped", "next_retry_at": 0.0,
                     }
@@ -5783,6 +5803,10 @@ class TwitchEventSubWebSocketClient:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
                     return
+                current_retry = self._required_chat_retry_state
+                if (type(current_retry) is not dict
+                        or current_retry.get("_claim_token") is not retry_claim):
+                    return
             attempts = min(5, self._safe_retry_attempts(retry) + 1)
             delay = min(30.0 * (2 ** attempts), 900.0)
             recovery_record = {
@@ -5796,6 +5820,10 @@ class TwitchEventSubWebSocketClient:
             with self._status_lock:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
+                    return
+                current_retry = self._required_chat_retry_state
+                if (type(current_retry) is not dict
+                        or current_retry.get("_claim_token") is not retry_claim):
                     return
                 # A stop can race with the provider's ordinary failure path
                 # after the earlier ownership check. Re-check under the same
