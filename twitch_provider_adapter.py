@@ -1061,9 +1061,14 @@ class NativeTwitchProviderAdapter:
                 self._pending_redemption_deliveries.pop(event.delivery_id, None)
                 return
 
-            admitted = self.on_event(event)
-            if admitted is False:
-                raise RuntimeError("Twitch runtime rejected event admission.")
+            # Serialize every normalized event admission, not only
+            # redemption deliveries. This prevents a concurrent lifecycle or
+            # chat callback from overtaking a redemption callback while its
+            # durable admission journal is being committed.
+            with self._event_delivery_lock:
+                admitted = self.on_event(event)
+                if admitted is False:
+                    raise RuntimeError("Twitch runtime rejected event admission.")
 
     @property
     def is_connected(self) -> bool:
