@@ -26,6 +26,7 @@ class SafeRetryDashboardTests(unittest.TestCase):
         self.assertIn('JSON.stringify({provider_event_id:item.provider_event_id})', self.script)
         self.assertIn('button.textContent="Retry safely"', self.script)
         self.assertIn('await loadProfiles()', self.script)
+        self.assertIn('finally{busy=false;renderSafeRetryCandidates(dispatchHealth?.safe_retry_candidates);}', self.script)
 
 
 if __name__ == "__main__":
