@@ -8819,3 +8819,39 @@ class TwitchExtendedChatNoticeActionVariableTests(unittest.TestCase):
         self.assertNotIn("giftedDropsGifterId", args)
         self.assertNotIn("giftedDropsGifterLogin", args)
         self.assertNotIn("giftedDropsGifterName", args)
+
+
+class TwitchBitsBadgeTierActionVariableTests(unittest.TestCase):
+    def test_bits_badge_tier_notice_exposes_valid_threshold(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T15:40:00Z", delivery_id="bits-badge-tier-vars",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "200",
+                "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                "chatter_is_anonymous": False, "notice_type": "bits_badge_tier",
+                "notice_data": {"bits_badge_tier": {"tier": 10000}},
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("bits-tier-vars", "channel.chat.notification",
+                           config={"notice_types": ["bits_badge_tier"]})])
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0][1].arguments["bitsBadgeTier"], 10000)
+
+    def test_invalid_bits_badge_tier_is_omitted(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", occurred_at="2026-12-28T15:40:00Z",
+            delivery_id="bits-badge-tier-invalid",
+            data={"notice_type": "bits_badge_tier",
+                  "notice_data": {"bits_badge_tier": {"tier": True}}},
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("bits-tier-invalid", "channel.chat.notification")])
+        self.assertEqual(len(matches), 1)
+        self.assertNotIn("bitsBadgeTier", matches[0][1].arguments)
