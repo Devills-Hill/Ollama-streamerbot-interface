@@ -214,10 +214,12 @@ window.LocalCastTwitchHealth = (() => {
      running: "Running", blocked: "Blocked", exhausted: "Attempts exhausted",
      stopped: "Stopped", unknown: "State unavailable"
     };
-    detail.textContent = item.status + " · " +
-     (guidance[item.recovery_action] || guidance.manual_review) +
-     " · " + retryLabel[retryStatus] + " · attempts " + retryAttempts +
-     (retryLast !== "none" ? " · last " + retryLast : "");
+    detail.textContent = item.resolved === true
+     ? item.status + " · Resolved · subscription restored"
+     : item.status + " · " +
+      (guidance[item.recovery_action] || guidance.manual_review) +
+      " · " + retryLabel[retryStatus] + " · attempts " + retryAttempts +
+      (retryLast !== "none" ? " · last " + retryLast : "");
     row.append(name, detail);
     fragment.appendChild(row);
    });
@@ -286,7 +288,7 @@ window.LocalCastTwitchHealth = (() => {
    };
    if (subscriptionRecovery.optional_unavailable > 0) {
     addRecoveryButton("Retry unavailable optional subscriptions", {});
-    revocations.filter(item => item.family !== "required" &&
+    revocations.filter(item => item.resolved !== true && item.family !== "required" &&
      typeof item.family === "string" && typeof item.type === "string" &&
      ["authorization_revoked", "user_removed", "moderator_removed", "version_removed"].includes(item.status)
     ).forEach(item => {
@@ -337,6 +339,9 @@ window.LocalCastTwitchHealth = (() => {
         typeof item.family === "string" && item.family.length <= 80 &&
         typeof item.type === "string" && item.type.length <= 160 &&
         typeof item.status === "string" && item.status.length <= 40 &&
+        (item.resolved === undefined || typeof item.resolved === "boolean") &&
+        (item.resolved_at === undefined || item.resolved_at === null ||
+         (typeof item.resolved_at === "number" && Number.isFinite(item.resolved_at) && item.resolved_at >= 0)) &&
         ["reauthorize_account", "restore_subscription_access", "restore_moderator_access",
          "update_subscription_version", "automatic_retry", "manual_review"].includes(item.recovery_action) &&
         item.retry && typeof item.retry === "object" &&
