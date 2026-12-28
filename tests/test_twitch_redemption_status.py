@@ -904,6 +904,29 @@ class TwitchRedemptionPendingRecoveryTests(unittest.TestCase):
             self.assertTrue(store.has_delivery("delivery-recovered"))
             self.assertEqual(store.get("123", "redeem-recovered")["status"], "unfulfilled")
 
+    def test_failed_first_record_rotates_so_later_work_is_not_starved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            store.record_creation(
+                broadcaster_id="123", redemption_id="redeem-conflict",
+                reward_id="456", status="unfulfilled", delivery_id="delivery-existing",
+            )
+            store.stage_pending_delivery(
+                kind="update", broadcaster_id="123", redemption_id="redeem-conflict",
+                reward_id="789", status="fulfilled", delivery_id="delivery-conflict",
+            )
+            store.stage_pending_delivery(
+                kind="creation", broadcaster_id="123", redemption_id="redeem-later",
+                reward_id="456", status="unfulfilled", delivery_id="delivery-later",
+            )
+            first = store.recover_pending_deliveries(limit=1)
+            self.assertEqual(first["results"], ["error"])
+            self.assertEqual(list(store.pending_deliveries()), ["delivery-later", "delivery-conflict"])
+            second = store.recover_pending_deliveries(limit=1)
+            self.assertEqual(second["results"], ["recorded"])
+            self.assertTrue(store.has_delivery("delivery-later"))
+            self.assertIn("delivery-conflict", store.pending_deliveries())
+
     def test_recovery_batch_limit_leaves_later_records_for_next_pass(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
