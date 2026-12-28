@@ -50,6 +50,20 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             self.assertIn("text/html", response.headers.get("Content-Type", ""))
             self.assertIn(b"<!DOCTYPE html", response.read()[:512])
 
+    def test_dashboard_bot_connect_controls_use_only_native_browser_oauth(self):
+        web_root = Path(__file__).resolve().parents[1] / "web"
+        html = (web_root / "index.html").read_text(encoding="utf-8")
+        script = (web_root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+
+        self.assertEqual(
+            html.count('action="/api/v1/twitch/oauth/start" method="get"'), 2
+        )
+        self.assertIn('id="twitch-connect-primary"', html)
+        self.assertIn('id="twitch-oauth-connect"', html)
+        self.assertNotIn("/api/v1/twitch/oauth/connect", script)
+        self.assertNotIn("async function connectTwitchPrimary(", script)
+        self.assertNotIn("async function connectTwitchOAuth(", script)
+
     def test_twitch_credential_status_is_authenticated_and_secret_free(self):
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(webapp, "DATA_DIR", Path(directory)), \

@@ -1,3 +1,8 @@
+## 2026-12-28 — Guard native Twitch OAuth dashboard wiring
+
+- Added a focused dashboard contract test requiring both visible bot Connect controls to remain native GET forms to `/api/v1/twitch/oauth/start` and prohibiting the obsolete AJAX endpoint/helpers from returning to the app script.
+- Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Remove obsolete JavaScript Twitch OAuth flows
 
 - Removed the unused primary-connect and bot-connect JavaScript helpers, including the old authenticated POST `/api/v1/twitch/oauth/connect` request and client-side authorization URL redirect. Both visible connect buttons remain native GET forms to `/api/v1/twitch/oauth/start`; status refresh and disconnect actions are unchanged.
