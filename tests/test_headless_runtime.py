@@ -1875,6 +1875,18 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.stream_state, "unknown")
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_stream_reconciliation_rejects_invalid_connection_generation(self):
+        from unittest.mock import patch
+        runtime = self.make_runtime()
+        runtime._connection_generation = 1
+        runtime.connected.set()
+        with patch("headless_runtime.read_twitch_credentials") as credentials:
+            for generation in (True, False, -1, 1.0, "1", None):
+                runtime._reconcile_native_twitch_stream_state(generation, "123")
+        credentials.assert_not_called()
+        self.assertEqual(runtime.stream_state, "unknown")
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_stream_reconciliation_rejects_invalid_broadcaster_id(self):
         from unittest.mock import patch
         runtime = self.make_runtime()
