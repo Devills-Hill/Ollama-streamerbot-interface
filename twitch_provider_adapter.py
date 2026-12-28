@@ -718,7 +718,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     or isinstance(data.get("slot_count"), bool)
                     or not isinstance(data.get("slot_count"), int)
                     or not 1 <= data["slot_count"] <= 6
-                    or data.get("group_layout") not in {
+                    or type(data.get("group_layout")) is not str
+                    or data["group_layout"] not in {
                         "tiled", "screenshare", "horizontal_top", "horizontal_bottom",
                         "vertical_left", "vertical_right"}):
                 raise ValueError("Normalized Twitch Guest Star settings are incomplete.")
