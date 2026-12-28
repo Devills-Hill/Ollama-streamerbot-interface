@@ -1,3 +1,8 @@
+## 2026-12-28 — Make EventSub history restoration fully transactional
+
+- Moved all live-state assignments until after required chat recovery history has also been validated. A malformed late section can no longer leave connection transitions, notification counters, deduplication fingerprints, pending deliveries, or recovery checkpoints partially restored from a rejected document.
+- Added a schema-v8 regression with otherwise valid early sections and an invalid required-chat history record, asserting all live state remains at defaults. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Correct exception-safe EventSub retry persistence
 
 - Corrected the retry refactor so there is exactly one history persistence call, in the outer `finally` after the notification lock is released. Partial queue removals now persist even when dedupe bookkeeping raises; the retry-active guard still clears in its inner `finally`.
