@@ -128,10 +128,10 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
             self.event(id="unknown", command="!hello"), [profile]))
 
     def test_rejects_whitespace_in_opaque_provider_and_viewer_ids(self):
-        for value in (" resource-id", "resource-id ", "resource id", "\\tresource-id"):
+        for value in (" resource-id", "resource-id ", "resource id", "\tresource-id"):
             with self.subTest(root_id=value), self.assertRaises(ValueError):
                 validate_command_triggered(self.event(id=value))
-        for value in (" viewer-1", "viewer-1 ", "viewer 1", "\\tviewer-1"):
+        for value in (" viewer-1", "viewer-1 ", "viewer 1", "\tviewer-1"):
             with self.subTest(user_id=value), self.assertRaises(ValueError):
                 validate_command_triggered(self.event(user={"id": value}))
 
