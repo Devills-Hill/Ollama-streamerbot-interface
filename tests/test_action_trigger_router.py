@@ -3088,6 +3088,47 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                     self.assertEqual(args[key], key == expected)
                 self.assertNotIn("redemptionStatusUpdated", args)
 
+    def test_redemption_add_exposes_explicit_event_type_and_timestamp(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption", channel_id="100",
+            account_id="100", actor_id="200", occurred_at=None,
+            delivery_id="reward-added-metadata",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "redemption_id": "redemption-1",
+                  "redeemed_at": "2026-12-28T12:00:00Z",
+                  "reward": {"id": "reward-1", "title": "Reward", "cost": 100},
+                  "status": "unfulfilled"},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("reward", "channel.reward_redemption")]
+        )[0][1].arguments.snapshot()
+        self.assertTrue(args["redemptionAdded"])
+        self.assertEqual(args["redemptionEventType"], "add")
+        self.assertEqual(args["redemptionRedeemedAt"], "2026-12-28T12:00:00Z")
+        self.assertEqual(args["redeemedAt"], "2026-12-28T12:00:00Z")
+        self.assertEqual(args["redeemed_at"], "2026-12-28T12:00:00Z")
+        self.assertNotIn("redemptionStatusUpdated", args)
+
+    def test_redemption_update_exposes_event_type_and_timestamp(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption_update", channel_id="100",
+            account_id="100", actor_id="200", occurred_at=None,
+            delivery_id="reward-updated-metadata",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "redemption_id": "redemption-1",
+                  "redeemed_at": "2026-12-28T12:00:00Z",
+                  "reward": {"id": "reward-1", "title": "Reward", "cost": 100},
+                  "status": "fulfilled"},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("reward", "channel.reward_redemption_update")]
+        )[0][1].arguments.snapshot()
+        self.assertTrue(args["redemptionStatusUpdated"])
+        self.assertEqual(args["redemptionEventType"], "update")
+        self.assertEqual(args["redemptionRedeemedAt"], "2026-12-28T12:00:00Z")
+
     def test_redemption_update_marks_status_lifecycle(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
