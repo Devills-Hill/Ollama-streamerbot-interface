@@ -7669,6 +7669,32 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         self.assertEqual(client._optional_recovery_history[-1]["duration_ms"], 0.0)
         self.assertEqual(len(clock_calls), 1)
 
+    def test_required_chat_retry_shutdown_takes_precedence_over_late_transient_failure(self):
+        client = self._client(lambda: 100.0)
+        client.required_subscription_status = {
+            "status": "unavailable", "reason": "previous_failure",
+        }
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        def reconcile(_specs, **_kwargs):
+            client._stop.set()
+            raise RuntimeError("late provider timeout")
+
+        client.subscription_client = type(
+            "SubscriptionClient", (), {"reconcile_subscriptions": staticmethod(reconcile)}
+        )()
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_required_chat_subscription()
+
+        self.assertEqual(client._required_chat_retry_state["status"], "stopped")
+        self.assertEqual(client.required_subscription_status, {
+            "status": "unavailable", "reason": "previous_failure",
+        })
+        self.assertEqual(client._required_chat_recovery_history, [])
+
     def test_required_chat_retry_shutdown_takes_precedence_over_late_auth_failure(self):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {
