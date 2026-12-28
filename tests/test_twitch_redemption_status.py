@@ -210,6 +210,34 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                 **common, status="canceled", delivery_id="delivery-b"), "applied")
             self.assertEqual(store.get("123", "r-1")["status"], "canceled")
 
+    def test_recovered_pending_update_cannot_regress_newer_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "redemptions.json"
+            store = TwitchRedemptionStatusStore(path)
+            common = {
+                "broadcaster_id": "123", "redemption_id": "recovery-order",
+                "reward_id": "456",
+            }
+            self.assertEqual(store.apply_update(
+                **common, status="canceled", delivery_id="eventsub-newer",
+                updated_at="2026-12-26T12:05:00Z",
+            ), "applied")
+            store.stage_pending_delivery(
+                kind="update", **common, status="fulfilled",
+                delivery_id="eventsub-older",
+                updated_at="2026-12-26T12:04:00Z",
+            )
+
+            restarted = TwitchRedemptionStatusStore(path)
+            recovery = restarted.recover_pending_deliveries(limit=10)
+            self.assertEqual(recovery["results"], {"eventsub-older": "stale"})
+            self.assertEqual(restarted.get("123", "recovery-order"), {
+                "reward_id": "456", "status": "canceled",
+                "updated_at": "2026-12-26T12:05:00Z",
+            })
+            self.assertTrue(restarted.has_delivery("eventsub-older"))
+            self.assertEqual(restarted.pending_deliveries(), {})
+
     def test_out_of_order_eventsub_update_cannot_regress_newer_status(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
