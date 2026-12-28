@@ -9013,6 +9013,34 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         )
         self.assertEqual(client._optional_recovery_history, [])
 
+    def test_stale_optional_transient_failure_skips_completion_clock(self):
+        clock_calls = []
+        def clock():
+            clock_calls.append(True)
+            return 100.0
+        client = self._client(clock)
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._optional_retry_state[("channel_follows", "channel.follow")] = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        def replace_then_fail(*_args, **_kwargs):
+            with client._status_lock:
+                client._session_id = "replacement-session"
+                client._session_generation += 1
+            raise RuntimeError("retired provider failure")
+        with patch.object(client, "_subscribe_optional", side_effect=replace_then_fail):
+            client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(len(clock_calls), 1)
+        self.assertEqual(client._optional_recovery_history, [])
+
     def test_optional_auth_failure_is_recorded_when_clock_fails_after_claim(self):
         clock_calls = []
         def clock():
