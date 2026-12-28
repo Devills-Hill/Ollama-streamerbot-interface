@@ -3580,10 +3580,15 @@ class TwitchEventSubWebSocketClient:
         except FileNotFoundError:
             self._connection_history_storage_status = "ready"
             self._connection_history_storage_dirty = False
-        except (OSError, UnicodeError, ValueError, TypeError, RecursionError, json.JSONDecodeError) as exc:
+        except RecursionError:
+            # Parser implementation details are not useful diagnostics. Treat
+            # excessive nesting like any other malformed persisted document.
+            self._connection_history_storage_status = "degraded"
+            self._connection_history_storage_error = "invalid_document"
+        except (OSError, UnicodeError, ValueError, TypeError, json.JSONDecodeError) as exc:
             self._connection_history_storage_status = "degraded"
             self._connection_history_storage_error = (
-                str(exc) if str(exc) in {"unsafe_file", "file_too_large", "invalid_document", "invalid_record", "RecursionError"}
+                str(exc) if str(exc) in {"unsafe_file", "file_too_large", "invalid_document", "invalid_record"}
                 else type(exc).__name__
             )
 
