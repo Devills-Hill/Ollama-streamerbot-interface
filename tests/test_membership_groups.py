@@ -1,4 +1,5 @@
-import tempfile, unittest
+import os, tempfile, unittest
+from unittest.mock import patch
 from pathlib import Path
 from membership_groups import MembershipGroupStore
 
@@ -33,6 +34,18 @@ class MembershipGroupTests(unittest.TestCase):
   stale=self.store.snapshot()["revision"]-1
   with self.assertRaisesRegex(ValueError,"revision conflict"):
    self.store.clear_members("empty",expected_revision=stale)
+
+ def test_temp_descriptor_closes_when_permission_setup_fails(self):
+  descriptors=[]
+  def fail_fchmod(fd,mode):
+   descriptors.append(fd)
+   raise OSError("permission setup failed")
+  with patch("membership_groups.os.fchmod",side_effect=fail_fchmod):
+   with self.assertRaisesRegex(OSError,"permission setup failed"):
+    self.store.add_member("regulars",**self.ident())
+  with self.assertRaises(OSError):
+   os.fstat(descriptors[0])
+  self.assertEqual(list(self.path.parent.glob(".membership-*")),[])
 
  def test_restart_and_private_permissions(self):
   self.store.add_member("regulars",**self.ident())
