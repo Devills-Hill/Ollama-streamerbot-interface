@@ -1,3 +1,8 @@
+## 2026-12-28 — Strict profile records at Twitch reward resolution
+
+- Reward profile lookup now accepts only plain dictionary records, avoiding execution of custom mapping overrides while resolving a provider redemption.
+- Added a dispatch regression confirming subclassed profile records are rejected before queue admission. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Sanitize Twitch reward titles
 
 - Reward titles now pass through the same URL, domain and email redaction as other untrusted Twitch text before entering command context, prompts, history or action handlers.
