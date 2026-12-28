@@ -5662,6 +5662,9 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             ("is_prime", 1),
             ("gifter_is_anonymous", "false"),
             ("sub_tier", ""),
+            ("sub_tier", "4000"),
+            ("sub_tier", "tier1"),
+            ("sub_tier", 1000),
         )
         for key, value in invalid_fields:
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
