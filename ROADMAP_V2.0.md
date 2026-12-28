@@ -1,3 +1,6 @@
+### Classify Twitch refresh endpoint failures
+- Invalid-grant responses now clear the unusable bot token pair; rate limiting and server errors are classified as transient and retain credentials for a safe retry. Other rejected responses remain actionable OAuth errors. Corrected a legacy malformed user-ID fixture and added status-classification regressions; tests not executed.
+
 ### Clear stale Twitch credentials when local token persistence fails
 - The post-refresh fail-closed guard now covers all exceptions during validation and atomic local persistence, not only OAuth protocol errors. A disk-write failure after Twitch rotates credentials therefore also attempts to remove the now-invalid old refresh pair. Added a storage-failure regression; tests not executed.
 

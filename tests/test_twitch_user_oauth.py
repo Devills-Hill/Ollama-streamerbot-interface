@@ -76,7 +76,7 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         client.store.save({
             "access_token": "old-access", "refresh_token": "old-refresh",
             "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
-            "user_id": "user-1", "login": "viewer",
+            "user_id": "123", "login": "viewer",
         })
         save_twitch_credentials(self.root, {"client_id": "client", "client_secret": "secret"})
         with self.assertRaises(TwitchUserOAuthTransientError):
@@ -483,6 +483,43 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             self.client.get_valid_access_token()
         self.assertIsNone(self.client.store.read())
         self.assertFalse(self.client.store.status()["connected"])
+
+    def test_invalid_refresh_grant_clears_connected_bot_credentials(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "revoked-refresh",
+            "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(status=400, payload={"message": "invalid_grant"})
+        with self.assertRaisesRegex(TwitchUserOAuthError, "no longer valid"):
+            self.client.get_valid_access_token()
+        self.assertIsNone(self.client.store.read())
+        self.assertFalse(self.client.store.status()["connected"])
+        self.assertTrue(self.session.post.return_value.closed)
+
+    def test_twitch_refresh_rate_limit_is_transient_and_preserves_credentials(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "retry-refresh",
+            "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(status=429)
+        with self.assertRaises(TwitchUserOAuthTransientError):
+            self.client.get_valid_access_token()
+        self.assertEqual(self.client.store.read()["refresh_token"], "retry-refresh")
+        self.assertTrue(self.session.post.return_value.closed)
+
+    def test_twitch_refresh_server_error_is_transient_and_preserves_credentials(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "retry-refresh",
+            "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(status=503)
+        with self.assertRaises(TwitchUserOAuthTransientError):
+            self.client.get_valid_access_token()
+        self.assertEqual(self.client.store.read()["refresh_token"], "retry-refresh")
+        self.assertTrue(self.session.post.return_value.closed)
 
     def test_expired_token_refresh_rotates_pair_and_validates_account(self):
         self.client.store.save({

@@ -502,8 +502,21 @@ class TwitchUserOAuthClient:
                     "grant_type": "refresh_token", "refresh_token": record["refresh_token"],
                 }, timeout=self._request_timeout(timeout, timeout_provider), stream=True)
                 try:
+                    if response.status_code == 400:
+                        # invalid_grant means the rotating refresh credential is
+                        # no longer usable; do not keep reporting this account connected.
+                        self.store.clear()
+                        raise TwitchUserOAuthError(
+                            "Twitch refresh grant is no longer valid; reconnect the bot account."
+                        )
+                    if response.status_code == 429 or response.status_code >= 500:
+                        raise TwitchUserOAuthTransientError(
+                            "Twitch user token refresh is temporarily unavailable."
+                        )
                     if response.status_code != 200:
-                        raise TwitchUserOAuthError("Twitch user token refresh was rejected; reconnect the bot account.")
+                        raise TwitchUserOAuthError(
+                            "Twitch user token refresh was rejected; check application credentials."
+                        )
                     payload = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)
                 finally:
                     response.close()
