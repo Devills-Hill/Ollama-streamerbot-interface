@@ -4898,3 +4898,10 @@
 - `sub_counter.increment` emits an application-owned `sub_counter.rollover` normalized event only when the configured threshold is crossed; multi-threshold increments report the exact crossing count.
 - Added a native Actions trigger with channel scope, minimum/maximum crossings and minimum cumulative rollover filters. The event is explicitly local and is not represented as a Twitch EventSub subscription.
 - Added focused store, router and trigger-definition regression tests. Tests added, not executed.
+
+## 2026-12-28 — Twitch upgrade payload integrity
+
+- Paid gift upgrades now require explicit boolean gifter-anonymity metadata; named gifters must provide ID, login, and display name, while anonymous upgrades must not expose any of those identities.
+- Prime upgrades now require a valid subscription tier inside the nested provider object. Missing, malformed, or conflicting nested metadata is rejected instead of silently classifying an incomplete upgrade.
+- Shared-chat paid/Prime upgrades now receive the same chatter-based subscriber/recipient fallback as regular upgrade notices when explicit subscriber aliases are absent.
+- Added regression coverage for incomplete and contradictory nested payloads and shared-chat fallback. Tests added, not executed.
