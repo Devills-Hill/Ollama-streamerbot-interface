@@ -5209,6 +5209,9 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             def get(self, *_args, **_kwargs):
                 raise AssertionError("hostile scheduler mapping must not be accessed")
 
+            def __contains__(self, _key):
+                raise AssertionError("hostile registry must not be queried")
+
         self.assertEqual(
             client.retry_optional_subscriptions(required_chat=1)["reason"],
             "invalid_required_chat_selector",
@@ -5234,6 +5237,10 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         client._optional_subscription_specs = HostileDict()
         self.assertEqual(
             client.retry_optional_subscriptions()["reason"],
+            "invalid_retry_state",
+        )
+        self.assertEqual(
+            client.retry_optional_subscriptions(family="channel_follows")["reason"],
             "invalid_retry_state",
         )
 
