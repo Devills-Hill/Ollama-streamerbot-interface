@@ -284,3 +284,12 @@ test("sub-action move buttons restore focus to the moved step after rerender", (
   assert.ok(controls.includes('requestAnimationFrame(()=>Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===step.id)?.focus())'),
     "both move buttons must restore focus to the moved step by stable ID");
 });
+
+test("dragging a sub-action restores focus to the moved step", () => {
+  const start = dashboard.indexOf('row.addEventListener("drop"');
+  const end = dashboard.indexOf('row.append(dragHandle)', start);
+  const drop = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(drop, "", "sub-action drag/drop handler must be discoverable");
+  assert.ok(drop.includes('dataset.stepId===moved.id)?.focus()'),
+    "drag/drop must restore focus to the moved step using its stable ID");
+});
