@@ -89,6 +89,9 @@ class DispatchGate:
         if profile.get("mode") == "observe_only":
             return False, "observe_only", None
         permission = profile.get("permission", "everyone")
+        if (type(permission) is not str
+                or permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}):
+            return False, "invalid_policy", None
         if permission != "everyone":
             if permission_resolver is None:
                 return False, "permission_unverified", None
