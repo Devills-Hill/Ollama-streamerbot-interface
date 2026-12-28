@@ -101,6 +101,16 @@ class StandaloneNativeTwitchSettingsTests(unittest.TestCase):
                 webapp.validate_settings({"native_twitch_viewer_lookup_enabled": False})
 
 
+    def test_any_settings_write_carries_forward_native_provider_migration(self):
+        merged = webapp.validate_settings(
+            {"twitch_command_prefix": "?"},
+            current_settings={"provider_mode": "compatibility", "native_twitch_viewer_lookup_enabled": False},
+        )
+        self.assertEqual(merged["provider_mode"], "native_twitch")
+        self.assertIs(merged["native_twitch_viewer_lookup_enabled"], True)
+        self.assertEqual(merged["twitch_command_prefix"], "?")
+
+
 class DashboardActivityTests(unittest.TestCase):
     def test_audit_feed_returns_only_timestamp_and_event(self):
         with tempfile.TemporaryDirectory() as directory:
