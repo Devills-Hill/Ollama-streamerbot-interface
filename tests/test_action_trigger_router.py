@@ -9943,3 +9943,41 @@ class NativeTwitchChatCommandPayloadTests(unittest.TestCase):
             action("length-miss", "chat.message",
                    config={"minimum_length": 100}),
         ]), [])
+
+class NativeTwitchChatFilterContextTests(unittest.TestCase):
+    def test_generic_message_text_filters_read_eventsub_message(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.message", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="native-chat-message-filter",
+            data={"message": "hello native Twitch", "user_id": "200"},
+        )
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [
+            action("contains", "chat.message",
+                   config={"message_contains": "native Twitch"}),
+        ])), 1)
+        self.assertEqual(router.route(event, [
+            action("not-contains", "chat.message",
+                   config={"message_contains": "not present"}),
+        ]), [])
+
+    def test_command_context_is_built_from_eventsub_message(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.message", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="native-command-context",
+            data={"message": "!song play Daft Punk", "user_id": "200"},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("command-context", "chat.command", config={"command": "!song"}),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["command"], "!song")
+        self.assertEqual(arguments["arguments"], "play Daft Punk")
+        self.assertEqual(arguments["argumentTokens"], ["play", "Daft", "Punk"])
