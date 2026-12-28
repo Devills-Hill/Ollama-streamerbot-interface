@@ -1,3 +1,9 @@
+## 2026-12-28 — One-shot operator recovery for safe dispatch failures
+
+- Added `retry_safe_delivery()` for an explicitly authorized re-admission after a delivery failed before the handler boundary. Grants are in-memory, one-shot, expire after ten minutes, are bounded to 512 entries, and are bound to the original profile identity.
+- Recovery always goes through normal profile/context validation and durable dedupe claim acquisition. No grant is issued if durable claim release fails; ambiguous handler failures remain ineligible.
+- Added focused tests for successful recovery, one-shot consumption and rejection of ambiguous failures. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Dispatch retry-safety classification
 
 - Per-profile dispatch diagnostics now classify outcomes as `safe_after_repair`, `manual_review` or `not_applicable`. Only known pre-delivery random-value storage failures qualify for retry after repair; uncertain provider-side effects remain manual-review-only to avoid duplicate messages or actions.

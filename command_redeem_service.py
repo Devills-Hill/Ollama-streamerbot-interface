@@ -133,6 +133,9 @@ class NativeDispatchService:
         self._worker_permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None
         self._diagnostic_lock = threading.RLock()
         self._profile_diagnostics: dict[str, dict[str, Any]] = {}
+        # One-shot operator recovery grants are held only in memory and only
+        # for deliveries proven to have failed before the handler boundary.
+        self._safe_retry_grants: dict[str, tuple[str, str, float]] = {}
         self._worker_error_count = 0
         self._worker_last_error_type: str | None = None
         self._worker_last_error_at: float | None = None
@@ -206,6 +209,42 @@ class NativeDispatchService:
                 } else "not_applicable"
             )
             item["last_seen_at"] = time.time()
+
+    def retry_safe_delivery(self, provider_event_id: str, raw_profile: Any,
+                            context: Any) -> tuple[bool, str]:
+        """Re-admit one delivery after a confirmed pre-handler failure.
+
+        A one-shot, short-lived grant is created only after the durable
+        dedupe claim was successfully released. The normal submit path then
+        revalidates the profile/context and reacquires durable dedupe before
+        queue admission. Ambiguous handler outcomes never receive a grant.
+        """
+        if not _valid_delivery_identity(provider_event_id):
+            return False, "delivery_identity_missing"
+        event_id = provider_event_id.strip()
+        try:
+            profile = validate_profile(raw_profile)
+        except (TypeError, ValueError):
+            return False, "invalid_profile"
+        now = time.monotonic()
+        profile_id = profile.get("id")
+        kind = profile.get("kind")
+        with self._diagnostic_lock:
+            expired = [key for key, grant in self._safe_retry_grants.items()
+                       if grant[2] <= now]
+            for key in expired:
+                self._safe_retry_grants.pop(key, None)
+            grant = self._safe_retry_grants.get(event_id)
+            if grant is None:
+                return False, "safe_retry_not_authorized"
+            if grant[0] != kind or grant[1] != profile_id:
+                return False, "safe_retry_profile_mismatch"
+        accepted, reason = self.submit(event_id, profile, context)
+        if accepted or reason in {"duplicate", "invalid_profile", "event_profile_kind_mismatch",
+                                  "invalid_context", "context_too_large"}:
+            with self._diagnostic_lock:
+                self._safe_retry_grants.pop(event_id, None)
+        return accepted, reason
 
     def diagnostics_snapshot(self) -> dict[str, Any]:
         """Return bounded counters and persistence health without event identities."""
@@ -858,6 +897,23 @@ class NativeDispatchService:
                     result = "durable_dedupe_release_failed"
             if durable_released:
                 self.queue.release_event_id(result_event_id)
+                if result_event_id and outcome.get("profile") is not None:
+                    profile = outcome["profile"]
+                    kind, profile_id = profile.get("kind"), profile.get("id")
+                    if (kind in {"command", "redeem"} and isinstance(profile_id, str)
+                            and 1 <= len(profile_id) <= 200):
+                        with self._diagnostic_lock:
+                            now = time.monotonic()
+                            for expired_id in [key for key, grant in self._safe_retry_grants.items()
+                                               if grant[2] <= now]:
+                                self._safe_retry_grants.pop(expired_id, None)
+                            if len(self._safe_retry_grants) >= 512:
+                                oldest_id = min(self._safe_retry_grants,
+                                                key=lambda key: self._safe_retry_grants[key][2])
+                                self._safe_retry_grants.pop(oldest_id, None)
+                            self._safe_retry_grants[result_event_id] = (
+                                kind, profile_id, now + 600.0
+                            )
         processed_profile = outcome.get("profile")
         if processed_profile is not None:
             self._record_diagnostic(processed_profile, str(result))

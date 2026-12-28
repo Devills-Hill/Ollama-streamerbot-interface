@@ -1113,6 +1113,44 @@ class NativeDispatchServiceTests(unittest.TestCase):
                                              {"kind": "command"}),
                              (False, "duplicate"))
 
+    def test_operator_safe_retry_grant_is_one_shot_and_reacquires_durable_dedupe(self):
+        with tempfile.TemporaryDirectory() as directory:
+            dedupe = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+            service = NativeDispatchService(dedupe_store=dedupe)
+            profile = valid_profile(random_values=[{
+                "name": "roll", "minimum": 1, "maximum": 10,
+            }])
+            context = {"kind": "command"}
+            self.assertEqual(service.submit("operator-retry-1", profile, context),
+                             (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (False, "rng_unavailable"))
+
+            self.assertEqual(service.retry_safe_delivery(
+                "operator-retry-1", profile, context),
+                (False, "safe_retry_not_authorized"))
+            service.roll_store = EventRollStore(Path(directory) / "rolls.json")
+            self.assertEqual(service.retry_safe_delivery(
+                "operator-retry-1", profile, context),
+                (True, "queued"))
+            self.assertEqual(service.retry_safe_delivery(
+                "operator-retry-1", profile, context),
+                (False, "safe_retry_not_authorized"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (True, "dispatched_to_handler"))
+
+    def test_operator_safe_retry_rejects_profile_mismatch_and_ambiguous_failures(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        self.assertEqual(service.submit("operator-retry-2", profile,
+                                        {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("uncertain"))),
+            (False, "handler_failed"))
+        self.assertEqual(service.retry_safe_delivery(
+            "operator-retry-2", profile, {"kind": "command"}),
+            (False, "safe_retry_not_authorized"))
+
     def test_rng_unavailable_allows_same_delivery_retry(self):
         service = NativeDispatchService()
         with_rng = valid_profile(random_values=[
