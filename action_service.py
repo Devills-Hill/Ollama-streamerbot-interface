@@ -1332,6 +1332,12 @@ class NativeActionService:
         def global_get(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            if (not isinstance(config, Mapping)
+                    or set(config) - {"name", "scope", "persisted", "create_if_missing",
+                                       "default_value", "variable_name", "found_variable"}
+                    or not isinstance(config.get("name"), str)
+                    or not isinstance(config.get("variable_name"), str)):
+                return StepExecutionOutcome("Global variable read configuration is invalid.")
             try:
                 found, value = self.global_variable_store.get(
                     config["name"], scope=config.get("scope", "global"), persisted=config.get("persisted", True),
@@ -1347,6 +1353,11 @@ class NativeActionService:
         def global_set(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            if (not isinstance(config, Mapping)
+                    or set(config) - {"name", "value", "scope", "persisted", "mode"}
+                    or not isinstance(config.get("name"), str)
+                    or "value" not in config):
+                return StepExecutionOutcome("Global variable write configuration is invalid.")
             safety_check = context.metadata.get("_native_action_safety_check")
             if config.get("persisted", True) and not execution_safety_check(context, cancellation, safety_check)():
                 return StepExecutionOutcome("Persistent global update was blocked by runtime safety policy.")
