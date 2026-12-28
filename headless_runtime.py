@@ -307,6 +307,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.provider_adapter: StreamerBotProviderAdapter | None = None
         self.native_twitch_adapter: NativeTwitchProviderAdapter | None = None
         self.native_twitch_state = "stopped"
+        self.native_twitch_detail = "Native Twitch runtime is stopped."
         self.provider_registry = ProviderRegistry()
         self._native_twitch_helix_client: TwitchHelixClient | None = None
         self._native_twitch_credential_id = ""
@@ -645,6 +646,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "current_viewer": self._current_viewer,
                     "capability_status": self.capability_status,
                     "native_twitch_state": self.native_twitch_state,
+                    "native_twitch_detail": self.native_twitch_detail,
                     "conversation_context_messages": len(self.conversation_history),
                     "conversation_context_characters": sum(len(item.get("content", "")) for item in self.conversation_history),
                     "transcript_bytes": transcript_bytes,
@@ -1330,6 +1332,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         and self.native_twitch_state == "stopping"):
                     return
             self.native_twitch_state = normalized
+            self.native_twitch_detail = (detail[:160] if isinstance(detail, str) and detail else {
+                "connected": "Native Twitch EventSub is connected and required chat subscription is confirmed.",
+                "connecting": "Connecting to Twitch EventSub.",
+                "subscribing": "Confirming required Twitch chat and event subscriptions.",
+                "reconnecting": "Twitch EventSub is reconnecting.",
+                "authorization_error": "Twitch authorization was rejected; reconnect the affected account.",
+                "authorization_revoked": "Twitch authorization was revoked; reconnect the affected account.",
+                "stopped": "Native Twitch EventSub is stopped.",
+            }.get(normalized, "Native Twitch state: " + normalized))
             # Bind lifecycle side effects to the adapter that is current at
             # the same instant the generation/state transition is accepted.
             # Reading this reference after releasing the lock could otherwise
