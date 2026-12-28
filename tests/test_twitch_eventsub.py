@@ -5192,6 +5192,51 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["attempt"], 2)
         self.assertEqual(client.required_subscription_status["status"], "enabled")
 
+    def test_manual_retry_rejects_noncanonical_selectors_and_hostile_state(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._thread = object()
+        client._session_ready = True
+
+        class SelectorString(str):
+            pass
+
+        class HostileDict(dict):
+            def get(self, *_args, **_kwargs):
+                raise AssertionError("hostile scheduler mapping must not be accessed")
+
+        self.assertEqual(
+            client.retry_optional_subscriptions(required_chat=1)["reason"],
+            "invalid_required_chat_selector",
+        )
+        self.assertEqual(
+            client.retry_optional_subscriptions(family=SelectorString("channel_follows"))["reason"],
+            "unknown_family",
+        )
+        self.assertEqual(
+            client.retry_optional_subscriptions(event_type=SelectorString("channel.follow"))["reason"],
+            "invalid_event_type",
+        )
+
+        client.required_subscription_status = HostileDict({"status": "unavailable"})
+        client._required_chat_retry_state = HostileDict({"status": "scheduled"})
+        self.assertEqual(
+            client.retry_optional_subscriptions(required_chat=True)["reason"],
+            "invalid_retry_state",
+        )
+
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_retry_state = {"status": "scheduled"}
+        client._optional_subscription_specs = HostileDict()
+        self.assertEqual(
+            client.retry_optional_subscriptions()["reason"],
+            "invalid_retry_state",
+        )
+
     def test_manual_retry_cannot_replace_an_in_flight_required_chat_recovery(self):
         entered = threading.Event()
         release = threading.Event()
