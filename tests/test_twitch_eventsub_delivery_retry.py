@@ -315,6 +315,10 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             session_id="session-1", session_generation=3), 0)
         self.assertNotIn("delivery-1", client._notification_pending_admissions)
         self.assertEqual(client._notification_callback_errors, 1)
+        # The callback may have completed side effects before raising. A later
+        # provider duplicate must therefore be suppressed, not invoked again.
+        self.assertIn("delivery-1", client._notification_delivery_ids)
+        self.assertIn("c" * 64, client._notification_persisted_fingerprints)
 
 
     def test_rejected_normalized_event_is_restored_before_retry_callback(self):
