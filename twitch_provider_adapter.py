@@ -1594,7 +1594,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     # The specialized mapper may retain nested dictionaries from the immutable
     # normalized event. Copy every object this boundary enriches so producing
     # a runtime envelope never mutates the source EventSub record.
-    data = dict(data)
+    data = copy.deepcopy(data)
     runtime["data"] = data
     # Every native event gets the same broadcaster identity at the runtime
     # boundary, including event families whose specialized mapper only emits
