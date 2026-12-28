@@ -198,6 +198,15 @@ def _is_twitch_user_id(value: Any) -> bool:
 
 
 
+def _twitch_chat_bits(data: Mapping[str, Any]) -> Any:
+    """Read cheer bits from native EventSub while retaining legacy flat payloads."""
+    bits = data.get("bits")
+    if bits is not None:
+        return bits
+    cheer = data.get("cheer")
+    return cheer.get("bits") if isinstance(cheer, Mapping) else None
+
+
 def _matches_twitch_identity_filter(config: Mapping[str, Any], event: NormalizedEvent,
                                     id_key: str, login_key: str,
                                     name_key: str | None = None) -> bool:
@@ -1504,7 +1513,7 @@ class NativeActionTriggerRouter:
                     and config["minimum_bits"] > config["maximum_bits"]):
                 return False
             if "minimum_bits" in config or "maximum_bits" in config:
-                bits = event.data.get("bits")
+                bits = _twitch_chat_bits(event.data)
                 if isinstance(bits, bool) or not isinstance(bits, int) or bits < 0:
                     return False
                 if "minimum_bits" in config and bits < config["minimum_bits"]:
@@ -3496,7 +3505,7 @@ class NativeActionTriggerRouter:
                         "firstMessage": event.data.get(
                             "first_message", event.data.get("chatter_is_first_time")
                         ),
-                        "bits": event.data.get("bits"),
+                        "bits": _twitch_chat_bits(event.data),
                     }
                     action_arguments.update({
                         key: value for key, value in chat_identity.items()
