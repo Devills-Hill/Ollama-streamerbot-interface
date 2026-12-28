@@ -1442,6 +1442,14 @@ class TwitchEventSubTests(unittest.TestCase):
             )
 
 
+    def test_chat_message_rejects_non_rfc3339_metadata_timestamp(self):
+        frame = self.chat_frame()
+        frame["metadata"]["message_timestamp"] = "20261227T120000Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_message_notification(
+                frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            )
+
     def test_chat_notification_subscription_is_bot_and_broadcaster_scoped(self):
         body = build_chat_notification_subscription(broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1")
         self.assertEqual(body["type"], "channel.chat.notification")
