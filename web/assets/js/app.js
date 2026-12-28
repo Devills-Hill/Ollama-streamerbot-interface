@@ -401,16 +401,14 @@ function renderLlamaStatus(llama){
  const lines=[];if(llama.models&&llama.models.length)lines.push("Loaded model: "+llama.models.join(", "));
  if(llama.detail)lines.push(llama.detail);
  if(state==="loading")lines.push("The model is not ready yet. This panel will update automatically; no manual refresh is needed.");
- $("models").textContent=lines.join("
-")||"Waiting for model status…";
+ $("models").textContent=lines.join("\n")||"Waiting for model status…";
 }
 async function refresh(){try{const data=await api("/api/v1/health");renderLlamaStatus(data.llama);status("sb-status",data.streamerbot.connected);$("sb-target").textContent=data.streamerbot.target;await refreshRuntime()}catch(e){$("notice").textContent=e.message}}
 function renderModelDownload(download){return window.LocalCastModelManager.renderDownload(download)}
 function renderEventCategoryVisibility(){return window.LocalCastEventSubscriptions.renderCategoryVisibility()}
 function renderEventSubscriptions(){return window.LocalCastEventSubscriptions.renderSubscriptions()}
 let networkAllowlistBaseline=null,networkAllowlistSaveBusy=false,networkAllowlistRefreshBusy=false,networkAllowlistConfirmingRefresh=false,networkAllowlistSaveError="";
-function readNetworkAllowlistEditor(){return $("network-allowlist").value.split("
-").map(item=>item.trim()).filter(Boolean)}
+function readNetworkAllowlistEditor(){return $("network-allowlist").value.split("\n").map(item=>item.trim()).filter(Boolean)}
 function renderNetworkAllowlistState(message){
  const dirty=networkAllowlistBaseline!==null&&JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networkAllowlistBaseline);
  const busy=networkAllowlistSaveBusy||networkAllowlistRefreshBusy||networkAllowlistConfirmingRefresh;
@@ -2032,8 +2030,7 @@ async function refreshLiveDashboard(){if(!hasDashboardSession()||dashboardRefres
 $("dashboard-refresh").onclick=refreshLiveDashboard;
 async function connectRuntimeEvents(){while(hasDashboardSession()){try{const response=await fetch("/api/v1/events",{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(hasDashboardSession()){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("
 
-");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("
-").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download);if(Array.isArray(payload.inference_gpu_uuids))window.dashboardInferenceGpuUuids=payload.inference_gpu_uuids;if(payload.gpu_telemetry)renderDashboardGpuTelemetry(payload.gpu_telemetry,window.dashboardInferenceGpuUuids||[])}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
+");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download);if(Array.isArray(payload.inference_gpu_uuids))window.dashboardInferenceGpuUuids=payload.inference_gpu_uuids;if(payload.gpu_telemetry)renderDashboardGpuTelemetry(payload.gpu_telemetry,window.dashboardInferenceGpuUuids||[])}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
 async function loadSettings(){const {settings}=await api("/api/v1/settings");nativeTwitchLookupExpected={is_set:Object.prototype.hasOwnProperty.call(settings,"native_twitch_viewer_lookup_enabled"),value:Object.prototype.hasOwnProperty.call(settings,"native_twitch_viewer_lookup_enabled")?settings.native_twitch_viewer_lookup_enabled:null};$("native-twitch-viewer-lookup-enabled").checked=settings.native_twitch_viewer_lookup_enabled===true;updateNativeTwitchLookupStatus();const eventKeys=["stream_events_json","event_response_events_json","event_reaction_guidance_json","event_reaction_cooldowns_json"];const behaviourKeys=["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics","proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"];const connectionKeys=["bot_login","stream_url","send_platform","provider_mode","twitch_broadcaster_user_id","twitch_command_prefix"];savedStreamerBotConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamEventExpectedValues=Object.fromEntries(eventKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));savedStreamBehaviourExpectedValues=Object.fromEntries(behaviourKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));$("offline-mode").checked=settings.offline_mode??false;acceptOfflineModeState();$("consent-prompts-enabled").checked=settings.consent_prompts_enabled===true;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;acceptActionSettings();updateActionSettingsSaveState();$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("provider-mode").value=settings.provider_mode||"compatibility";$("twitch-broadcaster-user-id").value=settings.twitch_broadcaster_user_id||"";$("twitch-command-prefix").value=settings.twitch_command_prefix||"!";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidanceIsSet=Object.prototype.hasOwnProperty.call(settings,"custom_instructions");savedViewerRetentionIsSet=Object.prototype.hasOwnProperty.call(settings,"viewer_memory_retention_days");savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptStreamerBotConnectionState();acceptStreamEventSettings();acceptStreamBehaviourSettings();updateStreamEventSaveState();updateStreamBehaviourSaveState();acceptPersonalityEditorState();acceptLegacyModelControls();}
 
 let nativeTwitchLookupExpected={is_set:false,value:null};
@@ -4575,14 +4572,12 @@ $("profile-create-template").onclick=async()=>{
  finally{setProfileOperationBusy(false)}
 };
 let setupOverview=null;
-function characterListValue(id){return $(id).value.split("
-").map(item=>item.trim()).filter(Boolean)}
+function characterListValue(id){return $(id).value.split("\n").map(item=>item.trim()).filter(Boolean)}
 function characterExamplesValue(){
  return $("character-examples").value.split(/
 ---+
 /).map(block=>block.trim()).filter(Boolean).map(block=>{
-  const lines=block.split("
-");const user=lines.find(line=>line.startsWith("User:"));const character=lines.find(line=>line.startsWith("Companion:"));
+  const lines=block.split("\n");const user=lines.find(line=>line.startsWith("User:"));const character=lines.find(line=>line.startsWith("Companion:"));
   if(!user||!character)throw new Error("Each example block must contain one User: line and one Companion: line.");
   return {user:user.slice(5).trim(),character:character.slice(9).trim()};
  });
@@ -6104,8 +6099,7 @@ async function refreshDiagnostics(){
    ...(report.warnings||[]).length?(report.warnings||[]).map(item=>"- "+item):["No warnings were included in this diagnostic report."],
   ];
   renderDiagnosticsGuidance(report);
-  output.textContent=lines.join("
-");
+  output.textContent=lines.join("\n");
   announceStatus("diagnostics-status","Updated "+(report.generated_at&&Number.isFinite(Date.parse(report.generated_at))?new Date(report.generated_at).toLocaleTimeString():"time unavailable")+" · "+report.overall);
  }catch(error){announceStatus("diagnostics-status","Diagnostic check failed: "+error.message+(hadPrevious?" The previous report remains displayed.":""))}
  finally{diagnosticsRefreshBusy=false;panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
@@ -7744,8 +7738,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        make("label","Require a non-empty response"),required,choicesLabel);
       readStepConfig=()=>{const result={prompt:prompt.value,input_type:inputType.value,variable_name:variableName.value,
        success_variable:successName.value,timeout_seconds:Number(timeout.value),required:required.checked,placeholder:placeholder.value};
-       if(inputType.value==="choice")result.choices=choices.value.split("
-").map(item=>item.trim()).filter(Boolean);
+       if(inputType.value==="choice")result.choices=choices.value.split("\n").map(item=>item.trim()).filter(Boolean);
        return result};
       const note=make("p","The action waits only while an authenticated dashboard operator is actively connected. The response is stored in this invocation's variable scope; timeout, dismissal or operator disconnect sets the success flag to false and continues. The action's shared 60-second deadline still applies.");note.className="muted";row.append(note);
      }else if(step.type==="comment"){
@@ -10374,8 +10367,7 @@ Each component replacement is individually atomic with its own evidence preserva
 Queues currently busy: "+plan.blocked_queue_ids.join(", "):"";
         const detail="Preview — make SAVED policies authoritative?
 
-"+lines.join("
-")+
+"+lines.join("\n")+
          "
 
 Affected queues: "+plan.change_count+busy+
@@ -10405,8 +10397,7 @@ Every affected queue must be idle before changes can be applied.":"");
         const lines=plan.changes.map(item=>item.queue_id+" — "+item.operation+": "+item.fields.map(change=>change.field+" "+describe(change.before)+" → "+describe(change.after)).join("; ")+" (pending "+item.pending+", running "+item.running+", paused "+(item.paused?"yes":"no")+")");
         const detail="Preview — make LIVE policies authoritative?
 
-"+lines.join("
-")+
+"+lines.join("\n")+
          "
 
 Affected saved queue policies: "+plan.change_count+
