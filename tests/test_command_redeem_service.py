@@ -238,6 +238,18 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 (False, "duplicate"))
             self.assertEqual(restarted.queue.size, 0)
 
+    def test_delivery_identity_is_bounded_by_utf8_bytes(self):
+        service = NativeDispatchService()
+        accepted_id = "😀" * 64  # Exactly 256 UTF-8 bytes.
+        rejected_id = "😀" * 65
+        self.assertEqual(service.submit(
+            accepted_id, valid_profile(), {"kind": "command"}),
+            (True, "queued"))
+        self.assertEqual(service.submit(
+            rejected_id, valid_profile(), {"kind": "command"}),
+            (False, "delivery_identity_missing"))
+        self.assertEqual(service.queue.size, 1)
+
     def test_delivery_identity_rejects_non_utf8_surrogates_before_dedupe(self):
         class RecordingStore:
             def __init__(self):
