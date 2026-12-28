@@ -1,6 +1,21 @@
 
 let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let configurationOverviewRefreshRequest=0;let configurationOverviewRefreshInFlight=false;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let dashboardRefreshInFlight=false;let lastCapabilityStatus="";
 const $=id=>document.getElementById(id);
+// Register the moderator connect action before the rest of the dashboard initialises.
+ // The main Twitch bindings are installed late in this large dashboard script; an
+ // earlier initializer failure must not leave the visible moderator button inert.
+document.addEventListener("click",event=>{
+ const target=event.target instanceof Element?event.target.closest("#twitch-moderation-oauth-connect"):null;
+ if(!target)return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ const status=$("twitch-moderation-oauth-status");
+ if(typeof connectTwitchModerationOAuth!=="function"){
+  if(status)status.textContent="Twitch authorization could not start because the dashboard script did not finish loading. Refresh the page; if this persists, check the browser console.";
+  return;
+ }
+ void connectTwitchModerationOAuth();
+},true);
 // Register the broadcaster connect action before the rest of the dashboard initialises.
 // A separate early delegated listener keeps this control usable if a later dashboard
 // initializer throws before the normal Twitch event bindings are reached.
