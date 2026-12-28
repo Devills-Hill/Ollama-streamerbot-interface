@@ -824,8 +824,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 bid=_bounded_text(bid,"Twitch broadcaster ID",32)
                 if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
             tags=config.get("tags")
-            if not isinstance(tags,list) or len(tags)>10 or not tags:
-                raise ValueError("Twitch channel tags require a list of 1 to 10 values.")
+            if not isinstance(tags, list) or len(tags) > 10:
+                raise ValueError("Twitch channel tags require a list of 0 to 10 values.")
             if any(not isinstance(tag,str) or not tag.strip() or len(tag.strip())>25
                    or any(ord(ch)<32 or ord(ch)==127 or 0xD800<=ord(ch)<=0xDFFF for ch in tag)
                    for tag in tags):
