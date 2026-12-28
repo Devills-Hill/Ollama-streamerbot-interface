@@ -30,6 +30,23 @@ SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/subscriptions"
 FOLLOWERS_URL = "https://api.twitch.tv/helix/channels/followers"
 
 
+_RFC3339_TIMESTAMP_RE = re.compile(
+    r"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$"
+)
+
+
+def _validate_twitch_rfc3339_timestamp(value: object, *, field: str) -> None:
+    """Reject ambiguous/non-RFC3339 timestamps at the native Twitch boundary."""
+    if not isinstance(value, str) or not _RFC3339_TIMESTAMP_RE.fullmatch(value):
+        raise ValueError(f"Normalized Twitch {field} timestamp is invalid.")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"Normalized Twitch {field} timestamp is invalid.") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"Normalized Twitch {field} timestamp must include a timezone.")
+
+
 def _twitch_resource_key(account_id: str, resource_type: str, resource_id: str) -> str:
     """Return a canonical provider-neutral key for a Twitch-owned resource."""
     return ProviderResourceIdentity(
@@ -128,12 +145,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     or not 0 <= level <= 4 or not isinstance(category, str)
                     or not category.strip() or not isinstance(held_at, str) or not held_at.strip()):
                 raise ValueError("Normalized Twitch AutoMod hold details are incomplete.")
-            try:
-                held_at_value = datetime.fromisoformat(held_at.replace("Z", "+00:00"))
-            except ValueError:
-                raise ValueError("Normalized Twitch AutoMod hold timestamp is invalid.") from None
-            if held_at_value.tzinfo is None or held_at_value.utcoffset() is None:
-                raise ValueError("Normalized Twitch AutoMod hold timestamp must include a timezone.")
+            _validate_twitch_rfc3339_timestamp(held_at, field="AutoMod hold")
         else:
             status = data.get("status")
             if type(status) is not str or status not in {"approved", "denied"}:
@@ -1288,12 +1300,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     or not isinstance(data.get("category"), str)
                     or not data["category"].strip()):
                 raise ValueError("Normalized Twitch AutoMod hold is incomplete.")
-            try:
-                held_at_value = datetime.fromisoformat(held_at.replace("Z", "+00:00"))
-            except ValueError:
-                raise ValueError("Normalized Twitch AutoMod hold timestamp is invalid.") from None
-            if held_at_value.tzinfo is None or held_at_value.utcoffset() is None:
-                raise ValueError("Normalized Twitch AutoMod hold timestamp must include a timezone.")
+            _validate_twitch_rfc3339_timestamp(held_at, field="AutoMod hold")
         elif not isinstance(data.get("status"), str) or data["status"] not in {"approved", "denied"}:
             raise ValueError("Normalized Twitch AutoMod decision is invalid.")
         return {
