@@ -3775,15 +3775,18 @@ class NativeActionTriggerRouter:
                     # resubscription-message and subscription-end records.
                     # Gift notifications identify the gifter, not a recipient,
                     # so subscriber-state variables must not be assigned there.
-                    if event.event_type in {
+                    subscriber_lifecycle_types = {
                         "channel.subscribe", "channel.subscription.message",
                         "channel.subscription.end", "channel.subscription.gift_upgrade",
                         "channel.subscription.prime_upgrade",
-                    } and isinstance(tier, str) and tier in tier_labels:
-                        subscription_fields["isSubscribed"] = (
-                            event.event_type != "channel.subscription.end"
-                        )
-                        if event.event_type == "channel.subscription.end":
+                    }
+                    if event.event_type in subscriber_lifecycle_types:
+                        # Lifecycle state comes from the EventSub subtype,
+                        # not optional tier metadata. Keep it available even
+                        # when Twitch omits or changes the tier field.
+                        is_subscription_end = event.event_type == "channel.subscription.end"
+                        subscription_fields["isSubscribed"] = not is_subscription_end
+                        if is_subscription_end:
                             subscription_fields["subscriptionEnded"] = True
                         elif event.event_type in {
                             "channel.subscription.gift_upgrade",
@@ -3793,9 +3796,10 @@ class NativeActionTriggerRouter:
                             # is moving from a gifted/Prime benefit to a paid
                             # subscription. Do not infer the original start date.
                             subscription_fields["subscriptionUpgraded"] = True
-                        months_subscribed = event.data.get("cumulative_months")
-                        if type(months_subscribed) is int and months_subscribed >= 0:
-                            subscription_fields["monthsSubscribed"] = months_subscribed
+                        if isinstance(tier, str) and tier in tier_labels:
+                            months_subscribed = event.data.get("cumulative_months")
+                            if type(months_subscribed) is int and months_subscribed >= 0:
+                                subscription_fields["monthsSubscribed"] = months_subscribed
                     if event.event_type in {
                         "channel.subscription.gift",
                         "channel.subscription.community_gift",
