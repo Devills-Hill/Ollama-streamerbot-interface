@@ -1,3 +1,8 @@
+## 2026-12-28 — Correct Twitch Pay It Forward notice value
+
+- Corrected the notification subtype to Twitch's actual `pay_it_forward` value (plus `shared_chat_pay_it_forward`); `community_pay_it_forward` is not a valid notice type.
+- Updated regression coverage to assert both supported values. Tests added/updated; not executed.
+
 ## 2026-12-28 — Correct Twitch pay-it-forward notification types
 
 - Dedicated pay-it-forward triggers now match Twitch's `community_pay_it_forward` and `shared_chat_pay_it_forward` chat-notification values; the generic notification filter accepts the canonical community value too.
