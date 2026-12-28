@@ -3425,9 +3425,15 @@ class TwitchEventSubWebSocketClient:
             path = self._connection_history_path
             if path is None:
                 return
-            if (self._connection_history_storage_dirty
-                    and self._clock() < self._next_history_storage_retry):
-                return
+            if self._connection_history_storage_dirty:
+                try:
+                    retry_clock = self._clock()
+                except Exception:
+                    # A broken injected clock must not prevent a recovery write.
+                    retry_clock = None
+                if (retry_clock is not None
+                        and retry_clock < self._next_history_storage_retry):
+                    return
             temporary = None
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -3486,7 +3492,12 @@ class TwitchEventSubWebSocketClient:
             except (OSError, ValueError, TypeError) as exc:
                 self._connection_history_storage_status = "degraded"
                 self._connection_history_storage_dirty = True
-                self._next_history_storage_retry = self._clock() + 5.0
+                try:
+                    retry_clock = self._clock()
+                except Exception:
+                    retry_clock = None
+                self._next_history_storage_retry = (
+                    retry_clock + 5.0 if retry_clock is not None else 0.0)
                 self._connection_history_storage_failures = min(
                     self._connection_history_storage_failures + 1, 2**31 - 1)
                 self._connection_history_storage_error = (
