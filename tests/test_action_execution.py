@@ -179,6 +179,22 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(calls, ["first"])
         self.assertEqual(result.error, "Runtime authorization was revoked.")
 
+    def test_cyclic_executor_result_fails_as_invalid_without_publishing(self):
+        registry = SubActionExecutorRegistry()
+        cyclic = []
+        cyclic.append(cyclic)
+        registry.register("test", lambda config, context, cancel: StepExecutionOutcome(
+            result=cyclic, has_result=True,
+        ))
+        context = ExecutionContext()
+        context.variables.set("last_result", "previous")
+        result = ActionExecutionEngine(registry).execute(
+            action([step("publish", "test")]), context=context,
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.steps[0].error, "Sub-action returned an invalid result value.")
+        self.assertEqual(context.variables.lookup("last_result").value, "previous")
+
     def test_executor_outcome_rejects_malformed_metadata_fields(self):
         for outcome in (
             StepExecutionOutcome(has_result="yes"),
