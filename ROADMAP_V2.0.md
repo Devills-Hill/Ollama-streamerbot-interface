@@ -1,3 +1,7 @@
+### Align redemption recovery ordering regression with privacy-safe results
+- Updated the older recovery-order test to assert the ordered outcome list and verify the raw EventSub delivery ID is absent, matching the already-implemented diagnostics contract.
+- Confirmed the runtime file has no direct recovery-result consumer; the status-store API is consumed through its own recovery workflow. Test updated; not executed in this remote GitHub editing session.
+
 ### Verify redemption recovery preserves EventSub ordering
 - Added a restart/recovery regression where a staged older status update is replayed after a newer terminal state has already committed. Recovery must acknowledge the stale delivery without regressing the stored status or retaining the pending journal entry.
 - Test added; not executed in this remote GitHub editing session.
