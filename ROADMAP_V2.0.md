@@ -1,3 +1,8 @@
+## 2026-12-28 — Remove obsolete JavaScript Twitch OAuth flows
+
+- Removed the unused primary-connect and bot-connect JavaScript helpers, including the old authenticated POST `/api/v1/twitch/oauth/connect` request and client-side authorization URL redirect. Both visible connect buttons remain native GET forms to `/api/v1/twitch/oauth/start`; status refresh and disconnect actions are unchanged.
+- Bumped the app.js cache key. Static checks confirmed exactly two native OAuth forms and no legacy connect endpoint/helper references. Live browser/Twitch verification remains pending.
+
 ## 2026-12-28 — Cover native Twitch bot browser OAuth start
 
 - Added an HTTP-level regression test for the unauthenticated browser navigation entry point: it must issue a 303 to Twitch, set the browser-bound HttpOnly/Lax session cookie, create PKCE state, use the local callback URI and request consent verification.
