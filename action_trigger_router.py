@@ -4370,12 +4370,15 @@ class NativeActionTriggerRouter:
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                     )
+                    shield_started = event.event_type.endswith(".begin")
                     fields = {
                         "broadcastUserId": broadcaster_id if scope_valid else None,
                         "broadcastUser": event.data.get("broadcaster_user_name") if scope_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if scope_valid else None,
-                        "shieldModeActive": event.event_type.endswith(".begin"),
+                        "shieldModeActive": shield_started,
                         "shieldModeAction": event.event_type.rsplit(".", 1)[-1],
+                        "shieldModeStarted": shield_started,
+                        "shieldModeEnded": not shield_started,
                     }
                     if scope_valid and _is_twitch_user_id(moderator_id):
                         fields["moderatorId"] = moderator_id
