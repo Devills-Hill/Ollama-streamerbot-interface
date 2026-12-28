@@ -5848,3 +5848,8 @@
 ### Native provider settings-save audit repair
 - The settings bulk/reset audit writer now accepts bounded arrays containing only known safe setting keys, matching the metadata emitted by the settings endpoints. This prevents a committed settings write from being misreported as failed when audit validation rejects `changed_keys`/`reset_keys`.
 - Added focused regression tests for valid provider-setting audit metadata and rejection of unknown/oversized key arrays. Tests added; not executed in this remote GitHub editing session.
+
+
+### Native provider settings read-back compatibility
+- The settings API now returns the complete six-field Streamer.bot connection snapshot with safe defaults for fields absent from older settings files. This lets the dashboard verify provider-mode saves instead of treating a successful write as unknown because a legacy install omitted newly introduced fields.
+- Backend/API regression verification has not yet been executed in this remote GitHub editing session.
