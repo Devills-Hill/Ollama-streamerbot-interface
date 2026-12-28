@@ -1901,6 +1901,19 @@ class NativeQueueControlDefinitionTests(unittest.TestCase):
                 validate_action_definition(definition)
 
  
+class TwitchRecentChannelLookupDefinitionTests(unittest.TestCase):
+    def test_recent_followers_and_subscribers_are_persistable(self):
+        for kind in ("twitch.channel.recent_followers", "twitch.channel.recent_subscribers"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "recent-lookup", "type": kind, "enabled": True,
+                "name": "Recent Twitch lookup", "config": {},
+            }]
+            with self.subTest(kind=kind):
+                validated = validate_action_definition(definition)
+                self.assertEqual(validated["subactions"][0]["type"], kind)
+
+
 class MalformedSubactionTypeDefinitionTests(unittest.TestCase):
     def test_non_string_subaction_types_raise_value_error(self):
         for kind in (None, 1, True, [], {}, ["log.write"], {"type": "log.write"}):
