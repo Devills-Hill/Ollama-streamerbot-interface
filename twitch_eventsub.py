@@ -89,6 +89,40 @@ AUTOMOD_MESSAGE_UPDATE_VERSION = "2"
 AUTOMOD_MESSAGE_EVENT_TYPES = {AUTOMOD_MESSAGE_HOLD_TYPE, AUTOMOD_MESSAGE_UPDATE_TYPE}
 
 
+def _serialize_pending_event(event: Any) -> dict[str, Any]:
+    """Convert normalized provider events to a JSON-safe durable retry record."""
+    if isinstance(event, NormalizedEvent):
+        return {
+            "__normalized_event__": True,
+            "provider": event.provider,
+            "platform": event.platform,
+            "event_type": event.event_type,
+            "channel_id": event.channel_id,
+            "account_id": event.account_id,
+            "actor_id": event.actor_id,
+            "occurred_at": event.occurred_at,
+            "delivery_id": event.delivery_id,
+            "version": event.version,
+            "data": event.data,
+        }
+    if isinstance(event, dict):
+        return copy.deepcopy(event)
+    raise ValueError("Unsupported pending EventSub event.")
+
+
+def _deserialize_pending_event(record: dict[str, Any]) -> Any:
+    """Restore a durable normalized-event record before calling application code."""
+    if record.get("__normalized_event__") is not True:
+        return copy.deepcopy(record)
+    return NormalizedEvent(
+        provider=record["provider"], platform=record["platform"],
+        event_type=record["event_type"], channel_id=record.get("channel_id"),
+        account_id=record.get("account_id"), actor_id=record.get("actor_id"),
+        occurred_at=record.get("occurred_at"), delivery_id=record.get("delivery_id"),
+        version=record["version"], data=record["data"],
+    )
+
+
 def build_automod_message_subscription(*, event_type: str, broadcaster_user_id: str,
                                        moderator_user_id: str, session_id: str) -> dict[str, Any]:
     versions = {AUTOMOD_MESSAGE_HOLD_TYPE: AUTOMOD_MESSAGE_HOLD_VERSION,
@@ -4494,7 +4528,7 @@ class TwitchEventSubWebSocketClient:
                 # Preserve the normalized delivery before invoking external
                 # code: a rejecting callback may mutate its argument before
                 # returning False, but the retry must retain the original payload.
-                pending_event = copy.deepcopy(event) if delivery_key is not None else event
+                pending_event = _serialize_pending_event(event) if delivery_key is not None else event
                 try:
                     admitted = self.on_event(event)
                 except Exception:
@@ -5961,7 +5995,7 @@ class TwitchEventSubWebSocketClient:
                 try:
                     # Consumer code receives a disposable copy. The queued
                     # payload remains immutable across explicit rejections.
-                    callback_event = copy.deepcopy(event)
+                    callback_event = _deserialize_pending_event(event)
                     admitted = self.on_event(callback_event)
                 except Exception:
                     # Exceptions have ambiguous side effects; never retry them.
