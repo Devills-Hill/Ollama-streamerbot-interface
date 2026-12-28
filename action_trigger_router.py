@@ -3818,7 +3818,7 @@ class NativeActionTriggerRouter:
                     # by notice type. Publish only bounded, correctly typed
                     # fields; recipient identity is never inferred for batches.
                     notice_type = event.data.get("notice_type")
-                    notice = event.data.get("notice")
+                    notice = event.data.get("notice_data", event.data.get("notice"))
                     if isinstance(notice, Mapping):
                         notice_fields = {}
                         tier = notice.get("sub_tier")
