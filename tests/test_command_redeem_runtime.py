@@ -164,6 +164,39 @@ class DispatchGateTests(unittest.TestCase):
                 self.assertEqual(DispatchGate().inspect(p, {}, now=1),
                                  (False, "invalid_policy"))
 
+    def test_invalid_numeric_policy_is_rejected_before_permission_resolution(self):
+        class HostilePolicy:
+            def __bool__(self):
+                raise AssertionError("policy truthiness must not be evaluated")
+
+        for method in ("reserve", "inspect"):
+            calls = []
+            resolver = lambda *args: calls.append(args) or True
+            p = profile(permission="moderator", cooldown_seconds=HostilePolicy())
+            gate = DispatchGate()
+            with self.subTest(method=method):
+                result = getattr(gate, method)(
+                    p, {"user_id": "viewer"},
+                    permission_resolver=resolver, now=1,
+                )
+                self.assertEqual(result, (False, "invalid_policy", None) if method == "reserve"
+                                 else (False, "invalid_policy"))
+                self.assertEqual(calls, [])
+
+    def test_invalid_profile_identity_is_rejected_before_permission_resolution(self):
+        for method in ("reserve", "inspect"):
+            calls = []
+            resolver = lambda *args: calls.append(args) or True
+            p = profile(permission="moderator", id=" bad-id ")
+            gate = DispatchGate()
+            with self.subTest(method=method):
+                result = getattr(gate, method)(
+                    p, {}, permission_resolver=resolver, now=1
+                )
+                self.assertEqual(result, (False, "invalid_profile_identity", None) if method == "reserve"
+                                 else (False, "invalid_profile_identity"))
+                self.assertEqual(calls, [])
+
     def test_invalid_per_user_cooldown_never_evaluates_hostile_truthiness(self):
         class HostilePolicy:
             def __bool__(self):
