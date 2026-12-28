@@ -10964,7 +10964,9 @@ async function refreshTwitchBroadcasterOAuthStatus(){
     if(!saved||saved.saved!==true||!Array.isArray(saved.changed_keys)||saved.changed_keys.length!==1||saved.changed_keys[0]!=="twitch_broadcaster_user_id")throw new Error("The backend did not confirm the broadcaster channel ID update.");
     broadcasterIdField.value=authorizedId;
     savedStreamerBotConnectionExpectedValues.twitch_broadcaster_user_id={is_set:true,value:authorizedId};
-    savedStreamerBotConnectionState=currentStreamerBotConnectionState();
+    const savedConnectionBaseline=JSON.parse(savedStreamerBotConnectionState||"{}");
+    savedConnectionBaseline.twitch_broadcaster_user_id=authorizedId;
+    savedStreamerBotConnectionState=JSON.stringify(savedConnectionBaseline);
     const editState=$("connection-settings-edit-state");
     if(editState)editState.textContent="Broadcaster channel ID automatically saved from the connected Twitch account.";
     status.textContent="Connected as "+result.login+" (ID "+authorizedId+"). Channel ID automatically saved. "+(result.missing_required_scopes?.length?"Missing required permissions: "+result.missing_required_scopes.join(", ")+". Reauthorize to add them.":"Required broadcaster permissions granted.")+(result.missing_optional_scopes?.length?" Optional capabilities unavailable until reauthorized: "+result.missing_optional_scopes.join(", ")+".":"");
