@@ -3723,3 +3723,9 @@
 
 - Child execution contexts now share the root execution budget and inherited authorization/telemetry hooks while receiving independent loop-frame and stop-flow state. Nested flow-stop and loop-control signals can no longer leak into or mutate the caller's active workflow.
 - Added focused context-isolation coverage for shared budget/hooks and independent control-flow state. Test added, not executed.
+
+
+## 2026-12-28 — Validate shared nested execution budgets
+
+- Added fail-closed validation for inherited Native Action execution budgets, including deadline, step/depth limits, counter integrity, and action-stack identities. Corrupt or wrong-type metadata is rejected before execution rather than crashing nested dispatch or weakening resource limits.
+- Added focused regression tests for corrupted budget fields. Tests added, not executed.
