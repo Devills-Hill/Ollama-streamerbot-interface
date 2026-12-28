@@ -5167,3 +5167,8 @@
 - Bits badge-tier notices now expose the validated threshold as `bitsBadgeTier`, with regression coverage for valid and invalid values.
 
 - Runtime startup follow-up: moved the variable get-or-default executor definition ahead of its registration so the nested function is bound before use; awaiting host rebuild confirmation.
+
+## 2026-12-28 — Isolate raid identity in chat-notification actions
+
+- Restrict `raidUserId`, `raidUserLogin` and `raidUserName` projection to the `raid` notice subtype. Other notice types also contain `user_id`; they must not be misrepresented as raids.
+- Added regression coverage for watch-streak identity isolation and valid raid identity projection. Tests added; not executed.
