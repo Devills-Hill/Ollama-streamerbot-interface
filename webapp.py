@@ -588,6 +588,7 @@ def safe_settings() -> dict:
     # Persist the standalone-provider migration once, without discarding any
     # unrelated or legacy user settings. Re-read under the settings lock so a
     # concurrent editor's changes are preserved.
+    cleaned["native_twitch_viewer_lookup_enabled"] = True
     if raw.get("provider_mode") != "native_twitch" or raw.get("native_twitch_viewer_lookup_enabled") is not True:
         with SETTINGS_LOCK:
             latest = read_settings(strict=True)
@@ -1181,6 +1182,8 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             raise ValueError(f"Invalid value for {key}")
         if key in ENUMS and value not in ENUMS[key]:
             raise ValueError(f"Unsupported value for {key}")
+        if key == "native_twitch_viewer_lookup_enabled" and value is not True:
+            raise ValueError("Native Twitch Helix is the only supported viewer identity source")
         if key == "twitch_command_prefix":
             if not 1 <= len(value) <= 8 or any(not char.isascii() or not char.isprintable() or char.isalnum() or char.isspace() for char in value):
                 raise ValueError("twitch_command_prefix must contain 1–8 printable ASCII punctuation characters")
