@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate command first-message timestamps
+
+- Streamer.bot `Command.Triggered` first-message timestamps now require valid ISO-8601 values with an explicit timezone; malformed and timezone-naive values are rejected before entering command context.
+- Added regression coverage for malformed, naive, UTC and offset timestamps. Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Support generic Twitch subscription envelopes
 
 - Added `channel.subscription` to the native Action projection branch and normalized its `data.event_type` subtype once for identity, anonymity, gift counts, message fields and lifecycle flags.
