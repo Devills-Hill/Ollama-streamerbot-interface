@@ -1,3 +1,7 @@
+## 2026-12-28 — Preserve author metadata in normalized action contexts
+
+- Narrowed credential-key filtering so the generic `auth` substring no longer removes legitimate `author_id` and `author_name` event fields. Explicit authentication/authorization key forms remain filtered. Added regression assertions to the recursive event-sanitization test; tests not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Open membership state without symlink-following races
 
 - Membership startup and refresh now open the state file with `O_NOFOLLOW` where supported, validate the opened descriptor with `fstat`, and read a bounded payload from that same descriptor. This removes the prior separate path-check/stat/read window and rejects non-regular or overly permissive files. Existing symlink regression retained; tests not executed in this remote GitHub editing session.
