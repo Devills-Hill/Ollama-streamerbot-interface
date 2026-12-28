@@ -217,8 +217,10 @@ test("bulk duplication snapshots selected parents before processing nested desce
     "selected parent copies must be cloned before nested selected descendants are duplicated");
   assert.ok(bulk.includes('items.splice(at+1,0,copy)'),
     "each selected item must be duplicated in its own sibling collection");
-  assert.ok(bulk.includes('if(set.has(item.id))return;') === false,
-    "selected descendants must still be processed in their original parent");
+  assert.ok(bulk.includes('if(kind==="subaction")originals.forEach(item=>{if(Array.isArray(item.children))process(item.children);if(Array.isArray(item.else_children))process(item.else_children)});'),
+    "nested descendants must still be duplicated in their original parent after the parent copy is made");
+  assert.ok(bulk.includes('    return;\n   }'),
+    "the duplicate branch must finish before non-duplicate operations run");
 });
 
 
