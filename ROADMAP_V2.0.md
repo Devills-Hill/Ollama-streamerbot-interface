@@ -1,3 +1,7 @@
+## 2026-12-28 — Immutable pending EventSub delivery snapshots
+
+- Capture a deep copy of each identified normalized notification before handing it to consumer code. If the callback explicitly rejects admission after mutating its input, the retry queue now retains the original event payload and fingerprint association. Added snapshot-isolation regression coverage; tests not executed.
+
 ## 2026-12-28 — EventSub persistence clock resilience
 
 - History persistence no longer lets an injected monotonic-clock exception escape its backoff gate or error handler. Clock failure permits a recovery write; if storage also fails, the dirty state is retained with an immediate retry deadline. Added regression coverage; tests not executed.
