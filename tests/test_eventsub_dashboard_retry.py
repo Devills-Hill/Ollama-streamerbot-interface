@@ -40,6 +40,12 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertIn(label, self.health_source)
 
+    def test_subscription_revocations_are_visible_and_bounded(self):
+        self.assertIn('"Recent subscription revocations"', self.health_source)
+        self.assertIn('"Recent EventSub subscription revocations"', self.health_source)
+        self.assertIn('health.subscription_revocations.length > 16', self.health_source)
+        self.assertIn('item.status.length <= 40', self.health_source)
+
     def test_retry_telemetry_contract_rejects_unsafe_values(self):
         self.assertIn('"retry_attempts", "retry_admitted", "pending_admission_batch_size"', self.health_source)
         self.assertIn('["idle", "admitted", "backpressured", "callback_error", "unknown"]', self.health_source)
