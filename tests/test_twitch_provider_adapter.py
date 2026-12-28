@@ -609,6 +609,38 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(health["state"], "stopped")
             self.assertFalse(observer_called.is_set())
 
+    def test_reconciliation_worker_does_not_enter_syncing_after_stop(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            entered_wait = threading.Event()
+            release_wait = threading.Event()
+            original_wait = adapter._redemption_reconcile_stop.wait
+
+            def coordinated_wait(timeout=None):
+                entered_wait.set()
+                release_wait.wait(2)
+                return original_wait(timeout=0)
+
+            adapter._redemption_reconcile_stop.wait = coordinated_wait
+            adapter.recover_overflowed_reward_redemptions = lambda: self.fail(
+                "recovery must not start after shutdown"
+            )
+            adapter._start_redemption_reconciliation()
+            self.assertTrue(entered_wait.wait(2))
+            stop_thread = threading.Thread(target=adapter._stop_redemption_reconciliation)
+            stop_thread.start()
+            deadline = time.monotonic() + 2
+            while not adapter._redemption_reconcile_stop.is_set() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(adapter._redemption_reconcile_stop.is_set())
+            release_wait.set()
+            stop_thread.join(2)
+            self.assertFalse(stop_thread.is_alive())
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "stopped")
+            self.assertIsNone(health["last_run"])
+            self.assertEqual(health["runs_completed"], 0)
+
     def test_reconciliation_stop_during_helix_scan_discards_cycle_result(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
