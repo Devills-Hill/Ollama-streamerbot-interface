@@ -6435,3 +6435,7 @@
 ### Preserve normalized Twitch source events during runtime mapping
 - The adapter's shared broadcaster/metadata enrichment now copies the root payload and the nested objects it mutates. Specialized event mappers can retain references to the original normalized EventSub data; runtime envelope construction no longer mutates those source dictionaries when adding canonical broadcaster identity or metadata.
 - Added regression coverage asserting the source event's broadcaster and metadata dictionaries remain unchanged while the returned runtime envelope receives canonical fields. Test added; not executed in this remote GitHub editing session.
+
+### Deep isolation of normalized Twitch event payloads
+- Strengthened the runtime mapping boundary to deep-copy the normalized event payload before enrichment. The previous shallow copy protected broadcaster and metadata dictionaries but still shared nested message fragments, badges, and other mutable EventSub objects with the source event. Runtime consumers can now safely mutate their envelope without changing the normalized source record.
+- Extended the source-immutability regression to mutate a nested message fragment and assert the original payload remains unchanged. Test added; not executed in this remote GitHub editing session.
