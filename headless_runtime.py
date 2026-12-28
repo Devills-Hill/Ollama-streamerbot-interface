@@ -4976,7 +4976,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and event_type.casefold() in {"automodmessagehold", "automodmessageupdate"}
             and isinstance(data, dict) and isinstance(data.get("meta"), dict)
             and data["meta"].get("provider") == "twitch"
-            and isinstance(data.get("automod"), dict)
+            and (isinstance(data.get("automod"), dict)
+                 or isinstance(data.get("message"), dict))
         )
         if (route == "ignore" and not native_follow_event and not native_raid_event
                 and not native_subscription_event and not native_reward_event
@@ -5338,7 +5339,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native Twitch moderation action dispatch was blocked: {type(exc).__name__}.")
         if native_automod_event:
-            automod = data.get("automod", {})
+            # The native provider adapter exposes normalized AutoMod fields at
+            # the event data root; retain compatibility with the older nested
+            # automod envelope when it is supplied by another ingress path.
+            automod = data.get("automod") if isinstance(data.get("automod"), dict) else data
             user = data.get("user") if isinstance(data.get("user"), dict) else {}
             try:
                 self._dispatch_native_action_event(NormalizedEvent(
