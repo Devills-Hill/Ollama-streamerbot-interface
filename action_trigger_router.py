@@ -3487,6 +3487,17 @@ class NativeActionTriggerRouter:
                                     # The trigger matcher rejects malformed
                                     # quoting, so this is a defensive guard.
                                     argument_tokens = []
+                                named_arguments = {}
+                                positional_arguments = []
+                                for token in argument_tokens:
+                                    key, separator, value = token.partition("=")
+                                    if (separator and re.fullmatch(
+                                        r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key,
+                                        flags=re.ASCII,
+                                    )):
+                                        named_arguments[key] = value
+                                    else:
+                                        positional_arguments.append(token)
                                 action_arguments.update({
                                     "command": command_token,
                                     "commandPrefix": command_match.group(1),
@@ -3496,6 +3507,11 @@ class NativeActionTriggerRouter:
                                     "argumentCount": len(argument_tokens),
                                     "firstArgument": argument_tokens[0] if argument_tokens else "",
                                     "lastArgument": argument_tokens[-1] if argument_tokens else "",
+                                    "namedArguments": named_arguments,
+                                    "namedArgumentCount": len(named_arguments),
+                                    "namedArgumentKeys": list(named_arguments),
+                                    "positionalArguments": positional_arguments,
+                                    "positionalArgumentCount": len(positional_arguments),
                                 })
                 elif event.event_type == "channel.follow":
                     # Streamer.bot exposes TwitchBroadcaster and TwitchUser
