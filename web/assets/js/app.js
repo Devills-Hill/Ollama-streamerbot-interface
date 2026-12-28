@@ -3327,14 +3327,18 @@ $("save-connection-settings").onclick=async()=>{
  if(button.dataset.saving==="true")return;
  if(!updateStreamerBotConnectionEditState())return;
  const submittedState=currentStreamerBotConnectionState();
- const changes=JSON.parse(submittedState);
+ const submittedValues=JSON.parse(submittedState);
  streamerBotConnectionSaveError="";
  button.dataset.saving="true";button.disabled=true;
  announceStatus("connection-settings-status","Saving provider connection settings…");
  let saveRequestSubmitted=false;
  try{
   if(!savedStreamerBotConnectionExpectedValues)throw new Error("The saved Streamer.bot connection baseline is unavailable. Refresh settings before saving.");
-  const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamerBotConnectionExpectedValues})});
+  const savedValues=JSON.parse(savedStreamerBotConnectionState||"{}");
+  const changes=Object.fromEntries(Object.entries(submittedValues).filter(([key,value])=>value!==savedValues[key]));
+  const expectedValues=Object.fromEntries(Object.keys(changes).map(key=>[key,savedStreamerBotConnectionExpectedValues[key]]));
+  if(!Object.keys(changes).length)throw new Error("No connection settings differ from the saved baseline.");
+  const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:expectedValues})});
   saveRequestSubmitted=true;
   const result=await saveRequest;
   const expectedKeys=Object.keys(changes).sort();
@@ -3343,7 +3347,7 @@ $("save-connection-settings").onclick=async()=>{
   acceptStreamerBotConnectionState(submittedState);
   // The next save must compare against this editor's confirmed write, not
   // the page-load snapshot that the server has now correctly rejected.
-  savedStreamerBotConnectionExpectedValues=Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,{is_set:true,value}]));
+  savedStreamerBotConnectionExpectedValues={...savedStreamerBotConnectionExpectedValues,...Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,{is_set:true,value}]))};
   announceStatus("connection-settings-status","Provider settings saved. Provider selection and broadcaster identity require a runtime restart."+(newerEdits?" Changes made while the save was in progress remain unsaved; review the editor and save again when ready." :""));
   void refresh();
  }catch(error){
@@ -3352,10 +3356,12 @@ $("save-connection-settings").onclick=async()=>{
    try{
     const latest=await api("/api/v1/settings");
     const settings=latest&&latest.settings;
-    if(!settings||typeof settings!=="object"||typeof settings.bot_login!=="string"||typeof settings.stream_url!=="string"||typeof settings.send_platform!=="string"||typeof settings.provider_mode!=="string"||typeof settings.twitch_broadcaster_user_id!=="string"||typeof settings.twitch_command_prefix!=="string")throw new Error("The settings response did not contain all provider connection values.");
-    const connectionKeys=["bot_login","stream_url","send_platform","provider_mode","twitch_broadcaster_user_id","twitch_command_prefix"];
+    if(!settings||typeof settings!=="object"||Array.isArray(settings))throw new Error("The settings response was invalid.");
+    const connectionDefaults={bot_login:"",stream_url:"",send_platform:"twitch",provider_mode:"compatibility",twitch_broadcaster_user_id:"",twitch_command_prefix:"!"};
+    const connectionKeys=Object.keys(connectionDefaults);
+    if(connectionKeys.some(key=>Object.prototype.hasOwnProperty.call(settings,key)&&typeof settings[key]!=="string"))throw new Error("A saved connection setting had an invalid value.");
     savedStreamerBotConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
-    const canonical=JSON.stringify({bot_login:settings.bot_login.trim(),stream_url:settings.stream_url.trim(),send_platform:settings.send_platform,provider_mode:settings.provider_mode,twitch_broadcaster_user_id:settings.twitch_broadcaster_user_id.trim(),twitch_command_prefix:settings.twitch_command_prefix.trim()});
+    const canonical=JSON.stringify(Object.fromEntries(connectionKeys.map(key=>[key,(settings[key]??connectionDefaults[key]).trim? (settings[key]??connectionDefaults[key]).trim() : settings[key]??connectionDefaults[key]])));
     savedStreamerBotConnectionState=canonical;
     const submittedMatches=canonical===submittedState;
     const newerEdits=currentStreamerBotConnectionState()!==submittedState;
