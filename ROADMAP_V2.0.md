@@ -1,3 +1,8 @@
+## 2026-12-28 — Reject raw control characters in native command events
+
+- Command event text validation now rejects control characters, DEL and unpaired Unicode surrogates before whitespace normalization, preventing malformed provider payloads from being silently rewritten into valid command labels or chat input.
+- Corrected regression inputs to instantiate actual DEL/surrogate characters rather than literal backslash escape text.
+
 ## 2026-12-28 — Harden native command catalog text validation
 
 - GetCommands discovery now rejects control characters, DEL and invalid Unicode surrogate code points in command labels before normalization or profile-ID derivation. Command names and provider IDs must be plain strings, preventing hostile string subclasses from entering identity resolution.
