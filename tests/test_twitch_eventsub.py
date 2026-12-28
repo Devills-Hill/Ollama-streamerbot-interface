@@ -2210,7 +2210,7 @@ class TwitchEventSubTests(unittest.TestCase):
             "transport": {"method": "websocket", "session_id": "session-1"},
         }, {
             "id": "sub-2", "status": "enabled", "type": "channel.chat.message",
-            "version": "1", "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "version": "1", "condition": {"broadcaster_user_id": "12345", "user_id": "67890"},
             "transport": {"method": "websocket", "session_id": "session-1"},
         }]):
             with self.subTest(count=len(records)):
