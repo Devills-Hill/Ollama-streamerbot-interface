@@ -10520,6 +10520,9 @@ Each component replacement is individually atomic with its own evidence preserva
      const stepElapsed=Number(job.progress.step_elapsed_seconds||0).toFixed(1);
      progress.textContent="Current sub-action: "+(job.progress.step_name||job.progress.step_type||"Unknown")+" · "+job.progress.state+" · step "+stepElapsed+"s · action "+elapsed+"s"+(depth?" · nested depth "+depth:"");
      row.append(progress);
+     if(job.progress.error){
+      const failure=document.createElement("div");failure.className="muted";failure.textContent="Sub-action detail: "+job.progress.error;row.append(failure);
+     }
     }
     const id=document.createElement("div");id.className="muted";id.textContent="Job "+job.id;row.append(id);
     if(job.status==="pending"||job.status==="running"){
