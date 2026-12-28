@@ -6511,3 +6511,7 @@
 ### Native Twitch AutoMod optional-profile mapping fix
 - Fixed the runtime-envelope mapper to use optional lookups for viewer and moderator login/display names. Its validation already allowed these Twitch profile fields to be absent, but direct dictionary indexing still raised `KeyError` during envelope construction. Missing optional fields now map to `None`, consistent with the normalized-event mapper.
 - Added regression coverage for absent viewer/moderator/broadcaster profile fields through the runtime-envelope path. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch AutoMod hold timestamp validation
+- Both normalized-event mapping paths now parse `held_at` as an ISO-8601 timestamp and require an explicit timezone. Previously a non-empty arbitrary string or timezone-naive timestamp could pass the adapter boundary and produce ambiguous moderation context.
+- Added regression coverage for malformed, blank, and timezone-naive hold timestamps. Test added; not executed in this remote GitHub editing session.
