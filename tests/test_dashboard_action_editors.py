@@ -38,6 +38,13 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('}else if(step.type==="twitch.channel.set_content_classification_labels"){', source)
         self.assertIn('if(Object.prototype.hasOwnProperty.call(labels,id)||value==="true")selected[id]=value==="true";', source)
 
+    def test_core_variable_type_editor_and_palette_are_available(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        palette = (root / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('"core.variables.get-type"', source)
+        self.assertIn('Core · Get execution variable type', palette)
+
     def test_core_variable_exists_editor_and_palette_are_available(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
