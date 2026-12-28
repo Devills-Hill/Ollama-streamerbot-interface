@@ -6615,7 +6615,7 @@ class TwitchEventSubWebSocketClient:
             reason = "shutdown_requested"
         elif pending and last_outcome == "backpressured":
             reason = "backpressured"
-        elif pending and last_outcome == "callback_error":
+        elif last_outcome == "callback_error":
             reason = "callback_error"
         elif pending and retried >= self._notification_pending_admission_batch_size:
             reason = "batch_limit"
