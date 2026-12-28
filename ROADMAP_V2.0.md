@@ -4656,3 +4656,10 @@
 - Chat-notification mapping now attaches the account-scoped actor identity to a non-anonymous chatter only when the normalized event actor ID agrees with the chatter ID.
 - Anonymous notices remain identity-free; added adapter regression coverage for both cases.
 - Tests added, not executed in this remote GitHub editing session.
+
+
+## 2026-12-28 — Twitch subscription notice participant identities
+
+- Subscription chat notices now expose structured, account-scoped recipient and gifter identities in the runtime notice payload when provider IDs are present.
+- Anonymous gifter metadata is suppressed from the runtime copy, while the original normalized event remains unchanged.
+- Added adapter coverage for recipient/gifter identity scope, source immutability, and anonymous-gifter suppression. Tests added, not executed.
