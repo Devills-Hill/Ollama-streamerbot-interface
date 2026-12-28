@@ -1,3 +1,7 @@
+### Validate Twitch command reply identities at admission
+- Added a fail-closed regression for malformed EventSub message IDs (control characters, overlong values and non-string values). Invalid reply parents are rejected before command queue admission.
+- Test added; not executed in this remote GitHub editing session.
+
 ### Verify threaded command delivery at the outbound boundary
 - Added a runtime regression that exercises command response delivery and confirms only the first chunk carries the triggering Twitch message ID; follow-up chunks do not reuse the thread parent.
 - Test added; not executed in this remote GitHub editing session.
