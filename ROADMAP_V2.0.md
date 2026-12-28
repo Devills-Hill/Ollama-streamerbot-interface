@@ -3698,3 +3698,7 @@
 
 - Fixed the native EventSub client method declaration so the existing moderator-scoped suspicious-user reconciliation call and regression test resolve the intended `subscribe_suspicious_users` API. This restores runtime subscription setup for the feature; tests not executed in the connector-only workflow.
 \n\n## 2026-12-28 — Validate Native Action condition configuration\n\n- Condition execution now rejects non-string/empty operators and non-boolean auto-type settings before operator dispatch. This prevents unhashable malformed operators from escaping set-membership checks and ensures invalid drafts fail closed rather than silently switching comparison modes. Added focused regression cases. Tests added, not executed.\n\n\n## 2026-12-28 — Validate Native Action group branch flags\n\n- Sequential and random groups now validate every child branch's mapping shape and exact boolean enabled flag before execution/filtering. Malformed flags can no longer silently disable branches or evade random-group validation. Added focused regressions for both group modes. Tests added, not executed.\n
+
+## 2026-12-28 — Bound skipped Native Action branch traversal
+
+- Flow-stop and loop-control skip recording now traverses nested branches iteratively and caps emitted skipped-step history to the remaining action step budget. Malformed non-string identifiers/types are normalized safely rather than stringifying arbitrary objects. Added a 1,500-level nested-branch regression with a bounded history assertion. Test added, not executed.
