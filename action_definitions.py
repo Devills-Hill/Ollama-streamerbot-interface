@@ -1558,16 +1558,22 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             config["message_contains"] = _bounded_text(config["message_contains"], "Cheer message filter", 500)
         return config
     if trigger_type == "channel.subscription":
-        allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login", "minimum_gifts", "maximum_gifts", "minimum_cumulative_months", "maximum_cumulative_months", "minimum_duration_months", "minimum_streak_months"}
+        allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login", "user_name", "recipient_user_id", "recipient_user_login", "recipient_user_name", "subscriber_user_id", "subscriber_user_login", "subscriber_user_name", "gifter_user_id", "gifter_user_login", "gifter_user_name", "minimum_gifts", "maximum_gifts", "minimum_cumulative_months", "maximum_cumulative_months", "minimum_duration_months", "minimum_streak_months"}
         if set(config) - allowed:
             raise ValueError("Subscription trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("user_id", 32), ("user_login", 25), ("tier", 4)):
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("user_id", 32), ("user_login", 25), ("user_name", 100), ("recipient_user_id", 32), ("recipient_user_login", 25), ("recipient_user_name", 100), ("subscriber_user_id", 32), ("subscriber_user_login", 25), ("subscriber_user_name", 100), ("gifter_user_id", 32), ("gifter_user_login", 25), ("gifter_user_name", 100), ("tier", 4)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
             raise ValueError("Subscription user_id must be a Twitch numeric ID.")
         if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
             raise ValueError("Subscription user_login must be a Twitch login.")
+        for key in ("recipient_user_id", "subscriber_user_id", "gifter_user_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Subscription {key} must be a Twitch numeric ID.")
+        for key in ("recipient_user_login", "subscriber_user_login", "gifter_user_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Subscription {key} must be a Twitch login.")
         if "tier" in config and config["tier"] not in {"1000", "2000", "3000"}:
             raise ValueError("Subscription tier must be 1000, 2000 or 3000.")
         if "is_gift" in config and not isinstance(config["is_gift"], bool):
