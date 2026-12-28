@@ -2283,6 +2283,37 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.diagnostics_snapshot()["worker_error_count"], 1)
 
 
+    def test_safe_retry_delivery_rejects_concurrent_replay_of_same_grant(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        context = {"kind": "command", "channel": "12345"}
+        service._safe_retry_grants["concurrent-retry"] = (
+            profile["kind"], profile["id"], time.monotonic() + 60,
+            profile, context, "rng_failed",
+        )
+        entered = threading.Event()
+        release = threading.Event()
+        submit_results = []
+
+        def blocked_submit(event_id, retry_profile, retry_context):
+            entered.set()
+            self.assertTrue(release.wait(2))
+            return True, "queued"
+
+        service.submit = blocked_submit
+        worker = threading.Thread(target=lambda: submit_results.append(
+            service.retry_safe_delivery("concurrent-retry")))
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        self.assertEqual(service.retry_safe_delivery("concurrent-retry"),
+                         (False, "safe_retry_in_progress"))
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(submit_results, [(True, "queued")])
+        self.assertNotIn("concurrent-retry", service._safe_retry_inflight)
+        self.assertNotIn("concurrent-retry", service._safe_retry_grants)
+
     def test_profile_diagnostics_distinguish_pre_delivery_retry_from_uncertain_side_effects(self):
         service = NativeDispatchService()
         profile = valid_profile()
