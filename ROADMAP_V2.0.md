@@ -1,3 +1,7 @@
+### Prevent Twitch redemption overflow recovery from starving later rewards
+- Bounded overflow recovery now rotates its starting reward between passes. Channels with more rewards than the per-run limit no longer repeatedly scan only the first batch; later rewards are reached on subsequent passes while the existing per-reward pagination and safety bounds remain intact.
+- Added a regression covering a 25-reward catalog across consecutive 20-reward passes. Test added; not executed in this remote GitHub editing session.
+
 ### Prevent redemption recovery starvation
 - Failed pending EventSub journal records are now retained but moved behind unattempted records after a recovery failure. This prevents a permanently conflicting early record from starving later deliveries when recovery uses a small bounded batch.
 - Added a regression proving a conflicting first record remains pending while the next record is committed on the following pass. Test added; not executed in this remote GitHub editing session.
