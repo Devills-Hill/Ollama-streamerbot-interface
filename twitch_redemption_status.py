@@ -423,6 +423,21 @@ class TwitchRedemptionStatusStore:
             self._write(data)
             return outcome
 
+    def defer_pending_delivery(self, delivery_id: str) -> bool:
+        """Move a failed journal item behind other work without discarding it."""
+        if not self._redemption_delivery_identity(delivery_id):
+            raise ValueError("A canonical delivery identity is required.")
+        with self._guard():
+            data = self._read()
+            pending = data["pending"]
+            if delivery_id not in pending:
+                return False
+            record = pending.pop(delivery_id)
+            pending[delivery_id] = record
+            data["revision"] += 1
+            self._write(data)
+            return True
+
     def recover_pending_deliveries(self, *, limit: int = 100) -> dict[str, Any]:
         """Replay a bounded, insertion-ordered batch of crash-interrupted deliveries.
 
@@ -442,10 +457,17 @@ class TwitchRedemptionStatusStore:
             try:
                 results.append(self.commit_pending_delivery(delivery_id))
             except Exception as exc:
-                # Preserve the durable record; expose only a bounded error category.
+                # Preserve the durable record and rotate it behind unattempted
+                # work so a permanently conflicting first item cannot starve
+                # later deliveries when recovery runs with a small batch limit.
                 results.append("error")
                 category = type(exc).__name__[:64]
                 failures[category] = failures.get(category, 0) + 1
+                try:
+                    self.defer_pending_delivery(delivery_id)
+                except Exception as defer_exc:
+                    defer_category = type(defer_exc).__name__[:64]
+                    failures[defer_category] = failures.get(defer_category, 0) + 1
         return {
             "processed": len(results), "remaining": len(self.pending_deliveries()),
             "failed": sum(failures.values()), "failure_types": failures,
