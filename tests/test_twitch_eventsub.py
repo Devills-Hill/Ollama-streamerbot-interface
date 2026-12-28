@@ -4544,6 +4544,34 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
 
+    def test_durable_history_size_limit_reads_only_one_byte_over_limit(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            path.write_bytes(b"x" * 70000)
+            client = self.make_client(history_path=path)
+            original_open = Path.open
+            observed = []
+            class LimitedReader:
+                def __init__(self, stream):
+                    self.stream = stream
+                def __enter__(self):
+                    return self
+                def __exit__(self, *args):
+                    return self.stream.__exit__(*args)
+                def read(self, size=-1):
+                    observed.append(size)
+                    return self.stream.read(size)
+            def tracked_open(target, *args, **kwargs):
+                stream = original_open(target, *args, **kwargs)
+                return LimitedReader(stream) if target == path else stream
+            with patch.object(Path, "open", tracked_open):
+                client._load_connection_history()
+            self.assertEqual(observed, [65537])
+            self.assertEqual(client._connection_history_storage_error, "file_too_large")
+
     def test_durable_history_rejects_excessively_nested_json(self):
         import tempfile
         from pathlib import Path
