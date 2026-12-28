@@ -1345,6 +1345,35 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             restarted._receive_normalized_event(event)
             self.assertEqual(second_received, [])
 
+    def test_startup_recovery_skips_conflicting_pending_delivery_and_continues(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
+            store = adapter._redemption_status_store
+            store.record_creation(
+                broadcaster_id="123", redemption_id="conflict-redemption",
+                reward_id="456", status="unfulfilled",
+                delivery_id="existing-delivery",
+            )
+            store.stage_pending_delivery(
+                kind="update", broadcaster_id="123",
+                redemption_id="conflict-redemption", reward_id="789",
+                status="fulfilled", delivery_id="conflicting-pending",
+            )
+            store.stage_pending_delivery(
+                kind="creation", broadcaster_id="123",
+                redemption_id="recoverable-redemption", reward_id="456",
+                status="unfulfilled", delivery_id="recoverable-pending",
+            )
+
+            restarted = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
+
+            self.assertEqual(
+                restarted._redemption_status_store.get("123", "recoverable-redemption")["status"],
+                "unfulfilled",
+            )
+            self.assertIn("conflicting-pending", restarted._redemption_status_store.pending_deliveries())
+            self.assertNotIn("recoverable-pending", restarted._redemption_status_store.pending_deliveries())
+
     def test_redemption_ledger_write_retry_does_not_enqueue_event_twice(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
