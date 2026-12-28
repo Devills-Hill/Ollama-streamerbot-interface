@@ -3356,13 +3356,13 @@ class TwitchEventSubWebSocketClient:
             document = json.loads(raw.decode("utf-8"))
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
-            if (isinstance(schema_version, bool) or not isinstance(schema_version, int)
+            if (type(schema_version) is not int
                     or schema_version not in {1, 2, 3, 4, 5, 6, 7, 8}
-                    or not isinstance(records, list) or len(records) > 64):
+                    or type(records) is not list or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
             for item in records:
-                if not isinstance(item, dict):
+                if type(item) is not dict:
                     raise ValueError("invalid_record")
                 timestamp, previous, current, category = (
                     item.get("at"), item.get("from"), item.get("to"), item.get("category"))
@@ -3380,54 +3380,54 @@ class TwitchEventSubWebSocketClient:
                     raise ValueError("invalid_record")
                 validated.append({"at": timestamp, "from": previous, "to": current, "category": category})
             transition_count = document.get("transition_count", len(validated))
-            if isinstance(transition_count, bool) or not isinstance(transition_count, int) or transition_count < 0:
+            if type(transition_count) is not int or not 0 <= transition_count <= 2**53:
                 raise ValueError("invalid_document")
             metrics = document.get("notification_metrics", {}) if schema_version >= 2 else {}
-            if not isinstance(metrics, dict):
+            if type(metrics) is not dict:
                 raise ValueError("invalid_document")
             metric_names = ("admitted", "rejected", "callback_errors", "duplicates_suppressed", "pending_admission_overflow")
             loaded_metrics = {}
             for name in metric_names:
                 value = metrics.get(name, 0)
-                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 2**31 - 1:
+                if type(value) is not int or not 0 <= value <= 2**31 - 1:
                     raise ValueError("invalid_document")
                 loaded_metrics[name] = value
             # Validate every persisted section before mutating live state. A
             # corrupt later section must not leave earlier counters/history
             # partially restored from a document we have rejected.
             fingerprints = document.get("delivery_fingerprints", []) if schema_version >= 3 else []
-            if not isinstance(fingerprints, list) or len(fingerprints) > self._notification_persisted_deduplication_limit:
+            if type(fingerprints) is not list or len(fingerprints) > self._notification_persisted_deduplication_limit:
                 raise ValueError("invalid_document")
             validated_fingerprints = []
             for fingerprint in fingerprints:
-                if (not isinstance(fingerprint, str) or len(fingerprint) != 64
+                if (type(fingerprint) is not str or len(fingerprint) != 64
                         or any(character not in "0123456789abcdef" for character in fingerprint)):
                     raise ValueError("invalid_document")
                 validated_fingerprints.append(fingerprint)
             overflow_by_type = document.get("pending_admission_overflow_by_type", {}) if schema_version >= 6 else {}
-            if not isinstance(overflow_by_type, dict) or len(overflow_by_type) > 32:
+            if type(overflow_by_type) is not dict or len(overflow_by_type) > 32:
                 raise ValueError("invalid_document")
             validated_overflow_by_type = {}
             for event_type, count in overflow_by_type.items():
-                if (not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                if (type(event_type) is not str or not 1 <= len(event_type) <= 128
                         or not event_type.isascii()
                         or any(ord(char) < 33 or ord(char) > 126 for char in event_type)
-                        or isinstance(count, bool) or not isinstance(count, int)
+                        or type(count) is not int
                         or not 0 <= count <= 2**31 - 1):
                     raise ValueError("invalid_document")
                 validated_overflow_by_type[event_type] = count
             overflow_first_seen = document.get("pending_admission_overflow_first_seen_by_type", {}) if schema_version >= 6 else {}
             overflow_last_seen = document.get("pending_admission_overflow_last_seen_by_type", {}) if schema_version >= 6 else {}
-            if not isinstance(overflow_first_seen, dict) or len(overflow_first_seen) > 32:
+            if type(overflow_first_seen) is not dict or len(overflow_first_seen) > 32:
                 raise ValueError("invalid_document")
-            if not isinstance(overflow_last_seen, dict) or len(overflow_last_seen) > 32:
+            if type(overflow_last_seen) is not dict or len(overflow_last_seen) > 32:
                 raise ValueError("invalid_document")
             validated_overflow_last_seen = {}
             for event_type, timestamp in overflow_last_seen.items():
                 if (not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
                         or not event_type.isascii()
                         or any(ord(char) < 33 or ord(char) > 126 for char in event_type)
-                        or isinstance(timestamp, bool) or not isinstance(timestamp, int)
+                        or type(timestamp) is not int
                         or not 0 <= timestamp <= 2**31 - 1):
                     raise ValueError("invalid_document")
                 validated_overflow_last_seen[event_type] = timestamp
@@ -3441,28 +3441,27 @@ class TwitchEventSubWebSocketClient:
                     raise ValueError("invalid_document")
                 validated_overflow_first_seen[event_type] = timestamp
             recovery_progress = document.get("redemption_recovery_progress", {}) if schema_version >= 7 else {}
-            if not isinstance(recovery_progress, dict) or len(recovery_progress) > 20:
+            if type(recovery_progress) is not dict or len(recovery_progress) > 20:
                 raise ValueError("invalid_document")
             validated_recovery_progress = {}
             for reward_id, progress in recovery_progress.items():
-                if (not isinstance(reward_id, str) or not re.fullmatch(r"[0-9]{1,64}", reward_id)
-                        or not isinstance(progress, dict)):
+                if (type(reward_id) is not str or not re.fullmatch(r"[0-9]{1,64}", reward_id)
+                        or type(progress) is not dict):
                     raise ValueError("invalid_document")
                 cursor, window_start, window_end = (
                     progress.get("cursor"), progress.get("first_seen"), progress.get("last_seen"))
-                if (not isinstance(cursor, str) or not 1 <= len(cursor) <= 512
+                if (type(cursor) is not str or not 1 <= len(cursor) <= 512
                         or not cursor.isascii()
                         or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
-                        or isinstance(window_start, bool) or not isinstance(window_start, int)
-                        or isinstance(window_end, bool) or not isinstance(window_end, int)
-                        or window_start < 1 or window_end < window_start):
+                        or type(window_start) is not int or type(window_end) is not int
+                        or not 1 <= window_start <= 2**53 or not window_start <= window_end <= 2**53):
                     raise ValueError("invalid_document")
                 validated_recovery_progress[reward_id] = {
                     "cursor": cursor, "first_seen": window_start, "last_seen": window_end,
                     # A checkpoint loaded at startup survived an interrupted scan.
                     "interrupted": True}
             pending_admissions = document.get("pending_notification_admissions", []) if schema_version >= 5 else []
-            if not isinstance(pending_admissions, list) or len(pending_admissions) > self._notification_pending_admission_limit:
+            if type(pending_admissions) is not list or len(pending_admissions) > self._notification_pending_admission_limit:
                 raise ValueError("invalid_document")
             validated_pending_admissions = []
             pending_admission_bytes = 0
@@ -3471,14 +3470,14 @@ class TwitchEventSubWebSocketClient:
                 if not isinstance(item, dict):
                     raise ValueError("invalid_record")
                 delivery_id, fingerprint, event = item.get("delivery_id"), item.get("fingerprint"), item.get("event")
-                if (not isinstance(delivery_id, str) or not 1 <= len(delivery_id) <= 256
+                if (type(delivery_id) is not str or not 1 <= len(delivery_id) <= 256
                         or not delivery_id.isascii()
                         or any(ord(char) < 33 or ord(char) > 126 for char in delivery_id)
                         or delivery_id in seen_delivery_ids
-                        or not isinstance(fingerprint, str) or len(fingerprint) != 64
+                        or type(fingerprint) is not str or len(fingerprint) != 64
                         or any(char not in "0123456789abcdef" for char in fingerprint)
                         or fingerprint != hashlib.sha256(delivery_id.encode("utf-8")).hexdigest()
-                        or not isinstance(event, dict)):
+                        or type(event) is not dict):
                     raise ValueError("invalid_record")
                 encoded_event = json.dumps(event, separators=(",", ":"), allow_nan=False).encode("utf-8")
                 if len(encoded_event) > 4096:
@@ -3497,7 +3496,7 @@ class TwitchEventSubWebSocketClient:
                 seen_delivery_ids.add(delivery_id)
                 validated_pending_admissions.append((delivery_id, event, fingerprint))
             recovery_history = document.get("optional_recovery_history_archive", []) if schema_version >= 4 else []
-            if not isinstance(recovery_history, list) or len(recovery_history) > 128:
+            if type(recovery_history) is not list or len(recovery_history) > 128:
                 raise ValueError("invalid_document")
             validated_recovery_history = []
             for item in recovery_history:
