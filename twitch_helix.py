@@ -1024,16 +1024,18 @@ class TwitchHelixClient:
         ids = self._values([broadcaster_id], "user ID")
         if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
-        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 45:
-            raise ValueError("Prediction title must contain 1-45 characters.")
+        if (not isinstance(title, str) or not title.strip() or len(title.strip()) > 45
+                or any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in title)):
+            raise ValueError("Prediction title must contain 1-45 printable characters.")
         if (not isinstance(outcomes, list) or not 2 <= len(outcomes) <= 10
                 or any(not isinstance(x, str) or not x.strip() or len(x.strip()) > 25
-                       or any(ord(c) < 32 or ord(c) == 127 for c in x) for x in outcomes)
+                       or any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in x) for x in outcomes)
                 or len({x.strip().casefold() for x in outcomes}) != len(outcomes)):
-            raise ValueError("A prediction requires 2-10 distinct outcomes of 1-25 characters.")
+            raise ValueError("A prediction requires 2-10 distinct outcomes of 1-25 printable characters.")
         if isinstance(prediction_window, bool) or not isinstance(prediction_window, int) or not 30 <= prediction_window <= 1800:
             raise ValueError("Prediction window must be from 30 to 1800 seconds.")
-        if not isinstance(access_token, str) or not access_token or len(access_token) > 8192:
+        if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
         payload = {"broadcaster_id": ids[0], "title": title.strip(),
                    "outcomes": [{"title": x.strip()} for x in outcomes],
@@ -1061,7 +1063,7 @@ class TwitchHelixClient:
             raise TwitchHelixMutationUnknownError("Twitch may have created the prediction but returned no usable identity.")
         item = records[0]
         returned = item.get("outcomes")
-        if (not isinstance(item.get("id"), str) or not item["id"]
+        if (not isinstance(item.get("id"), str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", item["id"]) is None
                 or item.get("broadcaster_id") != ids[0] or item.get("title") != title.strip()
                 or not isinstance(returned, list) or len(returned) != len(outcomes)
                 or any(not isinstance(x, dict) or x.get("title") != expected
