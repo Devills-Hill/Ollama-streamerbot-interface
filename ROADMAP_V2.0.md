@@ -1,3 +1,7 @@
+## 2026-12-28 — Enforce live stream response semantics
+
+- Twitch Get Streams records must now explicitly identify as `live`; empty or unexpected stream types are rejected instead of being normalized as live. Added focused regression tests; tests not executed.
+
 ## 2026-12-28 — Harden Twitch live stream metadata
 
 - Stream lookup now rejects blank required names/category names, empty or duplicate tags, and timestamps with invalid or missing timezone offsets. Added focused regression tests; tests not executed.
