@@ -3927,6 +3927,11 @@ class NativeTwitchProviderAdapter:
                 partial_reasons.append("invalid_reward_record")
                 continue
             rewards_scanned += 1
+            # Keep the durable reward cursor on this reward until its history
+            # is fully scanned. The per-reward pagination checkpoint resumes
+            # partial pages; advancing the catalog cursor early would defer a
+            # partial reward until the entire catalog wrapped around.
+            reward_complete = True
             progress_map = notifications.get("redemption_recovery_progress", {}) if isinstance(
                 notifications, dict) else {}
             saved_progress = progress_map.get(reward_id) if isinstance(progress_map, dict) else None
@@ -4029,6 +4034,7 @@ class NativeTwitchProviderAdapter:
                         or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)
                         or next_cursor in seen_cursors):
                     partial_reasons.append("invalid_or_repeated_cursor")
+                    reward_complete = False
                     break
                 seen_cursors.add(next_cursor)
                 cursor = next_cursor
@@ -4037,19 +4043,22 @@ class NativeTwitchProviderAdapter:
                     "cursor": cursor, "first_seen": first_seen, "last_seen": last_seen,
                 }):
                     partial_reasons.append("resume_state_unavailable")
+                    reward_complete = False
                     break
             else:
                 # A cursor remains after the fifth page: this reward's
                 # history is not fully scanned in this bounded run.
                 partial_reasons.append("page_limit")
+                reward_complete = False
             if shutdown_requested:
                 # The current reward may only be partially admitted. Leave the
                 # durable reward cursor on the previous completed reward so
                 # restart replays this reward before moving on.
                 break
-            self._redemption_status_store.save_overflow_recovery_last_reward_id(
-                reward_id
-            )
+            if reward_complete:
+                self._redemption_status_store.save_overflow_recovery_last_reward_id(
+                    reward_id
+                )
         return {
             "checked": checked, "recovered": recovered,
             "outside_recovery_window": outside_window,
