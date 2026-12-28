@@ -2998,3 +2998,8 @@
 
 - Native Twitch command arguments and reward redemption input now normalize whitespace and replace URLs/email addresses before they enter templates, AI prompts, dispatch history or action handlers. Provider identity and non-text metadata remain unchanged.
 - Added a focused command-dispatch regression. Tests added, not executed in the connector-only workflow.
+
+## 2026-12-28 — Correct Twitch viewer-input redaction patterns
+
+- Fixed over-escaped URL and email regular expressions in the shared command/redeem input normalizer. The sanitizer now matches actual whitespace boundaries and email delimiters, so the existing chat-command and reward-redemption redaction paths replace viewer links and email addresses as intended.
+- Existing focused regressions cover both native Twitch command arguments and reward redemption input. Tests not executed in this connector-only workflow.
