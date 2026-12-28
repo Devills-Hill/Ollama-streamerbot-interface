@@ -1454,7 +1454,8 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                             "excluded_roles", "arguments_contains", "arguments_equals",
                             "arguments_starts_with", "arguments_ends_with",
                             "minimum_arguments", "maximum_arguments", "argument_index",
-                            "argument_equals"}
+                            "argument_equals", "named_argument_equals",
+                            "named_argument_exists"}
         if set(config) - allowed:
             raise ValueError("Chat command trigger contains unsupported fields.")
         if ("command" in config) == ("commands" in config):
@@ -1501,6 +1502,30 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Chat command argument_index and argument_equals must be configured together.")
         if "argument_equals" in config:
             config["argument_equals"] = _bounded_text(config["argument_equals"], "Trigger argument_equals", 256)
+        if "named_argument_equals" in config:
+            named_equals = config["named_argument_equals"]
+            if not isinstance(named_equals, dict) or not named_equals or len(named_equals) > 20:
+                raise ValueError("Chat command named_argument_equals must be a non-empty object with at most 20 entries.")
+            validated_named = {}
+            for key, value in named_equals.items():
+                if (not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key, flags=re.ASCII)
+                        or not isinstance(value, str) or len(value) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    raise ValueError("Chat command named_argument_equals contains an invalid key or value.")
+                folded_key = key.casefold()
+                if folded_key in validated_named:
+                    raise ValueError("Chat command named_argument_equals keys must be unique ignoring case.")
+                validated_named[folded_key] = value
+            config["named_argument_equals"] = validated_named
+        if "named_argument_exists" in config:
+            required_named = config["named_argument_exists"]
+            if (not isinstance(required_named, list) or not required_named or len(required_named) > 20
+                    or any(not isinstance(key, str) or not re.fullmatch(
+                        r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key, flags=re.ASCII,
+                    ) for key in required_named)
+                    or len({key.casefold() for key in required_named}) != len(required_named)):
+                raise ValueError("Chat command named_argument_exists must contain 1–20 unique valid keys.")
+            config["named_argument_exists"] = [key.casefold() for key in required_named]
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
