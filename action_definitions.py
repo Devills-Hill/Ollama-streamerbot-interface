@@ -1611,13 +1611,16 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             config["event_types"] = list(event_types)
         return config
     if trigger_type == "channel.chat.notification":
-        allowed = common | {"notice_type", "notice_types", "message_contains", "system_message_contains", "anonymous"}
+        allowed = common | {"notice_type", "notice_types", "message_contains", "system_message_contains", "anonymous", "tier", "is_gift", "is_upgrade", "upgrade_type", "subscriber_user_id", "subscriber_user_login", "subscriber_user_name", "gifter_user_id", "gifter_user_login", "gifter_user_name"}
         if set(config) - allowed:
             raise ValueError("Chat notification trigger contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256),
                              ("account_id", 256), ("actor_id", 256),
                              ("notice_type", 64), ("message_contains", 500),
-                             ("system_message_contains", 500)):
+                             ("system_message_contains", 500), ("tier", 4),
+                             ("subscriber_user_id", 32), ("subscriber_user_login", 25),
+                             ("subscriber_user_name", 100), ("gifter_user_id", 32),
+                             ("gifter_user_login", 25), ("gifter_user_name", 100)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Chat notification {key}", maximum)
         if "notice_types" in config:
@@ -1631,6 +1634,19 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             config["notice_types"] = list(values)
         if "anonymous" in config and type(config["anonymous"]) is not bool:
             raise ValueError("Chat notification anonymous filter must be a boolean.")
+        if "tier" in config and config["tier"] not in {"1000", "2000", "3000"}:
+            raise ValueError("Chat notification tier must be 1000, 2000 or 3000.")
+        for key in ("is_gift", "is_upgrade"):
+            if key in config and type(config[key]) is not bool:
+                raise ValueError(f"Chat notification {key} filter must be a boolean.")
+        if "upgrade_type" in config and config["upgrade_type"] not in {"paid", "prime"}:
+            raise ValueError("Chat notification upgrade_type must be paid or prime.")
+        for key in ("subscriber_user_id", "gifter_user_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Chat notification {key} must be a Twitch numeric ID.")
+        for key in ("subscriber_user_login", "gifter_user_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Chat notification {key} must be a Twitch login.")
         return config
     if trigger_type == "channel.chat.message_moderation":
         allowed = common | {"event_types", "status", "user_id", "user_login", "message_contains"}
