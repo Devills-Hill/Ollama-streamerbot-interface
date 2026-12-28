@@ -4152,3 +4152,5 @@
 - EventSub socket serving now rechecks session ownership immediately after its injected clock callback and before connection-history, notification, or retry work, preventing callback-triggered session replacement from allowing stale-loop activity; regression test added.
 
 - EventSub durable-history retry backoff now uses the process monotonic clock instead of the injected host clock, eliminating host callback execution while status and persistence locks are held; regression coverage verifies backoff timing and that the injected clock is not called.
+
+- EventSub pending-notification retry now obtains its injected telemetry timestamp before acquiring the admission lock, preventing host clock callbacks from blocking shutdown/admission lock users; regression test asserts the callback runs outside the lock.
