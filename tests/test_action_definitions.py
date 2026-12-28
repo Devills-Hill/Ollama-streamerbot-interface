@@ -89,6 +89,34 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+    def test_dedicated_gift_subscription_and_gift_bomb_trigger_contracts(self):
+        item = sample_action()
+        item["triggers"] = [
+            {"id": "gift-sub", "type": "channel.subscription.gift_subscription",
+             "enabled": True, "config": {"recipient_user_id": "12345",
+                                           "recipient_user_login": "recipient",
+                                           "tier": "1000"}},
+            {"id": "gift-bomb", "type": "channel.subscription.gift_bomb",
+             "enabled": True, "config": {"gifter_user_id": "67890",
+                                           "minimum_gifts": 5, "maximum_gifts": 20}},
+        ]
+        configs = [trigger["config"] for trigger in validate_action_definition(item)["triggers"]]
+        self.assertEqual(configs[0]["event_types"], ["channel.subscribe"])
+        self.assertIs(configs[0]["is_gift"], True)
+        self.assertEqual(configs[1]["event_types"], ["channel.subscription.gift"])
+        self.assertEqual(configs[1]["minimum_gifts"], 5)
+        default_bomb = sample_action()
+        default_bomb["triggers"] = [{"id": "bomb", "type": "channel.subscription.gift_bomb",
+                                     "enabled": True, "config": {}}]
+        self.assertEqual(
+            validate_action_definition(default_bomb)["triggers"][0]["config"]["minimum_gifts"], 2
+        )
+        invalid = sample_action()
+        invalid["triggers"] = [{"id": "bomb", "type": "channel.subscription.gift_bomb",
+                                "enabled": True, "config": {"recipient_user_id": "12345"}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
     def test_subscription_trigger_validates_resubscription_month_filters(self):
         item = sample_action()
         item["triggers"] = [{"id": "resub", "type": "channel.subscription", "enabled": True,
