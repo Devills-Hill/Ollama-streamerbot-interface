@@ -24,7 +24,11 @@ class TwitchChatSender:
 
     def __init__(self, client_id: str, token_provider: Any, broadcaster_user_id: str, *, broadcaster_token_provider: Any | None = None, session=None):
         values = (client_id, broadcaster_user_id)
-        if any(not isinstance(value, str) or not value.strip() or len(value) > 256 for value in values):
+        if any(
+            not isinstance(value, str) or not value.strip() or len(value) > 256
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+            for value in values
+        ):
             raise ValueError("A valid Twitch client ID and broadcaster ID are required.")
         if not callable(getattr(token_provider, "get_valid_access_token", None)):
             raise ValueError("A Twitch user-token provider is required.")
