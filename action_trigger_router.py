@@ -851,7 +851,7 @@ class NativeActionTriggerRouter:
                     or event.data.get("notice_type") != config["notice_type"]):
                 return False
             if "notice_types" in config and (
-                    not _valid_unique_string_options(config["notice_types"], {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward"})
+                    not _valid_unique_string_options(config["notice_types"], {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "unraid", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward"})
                     or event.data.get("notice_type") not in config["notice_types"]):
                 return False
             if "anonymous" in config and not isinstance(config["anonymous"], bool):
@@ -3752,6 +3752,8 @@ class NativeActionTriggerRouter:
                         _is_twitch_user_id(source_id)
                     )
                     raid_identity = {
+                        "raidNoticeType": event.data.get("raid_notice_type") if event.data.get("raid_notice_type") in {"raid", "shared_chat_raid"} else None,
+                        "isSharedChatRaid": event.data.get("shared_chat") if type(event.data.get("shared_chat")) is bool else None,
                         "broadcastUser": (
                             event.data.get("to_broadcaster_user_name")
                             if destination_valid and isinstance(event.data.get("to_broadcaster_user_name"), str)
@@ -3828,6 +3830,8 @@ class NativeActionTriggerRouter:
                     notice = event.data.get("notice_data", event.data.get("notice"))
                     if isinstance(notice, Mapping):
                         notice_fields = {}
+                        if notice_type == "unraid":
+                            notice_fields["isUnraid"] = True
                         # Twitch's EventSub envelope stores each notice's
                         # fields under a key named by notice_type (sub_gift,
                         # resub, charity_donation, etc.).
