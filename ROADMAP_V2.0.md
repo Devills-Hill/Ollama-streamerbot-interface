@@ -1,3 +1,8 @@
+## 2026-12-28 — Publish reconciliation stopped state only on worker exit
+
+- Self-initiated disconnect from a reconciliation status callback previously marked the worker stopped and cleared its thread reference before the current thread had actually exited. The worker now owns terminal-state publication in a `finally` block; self-stop leaves health at `stopping` until the thread exits, while external stop continues to join and publish completion.
+- Strengthened the reentrant-disconnect regression to assert the intermediate stopping state and final stopped state after join. Test updated, not executed in this remote editing session.
+
 ## 2026-12-28 — Attempt both Twitch worker shutdowns on disconnect
 
 - Provider disconnect now attempts redemption reconciliation and EventSub shutdown independently. A timeout or exception from one worker no longer prevents the other worker from receiving its stop request. Lifecycle reporting remains attached until both shutdowns succeed, preserving registry retry behavior.
