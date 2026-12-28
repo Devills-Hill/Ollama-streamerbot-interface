@@ -1754,17 +1754,26 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 (False, "duplicate"))
             self.assertNotIn("private provider detail", repr(snapshot))
 
-if __name__ == "__main__":
-    unittest.main()
+
+    def test_normalized_twitch_event_rejects_non_string_event_type(self):
+        service = NativeDispatchService()
+        event = SimpleNamespace(
+            provider="twitch", platform="twitch", event_type=["channel.chat.message"],
+            channel_id="12345", account_id="12345", delivery_id="delivery", data={},
+        )
+        self.assertEqual(service.submit_normalized_twitch_event(event, []),
+                         (False, "invalid_normalized_event"))
+        self.assertEqual(service.queue.size, 0)
 
     def test_persistence_warnings_fail_closed_on_unhashable_history_status(self):
         from command_redeem_service import dispatch_persistence_warnings
 
         self.assertEqual(dispatch_persistence_warnings({
-            "history_status": ["enabled"],
-            "dedupe_status": "healthy",
+            "history_status": ["enabled"], "dedupe_status": "healthy",
         }), ["dispatch_history_unavailable"])
         self.assertEqual(dispatch_persistence_warnings({
-            "history_status": {"status": "enabled"},
-            "dedupe_status": "healthy",
+            "history_status": {"status": "enabled"}, "dedupe_status": "healthy",
         }), ["dispatch_history_unavailable"])
+
+if __name__ == "__main__":
+    unittest.main()
