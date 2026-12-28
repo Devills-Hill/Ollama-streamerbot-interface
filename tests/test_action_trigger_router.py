@@ -1998,6 +1998,61 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
 
 
 
+class TwitchBanActionVariableProjectionTests(unittest.TestCase):
+    def test_ban_projects_ban_timeout_and_moderator_context(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ban",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="ban-action-vars",
+            data={"broadcaster_user_id": "100", "broadcaster_user_name": "Channel",
+                  "broadcaster_user_login": "channel", "user_id": "200",
+                  "user_name": "Viewer", "user_login": "viewer",
+                  "moderator_user_id": "300", "moderator_user_name": "Mod",
+                  "moderator_user_login": "mod", "reason": "Repeated spam",
+                  "is_permanent": False, "banned_at": "2026-12-28T11:59:00Z",
+                  "ends_at": "2026-12-28T12:10:00Z"},
+        )
+        result = NativeActionTriggerRouter().route(event, [action("ban", "channel.ban")])
+        self.assertEqual(len(result), 1)
+        args = result[0][1].arguments.snapshot()
+        self.assertTrue(args["userBanned"])
+        self.assertTrue(args["isTimeout"])
+        self.assertFalse(args["isPermanent"])
+        self.assertEqual(args["moderatorId"], "300")
+        self.assertEqual(args["moderatorLogin"], "mod")
+        self.assertEqual(args["reason"], "Repeated spam")
+        self.assertEqual(args["endsAt"], "2026-12-28T12:10:00Z")
+
+    def test_permanent_ban_and_unban_have_distinct_flags(self):
+        router = NativeActionTriggerRouter()
+        permanent = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ban",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="permanent-ban-action-vars",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "moderator_user_id": "300", "is_permanent": True,
+                  "reason": "Severe abuse", "ends_at": None},
+        )
+        result = router.route(permanent, [action("ban", "channel.ban")])
+        args = result[0][1].arguments.snapshot()
+        self.assertTrue(args["userBanned"])
+        self.assertTrue(args["isPermanent"])
+        self.assertFalse(args["isTimeout"])
+
+        unban = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.unban",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:01:00Z", delivery_id="unban-action-vars",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "moderator_user_id": "300"},
+        )
+        result = router.route(unban, [action("unban", "channel.unban")])
+        args = result[0][1].arguments.snapshot()
+        self.assertTrue(args["userUnbanned"])
+        self.assertNotIn("isTimeout", args)
+        self.assertNotIn("isPermanent", args)
+
+
 class TwitchSuspiciousUserIdentityNormalizationTests(unittest.TestCase):
     def test_suspicious_user_identity_matches_case_insensitively_and_rejects_malformed_values(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
