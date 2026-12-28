@@ -6723,6 +6723,28 @@ class TwitchAutoModMessageEventSubTests(unittest.TestCase):
                              "moderator_user_id": "999"}),
                 broadcaster_user_id="100", moderator_user_id="200")
 
+    def test_rejects_hold_payload_with_decision_status(self):
+        held = {**self._event(), "held_at": "2026-12-27T01:59:00Z",
+                "level": 4, "category": "aggressive", "status": "approved"}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_automod_message_notification(
+                self._frame("automod.message.hold", held), broadcaster_user_id="100")
+
+    def test_rejects_decision_payload_with_hold_only_details(self):
+        decision = {**self._event(), "status": "approved",
+                    "held_at": "2026-12-27T01:59:00Z", "level": 4,
+                    "category": "aggressive"}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_automod_message_notification(
+                self._frame("automod.message.update", decision), broadcaster_user_id="100")
+
+    def test_rejects_hold_delivery_timestamp_before_held_at(self):
+        held = {**self._event(), "held_at": "2026-12-27T02:01:00Z",
+                "level": 4, "category": "aggressive"}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_automod_message_notification(
+                self._frame("automod.message.hold", held), broadcaster_user_id="100")
+
     def test_rejects_non_string_decision_status(self):
         from twitch_eventsub import TwitchEventSubError
         with self.assertRaises(TwitchEventSubError):
