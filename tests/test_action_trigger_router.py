@@ -6330,8 +6330,39 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
             self.assertEqual(args["message"], "please review this")
             self.assertEqual(args["rawInput"], "please review this")
             self.assertEqual(args["automodHeldAt"], "2026-12-27T12:30:00Z")
-            if status is not None:
+            if status is None:
+                self.assertTrue(args["automodMessageHeld"])
+                self.assertFalse(args["automodMessageUpdated"])
+                for key in ("automodApproved", "automodDenied", "automodInvalid"):
+                    self.assertNotIn(key, args)
+            else:
+                self.assertFalse(args["automodMessageHeld"])
+                self.assertTrue(args["automodMessageUpdated"])
                 self.assertEqual(args["automodDecision"], "denied")
+                self.assertFalse(args["automodApproved"])
+                self.assertTrue(args["automodDenied"])
+                self.assertFalse(args["automodInvalid"])
+
+    def test_automod_approved_and_invalid_decisions_have_exclusive_flags(self):
+        for status in ("approved", "invalid"):
+            with self.subTest(status=status):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="automod.message.update", channel_id="100",
+                    actor_id="200", occurred_at=None,
+                    delivery_id="automod-decision-" + status,
+                    data={"status": status},
+                )
+                args = NativeActionTriggerRouter().route(
+                    event, [action("automod", "twitch.automod.message.update")]
+                )[0][1].arguments.snapshot()
+                self.assertEqual(args["automodDecision"], status)
+                self.assertTrue(args["automodMessageUpdated"])
+                self.assertFalse(args["automodMessageHeld"])
+                self.assertEqual(args["automodApproved"], status == "approved")
+                self.assertEqual(args["automodDenied"], status == "denied")
+                self.assertEqual(args["automodInvalid"], status == "invalid")
+
 
     def test_automod_context_omits_malformed_message_and_timestamp(self):
         event = NormalizedEvent(
