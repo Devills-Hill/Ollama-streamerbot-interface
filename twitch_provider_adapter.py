@@ -539,13 +539,28 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         required_text = ("broadcaster_user_login", "broadcaster_user_name",
                          "title", "language", "category_id", "category_name")
         labels = data.get("content_classification_labels")
-        if (data.get("broadcaster_user_id") != event.channel_id
-                or any(not isinstance(data.get(key), str) or not data[key].strip()
-                       for key in ("broadcaster_user_login", "broadcaster_user_name"))
-                or any(not isinstance(data.get(key), str) for key in required_text[2:])
-                or not isinstance(labels, list)
-                or any(not isinstance(label, str) or not label.strip() for label in labels)):
-            raise ValueError("Normalized Twitch channel update has incomplete broadcaster or channel metadata.")
+        text_limits = {
+            "broadcaster_user_login": 64, "broadcaster_user_name": 128,
+            "title": 500, "language": 32, "category_id": 64, "category_name": 256,
+        }
+        if (
+            data.get("broadcaster_user_id") != event.channel_id
+            or any(
+                not isinstance(data.get(key), str)
+                or len(data[key]) > maximum
+                or (key in {"broadcaster_user_login", "broadcaster_user_name"}
+                    and not data[key].strip())
+                or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in data[key])
+                for key, maximum in text_limits.items()
+            )
+            or not isinstance(labels, list) or len(labels) > 100
+            or any(
+                not isinstance(label, str) or not label.strip() or len(label) > 128
+                or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in label)
+                for label in labels
+            )
+        ):
+            raise ValueError("Normalized Twitch channel update has incomplete or invalid broadcaster, channel, or classification metadata.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChannelUpdate",
                 "delivery_id": event.delivery_id,
                 "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
