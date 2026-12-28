@@ -809,3 +809,33 @@ class TwitchRedemptionCursorRetentionTests(unittest.TestCase):
             self.assertEqual(store.reconciliation_cursor("1"), 11)
             self.assertEqual(store.reconciliation_cursor("2"), 0)
             self.assertEqual(store.reconciliation_cursor("1001"), 7)
+
+
+    def test_replayed_checkpoint_refreshes_lru_even_when_offset_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            cursors = {str(index): index for index in range(1, 1001)}
+            path.write_text(__import__("json").dumps({
+                "schema_version": 5,
+                "revision": 0,
+                "redemptions": {},
+                "deliveries": [],
+                "pending": {},
+                "reconcile_pending": None,
+                "reconcile_cursors": cursors,
+                "reconcile_last_reward_id": None,
+            }), encoding="utf-8")
+            store = TwitchRedemptionStatusStore(path)
+
+            # Reward 1's offset is unchanged, but processing its checkpoint
+            # proves it is active and should protect it from the next eviction.
+            store.save_reconciliation_checkpoint(
+                reward_id="1", redemption_ids=["redeem-1"], next_offset=1,
+            )
+            store.save_reconciliation_checkpoint(
+                reward_id="1001", redemption_ids=["redeem-1001"], next_offset=7,
+            )
+
+            self.assertEqual(store.reconciliation_cursor("1"), 1)
+            self.assertEqual(store.reconciliation_cursor("2"), 0)
+            self.assertEqual(store.reconciliation_cursor("1001"), 7)
