@@ -2286,7 +2286,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         chunks = self._chat_chunks(response)
         for index, chunk in enumerate(chunks):
             delivery = self._send_native_action_chat(
-                OutboundMessage(platform="twitch", message=chunk),
+                OutboundMessage(
+                    platform="twitch", message=chunk,
+                    reply_parent_message_id=(
+                        context.get("message_id") if index == 0
+                        and isinstance(context.get("message_id"), str) else None
+                    ),
+                ),
                 safety_check=lambda: self._native_command_output_safety_check(generation),
                 diagnostic_kind="command_redeem",
                 require_action_execution=False,
@@ -5047,6 +5053,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             data={
                                 "text": message.get("text") if isinstance(message.get("text"), str) else "",
                                 "message": message.get("text") if isinstance(message.get("text"), str) else "",
+                                "message_id": message.get("message_id") if isinstance(message.get("message_id"), str) else None,
                                 "user_id": actor_id,
                                 "user_login": user.get("userLogin") if isinstance(user.get("userLogin"), str) else None,
                                 "user_name": user.get("userName") if isinstance(user.get("userName"), str) else None,
