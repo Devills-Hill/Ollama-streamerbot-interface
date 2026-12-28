@@ -50,7 +50,7 @@ function renderSafeRetryCandidates(candidates){
    const result=await api("/api/v1/commands-redeems/retry-safe-delivery",{method:"POST",body:JSON.stringify({provider_event_id:item.provider_event_id})});
    status("Safe retry queued ("+result.outcome+").");await loadProfiles();
   }catch(error){status("Safe retry was not queued. "+error.message);button.disabled=false;}
-  finally{busy=false;}};
+  finally{busy=false;renderSafeRetryCandidates(dispatchHealth?.safe_retry_candidates);}};
   row.append(label,button);root.append(row);
  }
 }
