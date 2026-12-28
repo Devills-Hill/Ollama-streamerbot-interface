@@ -1609,10 +1609,14 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         ("userLogin", "broadcaster_user_login"),
         ("userName", "broadcaster_user_name"),
     ):
-        if broadcaster.get(target_key) is None:
+        value = broadcaster.get(target_key)
+        if value is None:
             value = data.get(source_key)
-            if isinstance(value, str) and value:
+            if value is not None:
                 broadcaster[target_key] = value
+        if value is not None and (
+                not isinstance(value, str) or not value.strip() or len(value) > 256):
+            raise ValueError("Normalized Twitch broadcaster display identity is invalid.")
 
     meta = data.get("meta")
     if meta is None:
