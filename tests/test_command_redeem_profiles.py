@@ -12,7 +12,8 @@ from command_redeem_profiles import (
 
 class CommandRedeemProfileTests(unittest.TestCase):
     def profile(self, **changes):
-        value = {"id": "twitch:command:pp", "kind": "command", "display_name": "!pp",
+        value = {"id": "twitch:123456:command:pp", "kind": "command", "display_name": "!pp",
+                 "enabled": True,
                  "mode": "fixed_template", "template": "{user}: {random.length} cm",
                  "random_values": [{"name": "length", "minimum": 1, "maximum": 30}]}
         value.update(changes)
@@ -111,6 +112,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
                     "display_name": "!old", "enabled": True,
                 }],
             }), encoding="utf-8")
+            path.chmod(0o600)
             profile = ProfileStore(path).snapshot()["profiles"][0]
             self.assertFalse(profile["enabled"])
             self.assertEqual(profile["identity_scope"], "legacy_unscoped")
@@ -226,6 +228,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
             key = "command:" + profile["id"] + ":provider-event"
             for invalid in ({"length": True}, {"length": 999}, {"unexpected": 4}, []):
                 path.write_text(__import__("json").dumps({key: invalid}), encoding="utf-8")
+                path.chmod(0o600)
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                     store.values_for_event(profile, "provider-event")
 
@@ -239,6 +242,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
             store = EventRollStore(path)
             key = "command:" + profile["id"] + ":event-decimal"
             path.write_text(__import__("json").dumps({key: {"score": 1.23}}), encoding="utf-8")
+            path.chmod(0o600)
             with self.assertRaises(ValueError):
                 store.values_for_event(profile, "event-decimal")
 
@@ -265,6 +269,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "profiles.json"
             path.write_bytes(b" " * (MAX_PROFILE_DOCUMENT_BYTES + 1))
+            path.chmod(0o600)
             store = ProfileStore(path)
             with self.assertRaisesRegex(ValueError, "size limit"):
                 store.snapshot()
@@ -284,7 +289,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = ProfileStore(Path(directory) / "profiles.json")
             first = self.profile()
-            second = {**first, "id": "twitch:123:command:second", "display_name": "!second"}
+            second = self.profile(id="twitch:123456:command:second", display_name="!second")
             saved = store.save(first, 0)
             saved = store.save(second, saved["revision"])
             disabled, count = store.disable_all(saved["revision"])
@@ -311,7 +316,7 @@ class CommandRedeemProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = ProfileStore(Path(directory) / "profiles.json")
             saved = store.save(self.profile(), 0)
-            deleted = store.delete("command", "twitch:command:pp", saved["revision"])
+            deleted = store.delete("command", "twitch:123456:command:pp", saved["revision"])
             self.assertEqual(deleted["profiles"], [])
             self.assertEqual(deleted["revision"], 2)
 
