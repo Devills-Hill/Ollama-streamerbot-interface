@@ -1,3 +1,7 @@
+### Preserve focus after deleting Native Actions sub-actions
+- Deleting a step now focuses the next sibling, previous sibling, or parent container in that order. Removing the final top-level step moves focus to the sub-action list. Recursive rendering carries parent IDs so empty nested branches retain a useful focus target.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Preserve focus when duplicating Native Actions sub-actions
 - Duplicating a sub-action now moves focus to the newly created copy after rerender. This keeps repeated authoring in context and works with regenerated IDs across copied nested branches.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
