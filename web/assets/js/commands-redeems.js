@@ -241,18 +241,28 @@ function initNativeRewardEditor(){
   if(!Number.isSafeInteger(fields.max_per_stream)||fields.max_per_stream<1||!Number.isSafeInteger(fields.max_per_user_per_stream)||fields.max_per_user_per_stream<1||!Number.isSafeInteger(fields.global_cooldown_seconds)||fields.global_cooldown_seconds<1){state.textContent="Reward limits and cooldown must be positive whole numbers.";return;}
   const verb=action==="create"?"Create a new Twitch reward?":"Update this Twitch reward?";
   const editorToken=rewardEditorToken,broadcasterId=nativeBroadcasterId,rewardId=nativeRewardId;
+  const editorIsCurrent=()=>editorToken===rewardEditorToken
+   &&broadcasterId===nativeBroadcasterId
+   &&(action!=="update"||nativeRewardId===rewardId);
   const knownRewardIds=new Set(redeems.map(item=>item.id));
   if(!confirm(verb+" This change is applied directly to the connected channel."))return;
-  busy=true;create.disabled=update.disabled=true;state.textContent="Waiting for Twitch confirmation…";
+  busy=true;create.disabled=update.disabled=clear.disabled=remove.disabled=true;
+  state.textContent="Waiting for Twitch confirmation…";
   try{
    const body={action,fields};if(action==="update")body.reward_id=rewardId;
    const result=await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify(body)});
-   const reward=result.reward;
-   rewardDraftDirty=false;
+   if(!editorIsCurrent())return;
+   const reward=result?.reward;
+   if(!reward||typeof reward.id!=="string"||!reward.id||!rewardMatchesFields(reward,fields)){
+    throw new Error("Twitch response did not contain the complete requested reward configuration.");
+   }
    await load(true);
-   if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId){state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+").";setFields(reward);}
+   if(!editorIsCurrent())return;
+   rewardDraftDirty=false;
+   state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+").";
+   setFields(reward,true);
   }catch(error){
-   if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId){
+   if(editorIsCurrent()){
     state.textContent="Reward change acknowledgement was not confirmed. Checking Twitch's reward catalog…";
     try{
      await load(true);
@@ -272,7 +282,11 @@ function initNativeRewardEditor(){
     }catch(recoveryError){state.textContent="Reward change outcome remains unknown; catalog verification failed. Do not retry blindly. "+recoveryError.message;}
    }
   }
-  finally{busy=false;create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;}
+  finally{
+   busy=false;
+   create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;
+   clear.disabled=false;remove.disabled=!nativeBroadcasterId||!nativeRewardId;
+  }
  };
  create.onclick=()=>submit("create");update.onclick=()=>submit("update");clear.onclick=()=>setFields(null);
  remove.onclick=async()=>{
