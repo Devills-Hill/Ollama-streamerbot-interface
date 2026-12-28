@@ -55,6 +55,11 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _monotonic_timestamp(candidate: str, previous: str) -> str:
+    """Keep persisted per-record timestamps valid if the wall clock moves backwards."""
+    return previous if _parse_utc_timestamp(candidate) < _parse_utc_timestamp(previous) else candidate
+
+
 def _validate_identifier(value: Any, limit: int, label: str) -> str:
     """Validate persisted identifiers as bounded, encodable text without controls."""
     if (type(value) is not str or not 1 <= len(value) <= limit
@@ -994,7 +999,7 @@ class ActionInvocationJournal:
             for item in doc["records"]:
                 if item["status"] in {"pending", "running"}:
                     item["status"] = "interrupted"
-                    item["updated_at"] = now
+                    item["updated_at"] = _monotonic_timestamp(now, item["updated_at"])
                     interrupted.append(item["job_id"])
             if interrupted:
                 doc["revision"] += 1
@@ -2641,7 +2646,7 @@ def _restore_journal_evidence_unlocked(directory: str | Path, active_path: str |
     for item in doc["records"]:
         if item["status"] in {"pending", "running"}:
             item["status"] = "interrupted"
-            item["updated_at"] = now
+            item["updated_at"] = _monotonic_timestamp(now, item["updated_at"])
             changed += 1
     doc["revision"] += 1
     encoded = json.dumps(doc, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("utf-8")

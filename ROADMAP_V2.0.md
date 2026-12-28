@@ -1,3 +1,6 @@
+### Clock-rollback-safe journal recovery
+- Startup recovery and confirmed restore now preserve each record's timestamp ordering when the system wall clock moves backwards. Added a regression proving recovery remains strictly readable across a large clock rollback; test not executed.
+
 ### Canonical Action identifiers at admission
 - Action queue submission now rejects padded identifiers, Unicode controls and unencodable surrogate code points before creating a job. Journal metadata validation applies the same canonical whitespace rule during writes and recovery. Added admission and recovery regressions; tests not executed.
 

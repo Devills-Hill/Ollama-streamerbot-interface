@@ -383,6 +383,22 @@ class ActionInvocationJournalTests(unittest.TestCase):
             if os.name == "posix":
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
+    def test_startup_recovery_preserves_timestamp_order_when_clock_moves_backwards(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invocations.json"
+            with patch.object(journal_module, "_now", return_value="2099-01-01T00:00:00.000Z"):
+                first = ActionInvocationJournal(path)
+                first.record("future-job", "action", "default", "pending")
+            with patch.object(journal_module, "_now", return_value="2000-01-01T00:00:00.000Z"):
+                restarted = ActionInvocationJournal(path)
+            record = next(item for item in restarted.snapshot()["records"]
+                          if item["job_id"] == "future-job")
+            self.assertEqual(record["status"], "interrupted")
+            self.assertEqual(record["updated_at"], "2099-01-01T00:00:00.000Z")
+            # A second process can still strictly read the recovered document.
+            self.assertEqual(ActionInvocationJournal(path).snapshot()["status"], "healthy")
+
+
     def test_startup_marks_pending_and_running_interrupted_without_replay(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "invocations.json"
