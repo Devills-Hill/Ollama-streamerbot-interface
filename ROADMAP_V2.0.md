@@ -1,3 +1,8 @@
+## 2026-12-28 — Make native Random Number executor depend on the selected mode
+
+- The Random Number executor previously required `random`, `randint` and `sample` on every injected source, even though its modes use only `random()` or `randint()`. It now validates only the method needed by the selected mode and rejects non-mapping configuration with a normal execution outcome rather than raising.
+- Added regression coverage for float-only and integer-only random sources plus malformed configuration. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce strict native action Delay configuration
 
 - The native Delay executor now rejects non-mapping configuration and unknown fields instead of silently ignoring misspelled or unsupported options. Existing millisecond bounds, random-range validation, cancellation and shared execution-deadline behavior remain intact.
