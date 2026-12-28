@@ -1,3 +1,7 @@
+### Preserve focus after Native Actions drag-and-drop reordering
+- Dragging a sub-action now restores focus to the moved step heading after the editor rerenders, so pointer-based reordering does not strand keyboard focus at the document root.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Preserve focus when moving Native Actions sub-actions
 - The sub-action Move up/Move down controls now restore focus to the moved step heading after rerender, matching keyboard-arrow reordering and avoiding focus loss during repeated mouse or keyboard activation.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
