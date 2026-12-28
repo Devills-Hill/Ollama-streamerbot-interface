@@ -152,6 +152,7 @@ class NativeDispatchService:
         # One-shot operator recovery grants are held only in memory and only
         # for deliveries proven to have failed before the handler boundary.
         self._safe_retry_grants: dict[str, tuple[str, str, float, dict[str, Any], dict[str, Any], str]] = {}
+        self._safe_retry_inflight: set[str] = set()
         self._safe_retry_expired_count = 0
         self._safe_retry_evicted_count = 0
         self._worker_error_count = 0
@@ -255,32 +256,39 @@ class NativeDispatchService:
             grant = self._safe_retry_grants.get(event_id)
             if grant is None:
                 return False, "safe_retry_not_authorized"
+            if event_id in self._safe_retry_inflight:
+                return False, "safe_retry_in_progress"
+            self._safe_retry_inflight.add(event_id)
             retained_profile, retained_context = grant[3], grant[4]
-        if raw_profile is None:
-            raw_profile = retained_profile
-        # Recovery may use an updated profile with the same stable identity
-        # after repairing configuration, but it must replay the original event
-        # payload. Never let a caller replace viewer/reward data while reusing
-        # the one-shot grant for a previously admitted provider delivery.
-        if context is not None and (type(context) is not dict or context != retained_context):
-            return False, "safe_retry_context_mismatch"
-        context = retained_context
         try:
-            profile = validate_profile(raw_profile)
-        except (TypeError, ValueError):
-            return False, "invalid_profile"
-        if profile.get("kind") != grant[0] or profile.get("id") != grant[1]:
-            return False, "safe_retry_profile_mismatch"
-        if not isinstance(context, dict):
-            return False, "safe_retry_payload_unavailable"
-        if profile.get("random_values") and self.roll_store is None:
-            return False, "rng_unavailable"
-        accepted, reason = self.submit(event_id, profile, context)
-        if accepted or reason in {"duplicate", "invalid_profile", "event_profile_kind_mismatch",
-                                  "invalid_context", "context_too_large"}:
+            if raw_profile is None:
+                raw_profile = retained_profile
+            # Recovery may use an updated profile with the same stable identity
+            # after repairing configuration, but it must replay the original
+            # event payload. Never let a caller replace viewer/reward data while
+            # reusing the one-shot grant for a previously admitted delivery.
+            if context is not None and (type(context) is not dict or context != retained_context):
+                return False, "safe_retry_context_mismatch"
+            context = retained_context
+            try:
+                profile = validate_profile(raw_profile)
+            except (TypeError, ValueError):
+                return False, "invalid_profile"
+            if profile.get("kind") != grant[0] or profile.get("id") != grant[1]:
+                return False, "safe_retry_profile_mismatch"
+            if not isinstance(context, dict):
+                return False, "safe_retry_payload_unavailable"
+            if profile.get("random_values") and self.roll_store is None:
+                return False, "rng_unavailable"
+            accepted, reason = self.submit(event_id, profile, context)
+            if accepted or reason in {"duplicate", "invalid_profile", "event_profile_kind_mismatch",
+                                      "invalid_context", "context_too_large"}:
+                with self._diagnostic_lock:
+                    self._safe_retry_grants.pop(event_id, None)
+            return accepted, reason
+        finally:
             with self._diagnostic_lock:
-                self._safe_retry_grants.pop(event_id, None)
-        return accepted, reason
+                self._safe_retry_inflight.discard(event_id)
 
     def safe_retry_candidates(self, *, limit: int = 100) -> list[dict[str, Any]]:
         """Return bounded operator-visible metadata for currently safe retries."""
