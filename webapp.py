@@ -1440,6 +1440,10 @@ def get_runtime():
                 command_redeem_profile_store=COMMAND_REDEEM_PROFILE_STORE,
                 membership_group_store=MEMBERSHIP_GROUP_STORE,
                 sub_counter_store=SUB_COUNTER_STORE,
+                action_definition_store=ACTION_DEFINITION_STORE,
+                file_watcher_registry=FILE_WATCHER_REGISTRY,
+                action_execution_history=ACTION_EXECUTION_HISTORY,
+                moderation_audit=MODERATION_AUDIT,
             )
             # Restore durable per-queue scheduling policy before returning the runtime.
             try:
