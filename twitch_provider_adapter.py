@@ -1687,6 +1687,11 @@ class NativeTwitchProviderAdapter:
                             "reason": "recovery_failed",
                             "error": type(recovery_error).__name__,
                         }
+                # The authoritative Helix scan is a separate API workflow.
+                # A stop requested by pending-delivery recovery must prevent
+                # this next request just as it prevents the next recovery pass.
+                if self._redemption_reconcile_stop.is_set():
+                    return
                 result = self.reconcile_reward_redemptions()
                 result = dict(result) if isinstance(result, dict) else {"result": result}
                 result.update(recovery_results)
