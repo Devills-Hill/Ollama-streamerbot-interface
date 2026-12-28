@@ -489,6 +489,41 @@ class TwitchEventSubTests(unittest.TestCase):
         stored = client._notification_pending_admissions["twitch:owned-snapshot"][0]
         self.assertEqual(stored["data"]["nested"]["message"], "original")
 
+    def test_pending_retry_diagnostics_track_backpressure_and_recovery(self):
+        clock = {"now": 10.0}
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda _event: False, clock=lambda: clock["now"],
+        )
+        key = "twitch:retry-observability"
+        event = {"data": {"message": "queued"}}
+        fingerprint = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        client._notification_pending_admissions[key] = (event, fingerprint)
+
+        self.assertEqual(client._retry_pending_notification_admissions(
+            session_id=None, session_generation=client._session_generation,
+        ), 0)
+        diagnostic = client.diagnostics()["notifications"]
+        self.assertEqual(diagnostic["retry_attempts"], 1)
+        self.assertEqual(diagnostic["retry_admitted"], 0)
+        self.assertEqual(diagnostic["retry_last_attempt_at"], 10.0)
+        self.assertIsNone(diagnostic["retry_last_success_at"])
+        self.assertEqual(diagnostic["retry_last_outcome"], "backpressured")
+
+        clock["now"] = 15.0
+        client.on_event = lambda _event: True
+        self.assertEqual(client._retry_pending_notification_admissions(
+            session_id=None, session_generation=client._session_generation,
+        ), 1)
+        diagnostic = client.diagnostics()["notifications"]
+        self.assertEqual(diagnostic["retry_attempts"], 2)
+        self.assertEqual(diagnostic["retry_admitted"], 1)
+        self.assertEqual(diagnostic["retry_last_attempt_at"], 15.0)
+        self.assertEqual(diagnostic["retry_last_success_at"], 15.0)
+        self.assertEqual(diagnostic["retry_last_outcome"], "admitted")
+        self.assertEqual(diagnostic["pending_admissions"], 0)
+
     def test_pending_retry_payload_survives_callback_mutation_and_rejection(self):
         seen = []
         def callback(event):

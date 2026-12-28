@@ -3229,6 +3229,11 @@ class TwitchEventSubWebSocketClient:
         self._notification_pending_admission_overflow_last_seen_by_type = {}
         self._redemption_recovery_progress = {}
         self._notification_callback_errors = 0
+        self._notification_retry_attempts = 0
+        self._notification_retry_admitted = 0
+        self._notification_retry_last_attempt_at = None
+        self._notification_retry_last_success_at = None
+        self._notification_retry_last_outcome = "idle"
         # EventSub may redeliver the same provider message after reconnect.
         # Remember terminal outcomes (admitted or ambiguous callback failures),
         # while explicit no-admission results remain locally retryable. Keep the cache bounded.
@@ -3931,6 +3936,11 @@ class TwitchEventSubWebSocketClient:
                 "redemption_recovery_interrupted_count": interrupted_recovery_count,
                 "redemption_recovery_resumed_count": len(recovery_progress) - interrupted_recovery_count,
                 "pending_admissions": len(self._notification_pending_admissions),
+                "retry_attempts": self._notification_retry_attempts,
+                "retry_admitted": self._notification_retry_admitted,
+                "retry_last_attempt_at": self._notification_retry_last_attempt_at,
+                "retry_last_success_at": self._notification_retry_last_success_at,
+                "retry_last_outcome": self._notification_retry_last_outcome,
                 "pending_admission_limit": self._notification_pending_admission_limit,
                 "pending_admission_batch_size": self._notification_pending_admission_batch_size,
                 "persisted_fingerprints": len(self._notification_persisted_fingerprints),
@@ -4593,6 +4603,7 @@ class TwitchEventSubWebSocketClient:
                     # cannot recover this delivery and would amplify local overload.
                     self._notification_callback_errors += 1
                     self._notification_rejected += 1
+                    self._notification_retry_last_outcome = "callback_error"
                     # The callback may have performed side effects before raising.
                     # Treat the outcome as terminal to prevent provider duplicates
                     # from repeating those ambiguous effects.
@@ -6059,6 +6070,8 @@ class TwitchEventSubWebSocketClient:
             pending_batch = list(self._notification_pending_admissions.items())[
                 :self._notification_pending_admission_batch_size]
             for delivery_key, (event, fingerprint) in pending_batch:
+                self._notification_retry_attempts += 1
+                self._notification_retry_last_attempt_at = self._clock()
                 try:
                     # Consumer code receives a disposable copy. The queued
                     # payload remains immutable across explicit rejections.
@@ -6075,9 +6088,13 @@ class TwitchEventSubWebSocketClient:
                     self._persist_connection_history()
                     continue
                 if admitted is False:
+                    self._notification_retry_last_outcome = "backpressured"
                     break
                 self._notification_pending_admissions.pop(delivery_key, None)
                 self._notification_admitted += 1
+                self._notification_retry_admitted += 1
+                self._notification_retry_last_success_at = self._clock()
+                self._notification_retry_last_outcome = "admitted"
                 self._remember_notification_delivery(delivery_key, fingerprint)
                 retried += 1
             if retried:

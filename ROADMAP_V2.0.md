@@ -1,3 +1,9 @@
+## 2026-12-28 — EventSub pending-admission recovery telemetry
+
+- Added bounded counters and monotonic timestamps for local retry attempts and successful admissions, plus a small allowlisted last-outcome field (idle, backpressured, admitted or callback error).
+- Operators can now distinguish a queue that is merely pending from one whose retry loop is actively making progress, without exposing event payloads or delivery IDs.
+- Added a focused backpressure-to-recovery diagnostics test. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Surface pending EventSub notification admissions
 
 - Connected EventSub health now reports a degraded state while notification admissions remain queued, instead of appearing healthy when callback admission is still backpressured.
