@@ -1,3 +1,9 @@
+## 2026-12-28 — Enrich native chat-command Action arguments
+
+- Matched chat-command contexts now expose the parsed command prefix, tokenized arguments, first argument and last argument alongside the original raw argument string and count.
+- Commands without arguments expose an empty token list and empty first/last helpers.
+- Added regression coverage for populated and empty command arguments. Tests added; not executed.
+
 ## 2026-12-28 — Add Twitch reward-redemption lifecycle Action variables
 
 - Reward redemption contexts now expose mutually exclusive fulfilled, unfulfilled and canceled flags from the validated status.
