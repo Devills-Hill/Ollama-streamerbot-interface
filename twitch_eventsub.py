@@ -6993,7 +6993,15 @@ class TwitchEventSubWebSocketClient:
                 # The loop timestamp is already monotonic and validated by
                 # the scheduler; avoid a second clock read after callback work.
                 next_notification_retry = now + notification_retry_delay
-            if now - self._last_activity >= self._keepalive_timeout:
+            # Retry callbacks above are application/host work and can block.
+            # Re-sample immediately before socket I/O so time spent in those
+            # callbacks cannot carry an expired session into another read.
+            if not self._session_matches(session_id, session_generation):
+                return
+            read_started_at = self._clock()
+            if not self._session_matches(session_id, session_generation):
+                return
+            if read_started_at - self._last_activity >= self._keepalive_timeout:
                 raise TwitchEventSubTransientError("Twitch EventSub keepalive deadline expired.")
             frame = self._read_json(sock)
             # Reading may block while a reconnect publishes a new generation.

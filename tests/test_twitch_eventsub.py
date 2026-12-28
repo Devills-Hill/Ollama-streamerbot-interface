@@ -7749,8 +7749,30 @@ class TwitchBanEventSubContractTests(unittest.TestCase):
 
 
 class TwitchEventSubServeOwnershipTests(unittest.TestCase):
+    def test_slow_notification_retry_cannot_delay_keepalive_expiry_until_after_read(self):
+        ticks = iter((0.0, 0.0, 0.0, 9.0, 10.0))
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: next(ticks),
+        )
+        with client._status_lock:
+            client._session_id = "session-live"
+            client._session_generation = 1
+        client._keepalive_timeout = 10
+        client._retry_pending_connection_history = lambda _now: None
+        client._retry_pending_notification_admissions = lambda **_kwargs: 0
+        client._notification_pending_admissions["delivery-1"] = ({}, "fingerprint")
+        reads = []
+        client._read_json = lambda _sock: reads.append(True)
+
+        with self.assertRaises(TwitchEventSubTransientError):
+            client._serve(object())
+
+        self.assertEqual(reads, [])
+
     def test_keepalive_deadline_expires_at_exact_boundary_before_socket_read(self):
-        ticks = iter((0.0, 0.0, 0.0, 10.0))
+        ticks = iter((0.0, 0.0, 0.0, 10.0, 10.0))
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda event: True,
@@ -7836,7 +7858,7 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
             client._session_id = "session-live"
             client._session_generation = 8
         client._keepalive_timeout = 60
-        ticks = iter(index * 0.5 for index in range(1, 7))
+        ticks = iter(index * 0.5 for index in range(1, 8))
         client._clock = lambda: next(ticks)
         client._retry_pending_notification_admissions = lambda **kwargs: 0
         client._notification_pending_admissions["delivery-1"] = ({}, "fingerprint")
@@ -7846,8 +7868,7 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
         client._read_json = read
         client._handle_frame = lambda frame, **kwargs: None
 
-        # Six clock samples cover initialization, both loop checks and the
-        # normal scheduler deadline. A separate post-retry sample would fail.
+        # Seven samples include the fresh pre-read keepalive deadline check.
         client._serve(object())
 
     def test_serve_passes_captured_generation_into_frame_admission(self):

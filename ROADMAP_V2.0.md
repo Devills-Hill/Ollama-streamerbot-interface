@@ -1,3 +1,8 @@
+## 2026-12-28 — Recheck EventSub keepalive immediately before socket reads
+
+- The EventSub worker previously checked the keepalive deadline before running pending-history and notification-admission callbacks. Slow host callbacks could consume the remaining deadline and still allow another WebSocket read. The worker now rechecks session ownership and samples monotonic time immediately before socket I/O, expiring at the exact boundary.
+- Added a regression where notification retry work reaches the deadline; adjusted fake-clock expectations for the additional pre-read sample. Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Correct EventSub keepalive boundary regression clock
 
 - Corrected the exact-deadline test to supply all four monotonic clock samples taken by the serve loop during initialization and its first iteration. This ensures the test reaches the intended keepalive timeout assertion rather than exhausting its fake clock during scheduler setup.
