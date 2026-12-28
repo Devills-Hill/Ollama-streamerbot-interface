@@ -9306,6 +9306,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else config={message:value};
   const item={id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config,weight:1};if(["condition","logic.switch"].includes(type))item.children=[];items.push(item);
   recordRecentType(type);
+  return item;
  };
  const recordRecentType=type=>{state.recentTypes=[type,...state.recentTypes.filter(item=>item!==type)].slice(0,5);saveTypeLists();renderQuickAdd()};
  byId("actions-step-type").addEventListener("change",()=>renderSubactionHelp(byId("actions-step-type").value));
@@ -9313,7 +9314,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
  byId("actions-add-step").addEventListener("click",()=>{
   const a=selected();if(!a)return;const type=byId("actions-step-type").value;const value=byId("actions-step-value").value.trim();
   const destination=consumeInsertionTarget(a);if(!destination)return;
-  appendStep(destination,type,value);byId("actions-step-value").value="";markDirty();renderDetail();
+  const added=appendStep(destination,type,value);byId("actions-step-value").value="";markDirty();renderDetail();
+  requestAnimationFrame(()=>{const heading=Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===added.id);heading?.focus()});
  });
  byId("actions-add-group").addEventListener("click",()=>{
   const a=selected();if(!a)return;const group={id:"group-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"group",enabled:true,name:"New group",config:{random:false},children:[]};
