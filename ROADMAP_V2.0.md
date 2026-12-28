@@ -3743,3 +3743,9 @@
 
 - Root action invocations now begin with fresh loop-control frames and clear that root-owned state on every exit. Reusing an execution context cannot inherit stale `break`/`continue` signals from a previous or aborted run.
 - Added focused tests for stale-frame isolation and cleanup after unexpected sequence failure. Tests added, not executed.
+
+
+## 2026-12-28 — Add Native Action variable-existence lookup
+
+- Added `core.variables.exists`, a side-effect-free invocation-scope operation that writes an exact boolean to a named execution variable and publishes a structured `{name, exists}` result. Missing variables deterministically write `false`; zero/false/empty values still count as existing.
+- Exposed the operation in the definition allowlist and dashboard editor palette with dedicated help text. Added runtime and editor regression tests. Tests added, not executed in the remote-only workflow.
