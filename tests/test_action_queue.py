@@ -1568,6 +1568,44 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
             scheduler.shutdown(wait=True)
 
 
+class QueueTerminalJournalBoundaryTests(unittest.TestCase):
+    def test_terminal_status_is_not_published_before_journal_commit(self):
+        class BlockingTerminalJournal:
+            unavailable = False
+            def __init__(self):
+                self.entered = threading.Event()
+                self.release = threading.Event()
+            def record(self, job_id, action_id, queue_id, status):
+                if status == "completed":
+                    self.entered.set()
+                    self.release.wait(2)
+                return {"job_id": job_id, "status": status}
+
+        journal = BlockingTerminalJournal()
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1, invocation_journal=journal)
+        ran = threading.Event()
+        try:
+            job_id = scheduler.submit("terminal-boundary", lambda _cancel: ran.set())
+            self.assertTrue(ran.wait(1))
+            self.assertTrue(journal.entered.wait(1))
+            job = next(item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id)
+            self.assertEqual(job["status"], "finalizing")
+            self.assertIsNone(job["finished_at_monotonic"])
+            self.assertFalse(scheduler.cancel(job_id))
+            journal.release.set()
+            deadline = time.monotonic() + 1
+            while time.monotonic() < deadline:
+                job = next(item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id)
+                if job["status"] == "completed":
+                    break
+                time.sleep(0.005)
+            self.assertEqual(job["status"], "completed")
+            self.assertIsInstance(job["finished_at_monotonic"], (int, float))
+        finally:
+            journal.release.set()
+            scheduler.shutdown(wait=True, timeout=2)
+
+
 class QueueTerminalSnapshotConsistencyTests(unittest.TestCase):
     def test_terminal_job_snapshot_includes_finished_timestamp(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
