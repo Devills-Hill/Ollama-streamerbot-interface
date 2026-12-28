@@ -937,7 +937,9 @@ class TwitchHelixClient:
         """Create one Twitch clip; never retry a potentially accepted request."""
         ids=self._values([broadcaster_id],"user ID")
         if len(ids)!=1 or re.fullmatch(r"[0-9]{1,32}",ids[0]) is None: raise ValueError("A numeric Twitch broadcaster ID is required.")
-        if not isinstance(access_token,str) or not access_token or len(access_token)>8192 or any(ord(c)<33 or ord(c)==127 for c in access_token): raise ValueError("A valid broadcaster access token is required.")
+        if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
         if not isinstance(has_delay,bool): raise ValueError("Clip delay must be a boolean.")
         try:
             response=self._session.post("https://api.twitch.tv/helix/clips",params=[("broadcaster_id",ids[0]),("has_delay","true" if has_delay else "false")],headers={"Authorization":f"Bearer {access_token}","Client-Id":self._client_id},timeout=_TIMEOUT,stream=True,allow_redirects=False)
