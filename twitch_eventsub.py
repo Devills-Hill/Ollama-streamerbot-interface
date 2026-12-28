@@ -3824,6 +3824,11 @@ class TwitchEventSubWebSocketClient:
                 reward_id: dict(progress)
                 for reward_id, progress in self._redemption_recovery_progress.items()
             }
+            # These persistence fields are written under _status_lock; capture
+            # them here rather than reading them under the notification lock.
+            storage_diagnostics = {
+                **storage_diagnostics,
+            }
         interrupted_recovery_count = sum(
             1 for progress in recovery_progress.values()
             if progress.get("interrupted") is True
