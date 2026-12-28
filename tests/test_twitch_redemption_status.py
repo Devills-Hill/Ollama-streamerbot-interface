@@ -839,3 +839,64 @@ class TwitchRedemptionCursorRetentionTests(unittest.TestCase):
             self.assertEqual(store.reconciliation_cursor("1"), 1)
             self.assertEqual(store.reconciliation_cursor("2"), 0)
             self.assertEqual(store.reconciliation_cursor("1001"), 7)
+
+
+
+class TwitchRedemptionPendingRecoveryTests(unittest.TestCase):
+    def test_recovery_replays_independent_records_and_keeps_conflicts_pending(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            store.record_creation(
+                broadcaster_id="123", redemption_id="redeem-conflict",
+                reward_id="456", status="unfulfilled",
+                delivery_id="delivery-existing",
+            )
+            store.stage_pending_delivery(
+                kind="update", broadcaster_id="123",
+                redemption_id="redeem-conflict", reward_id="789",
+                status="fulfilled", delivery_id="delivery-conflict",
+            )
+            store.stage_pending_delivery(
+                kind="creation", broadcaster_id="123",
+                redemption_id="redeem-recovered", reward_id="456",
+                status="unfulfilled", delivery_id="delivery-recovered",
+            )
+
+            result = store.recover_pending_deliveries()
+
+            self.assertEqual(result, {
+                "processed": 2, "remaining": 1,
+                "results": {
+                    "delivery-conflict": "error",
+                    "delivery-recovered": "recorded",
+                },
+            })
+            self.assertIn("delivery-conflict", store.pending_deliveries())
+            self.assertTrue(store.has_delivery("delivery-recovered"))
+            self.assertEqual(store.get("123", "redeem-recovered")["status"], "unfulfilled")
+
+    def test_recovery_batch_limit_leaves_later_records_for_next_pass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for index in range(3):
+                store.stage_pending_delivery(
+                    kind="creation", broadcaster_id="123",
+                    redemption_id=f"redeem-{index}", reward_id="456",
+                    status="unfulfilled", delivery_id=f"delivery-{index}",
+                )
+
+            first = store.recover_pending_deliveries(limit=2)
+            second = store.recover_pending_deliveries(limit=2)
+
+            self.assertEqual(first["processed"], 2)
+            self.assertEqual(first["remaining"], 1)
+            self.assertEqual(second["processed"], 1)
+            self.assertEqual(second["remaining"], 0)
+
+    def test_recovery_rejects_unbounded_or_boolean_limits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for limit in (True, 0, -1, 1025, 1.5):
+                with self.subTest(limit=limit):
+                    with self.assertRaises(ValueError):
+                        store.recover_pending_deliveries(limit=limit)
