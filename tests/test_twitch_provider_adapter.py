@@ -404,6 +404,27 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(snapshot["consecutive_failures"], 2)
             self.assertEqual(snapshot["next_run_at"], "2026-12-26T14:35:00+01:00")
 
+    def test_redemption_reconciliation_health_returns_deep_snapshot(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with adapter._redemption_reconcile_lock:
+                adapter._redemption_reconcile_health["last_result"] = {
+                    "recovery_issues": ["pending_delivery_recovery"],
+                    "pending_delivery_recovery": {"pending": 2, "retried": 1},
+                }
+
+            snapshot = adapter.redemption_reconciliation_health()
+            snapshot["last_result"]["recovery_issues"].clear()
+            snapshot["last_result"]["pending_delivery_recovery"]["pending"] = 0
+
+            stored = adapter.redemption_reconciliation_health()
+            self.assertEqual(stored["last_result"]["recovery_issues"], [
+                "pending_delivery_recovery",
+            ])
+            self.assertEqual(
+                stored["last_result"]["pending_delivery_recovery"]["pending"], 2,
+            )
+
     def test_new_redemption_is_tracked_before_callback_for_reconciliation(self):
         with tempfile.TemporaryDirectory() as root:
             received = []

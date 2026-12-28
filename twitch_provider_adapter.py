@@ -5,6 +5,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Callable
 import re
+import copy
 import hashlib
 import threading
 import time
@@ -1771,10 +1772,10 @@ class NativeTwitchProviderAdapter:
 
     def redemption_reconciliation_health(self) -> dict:
         with self._redemption_reconcile_lock:
-            result = dict(self._redemption_reconcile_health)
-            if isinstance(result.get("last_result"), dict):
-                result["last_result"] = dict(result["last_result"])
-            return result
+            # The health payload contains nested recovery summaries and lists.
+            # Return a detached snapshot so dashboard/API callers cannot mutate
+            # the worker's internal status through a shallow copy.
+            return copy.deepcopy(self._redemption_reconcile_health)
 
     def _stop_redemption_reconciliation(self) -> None:
         self._redemption_reconcile_stop.set()

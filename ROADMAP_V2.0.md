@@ -1,3 +1,9 @@
+## 2026-12-28 — Isolate Twitch reconciliation health snapshots
+
+- Changed the redemption reconciliation health accessor to return a deep copy of its nested result payload.
+- Dashboard/API consumers can no longer mutate worker-owned recovery issue lists or nested recovery counters through a shallow snapshot.
+- Added a regression test that mutates a returned snapshot and verifies internal health remains unchanged. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Preserve last successful redemption recovery timestamp
 
 - Redemption reconciliation health no longer advances `last_successful_run` when the Helix scan completes but EventSub overflow or pending-delivery recovery remains partial or failed.
