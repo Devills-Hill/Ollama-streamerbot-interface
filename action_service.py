@@ -4907,8 +4907,10 @@ class NativeActionService:
             raise RuntimeError("Durable invocation journal is unavailable.")
         return self._invocation_journal.acknowledge_interrupted_references(references)
 
-    def snapshot(self) -> dict[str, Any]:
-        return self.scheduler.snapshot()
+    def snapshot(self, *, include_completed: bool = False) -> dict[str, Any]:
+        if not isinstance(include_completed, bool):
+            raise ValueError("Completed-job snapshot flag must be a boolean.")
+        return self.scheduler.snapshot(include_completed=include_completed)
 
     def cancel(self, job_id: str) -> bool:
         return self.scheduler.cancel(job_id)
