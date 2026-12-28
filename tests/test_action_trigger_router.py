@@ -513,9 +513,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         arguments = matches[0][1].arguments.snapshot()
         self.assertEqual(arguments["command"], "!song")
+        self.assertEqual(arguments["commandPrefix"], "!")
         self.assertEqual(arguments["commandName"], "song")
         self.assertEqual(arguments["arguments"], "play Daft Punk")
+        self.assertEqual(arguments["argumentTokens"], ["play", "Daft", "Punk"])
         self.assertEqual(arguments["argumentCount"], 3)
+        self.assertEqual(arguments["firstArgument"], "play")
+        self.assertEqual(arguments["lastArgument"], "Punk")
 
         bang_message_without_command_trigger = self.event(
             text="!song play Daft Punk", delivery_id="ordinary-bang-chat",
@@ -529,6 +533,18 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertNotIn("commandName", ordinary_arguments)
         self.assertNotIn("arguments", ordinary_arguments)
         self.assertNotIn("argumentCount", ordinary_arguments)
+
+    def test_chat_command_without_arguments_exposes_empty_token_helpers(self):
+        matches = NativeActionTriggerRouter().route(
+            self.event(text="!song", delivery_id="command-empty-arguments"),
+            [action("command-empty", "chat.command", config={"command": "!song"})],
+        )
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["argumentTokens"], [])
+        self.assertEqual(arguments["argumentCount"], 0)
+        self.assertEqual(arguments["firstArgument"], "")
+        self.assertEqual(arguments["lastArgument"], "")
 
     def test_chat_command_argument_count_and_position_filters(self):
         router = NativeActionTriggerRouter()
