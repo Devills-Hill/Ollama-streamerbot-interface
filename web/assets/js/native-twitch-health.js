@@ -288,7 +288,14 @@ window.LocalCastTwitchHealth = (() => {
     controls.appendChild(button);
    };
    if (subscriptionRecovery.optional_unavailable > 0) {
-    addRecoveryButton("Retry unavailable optional subscriptions", {});
+    const optionalRetryQueued = count(subscriptionRecovery.optional_retry_queued) || 0;
+    const allOptionalRetriesActive = optionalRetryQueued >= subscriptionRecovery.optional_unavailable;
+    addRecoveryButton(
+     allOptionalRetriesActive
+      ? "All unavailable optional subscriptions already queued"
+      : "Retry unavailable optional subscriptions",
+     {}, allOptionalRetriesActive
+    );
     revocations.filter(item => item.resolved !== true && item.family !== "required" &&
      typeof item.family === "string" && typeof item.type === "string" &&
      ["authorization_revoked", "user_removed", "moderator_removed", "version_removed"].includes(item.status)
