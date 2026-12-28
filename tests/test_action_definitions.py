@@ -968,6 +968,28 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.subTest(command=invalid), self.assertRaises(ValueError):
                 validate_action_definition(action)
 
+    def test_chat_command_validates_positional_argument_defaults(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "command", "type": "chat.command", "enabled": True,
+            "config": {"command": "!song",
+                       "positional_argument_defaults": ["search", "Unknown", "high"]},
+        }]
+        config = validate_action_definition(action)["triggers"][0]["config"]
+        self.assertEqual(config["positional_argument_defaults"], ["search", "Unknown", "high"])
+        for invalid in (
+            "not-a-list",
+            [1],
+            ["x" * 257],
+            ["bad\\nvalue"],
+            ["x"] * 21,
+        ):
+            action["triggers"][0]["config"] = {
+                "command": "!song", "positional_argument_defaults": invalid,
+            }
+            with self.subTest(defaults=invalid), self.assertRaises(ValueError):
+                validate_action_definition(action)
+
     def test_chat_command_validates_named_argument_defaults(self):
         action = sample_action()
         action["triggers"] = [{
