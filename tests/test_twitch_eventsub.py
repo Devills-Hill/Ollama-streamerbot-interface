@@ -1703,6 +1703,21 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
 
+    def test_stream_offline_rejects_online_only_payload_fields(self):
+        for field, value in (("started_at", "2026-12-23T11:59:00Z"), ("type", "live")):
+            frame = {
+                "metadata": {"message_id": "stream-delivery", "message_type": "notification",
+                             "subscription_type": "stream.offline", "subscription_version": "1",
+                             "message_timestamp": "2026-12-23T12:00:00Z"},
+                "payload": {"event": {
+                    "broadcaster_user_id": "channel-1", "broadcaster_user_login": "broadcaster",
+                    "broadcaster_user_name": "Broadcaster", "id": "stream-1", field: value,
+                }},
+            }
+            with self.subTest(field=field):
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
+
     def test_stream_lifecycle_notification_normalizes_delivery_and_channel(self):
         for event_type in ("stream.online", "stream.offline"):
             event_data = {
