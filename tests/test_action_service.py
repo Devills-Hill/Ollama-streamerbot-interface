@@ -2446,6 +2446,19 @@ class OfflineSafeConditionTests(unittest.TestCase):
 
 
 class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
+    def test_submit_rejects_invalid_execution_context_cleanly(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(definition(), 0)
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                with self.assertRaisesRegex(ValueError, "valid execution context"):
+                    service.submit("native-test", safety_check=lambda: True, context=object())
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
     def test_submissions_from_one_context_receive_isolated_invocation_scopes(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
