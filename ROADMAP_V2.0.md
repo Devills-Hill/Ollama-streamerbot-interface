@@ -1,3 +1,8 @@
+## 2026-12-28 — Harden local signal names and payload metadata
+
+- Native `signal.send` now enforces the broker's bounded/control-free signal-name contract before dispatch and rejects non-text payload keys before enqueue. This prevents a mixed-key payload from being accepted by JSON key coercion and then raising while constructing the success result after the signal was already queued.
+- Successful result metadata now reports the normalized signal name. Added regression coverage for pre-enqueue rejection and normalized success results. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce native local signal executor contracts
 
 - `signal.send` now validates its name, boolean options, argument mapping and allowed fields before dispatch. `signal.wait` validates its name, bounded integer timeout (1–30,000 ms), overwrite flag and allowed fields before registering a waiter; it also exits immediately when already cancelled.
