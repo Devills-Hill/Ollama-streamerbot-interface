@@ -571,10 +571,19 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         source_login = data.get("from_broadcaster_user_login")
         source_name = data.get("from_broadcaster_user_name")
         viewers = data.get("viewers")
+        target_login = data.get("to_broadcaster_user_login")
+        target_name = data.get("to_broadcaster_user_name")
+        source_identity = (data.get("source_broadcaster_user_id"),
+                           data.get("source_broadcaster_user_login"),
+                           data.get("source_broadcaster_user_name"))
+        source_identity_present = any(value is not None for value in source_identity)
         if (not all(isinstance(value, str) and value.strip()
-                    for value in (source_id, source_login, source_name))
-                or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0):
-            raise ValueError("Normalized Twitch raid event has incomplete source identity or viewer count.")
+                    for value in (source_id, source_login, source_name,
+                                  target_login, target_name))
+                or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0
+                or (source_identity_present and not all(
+                    isinstance(value, str) and value.strip() for value in source_identity))):
+            raise ValueError("Normalized Twitch raid event has incomplete broadcaster identity or viewer count.")
         return {
             "timestamp": event.occurred_at, "source": "Twitch", "type": "Raid",
             "delivery_id": event.delivery_id,
@@ -582,8 +591,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "from_broadcaster": {"userId": source_id, "userLogin": source_login, "userName": source_name, **({"identity": _runtime_actor_identity(event, source_id)} if _runtime_actor_identity(event, source_id) is not None else {})},
                 "to_broadcaster": {
                     "userId": event.channel_id,
-                    "userLogin": data.get("to_broadcaster_user_login"),
-                    "userName": data.get("to_broadcaster_user_name"),
+                    "userLogin": target_login,
+                    "userName": target_name,
                 },
                 "to_broadcaster_login": data.get("to_broadcaster_user_login"),
                 "to_broadcaster_name": data.get("to_broadcaster_user_name"),
