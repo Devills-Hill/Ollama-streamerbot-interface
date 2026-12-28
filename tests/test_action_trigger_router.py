@@ -2094,6 +2094,44 @@ class TwitchSuspiciousUserLifecycleActionContextTests(unittest.TestCase):
                 self.assertEqual(args["isRestricted"], status == "restricted")
                 self.assertEqual(args["hasNoLowTrust"], status == "none")
 
+    def test_shared_ban_and_suspicious_type_collections_expose_counts(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.update",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at=None, delivery_id="suspicious-collections",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "low_trust_status": "restricted",
+                  "shared_ban_channel_ids": ["300", "300", "400"],
+                  "types": ["ban_evader", "manual", "ban_evader"]},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("suspicious", "channel.suspicious_user")]
+        )[0][1].arguments.snapshot()
+        self.assertEqual(args["sharedBanChannelIds"], ["300", "400"])
+        self.assertEqual(args["sharedBanChannelCount"], 2)
+        self.assertTrue(args["hasSharedBanChannels"])
+        self.assertEqual(args["suspiciousUserTypes"], ["ban_evader", "manual"])
+        self.assertEqual(args["suspiciousUserTypeCount"], 2)
+        self.assertTrue(args["hasSuspiciousUserTypes"])
+
+    def test_empty_valid_collections_have_zero_counts_and_false_flags(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.update",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at=None, delivery_id="suspicious-empty-collections",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "shared_ban_channel_ids": [], "types": []},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("suspicious", "channel.suspicious_user")]
+        )[0][1].arguments.snapshot()
+        self.assertEqual(args["sharedBanChannelCount"], 0)
+        self.assertFalse(args["hasSharedBanChannels"])
+        self.assertEqual(args["suspiciousUserTypeCount"], 0)
+        self.assertFalse(args["hasSuspiciousUserTypes"])
+
     def test_message_event_is_distinguished_from_status_update(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
