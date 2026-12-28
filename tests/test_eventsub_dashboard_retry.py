@@ -7,6 +7,7 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
     def setUpClass(cls):
         cls.source = (Path(__file__).resolve().parents[1] / "web/assets/js/app.js").read_text(encoding="utf-8")
         cls.health_source = (Path(__file__).resolve().parents[1] / "web/assets/js/native-twitch-health.js").read_text(encoding="utf-8")
+        cls.html = (Path(__file__).resolve().parents[1] / "web/index.html").read_text(encoding="utf-8")
 
     def test_retry_requests_are_single_flight_per_scope(self):
         self.assertIn("const nativeEventSubRetryRequests=new Set();", self.source)
