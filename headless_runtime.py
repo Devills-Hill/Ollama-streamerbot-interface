@@ -4973,7 +4973,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
         native_automod_event = (
             source.casefold() == "twitch"
-            and event_type.casefold() in {"automodmessagehold", "automodmessageupdate"}
+            and event_type.casefold() in {
+                "automodmessagehold", "automodmessageupdate",
+                "automodmessageheld", "automodmessagemoderationupdated",
+            }
             and isinstance(data, dict) and isinstance(data.get("meta"), dict)
             and data["meta"].get("provider") == "twitch"
             and (isinstance(data.get("automod"), dict)
@@ -5347,8 +5350,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             try:
                 self._dispatch_native_action_event(NormalizedEvent(
                     provider="twitch", platform="twitch",
-                    event_type=("automod.message.hold" if event_type.casefold() == "automodmessagehold"
-                                else "automod.message.update"),
+                    event_type=("automod.message.hold" if event_type.casefold() in {
+                        "automodmessagehold", "automodmessageheld",
+                    } else "automod.message.update"),
                     channel_id=data["meta"].get("channel_id"),
                     account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
                     actor_id=user.get("userId") if isinstance(user.get("userId"), str) else None,
