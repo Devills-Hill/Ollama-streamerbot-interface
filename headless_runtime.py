@@ -2081,7 +2081,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "sent": False,
         }
 
-    def _execute_native_command_redeem(self, envelope: Any, generation: int) -> bool:
+    def _execute_native_command_redeem(self, envelope: Any, generation: int) -> bool | DeliveryResult:
         """Render a configured fixed response and send through final output interlocks."""
         from provider_contracts import DeliveryResult, OutboundMessage
         profile = envelope.profile
@@ -2221,6 +2221,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # treats unknown as ambiguous (never replay) and retains
                 # retryable delays for diagnostics without automatically
                 # resending a potentially partially delivered multi-chunk reply.
+                if index > 0:
+                    # At least one earlier chunk was confirmed sent. A later
+                    # failure is therefore an ambiguous partial response even
+                    # when the provider says this individual chunk is retryable.
+                    return DeliveryResult(
+                        "twitch", "twitch", "unknown",
+                        detail="A previous response chunk was sent before a later chunk failed.",
+                    )
                 if isinstance(delivery, DeliveryResult):
                     return delivery
                 return DeliveryResult(

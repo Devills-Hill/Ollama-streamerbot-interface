@@ -460,6 +460,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._log.assert_called_once()
         self.assertIn("not supported", runtime._log.call_args.args[0])
 
+    def test_native_multichunk_retryable_failure_after_sent_chunk_becomes_unknown(self):
+        from command_redeem_queue import DispatchEnvelope
+        from provider_contracts import DeliveryResult
+
+        runtime = self.make_runtime()
+        statuses = iter((
+            DeliveryResult("twitch", "twitch", "sent"),
+            DeliveryResult("twitch", "twitch", "retryable_failure", retry_after_seconds=5),
+        ))
+        calls = []
+        runtime._send_native_action_chat = Mock(
+            side_effect=lambda outbound, safety_check, **kwargs: (
+                calls.append(outbound.message) or next(statuses)
+            )
+        )
+        envelope = DispatchEnvelope(
+            provider_event_id="eventsub-partial-retryable",
+            profile={"mode": "fixed_template", "template": "x" * 900},
+            context={"random_values": {}},
+        )
+        try:
+            result = runtime._execute_native_command_redeem(envelope, runtime.session_generation)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(result.status, "unknown")
+            self.assertIn("previous response chunk", result.detail)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_command_redeem_preserves_retryable_delivery_result(self):
         from command_redeem_queue import DispatchEnvelope
         from provider_contracts import DeliveryResult

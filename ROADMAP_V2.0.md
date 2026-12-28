@@ -5981,3 +5981,8 @@
 ### Native Commands & Redeems typed delivery outcomes
 - Preserved provider DeliveryResult objects at the native chat output boundary instead of collapsing every non-sent result to False. Retryable failures retain their bounded retry delay for dispatch diagnostics; unknown outcomes remain explicitly ambiguous and are never automatically replayed. Multi-chunk partial-delivery behavior remains fail-closed.
 - Added focused regression tests for retryable and unknown result preservation. Tests added; not executed in this remote GitHub editing session.
+
+
+### Native multi-chunk delivery ambiguity
+- Corrected the typed outcome for a later Twitch chat chunk failing after an earlier chunk was confirmed sent. Even if the failed chunk alone is retryable, the overall response is now classified as unknown/partial so downstream operators and dedupe policy cannot mistake it for a safely replayable whole response.
+- Clarified the native execution return type and added regression coverage. Tests added; not executed in this remote GitHub editing session.
