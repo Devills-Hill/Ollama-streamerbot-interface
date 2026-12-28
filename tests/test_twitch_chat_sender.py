@@ -284,8 +284,10 @@ class TwitchChatSenderTests(unittest.TestCase):
         response = FakeResponse(status=403, chunks=[b"must not parse"])
         sender, _, _ = self.make_sender(response)
         result = sender.send_chat(OutboundMessage("twitch", "hello"))
-        self.assertEqual(result.status, "rejected")
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertIn("authorization", result.detail)
         self.assertTrue(response.closed)
+
     def test_rejected_acknowledgement_is_not_reported_as_sent(self):
         sender, _, _ = self.make_sender(FakeResponse(payload={"data": [{"is_sent": False}]}))
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, "rejected")
@@ -418,7 +420,7 @@ class TwitchChatSenderTests(unittest.TestCase):
 
 
     def test_authentication_and_policy_failures_are_not_retryable(self):
-        for status, expected in ((401, "permanent_failure"), (403, "rejected"), (400, "rejected")):
+        for status, expected in ((401, "permanent_failure"), (403, "permanent_failure"), (400, "rejected"), (422, "rejected")):
             with self.subTest(status=status):
                 sender, _, _ = self.make_sender(FakeResponse(status=status))
                 self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, expected)
