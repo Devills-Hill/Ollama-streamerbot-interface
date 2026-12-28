@@ -3827,3 +3827,9 @@
 
 - Added `core.arguments.copy-or-default`, copying an invocation argument into an execution variable while applying a configured JSON fallback only when the argument is absent. Existing null, false, zero and empty-string values remain intact.
 - Added definition registration, dashboard JSON editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add variable get-or-default operation
+
+- Added `core.variables.get-or-default`, copying a current/inherited execution variable into a destination and applying a JSON fallback only when the source is absent. Existing null, false, zero and empty-string values remain intact.
+- Added definition registration, dashboard JSON editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
