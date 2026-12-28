@@ -417,6 +417,7 @@ class TwitchEventSubTests(unittest.TestCase):
             "metadata": {
                 "message_id": "delivery-1", "message_type": message_type,
                 "subscription_type": "channel.chat.message",
+                "subscription_version": "1",
                 "message_timestamp": "2026-12-23T12:00:00Z",
             },
             "payload": {"event": {
