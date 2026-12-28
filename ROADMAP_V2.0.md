@@ -3328,3 +3328,9 @@
 
 - Wired the existing bounded Helix overflow-recovery scan into each successful native Twitch redemption reconciliation cycle. The scan is a no-op unless EventSub diagnostics report redemption-add admission overflow, and its result is exposed alongside the reconciliation health result. This makes the previously implemented recovery path operational without manual invocation.
 - Added focused coverage that the supervised loop invokes the recovery scan and records its result. Tests not executed in this connector-only workflow.
+
+
+## 2026-12-28 — Verify idempotent replay after checkpoint-clear failure
+
+- Added a focused regression proving that if the local reconciliation checkpoint cannot be cleared after Helix results are durably applied, the next run safely replays the same batch, records it as unchanged, and clears the checkpoint without applying a duplicate transition.
+- Test added; execution remains pending in the remote-only workflow.
