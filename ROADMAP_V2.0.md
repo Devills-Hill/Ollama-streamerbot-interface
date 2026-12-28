@@ -4728,3 +4728,12 @@
 - Subscriber matching prefers the explicit `subscriber` participant and retains compatibility with the recipient alias. Gifter matching remains separate.
 - Filters fail closed when requested participant or subscription metadata is missing, malformed, or mismatched.
 - Added regression coverage for full structured metadata matching, mismatched identities/tiers/upgrades, and missing or malformed metadata. Tests added, not executed.
+
+
+## 2026-12-28 — Unified Twitch subscription lifecycle semantics
+
+- EventSub subscription events now expose a consistent semantic envelope with the original event type, chat-notification-compatible notice classification, explicit gift status, and explicit non-upgrade status.
+- EventSub gift deliveries identify the actor as the gifter; subscribe, resubscribe, and end deliveries identify the actor as the subscriber. The adapter does not invent a gift recipient when EventSub omits one.
+- Chat subscription notice summaries now expose the same explicit `is_gift` and `is_upgrade` booleans alongside notice and source event classification.
+- Native subscription trigger filters now distinguish subscriber and gifter identities across EventSub variants, failing closed when the requested participant role is not present.
+- Added regression coverage for EventSub lifecycle semantics, invalid gift flags, and subscriber/gifter role matching. Tests added, not executed.
