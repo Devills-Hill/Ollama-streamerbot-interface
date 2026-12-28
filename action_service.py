@@ -1933,12 +1933,18 @@ class NativeActionService:
                 context.variables.set("signalTimeout", True)
                 return StepExecutionOutcome("Local signal wait timed out.")
             try:
+                updates = {}
                 for key, value in payload.items():
                     if config.get("overwrite_variables", True) or not context.variables.lookup(key).found:
-                        context.variables.set(key, value)
-                context.variables.set("signalTimeout", False)
-                context.variables.set("hasResult", True)
-                context.variables.set("signalName", config["name"])
+                        updates[key] = value
+                # Validate and apply the complete signal payload and result markers
+                # atomically so an invalid late key cannot leave partial variables.
+                updates.update({
+                    "signalTimeout": False,
+                    "hasResult": True,
+                    "signalName": config["name"],
+                })
+                context.variables.set_many(updates)
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Local signal arguments could not be assigned to execution variables.")
             return StepExecutionOutcome(result={
