@@ -1,3 +1,7 @@
+### Preserve focus when duplicating Native Actions sub-actions
+- Duplicating a sub-action now moves focus to the newly created copy after rerender. This keeps repeated authoring in context and works with regenerated IDs across copied nested branches.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Preserve focus after Native Actions drag-and-drop reordering
 - Dragging a sub-action now restores focus to the moved step heading after the editor rerenders, so pointer-based reordering does not strand keyboard focus at the document root.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
