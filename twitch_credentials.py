@@ -78,16 +78,17 @@ def validate_twitch_credentials(payload: object) -> dict[str, str]:
 
 
 def read_twitch_credentials(data_dir: Path, *, environ: dict[str, str] | None = None) -> dict[str, str] | None:
-    """Read dashboard credentials first, then an explicitly supplied/process environment."""
-    stored = _read_file(data_dir)
-    if stored is not None:
-        return stored
+    """Read environment credentials first, then dashboard-managed credentials.
+
+    Compose/.env is the recommended deployment source and must override any
+    older dashboard-saved pair so operators can rotate credentials centrally.
+    """
     source = os.environ if environ is None else environ
     client_id = source.get("TWITCH_CLIENT_ID", "")
     client_secret = source.get("TWITCH_CLIENT_SECRET", "")
-    if not client_id and not client_secret:
-        return None
-    return validate_twitch_credentials({"client_id": client_id, "client_secret": client_secret})
+    if client_id or client_secret:
+        return validate_twitch_credentials({"client_id": client_id, "client_secret": client_secret})
+    return _read_file(data_dir)
 
 
 def save_twitch_credentials(data_dir: Path, payload: object, *, clear: bool = False) -> None:
