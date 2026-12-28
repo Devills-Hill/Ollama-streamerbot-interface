@@ -1,3 +1,9 @@
+## 2026-12-28 — Enforce Twitch AutoMod hold/decision payload boundaries
+
+- AutoMod hold events now reject decision-only status, and decision events reject hold-only timestamp/severity/category fields.
+- Hold timestamps are checked against EventSub delivery time so a notification cannot predate the held message.
+- Added focused regression tests; tests not executed.
+
 ## 2026-12-28 — Enforce Twitch Hype Train end-event shape
 
 - Hype Train end notifications now require ended_at; begin/progress notifications reject terminal end timestamps.
