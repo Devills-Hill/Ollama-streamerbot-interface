@@ -6355,7 +6355,7 @@ void initialiseDashboardAccess();
   const categoryFor=option=>{
    const declared=option.dataset?.category;
    if(typeof declared==="string"&&declared.trim())return {category:declared.trim(),subcategory:""};
-   const parts=option.value.split(/[._-]/),prefix=parts[0],area=parts[1]||"";
+   const parts=option.value.split(/[._-]/),prefix=parts[0],area=option.value.startsWith("twitch.channel_points.")?"channel_points":parts[1]||"";
    const known={chat:"Twitch",channel:"Twitch",stream:"Twitch",twitch:"Twitch",automod:"Twitch",moderation:"Twitch",obs:"OBS",file:"Files",folder:"Files",timer:"Timers",quote:"Quotes",global:"Variables",user:"Variables",logic:"Logic",queue:"Queues",condition:"Logic",core:"Core",custom:"Custom",manual:"General"};
    const subcategories={
     twitch:{chat:"Chat",channel:"Channel",channel_points:"Channel Points",moderation:"Moderation",stream:"Stream",clip:"Clips",raid:"Raids",shoutout:"Community",poll:"Community",prediction:"Community",user:"Users"},
