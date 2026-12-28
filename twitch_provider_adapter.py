@@ -1424,9 +1424,15 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "timestamp": event.occurred_at, "source": "Twitch",
             "type": lifecycle_types[event.event_type],
             "delivery_id": event.delivery_id,
-            "data": {**data, "meta": {"provider": "twitch", "platform": "twitch",
-                "event_type": event.event_type, "delivery_id": event.delivery_id,
-                "channel_id": event.channel_id, "account_id": event.account_id}},
+            "data": {**data,
+                "broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": data.get("broadcaster_user_login"),
+                    "userName": data.get("broadcaster_user_name"),
+                },
+                "meta": {"provider": "twitch", "platform": "twitch",
+                    "event_type": event.event_type, "delivery_id": event.delivery_id,
+                    "channel_id": event.channel_id, "account_id": event.account_id}},
         }
     if event.event_type in STREAM_EVENT_TYPES:
         expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
@@ -1471,9 +1477,16 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {
             "timestamp": event.occurred_at, "source": "Twitch", "type": expected,
             "delivery_id": event.delivery_id,
-            "data": {"meta": {"provider": "twitch", "delivery_id": event.delivery_id,
-                              "channel_id": event.channel_id, "account_id": event.account_id},
-                     "stream": data},
+            "data": {
+                "broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": data.get("broadcaster_user_login"),
+                    "userName": data.get("broadcaster_user_name"),
+                },
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "account_id": event.account_id},
+                "stream": data,
+            },
         }
     if event.event_type != "channel.chat.message":
         raise ValueError("Unsupported normalized Twitch event type.")
