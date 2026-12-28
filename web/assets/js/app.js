@@ -6340,7 +6340,11 @@ void initialiseDashboardAccess();
  const status=message=>{const node=byId("actions-editor-status");if(node)node.textContent=message};
  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
 
- const closeActionContextMenu=()=>{document.querySelectorAll(".native-action-context-menu").forEach(node=>node.remove())};
+ let actionContextMenuOutsideHandler=null;
+ const closeActionContextMenu=()=>{
+  document.querySelectorAll(".native-action-context-menu").forEach(node=>node.remove());
+  if(actionContextMenuOutsideHandler){document.removeEventListener("pointerdown",actionContextMenuOutsideHandler,true);actionContextMenuOutsideHandler=null}
+ };
  const openActionContextMenu=(kind,event)=>{
   event.preventDefault();closeActionContextMenu();
   const action=selected();if(!action)return;
@@ -6405,10 +6409,10 @@ void initialiseDashboardAccess();
   document.body.append(menu);
   const rect=menu.getBoundingClientRect(),x=Math.min(event.clientX,window.innerWidth-rect.width-12),y=Math.min(event.clientY,window.innerHeight-rect.height-12);
   menu.style.left=Math.max(8,x)+"px";menu.style.top=Math.max(8,y)+"px";search.focus();
-  const outside=ev=>{if(!menu.contains(ev.target)){closeActionContextMenu();document.removeEventListener("pointerdown",outside,true)}};
-  document.addEventListener("pointerdown",outside,true);
+  actionContextMenuOutsideHandler=ev=>{if(!menu.contains(ev.target))closeActionContextMenu()};
+  document.addEventListener("pointerdown",actionContextMenuOutsideHandler,true);
   menu.addEventListener("keydown",ev=>{
-   if(ev.key==="Escape"){ev.preventDefault();closeActionContextMenu();document.removeEventListener("pointerdown",outside,true);return}
+   if(ev.key==="Escape"){ev.preventDefault();closeActionContextMenu();return}
    const items=Array.from(menu.querySelectorAll('button[role="menuitem"]:not(:disabled)'));
    if(!items.length)return;
    const current=items.indexOf(document.activeElement);
