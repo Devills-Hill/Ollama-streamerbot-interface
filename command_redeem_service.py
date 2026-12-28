@@ -247,7 +247,13 @@ class NativeDispatchService:
             retained_profile, retained_context = grant[3], grant[4]
         if raw_profile is None:
             raw_profile = retained_profile
-            context = retained_context
+        # Recovery may use an updated profile with the same stable identity
+        # after repairing configuration, but it must replay the original event
+        # payload. Never let a caller replace viewer/reward data while reusing
+        # the one-shot grant for a previously admitted provider delivery.
+        if context is not None and (type(context) is not dict or context != retained_context):
+            return False, "safe_retry_context_mismatch"
+        context = retained_context
         try:
             profile = validate_profile(raw_profile)
         except (TypeError, ValueError):

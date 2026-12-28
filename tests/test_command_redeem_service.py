@@ -1497,6 +1497,33 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual(service.run_one(lambda _: None),
                              (True, "dispatched_to_handler"))
 
+    def test_operator_safe_retry_cannot_replace_original_event_context(self):
+        service = NativeDispatchService()
+        profile = valid_profile(random_values=[{
+            "name": "roll", "minimum": 1, "maximum": 10,
+        }])
+        original = {"kind": "command", "user": "original-viewer", "input": "hello"}
+        service.submit("retry-context-bound", profile, original)
+        self.assertEqual(service.run_one(lambda _: None), (False, "rng_unavailable"))
+        self.assertEqual(
+            service.retry_safe_delivery(
+                "retry-context-bound", profile,
+                {"kind": "command", "user": "different-viewer", "input": "changed"},
+            ),
+            (False, "safe_retry_context_mismatch"),
+        )
+        self.assertEqual(service.retry_safe_delivery("retry-context-bound"),
+                         (False, "rng_unavailable"))
+        with tempfile.TemporaryDirectory() as directory:
+            service.roll_store = EventRollStore(Path(directory) / "rolls.json")
+            self.assertEqual(service.retry_safe_delivery("retry-context-bound"),
+                             (True, "queued"))
+        captured = []
+        self.assertEqual(service.run_one(lambda envelope: captured.append(envelope.context)),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(captured[0]["user"], "original-viewer")
+        self.assertEqual(captured[0]["input"], "hello")
+
     def test_operator_safe_retry_rejects_profile_mismatch_and_ambiguous_failures(self):
         service = NativeDispatchService()
         profile = valid_profile()

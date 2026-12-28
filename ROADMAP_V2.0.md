@@ -5986,3 +5986,8 @@
 ### Native multi-chunk delivery ambiguity
 - Corrected the typed outcome for a later Twitch chat chunk failing after an earlier chunk was confirmed sent. Even if the failed chunk alone is retryable, the overall response is now classified as unknown/partial so downstream operators and dedupe policy cannot mistake it for a safely replayable whole response.
 - Clarified the native execution return type and added regression coverage. Tests added; not executed in this remote GitHub editing session.
+
+
+### Native Commands & Redeems safe-retry payload binding
+- Bound operator-authorized safe retries to the original admitted event context. Callers may repair the matching profile configuration, but cannot substitute a different chatter/redeemer identity or event payload under the original provider delivery ID. Retry always reuses the retained original context.
+- Added regression coverage for rejected context substitution and successful replay of the retained payload. Tests added; not executed in this remote GitHub editing session.
