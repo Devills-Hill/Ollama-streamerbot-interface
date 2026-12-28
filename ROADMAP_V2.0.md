@@ -6373,3 +6373,8 @@
 ### Follow and raid broadcaster context
 - Native Follow events now expose a `broadcaster` identity alongside the follower `user`. Native Raid events expose the target channel through the same `broadcaster` alias while retaining the existing `to_broadcaster` field for compatibility. This makes broadcaster-scoped Action filters consistent across event families.
 - Extended follow and raid adapter assertions. Tests added; not executed in this remote GitHub editing session.
+
+
+### Moderator OAuth button remains actionable during dashboard initialization failures
+- Added an early delegated click handler for the native moderator authorization control, matching the broadcaster control's resilience. It starts the existing moderator OAuth flow even if a later dashboard initializer fails, and prevents duplicate handling by the normal listener.
+- Added a dashboard regression assertion for the delegated handler. Test added; not executed in this remote GitHub editing session.
