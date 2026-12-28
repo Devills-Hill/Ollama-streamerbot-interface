@@ -4065,3 +4065,5 @@
 - Optional retry scheduler now validates its session registry snapshot and rechecks session ownership after the injected clock callback, preventing a session transition during clock evaluation from claiming stale retry work.
 
 - Optional EventSub retry attempts now carry opaque per-claim tokens; completion publishes recovery state only while the original claim still owns that event, preventing late attempts from clearing or overwriting replacement retry work.
+
+- Authentication and shutdown retry exception paths now verify per-attempt claim ownership before changing retry state; stale failures cannot block or stop a newer same-session retry. Successful reconciliation also leaves running scheduler claims for the owning completion path to clear.
