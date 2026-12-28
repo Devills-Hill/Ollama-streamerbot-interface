@@ -1617,6 +1617,36 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             if notice_type != "pay_it_forward":
                 self.assertEqual(router.route(event, [other]), [], notice_type)
 
+    def test_chat_notification_action_variables_read_normalized_notice_data(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="gifter-7",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="notice-action-vars",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "gifter-7",
+                "chatter_user_login": "gifter", "chatter_user_name": "Gift Sender",
+                "chatter_is_anonymous": False, "notice_type": "sub_gift",
+                "system_message": "Gifted a subscription",
+                "notice_data": {
+                    "sub_gift": {"duration_months": 1, "gifter_is_anonymous": False,
+                                 "recipient_user_id": "recipient-42",
+                                 "recipient_user_login": "recipient",
+                                 "recipient_user_name": "Recipient"},
+                    "subscription": {"sub_tier": "2000", "is_gift": True},
+                },
+            },
+        )
+        matches = router.route(event, [action("notice-vars", "channel.chat.notification",
+            config={"notice_types": ["sub_gift"]})])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["subscriptionTier"], "2000")
+        self.assertEqual(args["tier"], "tier 2")
+        self.assertTrue(args["isGift"])
+
     def test_chat_notification_filters_distinguish_subscriber_and_gifter(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
