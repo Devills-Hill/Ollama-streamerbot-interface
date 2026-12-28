@@ -1455,7 +1455,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                             "arguments_starts_with", "arguments_ends_with",
                             "minimum_arguments", "maximum_arguments", "argument_index",
                             "argument_equals", "named_argument_equals",
-                            "named_argument_exists"}
+                            "named_argument_exists", "named_argument_defaults"}
         if set(config) - allowed:
             raise ValueError("Chat command trigger contains unsupported fields.")
         if ("command" in config) == ("commands" in config):
@@ -1526,6 +1526,22 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                     or len({key.casefold() for key in required_named}) != len(required_named)):
                 raise ValueError("Chat command named_argument_exists must contain 1–20 unique valid keys.")
             config["named_argument_exists"] = [key.casefold() for key in required_named]
+        if "named_argument_defaults" in config:
+            defaults = config["named_argument_defaults"]
+            if not isinstance(defaults, dict) or len(defaults) > 20:
+                raise ValueError("Chat command named_argument_defaults must be an object with at most 20 entries.")
+            validated_defaults = {}
+            for key, value in defaults.items():
+                if (not isinstance(key, str) or not re.fullmatch(
+                    r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key, flags=re.ASCII,
+                ) or not isinstance(value, str) or len(value) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                    raise ValueError("Chat command named_argument_defaults contains an invalid key or value.")
+                folded_key = key.casefold()
+                if folded_key in validated_defaults:
+                    raise ValueError("Chat command named_argument_defaults keys must be unique ignoring case.")
+                validated_defaults[folded_key] = value
+            config["named_argument_defaults"] = validated_defaults
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
