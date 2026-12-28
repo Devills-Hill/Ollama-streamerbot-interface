@@ -4951,3 +4951,10 @@
 - Runtime raid mapping now enforces the same maximum viewer count as the EventSub normalizer (10,000,000), in addition to rejecting booleans, non-integers, and negative counts.
 - This keeps directly supplied normalized events from bypassing the provider boundary's numeric constraints.
 - Added regression coverage for values above the EventSub limit and very large integers. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch channel-update runtime validation parity
+
+- Runtime normalization now mirrors EventSub channel-update field bounds: broadcaster login/name, title, language, category ID/name, and content-classification labels.
+- Rejects control characters, surrogate code points, oversized text, and more than 100 labels; legitimate empty title/category/language values remain accepted where Twitch permits them.
+- Added regression coverage for text limits, malformed Unicode/control characters, and label-count bounds. Tests added, not executed.
