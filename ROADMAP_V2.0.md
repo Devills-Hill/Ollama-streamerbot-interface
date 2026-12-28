@@ -5177,3 +5177,8 @@
 
 - Added the native `raid` subtype to the structured `channel.chat.notification` payload allowlist so raid-specific identity and viewer-count data survive normalization and reach Action variables.
 - Added a normalizer regression test using a raid notice payload. Tests added; not executed.
+
+## 2026-12-28 — Complete native Twitch chat-notification subtype filters
+
+- Expanded Action-definition validation and runtime matching to accept all normalized chat-notification subtypes, including unraid, announcements, bits badge tier, charity donations, watch streak, modiversary, gifted drops, raid and Shared Chat variants.
+- Added definition-level and runtime filter regression coverage for the newly supported notice types. Tests added; not executed.
