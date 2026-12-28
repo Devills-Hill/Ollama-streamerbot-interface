@@ -209,6 +209,12 @@ def normalize_automod_message_notification(frame: dict[str, Any], *,
 
 
 
+def _eventsub_timestamp_datetime(value: str) -> datetime:
+    """Parse an already validated RFC3339 timestamp for chronological comparisons."""
+    normalized = value[:-1] + "+00:00" if value[-1:] in {"Z", "z"} else value
+    return datetime.fromisoformat(normalized)
+
+
 def _validated_eventsub_timestamp(value: Any, label: str, *, optional: bool = False) -> str | None:
     """Validate an EventSub RFC3339 timestamp before exposing it to trigger actions."""
     if optional and value is None:
@@ -639,8 +645,8 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
         metadata.get("message_timestamp"), "reward redemption update",
     )
     # A status transition cannot predate creation of its redemption.
-    redeemed_at = datetime.fromisoformat(event.occurred_at.replace("Z", "+00:00"))
-    transition_at = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+    redeemed_at = _eventsub_timestamp_datetime(event.occurred_at)
+    transition_at = _eventsub_timestamp_datetime(updated_at)
     if transition_at < redeemed_at:
         raise TwitchEventSubError("EventSub reward redemption update predates redemption.")
     return NormalizedEvent(
@@ -803,7 +809,7 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     for key in ("expires_at", "ended_at"):
         if event.get(key) is not None:
             data[key] = _validated_eventsub_timestamp(event[key], f"Hype Train {key}")
-            if data[key] < started_at:
+            if _eventsub_timestamp_datetime(data[key]) < _eventsub_timestamp_datetime(started_at):
                 raise TwitchEventSubError(f"Hype Train {key} cannot precede its start.")
     contributions = event.get("top_contributions", [])
     if not isinstance(contributions, list) or len(contributions) > 20:
@@ -1574,7 +1580,7 @@ def normalize_charity_notification(frame: dict[str, Any], *, broadcaster_user_id
         data["started_at"] = started_at
         if event_type == "channel.charity_campaign.stop":
             stopped_at = _validated_eventsub_timestamp(event.get("stopped_at"), "charity campaign stop")
-            if stopped_at < started_at:
+            if _eventsub_timestamp_datetime(stopped_at) < _eventsub_timestamp_datetime(started_at):
                 raise TwitchEventSubError("Charity campaign stop timestamp cannot precede its start.")
             data["stopped_at"] = stopped_at
             occurred_at = stopped_at
@@ -1754,11 +1760,11 @@ def normalize_poll_notification(frame: dict[str, Any], *, broadcaster_user_id: s
         data[field] = {"is_enabled": enabled, "amount_per_vote": amount}
     for field in ("started_at", "ends_at"):
         data[field] = _validated_eventsub_timestamp(event.get(field), "poll " + field)
-    if data["ends_at"] < data["started_at"]:
+    if _eventsub_timestamp_datetime(data["ends_at"]) < _eventsub_timestamp_datetime(data["started_at"]):
         raise TwitchEventSubError("Poll end deadline cannot precede its start.")
     if event_type == "channel.poll.end":
         data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "poll end")
-        if data["ended_at"] < data["started_at"]:
+        if _eventsub_timestamp_datetime(data["ended_at"]) < _eventsub_timestamp_datetime(data["started_at"]):
             raise TwitchEventSubError("Poll end timestamp cannot precede its start.")
         winner = event.get("winning_vote_id")
         if winner is not None and (not _safe_eventsub_text(winner, maximum=256) or winner not in ids):
