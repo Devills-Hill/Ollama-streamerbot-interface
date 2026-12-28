@@ -1775,5 +1775,20 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "history_status": {"status": "enabled"}, "dedupe_status": "healthy",
         }), ["dispatch_history_unavailable"])
 
+
+    def test_twitch_reward_rejects_redemption_id_that_overflows_scoped_dedupe_key(self):
+        service = NativeDispatchService()
+        profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",
+                                display_name="Hydrate", template="Hydrate!")
+        context = {
+            "channel": "12345", "provider_redemption_id": "r" * 256,
+            "user_id": "23456", "input": "",
+        }
+        reward = {"id": "42000", "title": "Hydrate", "cost": 100}
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-reward-overflow", reward, context, [profile]),
+            (False, "redemption_identity_missing"))
+        self.assertEqual(service.queue.size, 0)
+
 if __name__ == "__main__":
     unittest.main()
