@@ -1253,14 +1253,50 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         }
     if event.event_type in STREAM_EVENT_TYPES:
         expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
-        if event.data.get("broadcaster_user_id") != event.channel_id:
-            raise ValueError("Normalized Twitch lifecycle event has an invalid broadcaster identity.")
+        data = dict(event.data)
+        text_fields = ("broadcaster_user_login", "broadcaster_user_name", "stream_id")
+        if (
+            data.get("broadcaster_user_id") != event.channel_id
+            or any(
+                not isinstance(data.get(key), str) or not data[key].strip()
+                or len(data[key]) > 256
+                or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in data[key])
+                for key in text_fields
+            )
+        ):
+            raise ValueError("Normalized Twitch lifecycle event has invalid broadcaster or stream identity.")
+        if event.event_type == STREAM_ONLINE_TYPE:
+            stream_type = data.get("stream_type")
+            started_at = data.get("started_at")
+            if stream_type not in {"live", "playlist", "watch_party", "premiere", "rerun"}:
+                raise ValueError("Normalized Twitch stream-online event has an invalid stream type.")
+            if not isinstance(started_at, str) or started_at != event.occurred_at:
+                raise ValueError("Normalized Twitch stream-online event has inconsistent start time.")
+            try:
+                parsed_start = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("Normalized Twitch stream-online event has an invalid start time.") from None
+            if parsed_start.tzinfo is None or parsed_start.utcoffset() is None:
+                raise ValueError("Normalized Twitch stream-online start time must include a timezone.")
+            if "type" in data or "started_at" in data:
+                # These aliases are not part of the normalized provider payload.
+                raise ValueError("Normalized Twitch stream-online event contains ambiguous aliases.")
+        else:
+            if "stream_type" in data or "started_at" in data:
+                raise ValueError("Normalized Twitch stream-offline event contains online-only fields.")
+            offline_at = event.occurred_at
+            try:
+                parsed_offline = datetime.fromisoformat(offline_at.replace("Z", "+00:00"))
+            except (ValueError, AttributeError):
+                raise ValueError("Normalized Twitch stream-offline event has an invalid timestamp.") from None
+            if parsed_offline.tzinfo is None or parsed_offline.utcoffset() is None:
+                raise ValueError("Normalized Twitch stream-offline timestamp must include a timezone.")
         return {
             "timestamp": event.occurred_at, "source": "Twitch", "type": expected,
             "delivery_id": event.delivery_id,
             "data": {"meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                               "channel_id": event.channel_id, "account_id": event.account_id},
-                     "stream": dict(event.data)},
+                     "stream": data},
         }
     if event.event_type != "channel.chat.message":
         raise ValueError("Unsupported normalized Twitch event type.")
