@@ -1,3 +1,7 @@
+## 2026-12-28 — Harden prediction creation
+
+- Prediction titles/outcomes now reject control characters and unpaired surrogates, broadcaster tokens require printable ASCII, and returned prediction IDs must match the safe identity format. Added regression tests; tests not executed.
+
 ## 2026-12-28 — Validate Twitch clip edit links
 
 - Clip creation now accepts only the exact HTTPS Twitch Clips host and the matching clip-specific `/edit` path, rejecting credentials, alternate hosts, ports, query strings, and fragments. Added regression coverage; tests not executed.
