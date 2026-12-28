@@ -79,6 +79,19 @@ class TwitchOAuthBrowserTests(unittest.TestCase):
         denied = parse_callback_query(urlencode({"error": "access_denied", "error_description": "User denied", "state": self.state}))
         self.assertEqual(denied, {"error": "access_denied", "state": self.state})
 
+    def test_callback_accepts_twitch_granted_scope_parameter(self):
+        success = parse_callback_query(urlencode({
+            "code": "auth-code", "state": self.state,
+            "scope": "user:read:chat user:write:chat",
+        }))
+        self.assertEqual(success, {"code": "auth-code", "state": self.state})
+
+    def test_callback_rejects_invalid_scope_parameter(self):
+        for scope in ("user:read:chat%0Aadmin", "x" * 2049):
+            query = f"code=auth-code&state={self.state}&scope={scope}"
+            with self.subTest(scope=scope[:30]), self.assertRaises(TwitchOAuthBrowserError):
+                parse_callback_query(query)
+
     def test_callback_rejects_duplicate_unknown_mixed_and_malformed_parameters(self):
         bad_queries = (
             f"state={self.state}&state={self.state}&code=x",
