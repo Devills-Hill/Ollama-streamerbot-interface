@@ -4096,3 +4096,9 @@
 - Required-chat recovery now requires exactly one explicit reconciliation outcome and verifies its type, version, condition, status and subscription ID against the independently confirmed enabled record.
 - Missing, contradictory or mismatched outcomes fail closed and remain retryable; fixtures now cover mismatched outcomes and stale-claim success.
 - Regression tests added; not executed.
+
+
+## 2026-12-28 — Keep required-chat recovery fixtures contract-valid
+
+- Updated required-chat retry tests to use complete type/version/condition/transport specifications, ensuring the retry scheduler and confirmation paths are actually exercised rather than returning early on incomplete fixtures.
+- Test fixtures updated; suite not executed.
