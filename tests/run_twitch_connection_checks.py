@@ -16,10 +16,15 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 TARGETS = (
-    ("test_twitch_eventsub.py", "TwitchEventSubLifecycleTests", None),
-    ("test_twitch_eventsub.py", "TwitchEventSubStartStopLifecycleTests", None),
-    ("test_twitch_eventsub.py", "TwitchEventSubConnectionHealthDiagnosticsTests", None),
-    ("test_twitch_eventsub.py", "TwitchEventSubSessionPublicationTests", None),
+    ("test_twitch_eventsub.py", "TwitchEventSubLifecycleTests", "test_session_subscription_reconciles_required_chat_for_welcomed_session"),
+    ("test_twitch_eventsub.py", "TwitchEventSubLifecycleTests", "test_session_reconciliation_fails_closed_when_required_chat_is_missing"),
+    ("test_twitch_eventsub.py", "TwitchEventSubLifecycleTests", "test_stop_is_safe_when_called_from_worker_thread"),
+    ("test_twitch_eventsub.py", "TwitchEventSubLifecycleTests", "test_initial_welcome_subscribes_chat_and_stream_lifecycle"),
+    ("test_twitch_eventsub.py", "TwitchEventSubLifecycleTests", "test_welcome_extracts_session_and_timeout"),
+    ("test_twitch_eventsub.py", "TwitchEventSubLifecycleTests", "test_reconnect_welcome_survives_old_socket_closing"),
+    ("test_twitch_eventsub.py", "TwitchEventSubLifecycleTests", "test_revocation_degrades_and_stops_client"),
+    ("test_twitch_eventsub.py", "TwitchEventSubStartStopLifecycleTests", "test_blocked_connect_keeps_stopping_state_and_prevents_restart_until_exit"),
+    ("test_twitch_eventsub.py", "TwitchEventSubSessionPublicationTests", "test_stale_subscription_completion_cannot_publish_readiness_for_same_session_id"),
     ("test_twitch_provider_adapter.py", "NativeTwitchProviderAdapterTests", "test_disconnect_waits_for_inflight_connect_transaction"),
     ("test_twitch_provider_adapter.py", "NativeTwitchProviderAdapterTests", "test_connect_starts_eventsub_only_after_bot_scope_validation"),
     ("test_twitch_provider_adapter.py", "NativeTwitchProviderAdapterTests", "test_connect_retains_lifecycle_reporter_when_eventsub_start_fails"),
@@ -78,9 +83,11 @@ def main() -> int:
             problems += [("ERROR", test, err) for test, err in self.errors]
             self.stream.writeln()
             for label, test, err in problems[:25]:
-                exception = err[1]
-                message = str(exception).replace("\n", " ")[:180]
-                self.stream.writeln(f"{label} {test.id()}: {type(exception).__name__}: {message}")
+                # unittest stores formatted traceback text in failures/errors,
+                # not the original exc_info tuple.
+                lines = [line.strip() for line in str(err).splitlines() if line.strip()]
+                message = " | ".join(lines[-2:])[:260] or "No traceback detail captured."
+                self.stream.writeln(f"{label} {test.id()}: {message}")
             if len(problems) > 25:
                 self.stream.writeln(f"... {len(problems) - 25} more failures/errors omitted.")
 
