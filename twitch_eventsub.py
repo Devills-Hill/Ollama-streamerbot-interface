@@ -5886,7 +5886,8 @@ class TwitchEventSubWebSocketClient:
             and isinstance(fingerprint, str) and len(fingerprint) == 64
             and fingerprint == hashlib.sha256(delivery_key.encode("utf-8")).hexdigest()
         )
-        if valid_delivery_identity and isinstance(event, dict):
+        if (valid_delivery_identity and isinstance(event, dict)
+                and delivery_key not in self._notification_pending_admissions):
             try:
                 # The queue owns its payload independently of every caller,
                 # including callers other than the normalized notification path.
