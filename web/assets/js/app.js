@@ -6798,7 +6798,7 @@ void initialiseDashboardAccess();
     readConfig=()=>{
      const result={};
      if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...draft.event_types];
-     ["channel_id","currency","user_id","user_login"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});
+     ["channel_id","campaign_id","currency","user_id","user_login"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});
      ["minimum_amount","maximum_amount"].forEach(key=>{if(draft[key]!==undefined&&draft[key]!==""){if(!Number.isSafeInteger(draft[key])||draft[key]<0||draft[key]>10000000000)throw new Error(key+" must be a whole amount in minor currency units.");result[key]=draft[key]}});
      if(result.minimum_amount!==undefined&&result.maximum_amount!==undefined&&result.minimum_amount>result.maximum_amount)throw new Error("Minimum amount cannot exceed maximum amount.");
      return result;
