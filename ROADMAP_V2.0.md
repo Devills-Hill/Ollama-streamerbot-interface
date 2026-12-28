@@ -1,3 +1,8 @@
+## 2026-12-28 — Expire stale command/redeem rate entries after clock rollback
+
+- DispatchGate now prunes every expired rate-window entry rather than assuming deque timestamps are ordered. A backwards clock adjustment can no longer leave stale entries trapped behind a future-dated head and cause false rate-limit denials.
+- Added a regression covering a forward timestamp, rollback, and subsequent expiry. Test added; execution pending in the connector-only workflow.
+
 ## 2026-12-28 — Commit redemption rotation only after durable checkpoint
 
 - Fixed a reconciliation reservation ordering gap: the in-memory per-reward cursor is now published only after the durable checkpoint write succeeds.
