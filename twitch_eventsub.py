@@ -3997,7 +3997,10 @@ class TwitchEventSubWebSocketClient:
                     return False
                 self._redemption_recovery_progress[reward_id] = validated
         self._persist_connection_history()
-        return True
+        # A valid checkpoint is accepted in memory even during an I/O outage,
+        # but callers must be able to distinguish that from a durable commit.
+        with self._status_lock:
+            return self._connection_history_path is None or not self._connection_history_storage_dirty
 
     def _notification_diagnostics_snapshot(self):
         """Return bounded notification admission counters without event payloads."""
