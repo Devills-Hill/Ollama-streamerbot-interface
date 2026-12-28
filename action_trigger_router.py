@@ -304,7 +304,12 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "source_channel_name", "target_channel_id", "target_channel_login", "target_channel_name"}
         elif trigger.get("type") == "channel.chat.notification":
-            allowed = common_keys | {"notice_type", "message_contains", "system_message_contains", "anonymous"}
+            allowed = common_keys | {
+                "notice_type", "message_contains", "system_message_contains", "anonymous",
+                "tier", "is_gift", "is_upgrade", "upgrade_type",
+                "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
+                "gifter_user_id", "gifter_user_login", "gifter_user_name",
+            }
         elif trigger.get("type") == "channel.chat.message_moderation":
             allowed = common_keys | {"event_types", "status", "user_id", "user_login", "user_name", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with"}
         elif trigger.get("type") == "channel.chat.message_delete":
@@ -771,6 +776,59 @@ class NativeActionTriggerRouter:
                 return False
             if "anonymous" in config and event.data.get("chatter_is_anonymous") is not config["anonymous"]:
                 return False
+            notice_data = event.data.get("notice_data")
+            if not isinstance(notice_data, Mapping):
+                notice_data = {}
+            subscription = notice_data.get("subscription")
+            if not isinstance(subscription, Mapping):
+                subscription = {}
+            if "tier" in config:
+                tier = subscription.get("sub_tier", notice_data.get("sub_tier"))
+                if (not isinstance(config["tier"], str)
+                        or config["tier"] not in {"1000", "2000", "3000"}
+                        or tier != config["tier"]):
+                    return False
+            for flag in ("is_gift", "is_upgrade"):
+                if flag in config:
+                    if not isinstance(config[flag], bool):
+                        return False
+                    actual_flag = subscription.get(flag, notice_data.get(flag))
+                    if not isinstance(actual_flag, bool) or actual_flag is not config[flag]:
+                        return False
+            if "upgrade_type" in config:
+                upgrade_type = config["upgrade_type"]
+                if (upgrade_type not in {"paid", "prime"}
+                        or subscription.get("upgrade_type") != upgrade_type):
+                    return False
+            for role in ("subscriber", "gifter"):
+                for suffix, payload_key in (
+                    ("user_id", "userId"), ("user_login", "userLogin"),
+                    ("user_name", "userName"),
+                ):
+                    filter_key = f"{role}_{suffix}"
+                    if filter_key not in config:
+                        continue
+                    participant = notice_data.get(role)
+                    if role == "subscriber" and not isinstance(participant, Mapping):
+                        participant = notice_data.get("recipient")
+                    if not isinstance(participant, Mapping):
+                        return False
+                    actual = participant.get(payload_key)
+                    expected = config[filter_key]
+                    if suffix == "user_id":
+                        if not _is_twitch_user_id(expected) or not _is_twitch_user_id(actual) or actual != expected:
+                            return False
+                    elif suffix == "user_login":
+                        if (not isinstance(expected, str)
+                                or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", expected, flags=re.ASCII)
+                                or not isinstance(actual, str)
+                                or actual.casefold() != expected.casefold()):
+                            return False
+                    elif (not isinstance(expected, str) or not expected.strip()
+                            or len(expected) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in expected)
+                            or not isinstance(actual, str) or actual.casefold() != expected.casefold()):
+                        return False
             for key, field in (("message_contains", "message"), ("system_message_contains", "system_message")):
                 if key in config:
                     needle, actual = config[key], event.data.get(field)
