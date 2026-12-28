@@ -5309,8 +5309,8 @@ class SettingsBulkCompareAndSetConflictTests(unittest.TestCase):
                     "twitch_broadcaster_user_id": {"is_set": True, "value": "111111111"},
                 },
             }
-            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
-                 patch.object(webapp, "DATA_DIR", root), \\
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+                 patch.object(webapp, "DATA_DIR", root), \
                  patch.object(webapp, "SETTINGS_FILE", settings_path):
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/settings/bulk", method="POST",
@@ -6329,9 +6329,9 @@ class MembershipGroupAuditFailureTests(unittest.TestCase):
         store = Mock()
         store.rename_group.return_value = {"id": "regulars", "name": "VIPs", "members": []}
         store.snapshot.return_value = {"revision": 2, "groups": []}
-        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
-             patch.object(webapp, "MEMBERSHIP_GROUP_STORE", store), \\
-             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "MEMBERSHIP_GROUP_STORE", store), \
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \
              patch.object(webapp.LOG, "exception"):
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/membership-groups/rename", method="POST",
@@ -6347,9 +6347,9 @@ class MembershipGroupAuditFailureTests(unittest.TestCase):
         store = Mock()
         store.create_group.return_value = {"id": "regulars", "name": "Regulars", "members": []}
         store.snapshot.return_value = {"revision": 1, "groups": []}
-        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
-             patch.object(webapp, "MEMBERSHIP_GROUP_STORE", store), \\
-             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "MEMBERSHIP_GROUP_STORE", store), \
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \
              patch.object(webapp.LOG, "exception") as log_exception:
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/membership-groups/create", method="POST",
@@ -6368,7 +6368,7 @@ class MembershipGroupAuditFailureTests(unittest.TestCase):
         with patch.object(webapp, "append_audit_event") as audit:
             self.assertTrue(webapp._append_activity_audit_best_effort("test"))
             audit.assert_called_once_with("test", None)
-        with patch.object(webapp, "append_audit_event", side_effect=OSError("offline")), \\
+        with patch.object(webapp, "append_audit_event", side_effect=OSError("offline")), \
              patch.object(webapp.LOG, "exception") as log_exception:
             self.assertFalse(webapp._append_activity_audit_best_effort("test"))
             log_exception.assert_called_once()
@@ -6519,9 +6519,9 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         headers = {"Content-Type": "application/json"}
         history = Mock()
         history.clear.return_value = 12
-        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
-             patch.object(webapp, "ACTION_EXECUTION_HISTORY", history), \\
-             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "ACTION_EXECUTION_HISTORY", history), \
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \
              patch.object(webapp.LOG, "exception") as log_exception:
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/actions/history/clear", method="POST",
@@ -6539,9 +6539,9 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         service.cancel.return_value = True
         runtime = Mock()
         runtime.native_action_service = service
-        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
-             patch.object(webapp, "RUNTIME", runtime), \\
-             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "RUNTIME", runtime), \
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \
              patch.object(webapp.LOG, "exception") as log_exception:
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/actions/pending/cancel", method="POST",
@@ -6557,8 +6557,8 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         service.cancel.return_value = True
         runtime = Mock()
         runtime.native_action_service = service
-        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
-             patch.object(webapp, "RUNTIME", runtime), \\
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "RUNTIME", runtime), \
              patch.object(webapp, "append_audit_event"):
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/actions/pending/cancel", method="POST",
@@ -6575,9 +6575,9 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         }
         runtime = Mock()
         runtime.native_action_service = service
-        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
-             patch.object(webapp, "RUNTIME", runtime), \\
-             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "RUNTIME", runtime), \
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \
              patch.object(webapp.LOG, "exception") as log_exception:
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/actions/invocations/review", method="POST",
