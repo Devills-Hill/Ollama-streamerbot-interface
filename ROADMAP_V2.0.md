@@ -1,3 +1,10 @@
+## 2026-12-28 — Add named chat-command argument defaults
+
+- Chat-command triggers can declare bounded `named_argument_defaults` for optional named parameters.
+- Action context now exposes `resolvedNamedArguments`, applying defaults without changing supplied `namedArguments`; defaulted and explicitly provided keys are listed separately.
+- When multiple command triggers match, defaults are merged in trigger order and the first configured default wins; supplied message values always take precedence.
+- Added router and definition-validation regression tests. Tests added; not executed.
+
 ## 2026-12-28 — Harden named chat-command argument projection
 
 - Named argument keys in Action variables are now normalized case-insensitively, matching trigger filter semantics.
