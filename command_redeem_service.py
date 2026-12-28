@@ -312,6 +312,7 @@ class NativeDispatchService:
                     "profile_id": grant[1],
                     "display_name": str(profile.get("display_name", ""))[:100],
                     "expires_in_seconds": max(0, min(600, int(grant[2] - now))),
+                    "in_progress": event_id in self._safe_retry_inflight,
                     "reason": (grant[5] if len(grant) > 5 and grant[5] in {"rng_failed", "rng_unavailable"} else "pre_delivery_failure"),
                 })
             candidates.sort(key=lambda item: item["expires_in_seconds"])
