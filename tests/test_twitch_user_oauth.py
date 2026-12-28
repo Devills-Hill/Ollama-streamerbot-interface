@@ -165,6 +165,34 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
         with self.assertRaises(TwitchUserOAuthError):
             store.consume(state=created["state"], session_binding="s" * 48)
 
+    def test_consume_rejects_malformed_pkce_verifier_and_removes_transaction(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchOAuthTransactionStore(Path(directory))
+            binding = new_session_binding()
+            transaction = store.create(session_binding=binding)
+            path = store._path_for_state(transaction["state"])
+            record = json.loads(path.read_text(encoding="utf-8"))
+            record["verifier"] = "not-a-valid-pkce-verifier!"
+            path.write_text(json.dumps(record), encoding="utf-8")
+            path.chmod(0o600)
+            with self.assertRaises(TwitchUserOAuthError):
+                store.consume(state=transaction["state"], session_binding=binding)
+            self.assertFalse(path.exists())
+
+    def test_consume_rejects_unexpected_transaction_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchOAuthTransactionStore(Path(directory))
+            binding = new_session_binding()
+            transaction = store.create(session_binding=binding)
+            path = store._path_for_state(transaction["state"])
+            record = json.loads(path.read_text(encoding="utf-8"))
+            record["unexpected"] = True
+            path.write_text(json.dumps(record), encoding="utf-8")
+            path.chmod(0o600)
+            with self.assertRaises(TwitchUserOAuthError):
+                store.consume(state=transaction["state"], session_binding=binding)
+            self.assertFalse(path.exists())
+
     def test_state_rejects_wrong_session_and_expiry_and_is_consumed(self):
         store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
         created = store.create(session_binding="a" * 48)

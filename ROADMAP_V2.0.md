@@ -1,3 +1,6 @@
+### Validate Twitch OAuth PKCE transactions at consumption
+- OAuth callback transaction consumption now requires the exact persisted schema and a bounded RFC 7636-compatible verifier, and rejects/removes malformed transactions before token exchange. Cross-session callbacks still leave the rightful session's transaction untouched. Added corruption regressions; tests not executed.
+
 ### Queue policy reconfiguration is fenced during cancellation finalization
 - Extended the blocked-journal cancellation regression to prove both single-queue and batch policy changes are rejected while a pending job retains its running-capacity reservation in `finalizing`. This guards against replacing queue state while terminal persistence is unresolved; test not executed.
 

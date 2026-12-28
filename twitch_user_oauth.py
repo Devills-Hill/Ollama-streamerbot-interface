@@ -189,14 +189,22 @@ class TwitchOAuthTransactionStore:
             if not isinstance(record, dict):
                 raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
             expected_binding = hashlib.sha256(session_binding.encode()).hexdigest()
-            if (not secrets.compare_digest(str(record.get("state", "")), state)
-                    or not secrets.compare_digest(str(record.get("session_binding_hash", "")), expected_binding)):
+            stored_state = record.get("state")
+            stored_binding = record.get("session_binding_hash")
+            if (not isinstance(stored_state, str) or not secrets.compare_digest(stored_state, state)
+                    or not isinstance(stored_binding, str)
+                    or not secrets.compare_digest(stored_binding, expected_binding)):
                 # A cross-session callback must not invalidate another session transaction.
                 raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
             expires_at = record.get("expires_at")
             verifier = record.get("verifier")
-            if (not isinstance(expires_at, int) or isinstance(expires_at, bool)
-                    or expires_at <= int(self.clock()) or not isinstance(verifier, str) or not verifier):
+            valid_verifier = (
+                isinstance(verifier, str) and 43 <= len(verifier) <= 128
+                and re.fullmatch(r"[A-Za-z0-9._~-]+", verifier) is not None
+            )
+            if (set(record) != {"state", "verifier", "session_binding_hash", "expires_at"}
+                    or not isinstance(expires_at, int) or isinstance(expires_at, bool)
+                    or expires_at <= int(self.clock()) or not valid_verifier):
                 path.unlink(missing_ok=True)
                 raise TwitchUserOAuthError("OAuth callback state is invalid or expired.")
             # Remove only after state and session binding pass; callbacks are single-use.
