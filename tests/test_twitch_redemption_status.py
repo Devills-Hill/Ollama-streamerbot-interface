@@ -948,3 +948,33 @@ class TwitchRedemptionRecoveryDiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["failure_types"], {"ValueError": 1})
             self.assertEqual(result["remaining"], 1)
             self.assertNotIn("delivery-private", str(result))
+
+    def test_late_creation_delivery_cannot_regress_earlier_committed_update(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "redemptions.json"
+            store = TwitchRedemptionStatusStore(path)
+            common = {
+                "broadcaster_id": "123", "redemption_id": "creation-race",
+                "reward_id": "456",
+            }
+            # EventSub update can be committed before its creation delivery is
+            # observed/recovered. The late creation is acknowledged, not applied.
+            self.assertEqual(store.apply_update(
+                **common, status="fulfilled", delivery_id="update-first",
+                updated_at="2026-12-26T12:05:00Z",
+            ), "applied")
+            store.stage_pending_delivery(
+                kind="creation", **common, status="unfulfilled",
+                delivery_id="creation-late",
+                updated_at="2026-12-26T12:00:00Z",
+            )
+            restarted = TwitchRedemptionStatusStore(path)
+            self.assertEqual(
+                restarted.commit_pending_delivery("creation-late"), "recorded"
+            )
+            self.assertEqual(restarted.get("123", "creation-race"), {
+                "reward_id": "456", "status": "fulfilled",
+                "updated_at": "2026-12-26T12:05:00Z",
+            })
+            self.assertTrue(restarted.has_delivery("creation-late"))
+            self.assertEqual(restarted.pending_deliveries(), {})
