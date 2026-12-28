@@ -1,3 +1,7 @@
+### Validate Guest Star layout filter types
+- Guest Star settings trigger matching now validates `group_layout` is a string before checking its supported values. Malformed list/object filters fail closed instead of raising `TypeError`.
+- Added regression coverage for both malformed shapes. Tests added but not executed in this remote editing session.
+
 ### Fail closed on malformed Twitch subscription upgrade filters
 - Validate the configured `upgrade_type` as a string before set membership. List/dict filter values now safely fail to match instead of raising `TypeError` during trigger routing.
 - Added regression cases for list and object values alongside the existing invalid upgrade-type cases. Tests added; not executed in this remote GitHub editing session.
