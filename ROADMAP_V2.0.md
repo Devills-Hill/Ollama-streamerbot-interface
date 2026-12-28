@@ -6304,3 +6304,7 @@
 ### Native Twitch required-chat recovery controls
 - The dashboard now disables the required-chat retry action when recovery is already scheduled, manually queued, or running, and displays the matching state. Blocked/exhausted retries remain manually actionable.
 - Added a dashboard contract regression for active required-chat scheduler states. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch targeted optional retry controls
+- Per-event recovery buttons now reflect the scheduler state for their own subscription: scheduled, queued, and running retries are disabled and labeled with the active state. Other unresolved optional subscriptions remain independently actionable.
+- Added a focused dashboard source-contract regression. Test added; not executed in this remote GitHub editing session.
