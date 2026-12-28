@@ -1,3 +1,8 @@
+## 2026-12-28 — Fail closed on malformed held-chat moderation status
+
+- Native Twitch held-message mapping now checks moderation status type before membership validation. A list/dict status supplied through a malformed normalized event produces the documented `ValueError` instead of leaking a `TypeError` from set membership.
+- Added a regression for list-valued status. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Keep AutoMod revocation health isolated
 
 - Twitch EventSub revocations for `automod.message.hold` and `automod.message.update` now degrade the `automod_messages` family, matching the family used during subscription setup and retry scheduling. Previously they incorrectly degraded the general `moderation` family, leaving AutoMod health/retry state inconsistent.
