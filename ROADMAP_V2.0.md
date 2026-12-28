@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate redemption reconciliation result records exactly
+
+- Supervised redemption recovery and Helix reconciliation now accept only exact built-in dictionaries from result callbacks. Dict subclasses are normalized to invalid-result markers before any custom mapping methods can execute, avoiding untrusted `.get()`/iteration behavior in the worker's health and backoff path.
+- Added a regression using hostile dict subclasses for both recovery and Helix results. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Reject reconnect while the previous redemption worker is exiting
 
 - Reconciliation startup now distinguishes an active worker from a worker whose stop signal is already set. It remains idempotent for a healthy active worker, but fails startup while an older worker is still unwinding rather than silently treating that worker as the new connection's scheduler.
