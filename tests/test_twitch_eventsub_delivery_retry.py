@@ -48,9 +48,11 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             client = object.__new__(TwitchEventSubWebSocketClient)
             client._connection_history_path = path
             client._notification_pending_admission_limit = 64
-        client._notification_pending_admission_batch_size = 8
-        client._notification_pending_admission_overflow = 0
-        client._notification_pending_admission_overflow_by_type = {}
+            client._notification_pending_admission_batch_size = 8
+            client._notification_pending_admission_overflow = 0
+            client._notification_pending_admission_overflow_by_type = {}
+            client._notification_pending_admission_overflow_first_seen_by_type = {}
+            client._notification_pending_admission_overflow_last_seen_by_type = {}
             client._notification_persisted_deduplication_limit = 512
             client._load_connection_history()
             self.assertEqual(client._connection_history_storage_status, "healthy")
