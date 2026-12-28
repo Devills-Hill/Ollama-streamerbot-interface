@@ -6238,3 +6238,8 @@
 ### Redact EventSub delivery identities from recovery diagnostics
 - Recovery now returns per-item outcomes in journal order without using provider delivery IDs as response keys. This closes an identity leak in the recovery diagnostics while retaining processed/remaining counts and bounded failure categories.
 - Updated focused tests to assert ordering and verify that neither successful nor failed delivery IDs appear in the returned diagnostics. Tests added/updated; not executed in this remote GitHub editing session.
+
+### Commands & Redeems regression-suite repair
+- Bounded worker wait values to 60 seconds so untrusted/extreme timeout inputs cannot request multi-year waits from queue primitives.
+- Corrected queue identity tests to use actual control characters, and corrected profile-store fixtures to use account-scoped identities and owner-only file modes. Oversized profile documents now produce the documented validation error after safe file metadata checks.
+- Focused tests must be rerun in the deployed backend image; remote GitHub editing cannot execute the container suite.
