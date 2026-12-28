@@ -6459,3 +6459,7 @@
 ### Surface Native Twitch subscription progress on the Dashboard
 - The runtime snapshot now carries a bounded, credential-safe Native Twitch lifecycle detail. EventSub reports when it is confirming the required `channel.chat.message` subscription and when that subscription succeeds before optional event families are reconciled; the Dashboard displays this detail instead of a generic state label.
 - Browser and Python tests were not run in this remote GitHub editing session. The dashboard snapshot renderer now isolates optional panel failures, and the app script URL was cache-busted so deployed browsers load the fix.
+
+### Native Twitch content-classification label clearing
+- `twitch.channel.set_content_classification_labels` now accepts an empty labels object as an intentional clear operation, matching the native Action's full-replacement semantics. Supported label IDs, strict boolean states, broadcaster identity validation, and unknown-field rejection remain enforced.
+- Added regression coverage for an empty clear configuration while retaining rejection tests for unknown IDs, non-boolean states, invalid broadcaster IDs, and extra fields. Test added; not executed in this remote GitHub editing session.
