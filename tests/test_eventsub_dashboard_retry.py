@@ -40,6 +40,15 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertIn(label, self.health_source)
 
+    def test_revocation_rows_render_live_retry_state_and_outcome(self):
+        for value in (
+            "Not queued", "Scheduled", "Queued", "Running", "Blocked",
+            "Attempts exhausted", "Stopped", "last " + "retryLast",
+            "item.retry.attempts", "item.retry.last.outcome",
+        ):
+            self.assertIn(value, self.health_source)
+        self.assertIn('item.retry.status', self.health_source)
+
     def test_revocation_rows_offer_targeted_recovery_after_permissions_are_restored(self):
         self.assertIn('revocations.filter(item => item.family !== "required"', self.health_source)
         self.assertIn('family: item.family, event_type: item.type', self.health_source)
