@@ -3088,6 +3088,29 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                     self.assertEqual(args[key], key == expected)
                 self.assertNotIn("redemptionStatusUpdated", args)
 
+    def test_redemption_status_exposes_boolean_and_terminal_aliases(self):
+        for status, terminal in (
+            ("unfulfilled", False), ("fulfilled", True), ("canceled", True),
+        ):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption_update", channel_id="100",
+                account_id="100", actor_id="200", occurred_at=None,
+                delivery_id=f"redemption-status-alias-{status}",
+                data={"broadcaster_user_id": "100", "user_id": "200",
+                      "redemption_id": "redemption-1", "status": status,
+                      "reward": {"id": "reward-1", "title": "Reward",
+                                 "prompt": "", "cost": 250}},
+            )
+            args = NativeActionTriggerRouter().route(
+                event, [action("redemption-status", "channel.reward_redemption_update")]
+            )[0][1].arguments.snapshot()
+            self.assertEqual(args["redemptionStatusNormalized"], status)
+            self.assertEqual(args["redemptionStatusIsTerminal"], terminal)
+            self.assertEqual(args["redemptionIsUnfulfilled"], status == "unfulfilled")
+            self.assertEqual(args["redemptionIsFulfilled"], status == "fulfilled")
+            self.assertEqual(args["redemptionIsCanceled"], status == "canceled")
+
     def test_redemption_input_metadata_distinguishes_empty_and_nonempty_input(self):
         for user_input, has_input, expected_length in (
             ("Dance please", True, 13),
