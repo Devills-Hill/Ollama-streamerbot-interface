@@ -2538,11 +2538,10 @@ class NativeTwitchProviderAdapter:
                          else ProviderLifecycleState.ERROR)
 
         self._websocket.start(on_status=worker_status)
-        # Keep the operation reporter if start() raises so the registry can
-        # observe a later retry; once the transport owns the callback, the
-        # closure becomes the sole reporter for this connection lifecycle.
-        if self._lifecycle_reporter is reporter:
-            self._lifecycle_reporter = None
+        # Retain the operation reporter until shutdown completes. The worker
+        # callback captures the same reporter, while the retained reference lets
+        # ProviderRegistry retry a failed disconnect without losing lifecycle
+        # ownership or its reporting boundary.
         try:
             self._start_redemption_reconciliation()
         except BaseException as startup_error:
@@ -2955,7 +2954,7 @@ class NativeTwitchProviderAdapter:
             # Keep the lifecycle reporter attached while any shutdown remains
             # incomplete; ProviderRegistry can retry the whole operation.
             raise RuntimeError(
-                "One or more Twitch provider workers did not stop cleanly."
+                "A Twitch provider worker did not stop cleanly."
             ) from shutdown_errors[0]
         reporter = self._lifecycle_reporter
         self._lifecycle_reporter = None
