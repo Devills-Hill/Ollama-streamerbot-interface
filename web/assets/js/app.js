@@ -774,7 +774,92 @@ $("analytics-export").onclick=()=>{
  if(!lastAnalyticsReport){announceStatus("analytics-status","Load analytics before exporting.");return}
  const columns=["date","inference_requests","inference_successes","inference_failures","generated_responses","delivered_messages","delivery_failures","suppressed_messages","resource_samples","load_average_1m_milli_total","load_average_1m_reports","load_average_1m_milli_max","container_memory_current_bytes_max","container_memory_percent_milli_total","container_memory_percent_reports","container_memory_percent_milli_max","prompt_tokens","completion_tokens","inference_ms_total","inference_ms_max","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
  const rows=[columns,...(lastAnalyticsReport.daily||[]).map(day=>columns.map(key=>day[key]??0))];
- const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");\n const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="localcast-ai-usage-analytics-"+lastAnalyticsReport.period_days+"d.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);\n announceStatus("analytics-status","Privacy-safe aggregate CSV export created; no viewer or chat content is included.");\n};\n$("analytics-enabled").onchange=async()=>{\n const control=$("analytics-enabled"),submitted=control.checked;\n if(analyticsSaving||analyticsLoading||analyticsDeleting){if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;return}\n let saveRequestSubmitted=false,needsReadBack=false;\n analyticsSaving=true;control.dataset.saving="true";renderAnalyticsControlState();\n try{\n  if(savedAnalyticsEnabled===null){throw new Error("The saved analytics preference baseline is unavailable. Refresh analytics before changing this setting.");}\n  const request=api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted,expected_values:{usage_analytics_enabled:savedAnalyticsEnabled}})});\n   saveRequestSubmitted=true;\n   const result=await request;\n  if(!result||result.saved!==true||!result.settings||result.settings.usage_analytics_enabled!==submitted||!validateSingleSettingApplyAcknowledgement(result,"usage_analytics_enabled","next_analytics_sample","Controls collection at the next analytics/inference sample; it does not change existing records."))throw new Error("The server did not confirm the requested analytics preference and its exact apply metadata.");\n  savedAnalyticsEnabled=submitted;\n  announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The setting is consumed at the next analytics/inference sample; existing records are unchanged.");\n }catch(error){\n  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;\n  if(saveRequestSubmitted&&error.status===409){\n   savedAnalyticsEnabled=null;needsReadBack=true;\n   announceStatus("analytics-status","The analytics preference changed in another editor. This stale save was rejected; refreshing the canonical preference before you try again.");\n  }else if(saveRequestSubmitted){\n   savedAnalyticsEnabled=null;control.checked=submitted;needsReadBack=true;\n   announceStatus("analytics-status","Analytics preference acknowledgement is uncertain: "+error.message+" Reading the canonical analytics preference before advising whether to retry.");\n  }else{\n   if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;\n   announceStatus("analytics-status","Analytics preference save was not submitted: "+error.message+" The previous saved value is retained.");\n  }\n }finally{\n  analyticsSaving=false;control.dataset.saving="false";renderAnalyticsControlState();\n }\n if(needsReadBack){\n  const refreshed=await refreshAnalytics();\n  if(refreshed){\n   const matches=savedAnalyticsEnabled===submitted;\n   announceStatus("analytics-status",matches\n    ?"Analytics preference reconciled: the canonical saved value matches the submitted "+(submitted?"enabled":"disabled")+" choice. The report and saved baseline have been refreshed."\n    :"Analytics preference reconciled: the canonical saved value differs from the submitted choice. The checkbox now shows the saved server value; review it before making another change.");\n  }else{\n   savedAnalyticsEnabled=null;\n   announceStatus("analytics-status","Analytics preference outcome remains unknown because canonical read-back failed. The checkbox is not a verified saved value; refresh analytics successfully before changing the preference or retrying.");\n  }\n }\n};\n$("analytics-delete").onclick=async()=>{\n if(analyticsDeleting||analyticsLoading||analyticsSaving)return;\n const confirmation=window.prompt("Type DELETE ANALYTICS to permanently delete the stored aggregate history.");\n if(confirmation!=="DELETE ANALYTICS")return;\n analyticsDeleting=true;\n const panel=$("system-usage-and-performance-analytics");\n renderAnalyticsControlState();\n announceStatus("analytics-status","Deleting aggregate analytics history…");\n let requestSubmitted=false,deleted=false,deleteOutcomeUnknown=false,deleteError="";\n try{\n  \n  const deletePromise=api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});\n  requestSubmitted=true;\n  const result=await deletePromise;\n  if(result?.deleted!==true)throw new Error("The server did not confirm analytics history deletion.");\n  deleted=true;\n  announceStatus("analytics-status","Analytics history deletion confirmed. Refreshing the report…");\n }catch(error){\n  requestSubmitted=requestSubmitted||error.requestSubmitted===true;\n  deleteError=error.message;\n  deleteOutcomeUnknown=requestSubmitted;\n  announceStatus("analytics-status",requestSubmitted?"Analytics history deletion is unconfirmed: "+error.message+" The server may have completed deletion before the response failed. Refreshing the report to inspect the current state…":"Analytics history deletion was not submitted: "+error.message+" No deletion request was sent.");\n }\n finally{\n  analyticsDeleting=false;renderAnalyticsControlState();\n }\n if(deleted||deleteOutcomeUnknown){\n   // A confirmed or uncertain deletion invalidates the previous report and its export source.\n  // If the request reached the server, the old report may no longer represent retained history.\n  lastAnalyticsReport=null;\n  $("analytics-totals")?.replaceChildren();\n  const daily=$("analytics-daily");if(daily){daily.textContent=deleted?"Analytics history was deleted. Refresh to load the current report.":"Analytics deletion outcome is unconfirmed. Refresh to load the current report; the previous report is no longer available for export.";daily.className="empty-state"}\n  const emptyState=$("analytics-empty-state");if(emptyState){emptyState.hidden=true;emptyState.replaceChildren()}\n  const refreshed=await refreshAnalytics();\n  if(deleted)announceStatus("analytics-status",refreshed?"Analytics history deletion confirmed. The report has been refreshed; review the current totals and enabled preference.":"Analytics history deletion confirmed by the server, but the follow-up report could not be loaded. The deletion remains confirmed; refresh analytics to inspect the current totals and enabled preference.");\n  else announceStatus("analytics-status",refreshed?"Deletion response was lost or invalid ("+deleteError+"). The analytics report has been refreshed; inspect its current totals and enabled state before retrying.":"Deletion response was lost or invalid ("+deleteError+"), and the follow-up report could not be loaded. The deletion outcome remains unknown; refresh analytics before retrying.");\n }\n};\n\nfunction formatDiscoveredEntries(result,field,label){if(!result||result.status!=="ok")return label+" unavailable. "+(result?.error||"Connect to Streamer.bot and refresh capabilities.");const entries=Array.isArray(result[field])?result[field]:[];if(!entries.length)return "0 "+label.toLowerCase()+" discovered.";const heading=entries.length+" "+label.toLowerCase()+" discovered.";return heading+"\
+ const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r
+");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="localcast-ai-usage-analytics-"+lastAnalyticsReport.period_days+"d.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ announceStatus("analytics-status","Privacy-safe aggregate CSV export created; no viewer or chat content is included.");
+};
+$("analytics-enabled").onchange=async()=>{
+ const control=$("analytics-enabled"),submitted=control.checked;
+ if(analyticsSaving||analyticsLoading||analyticsDeleting){if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;return}
+ let saveRequestSubmitted=false,needsReadBack=false;
+ analyticsSaving=true;control.dataset.saving="true";renderAnalyticsControlState();
+ try{
+  if(savedAnalyticsEnabled===null){throw new Error("The saved analytics preference baseline is unavailable. Refresh analytics before changing this setting.");}
+  const request=api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted,expected_values:{usage_analytics_enabled:savedAnalyticsEnabled}})});
+   saveRequestSubmitted=true;
+   const result=await request;
+  if(!result||result.saved!==true||!result.settings||result.settings.usage_analytics_enabled!==submitted||!validateSingleSettingApplyAcknowledgement(result,"usage_analytics_enabled","next_analytics_sample","Controls collection at the next analytics/inference sample; it does not change existing records."))throw new Error("The server did not confirm the requested analytics preference and its exact apply metadata.");
+  savedAnalyticsEnabled=submitted;
+  announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The setting is consumed at the next analytics/inference sample; existing records are unchanged.");
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
+  if(saveRequestSubmitted&&error.status===409){
+   savedAnalyticsEnabled=null;needsReadBack=true;
+   announceStatus("analytics-status","The analytics preference changed in another editor. This stale save was rejected; refreshing the canonical preference before you try again.");
+  }else if(saveRequestSubmitted){
+   savedAnalyticsEnabled=null;control.checked=submitted;needsReadBack=true;
+   announceStatus("analytics-status","Analytics preference acknowledgement is uncertain: "+error.message+" Reading the canonical analytics preference before advising whether to retry.");
+  }else{
+   if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;
+   announceStatus("analytics-status","Analytics preference save was not submitted: "+error.message+" The previous saved value is retained.");
+  }
+ }finally{
+  analyticsSaving=false;control.dataset.saving="false";renderAnalyticsControlState();
+ }
+ if(needsReadBack){
+  const refreshed=await refreshAnalytics();
+  if(refreshed){
+   const matches=savedAnalyticsEnabled===submitted;
+   announceStatus("analytics-status",matches
+    ?"Analytics preference reconciled: the canonical saved value matches the submitted "+(submitted?"enabled":"disabled")+" choice. The report and saved baseline have been refreshed."
+    :"Analytics preference reconciled: the canonical saved value differs from the submitted choice. The checkbox now shows the saved server value; review it before making another change.");
+  }else{
+   savedAnalyticsEnabled=null;
+   announceStatus("analytics-status","Analytics preference outcome remains unknown because canonical read-back failed. The checkbox is not a verified saved value; refresh analytics successfully before changing the preference or retrying.");
+  }
+ }
+};
+$("analytics-delete").onclick=async()=>{
+ if(analyticsDeleting||analyticsLoading||analyticsSaving)return;
+ const confirmation=window.prompt("Type DELETE ANALYTICS to permanently delete the stored aggregate history.");
+ if(confirmation!=="DELETE ANALYTICS")return;
+ analyticsDeleting=true;
+ const panel=$("system-usage-and-performance-analytics");
+ renderAnalyticsControlState();
+ announceStatus("analytics-status","Deleting aggregate analytics history…");
+ let requestSubmitted=false,deleted=false,deleteOutcomeUnknown=false,deleteError="";
+ try{
+  
+  const deletePromise=api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});
+  requestSubmitted=true;
+  const result=await deletePromise;
+  if(result?.deleted!==true)throw new Error("The server did not confirm analytics history deletion.");
+  deleted=true;
+  announceStatus("analytics-status","Analytics history deletion confirmed. Refreshing the report…");
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  deleteError=error.message;
+  deleteOutcomeUnknown=requestSubmitted;
+  announceStatus("analytics-status",requestSubmitted?"Analytics history deletion is unconfirmed: "+error.message+" The server may have completed deletion before the response failed. Refreshing the report to inspect the current state…":"Analytics history deletion was not submitted: "+error.message+" No deletion request was sent.");
+ }
+ finally{
+  analyticsDeleting=false;renderAnalyticsControlState();
+ }
+ if(deleted||deleteOutcomeUnknown){
+   // A confirmed or uncertain deletion invalidates the previous report and its export source.
+  // If the request reached the server, the old report may no longer represent retained history.
+  lastAnalyticsReport=null;
+  $("analytics-totals")?.replaceChildren();
+  const daily=$("analytics-daily");if(daily){daily.textContent=deleted?"Analytics history was deleted. Refresh to load the current report.":"Analytics deletion outcome is unconfirmed. Refresh to load the current report; the previous report is no longer available for export.";daily.className="empty-state"}
+  const emptyState=$("analytics-empty-state");if(emptyState){emptyState.hidden=true;emptyState.replaceChildren()}
+  const refreshed=await refreshAnalytics();
+  if(deleted)announceStatus("analytics-status",refreshed?"Analytics history deletion confirmed. The report has been refreshed; review the current totals and enabled preference.":"Analytics history deletion confirmed by the server, but the follow-up report could not be loaded. The deletion remains confirmed; refresh analytics to inspect the current totals and enabled preference.");
+  else announceStatus("analytics-status",refreshed?"Deletion response was lost or invalid ("+deleteError+"). The analytics report has been refreshed; inspect its current totals and enabled state before retrying.":"Deletion response was lost or invalid ("+deleteError+"), and the follow-up report could not be loaded. The deletion outcome remains unknown; refresh analytics before retrying.");
+ }
+};
+
+function formatDiscoveredEntries(result,field,label){if(!result||result.status!=="ok")return label+" unavailable. "+(result?.error||"Connect to Streamer.bot and refresh capabilities.");const entries=Array.isArray(result[field])?result[field]:[];if(!entries.length)return "0 "+label.toLowerCase()+" discovered.";const heading=entries.length+" "+label.toLowerCase()+" discovered.";return heading+"\
 \
 "+entries.map((item,index)=>{const title=item.name||item.eventName||item.id||("Entry "+(index+1));return title+"\
 "+JSON.stringify(item,null,2)}).join("\
