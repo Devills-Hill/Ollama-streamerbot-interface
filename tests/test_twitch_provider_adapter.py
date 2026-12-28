@@ -2599,6 +2599,56 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-overflow")["status"], "unfulfilled")
 
+    def test_overflow_recovery_stops_mid_page_without_advancing_cursor(self):
+        with tempfile.TemporaryDirectory() as root:
+            now = int(datetime.now().timestamp())
+            stop = threading.Event()
+            received = []
+
+            def receive(event):
+                received.append(event)
+                stop.set()
+
+            adapter = self.make_adapter(root, callback=receive, broadcaster_user_id="123")
+            adapter._redemption_reconcile_stop = stop
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {
+                    "pending_admission_overflow_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": 1,
+                    },
+                    "pending_admission_overflow_first_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": now,
+                    },
+                    "pending_admission_overflow_last_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": now,
+                    },
+                }
+            }
+            adapter.list_custom_rewards = Mock(return_value=[
+                {"id": "456", "title": "Bonus", "cost": 100, "prompt": ""}
+            ])
+
+            def redemption(identity):
+                return {
+                    "id": identity, "user_id": "12345", "reward_title": "Bonus",
+                    "reward_prompt": "", "reward_cost": 100, "user_login": "viewer",
+                    "user_name": "Viewer", "user_input": "",
+                    "redeemed_at": datetime.now().astimezone().isoformat(),
+                }
+
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [redemption("first"), redemption("second")],
+                "next_cursor": "next-page",
+            })
+            result = adapter.recover_overflowed_reward_redemptions()
+
+            self.assertEqual([event.data["redemption_id"] for event in received], ["first"])
+            self.assertTrue(result["partial"])
+            self.assertIn("shutdown_requested", result["partial_reasons"])
+            adapter._websocket.set_redemption_recovery_progress.assert_not_called()
+            adapter.list_custom_reward_redemptions_page.assert_called_once()
+
     def test_overflow_recovery_follows_bounded_helix_cursor_pages(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
