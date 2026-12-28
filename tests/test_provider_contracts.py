@@ -201,8 +201,8 @@ class ProviderContractTests(unittest.TestCase):
         self.assertEqual(message.reply_channel_id, "123456")
         with self.assertRaises(ValueError):
             OutboundMessage("twitch", "hello", reply_parent_message_id="")
-        with self.assertRaises(ValueError):
-            OutboundMessage("twitch", "hello", reply_parent_message_id="parent-only")
+        legacy = OutboundMessage("twitch", "hello", reply_parent_message_id="parent-only")
+        self.assertIsNone(legacy.reply_channel_id)
         with self.assertRaises(ValueError):
             OutboundMessage("twitch", "hello", reply_channel_id="channel-only")
 
