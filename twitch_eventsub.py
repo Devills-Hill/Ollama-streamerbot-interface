@@ -3516,24 +3516,6 @@ class TwitchEventSubWebSocketClient:
                     "result": result, "attempt": attempt, "reason": reason,
                     "at": float(at), "recorded_at": float(recorded_at), "duration_ms": float(duration),
                 })
-            self._connection_history = validated
-            self._connection_transition_count = min(transition_count, 2**31 - 1)
-            self._notification_admitted = loaded_metrics["admitted"]
-            self._notification_rejected = loaded_metrics["rejected"]
-            self._notification_callback_errors = loaded_metrics["callback_errors"]
-            self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
-            self._notification_pending_admission_overflow = loaded_metrics["pending_admission_overflow"]
-            self._notification_pending_admission_overflow_by_type = validated_overflow_by_type
-            self._notification_pending_admission_overflow_first_seen_by_type = validated_overflow_first_seen
-            self._notification_pending_admission_overflow_last_seen_by_type = validated_overflow_last_seen
-            self._notification_persisted_fingerprints = OrderedDict(
-                (fingerprint, None) for fingerprint in validated_fingerprints
-            )
-            self._notification_pending_admissions = OrderedDict(
-                (delivery_id, (event, fingerprint))
-                for delivery_id, event, fingerprint in validated_pending_admissions
-            )
-            self._redemption_recovery_progress = validated_recovery_progress
             required_history = document.get("required_chat_recovery_history", []) if schema_version >= 8 else []
             if not isinstance(required_history, list) or len(required_history) > 32:
                 raise ValueError("invalid_document")
@@ -3556,6 +3538,24 @@ class TwitchEventSubWebSocketClient:
                     "result": outcome, "recorded_at": float(recorded_at),
                     "duration_ms": float(duration), "attempt": attempt,
                 })
+            self._connection_history = validated
+            self._connection_transition_count = min(transition_count, 2**31 - 1)
+            self._notification_admitted = loaded_metrics["admitted"]
+            self._notification_rejected = loaded_metrics["rejected"]
+            self._notification_callback_errors = loaded_metrics["callback_errors"]
+            self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
+            self._notification_pending_admission_overflow = loaded_metrics["pending_admission_overflow"]
+            self._notification_pending_admission_overflow_by_type = validated_overflow_by_type
+            self._notification_pending_admission_overflow_first_seen_by_type = validated_overflow_first_seen
+            self._notification_pending_admission_overflow_last_seen_by_type = validated_overflow_last_seen
+            self._notification_persisted_fingerprints = OrderedDict(
+                (fingerprint, None) for fingerprint in validated_fingerprints
+            )
+            self._notification_pending_admissions = OrderedDict(
+                (delivery_id, (event, fingerprint))
+                for delivery_id, event, fingerprint in validated_pending_admissions
+            )
+            self._redemption_recovery_progress = validated_recovery_progress
             self._optional_recovery_history_archive = validated_recovery_history
             self._required_chat_recovery_history = validated_required_history
             # Rehydrate the session-facing window from durable records too.
