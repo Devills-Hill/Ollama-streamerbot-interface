@@ -546,6 +546,40 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(arguments["firstArgument"], "")
         self.assertEqual(arguments["lastArgument"], "")
 
+    def test_chat_command_parses_quoted_arguments_as_single_tokens(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-quoted-arguments",
+            data={"text": '!song play "Daft Punk" "Discovery Album"'},
+        )
+        matches = router.route(event, [
+            action("quoted", "chat.command", config={
+                "command": "!song", "minimum_arguments": 3,
+                "maximum_arguments": 3, "argument_index": 1,
+                "argument_equals": "Daft Punk",
+            }),
+        ])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments.snapshot()
+        self.assertEqual(args["argumentTokens"], ["play", "Daft Punk", "Discovery Album"])
+        self.assertEqual(args["argumentCount"], 3)
+        self.assertEqual(args["firstArgument"], "play")
+        self.assertEqual(args["lastArgument"], "Discovery Album")
+
+    def test_chat_command_rejects_unterminated_quoted_arguments(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="viewer-1", occurred_at=None,
+            delivery_id="command-malformed-quotes",
+            data={"text": '!song play "Daft Punk'},
+        )
+        self.assertEqual(router.route(event, [
+            action("malformed", "chat.command", config={"command": "!song"}),
+        ]), [])
+
     def test_chat_command_argument_count_and_position_filters(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
