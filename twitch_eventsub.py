@@ -1020,7 +1020,9 @@ def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user
             data["slot_id"] = slot_id
 
         state = event["state"]
-        if state is not None and state not in {"invited", "accepted", "backstage", "live", "removed"}:
+        if state is not None and (
+                not isinstance(state, str)
+                or state not in {"invited", "accepted", "backstage", "live", "removed"}):
             raise TwitchEventSubError("EventSub Guest Star guest state is invalid.")
         if state is not None:
             data["state"] = state
