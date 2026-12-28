@@ -79,6 +79,71 @@ class TwitchHelixTests(unittest.TestCase):
         self.session = FakeSession(self.response)
         self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
 
+    def _charity_campaign(self, **overrides):
+        campaign = {
+            "id": "campaign-1", "broadcaster_id": "123",
+            "broadcaster_login": "streamer", "broadcaster_name": "Streamer",
+            "charity_name": "Example Charity", "charity_description": "A good cause",
+            "charity_logo": "https://cdn.example/logo.png",
+            "charity_website": "https://charity.example/",
+            "current_amount": {"value": 12345, "decimal_places": 2, "currency": "EUR"},
+            "target_amount": {"value": 50000, "decimal_places": 2, "currency": "EUR"},
+        }
+        campaign.update(overrides)
+        return campaign
+
+    def test_get_charity_campaign_preserves_minor_units_and_currency(self):
+        self.session.response = FakeResponse(payload={"data": [self._charity_campaign()]})
+        campaign = self.client.get_charity_campaign("123", "broadcaster-token")
+        self.assertEqual(campaign["current_amount"], {
+            "value": 12345, "decimal_places": 2, "currency": "EUR",
+        })
+        self.assertEqual(campaign["target_amount"]["value"], 50000)
+        url, kwargs = self.session.calls[-1]
+        self.assertEqual(url, "https://api.twitch.tv/helix/charity/campaigns")
+        self.assertEqual(kwargs["params"], [("broadcaster_id", "123")])
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertTrue(self.session.response.closed)
+
+    def test_get_charity_campaign_returns_none_when_no_campaign_is_active(self):
+        self.session.response = FakeResponse(payload={"data": []})
+        self.assertIsNone(self.client.get_charity_campaign("123", "broadcaster-token"))
+
+    def test_get_charity_campaign_rejects_invalid_campaign_fields(self):
+        invalid = (
+            {"broadcaster_id": "999"},
+            {"current_amount": {"value": True, "decimal_places": 2, "currency": "EUR"}},
+            {"target_amount": {"value": -1, "decimal_places": 2, "currency": "EUR"}},
+            {"current_amount": {"value": 100, "decimal_places": 2, "currency": "eur"}},
+            {"charity_logo": "http://cdn.example/logo.png"},
+            {"charity_website": "https://user:pass@charity.example/"},
+            {"charity_name": "bad\\x01name"},
+        )
+        for changes in invalid:
+            campaign = self._charity_campaign(**changes)
+            self.session.response = FakeResponse(payload={"data": [campaign]})
+            with self.subTest(changes=changes), self.assertRaises(TwitchHelixRequestError):
+                self.client.get_charity_campaign("123", "broadcaster-token")
+
+    def test_get_charity_campaign_maps_provider_authorization_and_rate_limits(self):
+        for status, error in (
+            (401, TwitchHelixAuthenticationError),
+            (403, TwitchHelixAuthorizationError),
+            (429, TwitchHelixRateLimitError),
+            (503, TwitchHelixTransientError),
+        ):
+            self.session.response = FakeResponse(status=status)
+            with self.subTest(status=status), self.assertRaises(error):
+                self.client.get_charity_campaign("123", "broadcaster-token")
+            self.assertTrue(self.session.response.closed)
+
+    def test_get_charity_campaign_validates_identity_and_token_before_request(self):
+        before = len(self.session.calls)
+        for broadcaster_id, token in (("bad-id", "token"), ("123", ""), ("123", "bad\\ntoken")):
+            with self.subTest(broadcaster_id=broadcaster_id), self.assertRaises(ValueError):
+                self.client.get_charity_campaign(broadcaster_id, token)
+        self.assertEqual(len(self.session.calls), before)
+
     def test_user_lookup_rejects_invalid_login_and_id_before_token_access(self):
         for kwargs in (
             {"logins": ["bad login"]}, {"logins": ["x" * 26]},
