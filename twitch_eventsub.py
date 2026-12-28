@@ -5529,10 +5529,99 @@ class TwitchEventSubWebSocketClient:
                 "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
             )
             self.broadcaster_subscriptions_error = ""
+    def _subscribe(self, session_id):
+        # Publish the new generation and reset all session-scoped observations
+        # as one transaction. Retry APIs and diagnostics use this same lock,
+        # so they cannot observe a new generation paired with stale session data.
+        with self._notification_lock, self._status_lock:
+            self._session_generation += 1
+            session_generation = self._session_generation
+            self._session_id = session_id
+            self._session_ready = False
+            # Invalidate the previous session before attempting any work. Even
+            # required-chat failure must not leave stale capabilities advertised.
+            self.optional_subscription_status = {}
+            self._optional_retry_state = {}
+            self._optional_retry_family_cursor = ""
+            # A manual wakeup belongs to the retired session's retry registry.
+            # Clear it under the same lock used by the serve loop when consuming
+            # wakeups so it cannot leak into the replacement session.
+            self._optional_retry_wakeup.clear()
+            # Registrations belong to one EventSub session only. Retaining
+            # an old registry can make the new scheduler retry contracts that
+            # are no longer configured (or whose client belongs to the old session).
+            self._optional_subscription_specs = {}
+            self.required_subscription_status = {"status": "enabled", "reason": ""}
+            self._required_chat_spec = None
+            self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
+            self._subscription_revocations = []
+            self._optional_recovery_history = []
+            self._required_chat_recovery_history = []
+            self.broadcaster_subscriptions_status = (
+                "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
+            )
+            self.broadcaster_subscriptions_error = ""
         # Chat is the required transport subscription. Optional event families
         # are isolated so one missing scope/unsupported type cannot prevent
         # unrelated subscriptions from being attempted on this session.
+        self._set_state("subscribing", "Confirming the required Twitch channel.chat.message subscription.")
         reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
+        if callable(reconcile):
+            desired_chat = build_chat_message_subscription(
+                broadcaster_user_id=self.broadcaster_user_id,
+                bot_user_id=self.bot_user_id, session_id=session_id,
+            )
+            with self._status_lock:
+                if (self._session_id != session_id
+                        or self._session_generation != session_generation
+                        or self._stop.is_set()):
+                    return {}
+                self._required_chat_spec = copy.deepcopy(desired_chat)
+            if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
+                reconciliation = reconcile(
+                    [desired_chat], session_id=session_id, should_stop=self._stop.is_set,
+                )
+            else:
+                reconciliation = reconcile([desired_chat], session_id=session_id)
+            if not self._session_matches(session_id, session_generation):
+                return {}
+            if reconciliation.get("missing"):
+                raise TwitchEventSubError(
+                    "The required Twitch chat subscription remains missing after reconciliation."
+                )
+            confirmed = reconciliation.get("matched") or reconciliation.get("created")
+            if not isinstance(confirmed, list) or len(confirmed) != 1:
+                raise TwitchEventSubError(
+                    "The required Twitch chat subscription was not confirmed."
+                )
+            result = {
+                "subscription_id": confirmed[0]["subscription_id"],
+                "status": "enabled", "session_id": session_id,
+                "type": CHAT_MESSAGE_TYPE,
+            }
+        else:
+            # Keep protocol test doubles and older injected adapters compatible;
+            # the production subscription client always uses reconciliation.
+            result = self.subscription_client.subscribe_chat_messages(
+                broadcaster_user_id=self.broadcaster_user_id,
+                bot_user_id=self.bot_user_id, session_id=session_id,
+            )
+        if not self._session_matches(session_id, session_generation):
+            return result
+        self._set_state("subscribing", "Required Twitch chat subscription confirmed; reconciling optional event subscriptions.")
+        self._subscribe_optional(
+            "chat_notifications", None, result,
+            reconciliation_client=self.subscription_client,
+            desired_specs=[build_chat_notification_subscription(
+                broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id, session_id=session_id,
+            )], broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id,
+            session_id=session_id, expected_session_generation=session_generation,
+        )
+        if self._stop.is_set():
+            return result
+        common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
+        self._subscribe_optional(
+            "stream_lifecycle",
         if callable(reconcile):
             desired_chat = build_chat_message_subscription(
                 broadcaster_user_id=self.broadcaster_user_id,
