@@ -5894,6 +5894,17 @@ class TwitchEventSubWebSocketClient:
                     }
             raise
         except Exception as exc:
+            # A late failure from a retired provider request has no authority
+            # over the replacement session. Fence it before invoking even the
+            # injected telemetry clock, not only before publishing retry state.
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+                current_retry = self._required_chat_retry_state
+                if (type(current_retry) is not dict
+                        or current_retry.get("_claim_token") is not retry_claim):
+                    return
             # Provider timeouts, rate limits and temporary Helix failures are
             # isolated to this contract; do not tear down the healthy socket.
             try:
