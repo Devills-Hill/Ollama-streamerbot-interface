@@ -1831,11 +1831,26 @@ class NativeTwitchProviderAdapter:
             self._disconnect_locked()
 
     def _disconnect_locked(self) -> None:
-        self._stop_redemption_reconciliation()
-        if self._websocket is not None and not self._websocket.stop():
-            # Keep the lifecycle reporter attached while shutdown is incomplete;
-            # ProviderRegistry may retry disconnect after the worker exits.
-            raise RuntimeError("The Twitch EventSub worker did not stop cleanly.")
+        # Both workers belong to one provider lifecycle. Always attempt both
+        # shutdowns, even if one worker times out or raises during cleanup.
+        shutdown_errors = []
+        try:
+            self._stop_redemption_reconciliation()
+        except BaseException as exc:
+            shutdown_errors.append(exc)
+        try:
+            if self._websocket is not None and not self._websocket.stop():
+                shutdown_errors.append(
+                    RuntimeError("The Twitch EventSub worker did not stop cleanly.")
+                )
+        except BaseException as exc:
+            shutdown_errors.append(exc)
+        if shutdown_errors:
+            # Keep the lifecycle reporter attached while any shutdown remains
+            # incomplete; ProviderRegistry can retry the whole operation.
+            raise RuntimeError(
+                "One or more Twitch provider workers did not stop cleanly."
+            ) from shutdown_errors[0]
         reporter = self._lifecycle_reporter
         self._lifecycle_reporter = None
         if reporter is not None:
