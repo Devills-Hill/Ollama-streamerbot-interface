@@ -918,8 +918,7 @@ async function exportProfileBackup(){
       ||snapshot.profile_count!==snapshot.profiles.length||snapshot.profiles.length>500)
    throw new Error("The server returned an invalid profile backup.");
   const safeProfiles=snapshot.profiles.map(profile=>({...profile,enabled:false}));
-  const digestBuffer=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(StreamerbotProfileBackup.canonicalJson(safeProfiles)));
-  const digest=Array.from(new Uint8Array(digestBuffer),byte=>byte.toString(16).padStart(2,"0")).join("");
+  const digest=await StreamerbotProfileBackup.digestProfiles(safeProfiles);
   const payload={format:"streamerbot-ai.commands-redeems",schema_version:2,
    exported_at:new Date().toISOString(),integrity:{algorithm:"SHA-256",scope:"canonical-profiles-json",digest},profiles:safeProfiles};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
@@ -947,9 +946,9 @@ async function importProfileBackup(file){
    status("Import failed: the backup integrity record is missing or malformed.");return;
   }
   try{
-   const actualBuffer=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(StreamerbotProfileBackup.canonicalJson(drafts)));
-   const actual=Array.from(new Uint8Array(actualBuffer),byte=>byte.toString(16).padStart(2,"0")).join("");
-   if(actual!==payload.integrity.digest){status("Import failed: the backup checksum does not match. The file may be damaged or modified.");return;}
+   if(!await StreamerbotProfileBackup.verifyProfiles(drafts,payload.integrity)){
+    status("Import failed: the backup checksum does not match. The file may be damaged or modified.");return;
+   }
   }catch(_error){status("Import failed: this browser cannot verify SHA-256 backups.");return;}
  }
  if(!drafts.length){status("The backup contains no profiles.");return;}
