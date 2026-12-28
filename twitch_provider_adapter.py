@@ -214,11 +214,33 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 not isinstance(data.get(key), str) or not data[key].strip()
                 for key in ("source_broadcaster_user_login", "source_broadcaster_user_name")):
             raise ValueError("Normalized Twitch chat notice has incomplete source broadcaster identity.")
+        normalized_badges = []
+        if len(badges) > 100:
+            raise ValueError("Normalized Twitch chat notice has too many badges.")
+        for badge in badges:
+            if (not isinstance(badge.get("set_id"), str)
+                    or not badge["set_id"].strip() or len(badge["set_id"]) > 64
+                    or not isinstance(badge.get("id"), str)
+                    or not badge["id"].strip() or len(badge["id"]) > 64
+                    or not isinstance(badge.get("info", ""), str)
+                    or len(badge.get("info", "")) > 256):
+                raise ValueError("Normalized Twitch chat notice has invalid badge metadata.")
+            normalized_badges.append({
+                "set_id": badge["set_id"], "id": badge["id"],
+                "info": badge.get("info", ""),
+            })
+        color = data.get("color")
+        if (color is not None and (not isinstance(color, str) or len(color) > 16
+                or (color and (len(color) != 7 or not color.startswith("#")
+                    or any(char not in "0123456789abcdefABCDEF" for char in color[1:]))))):
+            raise ValueError("Normalized Twitch chat notice has invalid chatter color.")
         chatter = {
             "userId": data.get("chatter_user_id"),
             "userLogin": data.get("chatter_user_login"),
             "userName": data.get("chatter_user_name"),
             "isAnonymous": data.get("chatter_is_anonymous"),
+            "badges": normalized_badges,
+            "color": color,
         }
         chatter_identity = _runtime_actor_identity(event, data.get("chatter_user_id"))
         if chatter_identity is not None:
