@@ -788,6 +788,8 @@ class NativeDispatchService:
         broadcaster_id = context.get("channel")
         redemption_id = context.get("provider_redemption_id")
         status = context.get("status", context.get("reward_status"))
+        if type(status) is not str or status not in {"fulfilled", "canceled"}:
+            return False, "invalid_redemption_update"
         runtime_generation = context.get("runtime_generation")
         if (runtime_generation is not None
                 and (type(runtime_generation) is not int
