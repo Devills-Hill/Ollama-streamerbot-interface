@@ -240,6 +240,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "payload", "target_name": "size"}},
             {"id": "object-has-key", "type": "core.json.object-has-key", "enabled": True,
              "config": {"source_name": "payload", "key": "active", "target_name": "hasActive"}},
+            {"id": "object-rename", "type": "core.json.object-rename", "enabled": True,
+             "config": {"source_name": "payload", "key": "oldKey", "new_key": "newKey", "target_name": "renamed"}},
             {"id": "object-defaults", "type": "core.json.object-defaults", "enabled": True,
              "config": {"source_name": "profile", "defaults_name": "fallbacks", "target_name": "resolved"}},
             {"id": "object-merge", "type": "core.json.object-merge", "enabled": True,
