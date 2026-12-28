@@ -4496,6 +4496,42 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
 
+    def test_invalid_required_chat_history_does_not_partially_restore_state(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            path.write_text(json.dumps({
+                "schema_version": 8,
+                "transition_count": 12,
+                "records": [{
+                    "at": "2026-12-26T12:00:00+00:00", "from": "stopped",
+                    "to": "connected", "category": "recovered",
+                }],
+                "notification_metrics": {"admitted": 9, "rejected": 2},
+                "delivery_fingerprints": ["c" * 64],
+                "pending_notification_admissions": [{
+                    "delivery_id": "delivery-one",
+                    "event": {"data": {"message": "pending"}},
+                    "fingerprint": "d" * 64,
+                }],
+                "required_chat_recovery_history": [{
+                    "result": "not-a-valid-outcome", "recorded_at": 1.0,
+                    "duration_ms": 10.0, "attempt": 1,
+                }],
+            }), encoding="utf-8")
+            client = self.make_client(history_path=path)
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["connection_history"], [])
+            self.assertEqual(diagnostic["connection_transition_count"], 0)
+            self.assertEqual(diagnostic["notifications"]["admitted"], 0)
+            self.assertEqual(diagnostic["notifications"]["rejected"], 0)
+            self.assertEqual(diagnostic["notifications"]["pending_admissions"], 0)
+            self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
+            self.assertEqual(diagnostic["required_chat_recovery_history"], [])
+            self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+
     def test_connection_history_records_sanitized_state_categories(self):
         client = self.make_client()
         client._set_state("connecting", "private socket url and token")
