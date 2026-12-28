@@ -1,3 +1,7 @@
+## 2026-12-28 — Harden Twitch creator goals response validation
+
+- Creator goal records now require bounded integer progress values, safe text and IDs, and timezone-aware creation timestamps. Broadcaster tokens reject whitespace/control characters before network access. Added focused malformed-record and token tests; tests not executed.
+
 ## 2026-12-28 — Validate optional Channel Points reward runtime fields
 
 - Helix reward reads now validate nullable current-stream redemption counts and timezone-aware cooldown expiry timestamps rather than passing untrusted API values through. Added focused malformed-field and valid-null/UTC coverage; tests not executed.
