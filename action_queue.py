@@ -414,57 +414,57 @@ class ActionQueueScheduler:
                     try:
                         self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "running")
                     except BaseException:
-                        # A failed durable start transition must fail closed even
-                        # when the backend raises a process-control exception.
                         self._mark_journal_degraded()
                         raise
                 # Cancellation may arrive while the durable running transition is
-                # being committed. Recheck immediately before entering trusted code
-                # so a pre-execution cancellation cannot start external side effects.
+                # being committed. Recheck immediately before entering trusted code.
                 with self._condition:
                     cancelled_before_start = job.cancellation.is_set()
-                    if cancelled_before_start:
-                        job.status = "cancelled"
                 if not cancelled_before_start:
                     job.result = job.runner(job.cancellation)
                     result_status = getattr(job.result, "status", None)
                     execution_status = getattr(result_status, "value", result_status)
-                    # Cancellation and terminal-state publication share the
-                    # scheduler lock. A cancel request that wins this boundary
-                    # must not be reported as accepted after completion.
                     with self._condition:
                         if job.cancellation.is_set():
-                            job.status = "cancelled"
+                            terminal_status = "cancelled"
                         elif execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
-                            job.status = execution_status
-                            if execution_status != "completed":
-                                job.error = "Action execution did not complete successfully."
+                            terminal_status = execution_status
                         else:
-                            job.status = "completed"
+                            terminal_status = "completed"
+                else:
+                    terminal_status = "cancelled"
             except BaseException:
-                # Isolate failures raised by trusted runners, including
-                # SystemExit/KeyboardInterrupt, so one invocation cannot kill
-                # a queue worker and strand later jobs.
+                # Isolate failures raised by trusted runners, including process-control
+                # exceptions, so one invocation cannot strand later queue work.
                 with self._condition:
-                    job.status = "cancelled" if job.cancellation.is_set() else "failed"
-                    job.error = None if job.status == "cancelled" else "Action execution failed."
-            finally:
-                if self._invocation_journal is not None:
-                    try:
-                        self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, job.status)
-                    except BaseException:
-                        # A journal backend is trusted infrastructure, but even a fatal
-                        # backend exception must not bypass worker bookkeeping cleanup.
-                        # Runtime outcome is retained in memory and admission fails closed.
-                        self._mark_journal_degraded()
-                with self._condition:
-                    # Publish the terminal timestamp with queue bookkeeping so
-                    # snapshots cannot observe a terminal job without its finish time.
-                    job.finished_at = time.monotonic()
-                    queue.running.discard(job.job_id)
-                    if not job.allow_concurrent:
-                        self._active_serial_actions.discard(job.action_id)
-                    self._condition.notify_all()
+                    terminal_status = "cancelled" if job.cancellation.is_set() else "failed"
+            if terminal_status != "completed" and terminal_status != "cancelled":
+                terminal_error = "Action execution did not complete successfully."
+            elif terminal_status == "completed":
+                terminal_error = None
+            else:
+                terminal_error = None
+            # Reserve the terminal boundary before journal I/O. A concurrent cancel
+            # must not race a durable "completed" record and then rewrite memory to
+            # "cancelled" after that record has already been persisted.
+            with self._condition:
+                job.status = "finalizing"
+                job.error = terminal_error
+            if self._invocation_journal is not None:
+                try:
+                    self._invocation_journal.record(
+                        job.job_id, job.action_id, job.queue_id, terminal_status,
+                    )
+                except BaseException:
+                    # Keep the actual execution outcome but block new durable work.
+                    self._mark_journal_degraded()
+            with self._condition:
+                job.status = terminal_status
+                job.finished_at = time.monotonic()
+                queue.running.discard(job.job_id)
+                if not job.allow_concurrent:
+                    self._active_serial_actions.discard(job.action_id)
+                self._condition.notify_all()
 
     def update_progress(self, job_id: str, progress: dict[str, Any] | None) -> bool:
         if not isinstance(job_id, str) or not job_id or len(job_id) > MAX_JOB_ID_LENGTH:
@@ -691,7 +691,7 @@ class ActionQueueScheduler:
                 })
             jobs = []
             for job in self._jobs.values():
-                if job.status in {"pending", "running"} or include_completed:
+                if job.status in {"pending", "running", "finalizing"} or include_completed:
                     now = time.monotonic()
                     progress = dict(job.progress) if job.progress is not None else None
                     if progress is not None:
