@@ -5577,3 +5577,8 @@
 - Added focused resolver tests and updated `.env.example`. Tests not executed in this remote editing session.
 - Native Twitch redemption recovery now drains up to four durable-journal pages (4,096 records) per reconciliation cycle, while stopping on shutdown, failure, or lack of progress so large backlogs recover faster without unbounded work.
 - Added a focused regression test proving periodic reconciliation drains three durable-journal pages in one cycle and reports the aggregate recovered count.\n- Fixed Twitch EventSub recovery diagnostics to delegate session-readiness handling to the transport, preserving the real retained-notification count while reconnecting instead of incorrectly reporting an empty queue.\n
+
+### Twitch EventSub retained-notification draining
+- Periodic/manual EventSub recovery now drains up to four transport batches per cycle, aggregating successful admissions while preserving the transport's readiness and backpressure decisions.
+- Stops immediately on an empty queue, shutdown, no progress, or any non-batch continuation reason; recovery remains bounded even during large reconnect backlogs.
+- Added regression coverage for multi-batch draining and backpressure no-spin. Tests added, not executed.
