@@ -5622,3 +5622,8 @@
 ### Native Commands & Redeems safe-failure recovery workflow
 - The workspace API now includes the dispatch service's bounded (maximum 100), expiring safe-retry candidate metadata. The dashboard renders a dedicated recovery panel and lets operators requeue only deliveries already authorized by the service as failed before the output-handler boundary, using the existing authenticated retry endpoint. Candidate IDs remain scoped to this authenticated operator workflow; ambiguous post-handler failures are not offered for automatic retry.
 - Added focused dashboard/API contract tests in `tests/test_command_redeem_safe_retry_dashboard.py`. Tests and browser verification were not executed in this remote GitHub editing session.
+
+
+### Dispatch history to safe-recovery linkage
+- Safe-retry candidates now include the same truncated SHA-256 event fingerprint persisted by dispatch history (never the raw event ID in history). Matching profile history rows display a direct “Retry this delivery safely” action only when the live dispatch service still holds an unexpired pre-handler recovery grant. The existing server-side retry authorization remains the final gate.
+- Extended the focused dashboard contract test to cover fingerprint correlation and direct row actions. Tests/browser verification were not executed in this remote GitHub editing session.
