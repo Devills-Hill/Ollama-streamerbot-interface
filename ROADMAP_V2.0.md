@@ -1,3 +1,8 @@
+## 2026-12-28 — Verify EventSub reconnect backoff stability
+
+- Added a deterministic worker-level regression covering the complete backoff lifecycle: initial connection failure, a short-lived session retaining exponential backoff, and a session stable for 30+ seconds resetting the next retry delay.
+- Expected progression is asserted as 1s → 2s → 1s; test added but not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Stabilize EventSub reconnect backoff
 
 - EventSub no longer resets exponential reconnect backoff immediately after a successful welcome/reconciliation. Rapidly flapping sessions therefore retain their accumulated delay instead of retrying at the minimum interval forever.

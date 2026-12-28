@@ -3084,6 +3084,65 @@ class TwitchEventSubAdmissionRecoveryTests(unittest.TestCase):
         self.assertEqual(client.state, "stopped")
 
 
+class TwitchEventSubReconnectBackoffStabilityTests(unittest.TestCase):
+    def test_backoff_grows_for_flapping_sessions_and_resets_after_stability(self):
+        delays = []
+        clock = [0.0]
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.connect_count = 0
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=FakeSubscriptionClient(),
+                    on_event=lambda event: True,
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    clock=lambda: clock[0],
+                    sleeper=self._sleep,
+                )
+
+            def _sleep(self, delay):
+                delays.append(delay)
+                if len(delays) >= 3:
+                    self._stop.set()
+
+            def _connect(self, url):
+                self.connect_count += 1
+                if self.connect_count == 1:
+                    raise TwitchEventSubTransientError("initial connection failed")
+                return FakeSocket()
+
+            def _welcome(self, sock, **kwargs):
+                return ("session-" + str(self.connect_count), 10)
+
+            def _subscribe(self, session_id):
+                with self._status_lock:
+                    self._session_id = session_id
+                    self._session_generation += 1
+                    self._session_ready = True
+
+            def _session_is_ready(self, session_id, generation):
+                return True
+
+            def _set_state(self, state, detail="", **kwargs):
+                return True
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                # The first established session flaps before the stability
+                # threshold; the next remains up long enough to earn a reset.
+                clock[0] += 5.0 if self.serve_count == 1 else 31.0
+                raise TwitchEventSubTransientError("session transport failed")
+
+        client = Worker()
+        client._run()
+
+        self.assertEqual(delays, [1.0, 2.0, 1.0])
+        self.assertEqual(client.connect_count, 4)
+        self.assertEqual(client.serve_count, 2)
+
+
 class TwitchEventSubStopDuringBackoffTests(unittest.TestCase):
     def test_stop_during_reconnect_backoff_prevents_another_connection(self):
         states = []
