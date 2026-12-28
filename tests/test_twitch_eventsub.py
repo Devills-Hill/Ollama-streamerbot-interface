@@ -5230,14 +5230,14 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
 
     def test_notification_retry_stops_after_callback_requests_shutdown(self):
         client = self.make_client()
-        first = self.make_pending_event("first")
-        second = self.make_pending_event("second")
+        first = {"data": {"message": "first"}}
+        second = {"data": {"message": "second"}}
         client._notification_pending_admissions["first"] = (first, "fingerprint-first")
         client._notification_pending_admissions["second"] = (second, "fingerprint-second")
         calls = []
 
         def admit(event):
-            calls.append(event.data["message_id"])
+            calls.append(event["data"]["message"])
             client._stop.set()
             return True
 
