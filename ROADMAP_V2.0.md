@@ -6361,3 +6361,7 @@
 ### Native chat notification participant context
 - Chat notification mapping now exposes validated badge metadata and color directly on the `chatter` identity, matching the shape available on regular chat messages. Native Actions can filter or format subscription/announcement/raid notice chatter consistently without unpacking raw top-level EventSub fields.
 - Added propagation and malformed-metadata regression tests. Tests added; not executed in this remote GitHub editing session.
+
+### Native moderation event broadcaster context
+- Ban and unban runtime events now include a consistent `broadcaster` identity object alongside the affected `user` and acting `moderator`. Optional broadcaster login/display-name fields are validated when supplied; the authoritative broadcaster ID always comes from the normalized event channel.
+- Added regression coverage for both ban and unban mapping. Test added; not executed in this remote GitHub editing session.
