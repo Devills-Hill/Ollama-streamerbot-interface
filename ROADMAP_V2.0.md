@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce canonical array indexes in dotted event paths
+
+- Shared execution-value resolution now rejects leading-zero and signed array indexes (for example `01` and `+1`), matching the native Core object-path contract and avoiding multiple textual paths resolving to the same array element. Added focused regression coverage for valid and invalid forms.
+- Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Keep Core reference discovery retryable
 
 - Corrected the documentation browser's first-open failure path: a failed category discovery or initial search now clears its lazy-load marker, so closing and reopening the panel retries instead of leaving the browser permanently stuck in an error state.
