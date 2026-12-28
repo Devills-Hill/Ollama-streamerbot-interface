@@ -296,9 +296,10 @@ class TwitchRedemptionStatusStore:
             data["reconcile_pending"] = checkpoint
             if next_offset is not None and data["reconcile_cursors"].get(reward_id, 0) != next_offset:
                 cursors = data["reconcile_cursors"]
-                if reward_id not in cursors and len(cursors) >= 1000:
-                    # Keep the cursor map readable at its schema limit. Insertion
-                    # order makes the oldest untouched reward the eviction target.
+                # Reinsert updated cursors at the end so eviction follows
+                # least-recently-used reward activity, not first-ever discovery.
+                cursors.pop(reward_id, None)
+                if len(cursors) >= 1000:
                     cursors.pop(next(iter(cursors)))
                 cursors[reward_id] = next_offset
                 changed = True
