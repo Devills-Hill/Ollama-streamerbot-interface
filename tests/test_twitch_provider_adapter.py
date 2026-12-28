@@ -3904,6 +3904,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Follow")
         self.assertEqual(mapped["data"]["user"]["actor_id"], "viewer-1")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "follow-1")
 
 
@@ -3955,6 +3956,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["from_broadcaster"]["identity"]["account_id"], "channel-1")
         self.assertEqual(mapped["data"]["from_broadcaster"]["identity"]["actor_id"], "raider-1")
         self.assertEqual(mapped["data"]["to_broadcaster"]["actor_id"], "channel-1")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["viewers"], 42)
         self.assertEqual(mapped["delivery_id"], "raid-1")
     def test_subscription_variants_map_to_shared_native_trigger_contract(self):
