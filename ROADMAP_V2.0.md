@@ -4824,3 +4824,11 @@
 - Optional duration, cumulative, and streak month counters are type-checked and reject booleans, negative values, and non-integers.
 - The end event remains a subscriber event (including gift-state metadata) rather than being misattributed to the original gifter.
 - Added regression assertions for all lifecycle variants and malformed month counters. Tests added, not executed.
+
+
+## 2026-12-28 — Anonymous Twitch gifted-subscription normalization
+
+- Native `channel.subscription.gift` events now accept the provider's anonymous-gifter shape (`is_anonymous=true`, no user ID/login/name) without inventing a participant identity.
+- Anonymous gift events reject any exposed normalized gifter actor, suppress all gifter identity fields in the runtime action payload, and retain gift count/tier/lifecycle metadata.
+- Named gifts still require a usable gifter identity; non-gift subscription event identity requirements remain unchanged.
+- Added regression coverage for anonymous gift delivery and contradictory actor identity. Tests added, not executed.
