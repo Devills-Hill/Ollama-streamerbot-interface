@@ -6445,9 +6445,14 @@ void initialiseDashboardAccess();
  const refreshBulkControls=()=>{
   const action=selected();
   ["trigger","subaction"].forEach(kind=>{
-   const count=selectionSet(kind).size,has=Boolean(action&&count);
-   ["select-all","clear-selection","delete-selected","move-up-selected","move-down-selected","enable-selected","disable-selected","duplicate-selected"].forEach(operation=>{
-    const node=byId("actions-"+kind+"-"+operation);if(node)node.disabled=!action||(operation!=="select-all"&&operation!=="clear-selection"&&!has);
+   const ids=action?collectIds(kind==="trigger"?action.triggers:action.subactions,kind,[]):[];
+   const selection=selectionSet(kind),count=selection.size,total=ids.length;
+   const allSelected=total>0&&ids.every(id=>selection.has(id));
+   const selectAll=byId("actions-"+kind+"-select-all"),clear=byId("actions-"+kind+"-clear-selection");
+   if(selectAll){selectAll.disabled=!action||total===0||allSelected;selectAll.textContent="Select all ("+total+")";}
+   if(clear){clear.disabled=!action||count===0;clear.textContent="Clear selection ("+count+")";}
+   ["delete-selected","move-up-selected","move-down-selected","enable-selected","disable-selected","duplicate-selected"].forEach(operation=>{
+    const node=byId("actions-"+kind+"-"+operation);if(node)node.disabled=!action||count===0;
    });
   });
  };
