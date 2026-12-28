@@ -2242,6 +2242,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.variables.to-argument", variable_to_argument)
     registry.register("core.arguments.to-variable", argument_to_variable)
+    registry.register("core.arguments.get-or-empty", argument_get_or_empty)
     registry.register("core.arguments.get-or-default", argument_get_or_default)
     registry.register("core.arguments.to-variable", argument_copy_to_variable)
     registry.register("core.arguments.get-type", argument_type)
