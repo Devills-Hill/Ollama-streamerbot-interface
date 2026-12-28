@@ -794,3 +794,38 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
 .eventsub-import-notice--success{border-left-color:var(--success-color,#36b37e)}
 .eventsub-import-notice--warning{border-left-color:var(--warning-color,#e0a12f)}
 .eventsub-import-notice--error{border-left-color:var(--danger-color,#e05b65)}
+
+/* Native Actions workbench — compact two-pane layout modelled on the reference editor. */
+#actions-editor{overflow:hidden}
+#actions-editor .actions-workbench{grid-template-columns:minmax(420px,1fr) minmax(520px,1.08fr)!important;align-items:stretch}
+#actions-editor .actions-workbench>section,#actions-editor .actions-workbench-detail>section{min-width:0;background:#202020;border:1px solid #3a3a3a;border-radius:8px;box-shadow:none;padding:12px}
+#actions-editor .actions-workbench-detail{grid-template-rows:minmax(220px,.9fr) minmax(360px,1.1fr)!important}
+#actions-editor .actions-workbench h3{margin:0 0 8px;color:#f1f1f1;font-size:.88rem}
+#actions-editor .actions-workbench p.muted{margin:0 0 8px;font-size:.74rem;color:#aaa}
+#actions-editor #actions-search,#actions-editor #actions-trigger-search{width:100%;min-width:0}
+#actions-editor .actions-list-header,.native-action-list-row{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(54px,.52fr) minmax(58px,.58fr) minmax(54px,.48fr) minmax(70px,.7fr);gap:8px;align-items:center}
+#actions-editor .actions-list-header{position:sticky;top:0;z-index:2;padding:8px 10px;background:#292929;border:1px solid #454545;color:#ddd;font-size:.7rem;font-weight:800}
+#actions-editor .actions-list{max-height:560px;overflow:auto;border:1px solid #414141;border-top:0;background:#1b1b1b}
+#actions-editor .native-action-group-heading{position:sticky;top:0;z-index:1;padding:5px 7px;background:#303030;border-bottom:1px solid #484848}
+#actions-editor .native-action-group-heading>button{min-height:28px;padding:4px 7px;background:transparent;border:0;box-shadow:none;color:#eee;text-align:left;font-size:.75rem}
+#actions-editor .native-action-group-heading>button:not(:first-child){flex:0 0 28px!important;color:#aaa}
+#actions-editor .native-action-list-row{min-height:31px;padding:3px 8px;border-bottom:1px solid #303030;color:#e5e5e5;font-size:.76rem}
+#actions-editor .native-action-list-row:hover{background:#292929}
+#actions-editor .native-action-list-row.is-selected{background:#303b48;box-shadow:inset 3px 0 #4e9bd7}
+#actions-editor .native-action-name-cell{display:flex;align-items:center;gap:7px;min-width:0}
+#actions-editor .native-action-name-cell input{width:14px;min-width:14px;margin:0}
+#actions-editor .native-action-drag-handle{color:#858585;cursor:grab;user-select:none;font-size:.8rem}
+#actions-editor .native-action-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 2px;background:transparent;border:0;box-shadow:none;color:#eee;text-align:left;font-size:.76rem;font-weight:500}
+#actions-editor .native-action-name:hover:not(:disabled){background:transparent;box-shadow:none;text-decoration:underline}
+#actions-editor .native-action-enabled.is-enabled{color:#c5e8d1}
+#actions-editor .native-action-enabled.is-disabled{color:#d98b8b}
+#actions-editor .native-action-options,#actions-editor .native-action-count,#actions-editor .native-action-queue{color:#c7c7c7;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#actions-editor #actions-triggers{display:grid;gap:6px;max-height:260px;overflow:auto}
+#actions-editor #actions-triggers>div{background:#242424;border-color:#444!important;border-radius:4px;padding:8px!important}
+#actions-editor #actions-triggers>div>strong{font-size:.77rem;color:#eee}
+#actions-editor .native-subaction-row{background:#242424;border-color:#444!important;border-radius:4px}
+#actions-editor .native-subaction-heading{font-size:.78rem;color:#eee}
+#actions-editor .actions-workbench input,#actions-editor .actions-workbench select{border-radius:4px;background:#292929;border-color:#484848;font-size:.78rem}
+#actions-editor .actions-workbench button{border-radius:4px;font-size:.74rem}
+@media(max-width:1050px){#actions-editor .actions-workbench{grid-template-columns:minmax(0,1fr)!important}#actions-editor .actions-workbench-detail{grid-template-rows:auto auto!important}}
+@media(max-width:560px){#actions-editor .actions-list-header,.native-action-list-row{grid-template-columns:minmax(0,1.5fr) 44px 48px 40px 58px;gap:5px;font-size:.68rem}#actions-editor .native-action-name{font-size:.68rem}#actions-editor .native-action-drag-handle{display:none}}
