@@ -187,3 +187,19 @@ test("reordering a trigger restores focus to that trigger", () => {
   assert.ok(triggerEditor.includes("requestAnimationFrame"),
     "trigger focus restoration must wait until after rerender");
 });
+
+test("trigger headings support keyboard reordering with focus retention", () => {
+  const triggerStart = dashboard.indexOf("a.triggers.forEach((trigger,index)=>");
+  const triggerEnd = dashboard.indexOf("const renderSteps=", triggerStart);
+  const triggerEditor = triggerStart >= 0 && triggerEnd > triggerStart
+    ? dashboard.slice(triggerStart, triggerEnd)
+    : "";
+  assert.ok(triggerEditor.includes('heading.setAttribute("aria-keyshortcuts","ArrowUp ArrowDown")'),
+    "trigger heading must advertise supported reorder shortcuts");
+  assert.ok(triggerEditor.includes('event.key!=="ArrowUp"&&event.key!=="ArrowDown"'),
+    "trigger heading must handle ArrowUp and ArrowDown");
+  assert.ok(triggerEditor.includes("a.triggers[destination]"),
+    "keyboard movement must reorder the trigger list");
+  assert.ok(triggerEditor.includes("dataset.triggerId===trigger.id") && triggerEditor.includes("?.focus()"),
+    "keyboard movement must restore focus to the moved trigger");
+});
