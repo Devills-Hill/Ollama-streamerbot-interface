@@ -7015,3 +7015,39 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
         ):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 normalized_twitch_event_to_runtime(self.make_event(**overrides))
+
+
+    def test_periodic_reconciliation_retries_durable_journal_and_reports_degraded_health(self):
+        for pending, expected_state in ((0, "healthy"), (2, "degraded")):
+            with self.subTest(pending=pending), tempfile.TemporaryDirectory() as root:
+                adapter = self.make_adapter(root, broadcaster_user_id="123")
+                calls = []
+                adapter.retry_pending_redemption_recovery = lambda: {
+                    "pending": pending, "recovered": 1, "failed": pending,
+                }
+                adapter.recover_overflowed_reward_redemptions = lambda: {
+                    "reason": "completed", "checked": 0, "recovered": 0,
+                }
+                adapter.retry_pending_eventsub_deliveries = lambda: {
+                    "reason": "completed", "pending": 0, "retried": 0,
+                }
+                adapter.reconcile_reward_redemptions = lambda: {
+                    "checked": 0, "reconciled": 0,
+                }
+                original_retry = adapter.retry_pending_redemption_recovery
+
+                def record_retry():
+                    calls.append("durable")
+                    return original_retry()
+
+                adapter.retry_pending_redemption_recovery = record_retry
+                adapter.on_status = lambda _status, _detail=None: adapter._redemption_reconcile_stop.set()
+                adapter._run_redemption_reconciliation()
+
+                self.assertEqual(calls, ["durable"])
+                self.assertEqual(adapter._redemption_reconcile_health["state"], expected_state)
+                result = adapter._redemption_reconcile_health["last_result"]
+                if pending:
+                    self.assertIn("durable_delivery_recovery", result["recovery_issues"])
+                else:
+                    self.assertNotIn("recovery_issues", result)
