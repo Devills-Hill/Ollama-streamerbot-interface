@@ -1,3 +1,10 @@
+## 2026-12-28 — Guard bulk redemption operations against stale queues
+
+- Bulk fulfil/cancel now captures the queue generation, broadcaster reward selection and queue status before processing.
+- It checks that context before and after each write and recovery request; if the user switches queues, remaining operations stop and stale responses cannot update the new view.
+- Final status, selection clearing and refresh only occur while the original queue remains active.
+- Updated dashboard script cache key. No browser tests executed.
+
 ## 2026-12-28 — Guard individual redemption actions against stale queue views
 
 - Fulfil/cancel operations now capture the queue-load generation and selected reward identity before writing.
