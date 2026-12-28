@@ -1,3 +1,8 @@
+## 2026-12-28 — Require canonical ASCII redemption timestamps
+
+- Durable Twitch redemption status validation now rejects non-ASCII timestamps as well as control characters and oversized values. EventSub timestamps are protocol text; accepting Unicode lookalikes or multibyte suffixes created inconsistent representations across ordering, persistence and reconciliation.
+- Added validation regressions for full-width numerals, emoji suffixes and newline input. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Bound delivery identities by encoded UTF-8 size
 
 - Provider delivery identities are now limited to 256 encoded UTF-8 bytes rather than 256 Unicode code points. This aligns admission with durable JSON/storage boundaries and prevents multibyte identifiers from passing validation only to exceed downstream byte limits.
