@@ -25,7 +25,7 @@ def _bounded_timeout(timeout: float) -> float:
     if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
             or timeout < 0 or (isinstance(timeout, float) and not math.isfinite(timeout))):
         raise ValueError("timeout must be a finite non-negative number.")
-    return float(min(timeout, threading.TIMEOUT_MAX))
+    return float(min(timeout, 60.0))
 
 
 class BoundedDispatchQueue:
