@@ -6423,3 +6423,7 @@
 ### Atomic Twitch chat send cooldown admission
 - `TwitchChatSender` now serializes the cooldown check and Helix send as one sender-scoped operation. Concurrent messages can no longer all pass the preflight check while the first request is in flight and then continue posting after that request establishes a 429 cooldown. Waiting sends re-check cooldown before any network request.
 - Added a threaded regression test that blocks the first POST, returns a 429 with `Retry-After`, and verifies the waiting second message is rejected by cooldown without a second HTTP request. Test added; not executed in this remote GitHub editing session.
+
+### Twitch 429 fallback cooldown
+- When Twitch explicitly rejects a chat send with HTTP 429 but omits valid `Retry-After` and `Ratelimit-Reset` timing, the sender now applies a one-second local cooldown. This avoids an immediate retry storm while keeping the fallback short; valid provider timing remains authoritative.
+- Updated regression coverage for malformed and unbounded timing headers to assert the bounded fallback and active cooldown. Test added; not executed in this remote GitHub editing session.
