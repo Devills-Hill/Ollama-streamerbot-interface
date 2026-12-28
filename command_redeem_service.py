@@ -758,10 +758,10 @@ class NativeDispatchService:
             "provider_delivery_id": provider_delivery_id.strip(),
             "provider_redemption_id": redemption_id,
             "user_id": redeemer_id,
-            "user": " ".join(redeemer_name.strip().split()),
+            "user": _normalize_untrusted_input(redeemer_name),
             "redeemer_user_id": redeemer_id,
             "redeemer_login": " ".join(redeemer_login.strip().split()),
-            "redeemer_display_name": " ".join(redeemer_name.strip().split()),
+            "redeemer_display_name": _normalize_untrusted_input(redeemer_name),
             "redeemed_at": redeemed_at,
             "input": _normalize_untrusted_input(user_input),
         }
