@@ -33,7 +33,15 @@ window.LocalCastTwitchHealth = (() => {
   const admission = health.notification_admission;
   const recovery = health.recovery_summary || {};
   const deliveryRecovery = health.redemption_delivery_recovery || null;
+  const chatCooldown = health.chat_delivery_cooldown && typeof health.chat_delivery_cooldown === "object"
+   ? health.chat_delivery_cooldown : {};
+  const chatCooldownActive = chatCooldown.active === true;
+  const chatCooldownRemaining = typeof chatCooldown.remaining_seconds === "number" &&
+   Number.isFinite(chatCooldown.remaining_seconds) && chatCooldown.remaining_seconds >= 0 &&
+   chatCooldown.remaining_seconds <= 86400
+   ? Math.ceil(chatCooldown.remaining_seconds) + "s remaining" : "Unknown";
   const rows = [
+   ["Chat delivery cooldown", chatCooldownActive ? "Active · " + chatCooldownRemaining : "Inactive"],
    ["EventSub transport", transport.state],
    ["Redemption worker", reconciliation.state],
    ["Recovery issues", Array.isArray(recovery.issues) && recovery.issues.length
