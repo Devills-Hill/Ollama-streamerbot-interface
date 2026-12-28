@@ -1,3 +1,8 @@
+## 2026-12-28 — Add actionable EventSub revocation recovery classification
+
+- EventSub revocation history now classifies each known Twitch reason into a bounded recovery action: reauthorize the account, restore subscription or moderator access, update the subscription version, automatic retry for beta maintenance, or manual review for unknown reasons. Runtime health exposes only this allow-listed action alongside the existing sanitized event family/type/status summary.
+- Dashboard revocation entries now show the recommended next step, distinguishing the beta-maintenance auto-retry path from permission and configuration work that requires operator intervention. Added focused provider and dashboard contract assertions; tests were not executed in this remote editing session.
+
 ## 2026-12-28 — Surface EventSub subscription revocations
 
 - Settings inventory now classifies the native Twitch viewer-lookup feature flag, and diagnostics initializes event-consumer failure summaries before assembling the health response. Twitch OAuth callback validation now reports its bounded, non-secret validation reason and separates callback-query parsing from browser-cookie validation. Focused tests remain pending; not executed in this remote editing session.
