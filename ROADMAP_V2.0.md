@@ -6394,3 +6394,7 @@
 ### Twitch lifecycle and stream broadcaster context
 - Hype Train, Poll, Prediction, Goal, and Charity Campaign events now expose a common structured `broadcaster` identity alongside their original event fields. Stream online/offline events expose the same identity at the runtime data root while retaining the complete original stream payload under `stream`.
 - Extended lifecycle and stream adapter assertions. Tests added; not executed in this remote GitHub editing session.
+
+### Structured Shared Chat participant identities
+- Shared Chat participant entries now retain their original flat broadcaster fields and also expose a nested `broadcaster` identity object. Each participant is validated before runtime dispatch, giving Actions a consistent identity shape for the host and every joined channel.
+- Added regression coverage for nested participant identity mapping. Test added; not executed in this remote GitHub editing session.
