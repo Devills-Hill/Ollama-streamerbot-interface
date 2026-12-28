@@ -5,6 +5,13 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_twitch_reconciliation_dashboard_ignores_malformed_nested_records(self):
+        source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('const isRecord=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)', source)
+        self.assertIn('const result=isRecord(snapshot.last_result)?snapshot.last_result:{}', source)
+        self.assertIn('if(!isRecord(item))return;', source)
+        self.assertIn('typeof code==="string"&&Object.prototype.hasOwnProperty.call(partialLabels,code)', source)
+
     def test_twitch_reconciliation_dashboard_marks_missing_health_as_degraded(self):
         source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
         self.assertIn('Array.isArray(snapshot)){node.textContent="Twitch redemption reconciliation health unavailable."', source)
