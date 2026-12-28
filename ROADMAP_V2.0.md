@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep queue observers responsive during pending-job cancellation
+
+- Moved durable journal writes in `clear_pending()` outside the scheduler condition lock. Jobs are first reserved as `finalizing`, then each cancellation is persisted and published, so slow storage cannot block queue snapshots or unrelated scheduler coordination.
+- Added a regression that holds the journal write open and verifies snapshots remain responsive while cancellation is pending. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Align native Action dispatch fixtures with broadcaster binding
 
 - Updated Twitch delivery fixtures in the Action service tests to include the explicit account/channel binding now required for durable delivery idempotency. Kept the dedicated negative cases for missing and mismatched account identities unchanged.

@@ -575,6 +575,7 @@ class ActionQueueScheduler:
 
     def clear_pending(self, queue_id: str = DEFAULT_QUEUE_ID) -> int:
         """Cancel pending jobs in one queue or every queue; running jobs are untouched."""
+        cancelled_jobs: list[_Job] = []
         with self._condition:
             validated = self._validate_queue_id(queue_id)
             if validated == "all":
@@ -584,8 +585,6 @@ class ActionQueueScheduler:
                 if queue is None:
                     raise ValueError("Unknown queue.")
                 targets = (queue,)
-            cancelled = 0
-            now = time.monotonic()
             for queue in targets:
                 while queue.pending:
                     job_id = queue.pending.popleft()
@@ -593,20 +592,27 @@ class ActionQueueScheduler:
                     if job is None or job.status != "pending":
                         continue
                     job.cancellation.set()
-                    job.status = "cancelled"
-                    job.finished_at = now
-                    cancelled += 1
-                    if self._invocation_journal is not None:
-                        try:
-                            self._invocation_journal.record(
-                                job.job_id, job.action_id, job.queue_id, "cancelled",
-                            )
-                        except BaseException:
-                            # In-memory cancellation is authoritative for this
-                            # process; durable recovery is now uncertain.
-                            self._journal_degraded = True
+                    # Reserve the terminal transition before journal I/O so a
+                    # worker/cancel request cannot race this pending cancellation.
+                    job.status = "finalizing"
+                    cancelled_jobs.append(job)
             self._condition.notify_all()
-            return cancelled
+
+        # Journal operations can block on disk. Keep them outside the scheduler
+        # condition so snapshots, cancellation and unrelated queue admission stay responsive.
+        for job in cancelled_jobs:
+            if self._invocation_journal is not None:
+                try:
+                    self._invocation_journal.record(
+                        job.job_id, job.action_id, job.queue_id, "cancelled",
+                    )
+                except BaseException:
+                    self._mark_journal_degraded()
+            with self._condition:
+                job.status = "cancelled"
+                job.finished_at = time.monotonic()
+                self._condition.notify_all()
+        return len(cancelled_jobs)
 
     def retry_failed(self, job_id: str, *, confirmed: bool = False) -> str:
         """Create a fresh job from a failed/timed-out invocation after explicit operator confirmation.

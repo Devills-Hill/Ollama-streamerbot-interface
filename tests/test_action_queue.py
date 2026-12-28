@@ -1807,3 +1807,42 @@ class QueueBulkControlTests(unittest.TestCase):
         finally:
             release.set()
             scheduler.shutdown(wait=True)
+
+
+class ClearPendingJournalResponsivenessTests(unittest.TestCase):
+    def test_clear_pending_does_not_hold_scheduler_lock_during_journal_io(self):
+        class BlockingJournal:
+            unavailable = False
+            def __init__(self):
+                self.entered = threading.Event()
+                self.release = threading.Event()
+            def record(self, *args, **kwargs):
+                self.entered.set()
+                if not self.release.wait(2):
+                    raise TimeoutError("journal test synchronization timed out")
+
+        journal = BlockingJournal()
+        scheduler = ActionQueueScheduler(invocation_journal=journal)
+        try:
+            job_id = scheduler.submit("pending", lambda cancel: None)
+            # Pause the queue before the worker can claim the pending invocation.
+            scheduler.pause()
+            result = []
+            clearer = threading.Thread(target=lambda: result.append(scheduler.clear_pending()))
+            clearer.start()
+            self.assertTrue(journal.entered.wait(1))
+            # This read must complete while the durable cancellation write is blocked.
+            snapshot = scheduler.snapshot(include_completed=True)
+            status = next(job["status"] for job in snapshot["jobs"] if job["id"] == job_id)
+            self.assertEqual(status, "finalizing")
+            self.assertTrue(clearer.is_alive())
+            journal.release.set()
+            clearer.join(1)
+            self.assertFalse(clearer.is_alive())
+            self.assertEqual(result, [1])
+            final = next(job["status"] for job in scheduler.snapshot(include_completed=True)["jobs"]
+                         if job["id"] == job_id)
+            self.assertEqual(final, "cancelled")
+        finally:
+            journal.release.set()
+            scheduler.shutdown(wait=True)
