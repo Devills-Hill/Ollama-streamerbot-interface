@@ -134,13 +134,8 @@ class NativeTwitchGoalMappingTests(unittest.TestCase):
 
 
 class NativeTwitchShoutoutMappingTests(unittest.TestCase):
-    def make_event(self, viewer_count=12):
-        return NormalizedEvent(
-            provider="twitch", platform="twitch",
-            event_type="channel.shoutout.create", channel_id="channel-1",
-            account_id="channel-1", occurred_at="2026-12-27T05:00:00Z",
-            delivery_id="shoutout-delivery-1",
-            data={
+    def make_event(self, viewer_count=12, **overrides):
+        data = {
                 "broadcaster_user_id": "channel-1",
                 "broadcaster_user_login": "streamer",
                 "broadcaster_user_name": "Streamer",
@@ -151,7 +146,14 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
                 "moderator_user_login": "moderator",
                 "moderator_user_name": "Moderator",
                 "viewer_count": viewer_count,
-            },
+            }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.shoutout.create", channel_id="channel-1",
+            account_id="channel-1", occurred_at="2026-12-27T05:00:00Z",
+            delivery_id="shoutout-delivery-1",
+            data=data,
         )
 
     def test_shoutout_maps_nonnegative_viewer_count(self):
@@ -166,6 +168,30 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
     def test_shoutout_rejects_boolean_viewer_count(self):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(self.make_event(True))
+
+    def test_shoutout_rejects_invalid_timestamp_and_viewer_count_bounds(self):
+        for timestamp in ("not-a-date", "2026-12-27T05:00:00", "x" * 65):
+            event = self.make_event()
+            event.occurred_at = timestamp
+            with self.subTest(timestamp=timestamp), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(event)
+        for count in (10_000_001, 2**63):
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(count))
+
+    def test_shoutout_validates_optional_cooldown_timestamps(self):
+        valid = self.make_event(cooldown_ends_at="2026-12-27T05:05:00Z")
+        mapped = normalized_twitch_event_to_runtime(valid)
+        self.assertEqual(mapped["data"]["cooldown_ends_at"], "2026-12-27T05:05:00Z")
+        for value in ("invalid", "2026-12-27T04:59:59Z", "2026-12-27T05:05:00"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(cooldown_ends_at=value))
+
+    def test_shoutout_rejects_unsafe_participant_text(self):
+        for key, value in (("moderator_user_name", "bad\\x01name"),
+                           ("to_broadcaster_user_login", "x" * 257)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**{key: value}))
 
     def test_shoutout_rejects_missing_target_or_moderator_identity(self):
         for key in ("to_broadcaster_user_id", "moderator_user_login"):
