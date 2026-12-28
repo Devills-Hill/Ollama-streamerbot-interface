@@ -1,3 +1,7 @@
+## 2026-12-28 — Validate Twitch channel tags and classifications
+
+- Channel metadata parsing now rejects empty/whitespace-only tags, duplicate tags, and blank content-classification IDs/names. Added focused regression tests; tests not executed.
+
 ## 2026-12-28 — Tighten Twitch channel metadata identity
 
 - Channel metadata now rejects whitespace-only broadcaster names and category names even when the fields are technically non-empty. Added direct model and Helix response regression tests; tests not executed.
