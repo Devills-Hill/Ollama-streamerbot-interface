@@ -43,46 +43,62 @@ class TwitchModeratorOAuthLeastPrivilegeTests(unittest.TestCase):
         self.assertIn("moderator:manage:shoutouts", webapp.TWITCH_MODERATION_OAUTH.authorization_scopes)
         self.assertIn("moderator:manage:chat_messages", webapp.TWITCH_MODERATION_OAUTH.authorization_scopes)
 
-class NativeTwitchProviderSettingsTests(unittest.TestCase):
-    def test_native_provider_settings_require_numeric_broadcaster_identity(self):
+class StandaloneNativeTwitchSettingsTests(unittest.TestCase):
+    def test_legacy_provider_selector_and_streamerbot_url_are_no_longer_editable(self):
+        for key, value in (("provider_mode", "compatibility"), ("stream_url", "ws://localhost:8080/"),
+                           ("send_platform", "youtube"), ("bot_login", "oldbot")):
+            with self.subTest(key=key), patch.object(webapp, "read_settings", return_value={}):
+                with self.assertRaisesRegex(ValueError, "not editable"):
+                    webapp.validate_settings({key: value})
+
+    def test_native_broadcaster_identity_and_command_prefix_remain_editable(self):
         with patch.object(webapp, "read_settings", return_value={}):
-            with self.assertRaisesRegex(ValueError, "numeric Twitch broadcaster"):
-                webapp.validate_settings({"provider_mode": "native_twitch"})
             validated = webapp.validate_settings({
-                "provider_mode": "native_twitch",
                 "twitch_broadcaster_user_id": "123456789",
+                "twitch_command_prefix": "?",
             })
-        self.assertEqual(validated["provider_mode"], "native_twitch")
         self.assertEqual(validated["twitch_broadcaster_user_id"], "123456789")
+        self.assertEqual(validated["twitch_command_prefix"], "?")
 
-    def test_native_provider_settings_cannot_clear_active_broadcaster_identity(self):
-        with patch.object(webapp, "read_settings", return_value={"provider_mode": "native_twitch", "twitch_broadcaster_user_id": "123456789"}):
-            with self.assertRaisesRegex(ValueError, "required while native Twitch is selected"):
-                webapp.validate_settings({"twitch_broadcaster_user_id": ""})
-
-    def test_native_provider_settings_reject_non_numeric_identity(self):
-        with patch.object(webapp, "read_settings", return_value={}):
-            with self.assertRaisesRegex(ValueError, "numeric Twitch user ID"):
-                webapp.validate_settings({"twitch_broadcaster_user_id": "channel-name"})
-
-    def test_native_provider_settings_are_restart_bound_and_allowlisted(self):
-        self.assertEqual(webapp.SAFE_SETTINGS["provider_mode"], str)
-        self.assertEqual(webapp.SAFE_SETTINGS["twitch_broadcaster_user_id"], str)
-        self.assertIn("provider_mode", webapp.SETTING_RESTART_KEYS)
+    def test_native_settings_are_restart_bound_and_legacy_fields_are_not_allowlisted(self):
+        self.assertNotIn("provider_mode", webapp.SAFE_SETTINGS)
+        self.assertNotIn("stream_url", webapp.SAFE_SETTINGS)
+        self.assertNotIn("send_platform", webapp.SAFE_SETTINGS)
+        self.assertNotIn("bot_login", webapp.SAFE_SETTINGS)
         self.assertIn("twitch_broadcaster_user_id", webapp.SETTING_RESTART_KEYS)
-        self.assertEqual(
-            webapp.setting_apply_info("provider_mode")["mode"],
-            "runtime_restart",
-        )
+        self.assertIn("stream_events_json", webapp.SETTING_RESTART_KEYS)
+        self.assertEqual(webapp.setting_apply_info("twitch_broadcaster_user_id")["mode"], "runtime_restart")
 
-    def test_native_provider_settings_have_dashboard_controls(self):
+    def test_safe_settings_migrates_provider_without_discarding_legacy_user_data(self):
+        legacy = {"provider_mode": "compatibility", "stream_url": "ws://legacy:8080/",
+                  "model": "kept-model", "native_twitch_viewer_lookup_enabled": False}
+        with patch.object(webapp, "read_settings", side_effect=[legacy, legacy]), \
+             patch.object(webapp, "atomic_save_settings") as save:
+            result = webapp.safe_settings()
+        self.assertEqual(result["model"], "kept-model")
+        self.assertIs(result["native_twitch_viewer_lookup_enabled"], True)
+        migrated = save.call_args.args[0]
+        self.assertEqual(migrated["provider_mode"], "native_twitch")
+        self.assertIs(migrated["native_twitch_viewer_lookup_enabled"], True)
+        self.assertEqual(migrated["stream_url"], "ws://legacy:8080/")
+
+    def test_dashboard_exposes_native_twitch_and_no_streamerbot_connection_editor(self):
         root = Path(__file__).resolve().parents[1] / "web"
         html = (root / "index.html").read_text(encoding="utf-8")
         script = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('id="provider-mode"', html)
+        self.assertNotIn('id="provider-mode"', html)
+        self.assertNotIn('id="stream-url"', html)
+        self.assertIn('id="twitch-oauth-connect"', html)
+        self.assertIn('id="twitch-broadcaster-oauth-connect"', html)
         self.assertIn('id="twitch-broadcaster-user-id"', html)
-        self.assertIn('provider_mode:$("provider-mode").value', script)
-        self.assertIn('twitch_broadcaster_user_id:$("twitch-broadcaster-user-id").value.trim()', script)
+        self.assertIn('id="twitch-command-prefix"', html)
+        self.assertIn("currentNativeConnectionState", script)
+        self.assertNotIn("currentStreamerBotConnectionState", script)
+
+    def test_native_helix_viewer_lookup_cannot_be_disabled(self):
+        with patch.object(webapp, "read_settings", return_value={}):
+            with self.assertRaisesRegex(ValueError, "only supported viewer identity source"):
+                webapp.validate_settings({"native_twitch_viewer_lookup_enabled": False})
 
 
 class DashboardActivityTests(unittest.TestCase):
