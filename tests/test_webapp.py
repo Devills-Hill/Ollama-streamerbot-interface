@@ -6714,3 +6714,79 @@ class CommandSubscriptionReconciliationRequestTests(unittest.TestCase):
         with patch.object(webapp, "RUNTIME", runtime), patch.object(webapp.LOG, "warning") as warning:
             self.assertFalse(webapp.request_command_subscription_reconciliation())
         warning.assert_called_once()
+
+
+class TwitchRedemptionDeliveryRecoveryEndpointTests(unittest.TestCase):
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        self.worker = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.worker.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.worker.join, 2)
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+        self.original_runtime = webapp.RUNTIME
+        self.runtime = Mock()
+        self.adapter = self.runtime.native_twitch_adapter
+        webapp.RUNTIME = self.runtime
+        self.addCleanup(setattr, webapp, "RUNTIME", self.original_runtime)
+
+    def _post(self, payload, token=True):
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = "Bearer " + webapp.TOKEN
+        request = urllib.request.Request(
+            self.base + "/api/v1/commands-redeems/redemptions",
+            data=json.dumps(payload).encode(), headers=headers, method="POST",
+        )
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"), patch.object(
+            webapp, "append_audit_event"
+        ) as audit:
+            try:
+                response = urllib.request.urlopen(request, timeout=2)
+                return response.status, json.loads(response.read()), audit
+            except urllib.error.HTTPError as error:
+                return error.code, json.loads(error.read()), audit
+
+    def test_retry_recovery_returns_sanitized_health_and_audits_aggregate_counts(self):
+        self.adapter.retry_pending_redemption_recovery.return_value = {
+            "pending": 2, "recovered": 3, "failed": 1,
+            "failure_types": {"ValueError": 1},
+        }
+        status, body, audit = self._post({"action": "retry_recovery"})
+        self.assertEqual(status, 200)
+        self.assertTrue(body["retried"])
+        self.assertEqual(body["recovery"]["pending"], 2)
+        self.adapter.retry_pending_redemption_recovery.assert_called_once_with()
+        audit.assert_called_once_with(
+            "twitch_reward_redemption_delivery_recovery_retried",
+            {"pending": 2, "recovered": 3, "failed": 1},
+        )
+
+    def test_retry_rejects_extra_fields_and_requires_authentication(self):
+        status, body, _ = self._post({"action": "retry_recovery", "delivery_id": "private"})
+        self.assertEqual(status, 400)
+        self.assertIn("error", body)
+        status, body, _ = self._post({"action": "retry_recovery"}, token=False)
+        self.assertEqual(status, 401)
+        self.adapter.retry_pending_redemption_recovery.assert_not_called()
+
+    def test_retry_requires_connected_native_adapter(self):
+        webapp.RUNTIME = Mock(native_twitch_adapter=None)
+        status, body, _ = self._post({"action": "retry_recovery"})
+        self.assertEqual(status, 503)
+        self.assertIn("error", body)
+\n
+
+
+class TwitchRedemptionDeliveryRecoveryDashboardTests(unittest.TestCase):
+    def test_health_panel_validates_and_renders_delivery_recovery_retry(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "web" / "assets" / "js" / "native-twitch-health.js").read_text(encoding="utf-8")
+        self.assertIn("redemption_delivery_recovery", script)
+        self.assertIn("Pending redemption deliveries", script)
+        self.assertIn("Failure categories", script)
+        self.assertIn("Retry pending redemption deliveries", script)
+        self.assertIn('JSON.stringify({ action: "retry_recovery" })', script)
+        self.assertIn('!Number.isSafeInteger(snapshot.pending)', script)
+        self.assertIn("failure_types", script)
