@@ -3017,3 +3017,7 @@
 ## 2026-12-28 — Separate command/redeem chat output from Native Action enablement
 
 - Native command and reward responses now use the shared Twitch output boundary without requiring the separate Native Action execution switch. Chat-output, offline, emergency-stop, provider, and runtime-generation interlocks remain enforced. Native Actions retain their existing execution-switch requirement. Focused runtime tests not executed in this remote-only workflow.
+
+## 2026-12-28 — Command output authorization regression coverage
+
+- Added a runtime-boundary regression proving native command/redeem chat can be delivered when Native Action execution is disabled, while chat output remains enabled. Updated two command-dispatch test doubles for the explicit authorization mode argument. Tests added but not executed in this remote-only workflow.
