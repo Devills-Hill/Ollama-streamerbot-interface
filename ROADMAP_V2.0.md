@@ -1,3 +1,8 @@
+## 2026-12-28 — Fence optional recovery shutdown exceptions by claim
+
+- Optional recovery now propagates a shutdown exception only while the current session still owns at least one original retry claim. A stale adapter exception after all claims have been superseded is discarded, so it cannot terminate the active worker or disturb replacement retry state. Owned claims are still marked stopped before a genuine shutdown exception propagates.
+- Added a regression test for claim replacement followed by a late shutdown exception. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Ignore superseded optional authorization failures
 
 - Optional recovery authentication handling now requires ownership of at least one original opaque retry claim as well as the current session. A late authorization failure from a superseded batch can no longer terminate the live worker or alter newer retry state.
