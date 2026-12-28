@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce Twitch prediction lifecycle payload shape
+
+- Prediction begin/progress events now reject lock/end-only fields, and lock events reject end-only details. This prevents contradictory future-state data from reaching native dispatch while preserving lock/end event payloads.
+- Added focused lifecycle-shape regressions. Tests added, not executed.
+
 ## 2026-12-28 — Enforce Twitch goal lifecycle timestamp shape
 
 - Goal begin/progress notifications now reject an end timestamp; only goal-end events may carry `ended_at`. This prevents contradictory lifecycle payloads from entering native dispatch. Added begin/progress regressions. Tests added, not executed.
