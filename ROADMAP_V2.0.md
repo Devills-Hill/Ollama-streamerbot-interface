@@ -6275,3 +6275,8 @@
 ### Safe retry capacity preserves active recoveries
 - Safe-retry grant capacity management now excludes grants currently being submitted from eviction. When all retained grants are in flight, only the newly generated grant is dropped and the eviction counter records it; active retries retain their one-shot authorization even under grant pressure.
 - Added a regression that fills the grant store with 512 in-flight retries and verifies a new pre-delivery failure cannot evict any active grant. Test added; not executed in this remote GitHub editing session.
+
+
+### Safe retry expiry during active submissions
+- Expiry cleanup in retry admission, candidate listing and diagnostics now preserves a grant while its one-shot submission is in flight. Once the attempt finishes, an expired transiently-failed grant is purged normally; concurrent callers continue to receive the in-progress outcome.
+- Added a threaded regression that advances the monotonic clock past grant expiry during a blocked submission and verifies the grant remains visible/owned until the attempt completes. Test added; not executed in this remote GitHub editing session.
