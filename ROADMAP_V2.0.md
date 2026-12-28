@@ -4545,3 +4545,8 @@
 
 - Added a bounded, strict loader and title/key/category search for the 82-entry Core documentation index. Entries are explicitly marked `reference_only`; catalogue presence does not enable execution or bypass the executor registry and policy gates.
 - Added focused tests for search, category filtering, duplicate keys, malformed schemas, exact scalar types and bounds. Tests added, not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Expose searchable Core reference catalogue API
+
+- Replaced the dashboard's ad-hoc JSON shape check with the strict catalogue loader and bounded search helper. The authenticated endpoint now supports query, category and limit filters, rejects malformed/unknown query parameters, and returns records marked reference-only.
+- Added a focused source-contract regression for the endpoint integration. Tests added, not executed in this remote GitHub editing session.
