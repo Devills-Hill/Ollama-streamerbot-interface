@@ -4415,6 +4415,28 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 os.fstat(created[0])
             self.assertTrue(client._connection_history_storage_dirty)
 
+    def test_history_directory_fsync_open_uses_close_on_exec_and_no_follow(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            original_open = os.open
+            observed = {}
+            def capture_open(path, flags, *args, **kwargs):
+                observed["path"] = path
+                observed["flags"] = flags
+                return original_open(path, flags, *args, **kwargs)
+            with patch("twitch_eventsub.os.open", side_effect=capture_open):
+                client._persist_connection_history(force=True)
+            self.assertEqual(observed["path"], directory)
+            for flag_name in ("O_CLOEXEC", "O_NOFOLLOW", "O_DIRECTORY"):
+                flag = getattr(os, flag_name, 0)
+                if flag:
+                    self.assertTrue(observed["flags"] & flag)
+            self.assertTrue((Path(directory) / "eventsub-history.json").exists())
+
     def test_failed_history_retry_keeps_bounded_retry_deadline(self):
         import tempfile
         from pathlib import Path
