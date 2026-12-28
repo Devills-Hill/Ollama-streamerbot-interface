@@ -5541,3 +5541,8 @@
 - Combined native Twitch runtime health now includes the identity-free pending-delivery recovery snapshot, making startup failures visible through the existing dashboard health payload.
 - Added `retry_recovery` to the Commands & Redeems redemptions API, with strict payload validation and an audit event containing aggregate counts only.
 - Added focused runtime-health coverage. Tests added, not executed.
+
+### Twitch recovery dashboard controls
+- Native Twitch health panel now displays pending/recovered/failed redemption delivery counts, timestamps and safe failure categories.
+- Added a guarded dashboard retry control backed by the new recovery API. Storage-unavailable pending counts no longer invalidate the entire health panel.
+- JavaScript syntax and browser tests not executed in this remote editing session.
