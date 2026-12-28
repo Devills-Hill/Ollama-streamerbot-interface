@@ -8918,6 +8918,14 @@ class NativeGuestStarTriggerDispatchContractTests(unittest.TestCase):
             }),
         ])
         self.assertEqual(len(matches), 1)
+        for malformed_layout in ([], {}):
+            with self.subTest(group_layout=malformed_layout):
+                self.assertEqual(router.route(event, [
+                    action("bad-layout", "channel.guest_star", config={
+                        "event_types": ["settings.update"],
+                        "group_layout": malformed_layout,
+                    }),
+                ]), [])
         arguments = matches[0][1].arguments.snapshot()
         self.assertEqual(arguments["event_type"], "channel.guest_star_settings.update")
         self.assertEqual(arguments["event"]["slot_count"], 4)
