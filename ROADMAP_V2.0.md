@@ -1,3 +1,8 @@
+## 2026-12-28 — Surface unsupported Twitch EventSub notifications
+
+- Unknown notification types remain safely ignored for forward compatibility, but the runtime now exposes a bounded count and last-seen type in diagnostics without retaining event payloads.
+- Added a focused regression confirming unsupported payload content is not retained. Tests not executed.
+
 ## 2026-12-28 — Validate EventSub notification subscription metadata
 
 - The frame parser now rejects malformed subscription type/version metadata before dispatch, preventing unhashable or invalid values from escaping the protocol boundary and disrupting the WebSocket worker.
