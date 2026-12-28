@@ -2618,6 +2618,42 @@ class Handler(BaseHTTPRequestHandler):
         # boundary; keep this exact callback ahead of the normal API auth gate.
         callback_path = "/api/v1/twitch/oauth/callback"
         request_target = urlsplit(self.path)
+        if request_target.path == "/api/v1/twitch/oauth/start":
+            # Use a normal browser navigation rather than a fetch/redirect.
+            try:
+                host = self.headers.get("Host", "")
+                referer = urlsplit(self.headers.get("Referer", ""))
+                request_host = urlsplit("//" + host)
+                if (referer.scheme != "http" or not referer.hostname
+                        or (referer.hostname or "").casefold() != (request_host.hostname or "").casefold()
+                        or (referer.port or 80) != (request_host.port or 80)
+                        or referer.username or referer.password or referer.fragment):
+                    raise TwitchOAuthBrowserError("Start Twitch authorization from the local dashboard.")
+                if read_twitch_credentials(DATA_DIR) is None:
+                    raise TwitchUserOAuthError("Twitch application credentials are not configured.")
+                origin = "http://" + host
+                redirect_uri = resolve_redirect_uri(TWITCH_OAUTH_REDIRECT_URI, origin)
+                parsed_redirect = urlsplit(redirect_uri)
+                if ((parsed_redirect.hostname or "").casefold() != (request_host.hostname or "").casefold()
+                        or (parsed_redirect.port or 80) != (request_host.port or 80)):
+                    raise TwitchOAuthBrowserError("Twitch callback must use this dashboard host.")
+                binding = new_session_binding()
+                transaction = TWITCH_OAUTH_TRANSACTIONS.create(session_binding=binding)
+                authorization_url = TWITCH_USER_OAUTH.authorization_url(
+                    redirect_uri=redirect_uri, state=transaction["state"],
+                    code_challenge=transaction["code_challenge"],
+                )
+                append_audit_event("twitch_oauth_initiated")
+                self.send_response(303)
+                self.send_header("Location", authorization_url)
+                self.send_header("Set-Cookie", session_cookie_header(binding, secure=TWITCH_OAUTH_COOKIE_SECURE))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            except (TwitchOAuthBrowserError, TwitchUserOAuthError, ValueError, OSError) as exc:
+                self.send_json(400, {"error": str(exc)[:240]})
+            return
         if request_target.path == callback_path:
             cookie = clear_session_cookie_header(secure=TWITCH_OAUTH_COOKIE_SECURE)
             headers = {"Set-Cookie": cookie}
