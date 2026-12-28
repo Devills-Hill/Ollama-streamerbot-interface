@@ -1,3 +1,9 @@
+### Expose individual sub-action failure details
+- Native action progress now carries an optional bounded error field (240 characters) through the queue snapshot.
+- Executor failures publish the safe, sanitized step-level failure message; unsupported and structured control-flow failures also close their progress record with an explicit terminal state.
+- Active execution cards display the failing sub-action detail without exposing step configuration or chat arguments.
+- Added queue bounds and execution sanitization regression coverage. Tests added but not executed in this remote editing session.
+
 ### Preserve provider origin through manual retries
 - Explicitly confirmed retries inherit the original job's provider event type, keeping the execution trace intact across failed attempts.
 - Regression coverage now asserts the retried job retains its original `channel.chat.message` origin. Tests added but not executed in this remote editing session.
