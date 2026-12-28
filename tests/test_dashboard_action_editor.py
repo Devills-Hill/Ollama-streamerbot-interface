@@ -404,7 +404,7 @@ def test_action_palette_covers_every_supported_leaf_subaction_type():
     from action_definitions import _ALLOWED_SUBACTION_TYPES
 
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    palette_types = set(re.findall(r'<option\\s+value="([^"]+)"', html))
+    palette_types = set(re.findall(r'<option\s+value="([^"]+)"', html))
     # These are structural branch nodes, not independently selectable actions.
     structural = {"logic.case", "logic.default"}
     assert _ALLOWED_SUBACTION_TYPES - structural <= palette_types
