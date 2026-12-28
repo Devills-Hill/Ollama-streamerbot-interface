@@ -415,7 +415,11 @@ def test_core_reference_browser_is_separate_and_explicitly_non_executable():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'id="actions-core-reference"' in html
     assert 'id="actions-core-reference-search"' in html
+    assert 'id="actions-core-reference-category"' in html
     assert 'reference only, not executable' in html
     assert '"/api/v1/actions/catalogue/core?"' in app
+    assert 'params.set("category",category)' in app
+    assert 'coreReferenceCategory?.addEventListener("change",scheduleCoreReferenceSearch)' in app
+    assert 'loadCoreReferenceCategories' in app
     assert 'item.execution_status!=="reference_only"' in app
     assert 'renderCoreReferenceResults(result.records)' in app
