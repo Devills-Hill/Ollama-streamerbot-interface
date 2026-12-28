@@ -1,3 +1,7 @@
+## 2026-12-28 — Harden Twitch live stream metadata
+
+- Stream lookup now rejects blank required names/category names, empty or duplicate tags, and timestamps with invalid or missing timezone offsets. Added focused regression tests; tests not executed.
+
 ## 2026-12-28 — Validate Twitch channel tags and classifications
 
 - Channel metadata parsing now rejects empty/whitespace-only tags, duplicate tags, and blank content-classification IDs/names. Added focused regression tests; tests not executed.
