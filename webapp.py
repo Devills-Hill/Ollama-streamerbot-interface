@@ -3778,6 +3778,10 @@ class Handler(BaseHTTPRequestHandler):
                     if runtime and getattr(runtime, "command_redeem_dispatch", None)
                     else {"profiles": [], "tracked_profiles": 0, "queue_depth": 0, "worker_count": 0, "history_status": "unavailable", "dedupe_status": "unavailable"}
                 )
+                dispatch = getattr(runtime, "command_redeem_dispatch", None) if runtime else None
+                dispatch_diagnostics["safe_retry_candidates"] = (
+                    dispatch.safe_retry_candidates(limit=100) if dispatch else []
+                )
                 redemption_reconciliation = {"state": "unavailable"}
                 reconciliation_health = getattr(native_adapter, "redemption_reconciliation_health", None)
                 if callable(reconciliation_health):
