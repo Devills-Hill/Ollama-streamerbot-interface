@@ -4057,3 +4057,5 @@
 - Hardened optional EventSub reconciliation results: provider response containers, outcome records, identity fields and statuses are validated before a subscription family can be marked healthy.
 
 - Optional EventSub subscription health now requires the confirmed matched/created record to carry the same subscription ID and exact requested type, version and condition; mismatched records fail closed.
+
+- EventSub reconciliation now rejects duplicate desired-outcome signatures, reused subscription IDs, unsupported outcome statuses and malformed record collections before health is reported.
