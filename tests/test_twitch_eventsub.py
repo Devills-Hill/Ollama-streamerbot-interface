@@ -7261,6 +7261,32 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
             with self.subTest(max_families=invalid):
                 self.assertIsNone(client._retry_unavailable_optional_subscriptions(invalid))
 
+    def test_retry_due_helpers_fail_closed_on_unhashable_status_values(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "unavailable"},
+            }},
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "status": ["scheduled"], "attempts": 0, "next_retry_at": 0.0,
+            },
+        }
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_retry_state = {
+            "status": ["scheduled"], "attempts": 0, "next_retry_at": 0.0,
+        }
+
+        self.assertFalse(client._optional_subscription_retry_due(1.0))
+        self.assertFalse(client._required_chat_retry_due(1.0))
+
     def test_retry_due_helpers_reject_custom_scheduler_mappings(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
