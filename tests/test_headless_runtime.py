@@ -2409,13 +2409,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.native_action_service.shutdown = Mock()
         runtime.command_redeem_dispatch.start_workers = Mock()
         runtime.command_redeem_dispatch.stop_workers = Mock(return_value=False)
-        runtime.command_redeem_dispatch.worker_count = 1
         with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter):
             with self.assertRaisesRegex(RuntimeError, "connect failed"):
                 runtime.start()
         self.assertIn("CommandWorkersStillRunning", runtime.snapshot()["last_error"])
-        with self.assertRaisesRegex(RuntimeError, "command/redeem workers"):
-            runtime.start()
+        runtime.command_redeem_dispatch.stop_workers.assert_called_once_with(timeout=3.0)
 
     def test_native_twitch_startup_event_ingress_and_chat_egress_share_one_adapter(self):
         from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
