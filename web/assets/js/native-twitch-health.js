@@ -64,6 +64,9 @@ window.LocalCastTwitchHealth = (() => {
    ["Admission overflow", count(admission.pending_admission_overflow)],
    ["Delivery storage", admission.storage_status]
   ];
+  const revocations = Array.isArray(health.subscription_revocations)
+   ? health.subscription_revocations.slice(-16) : [];
+  rows.push(["Recent subscription revocations", revocations.length]);
   rows.forEach(([label, value]) => {
    const row = document.createElement("div");
    row.className = "live-dashboard-audit-item";
@@ -179,6 +182,22 @@ window.LocalCastTwitchHealth = (() => {
    row.append(name, detail);
    fragment.appendChild(row);
   });
+  if (revocations.length) {
+   const heading = document.createElement("h4");
+   heading.textContent = "Recent EventSub subscription revocations";
+   fragment.appendChild(heading);
+   revocations.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "live-dashboard-audit-item";
+    const name = document.createElement("span");
+    name.className = "live-dashboard-audit-category";
+    name.textContent = item.family + " · " + item.type;
+    const detail = document.createElement("strong");
+    detail.textContent = item.status;
+    row.append(name, detail);
+    fragment.appendChild(row);
+   });
+  }
   const perEvent = recoveryDetail.by_event_type || [];
   if (perEvent.length) {
    const heading = document.createElement("h4");
@@ -279,6 +298,12 @@ window.LocalCastTwitchHealth = (() => {
       count(subscriptionRecovery.optional_unavailable) === null ||
       count(subscriptionRecovery.optional_retry_queued) === null ||
       !["idle", "scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped", "unknown"].includes(subscriptionRecovery.required_retry_status))) return null;
+  if (health.subscription_revocations !== undefined &&
+      (!Array.isArray(health.subscription_revocations) || health.subscription_revocations.length > 16 ||
+       !health.subscription_revocations.every(item => item && typeof item === "object" &&
+        typeof item.family === "string" && item.family.length <= 80 &&
+        typeof item.type === "string" && item.type.length <= 160 &&
+        typeof item.status === "string" && item.status.length <= 40))) return null;
   const recoveryDetail = health.subscription_recovery_detail;
   const retryStatuses = ["scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped"];
   if (recoveryDetail !== undefined && (!recoveryDetail ||
