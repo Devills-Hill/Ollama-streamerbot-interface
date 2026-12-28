@@ -7452,6 +7452,48 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
         self.assertEqual(arguments["event"]["slot_count"], 4)
         self.assertEqual(arguments["event_type"], "channel.guest_star_settings.update")
 
+    def test_custom_event_trigger_rejects_unbounded_or_controlled_names(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="custom", platform="custom", event_type="custom.event",
+            channel_id=None, account_id=None, actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="custom-name-check",
+            data={"event_name": "workflow.ready"},
+        )
+        self.assertTrue(router._matches(
+            {"type": "custom.event", "enabled": True,
+             "config": {"event_name": "workflow.ready"}}, event,
+        ))
+        for config in (
+            {"event_name": ""},
+            {"event_name": "   "},
+            {"event_name": "ready\\nevent"},
+            {"event_name": "x" * 129},
+            {"event_name": ["workflow.ready"]},
+            {},
+        ):
+            with self.subTest(config=config):
+                self.assertFalse(router._matches(
+                    {"type": "custom.event", "enabled": True, "config": config},
+                    event,
+                ))
+
+    def test_custom_event_trigger_rejects_malformed_delivered_names(self):
+        router = NativeActionTriggerRouter()
+        for delivered in ("", "  ", "ready\\nevent", "x" * 129, 42, None):
+            event = NormalizedEvent(
+                provider="custom", platform="custom", event_type="custom.event",
+                channel_id=None, account_id=None, actor_id=None,
+                occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"custom-invalid-{type(delivered).__name__}",
+                data={"event_name": delivered},
+            )
+            with self.subTest(delivered=delivered):
+                self.assertFalse(router._matches(
+                    {"type": "custom.event", "enabled": True,
+                     "config": {"event_name": "workflow.ready"}}, event,
+                ))
+
     def test_non_twitch_event_also_gets_provider_neutral_metadata(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
