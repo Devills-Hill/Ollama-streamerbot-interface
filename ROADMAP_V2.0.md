@@ -5656,3 +5656,8 @@
 ### Twitch application credential setup visibility
 - The application Client ID/Secret editor now hides itself when the backend reports credentials supplied by the environment (`.env`). It remains visible when environment credentials are absent, allowing initial setup; account Connect controls remain visible.
 - Browser verification was not run in this remote editing session.
+
+
+### Twitch OAuth connect navigation reliability
+- The bot-account Connect button now has a capture-phase click handler that prevents default navigation/submission and explicitly starts the existing OAuth flow. The handler also stops duplicate bubbling handlers; the app.js URL is cache-busted so deployed browsers load the corrected handler.
+- Browser/Twitch OAuth verification was not run in this remote GitHub editing session.
