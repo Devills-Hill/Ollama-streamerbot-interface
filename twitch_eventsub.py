@@ -6605,15 +6605,23 @@ class TwitchEventSubWebSocketClient:
         )
         with self._notification_lock:
             pending = len(self._notification_pending_admissions)
+            last_outcome = self._notification_retry_last_outcome
         with self._status_lock:
             interrupted = (
                 self._stop.is_set() or self._session_id != session_id
                 or self._session_generation != session_generation
             )
-        return {
-            "retried": retried, "pending": pending,
-            "reason": "shutdown_requested" if interrupted else "completed",
-        }
+        if interrupted:
+            reason = "shutdown_requested"
+        elif pending and last_outcome == "backpressured":
+            reason = "backpressured"
+        elif pending and retried >= self._notification_pending_admission_batch_size:
+            reason = "batch_limit"
+        elif pending:
+            reason = "pending"
+        else:
+            reason = "completed"
+        return {"retried": retried, "pending": pending, "reason": reason}
 
     def _retry_pending_notification_admissions(self, *, session_id, session_generation):
         """Retry explicitly rejected deliveries while preserving provider order."""
