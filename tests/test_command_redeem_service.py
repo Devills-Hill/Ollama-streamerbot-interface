@@ -41,6 +41,20 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-chat-1")
         self.assertEqual(received[0].context["input"], "world")
 
+    def test_normalized_twitch_chat_redacts_contact_details_from_display_name(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello")
+        event = SimpleNamespace(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="12345", account_id="12345", delivery_id="eventsub-private-name",
+            data={"broadcaster_user_id": "12345", "message": "!hello",
+                  "user_id": "23456", "user_name": "Viewer@example.com", "roles": []},
+        )
+        self.assertEqual(service.submit_normalized_twitch_event(event, [profile]), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["user"], "[email]")
+
     def test_normalized_twitch_reward_event_uses_redemption_identity(self):
         service = NativeDispatchService()
         profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",
