@@ -2419,6 +2419,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock(
                 return_value=(True, "accepted")
             )
+            runtime._dispatch_native_action_event = Mock()
             adapter.on_event(NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.chat.message",
                 channel_id="123456789", account_id="123456789", actor_id="777",
