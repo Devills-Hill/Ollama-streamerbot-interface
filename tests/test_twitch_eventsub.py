@@ -6965,6 +6965,26 @@ class TwitchPredictionEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_prediction_notification(frame, broadcaster_user_id="123")
 
+    def test_prediction_lifecycle_rejects_future_state_fields(self):
+        from twitch_eventsub import normalize_prediction_notification, TwitchEventSubError
+        for event_type in ("channel.prediction.begin", "channel.prediction.progress"):
+            for field, value in (("locked_at", "2026-12-27T00:05:00Z"),
+                                 ("ended_at", "2026-12-27T00:06:00Z"),
+                                 ("winning_outcome_id", "blue"),
+                                 ("top_predictors", [])):
+                frame = self.prediction_frame(event_type)
+                frame["payload"]["event"][field] = value
+                with self.subTest(event_type=event_type, field=field):
+                    with self.assertRaises(TwitchEventSubError):
+                        normalize_prediction_notification(frame, broadcaster_user_id="123")
+        frame = self.prediction_frame("channel.prediction.lock")
+        frame["payload"]["event"].update({
+            "locked_at": "2026-12-27T00:05:00Z",
+            "ended_at": "2026-12-27T00:06:00Z",
+        })
+        with self.assertRaises(TwitchEventSubError):
+            normalize_prediction_notification(frame, broadcaster_user_id="123")
+
     def test_prediction_progress_normalizes_outcomes(self):
         from twitch_eventsub import normalize_prediction_notification
         event=normalize_prediction_notification(self.prediction_frame(),broadcaster_user_id="123")
