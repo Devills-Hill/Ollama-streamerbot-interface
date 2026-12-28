@@ -1,3 +1,8 @@
+## 2026-12-28 — Bind AutoMod notifications to the configured moderator identity
+
+- EventSub AutoMod notifications are now checked against both the configured broadcaster and the bot/moderator identity before normalization. This prevents a valid-looking event for another moderator in the same channel from entering the runtime dispatch path.
+- Added a regression for mismatched moderator identity; tests added, not executed.
+
 ## 2026-12-28 — Keep opaque Streamer.bot identities out of text redaction
 
 - Command resource IDs and viewer IDs now bypass URL/email redaction after strict identity validation. Previously, a syntactically valid opaque ID resembling a URL or email address could be rewritten before profile correlation or cooldown accounting.
