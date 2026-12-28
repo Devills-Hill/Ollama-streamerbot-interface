@@ -1757,6 +1757,7 @@ class NativeActionService:
                     platform=platform, message=message, bot=bot, internal=False,
                     reply_parent_message_id=reply_parent_message_id,
                     allow_sender_fallback=config.get("allow_sender_fallback", False),
+                    reply_channel_id=broadcaster_id if reply else None,
                 )
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Chat message interpolation or validation failed.")
