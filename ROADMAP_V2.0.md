@@ -1,3 +1,8 @@
+## 2026-12-28 — Bound broadcaster-scoped redemption dedupe identities
+
+- Native reward dispatch now accounts for the broadcaster-scoped prefix when validating opaque redemption IDs. An otherwise-valid maximum-length ID can no longer expand beyond the dispatch queue/durable dedupe identity limit and fail later with a misleading transport-delivery error.
+- Added a regression proving overlong composite identities are rejected before queue admission. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Validate normalized Twitch event type before routing
 
 - The native command/redeem service now rejects non-string normalized EventSub event types before dispatch-type set membership. Malformed list/dict values return `invalid_normalized_event` instead of raising `TypeError`.
