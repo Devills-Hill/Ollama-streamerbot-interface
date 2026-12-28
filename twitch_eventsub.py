@@ -6555,6 +6555,15 @@ class TwitchEventSubWebSocketClient:
                         del self._optional_recovery_history_archive[:-128]
                     if recovered:
                         self._optional_retry_state.pop(key, None)
+                        # Keep the revocation as audit history, but mark it
+                        # resolved so health surfaces and retry controls no
+                        # longer present a stale active warning.
+                        for revocation in self._subscription_revocations:
+                            if (type(revocation) is dict
+                                    and revocation.get("family") == name
+                                    and revocation.get("type") == event_type):
+                                revocation["resolved"] = True
+                                revocation["resolved_at"] = round(time.time(), 3)
                         continue
                     retry = self._optional_retry_state.setdefault(key, {
                         "attempts": 0, "next_retry_at": completed_at, "status": "scheduled",
