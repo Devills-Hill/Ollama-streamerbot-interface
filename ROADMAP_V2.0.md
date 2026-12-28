@@ -6382,3 +6382,7 @@
 ### Cheer, subscription and redemption broadcaster context
 - Native Cheer, Subscription, and RewardRedemption runtime envelopes now expose a common `broadcaster` identity object using the normalized channel ID plus available broadcaster login/display name. Existing participant, reward, subscription and lifecycle payloads remain unchanged.
 - Extended focused adapter assertions across all three event families. Tests added; not executed in this remote GitHub editing session.
+
+### AutoMod broadcaster context
+- Native AutoMod hold and decision events now expose a consistent `broadcaster` identity alongside the affected `user` and acting `moderator`. The broadcaster ID comes from the normalized channel context, while available login/display-name values are preserved from EventSub.
+- Extended AutoMod adapter regression assertions. Tests added; not executed in this remote GitHub editing session.
