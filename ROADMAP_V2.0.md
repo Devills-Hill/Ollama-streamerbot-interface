@@ -6386,3 +6386,7 @@
 ### AutoMod broadcaster context
 - Native AutoMod hold and decision events now expose a consistent `broadcaster` identity alongside the affected `user` and acting `moderator`. The broadcaster ID comes from the normalized channel context, while available login/display-name values are preserved from EventSub.
 - Extended AutoMod adapter regression assertions. Tests added; not executed in this remote GitHub editing session.
+
+### Guest Star and Shared Chat participant context
+- Guest Star events now expose a structured `broadcaster` identity and, when present, a structured `guest` identity while retaining flat provider fields. Shared Chat events now expose both `broadcaster` and `host_broadcaster` identity objects for consistent native Action filters across multi-channel sessions.
+- Extended focused adapter assertions for Guest Star and Shared Chat. Tests added; not executed in this remote GitHub editing session.
