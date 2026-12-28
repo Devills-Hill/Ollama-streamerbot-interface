@@ -3652,7 +3652,7 @@ class NativeActionTriggerRouter:
                         key: value for key, value in follow_identity.items()
                         if isinstance(value, str) and value
                     })
-                elif subscription_subtype in {
+                elif event.event_type in {
                     "channel.subscription", "channel.subscribe", "channel.subscription.gift",
                     "channel.subscription.community_gift",
                     "channel.subscription.message", "channel.subscription.end",
@@ -3665,6 +3665,11 @@ class NativeActionTriggerRouter:
                     # Generic subscription envelopes carry the concrete
                     # EventSub subtype in data.event_type. Keep all projections
                     # keyed to that subtype.
+                    subscription_subtype = event.event_type
+                    if subscription_subtype == "channel.subscription":
+                        candidate_subtype = event.data.get("event_type")
+                        if isinstance(candidate_subtype, str):
+                            subscription_subtype = candidate_subtype
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     actor_id = event.data.get("user_id")
                     broadcaster_valid = (
@@ -3701,11 +3706,6 @@ class NativeActionTriggerRouter:
                     subscription_fields: dict[str, Any] = {}
                     tier = event.data.get("tier")
                     tier_labels = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}
-                    subscription_subtype = subscription_subtype
-                    if subscription_subtype == "channel.subscription":
-                        candidate_subtype = event.data.get("event_type")
-                        if isinstance(candidate_subtype, str):
-                            subscription_subtype = candidate_subtype
                     subscription_event_types = {
                         "channel.subscribe", "channel.subscription.gift",
                         "channel.subscription.community_gift",
