@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 def _finite_timestamp(value: Any) -> bool:
     """Reject booleans, non-numbers, non-finite values and oversized integers."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if type(value) not in (int, float):
         return False
     try:
         return math.isfinite(value)
@@ -123,9 +123,9 @@ class DispatchGate:
         cooldown = profile.get("cooldown_seconds", 0)
         limit = profile.get("rate_limit_per_minute", 1)
         if (not _finite_timestamp(timestamp)
-                or isinstance(cooldown, bool) or not isinstance(cooldown, int) or cooldown < 0
-                or isinstance(per_user, bool) or not isinstance(per_user, int) or per_user < 0
-                or isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 120):
+                or type(cooldown) is not int or not 0 <= cooldown <= 86400
+                or type(per_user) is not int or not 0 <= per_user <= 86400
+                or type(limit) is not int or not 1 <= limit <= 120):
             return False, "invalid_policy", None
         with self._lock:
             # Keep one in-flight reservation per profile. This makes rollback
@@ -199,13 +199,21 @@ class DispatchGate:
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
                 now: float | None = None) -> tuple[bool, str]:
         """Read current eligibility without reserving or mutating throttle state."""
-        if not isinstance(profile, dict) or not isinstance(context, dict):
+        if type(profile) is not dict:
+            return False, "invalid_profile"
+        if type(context) is not dict:
             return False, "invalid_context"
         if profile.get("enabled") is not True:
             return False, "disabled"
-        if profile.get("mode") == "observe_only":
+        mode = profile.get("mode", "observe_only")
+        if type(mode) is not str or mode not in {"ai_prompt", "fixed_template", "built_in", "observe_only"}:
+            return False, "invalid_policy"
+        if mode == "observe_only":
             return False, "observe_only"
         permission = profile.get("permission", "everyone")
+        if (type(permission) is not str
+                or permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}):
+            return False, "invalid_policy"
         if permission != "everyone":
             if permission_resolver is None:
                 return False, "permission_unverified"
@@ -224,9 +232,9 @@ class DispatchGate:
         per_user = profile.get("per_user_cooldown_seconds", 0)
         limit = profile.get("rate_limit_per_minute", 1)
         if (not _finite_timestamp(timestamp)
-                or isinstance(cooldown, bool) or not isinstance(cooldown, int) or cooldown < 0
-                or isinstance(per_user, bool) or not isinstance(per_user, int) or per_user < 0
-                or isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 120):
+                or type(cooldown) is not int or not 0 <= cooldown <= 86400
+                or type(per_user) is not int or not 0 <= per_user <= 86400
+                or type(limit) is not int or not 1 <= limit <= 120):
             return False, "invalid_policy"
         profile_key = self._key(profile)
         if profile_key is None:
