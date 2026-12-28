@@ -1438,6 +1438,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
             runtime.command_redeem_dispatch.stop_workers(timeout=0)
 
+    def test_native_command_response_threads_only_first_chunk_to_triggering_message(self):
+        from provider_contracts import DeliveryResult
+
+        runtime = self.make_runtime()
+        runtime._chat_chunks = Mock(return_value=["first chunk", "second chunk"])
+        runtime._send_native_action_chat = Mock(
+            return_value=DeliveryResult("twitch", "twitch", "sent")
+        )
+        envelope = SimpleNamespace(
+            profile={"mode": "fixed_template", "template": "Hello!"},
+            context={"message_id": "trigger-message-1"},
+        )
+
+        try:
+            result = runtime._execute_native_command_redeem(envelope, runtime.session_generation)
+            self.assertEqual(result.status, "sent")
+            calls = runtime._send_native_action_chat.call_args_list
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[0].args[0].reply_parent_message_id, "trigger-message-1")
+            self.assertIsNone(calls[1].args[0].reply_parent_message_id)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_twitch_command_permission_is_rechecked_before_handler(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {
