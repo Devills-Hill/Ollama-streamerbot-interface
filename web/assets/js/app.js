@@ -7111,6 +7111,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
     duplicate.addEventListener("click",()=>{
      const clone=regenerateClipboardIds(JSON.parse(JSON.stringify(step)),"subaction");
      items.splice(index+1,0,clone);markDirty();renderDetail();
+     requestAnimationFrame(()=>Array.from(document.querySelectorAll(".native-subaction-heading")).find(node=>node.dataset.stepId===clone.id)?.focus());
      status("Sub-action duplicated, including true and else branches, with fresh IDs.");
     });
     remove.addEventListener("click",()=>{clearInsertionTargetIfRemoved(step);items.splice(index,1);pruneSubactionSelections(a);markDirty();renderDetail()});
