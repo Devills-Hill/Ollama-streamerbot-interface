@@ -32,3 +32,23 @@ def test_thread_root_metadata_never_counts_as_direct_reply_to_bot():
         result = evaluate_chat_trigger("I agree", "localcast", reply)
         assert result["is_reply_to_bot"] is False
         assert result["should_trigger"] is False
+
+
+def test_eventsub_snake_case_reply_parent_login_triggers_case_insensitively():
+    result = evaluate_chat_trigger(
+        "thanks for the help", "LocalCastBot",
+        {"parent_user_login": "LOCALCASTBOT", "parent_message_id": "parent-1"},
+    )
+    assert result["reply_login"] == "localcastbot"
+    assert result["is_reply_to_bot"] is True
+    assert result["should_trigger"] is True
+
+
+def test_reply_to_another_user_does_not_trigger_even_when_thread_root_is_bot():
+    result = evaluate_chat_trigger(
+        "thanks", "localcastbot",
+        {"parentUserLogin": "another_viewer", "threadUserLogin": "localcastbot"},
+    )
+    assert result["is_reply_to_bot"] is False
+    assert result["is_reply_to_viewer"] is True
+    assert result["should_trigger"] is False
