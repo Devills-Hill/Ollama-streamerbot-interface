@@ -1,3 +1,8 @@
+## 2026-12-28 — Add Native Action JSON object reconstruction
+
+- Added `core.json.object-from-entries` to rebuild an object from ordered `[key, value]` pairs. Invalid entries and duplicate keys fail before writing; source arrays remain unchanged and serialized output is capped at 16 KB.
+- Added runtime and definition regressions, dashboard editor and palette entry. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Add Native Action JSON object values
 
 - Added `core.json.object-values` to extract property values into an ordered array without mutating the source. It validates JSON-compatible values and enforces the existing 16 KB output bound.
