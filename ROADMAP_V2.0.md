@@ -1,3 +1,8 @@
+## 2026-12-28 — Serialize pending cancellation with durable journal state
+
+- Pending-job cancellation now claims a finalizing state under the scheduler lock, performs the journal write outside the lock, and only then publishes the cancelled terminal state and finish timestamp.
+- Duplicate cancellation is rejected during finalization; journal failures still mark durable scheduling degraded. Added a blocking-journal regression test. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Count finalizing invocations against action concurrency limits
 
 - Action-wide concurrency accounting now includes invocations in terminal journal finalization. Concurrent submissions can no longer start during the gap between execution completion and durable terminal publication.
