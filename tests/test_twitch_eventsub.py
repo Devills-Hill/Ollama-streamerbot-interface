@@ -4874,11 +4874,12 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
             self.assertFalse(client._connection_history_storage_dirty)
 
             client._connection_history_storage_dirty = False
-            with patch("os.replace", side_effect=OSError("disk unavailable")):
+            with patch("twitch_eventsub.time.monotonic", return_value=200.0), \
+                    patch("os.replace", side_effect=OSError("disk unavailable")):
                 client._persist_connection_history()
             self.assertEqual(client._connection_history_storage_status, "degraded")
             self.assertTrue(client._connection_history_storage_dirty)
-            self.assertEqual(client._next_history_storage_retry, 0.0)
+            self.assertEqual(client._next_history_storage_retry, 205.0)
 
     def test_direct_persistence_failures_share_the_five_second_backoff(self):
         import tempfile
@@ -4891,9 +4892,12 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
                 subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
             )
             client._connection_history_path = Path(directory) / "history.json"
-            clock = {"now": 100.0}
-            client._clock = lambda: clock["now"]
-            with patch("os.replace", side_effect=OSError("disk unavailable")) as replace:
+            monotonic = {"now": 100.0}
+            client._clock = lambda: (_ for _ in ()).throw(
+                AssertionError("persistence must not invoke the injected host clock")
+            )
+            with patch("twitch_eventsub.time.monotonic", side_effect=lambda: monotonic["now"]), \
+                    patch("os.replace", side_effect=OSError("disk unavailable")) as replace:
                 client._persist_connection_history()
                 self.assertEqual(replace.call_count, 1)
                 self.assertEqual(client._connection_history_storage_status, "degraded")
@@ -4903,11 +4907,11 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
                 client._persist_connection_history()
                 self.assertEqual(replace.call_count, 1)
 
-                clock["now"] = 104.99
+                monotonic["now"] = 104.99
                 client._persist_connection_history()
                 self.assertEqual(replace.call_count, 1)
 
-                clock["now"] = 105.0
+                monotonic["now"] = 105.0
                 client._persist_connection_history()
                 self.assertEqual(replace.call_count, 2)
                 self.assertEqual(client._next_history_storage_retry, 110.0)
