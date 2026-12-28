@@ -3938,6 +3938,10 @@ class NativeActionTriggerRouter:
                                 "raidUserLogin": raid_login if isinstance(raid_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", raid_login, flags=re.ASCII) else None,
                                 "raidUserName": raid_name if isinstance(raid_name, str) and 0 < len(raid_name) <= 100 else None,
                             })
+                        if notice_type == "bits_badge_tier":
+                            badge_tier = notice_payload.get("tier")
+                            if type(badge_tier) is int and 0 <= badge_tier <= 2_147_483_647:
+                                notice_fields["bitsBadgeTier"] = badge_tier
                         # Additional first-class chat notice payloads.
                         # Each value is copied only after validating its type
                         # and size; absent optional fields stay absent.
