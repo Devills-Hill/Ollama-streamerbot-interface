@@ -1999,7 +1999,27 @@ class NativeTwitchProviderAdapter:
             if isinstance(last_result, dict)
             and isinstance(last_result.get("recovery_issues"), list) else []
         )
+        chat_cooldown_reader = getattr(self._chat_sender, "cooldown_health", None)
+        try:
+            chat_cooldown = chat_cooldown_reader() if callable(chat_cooldown_reader) else {}
+        except BaseException:
+            chat_cooldown = {}
+        if not isinstance(chat_cooldown, dict):
+            chat_cooldown = {}
+        cooldown_active = chat_cooldown.get("active") is True
+        cooldown_remaining = chat_cooldown.get("remaining_seconds")
+        if (isinstance(cooldown_remaining, bool)
+                or not isinstance(cooldown_remaining, (int, float))
+                or not math.isfinite(cooldown_remaining)
+                or not 0 <= cooldown_remaining <= 86400):
+            cooldown_remaining = None
+
         return {
+            "chat_delivery_cooldown": {
+                "active": cooldown_active,
+                "remaining_seconds": round(cooldown_remaining, 1)
+                if cooldown_remaining is not None else None,
+            },
             "transport": transport,
             "redemption_reconciliation": reconciliation,
             "recovery_summary": {
