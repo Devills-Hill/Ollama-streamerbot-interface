@@ -229,9 +229,37 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         subscription_notice_types = {
             "sub", "resub", "sub_gift", "community_sub_gift",
             "gift_paid_upgrade", "prime_paid_upgrade",
+            "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift",
+            "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade",
+            "shared_chat_prime_paid_upgrade",
         }
         notice_type = data.get("notice_type")
-        if isinstance(notice_type, str) and notice_type.casefold() in subscription_notice_types:
+        normalized_notice_type = notice_type.casefold() if isinstance(notice_type, str) else None
+        subscription_notice_data = notice_data
+        upgrade_metadata = None
+        if normalized_notice_type in {
+                "gift_paid_upgrade", "shared_chat_gift_paid_upgrade"}:
+            upgrade_metadata = notice_data.get(
+                "shared_chat_gift_paid_upgrade"
+                if normalized_notice_type.startswith("shared_chat_") else "gift_paid_upgrade"
+            )
+        elif normalized_notice_type in {
+                "prime_paid_upgrade", "shared_chat_prime_paid_upgrade"}:
+            upgrade_metadata = notice_data.get(
+                "shared_chat_prime_paid_upgrade"
+                if normalized_notice_type.startswith("shared_chat_") else "prime_paid_upgrade"
+            )
+        if upgrade_metadata is not None:
+            if not isinstance(upgrade_metadata, dict):
+                raise ValueError("Normalized Twitch subscription upgrade metadata is invalid.")
+            subscription_notice_data = dict(notice_data)
+            for key, value in upgrade_metadata.items():
+                if key in subscription_notice_data and subscription_notice_data[key] != value:
+                    raise ValueError(
+                        f"Normalized Twitch subscription upgrade has conflicting {key} metadata."
+                    )
+                subscription_notice_data[key] = value
+        if normalized_notice_type in subscription_notice_types:
             subscription_details = {}
             integer_fields = {
                 "cumulative_months", "streak_months", "gift_months",
@@ -242,9 +270,9 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "mass_gift_count", "sender_count", "total", "is_prime",
                 "gifter_is_anonymous",
             ):
-                if key not in notice_data:
+                if key not in subscription_notice_data:
                     continue
-                value = notice_data[key]
+                value = subscription_notice_data[key]
                 if key in integer_fields and (
                     isinstance(value, bool) or not isinstance(value, int) or value < 0
                 ):
@@ -260,19 +288,21 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                         "Normalized Twitch subscription notice has invalid sub_tier."
                     )
                 subscription_details[key] = value
-            subscription_details["notice_type"] = notice_type.casefold()
+            subscription_details["notice_type"] = normalized_notice_type
             subscription_details["event_type"] = "channel.chat.notification"
-            subscription_details["is_upgrade"] = notice_type.casefold() in {
+            subscription_details["is_upgrade"] = normalized_notice_type in {
                 "gift_paid_upgrade", "prime_paid_upgrade",
+                "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade",
             }
-            subscription_details["is_gift"] = notice_type.casefold() in {
+            subscription_details["is_gift"] = normalized_notice_type in {
                 "sub_gift", "community_sub_gift",
+                "shared_chat_sub_gift", "shared_chat_community_sub_gift",
             }
-            if notice_type.casefold() == "gift_paid_upgrade":
+            if normalized_notice_type in {"gift_paid_upgrade", "shared_chat_gift_paid_upgrade"}:
                 subscription_details["upgrade_type"] = "paid"
-            elif notice_type.casefold() == "prime_paid_upgrade":
+            elif normalized_notice_type in {"prime_paid_upgrade", "shared_chat_prime_paid_upgrade"}:
                 subscription_details["upgrade_type"] = "prime"
-            if notice_type.casefold() in {"sub_gift", "community_sub_gift"}:
+            if subscription_details["is_gift"]:
                 subscription_details["is_gift"] = True
             if subscription_details:
                 runtime_notice_data["subscription"] = subscription_details
