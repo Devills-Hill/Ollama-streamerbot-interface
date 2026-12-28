@@ -1,3 +1,9 @@
+## 2026-12-28 — Fix Twitch reward redemption cost aliases
+
+- Fixed Action argument projection so validated integer reward costs populate every documented compatibility alias, not only `rewardCost`.
+- Cost aliases reject booleans, negative values, non-integers and values above the supported 32-bit bound.
+- Added regression coverage for alias parity and invalid costs. Tests added; not executed.
+
 ## 2026-12-28 — Improve Twitch reward redemption Action context
 
 - Reward redemption add events now expose explicit `redemptionAdded` and `redemptionEventType=add` markers; status updates expose `redemptionEventType=update` alongside the existing update flag.
