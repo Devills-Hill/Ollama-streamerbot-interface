@@ -6242,6 +6242,11 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
                 "attempts": 3, "next_retry_at": 0.0, "status": "scheduled",
             },
         }
+        client._subscription_revocations = [{
+            "family": "channel_follows", "type": "channel.follow",
+            "status": "user_removed", "recovery_action": "restore_subscription_access",
+            "received_at": 40.0,
+        }]
 
         def recover(name, callback, result, **kwargs):
             result[name] = {"channel.follow": {"status": "enabled"}}
@@ -6252,6 +6257,9 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         history = client.diagnostics()["optional_recovery_history"]
         self.assertEqual(history[-1]["result"], "recovered")
         self.assertEqual(history[-1]["attempt"], 4)
+        revocation = client.diagnostics()["subscription_revocations"][-1]
+        self.assertIs(revocation["resolved"], True)
+        self.assertGreaterEqual(revocation["resolved_at"], 40.0)
 
     def test_optional_recovery_history_uses_one_based_attempt_numbers(self):
         client = TwitchEventSubWebSocketClient(
