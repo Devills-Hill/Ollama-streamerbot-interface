@@ -4500,7 +4500,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         import json
         import tempfile
         from pathlib import Path
-        huge = 10 ** 10000
+        huge = 10 ** 1000
         invalid_progress = [
             {"cursor": "cursor", "first_seen": huge, "last_seen": huge},
             {"cursor": "cursor", "first_seen": 1, "last_seen": huge},
@@ -4523,7 +4523,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         import json
         import tempfile
         from pathlib import Path
-        huge = 10 ** 10000
+        huge = 10 ** 1000
         records = [
             {"session_generation": 1, "family": "chat", "event_type": "message",
              "result": "recovered", "attempt": 1, "reason": "",
@@ -4548,7 +4548,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         import json
         import tempfile
         from pathlib import Path
-        huge = 10 ** 10000
+        huge = 10 ** 1000
         invalid_records = [
             {"result": "recovered", "recorded_at": huge, "duration_ms": 1.0, "attempt": 1},
             {"result": "recovered", "recorded_at": 1.0, "duration_ms": huge, "attempt": 1},
