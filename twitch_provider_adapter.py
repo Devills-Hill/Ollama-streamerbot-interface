@@ -1647,6 +1647,18 @@ class NativeTwitchProviderAdapter:
                 )
                 raise
 
+    def _notify_redemption_reconciliation_status(self, status: str, payload) -> None:
+        # Serialize callback admission with shutdown publication. The lock is
+        # reentrant because status observers may synchronously disconnect the
+        # provider or query its health.
+        with self._redemption_reconcile_lock:
+            if self._redemption_reconcile_stop.is_set():
+                return
+            try:
+                self.on_status(status, payload)
+            except BaseException:
+                pass
+
     def _redemption_reconciliation_loop(self) -> None:
         # Reconcile once immediately after startup so redemptions changed while
         # the bot was offline are repaired without waiting a full interval.
@@ -1746,14 +1758,10 @@ class NativeTwitchProviderAdapter:
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
                         consecutive_failures=failures, last_result=dict(result),
                     )
-                if not self._redemption_reconcile_stop.is_set():
-                    try:
-                        self.on_status(
-                            "redemption_reconciliation_degraded" if recovery_issues
-                            else "redemption_reconciliation", result,
-                        )
-                    except BaseException:
-                        pass
+                self._notify_redemption_reconciliation_status(
+                    "redemption_reconciliation_degraded" if recovery_issues
+                    else "redemption_reconciliation", result,
+                )
             except Exception as exc:
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
@@ -1775,11 +1783,9 @@ class NativeTwitchProviderAdapter:
                             "recovery": dict(recovery_results),
                         },
                     )
-                if not self._redemption_reconcile_stop.is_set():
-                    try:
-                        self.on_status("redemption_reconciliation_degraded", type(exc).__name__)
-                    except BaseException:
-                        pass
+                self._notify_redemption_reconciliation_status(
+                    "redemption_reconciliation_degraded", type(exc).__name__,
+                )
 
     def redemption_reconciliation_health(self) -> dict:
         with self._redemption_reconcile_lock:
@@ -1789,8 +1795,10 @@ class NativeTwitchProviderAdapter:
             return copy.deepcopy(self._redemption_reconcile_health)
 
     def _stop_redemption_reconciliation(self) -> None:
-        self._redemption_reconcile_stop.set()
+        # Callback admission and stop publication share the same reentrant
+        # lock: once shutdown is visible, no new observer callback can start.
         with self._redemption_reconcile_lock:
+            self._redemption_reconcile_stop.set()
             worker = self._redemption_reconcile_thread
             self._redemption_reconcile_health.update(state="stopping", next_run_at=None)
         if worker is not None and worker is not threading.current_thread():
