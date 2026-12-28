@@ -1,3 +1,7 @@
+### Align redemption capability reporting with read-only reconciliation
+- Updated native capability detection to report redemption reconciliation as supported when the broadcaster has `channel:read:redemptions`; the read-only worker no longer incorrectly advertises a manage-scope requirement.
+- Added a capability regression for a connected read-only grant. Test added; not executed in this remote GitHub editing session.
+
 ### Allow read-only grants for redemption reconciliation
 - Native redemption reconciliation performs a Helix GET only, so it now requires `channel:read:redemptions` rather than incorrectly requiring both read and manage scopes. Mutation operations continue to enforce their own manage-scope requirements.
 - Added an adapter regression using a broadcaster grant with only the read scope and a successful Helix reconciliation response. Test added; not executed in this remote GitHub editing session.
