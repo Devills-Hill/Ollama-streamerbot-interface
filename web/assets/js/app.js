@@ -875,42 +875,10 @@ function formatDiscoveredEntries(result,field,label){if(!result||result.status!=
 \
 ").slice(0,60000)}
 let streamerBotCapabilityRefreshBusy=false;
-function renderStreamerBotCapabilityRefreshState(){const button=$('capability-refresh');if(button)button.disabled=streamerBotCapabilityRefreshBusy}
-async function refreshStreamerBotCapabilities({afterRequest=false}={}){
- if(streamerBotCapabilityRefreshBusy&&!afterRequest)return false;
- if(!afterRequest)streamerBotCapabilityRefreshBusy=true;
- renderStreamerBotCapabilityRefreshState();
- try{
-  let result=await api("/api/v1/streamerbot/capabilities");
-  let polls=0;
-  while(result&&result.status==="refreshing"&&polls<40){
-   polls++;announceStatus("capability-status","Refreshing… ("+polls+"/40)");
-   await new Promise(resolve=>window.setTimeout(resolve,1500));
-   result=await api("/api/v1/streamerbot/capabilities");
-  }
-  if(!result||typeof result.status!=="string"||!result.capabilities||typeof result.capabilities!=="object"||Array.isArray(result.capabilities))throw new Error("The Streamer.bot capability response has an invalid shape.");
-  const caps=result.capabilities,commandText=formatDiscoveredEntries(caps.GetCommands,"commands","Commands"),triggerText=formatDiscoveredEntries(caps.GetCodeTriggers,"triggers","Code triggers");
-  const actionsDiscovery=caps.GetActions;let actionFragment=null;
-  if(actionsDiscovery&&actionsDiscovery.actions!==undefined){
-   if(!Array.isArray(actionsDiscovery.actions)||actionsDiscovery.actions.some(item=>!item||typeof item.id!=="string"||!item.id))throw new Error("The discovered action list is malformed.");
-   actionFragment=document.createDocumentFragment();
-   actionsDiscovery.actions.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=(item.name||item.id)+" ("+item.id+")";option.disabled=item.enabled===false;if(item.enabled===false){option.textContent+=" (disabled in Streamer.bot)";option.title="This action is disabled in Streamer.bot. Enable it there before using it."}actionFragment.appendChild(option)});
-   if(!actionsDiscovery.actions.length){const option=document.createElement("option");option.value="";option.textContent="No discovered actions";actionFragment.appendChild(option)}
-  }
-  const eventDiscovery=caps.GetEvents,eventCatalogReady=eventDiscovery?.status==="ok"&&eventDiscovery.events&&typeof eventDiscovery.events==="object"&&!Array.isArray(eventDiscovery.events);
-  $("capability-details").textContent=JSON.stringify(caps,null,2);
-  $("command-discovery").textContent=commandText;$("trigger-discovery").textContent=triggerText;
-  if(eventCatalogReady){window.LocalCastEventSubscriptions.setCatalog(eventDiscovery.events)}
-  else{announceStatus("event-subscription-status","Streamer.bot event discovery is unavailable; the last successfully discovered event catalog remains displayed. Refresh capabilities after the connection recovers.")}
-  if(actionFragment){$("action-select").replaceChildren(actionFragment);updateActionExecuteState()}
-  announceStatus("capability-status",result.status==="refreshing"
-   ?"Discovery is taking longer than expected. Check the Streamer.bot connection and refresh again."
-   :(result.status||"unknown"));
-  return true;
- }catch(error){announceStatus("capability-status","Capability discovery failed: "+error.message+" The previous successful capability details and action options remain displayed.");return false}
- finally{if(!afterRequest)streamerBotCapabilityRefreshBusy=false;renderStreamerBotCapabilityRefreshState()}
-}
-async function requestCapabilityRefresh(){if(streamerBotCapabilityRefreshBusy)return false;streamerBotCapabilityRefreshBusy=true;renderStreamerBotCapabilityRefreshState();try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});announceStatus("capability-status","Refreshing…");return await refreshStreamerBotCapabilities({afterRequest:true})}catch(e){announceStatus("capability-status","Capability refresh failed: "+e.message);return false}finally{streamerBotCapabilityRefreshBusy=false;renderStreamerBotCapabilityRefreshState()}}
+function renderStreamerBotCapabilityRefreshState(){const button=$("capability-refresh");if(button)button.disabled=true}
+async function refreshStreamerBotCapabilities(){announceStatus("capability-status","Optional Streamer.bot integration is inactive in standalone V2.0. Native Twitch discovery is handled by the Twitch and Commands & Redeems workspaces.");return false}
+async function requestCapabilityRefresh(){announceStatus("capability-status","Streamer.bot discovery is unavailable in standalone V2.0; no connection or request was attempted.");return false}
+
 function searchModels(){return window.LocalCastModelManager.searchModels()}
 function startDirectUrlDownload(url){return window.LocalCastModelManager.startDirectUrlDownload(url)}
 function inspectModel(){return window.LocalCastModelManager.inspectModel()}
