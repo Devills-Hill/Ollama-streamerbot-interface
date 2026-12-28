@@ -1,3 +1,8 @@
+## 2026-12-28 — Redact contact details in Twitch chat display names
+
+- Native chat dispatch now applies the same link/domain/email redaction to the viewer display name that it already applies to command input, before the value reaches prompts, history or action handlers.
+- Added a normalized EventSub regression confirming email-like display names are redacted. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Reject raw control characters in native command events
 
 - Command event text validation now rejects control characters, DEL and unpaired Unicode surrogates before whitespace normalization, preventing malformed provider payloads from being silently rewritten into valid command labels or chat input.
