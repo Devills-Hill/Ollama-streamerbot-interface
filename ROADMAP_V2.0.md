@@ -4635,3 +4635,10 @@
 
 
 - Follow-up fixture audit found the shared runtime chat-event helper still omitted the verified fake account ID; corrected the helper so existing native replay cases exercise account-scoped admission rather than failing before dispatch.
+
+
+## 2026-12-28 — Preserve Twitch subscription lifecycle variants
+
+- Native runtime dispatch now retains the exact EventSub type for new subscriptions, gift subscriptions, resubscription messages and subscription ends instead of collapsing all four into `channel.subscription`.
+- The trigger router continues to map these distinct event types into the shared subscription trigger family, preserving compatibility while allowing action conditions and variables to distinguish lifecycle semantics.
+- Added runtime regression coverage for all four variants. Tests added, not executed in this remote GitHub editing session.
