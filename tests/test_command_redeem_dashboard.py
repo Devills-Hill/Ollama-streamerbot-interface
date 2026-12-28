@@ -1,0 +1,32 @@
+"""Dashboard contract tests for native command/redeem operator diagnostics."""
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class CommandRedeemDashboardTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = (ROOT / "web/assets/js/commands-redeems.js").read_text(
+            encoding="utf-8"
+        )
+
+    def test_profile_rows_render_retry_safety_classification(self):
+        self.assertIn('safe_after_repair:"safe to retry after repair"', self.source)
+        self.assertIn('manual_review:"manual review before retry"', self.source)
+        self.assertIn('not_applicable:"no retry required"', self.source)
+        self.assertIn('+" · "+retrySafety', self.source)
+
+    def test_retry_safety_is_allowlisted_before_display(self):
+        self.assertIn(
+            'Object.prototype.hasOwnProperty.call(retrySafetyLabels,diagnostic.retry_safety)',
+            self.source,
+        )
+        self.assertIn('"retry safety unknown"', self.source)
+        self.assertIn('diagnostic.last_outcome_guidance.slice(0,320)', self.source)
+
+
+if __name__ == "__main__":
+    unittest.main()
