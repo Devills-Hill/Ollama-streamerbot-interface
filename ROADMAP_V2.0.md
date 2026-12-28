@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce strict native variable assignment inputs
+
+- Native `variable.set` now requires exactly the documented `name` and `value` fields and rejects non-mapping configuration before changing execution context. This brings it in line with the strict input contract already applied to `argument.set`.
+- Added regression coverage for unknown keys, null input and list input, confirming the target variable remains unchanged. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce strict native argument and variable mutation inputs
 
 - Native `argument.set` now requires exactly its documented `name` and `value` fields. Native `variable.increment` accepts only `name` and optional `amount`; both reject non-mapping configuration and unknown keys with controlled execution outcomes before mutating context.
