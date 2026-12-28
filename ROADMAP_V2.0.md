@@ -4890,3 +4890,11 @@
 - Paid upgrades expose nested gifter identity through the standard participant mapping; anonymous gift upgrades suppress gifter identity. Prime upgrades expose their nested subscription tier.
 - Original nested provider objects remain intact in `notice_data`, while normalized subscription details consistently classify paid versus Prime upgrades.
 - Added regression coverage for regular/shared-chat nested upgrades, anonymous gift upgrades, and malformed Prime tiers. Tests added, not executed.
+
+
+## 2026-12-28 — Add native Sub Counter Rollover trigger
+
+- The durable per-channel counter now reports threshold crossings atomically alongside the updated row, preserving the existing increment API for callers that only need the row.
+- `sub_counter.increment` emits an application-owned `sub_counter.rollover` normalized event only when the configured threshold is crossed; multi-threshold increments report the exact crossing count.
+- Added a native Actions trigger with channel scope, minimum/maximum crossings and minimum cumulative rollover filters. The event is explicitly local and is not represented as a Twitch EventSub subscription.
+- Added focused store, router and trigger-definition regression tests. Tests added, not executed.
