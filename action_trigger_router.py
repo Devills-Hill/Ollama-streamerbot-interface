@@ -305,7 +305,7 @@ class NativeActionTriggerRouter:
                 "recipient_user_id", "recipient_user_login", "recipient_user_name",
                 "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
                 "gifter_user_id", "gifter_user_login", "gifter_user_name",
-                "minimum_gifts", "maximum_gifts",
+                "minimum_gifts", "maximum_gifts", "minimum_cumulative_months", "maximum_cumulative_months", "minimum_duration_months", "minimum_streak_months",
             }
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "source_channel_name", "target_channel_id", "target_channel_login", "target_channel_name"}
@@ -698,6 +698,30 @@ class NativeActionTriggerRouter:
                         or "minimum_gifts" in config and gift_total < config["minimum_gifts"]
                         or "maximum_gifts" in config and gift_total > config["maximum_gifts"]):
                     return False
+        if trigger.get("type") == "channel.subscription":
+            month_filters = ("minimum_cumulative_months", "maximum_cumulative_months",
+                            "minimum_duration_months", "minimum_streak_months")
+            for key in month_filters:
+                value = config.get(key)
+                if key in config and (isinstance(value, bool) or not isinstance(value, int)
+                                      or not 1 <= value <= 10_000_000):
+                    return False
+            if any(key in config for key in month_filters):
+                if event.event_type != "channel.subscription.message":
+                    return False
+                for key in month_filters:
+                    if key in config:
+                        field = key.removeprefix("minimum_").removeprefix("maximum_")
+                        actual = event.data.get(field)
+                        if (isinstance(actual, bool) or not isinstance(actual, int)
+                                or actual < 1 or actual > 10_000_000):
+                            return False
+                        if key.startswith("minimum_") and actual < config[key]:
+                            return False
+                        if key.startswith("maximum_") and actual > config[key]:
+                            return False
+        if trigger.get("type") == "channel.subscription" and "event_types" in config:
+            supported_event_types = {
         if trigger.get("type") == "channel.subscription" and "event_types" in config:
             supported_event_types = {
                 "channel.subscribe", "channel.subscription.gift",
