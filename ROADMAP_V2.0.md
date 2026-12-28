@@ -1,3 +1,6 @@
+### Finalize timed-out command/redeem worker generations before restart
+- Added an explicit worker-shutdown-pending signal covering live threads, timed-out draining generations whose threads have since exited, and admitted backlog without consumers. Runtime Start now performs a zero-wait finalization attempt before creating a new worker generation, preventing stale lifecycle state from surfacing later as a partial startup failure. Added focused lifecycle tests; tests not executed.
+
 ### Wait for in-flight AI replies before disconnecting Twitch
 - Runtime Stop now waits up to three seconds for the shared inference critical section to drain before disconnecting provider transports. The persistent reply worker may outlive Stop/Start, but an already-running generation can no longer lose its chat transport mid-send; a timeout keeps provider registration intact and shutdown pending. Added a focused busy-inference regression; tests not executed.
 

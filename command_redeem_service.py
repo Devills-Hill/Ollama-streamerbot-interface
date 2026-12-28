@@ -358,6 +358,16 @@ class NativeDispatchService:
         with self._worker_lock:
             return sum(worker.is_alive() for worker in self._workers)
 
+    @property
+    def worker_shutdown_pending(self) -> bool:
+        """Whether a prior worker generation or its admitted backlog still owns dispatch."""
+        with self._worker_lock:
+            return (
+                self._worker_draining
+                or any(worker.is_alive() for worker in self._workers)
+                or self.queue.size > 0
+            )
+
     def start_workers(self, handler: Callable[[DispatchEnvelope], Any], *,
                       workers: int = 1,
                       permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None) -> int:

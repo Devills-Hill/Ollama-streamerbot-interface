@@ -692,6 +692,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertTrue(service.stop_workers(timeout=1))
         self.assertEqual(service.diagnostics_snapshot()["worker_status"], "stopped")
 
+    def test_worker_shutdown_pending_tracks_draining_generation_after_thread_exit(self):
+        class FinishedWorker:
+            def is_alive(self):
+                return False
+            def join(self, timeout=None):
+                return None
+
+        service = self.make_service()
+        service._workers = [FinishedWorker()]
+        service._worker_draining = True
+        self.assertTrue(service.worker_shutdown_pending)
+        self.assertTrue(service.stop_workers(timeout=0.0))
+        self.assertFalse(service.worker_shutdown_pending)
+
+    def test_worker_shutdown_pending_tracks_admitted_backlog_without_consumers(self):
+        service = self.make_service()
+        service.queue.submit("pending-without-worker", self.profile(), {"kind": "command"})
+        self.assertTrue(service.worker_shutdown_pending)
+        self.assertFalse(service.stop_workers(timeout=0.0))
+        self.assertTrue(service.worker_shutdown_pending)
+
     def test_worker_restart_waits_for_timed_out_shutdown_finalization(self):
         service = NativeDispatchService()
         entered = threading.Event()
