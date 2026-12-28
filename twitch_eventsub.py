@@ -6615,6 +6615,8 @@ class TwitchEventSubWebSocketClient:
             reason = "shutdown_requested"
         elif pending and last_outcome == "backpressured":
             reason = "backpressured"
+        elif pending and last_outcome == "callback_error":
+            reason = "callback_error"
         elif pending and retried >= self._notification_pending_admission_batch_size:
             reason = "batch_limit"
         elif pending:
@@ -6647,6 +6649,7 @@ class TwitchEventSubWebSocketClient:
             # cannot monopolize the reader or delay keepalive processing.
             pending_batch = list(self._notification_pending_admissions.items())[
                 :self._notification_pending_admission_batch_size]
+            self._notification_retry_last_outcome = "idle"
             for delivery_key, (event, fingerprint) in pending_batch:
                 # A callback may synchronously request provider shutdown or
                 # replace the active session. Finish accounting for the
