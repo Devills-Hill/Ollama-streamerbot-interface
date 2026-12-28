@@ -465,9 +465,10 @@ class TwitchRedemptionStatusStore:
                 failures[category] = failures.get(category, 0) + 1
                 try:
                     self.defer_pending_delivery(delivery_id)
-                except Exception as defer_exc:
-                    defer_category = type(defer_exc).__name__[:64]
-                    failures[defer_category] = failures.get(defer_category, 0) + 1
+                except Exception:
+                    # The original failure remains the single failed outcome;
+                    # the durable record is still present for the next pass.
+                    pass
         return {
             "processed": len(results), "remaining": len(self.pending_deliveries()),
             "failed": sum(failures.values()), "failure_types": failures,
