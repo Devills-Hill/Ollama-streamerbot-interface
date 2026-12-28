@@ -587,15 +587,24 @@ async function loadRedemptions(rewardId, requestedCursor){
    if(redemptionStatus==="UNFULFILLED"){
     const verify=document.createElement("button");verify.type="button";verify.className="secondary";verify.textContent="Verify status";
     verify.title="Check Twitch's authoritative status after an update could not be confirmed.";
-    verify.onclick=async()=>{if(busy)return;busy=true;verify.disabled=true;
-     try{const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
-      if(redemptionRewardId===rewardId){status(recovered.confirmed
+    verify.onclick=async()=>{
+     if(busy)return;
+     const operationToken=redemptionLoadToken,operationRewardId=redemptionRewardId,operationStatus=redemptionStatus;
+     const operationIsCurrent=()=>redemptionLoadToken===operationToken
+      &&redemptionRewardId===operationRewardId&&operationRewardId===rewardId
+      &&redemptionStatus===operationStatus;
+     busy=true;verify.disabled=true;
+     try{
+      const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
+      if(!operationIsCurrent())return;
+      status(recovered.confirmed
        ?(redemptionRecoveryIsCurrent(recovered)
         ?"Twitch confirms this redemption is "+recovered.status.toLowerCase()+". The local status ledger has been synchronized."
         :"Twitch reports "+recovered.status.toLowerCase()+", but a newer or unordered local event remains authoritative; refresh before acting.")
-       :"Twitch did not return this redemption in any status category. Its state remains unconfirmed.");await loadRedemptions(rewardId);}
-     }catch(error){if(redemptionRewardId===rewardId)status("Could not verify redemption status: "+error.message);}
-     finally{busy=false;verify.disabled=false;}
+       :"Twitch did not return this redemption in any status category. Its state remains unconfirmed.");
+      await loadRedemptions(rewardId);
+     }catch(error){if(operationIsCurrent())status("Could not verify redemption status: "+error.message);}
+     finally{busy=false;if(operationIsCurrent())verify.disabled=false;}
     };row.append(verify);
     [["FULFILLED","Fulfil"],["CANCELED","Cancel"]].forEach(([value,label])=>{
      const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
