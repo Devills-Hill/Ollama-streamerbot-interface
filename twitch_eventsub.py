@@ -1633,6 +1633,8 @@ def normalize_goal_notification(frame: dict[str, Any], *, broadcaster_user_id: s
         ended = _eventsub_timestamp_datetime(data["ended_at"])
         if ended < started:
             raise TwitchEventSubError("EventSub goal end timestamp precedes its start.")
+    elif event.get("ended_at") is not None:
+        raise TwitchEventSubError("An active EventSub goal cannot include an end timestamp.")
     occurred_at = data.get("ended_at", data["started_at"])
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
