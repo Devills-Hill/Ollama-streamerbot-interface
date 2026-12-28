@@ -65,7 +65,7 @@ from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import NormalizedEvent
 from trigger_catalogue import get_trigger_catalogue
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
-from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
+from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, resolve_redirect_uri, session_cookie_header, validate_redirect_uri)
 from twitch_user_oauth import (OPTIONAL_BROADCASTER_SCOPES, REQUESTED_MODERATOR_SCOPES, REQUESTED_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError)
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler, stop_backup_scheduler)
@@ -4081,7 +4081,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise TwitchOAuthBrowserError("Twitch authorization must be started from this local dashboard.")
                     if read_twitch_credentials(DATA_DIR) is None:
                         raise TwitchUserOAuthError("Twitch application credentials are not configured.")
-                    redirect_uri = validate_redirect_uri(TWITCH_OAUTH_REDIRECT_URI)
+                    redirect_uri = resolve_redirect_uri(TWITCH_OAUTH_REDIRECT_URI, origin)
                     parsed_redirect = urlsplit(redirect_uri)
                     if (parsed_redirect.scheme != parsed_origin.scheme
                             or parsed_redirect.hostname.casefold() != parsed_origin.hostname.casefold()
