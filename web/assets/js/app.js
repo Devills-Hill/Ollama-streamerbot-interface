@@ -10943,7 +10943,7 @@ async function refreshTwitchBroadcasterOAuthStatus(){
    }
   }
   const broadcasterMatches=Boolean(result.connected&&result.configured_broadcaster_user_id&&result.user_id===result.configured_broadcaster_user_id);
-  $("twitch-broadcaster-oauth-connect").disabled=broadcasterMatches&&!(result.missing_required_scopes?.length);
+  $("twitch-broadcaster-oauth-connect").disabled=false;
   $("twitch-broadcaster-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load broadcaster authorization: "+error.message}
 }
