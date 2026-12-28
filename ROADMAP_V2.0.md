@@ -1,3 +1,7 @@
+### Native Twitch first-time chatter trigger compatibility
+- Mapped Twitch EventSub's `chatter_is_first_time` field into the Actions `first_message` filter and `firstMessage` action argument, retaining the existing normalized `first_message` field as the preferred compatibility value.
+- Added regression tests for EventSub matching, action context, and legacy-field precedence. Tests added; not executed in this remote GitHub editing session.
+
 ### Complete Native Twitch chat trigger payload alignment
 - Updated the remaining generic chat message filters and command argument context builder to read normalized EventSub `message` payloads, with legacy `text` fallback. This closes two additional paths that could otherwise reject filter matches or omit parsed command variables from action arguments.
 - Added regression coverage for message filters and command context. Tests added; not executed in this remote GitHub editing session.
