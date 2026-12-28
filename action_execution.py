@@ -530,6 +530,47 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "defaults_name": defaults_name,
             "target_name": target_name, "object": result, "applied_defaults": applied,
             "count": len(result)}, has_result=True)
+    def rename_object_key(config: Mapping[str, Any], context: ExecutionContext,
+                          cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "key", "new_key", "target_name"}:
+            return StepExecutionOutcome("Rename Object Key configuration is invalid.")
+        source_name, key, new_key, target_name = (
+            config.get("source_name"), config.get("key"), config.get("new_key"), config.get("target_name")
+        )
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if not isinstance(key, str) or not key or len(key) > 256:
+            return StepExecutionOutcome("Existing property key must be 1-256 characters.")
+        if not isinstance(new_key, str) or not new_key or len(new_key) > 256:
+            return StepExecutionOutcome("New property key must be 1-256 characters.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, Mapping):
+            return StepExecutionOutcome("Source variable must contain a JSON object.")
+        if key not in source.value:
+            return StepExecutionOutcome("Source object does not contain the property to rename.")
+        if new_key != key and new_key in source.value:
+            return StepExecutionOutcome("New property key already exists in the source object.")
+        renamed = {}
+        try:
+            for current_key, value in source.value.items():
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                if not isinstance(current_key, str):
+                    return StepExecutionOutcome("Source object contains a non-string key.")
+                renamed[new_key if current_key == key else current_key] = value
+            encoded = json.dumps(renamed, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Renamed object exceeds the supported size.")
+            context.variables.set(target_name, renamed)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return StepExecutionOutcome("Source object values are not valid bounded JSON.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "old_key": key, "new_key": new_key, "object": renamed, "renamed": key != new_key},
+            has_result=True)
+
     def merge_objects(config: Mapping[str, Any], context: ExecutionContext,
                       cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -2425,6 +2466,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.object-has-key", object_has_key)
     registry.register("core.json.object-merge", merge_objects)
     registry.register("core.json.object-defaults", apply_object_defaults)
+    registry.register("core.json.object-rename", rename_object_key)
     registry.register("core.json.object-pick", pick_object_keys)
     registry.register("core.json.object-omit", omit_object_keys)
     registry.register("core.json.object-entries", object_entries)
