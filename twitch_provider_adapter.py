@@ -1846,11 +1846,14 @@ class NativeTwitchProviderAdapter:
                         next_run_at=(None if stopping else
                             (completed_at + timedelta(seconds=wait_seconds)).isoformat()),
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
-                        consecutive_failures=failures, last_result=dict(result),
+                        consecutive_failures=failures,
+                        last_result=copy.deepcopy(result),
                     )
+                # Status observers receive a detached payload: they must not
+                # be able to mutate nested health state through shared objects.
                 self._notify_redemption_reconciliation_status(
                     "redemption_reconciliation_degraded" if recovery_issues
-                    else "redemption_reconciliation", result,
+                    else "redemption_reconciliation", copy.deepcopy(result),
                 )
             except Exception as exc:
                 completed_at = datetime.now().astimezone()
