@@ -305,6 +305,18 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 runtime_notice_data["subscriber"] = copy.deepcopy(recipient)
             elif subscriber is not None:
                 runtime_notice_data["recipient"] = copy.deepcopy(subscriber)
+            elif notice_type.casefold() in {"gift_paid_upgrade", "prime_paid_upgrade"}:
+                # Upgrade notices are emitted by the subscriber. When Twitch
+                # omits explicit recipient aliases, the validated chatter is
+                # the authoritative subscriber identity.
+                if (not isinstance(chatter.get("userId"), str)
+                        or not chatter["userId"].strip()
+                        or chatter.get("isAnonymous") is True):
+                    raise ValueError(
+                        "Twitch subscription upgrade notice is missing subscriber identity."
+                    )
+                runtime_notice_data["subscriber"] = copy.deepcopy(chatter)
+                runtime_notice_data["recipient"] = copy.deepcopy(chatter)
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChatNotification",
             "delivery_id": event.delivery_id, "data": {
                 "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),
