@@ -351,3 +351,15 @@ test("Native Actions rows support keyboard copy cut and paste", () => {
   assert.ok(shortcuts.includes('node.dataset[dataKey]===pasted.id'),
     "paste should focus the newly inserted row");
 });
+
+test("Native Actions clipboard shortcuts work from row action controls", () => {
+  assert.ok(dashboard.includes('row.dataset.editorTriggerId=trigger.id'),
+    "trigger controls should inherit a stable row identity");
+  assert.ok(dashboard.includes('row.dataset.editorStepId=step.id'),
+    "sub-action controls should inherit a stable row identity");
+  assert.ok(dashboard.includes('target?.closest?.("[data-editor-trigger-id],[data-editor-step-id],[data-trigger-id],.native-subaction-heading")'),
+    "keyboard shortcuts should resolve the row when focus is on a nested action control");
+  assert.ok(dashboard.includes('heading.dataset.editorTriggerId') &&
+    dashboard.includes('heading.dataset.editorStepId'),
+    "row-level identities should resolve through the existing clipboard model");
+});
