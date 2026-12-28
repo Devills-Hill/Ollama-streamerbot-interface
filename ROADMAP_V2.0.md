@@ -5967,3 +5967,7 @@
 ### Native Twitch redeemer identity validation
 - Tightened the reward dispatch boundary to accept only Twitch-compatible redeemer logins (1–25 ASCII letters, digits or underscores) when a login is supplied, and normalize accepted logins to lowercase before templates/history/AI context.
 - Added a regression test proving malformed normalized redemption logins are rejected before queue admission. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch redemption update identity mapping
+- Extended runtime regression coverage to assert that Twitch redeemer login and display name survive normalization for redemption status-update events as well as new redemptions. These fields remain status-only metadata and do not trigger reward execution.
+- Test added; not executed in this remote GitHub editing session.
