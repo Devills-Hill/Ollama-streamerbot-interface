@@ -1059,7 +1059,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _start_native_twitch_locked(self, settings: dict[str, Any]) -> None:
         broadcaster_id = settings.get("twitch_broadcaster_user_id")
         if not isinstance(broadcaster_id, str) or not broadcaster_id.strip().isdigit():
-            raise ValueError("Configure the Twitch broadcaster user ID before selecting native Twitch.")
+            raise ValueError("Connect the broadcaster account or configure its numeric Twitch user ID before starting the chatbot.")
         self.stop_event.clear()
         self._start_obs_event_transport()
         # Keep provider generation changes atomic with event admission so no
