@@ -1,3 +1,9 @@
+## 2026-12-28 — Enforce Twitch charity amount precision at the action boundary
+
+- Native charity trigger matching now validates optional `decimal_places` metadata as an exact integer from 0–4, rejecting booleans and out-of-range values even for directly supplied normalized events.
+- Campaign current/target amounts and donation amount metadata must use matching decimal precision when both are present; legacy normalized payloads that omit this optional metadata remain compatible.
+- Added focused runtime regressions for invalid precision and currency-unit mismatches. Tests added, not executed in this remote GitHub editing session.
+
 ### Backend startup repair — file watcher syntax
 - Fixed a literal escaped newline in the file-watcher state-directory capability guard that prevented `action_file_watcher_scheduler.py` from importing. Runtime health still requires confirmation after rebuilding.
 
