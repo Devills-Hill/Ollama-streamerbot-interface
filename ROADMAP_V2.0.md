@@ -5000,3 +5000,12 @@
 
 ### Runtime bring-up follow-up
 - Corrected six JSON-style `true` literals to Python `True` values in `trigger_catalogue.py`; the catalogue is a Python tuple of dictionaries, not JSON. Backend rebuild and health confirmation remain pending.
+
+
+## 2026-12-28 — Guest Star EventSub schema parity
+
+- Corrected Guest Star EventSub fixtures and subscription metadata to Twitch's documented `beta` version.
+- Guest updates now preserve Twitch's nullable guest, slot, and state fields (including empty-slot and invite/removal transitions) instead of incorrectly requiring a non-null guest.
+- Validates the documented guest-state enum, nullable moderator identity, host identity, host media booleans, and host volume range (0–200).
+- Session begin/end events now retain their lifecycle timestamps; end events validate that the end is not earlier than the start and preserve host attribution.
+- Added regression coverage for nullable slot transitions, missing schema fields, invalid state/control values, lifecycle timestamps, and chronological consistency. Tests added, not executed.
