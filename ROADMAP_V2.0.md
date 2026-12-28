@@ -1,3 +1,8 @@
+### Trace Native Actions executions to provider events
+- Native action queue records now retain the bounded provider event type that admitted each invocation, with strict validation and no chat message contents or delivery identifiers exposed.
+- Actions dashboard active executions and recent terminal outcomes display the source event type, making Twitch trigger-to-execution tracing actionable.
+- Added queue regression coverage for origin retention and malformed values. Tests added but not executed in this remote editing session.
+
 ### Surface Native Actions execution outcomes
 - The authenticated queue snapshot API now supports an explicit `include_completed=true|false` query, preserving the lightweight active-only default and rejecting malformed/duplicate flags.
 - Native Actions pending panel now displays the 12 most recent retained terminal outcomes alongside active executions, including completed, failed, cancelled, timed-out, unsupported and disabled results.
