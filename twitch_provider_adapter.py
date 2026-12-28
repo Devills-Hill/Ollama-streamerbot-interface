@@ -1461,6 +1461,8 @@ class NativeTwitchProviderAdapter:
             raise ValueError("Redemption reconciliation interval must be 30 to 86400 seconds.")
         self._redemption_reconcile_interval = redemption_reconcile_interval
         self._redemption_reconcile_cursor = 0
+        # Rotate bounded overflow scans so rewards beyond the first batch are not starved.
+        self._redemption_overflow_reward_cursor = 0
         self._redemption_reconcile_item_cursors: dict[str, int] = {}
         self._redemption_reconcile_stop = threading.Event()
         self._redemption_reconcile_thread = None
@@ -3906,7 +3908,18 @@ class NativeTwitchProviderAdapter:
         shutdown_requested = False
         if len(rewards) > max_rewards:
             partial_reasons.append("reward_limit")
-        for reward in rewards[:max_rewards]:
+        # Reward catalogs can contain far more entries than one bounded recovery
+        # pass. Rotate the starting point between passes instead of rescanning
+        # the same first batch forever.
+        reward_count = len(rewards)
+        start_index = (self._redemption_overflow_reward_cursor % reward_count
+                       if reward_count else 0)
+        ordered_rewards = (rewards[start_index:] + rewards[:start_index])
+        selected_count = min(max_rewards, reward_count)
+        self._redemption_overflow_reward_cursor = (
+            (start_index + selected_count) % reward_count if reward_count else 0
+        )
+        for reward in ordered_rewards[:max_rewards]:
             reward_id = reward.get("id") if isinstance(reward, dict) else None
             if not isinstance(reward_id, str) or not reward_id:
                 partial_reasons.append("invalid_reward_record")
