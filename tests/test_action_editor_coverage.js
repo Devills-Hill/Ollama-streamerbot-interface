@@ -317,3 +317,16 @@ test("deleting a sub-action restores focus to a sibling, parent, or list", () =>
   assert.ok(dashboard.includes('const renderSteps=(items,depth=0,parentStepId=null)=>'),
     "recursive rendering must retain the parent ID for empty nested branches");
 });
+
+test("deleting a trigger restores focus to a surviving trigger or trigger list", () => {
+  const start = dashboard.indexOf('remove.addEventListener("click",()=>{const nextFocusId=a.triggers[index+1]?.id');
+  const end = dashboard.indexOf('actions.append(testMatch,apply)', start);
+  const remove = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(remove, "", "trigger delete handler must be discoverable");
+  assert.ok(remove.includes('node.dataset.triggerId===nextFocusId'),
+    "deletion should focus the next or previous trigger by stable ID");
+  assert.ok(remove.includes('target.focus();return'),
+    "a surviving trigger should receive focus after rerender");
+  assert.ok(remove.includes('byId("actions-triggers")') && remove.includes('list.tabIndex=-1;list.focus()'),
+    "deleting the final trigger should focus the trigger list");
+});
