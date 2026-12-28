@@ -255,6 +255,24 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "value": found.value if found.found else None,
         }, has_result=True)
 
+    def variable_exists(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "variable_name"}:
+            return StepExecutionOutcome("Variable Exists configuration is invalid.")
+        name, variable_name = config.get("name"), config.get("variable_name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Result variable name must be 1-64 characters.")
+        try:
+            found = context.variables.lookup(name).found
+            context.variables.set(variable_name, found)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Variable existence lookup is invalid.")
+        return StepExecutionOutcome(result={"name": name, "exists": found}, has_result=True)
+
     def get_variable(config: Mapping[str, Any], context: ExecutionContext,
                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -2075,6 +2093,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.arguments.set-argument", set_argument)
     registry.register("core.arguments.delete-argument", delete_argument)
     registry.register("core.variables.get", get_variable)
+    registry.register("core.variables.exists", variable_exists);
     registry.register("core.variables.copy", copy_variable)
     registry.register("core.json.object-keys", get_object_keys)
     registry.register("core.json.object-size", get_object_size)
