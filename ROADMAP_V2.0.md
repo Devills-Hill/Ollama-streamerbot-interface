@@ -3969,3 +3969,9 @@
 ## 2026-12-28 — Clean Native Action definition catalog
 
 - Removed repeated `core.json.object-values`, `core.arguments.to-variable`, and `core.variables.delete` entries from the allowed sub-action type catalog. The catalog now has one declaration per supported operation; runtime behavior is unchanged.
+
+
+## 2026-12-28 — Guard Core executor catalog alignment
+
+- Extended the Core executor registry regression to assert every registered executor type is accepted by the persisted action-definition allowlist. Future runtime additions can no longer become silently unusable when definitions are validated.
+- Regression added; not executed in the remote GitHub editing workflow.
