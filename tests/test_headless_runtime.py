@@ -1401,7 +1401,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "delivery_id": "eventsub-delivery-1",
             "data": {
                 "meta": {"provider": "twitch", "channel_id": "12345"},
-                "message": {"text": "?hello"},
+                "message": {"text": "?hello", "message_id": "chat-message-1"},
                 "user": {
                     "userId": "234567", "userName": "Viewer",
                     "userLogin": "viewer", "roles": [],
@@ -1424,6 +1424,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual(received[0].context["provider_delivery_id"],
                              "eventsub-delivery-1")
             self.assertEqual(received[0].context["user_id"], "234567")
+            self.assertEqual(received[0].context["message_id"], "chat-message-1")
             self.assertEqual(received[0].profile["id"], "twitch:12345:command:hello")
 
             # The same event path honours the configured prefix, not a hard-coded
