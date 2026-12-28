@@ -84,9 +84,8 @@ class TwitchRedemptionStatusStore:
 
     @staticmethod
     def _valid_timestamp(value: Any) -> bool:
-        return (type(value) is str and len(value) <= 64
-                and all(ord(ch) >= 32 and ord(ch) != 127
-                        and not 0xD800 <= ord(ch) <= 0xDFFF for ch in value))
+        return (type(value) is str and value.isascii() and len(value) <= 64
+                and all(ord(ch) >= 32 and ord(ch) != 127 for ch in value))
 
     @contextmanager
     def _guard(self):
