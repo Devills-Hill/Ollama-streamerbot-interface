@@ -535,7 +535,16 @@ class TwitchUserOAuthClient:
                         raise TwitchUserOAuthError(
                             "Twitch user token refresh was rejected; check application credentials."
                         )
-                    payload = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)
+                    try:
+                        payload = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)
+                    except Exception:
+                        # HTTP 200 means Twitch may already have rotated the
+                        # refresh token. If its response cannot be consumed,
+                        # the previously stored refresh token is no longer safe.
+                        self.store.clear()
+                        raise TwitchUserOAuthError(
+                            "Twitch rotated the bot token but its response could not be read; reconnect the bot account."
+                        ) from None
                 finally:
                     response.close()
             except TwitchUserOAuthError:

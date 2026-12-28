@@ -1,3 +1,6 @@
+### Fail closed on unreadable successful Twitch refresh responses
+- A successful HTTP 200 refresh can rotate Twitch's refresh token before the response is consumed. If the bounded response reader fails (including oversized or interrupted bodies), the client now clears stale local credentials and requires reconnect rather than retaining a potentially invalid refresh token. Added an oversized-success-response regression; tests not executed.
+
 ### Preserve Twitch credentials for non-grant HTTP 400 responses
 - Refresh handling now parses the bounded error body and clears local credentials only for explicit invalid_grant or Twitch's invalid-refresh-token message. Other HTTP 400 responses retain the current pair and report an application/request configuration error. Added a regression for invalid-client responses; tests not executed.
 

@@ -484,6 +484,19 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertIsNone(self.client.store.read())
         self.assertFalse(self.client.store.status()["connected"])
 
+    def test_oversized_successful_refresh_response_clears_stale_credentials(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(chunks=[b"x" * 32769])
+        with self.assertRaisesRegex(TwitchUserOAuthError, "response could not be read"):
+            self.client.get_valid_access_token()
+        self.assertIsNone(self.client.store.read())
+        self.assertFalse(self.client.store.status()["connected"])
+        self.assertTrue(self.session.post.return_value.closed)
+
     def test_invalid_refresh_grant_clears_connected_bot_credentials(self):
         self.client.store.save({
             "access_token": "old-access", "refresh_token": "revoked-refresh",
