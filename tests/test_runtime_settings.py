@@ -12,8 +12,8 @@ class RuntimeSettingsTests(unittest.TestCase):
     def test_new_install_does_not_assume_a_legacy_twitch_bot_account(self):
         self.assertEqual(Settings().bot_login, "")
 
-    def test_native_twitch_viewer_lookup_defaults_off_and_persists(self):
-        self.assertFalse(Settings().native_twitch_viewer_lookup_enabled)
+    def test_native_twitch_viewer_lookup_defaults_on_and_persists(self):
+        self.assertTrue(Settings().native_twitch_viewer_lookup_enabled)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
             Settings(native_twitch_viewer_lookup_enabled=True).save(config_file=path)
@@ -21,7 +21,7 @@ class RuntimeSettingsTests(unittest.TestCase):
 
     def test_native_provider_selection_settings_default_and_persist(self):
         defaults = Settings()
-        self.assertEqual(defaults.provider_mode, "compatibility")
+        self.assertEqual(defaults.provider_mode, "native_twitch")
         self.assertEqual(defaults.twitch_broadcaster_user_id, "")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
@@ -50,7 +50,7 @@ class RuntimeSettingsTests(unittest.TestCase):
                 "twitch_broadcaster_user_id": "x" * 300,
             }), encoding="utf-8")
             loaded = Settings.load(config_file=path)
-            self.assertEqual(loaded.provider_mode, "compatibility")
+            self.assertEqual(loaded.provider_mode, "native_twitch")
             self.assertEqual(loaded.twitch_broadcaster_user_id, "")
 
     def test_default_settings_directory_uses_the_current_product_identity(self):
