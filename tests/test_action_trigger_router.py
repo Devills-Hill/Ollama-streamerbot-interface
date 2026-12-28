@@ -8403,3 +8403,35 @@ class TwitchCheerDisplayNameFilterTests(unittest.TestCase):
         event.data.pop("user_name")
         self.assertEqual(router.route(event,[action("missing","channel.cheer",
             config={"user_name":"Some Cheerer"})]),[])
+
+
+class TwitchCharityAmountPrecisionRuntimeTests(unittest.TestCase):
+    def make_event(self, *, current_decimals=2, target_decimals=2, delivery="charity-precision"):
+        return NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.charity_campaign.progress", channel_id="100",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            delivery_id=delivery, data={"broadcaster_user_id":"100",
+                "current_amount":{"value":2500,"decimal_places":current_decimals,"currency":"USD"},
+                "target_amount":{"value":10000,"decimal_places":target_decimals,"currency":"USD"}})
+
+    def test_campaign_amount_precision_must_be_valid_and_consistent(self):
+        router=NativeActionTriggerRouter()
+        valid=self.make_event()
+        self.assertEqual(len(router.route(valid,[action("valid","channel.charity")])),1)
+        for current_decimals,target_decimals in ((True,2),(5,2),(2,-1),(2,True),(2,3)):
+            with self.subTest(current=current_decimals,target=target_decimals):
+                event=self.make_event(current_decimals=current_decimals,
+                    target_decimals=target_decimals,
+                    delivery=f"charity-precision-{current_decimals}-{target_decimals}")
+                self.assertEqual(router.route(event,[action("reject","channel.charity")]),[])
+
+    def test_donation_amount_precision_rejects_boolean_and_out_of_range(self):
+        router=NativeActionTriggerRouter()
+        for decimals in (True,-1,5):
+            event=NormalizedEvent(provider="twitch",platform="twitch",
+                event_type="channel.charity_campaign.donate",channel_id="100",
+                account_id="100",actor_id="200",occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"charity-donation-precision-{decimals}",
+                data={"broadcaster_user_id":"100","user_id":"200",
+                    "amount":{"value":500,"decimal_places":decimals,"currency":"USD"}})
+            self.assertEqual(router.route(event,[action("reject","channel.charity")]),[])
