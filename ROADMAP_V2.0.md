@@ -6467,3 +6467,7 @@
 ### Match the Native Actions editor to the reference workbench
 - Reworked the action list into compact columns for Name, Enabled, Options, Triggers and Queue, retaining selection, drag-to-group and action selection behavior. Updated the two-pane workbench styling so the left action catalogue and right Triggers/Sub-Actions editors read like the supplied Streamer.bot Actions reference without introducing a Streamer.bot runtime dependency.
 - Browser verification was not run in this remote GitHub editing session; the app script URL was cache-busted for deployment.
+
+### Opaque Twitch chat message IDs in delete Actions
+- `twitch.chat.message.delete` no longer assumes chat message IDs are numeric or limited to 32 characters. The validator now accepts bounded opaque IDs up to 256 characters, while rejecting whitespace, control characters, missing IDs, oversized values, and unsupported fields. This supports EventSub/Helix message identifiers without weakening input bounds.
+- Updated regression coverage to accept a non-numeric opaque identifier and reject malformed/oversized values. Test added; not executed in this remote GitHub editing session.
