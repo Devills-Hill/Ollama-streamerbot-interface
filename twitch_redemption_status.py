@@ -294,15 +294,18 @@ class TwitchRedemptionStatusStore:
             data = self._read()
             changed = data["reconcile_pending"] != checkpoint
             data["reconcile_pending"] = checkpoint
-            if next_offset is not None and data["reconcile_cursors"].get(reward_id, 0) != next_offset:
+            if next_offset is not None:
                 cursors = data["reconcile_cursors"]
-                # Reinsert updated cursors at the end so eviction follows
-                # least-recently-used reward activity, not first-ever discovery.
-                cursors.pop(reward_id, None)
-                if len(cursors) >= 1000:
-                    cursors.pop(next(iter(cursors)))
-                cursors[reward_id] = next_offset
-                changed = True
+                previous_offset = cursors.get(reward_id)
+                was_tracked = reward_id in cursors
+                # Refresh recency even when the offset is unchanged: reaching
+                # this checkpoint is still evidence that the reward is active.
+                if was_tracked or next_offset != 0:
+                    cursors.pop(reward_id, None)
+                    if len(cursors) >= 1000:
+                        cursors.pop(next(iter(cursors)))
+                    cursors[reward_id] = next_offset
+                    changed = changed or previous_offset != next_offset or was_tracked
             if last_reward_id is not None and data["reconcile_last_reward_id"] != last_reward_id:
                 data["reconcile_last_reward_id"] = last_reward_id
                 changed = True
