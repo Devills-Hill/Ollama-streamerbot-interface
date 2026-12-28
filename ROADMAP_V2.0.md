@@ -1,3 +1,7 @@
+### Verify redemption recovery preserves EventSub ordering
+- Added a restart/recovery regression where a staged older status update is replayed after a newer terminal state has already committed. Recovery must acknowledge the stale delivery without regressing the stored status or retaining the pending journal entry.
+- Test added; not executed in this remote GitHub editing session.
+
 ### Bound redemption identities on status updates
 - Applied the same broadcaster-scoped 256-character redemption-key limit to status-update events as to initial reward execution, preventing oversized provider IDs from reaching persistence.
 - Added a regression proving rejection happens before the status store is called. Test not executed in this remote editing session.
