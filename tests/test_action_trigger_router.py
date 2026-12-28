@@ -5125,6 +5125,8 @@ class TwitchChatNotificationTriggerTests(unittest.TestCase):
             {"is_gift": "true"},
             {"is_upgrade": True},
             {"upgrade_type": "free"},
+            {"upgrade_type": []},
+            {"upgrade_type": {}},
             {"subscriber_user_login": "bad login"},
         )
         for config in configs:
