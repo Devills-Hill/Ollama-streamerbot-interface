@@ -2156,6 +2156,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 OutboundMessage(platform="twitch", message=chunk),
                 safety_check=lambda: self._native_command_output_safety_check(generation),
                 diagnostic_kind="command_redeem",
+                require_action_execution=False,
             )
             status = getattr(delivery, "status", "unknown")
             if status != "sent":
@@ -2673,7 +2674,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             current_generation == generation
             and connected
             and live
-            and settings.get("action_execution_enabled") is True
+            and (not require_action_execution or settings.get("action_execution_enabled") is True)
             and settings.get("offline_mode") is not True
             and not emergency_stop_active(self.data_dir)
         )
@@ -2701,7 +2702,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _native_action_final_effect_interlocks_allow(
         self, safety_check: Callable[[], bool], *, chat_output: bool = False,
-        platform: str | None = None,
+        platform: str | None = None, require_action_execution: bool = True,
     ) -> bool:
         """Re-read owner controls immediately before an external provider call."""
         if not self._native_action_final_safety_allows(safety_check):
@@ -2722,7 +2723,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and not emergency_stop_active(self.data_dir)
         )
 
-    def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool], *, diagnostic_kind: str = "action_chat"):
+    def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool], *, diagnostic_kind: str = "action_chat", require_action_execution: bool = True):
         """Send one native action message through the active provider under current interlocks."""
         from provider_contracts import DeliveryResult
         if not isinstance(outbound, OutboundMessage) or not callable(safety_check):
@@ -2741,7 +2742,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except BaseException:
                 current_settings = None
             if (not isinstance(current_settings, dict)
-                    or current_settings.get("action_execution_enabled") is not True
+                    or (require_action_execution and current_settings.get("action_execution_enabled") is not True)
                     or current_settings.get("chat_output_enabled", True) is not True
                     or current_settings.get("offline_mode") is True):
                 self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "authorization_blocked")
@@ -2790,6 +2791,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # leave a stale authorization decision in force.
             if not self._native_action_final_effect_interlocks_allow(
                     safety_check, chat_output=True, platform=outbound.platform,
+                    require_action_execution=require_action_execution,
             ):
                 self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "authorization_blocked")
                 return DeliveryResult("runtime", outbound.platform, "permanent_failure",
