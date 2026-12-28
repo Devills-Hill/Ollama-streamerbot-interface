@@ -1558,16 +1558,22 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._redemption_reconcile_interval = 3600
             adapter.reconcile_reward_redemptions = Mock(return_value={"checked": 2})
             recovery_result = {"checked": 3, "recovered": 1, "reason": "completed"}
+            pending_result = {"retried": 2, "pending": 0, "reason": "drained"}
             def recover():
-                adapter._redemption_reconcile_stop.set()
                 return recovery_result
+            def retry_pending():
+                adapter._redemption_reconcile_stop.set()
+                return pending_result
             adapter.recover_overflowed_reward_redemptions = Mock(side_effect=recover)
+            adapter.retry_pending_eventsub_deliveries = Mock(side_effect=retry_pending)
 
             adapter._redemption_reconciliation_loop()
 
             adapter.recover_overflowed_reward_redemptions.assert_called_once_with()
+            adapter.retry_pending_eventsub_deliveries.assert_called_once_with()
             self.assertEqual(adapter._redemption_reconcile_health["last_result"], {
                 "checked": 2, "overflow_recovery": recovery_result,
+                "pending_delivery_recovery": pending_result,
             })
             self.assertEqual(adapter._redemption_reconcile_health["state"], "stopping")
 

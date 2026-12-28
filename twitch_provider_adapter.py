@@ -1476,9 +1476,16 @@ class NativeTwitchProviderAdapter:
                 # supervised cycle so the durable recovery cursor keeps moving
                 # without requiring an operator to invoke a private method.
                 overflow_recovery = self.recover_overflowed_reward_redemptions()
+                # Retry locally retained EventSub admissions from the same
+                # supervised worker. The socket method drains one bounded
+                # batch and preserves anything it cannot admit for a later
+                # cycle; keeping this outside the socket thread avoids
+                # competing callback delivery with live WebSocket messages.
+                pending_delivery_recovery = self.retry_pending_eventsub_deliveries()
                 if isinstance(result, dict):
                     result = dict(result)
                     result["overflow_recovery"] = overflow_recovery
+                    result["pending_delivery_recovery"] = pending_delivery_recovery
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
                     health = self._redemption_reconcile_health
