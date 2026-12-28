@@ -5279,3 +5279,10 @@
 
 - Recent follower and subscriber editor controls now enforce the backend's 48-character output-prefix limit and reject non-numeric broadcaster IDs instead of silently omitting them during save.
 - Keeps browser-side validation aligned with the persisted Action-definition contract; no provider execution behavior changed. UI tests were not run in this remote GitHub editing session.
+
+
+## 2026-12-28 — Harden paginated Twitch lookup response boundaries
+
+- Native recent-follower actions now reject malformed or timezone-naive follow timestamps before publishing viewer data.
+- Both recent follower and subscriber actions reject provider pagination cursors containing control characters or non-ASCII bytes before exposing them as reusable workflow variables.
+- Added focused regression tests for invalid timestamps and unsafe next-page cursors. Tests added, not executed in this remote GitHub editing session.
