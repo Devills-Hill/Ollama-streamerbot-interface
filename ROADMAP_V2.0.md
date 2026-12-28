@@ -5991,3 +5991,7 @@
 ### Native Commands & Redeems safe-retry payload binding
 - Bound operator-authorized safe retries to the original admitted event context. Callers may repair the matching profile configuration, but cannot substitute a different chatter/redeemer identity or event payload under the original provider delivery ID. Retry always reuses the retained original context.
 - Added regression coverage for rejected context substitution and successful replay of the retained payload. Tests added; not executed in this remote GitHub editing session.
+
+
+### Commands & Redeems confirmed-dispatch telemetry
+- Corrected worker diagnostics so `worker_last_success_at` advances only after a confirmed successful dispatch; classified failures no longer appear as successful work. Added a focused regression for blocked output followed by confirmed success. Tests added; not executed in this remote GitHub editing session.

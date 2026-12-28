@@ -2020,6 +2020,21 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(snapshot["worker_count"], 0)
         self.assertEqual(snapshot["worker_status"], "stopped")
 
+    def test_worker_last_success_timestamp_requires_confirmed_dispatch(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "worker-output-blocked", profile, {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: False),
+                         (False, "output_blocked"))
+        self.assertIsNone(service.diagnostics_snapshot()["worker_last_success_at"])
+
+        self.assertEqual(service.submit(
+            "worker-confirmed-success", profile, {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+        self.assertIsNotNone(service.diagnostics_snapshot()["worker_last_success_at"])
+
     def test_worker_health_recovers_after_classified_dispatch(self):
         service = NativeDispatchService()
         profile = valid_profile()

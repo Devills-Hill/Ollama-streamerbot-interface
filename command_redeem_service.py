@@ -1025,10 +1025,12 @@ class NativeDispatchService:
                 self._worker_last_error_at = time.time()
                 self._worker_health_degraded = True
         else:
-            # Health describes the current worker condition, while the error
-            # counter and last-error fields remain historical diagnostics.
+            # A classified failure means the worker loop is functioning, but
+            # it is not a successful dispatch. Keep the success timestamp tied
+            # to confirmed handler completion rather than queue consumption.
             with self._diagnostic_lock:
-                self._worker_last_success_at = time.time()
+                if result == "dispatched_to_handler":
+                    self._worker_last_success_at = time.time()
                 self._worker_health_degraded = False
         # Only failures before the handler boundary are safe to retry. Once a
         # handler is invoked, it may have performed an external side effect even
