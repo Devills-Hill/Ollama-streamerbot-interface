@@ -1,3 +1,8 @@
+## 2026-12-28 — Improve reconciliation health timestamps and state semantics
+
+- Dashboard now formats valid last/next run timestamps in the viewer's locale, safely falling back for malformed values. It also distinguishes stopped, pending/waiting/syncing, and stopping health states rather than marking every non-healthy state as unknown.
+- Added a UI contract regression for timestamp validation and state mapping. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Explain partial overflow recovery causes
 
 - The Commands & Redeems health panel now translates known partial-recovery reason codes into concise labels (history window, scan/page limits, time budget, API availability). Unknown codes are omitted, and provider-supplied free text is never inserted into the dashboard.
