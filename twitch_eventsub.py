@@ -5886,17 +5886,25 @@ class TwitchEventSubWebSocketClient:
                 ) from exc
             raise
         except TwitchEventSubShutdownError:
-            # The worker is terminating; release the single-flight claim so
-            # shutdown diagnostics cannot leave a retry looking in progress.
+            # Only the session and opaque claim that initiated this operation
+            # may propagate its shutdown signal. A superseded adapter can
+            # raise late while the replacement worker is healthy.
             with self._status_lock:
+                owns_session = (
+                    session_id == self._session_id
+                    and session_generation == self._session_generation
+                )
                 current_retry = self._required_chat_retry_state
-                if (session_id == self._session_id
-                        and session_generation == self._session_generation
-                        and type(current_retry) is dict
-                        and current_retry.get("_claim_token") is retry_claim):
+                owns_claim = (
+                    type(current_retry) is dict
+                    and current_retry.get("_claim_token") is retry_claim
+                )
+                if owns_session and owns_claim:
                     self._required_chat_retry_state = {
                         **retry, "status": "stopped", "next_retry_at": 0.0,
                     }
+            if not owns_session or not owns_claim:
+                return
             raise
         except Exception as exc:
             # A late failure from a retired provider request has no authority
