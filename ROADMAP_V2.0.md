@@ -1,3 +1,9 @@
+## 2026-12-28 — Fix native Twitch charity donation routing
+
+- Charity donation EventSub uses `id` for the donation record and `campaign_id` for the campaign. Router validation now treats those identities separately instead of incorrectly requiring them to match.
+- Donation triggers require an explicit campaign ID; lifecycle events retain the legacy/canonical campaign identity consistency check.
+- Added regression coverage for distinct donation/campaign IDs and missing campaign identity. Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Enforce Twitch charity event identity consistency
 
 - Charity lifecycle routing rejects conflicting legacy `id` and canonical `campaign_id` values.
