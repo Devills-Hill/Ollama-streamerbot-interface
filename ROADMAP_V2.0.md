@@ -1,3 +1,7 @@
+## 2026-12-28 — Tighten Twitch channel metadata identity
+
+- Channel metadata now rejects whitespace-only broadcaster names and category names even when the fields are technically non-empty. Added direct model and Helix response regression tests; tests not executed.
+
 ## 2026-12-28 — Validate Twitch schedule chronology and pagination
 
 - Schedule parsing now rejects non-increasing segment and vacation windows, partial vacation windows, malformed response cursors, and broadcaster tokens containing whitespace/control characters. Timestamp parsing consistently requires timezone-aware values. Added focused regression coverage; tests not executed.
