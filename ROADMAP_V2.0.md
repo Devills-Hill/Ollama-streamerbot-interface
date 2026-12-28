@@ -1,3 +1,8 @@
+## 2026-12-28 — Roll back both Twitch workers after partial startup failure
+
+- Connection startup rollback now stops the redemption reconciliation worker as well as EventSub, collecting cleanup failures so one failed stop does not skip the other worker's cleanup. A partially launched reconciliation worker can no longer be left behind when startup raises.
+- Added a regression test that launches a real worker thread and then simulates a startup exception, verifying both workers are stopped and scheduler state is cleared. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Serialize Native Twitch adapter lifecycle transactions
 
 - Added a dedicated reentrant adapter lifecycle lock around complete `connect()` and `disconnect()` operations. Concurrent disconnect can no longer stop workers halfway through an in-flight connect, and reconnect cannot race a prior disconnect's worker cleanup. Internal locked implementations preserve the public API and allow same-thread lifecycle callbacks to re-enter safely.
