@@ -6459,6 +6459,36 @@ class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
 
 
 class TwitchEventSubStoppedDiagnosticsTests(unittest.TestCase):
+    def test_running_retry_claim_token_is_not_exposed_in_diagnostics(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [
+                {"type": "channel.follow", "version": "2", "condition": {}},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "unavailable"},
+            }},
+        }
+        token = object()
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 1, "next_retry_at": 30.0, "status": "running",
+                "_claim_token": token,
+            },
+        }
+        diagnostic = client.diagnostics()
+        self.assertNotIn("_claim_token", str(diagnostic))
+        self.assertNotIn("_claim_token", str(diagnostic["optional_subscription_retry_state"]))
+        detail = diagnostic["optional_subscription_retry_details"]["channel_follows:channel.follow"]
+        self.assertEqual(detail["status"], "running")
+        self.assertEqual(detail["attempts"], 1)
+
     def test_stopped_optional_retry_is_not_reported_as_queued(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
