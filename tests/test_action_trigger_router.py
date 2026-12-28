@@ -3088,6 +3088,45 @@ class TwitchRewardRedemptionLifecycleActionVariableTests(unittest.TestCase):
                     self.assertEqual(args[key], key == expected)
                 self.assertNotIn("redemptionStatusUpdated", args)
 
+    def test_redemption_cost_is_exposed_through_all_compatibility_aliases(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption", channel_id="100",
+            account_id="100", actor_id="200", occurred_at=None,
+            delivery_id="reward-cost-aliases",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "redemption_id": "redemption-1", "status": "unfulfilled",
+                  "reward": {"id": "reward-1", "title": "Reward",
+                             "prompt": "Choose", "cost": 250}},
+        )
+        args = NativeActionTriggerRouter().route(
+            event, [action("reward-cost", "channel.reward_redemption")]
+        )[0][1].arguments.snapshot()
+        for key in ("rewardCost", "reward_cost", "redemptionCost",
+                    "redemption_cost", "twitchRedemptionCost"):
+            self.assertEqual(args[key], 250)
+
+    def test_redemption_cost_aliases_reject_boolean_and_out_of_range_values(self):
+        for invalid_cost in (True, -1, 2_147_483_648, "250"):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption", channel_id="100",
+                account_id="100", actor_id="200", occurred_at=None,
+                delivery_id=f"reward-cost-invalid-{invalid_cost}",
+                data={"broadcaster_user_id": "100", "user_id": "200",
+                      "redemption_id": "redemption-1", "status": "unfulfilled",
+                      "reward": {"id": "reward-1", "title": "Reward",
+                                 "prompt": "Choose", "cost": invalid_cost}},
+            )
+            args = NativeActionTriggerRouter().route(
+                event, [action("reward-cost-invalid", "channel.reward_redemption")]
+            )[0][1].arguments.snapshot()
+            self.assertNotIn("rewardCost", args)
+            self.assertNotIn("reward_cost", args)
+            self.assertNotIn("redemptionCost", args)
+            self.assertNotIn("redemption_cost", args)
+            self.assertNotIn("twitchRedemptionCost", args)
+
     def test_redemption_add_exposes_explicit_event_type_and_timestamp(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch",
