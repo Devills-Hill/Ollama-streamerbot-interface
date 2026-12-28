@@ -7750,7 +7750,7 @@ class TwitchBanEventSubContractTests(unittest.TestCase):
 
 class TwitchEventSubServeOwnershipTests(unittest.TestCase):
     def test_keepalive_deadline_expires_at_exact_boundary_before_socket_read(self):
-        ticks = iter((0.0, 10.0))
+        ticks = iter((0.0, 0.0, 0.0, 10.0))
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda event: True,

@@ -1,3 +1,8 @@
+## 2026-12-28 — Correct EventSub keepalive boundary regression clock
+
+- Corrected the exact-deadline test to supply all four monotonic clock samples taken by the serve loop during initialization and its first iteration. This ensures the test reaches the intended keepalive timeout assertion rather than exhausting its fake clock during scheduler setup.
+- Test correction added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Enforce EventSub keepalive deadline at its exact boundary
 
 - The socket worker previously used a strict greater-than check, allowing one extra read-poll interval after the server's advertised keepalive deadline. It now expires the session when elapsed time reaches the deadline, before another socket read.
