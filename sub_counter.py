@@ -208,7 +208,7 @@ class SubCounterStore:
             self._write(doc)
             return dict(clean)
 
-    def increment(self, channel_id: str, amount: int = 1, *, rollover_at: int = 0) -> dict[str, int]:
+    def increment_with_transition(self, channel_id: str, amount: int = 1, *, rollover_at: int = 0) -> tuple[dict[str, int], int]:
         key = _scope(channel_id)
         delta = _integer(amount, "Increment", minimum=1)
         threshold = _integer(rollover_at, "Rollover threshold")
@@ -224,6 +224,7 @@ class SubCounterStore:
             # cumulative rollover count need to fit the persisted bounds.
             if not threshold and total > MAX_COUNTER:
                 raise ValueError("Sub-counter would exceed the supported maximum.")
+            crossed = 0
             if threshold:
                 crossed = total // threshold - row["count"] // threshold
                 if crossed:
@@ -238,4 +239,9 @@ class SubCounterStore:
                 raise ValueError("Sub-counter rollover count would exceed the supported maximum.")
             doc["channels"][key] = row
             self._write(doc)
-            return dict(row)
+            return dict(row), crossed
+
+    def increment(self, channel_id: str, amount: int = 1, *, rollover_at: int = 0) -> dict[str, int]:
+        """Backward-compatible increment returning only the stored counter row."""
+        row, _ = self.increment_with_transition(channel_id, amount, rollover_at=rollover_at)
+        return row
