@@ -1,3 +1,9 @@
+## 2026-12-28 — Add native Twitch charity campaign ID filtering
+
+- Added a persisted `campaign_id` filter to native charity triggers, exposed it in the trigger editor, and enforce exact campaign identity matching across start/progress/stop/donation events.
+- The router now rejects malformed or missing campaign identities before matching, preventing a campaign-specific trigger from accidentally matching a different campaign.
+- Added schema and runtime regression coverage. Tests added, not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Add native Twitch charity trigger editor
 
 - Added the dedicated `channel.charity` action-trigger editor with selectable campaign-start, progress, stop and donation events.
