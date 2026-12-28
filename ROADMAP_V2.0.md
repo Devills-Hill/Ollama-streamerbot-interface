@@ -3999,3 +3999,9 @@
 
 - Added a Node built-in test that compares Core executor registrations with action-editor coverage and asserts dedicated JSON/text editor operations and their configuration keys remain represented.
 - The test source passed a JavaScript syntax check; the remote source scan found all 79 registered Core executor types represented in the editor. The Node test runner itself was not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Validate permission policy at dispatch admission
+
+- `DispatchGate` now independently validates permission policies against the supported exact-string set before calling the permission resolver. Malformed values (including list/dict/bool subclasses or unsupported role names) fail with `invalid_policy` and never reach authorization code, even when callers bypass profile normalization.
+- Added regressions for malformed policy values and all supported policies. Tests added; not executed in the remote GitHub editing workflow.
