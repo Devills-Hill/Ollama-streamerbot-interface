@@ -1558,7 +1558,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             config["message_contains"] = _bounded_text(config["message_contains"], "Cheer message filter", 500)
         return config
     if trigger_type == "channel.subscription":
-        allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login", "minimum_gifts", "maximum_gifts"}
+        allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login", "minimum_gifts", "maximum_gifts", "minimum_cumulative_months", "maximum_cumulative_months", "minimum_duration_months", "minimum_streak_months"}
         if set(config) - allowed:
             raise ValueError("Subscription trigger config contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("user_id", 32), ("user_login", 25), ("tier", 4)):
@@ -1579,6 +1579,14 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if ("minimum_gifts" in config and "maximum_gifts" in config
                 and config["minimum_gifts"] > config["maximum_gifts"]):
             raise ValueError("Subscription minimum_gifts cannot exceed maximum_gifts.")
+        for key in ("minimum_cumulative_months", "maximum_cumulative_months",
+                    "minimum_duration_months", "minimum_streak_months"):
+            if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int)
+                                  or not 1 <= config[key] <= 10_000_000):
+                raise ValueError(f"Subscription {key} must be an integer from 1 to 10000000.")
+        if ("minimum_cumulative_months" in config and "maximum_cumulative_months" in config
+                and config["minimum_cumulative_months"] > config["maximum_cumulative_months"]):
+            raise ValueError("Subscription minimum cumulative months cannot exceed maximum.")
         if "event_types" in config:
             event_types = config["event_types"]
             supported_types = {
