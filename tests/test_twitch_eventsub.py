@@ -524,6 +524,30 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(diagnostic["retry_last_outcome"], "admitted")
         self.assertEqual(diagnostic["pending_admissions"], 0)
 
+    def test_pending_retry_continues_when_telemetry_clock_fails(self):
+        admitted = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: admitted.append(event) or True,
+        )
+        key = "twitch:retry-clock-failure"
+        client._notification_pending_admissions[key] = (
+            {"data": {"message": "deliver me"}},
+            hashlib.sha256(key.encode("utf-8")).hexdigest(),
+        )
+        client._clock = lambda: (_ for _ in ()).throw(RuntimeError("clock unavailable"))
+
+        self.assertEqual(client._retry_pending_notification_admissions(
+            session_id=None, session_generation=client._session_generation,
+        ), 1)
+        diagnostics = client.diagnostics()["notifications"]
+        self.assertEqual(len(admitted), 1)
+        self.assertIsNone(diagnostics["retry_last_attempt_at"])
+        self.assertIsNone(diagnostics["retry_last_success_at"])
+        self.assertEqual(diagnostics["retry_last_outcome"], "admitted")
+        self.assertEqual(diagnostics["pending_admissions"], 0)
+
     def test_pending_retry_diagnostics_report_terminal_callback_error(self):
         calls = []
         def callback(_event):

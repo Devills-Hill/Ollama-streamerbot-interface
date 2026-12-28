@@ -1,3 +1,9 @@
+## 2026-12-28 — Keep EventSub delivery recovery independent of telemetry clock
+
+- Retry progress timestamps now tolerate invalid, non-finite or failing injected clocks; telemetry records a null timestamp rather than aborting delivery recovery.
+- Successful admission reuses the validated per-attempt timestamp, avoiding a second clock call after the consumer has accepted the event.
+- Added a regression test proving queued events still reach the consumer when telemetry timekeeping fails. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Correct terminal EventSub retry outcome telemetry
 
 - Fixed retry telemetry so callback exceptions are recorded as the explicit terminal `callback_error` outcome instead of leaving a stale `idle` or `backpressured` status.

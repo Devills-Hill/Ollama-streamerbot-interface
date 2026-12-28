@@ -6071,7 +6071,17 @@ class TwitchEventSubWebSocketClient:
                 :self._notification_pending_admission_batch_size]
             for delivery_key, (event, fingerprint) in pending_batch:
                 self._notification_retry_attempts += 1
-                self._notification_retry_last_attempt_at = self._clock()
+                try:
+                    retry_timestamp = self._clock()
+                    if (isinstance(retry_timestamp, bool)
+                            or not isinstance(retry_timestamp, (int, float))
+                            or not math.isfinite(retry_timestamp)):
+                        retry_timestamp = None
+                except Exception:
+                    # Telemetry must never prevent an already queued delivery
+                    # from reaching its consumer.
+                    retry_timestamp = None
+                self._notification_retry_last_attempt_at = retry_timestamp
                 try:
                     # Consumer code receives a disposable copy. The queued
                     # payload remains immutable across explicit rejections.
@@ -6094,7 +6104,7 @@ class TwitchEventSubWebSocketClient:
                 self._notification_pending_admissions.pop(delivery_key, None)
                 self._notification_admitted += 1
                 self._notification_retry_admitted += 1
-                self._notification_retry_last_success_at = self._clock()
+                self._notification_retry_last_success_at = retry_timestamp
                 self._notification_retry_last_outcome = "admitted"
                 self._remember_notification_delivery(delivery_key, fingerprint)
                 retried += 1
