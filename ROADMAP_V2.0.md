@@ -4115,3 +4115,10 @@
 
 - Optional and required EventSub retry-due checks now accept only plain internal dictionaries, tuples, lists and event records before reading scheduler metadata. Malformed state is skipped safely instead of invoking custom mapping hooks or crashing the socket worker.
 - Added regression coverage for hostile status/registration mappings and retained normal due-boundary coverage. Tests not executed.
+
+
+## 2026-12-28 — Validate operator-triggered EventSub retries
+
+- Manual retry API now requires canonical selector types and plain internal retry/status/registration records before reading or mutating scheduler state.
+- Malformed registry and status records are skipped or rejected with bounded reasons; hostile mapping subclasses are not invoked.
+- Added regression coverage for selector subclasses, invalid boolean selectors and hostile state mappings. Tests not executed.
