@@ -5634,6 +5634,17 @@ class NativeTwitchGuestStarMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["slot_count"], 4)
         self.assertIs(mapped["data"]["is_browser_source_audio_enabled"], False)
 
+    def test_guest_star_settings_reject_unhashable_layout_values(self):
+        for layout in ([], {}, ["tiled"]):
+            with self.subTest(layout=layout), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self._event(
+                    "channel.guest_star_settings.update", {
+                        "broadcaster_user_id": "channel-1",
+                        "is_moderator_send_live_enabled": True,
+                        "is_browser_source_audio_enabled": False,
+                        "slot_count": 4, "group_layout": layout,
+                    }))
+
     def test_guest_star_session_event_rejects_missing_session(self):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(self._event(
