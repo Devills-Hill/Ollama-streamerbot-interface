@@ -5412,6 +5412,30 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(result["retried"], 1)
         self.assertEqual(lock_ownership, [False])
 
+    def test_notification_retry_persists_partial_mutation_when_dedupe_raises(self):
+        client = self.make_client()
+        key = "delivery-partial-persist"
+        client._notification_pending_admissions[key] = (
+            {"data": {"message": "queued"}}, "fingerprint-partial",
+        )
+        with client._status_lock:
+            client._session_id = "session"
+            client._session_generation = 10
+            client._session_ready = True
+        client.on_event = Mock(return_value=True)
+        client._remember_notification_delivery = Mock(
+            side_effect=RuntimeError("dedupe store failed"),
+        )
+        persisted = []
+        client._persist_connection_history = lambda: persisted.append(
+            client._notification_lock._is_owned()
+        )
+        with self.assertRaisesRegex(RuntimeError, "dedupe store failed"):
+            client.retry_pending_notification_admissions()
+        self.assertEqual(persisted, [False])
+        self.assertNotIn(key, client._notification_pending_admissions)
+        self.assertFalse(client._notification_retry_active)
+
     def test_notification_retry_guard_released_when_delivery_accounting_raises(self):
         client = self.make_client()
         key = "delivery-accounting-error"
