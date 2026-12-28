@@ -34,6 +34,26 @@ function renderDispatchHealth(snapshot){
  node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+"/"+capacity+" pending · dropped "+dropped+" · worker errors "+errors+" · output blocked "+blocked+" · history "+history+" · durable dedupe "+dedupe+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
  node.dataset.health=warnings.length?"degraded":"healthy";
 }
+function renderSafeRetryCandidates(candidates){
+ const root=$("commands-redeems-safe-retries");if(!root)return;
+ root.replaceChildren();
+ const items=Array.isArray(candidates)?candidates.slice(0,100):[];
+ const heading=document.createElement("h3");heading.textContent="Recoverable dispatch failures ("+items.length+")";root.append(heading);
+ const help=document.createElement("p");help.className="muted";help.textContent="These deliveries failed before the output handler ran. Retry becomes available only after the underlying issue is repaired; grants expire automatically.";root.append(help);
+ if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No safe retries are currently waiting.";root.append(empty);return;}
+ for(const item of items){
+  if(!item||typeof item.provider_event_id!=="string"||!["command","redeem"].includes(item.kind)||typeof item.profile_id!=="string")continue;
+  const row=document.createElement("div");row.className="row";row.style.cssText="align-items:center;justify-content:space-between;margin:6px 0";
+  const label=document.createElement("span");label.textContent=(item.kind==="command"?"Command":"Redeem")+" · "+String(item.display_name||item.profile_id).slice(0,100)+" · expires in "+(Number.isSafeInteger(item.expires_in_seconds)?item.expires_in_seconds:"?")+"s";
+  const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry safely";button.disabled=busy;
+  button.onclick=async()=>{if(busy)return;busy=true;button.disabled=true;try{
+   const result=await api("/api/v1/commands-redeems/retry-safe-delivery",{method:"POST",body:JSON.stringify({provider_event_id:item.provider_event_id})});
+   status("Safe retry queued ("+result.outcome+").");await loadProfiles();
+  }catch(error){status("Safe retry was not queued. "+error.message);button.disabled=false;}
+  finally{busy=false;}};
+  row.append(label,button);root.append(row);
+ }
+}
 function redemptionRecoveryIsCurrent(result){
  return result&&result.confirmed===true&&result.state_current!==false&&result.stale!==true&&result.unordered!==true;
 }
@@ -860,7 +880,7 @@ async function load(forceRewardRefresh=false){
  for(const [state,id] of [["all","commands-redeems-state-all"],["enabled","commands-redeems-state-enabled"],["disabled","commands-redeems-state-disabled"]]){const button=$(id);if(button)button.addEventListener("click",()=>{activeState=state;renderList();});}
  initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
-  renderDispatchHealth(dispatchHealth);renderRedemptionReconciliationHealth(data.redemption_reconciliation);renderList();await loadMigrationInventory();
+  renderDispatchHealth(dispatchHealth);renderSafeRetryCandidates(dispatchHealth?.safe_retry_candidates);renderRedemptionReconciliationHealth(data.redemption_reconciliation);renderList();await loadMigrationInventory();
   if(currentLoad===pageLoadToken)status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
  }catch(error){if(currentLoad===pageLoadToken)status("Could not load profiles: "+error.message)}
 }
