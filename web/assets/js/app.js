@@ -2085,7 +2085,8 @@ async function refreshTwitchOAuthStatus(){
   status.textContent=result.connected
    ?"Connected as "+result.login+" (ID "+result.user_id+"). "+(result.missing_required_scopes?.length?"Missing permissions: "+result.missing_required_scopes.join(", ")+". Reauthorize to add them.":"Required permissions granted. Scopes: "+(Array.isArray(result.scopes)?result.scopes.join(", "):"unavailable")+".")
    :(result.configured?"Application credentials ready; no bot account connected.":"Configure Twitch application credentials first.");
-  $("twitch-oauth-connect").disabled=result.connected&&!(result.missing_required_scopes?.length);
+  // Keep the connect action available even when a grant is present: users may need to reauthorize or repair a stale grant.
+  $("twitch-oauth-connect").disabled=false;
   $("twitch-oauth-disconnect").disabled=!result.connected;
  }catch(error){status.textContent="Could not load Twitch account status: "+error.message}
 }
