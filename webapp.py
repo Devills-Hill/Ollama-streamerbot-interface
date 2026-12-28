@@ -4057,12 +4057,16 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(503, {"error": "Native Twitch EventSub recovery is unavailable.", **result})
                     else:
                         if result.get("scheduled", 0):
-                            append_audit_event("twitch_eventsub_optional_retry_scheduled", {
-                                "scheduled_count": min(64, int(result.get("scheduled", 0))),
-                                "family": family or "",
-                                "event_type": event_type or "",
-                                "required_chat": required_chat,
-                            })
+                            append_audit_event(
+                                "twitch_eventsub_required_chat_retry_scheduled"
+                                if required_chat else "twitch_eventsub_optional_retry_scheduled",
+                                {
+                                    "scheduled_count": min(64, int(result.get("scheduled", 0))),
+                                    "family": family or "",
+                                    "event_type": event_type or "",
+                                    "required_chat": required_chat,
+                                },
+                            )
                         self.send_json(200, {"retry": result})
                 except ValueError as exc:
                     self.send_json(400, {"error": str(exc)[:160]})
