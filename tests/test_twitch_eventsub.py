@@ -4435,6 +4435,31 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
         persist.assert_called_once_with()
 
 
+    def test_history_persistence_clock_failure_does_not_escape_or_block_recovery(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            )
+            client._connection_history_path = Path(directory) / "history.json"
+            client._connection_history_storage_dirty = True
+            client._next_history_storage_retry = 100.0
+            client._clock = lambda: (_ for _ in ()).throw(RuntimeError("clock unavailable"))
+            # A clock outage must not suppress a successful durable write.
+            client._persist_connection_history()
+            self.assertEqual(client._connection_history_storage_status, "healthy")
+            self.assertFalse(client._connection_history_storage_dirty)
+
+            client._connection_history_storage_dirty = False
+            with patch("os.replace", side_effect=OSError("disk unavailable")):
+                client._persist_connection_history()
+            self.assertEqual(client._connection_history_storage_status, "degraded")
+            self.assertTrue(client._connection_history_storage_dirty)
+            self.assertEqual(client._next_history_storage_retry, 0.0)
+
     def test_direct_persistence_failures_share_the_five_second_backoff(self):
         import tempfile
         from pathlib import Path
