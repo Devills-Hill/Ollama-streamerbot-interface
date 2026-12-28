@@ -8701,6 +8701,68 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         })
         self.assertEqual(client._required_chat_recovery_history, [])
 
+    def test_stale_required_chat_auth_failure_cannot_block_replacement_claim(self):
+        client = self._client(lambda: 100.0)
+        client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        replacement = {
+            "attempts": 7, "next_retry_at": 999.0, "status": "scheduled",
+            "_claim_token": object(),
+        }
+
+        def replace_then_fail(_specs, **_kwargs):
+            client._required_chat_retry_state = dict(replacement)
+            raise TwitchEventSubAuthenticationError("late authorization failure")
+
+        client.subscription_client = type(
+            "SubscriptionClient", (), {"reconcile_subscriptions": staticmethod(replace_then_fail)}
+        )()
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._retry_required_chat_subscription()
+
+        self.assertEqual(client._required_chat_retry_state["attempts"], 7)
+        self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
+        self.assertIs(
+            client._required_chat_retry_state["_claim_token"], replacement["_claim_token"]
+        )
+        self.assertEqual(client.required_subscription_status, {
+            "status": "unavailable", "reason": "temporary",
+        })
+
+    def test_stale_required_chat_success_cannot_clear_replacement_claim(self):
+        client = self._client(lambda: 100.0)
+        client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        replacement = {
+            "attempts": 6, "next_retry_at": 999.0, "status": "scheduled",
+            "_claim_token": object(),
+        }
+
+        def replace_then_succeed(_specs, **_kwargs):
+            client._required_chat_retry_state = dict(replacement)
+            return {"matched": [{"id": "subscription-1"}], "created": [], "missing": []}
+
+        client.subscription_client = type(
+            "SubscriptionClient", (), {"reconcile_subscriptions": staticmethod(replace_then_succeed)}
+        )()
+        client._retry_required_chat_subscription()
+
+        self.assertEqual(client._required_chat_retry_state["attempts"], 6)
+        self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
+        self.assertIs(
+            client._required_chat_retry_state["_claim_token"], replacement["_claim_token"]
+        )
+        self.assertEqual(client.required_subscription_status, {
+            "status": "unavailable", "reason": "temporary",
+        })
+        self.assertEqual(client._required_chat_recovery_history, [])
+
     def test_required_chat_retry_shutdown_takes_precedence_over_late_auth_failure(self):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {
