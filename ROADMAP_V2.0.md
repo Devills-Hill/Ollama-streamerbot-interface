@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate Twitch redemption update timestamps before storage
+
+- The native dispatch boundary now validates the update timestamp's type, length and control/surrogate characters before calling the status adapter. This keeps permissive adapters from accepting malformed EventSub metadata and standardizes the rejection reason.
+- Added regression coverage for null, non-text, oversized, control-character and surrogate timestamps; all must be rejected before persistence. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Validate redemption status at the dispatch boundary
 
 - Native Twitch redemption-status synchronization now accepts only the terminal EventSub states `fulfilled` and `canceled` before invoking its persistence adapter. Malformed or non-terminal values are rejected consistently even when an alternate/mock store is permissive.
