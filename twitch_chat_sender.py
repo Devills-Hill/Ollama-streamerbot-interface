@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 import time
+import threading
 
 import requests
 
@@ -40,6 +41,8 @@ class TwitchChatSender:
         self.broadcaster_token_provider = broadcaster_token_provider
         self.broadcaster_user_id = broadcaster_user_id.strip()
         self.session = session or requests.Session()
+        self._cooldown_lock = threading.Lock()
+        self._cooldown_until = 0.0
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
         if not isinstance(message, OutboundMessage):
@@ -47,6 +50,18 @@ class TwitchChatSender:
         if message.platform.casefold() != "twitch":
             return DeliveryResult("twitch", message.platform, "permanent_failure",
                                   detail="Native Twitch sender only supports Twitch chat.")
+        # A 429 cooldown applies to this sender/account, not just the request
+        # that received it. Avoid hammering Helix while the provider window is
+        # still closed; the caller receives the remaining delay as metadata.
+        with self._cooldown_lock:
+            remaining = max(0.0, self._cooldown_until - time.monotonic())
+        if remaining > 0:
+            seconds = max(1, int(remaining + 0.999))
+            return DeliveryResult(
+                "twitch", "twitch", "retryable_failure",
+                detail=f"Twitch chat rate limit cooldown is active; retry after approximately {seconds} seconds.",
+                retry_after_seconds=min(86400.0, remaining),
+            )
         if len(message.message) > _MAX_MESSAGE_LENGTH:
             return DeliveryResult("twitch", "twitch", "rejected",
                                   detail="Twitch chat message exceeds the platform limit.")
@@ -185,6 +200,11 @@ class TwitchChatSender:
                           + str(max(1, int(retry_delay + 0.999))) + " seconds."
                           if retry_delay is not None
                           else "Twitch chat rate limit was reached; retry after the provider cooldown.")
+                if retry_delay is not None:
+                    with self._cooldown_lock:
+                        self._cooldown_until = max(
+                            self._cooldown_until, time.monotonic() + retry_delay,
+                        )
                 return DeliveryResult(
                     "twitch", "twitch", "retryable_failure", detail=detail,
                     retry_after_seconds=retry_delay,
