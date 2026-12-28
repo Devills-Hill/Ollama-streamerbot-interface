@@ -7263,12 +7263,20 @@ class TwitchEventSubWebSocketClient:
                     self._request_stop()
             except Exception as exc:
                 if not self._stop.is_set():
-                    # Preserve a safe diagnostic category for the dashboard.
-                    # Exception messages may contain provider response data,
-                    # URLs, or credentials, so expose only the exception type.
+                    # Preserve a safe diagnostic category and the source frame
+                    # for the dashboard. Never expose exception messages, which
+                    # may contain provider response data, URLs, or credentials.
+                    import traceback
+                    frames = traceback.extract_tb(exc.__traceback__)
+                    origin = frames[-1] if frames else None
+                    location = (
+                        f" at {Path(origin.filename).name}:{origin.lineno} ({origin.name})"
+                        if origin is not None else ""
+                    )
                     self._set_state(
                         "reconnecting",
-                        "EventSub connection attempt failed: " + type(exc).__name__[:80],
+                        "EventSub connection attempt failed: "
+                        + type(exc).__name__[:80] + location[:120],
                     )
                     # A reconnect URL is a one-shot handoff target. If its
                     # connection or welcome fails, retry from Twitch's fresh
