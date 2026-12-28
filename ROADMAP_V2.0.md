@@ -1,3 +1,8 @@
+## 2026-12-28 — Report EventSub checkpoint durability accurately
+
+- The redemption recovery checkpoint setter now distinguishes an accepted in-memory checkpoint from a durable write. It returns `False` when a configured history store remains dirty after persistence (while retaining the valid in-memory checkpoint for runtime continuity); memory-only operation without a configured path still returns `True`.
+- Added a persistence-failure regression that simulates atomic replace failure and verifies degraded storage while preserving the in-memory checkpoint. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Harden live EventSub redemption checkpoint writes
 
 - Applied the same exact-type and safe-integer bounds to the public checkpoint setter as startup restoration. Reward IDs and cursors must be plain strings, progress must be a plain dictionary, and first/last timestamps must be plain bounded integers with a valid ordered window. This prevents invalid state from being written only to fail on the next restart.
