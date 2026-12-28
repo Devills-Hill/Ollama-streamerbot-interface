@@ -6462,6 +6462,14 @@ class TwitchBanEventSubContractTests(unittest.TestCase):
                     self._frame("channel.ban", {**base, "ends_at": end}),
                     broadcaster_user_id="100")
 
+    def test_ban_notification_timestamp_cannot_precede_ban_start(self):
+        event = {**self._identity(), "reason": "timeout", "is_permanent": False,
+                 "ends_at": "2026-12-27T01:05:00Z",
+                 "banned_at": "2026-12-27T01:00:01Z"}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_ban_notification(
+                self._frame("channel.ban", event), broadcaster_user_id="100")
+
     def test_unban_does_not_invent_ban_reason_or_permanence(self):
         normalized = normalize_ban_notification(
             self._frame("channel.unban", self._identity()), broadcaster_user_id="100")
