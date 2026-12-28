@@ -1329,9 +1329,20 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "channel.guest_star_settings.update": "GuestStarSettingsUpdated",
             }[event.event_type],
             "delivery_id": event.delivery_id,
-            "data": {**data, "meta": {"provider": "twitch", "platform": "twitch",
-                "event_type": event.event_type, "delivery_id": event.delivery_id,
-                "channel_id": event.channel_id, "account_id": event.account_id}},
+            "data": {**data,
+                "broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": data.get("broadcaster_user_login"),
+                    "userName": data.get("broadcaster_user_name"),
+                },
+                **({"guest": {
+                    "userId": data.get("guest_user_id"),
+                    "userLogin": data.get("guest_user_login"),
+                    "userName": data.get("guest_user_name"),
+                }} if data.get("guest_user_id") is not None else {}),
+                "meta": {"provider": "twitch", "platform": "twitch",
+                    "event_type": event.event_type, "delivery_id": event.delivery_id,
+                    "channel_id": event.channel_id, "account_id": event.account_id}},
         }
     if event.event_type in {
             "channel.shared_chat.begin", "channel.shared_chat.update",
@@ -1362,9 +1373,20 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "channel.shared_chat.end": "SharedChatSessionEnded",
             }[event.event_type],
             "delivery_id": event.delivery_id,
-            "data": {**data, "meta": {"provider": "twitch", "platform": "twitch",
-                "event_type": event.event_type, "delivery_id": event.delivery_id,
-                "channel_id": event.channel_id, "account_id": event.account_id}},
+            "data": {**data,
+                "broadcaster": {
+                    "userId": data["broadcaster_user_id"],
+                    "userLogin": data["broadcaster_user_login"],
+                    "userName": data["broadcaster_user_name"],
+                },
+                "host_broadcaster": {
+                    "userId": data["host_broadcaster_user_id"],
+                    "userLogin": data["host_broadcaster_user_login"],
+                    "userName": data["host_broadcaster_user_name"],
+                },
+                "meta": {"provider": "twitch", "platform": "twitch",
+                    "event_type": event.event_type, "delivery_id": event.delivery_id,
+                    "channel_id": event.channel_id, "account_id": event.account_id}},
         }
     lifecycle_types = {
         **{kind: "HypeTrain" + suffix for kind, suffix in {
