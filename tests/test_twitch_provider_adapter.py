@@ -1333,6 +1333,10 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "family": "channel.follow", "type": "channel.follow",
                 "status": "authorization_revoked",
                 "recovery_action": "reauthorize_account",
+                "retry": {
+                    "status": "idle", "attempts": 0,
+                    "last": {"outcome": "none", "at": None, "duration_ms": None},
+                },
             })
             self.assertNotIn("private-id", str(revocations))
             self.assertNotIn("must-not-leak", str(revocations))
