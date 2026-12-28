@@ -2033,6 +2033,8 @@ async function refreshTwitchCredentialStatus(){
   const result=await api("/api/v1/twitch/credentials/status",{feedback:false});
   if(typeof result.configured!=="boolean"||typeof result.source!=="string"||typeof result.credential_revision!=="string")throw new Error("The credential status response is invalid.");
   twitchCredentialRevision=result.credential_revision;
+  const credentialsPanel=$("twitch-application-credentials");
+  if(credentialsPanel)credentialsPanel.hidden=result.configured&&result.source==="environment";
   status.textContent=result.configured?"Application credentials configured ("+result.source+"). The secret is never displayed.":"No application credentials configured.";
  }catch(error){status.textContent="Could not load credential status: "+error.message}
 }
