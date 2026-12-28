@@ -2245,8 +2245,24 @@ class ActionExecutionEngine:
     ) -> ActionExecutionResult:
         started = time.monotonic()
         records: list[StepExecutionRecord] = []
-        action_id = str(action.get("id", ""))
-        if action.get("enabled") is not True or action.get("options", {}).get("enabled") is not True:
+        if not isinstance(action, Mapping):
+            result = ActionExecutionResult(
+                "", ActionExecutionStatus.FAILED, started, time.monotonic(), (),
+                "Action definition must be an object.",
+            )
+            self._append_history_safely(result)
+            return result
+        raw_action_id = action.get("id", "")
+        action_id = raw_action_id if isinstance(raw_action_id, str) else ""
+        options = action.get("options")
+        if not isinstance(options, Mapping):
+            result = ActionExecutionResult(
+                action_id, ActionExecutionStatus.FAILED, started, time.monotonic(), (),
+                "Action options must be an object.",
+            )
+            self._append_history_safely(result)
+            return result
+        if action.get("enabled") is not True or options.get("enabled") is not True:
             result = ActionExecutionResult(action_id, ActionExecutionStatus.NOT_ENABLED, started, time.monotonic(), ())
             self._append_history_safely(result)
             return result
