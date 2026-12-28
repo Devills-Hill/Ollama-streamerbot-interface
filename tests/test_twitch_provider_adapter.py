@@ -256,6 +256,55 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             chat_sender=sender or Mock(),
         )
 
+    def test_disconnect_waits_for_inflight_connect_transaction(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket, oauth=oauth)
+            status_entered = threading.Event()
+            release_status = threading.Event()
+            connect_errors = []
+            disconnect_errors = []
+            def blocked_status():
+                status_entered.set()
+                if not release_status.wait(2):
+                    raise RuntimeError("connect status fixture timed out")
+                return {
+                    "connected": True, "user_id": "bot-1",
+                    "scopes": ["user:read:chat", "user:write:chat", "moderator:read:followers"],
+                }
+            oauth.store.status.side_effect = blocked_status
+            connector = threading.Thread(
+                target=lambda: self._capture_error(adapter.connect, connect_errors)
+            )
+            connector.start()
+            self.assertTrue(status_entered.wait(2), "connect did not reach OAuth status")
+            disconnected = threading.Event()
+            def disconnect():
+                self._capture_error(adapter.disconnect, disconnect_errors)
+                disconnected.set()
+            stopper = threading.Thread(target=disconnect)
+            stopper.start()
+            self.assertFalse(disconnected.wait(0.05), "disconnect overtook connect")
+            release_status.set()
+            connector.join(2)
+            stopper.join(2)
+            self.assertFalse(connector.is_alive())
+            self.assertFalse(stopper.is_alive())
+            self.assertEqual(connect_errors, [])
+            self.assertEqual(disconnect_errors, [])
+            self.assertEqual(socket.started, 1)
+            self.assertEqual(socket.stopped, 1)
+            self.assertIsNone(adapter._redemption_reconcile_thread)
+            self.assertEqual(adapter.redemption_reconciliation_health()["state"], "stopped")
+
+    @staticmethod
+    def _capture_error(callback, errors):
+        try:
+            callback()
+        except BaseException as exc:
+            errors.append(exc)
+
     def test_reconciliation_worker_starts_and_stops_with_provider_lifecycle(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
