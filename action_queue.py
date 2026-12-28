@@ -357,7 +357,7 @@ class ActionQueueScheduler:
             # and concurrent runs never overlap an active serial run.
             active_for_action = sum(
                 1 for running in self._jobs.values()
-                if running.action_id == job.action_id and running.status == "running"
+                if running.action_id == job.action_id and running.status in {"running", "finalizing"}
             )
             configured_worker_limit = (queue.workers * queue.action_worker_percent + 99) // 100
             action_worker_limit = min(queue.workers, max(1, configured_worker_limit))
