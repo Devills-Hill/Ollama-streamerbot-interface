@@ -206,6 +206,22 @@ function initNativeRewardEditor(){
  };
  grid.addEventListener("input",()=>{rewardDraftDirty=true;});
  grid.addEventListener("change",()=>{rewardDraftDirty=true;});
+ const rewardMatchesFields=(reward,fields)=>{
+  if(!reward||typeof reward!=="object")return false;
+  const stream=reward.max_per_stream_setting||{},perUser=reward.max_per_user_per_stream_setting||{},cooldown=reward.global_cooldown_setting||{};
+  return reward.title===fields.title&&reward.cost===fields.cost&&reward.prompt===fields.prompt
+   &&reward.background_color?.toLowerCase()===fields.background_color.toLowerCase()
+   &&reward.is_enabled===fields.is_enabled
+   &&reward.is_user_input_required===fields.is_user_input_required
+   &&reward.should_redemptions_skip_request_queue===fields.should_redemptions_skip_request_queue
+   &&reward.is_paused===(fields.is_paused===true)
+   &&stream.is_enabled===fields.is_max_per_stream_enabled
+   &&stream.max_per_stream===fields.max_per_stream
+   &&perUser.is_enabled===fields.is_max_per_user_per_stream_enabled
+   &&perUser.max_per_user_per_stream===fields.max_per_user_per_stream
+   &&cooldown.is_enabled===fields.is_global_cooldown_enabled
+   &&cooldown.global_cooldown_seconds===fields.global_cooldown_seconds;
+ };
  const submit=async action=>{
   if(busy)return;
   if(!nativeBroadcasterId){state.textContent="Connect the native Twitch broadcaster account first.";return;}
@@ -242,12 +258,9 @@ function initNativeRewardEditor(){
      await load(true);
      if(editorToken!==rewardEditorToken||broadcasterId!==nativeBroadcasterId)return;
      const matches=action==="create"?redeems.filter(item=>!knownRewardIds.has(item.id)
-       &&item.title===fields.title&&item.cost===fields.cost&&item.prompt===fields.prompt):[];
+       &&rewardMatchesFields(item,fields)):[];
      const observed=action==="update"?redeems.find(item=>item.id===rewardId):matches.length===1?matches[0]:null;
-     const confirmed=action==="update"&&observed&&observed.title===fields.title&&observed.cost===fields.cost
-       &&observed.prompt===fields.prompt&&observed.background_color===fields.background_color
-       &&observed.is_enabled===fields.is_enabled&&observed.is_user_input_required===fields.is_user_input_required
-       &&observed.should_redemptions_skip_request_queue===fields.should_redemptions_skip_request_queue;
+     const confirmed=action==="update"&&rewardMatchesFields(observed,fields);
      if(confirmed||(action==="create"&&matches.length===1)){
       setFields(observed,true);state.textContent=action==="create"
        ?"Twitch shows one newly discovered reward matching this creation request; verify its settings before proceeding."
