@@ -971,7 +971,10 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 user["identity"] = identity
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "Cheer",
                 "delivery_id": event.delivery_id,
-                "data": {"user": user, "bits": bits, "message": message, "is_anonymous": anonymous,
+                "data": {"broadcaster": {"userId": event.channel_id,
+                                     "userLogin": data.get("broadcaster_user_login"),
+                                     "userName": data.get("broadcaster_user_name")},
+                         "user": user, "bits": bits, "message": message, "is_anonymous": anonymous,
                          "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                                   "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == "channel.raid":
@@ -1076,6 +1079,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "delivery_id": event.delivery_id,
             "data": {
                 "redemption": data,
+                "broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": data.get("broadcaster_user_login"),
+                    "userName": data.get("broadcaster_user_name"),
+                },
                 "user": {
                     "userId": user_id, "userLogin": login, "userName": display,
                     **({"identity": _runtime_actor_identity(event, user_id)}
@@ -1236,6 +1244,11 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "delivery_id": event.delivery_id,
             "data": {
                 "subscription": subscription,
+                "broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": data.get("broadcaster_user_login"),
+                    "userName": data.get("broadcaster_user_name"),
+                },
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                          "channel_id": event.channel_id, "account_id": event.account_id, "event_type": event.event_type},
             },
