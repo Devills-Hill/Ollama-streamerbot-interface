@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce exact EventSub required-recovery history types
+
+- Required chat recovery history restoration now accepts only exact dictionaries, exact plain-string outcomes, exact int/float timestamps and durations, and exact integer attempt counters. This rejects hostile container/scalar subclasses and boolean-as-number values consistently with the other durable EventSub sections.
+- Added regression coverage for custom dictionary/string subclasses and bool numeric fields. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Validate durable EventSub transition timestamps
 
 - Startup restoration now requires exact plain-string transition fields, nonempty state names, and parseable timezone-aware ISO-8601 timestamps. Previously malformed or timezone-naive timestamps could enter the dashboard's durable connection history as if they were valid records.
