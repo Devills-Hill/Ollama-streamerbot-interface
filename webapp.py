@@ -2623,7 +2623,8 @@ class Handler(BaseHTTPRequestHandler):
             headers = {"Set-Cookie": cookie}
             grant_slug = ""
             try:
-                configured_uri = validate_redirect_uri(TWITCH_OAUTH_REDIRECT_URI)
+                callback_origin = "http://" + self.headers.get("Host", "")
+                configured_uri = resolve_redirect_uri(TWITCH_OAUTH_REDIRECT_URI, callback_origin)
                 configured = urlsplit(configured_uri)
                 request_host = urlsplit("//" + self.headers.get("Host", ""))
                 configured_port = configured.port or (443 if configured.scheme == "https" else 80)
