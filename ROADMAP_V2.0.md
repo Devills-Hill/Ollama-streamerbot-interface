@@ -1,3 +1,8 @@
+## 2026-12-28 — Tighten native action context validation
+
+- Reject invalid caller execution contexts with a stable validation error before queue preparation; also corrected a malformed lifecycle rollback comment.
+- Added focused regression coverage. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Isolate native action invocation contexts
 
 - Queued actions now receive child argument/variable scopes and private metadata instead of mutating/reusing the caller's context; this prevents concurrent submissions from sharing invocation callbacks and state.
