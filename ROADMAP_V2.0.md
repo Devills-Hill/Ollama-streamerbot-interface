@@ -1,3 +1,7 @@
+### Surface successful Native Actions dispatch in activity
+- Headless runtime now records a bounded, content-free activity entry when a normalized provider event successfully admits one or more Native Actions. Empty matches and rejected dispatches do not create misleading activity entries.
+- Added regression coverage for admission counts, no-match behavior, and exclusion of private chat text. Tests added but not executed in this remote editing session.
+
 ### Validate AutoMod held timestamps
 - AutoMod action context now exposes `automodHeldAt` only for valid timezone-aware RFC3339 timestamps; malformed dates and timezone-free values are omitted.
 - Added valid UTC/offset/fractional and invalid-date/timezone regression cases. Tests added but not executed in this remote editing session.
