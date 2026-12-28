@@ -296,7 +296,11 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "user_id", "user_login", "user_name", "category", "level", "status", "message_contains", "message_equals", "message_starts_with", "message_ends_with", "message_not_contains"}
         elif trigger.get("type") == "channel.subscription":
-            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "tier", "is_gift", "event_types", "user_id", "user_login", "user_name"}
+            allowed = common_keys | {
+                "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name",
+                "tier", "is_gift", "event_types", "user_id", "user_login", "user_name",
+                "recipient_user_id", "recipient_user_login", "recipient_user_name",
+            }
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "source_channel_name", "target_channel_id", "target_channel_login", "target_channel_name"}
         elif trigger.get("type") == "channel.chat.notification":
@@ -574,6 +578,34 @@ class NativeActionTriggerRouter:
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
+            if any(key in config for key in (
+                    "recipient_user_id", "recipient_user_login", "recipient_user_name")):
+                notice_data = event.data.get("notice_data")
+                recipient_data = (
+                    notice_data.get("recipient") if isinstance(notice_data, Mapping) else None
+                )
+                if not isinstance(recipient_data, Mapping):
+                    recipient_data = {
+                        "userId": notice_data.get("recipient_user_id"),
+                        "userLogin": notice_data.get("recipient_user_login"),
+                        "userName": notice_data.get("recipient_user_name"),
+                    } if isinstance(notice_data, Mapping) else {}
+                recipient_identity = recipient_data.get("identity")
+                recipient_id = recipient_data.get("userId")
+                recipient_login = recipient_data.get("userLogin")
+                recipient_name = recipient_data.get("userName")
+                if "recipient_user_id" in config and (
+                        not _is_twitch_user_id(recipient_id)
+                        or recipient_id != config["recipient_user_id"]):
+                    return False
+                if "recipient_user_login" in config and (
+                        not isinstance(recipient_login, str)
+                        or recipient_login.casefold() != config["recipient_user_login"].casefold()):
+                    return False
+                if "recipient_user_name" in config and (
+                        not isinstance(recipient_name, str)
+                        or recipient_name.casefold() != config["recipient_user_name"].casefold()):
+                    return False
             if "user_name" in config:
                 expected_name = config["user_name"]
                 actual_name = event.data.get("user_name")
@@ -2761,6 +2793,9 @@ class NativeActionTriggerRouter:
             subscription_types = {
                 "channel.subscribe", "channel.subscription.gift",
                 "channel.subscription.message", "channel.subscription.end",
+                "channel.subscription.community_gift",
+                "channel.subscription.gift_upgrade",
+                "channel.subscription.prime_upgrade",
             }
             # The normalized envelope is authoritative when it carries a
             # specific subtype. Legacy generic envelopes may carry the subtype
@@ -2777,7 +2812,12 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(configured_event_types, subscription_types)
                     or subscription_event_type not in configured_event_types):
                 return False
-            is_gift = subscription_event_type == "channel.subscription.gift"
+            is_gift = subscription_event_type in {
+                "channel.subscription.gift",
+                "channel.subscription.community_gift",
+                "channel.subscription.gift_upgrade",
+                "channel.subscription.prime_upgrade",
+            }
             if "is_gift" in event.data:
                 supplied_is_gift = event.data["is_gift"]
                 if not isinstance(supplied_is_gift, bool):
