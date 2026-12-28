@@ -3921,12 +3921,6 @@ class NativeTwitchProviderAdapter:
         selected_rewards = (
             ordered_rewards[start_index:] + ordered_rewards[:start_index]
         )[:max_rewards]
-        if selected_rewards:
-            # Commit the next starting point before any API work. A crash may
-            # defer one batch, but cannot permanently pin recovery to it.
-            self._redemption_status_store.save_overflow_recovery_last_reward_id(
-                selected_rewards[-1]["id"]
-            )
         for reward in selected_rewards:
             reward_id = reward.get("id") if isinstance(reward, dict) else None
             if not isinstance(reward_id, str) or not reward_id:
@@ -4049,7 +4043,13 @@ class NativeTwitchProviderAdapter:
                 # history is not fully scanned in this bounded run.
                 partial_reasons.append("page_limit")
             if shutdown_requested:
+                # The current reward may only be partially admitted. Leave the
+                # durable reward cursor on the previous completed reward so
+                # restart replays this reward before moving on.
                 break
+            self._redemption_status_store.save_overflow_recovery_last_reward_id(
+                reward_id
+            )
         return {
             "checked": checked, "recovered": recovered,
             "outside_recovery_window": outside_window,
