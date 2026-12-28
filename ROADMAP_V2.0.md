@@ -3058,3 +3058,9 @@
 
 - EventSub subscription creation now rejects empty or multi-record success payloads and malformed record containers before interpreting an acknowledgement. This prevents a malformed Helix response from being mistaken for a confirmed single-subscription create.
 - Added focused regressions for zero and multiple acknowledgement records, including response cleanup. Tests added but not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Restore command/redeem dispatch module importability
+
+- Corrected an indentation regression in the bare-domain redaction branch so `command_redeem_dispatch.py` parses and its dispatch/context validation functions can be imported. The additional bare-domain redaction remains limited to free-text message and display fields.
+- Static syntax verification was not run in this remote-only workflow.
