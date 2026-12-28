@@ -21,7 +21,7 @@ from command_redeem_dispatch import build_command_context
 from command_redeem_queue import BoundedDispatchQueue, DispatchEnvelope
 from command_redeem_runtime import DispatchGate
 from command_redeem_history import CommandRedeemHistoryStore
-from command_redeem_dedupe import DurableDispatchDedupeStore
+from command_redeem_dedupe import DedupeCapacityError, DurableDispatchDedupeStore
 from provider_contracts import DeliveryResult
 
 MAX_COMMAND_REDEEM_PROFILES = 2000
@@ -558,6 +558,12 @@ class NativeDispatchService:
         if self.dedupe_store is not None:
             try:
                 claimed = self.dedupe_store.claim(provider_event_id)
+            except DedupeCapacityError:
+                # Capacity exhaustion is an explicit admission backpressure,
+                # not store corruption. Preserve all prior claims and reject
+                # new deliveries until retention is deliberately expanded.
+                self._dedupe_error = False
+                return False, "durable_dedupe_capacity_exhausted"
             except BaseException:
                 self._dedupe_error = True
                 return False, "durable_dedupe_unavailable"

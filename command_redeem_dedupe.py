@@ -66,6 +66,10 @@ def _acquire_process_lock(path: Path) -> tuple[int, threading.RLock]:
         return fd, thread_lock
 
 
+class DedupeCapacityError(OverflowError):
+    """Raised when retaining another claim would evict replay protection."""
+
+
 class DurableDispatchDedupeStore:
     def __init__(self, path: str | Path, *, max_entries: int = DEFAULT_RETENTION) -> None:
         if isinstance(max_entries, bool) or not isinstance(max_entries, int) or not 1 <= max_entries <= MAX_RETENTION:
@@ -190,10 +194,16 @@ class DurableDispatchDedupeStore:
             records = document["fingerprints"]
             if fingerprint in records:
                 return False
+            if len(records) >= self.max_entries:
+                # Never evict a still-retained provider delivery claim: doing
+                # so would silently re-enable replay after a busy period.
+                raise DedupeCapacityError(
+                    "Durable deduplication retention is exhausted."
+                )
             if document["revision"] >= MAX_REVISION:
                 raise OverflowError("Durable deduplication revision is exhausted.")
             records.append(fingerprint)
-            document["fingerprints"] = records[-self.max_entries:]
+            document["fingerprints"] = records
             document["revision"] += 1
             self._write(document)
             return True

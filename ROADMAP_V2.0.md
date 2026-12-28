@@ -1,3 +1,6 @@
+### Fail closed instead of evicting durable delivery claims at capacity
+- Durable dedupe no longer evicts the oldest provider delivery fingerprint when its bounded store is full. New claims receive an explicit capacity-exhausted rejection while existing replay-protection claims remain intact; the service reports backpressure without falsely marking the store corrupt/degraded. Updated the former eviction test and added service-level coverage; tests not executed.
+
 ### Surface durable dedupe retention exhaustion in readiness
 - Persistence readiness now validates the durable dedupe retained/limit counters and warns when the bounded fingerprint store is already full. This makes the point at which the next admission evicts the oldest replay-protection claim visible to operators, rather than reporting healthy dedupe indefinitely. Added focused readiness tests; tests not executed.
 

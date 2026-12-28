@@ -1461,6 +1461,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit("same-id", valid_profile(), context),
                          (False, "duplicate"))
 
+    def test_dedupe_capacity_rejects_new_delivery_without_degrading_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            store = DurableDispatchDedupeStore(path, max_entries=1)
+            service = NativeDispatchService(dedupe_store=store)
+            profile = valid_profile()
+            self.assertEqual(service.submit(
+                "first-retained-delivery", profile, {"kind": "command"}),
+                (True, "queued"))
+            # Finish the queue item while retaining its durable replay claim.
+            service.run_one(lambda _: DeliveryResult(
+                provider="twitch", platform="twitch", status="sent"))
+            self.assertEqual(service.submit(
+                "second-delivery-at-capacity", profile, {"kind": "command"}),
+                (False, "durable_dedupe_capacity_exhausted"))
+            diagnostics = service.diagnostics_snapshot()
+            self.assertEqual(diagnostics["dedupe_status"], "healthy")
+            self.assertEqual(diagnostics["dedupe_retained"], 1)
+            self.assertEqual(service.queue.size, 0)
+            self.assertFalse(store.claim("first-retained-delivery"))
+
     def test_unknown_provider_delivery_remains_suppressed_after_service_restart(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "dedupe.json"

@@ -92,14 +92,20 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 store.claim("event")
 
-    def test_retention_is_bounded_and_oldest_claim_expires(self):
+    def test_retention_capacity_fails_closed_without_evicting_old_claims(self):
+        from command_redeem_dedupe import DedupeCapacityError
+
         with tempfile.TemporaryDirectory() as directory:
             store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json", max_entries=2)
             self.assertTrue(store.claim("one"))
             self.assertTrue(store.claim("two"))
-            self.assertTrue(store.claim("three"))
+            with self.assertRaises(DedupeCapacityError):
+                store.claim("three")
             self.assertEqual(store.snapshot()["retained"], 2)
-            self.assertTrue(store.claim("one"))
+            self.assertFalse(store.claim("one"))
+            self.assertFalse(store.claim("two"))
+            with self.assertRaises(DedupeCapacityError):
+                store.claim("three")
 
     def test_corrupt_store_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
