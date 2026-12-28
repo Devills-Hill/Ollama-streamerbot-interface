@@ -2012,26 +2012,10 @@ function updateNativeTwitchLookupStatus(message){
  const status=$("native-twitch-viewer-lookup-status");
  if(!status)return;
  if(message){status.textContent=message;return}
- status.textContent=$("native-twitch-viewer-lookup-enabled").checked
-  ?"Native Twitch Helix lookup selected. Application credentials are required."
-  :"Compatibility-provider viewer lookup selected.";
+ status.textContent="Native Twitch Helix lookup is enabled. Application credentials are required.";
 }
 async function saveNativeTwitchLookupSource(){
- const checkbox=$("native-twitch-viewer-lookup-enabled"),button=$("native-twitch-viewer-lookup-save");
- button.disabled=true;updateNativeTwitchLookupStatus("Saving viewer lookup source…");
- try{
-  const value=checkbox.checked;
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({
-   changes:{native_twitch_viewer_lookup_enabled:value},
-   reset_keys:[],
-   expected_values:{native_twitch_viewer_lookup_enabled:nativeTwitchLookupExpected}
-  })});
-  nativeTwitchLookupExpected={is_set:true,value};
-  updateNativeTwitchLookupStatus(value
-   ?"Saved: native Twitch Helix lookup. Confirm application credentials are configured before using viewer-dependent commands."
-   :"Saved: compatibility-provider lookup.");
- }catch(error){updateNativeTwitchLookupStatus("Could not save lookup source: "+error.message)}
- finally{button.disabled=false}
+ updateNativeTwitchLookupStatus("Native Twitch Helix lookup is mandatory in standalone mode.");
 }
 $("native-twitch-viewer-lookup-enabled")?.addEventListener("change",()=>updateNativeTwitchLookupStatus("Unsaved selection. Save to apply it."));
 $("native-twitch-viewer-lookup-save")?.addEventListener("click",saveNativeTwitchLookupSource);
