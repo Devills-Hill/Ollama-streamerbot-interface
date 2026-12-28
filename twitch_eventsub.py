@@ -3529,18 +3529,18 @@ class TwitchEventSubWebSocketClient:
                 raise ValueError("invalid_document")
             validated_required_history = []
             for item in required_history:
-                if not isinstance(item, dict):
+                if type(item) is not dict:
                     raise ValueError("invalid_record")
                 outcome = item.get("result")
                 recorded_at = item.get("recorded_at", item.get("at"))
                 duration = item.get("duration_ms", 0.0)
                 attempt = item.get("attempt", 0)
-                if (outcome not in {"recovered", "failed", "blocked"}
-                        or isinstance(recorded_at, bool) or not isinstance(recorded_at, (int, float))
+                if (type(outcome) is not str or outcome not in {"recovered", "failed", "blocked"}
+                        or type(recorded_at) not in (int, float)
                         or not math.isfinite(recorded_at) or recorded_at < 0
-                        or isinstance(duration, bool) or not isinstance(duration, (int, float))
+                        or type(duration) not in (int, float)
                         or not math.isfinite(duration) or duration < 0 or duration > 3_600_000
-                        or isinstance(attempt, bool) or not isinstance(attempt, int) or not 0 <= attempt <= 5):
+                        or type(attempt) is not int or not 0 <= attempt <= 5):
                     raise ValueError("invalid_record")
                 validated_required_history.append({
                     "result": outcome, "recorded_at": float(recorded_at),
