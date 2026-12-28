@@ -419,6 +419,7 @@ class TwitchChatSenderTests(unittest.TestCase):
         result = sender.send_chat(OutboundMessage("twitch", "hello"))
         self.assertEqual(result.status, "retryable_failure")
         self.assertIn("12 seconds", result.detail)
+        self.assertEqual(result.retry_after_seconds, 12.0)
 
     def test_rate_limit_uses_helix_reset_header_when_retry_after_missing(self):
         import time
@@ -428,6 +429,8 @@ class TwitchChatSenderTests(unittest.TestCase):
         result = sender.send_chat(OutboundMessage("twitch", "hello"))
         self.assertEqual(result.status, "retryable_failure")
         self.assertIn("seconds", result.detail)
+        self.assertGreaterEqual(result.retry_after_seconds, 0)
+        self.assertLessEqual(result.retry_after_seconds, 20)
 
     def test_rate_limit_ignores_invalid_or_unbounded_cooldown_headers(self):
         for headers in ({"Retry-After": "tomorrow"}, {"Retry-After": "999999"}):
@@ -436,6 +439,7 @@ class TwitchChatSenderTests(unittest.TestCase):
                 result = sender.send_chat(OutboundMessage("twitch", "hello"))
                 self.assertEqual(result.status, "retryable_failure")
                 self.assertIn("provider cooldown", result.detail)
+                self.assertIsNone(result.retry_after_seconds)
 
     def test_non_twitch_platform_is_rejected(self):
         sender, _, _ = self.make_sender()
