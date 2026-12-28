@@ -101,11 +101,14 @@ window.LocalCastTwitchHealth = (() => {
       });
       const snapshot = result && result.recovery;
       if (!result || result.retried !== true || !snapshot ||
-          !Number.isSafeInteger(snapshot.pending) || !Number.isSafeInteger(snapshot.failed) ||
-          !Number.isSafeInteger(snapshot.recovered)) throw new Error("Invalid recovery response");
+          (snapshot.pending !== null && !Number.isSafeInteger(snapshot.pending)) ||
+          !Number.isSafeInteger(snapshot.failed) || !Number.isSafeInteger(snapshot.recovered)) {
+       throw new Error("Invalid recovery response");
+      }
+      const pendingLabel = snapshot.pending === null ? "an unknown number of" : snapshot.pending;
       message.textContent = snapshot.failed
-       ? "Retry completed with " + snapshot.failed + " failure(s); " + snapshot.pending + " remain pending."
-       : "Retry completed; " + snapshot.pending + " delivery(ies) remain pending.";
+       ? "Retry completed with " + snapshot.failed + " failure(s); " + pendingLabel + " delivery(ies) remain pending."
+       : "Retry completed; " + pendingLabel + " delivery(ies) remain pending.";
       button.textContent = "Retry complete";
       void refresh(api, true);
      } catch (error) {
