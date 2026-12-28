@@ -5557,3 +5557,7 @@
 - Added authenticated API integration coverage for successful retry, aggregate audit metadata, rejection of extra fields, and disconnected-adapter behavior.
 - Added dashboard contract coverage for diagnostics rendering, retry request shape and response validation.
 - Tests added, not executed.
+
+### Recovery retry degraded-storage response handling
+- Dashboard retry response validation now accepts an unknown pending count when the state store itself cannot be read, while still validating all known counts and displaying an explicit unknown-pending message.
+- Added a regression assertion for the nullable count contract. Tests not executed.
