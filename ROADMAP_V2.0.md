@@ -6270,3 +6270,8 @@
 ### Safe retry dashboard in-progress visibility
 - Safe-retry candidate snapshots now expose whether a one-shot grant is currently being submitted. The Commands & Redeems dashboard disables that candidate's retry button and labels it as in progress, avoiding confusing duplicate operator clicks while the backend rejects concurrent attempts.
 - Added service-level concurrency visibility assertions and dashboard contract coverage. Tests added; not executed in this remote GitHub editing session.
+
+
+### Safe retry capacity preserves active recoveries
+- Safe-retry grant capacity management now excludes grants currently being submitted from eviction. When all retained grants are in flight, only the newly generated grant is dropped and the eviction counter records it; active retries retain their one-shot authorization even under grant pressure.
+- Added a regression that fills the grant store with 512 in-flight retries and verifies a new pre-delivery failure cannot evict any active grant. Test added; not executed in this remote GitHub editing session.
