@@ -3652,8 +3652,8 @@ class NativeActionTriggerRouter:
                         key: value for key, value in follow_identity.items()
                         if isinstance(value, str) and value
                     })
-                elif event.event_type in {
-                    "channel.subscribe", "channel.subscription.gift",
+                elif subscription_subtype in {
+                    "channel.subscription", "channel.subscribe", "channel.subscription.gift",
                     "channel.subscription.community_gift",
                     "channel.subscription.message", "channel.subscription.end",
                     "channel.subscription.gift_upgrade",
@@ -3662,6 +3662,9 @@ class NativeActionTriggerRouter:
                     # Subscription EventSub records identify the broadcaster
                     # and, where Twitch supplies one, the subscriber/gifter.
                     # Anonymous gifts intentionally expose no fabricated user.
+                    # Generic subscription envelopes carry the concrete
+                    # EventSub subtype in data.event_type. Keep all projections
+                    # keyed to that subtype.
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     actor_id = event.data.get("user_id")
                     broadcaster_valid = (
@@ -3671,7 +3674,7 @@ class NativeActionTriggerRouter:
                     )
                     actor_valid = _is_twitch_user_id(actor_id)
                     anonymous_community_gift = (
-                        event.event_type == "channel.subscription.community_gift"
+                        subscription_subtype == "channel.subscription.community_gift"
                         and event.data.get("is_anonymous") is True
                     )
                     # Twitch's anonymous flag applies to the batch gifter,
@@ -3698,7 +3701,7 @@ class NativeActionTriggerRouter:
                     subscription_fields: dict[str, Any] = {}
                     tier = event.data.get("tier")
                     tier_labels = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}
-                    subscription_subtype = event.event_type
+                    subscription_subtype = subscription_subtype
                     if subscription_subtype == "channel.subscription":
                         candidate_subtype = event.data.get("event_type")
                         if isinstance(candidate_subtype, str):
@@ -3747,11 +3750,11 @@ class NativeActionTriggerRouter:
                     gifter_login = event.data.get("gifter_user_login")
                     gifter_name = event.data.get("gifter_user_name")
                     gifter_is_anonymous = event.data.get("gifter_is_anonymous")
-                    if event.event_type == "channel.subscription.gift_upgrade" and type(gifter_is_anonymous) is bool:
+                    if subscription_subtype == "channel.subscription.gift_upgrade" and type(gifter_is_anonymous) is bool:
                         subscription_fields["anonymous"] = gifter_is_anonymous
                     if (
                         _is_twitch_user_id(gifter_id) and broadcaster_valid
-                        and not (event.event_type == "channel.subscription.gift_upgrade" and gifter_is_anonymous is True)
+                        and not (subscription_subtype == "channel.subscription.gift_upgrade" and gifter_is_anonymous is True)
                     ):
                         subscription_fields["gifterId"] = gifter_id
                         if isinstance(gifter_login, str) and re.fullmatch(
@@ -3762,7 +3765,7 @@ class NativeActionTriggerRouter:
                     # In a community-gift batch, Twitch's primary
                     # user identity is the gifter (unlike a single gift event,
                     # which can separately identify its recipient and gifter).
-                    if event.event_type == "channel.subscription.community_gift" and actor_identity_valid and broadcaster_valid:
+                    if subscription_subtype == "channel.subscription.community_gift" and actor_identity_valid and broadcaster_valid:
                         subscription_fields["gifterId"] = actor_id
                         actor_login = event.data.get("user_login")
                         actor_name = event.data.get("user_name")
@@ -3780,15 +3783,15 @@ class NativeActionTriggerRouter:
                         "channel.subscription.end", "channel.subscription.gift_upgrade",
                         "channel.subscription.prime_upgrade",
                     }
-                    if event.event_type in subscriber_lifecycle_types:
+                    if subscription_subtype in subscriber_lifecycle_types:
                         # Lifecycle state comes from the EventSub subtype,
                         # not optional tier metadata. Keep it available even
                         # when Twitch omits or changes the tier field.
-                        is_subscription_end = event.event_type == "channel.subscription.end"
+                        is_subscription_end = subscription_subtype == "channel.subscription.end"
                         subscription_fields["isSubscribed"] = not is_subscription_end
                         if is_subscription_end:
                             subscription_fields["subscriptionEnded"] = True
-                        elif event.event_type in {
+                        elif subscription_subtype in {
                             "channel.subscription.gift_upgrade",
                             "channel.subscription.prime_upgrade",
                         }:
@@ -3800,7 +3803,7 @@ class NativeActionTriggerRouter:
                             months_subscribed = event.data.get("cumulative_months")
                             if type(months_subscribed) is int and months_subscribed >= 0:
                                 subscription_fields["monthsSubscribed"] = months_subscribed
-                    if event.event_type in {
+                    if subscription_subtype in {
                         "channel.subscription.gift",
                         "channel.subscription.community_gift",
                     }:
@@ -3817,7 +3820,7 @@ class NativeActionTriggerRouter:
                             subscription_fields["totalGifts"] = gifts
                         if type(cumulative_gifts) is int and cumulative_gifts >= 0:
                             subscription_fields["totalSubsGifted"] = cumulative_gifts
-                    elif event.event_type == "channel.subscription.message":
+                    elif subscription_subtype == "channel.subscription.message":
                         streak = event.data.get("streak_months")
                         cumulative = event.data.get("cumulative_months")
                         duration = event.data.get("duration_months")
