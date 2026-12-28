@@ -462,6 +462,28 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "name": "absent", "found": False, "value": None,
         })
 
+    def test_core_variable_exists_publishes_boolean_and_clears_stale_result(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"present": 0, "result": "stale"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("exists", "core.variables.exists", {"name": "present", "variable_name": "result"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertIs(context.variables.lookup("result").value, True)
+        self.assertEqual(context.lookup("last_result").value, {"name": "present", "exists": True})
+
+    def test_core_variable_exists_returns_false_for_missing_variable(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"result": True})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("missing", "core.variables.exists", {"name": "absent", "variable_name": "result"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertIs(context.variables.lookup("result").value, False)
+        self.assertEqual(context.lookup("last_result").value, {"name": "absent", "exists": False})
+
     def test_core_get_variable_clears_destination_when_source_is_missing(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
