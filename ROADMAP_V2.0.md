@@ -1,3 +1,8 @@
+## 2026-12-28 — Treat malformed Helix reconciliation results as degraded
+
+- A non-exact-dictionary result from the authoritative redemption reconciliation callback is now explicitly classified as a Helix reconciliation issue. The worker no longer reports a healthy cycle merely because the two independent repair callbacks succeeded; the invalid result remains visible and triggers the existing bounded exponential retry backoff.
+- Strengthened the hostile-dictionary regression to assert degraded health and failure accounting. Test updated, not executed in this remote editing session.
+
 ## 2026-12-28 — Validate redemption reconciliation result records exactly
 
 - Supervised redemption recovery and Helix reconciliation now accept only exact built-in dictionaries from result callbacks. Dict subclasses are normalized to invalid-result markers before any custom mapping methods can execute, avoiding untrusted `.get()`/iteration behavior in the worker's health and backoff path.
