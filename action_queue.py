@@ -650,22 +650,31 @@ class ActionQueueScheduler:
                 except ValueError:
                     return False
                 job.cancellation.set()
-                job.status = "cancelled"
-                if self._invocation_journal is not None:
-                    try:
-                        self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "cancelled")
-                    except BaseException:
-                        # Cancellation already took effect in memory; persistence
-                        # is now uncertain, so block future durable admissions.
-                        self._journal_degraded = True
-                job.finished_at = time.monotonic()
+                # Claim the terminal transition before durable I/O. The job
+                # remains visible/active until its cancellation record commits.
+                job.status = "finalizing"
                 self._condition.notify_all()
-                return True
-            if job.status == "running":
+                pending_cancel = True
+            elif job.status == "running":
                 job.cancellation.set()
                 self._condition.notify_all()
                 return True
-            return False
+            else:
+                return False
+        if pending_cancel and self._invocation_journal is not None:
+            try:
+                self._invocation_journal.record(
+                    job.job_id, job.action_id, job.queue_id, "cancelled",
+                )
+            except BaseException:
+                # The in-memory cancellation is authoritative for this process,
+                # but persistence is uncertain; block later durable admissions.
+                self._mark_journal_degraded()
+        with self._condition:
+            job.status = "cancelled"
+            job.finished_at = time.monotonic()
+            self._condition.notify_all()
+        return True
 
     def is_action_active(self, action_id: str) -> bool:
         if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
