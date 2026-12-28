@@ -11,11 +11,11 @@ def normalize_bot_login(value: Any) -> str:
 def normalize_chat_identity(chatter: dict[str, Any], data: dict[str, Any]) -> tuple[str, str]:
     """Return normalized account login and a display label from Streamer.bot fields."""
     login = str(
-        chatter.get("login") or chatter.get("userName")
-        or data.get("username") or ""
+        chatter.get("userLogin") or chatter.get("login") or data.get("username")
+        or chatter.get("userName") or ""
     ).strip().casefold()
     display = str(
-        chatter.get("name") or chatter.get("displayName")
+        chatter.get("userName") or chatter.get("name") or chatter.get("displayName")
         or chatter.get("display_name") or login or "Viewer"
     ).strip() or login or "Viewer"
     return login, display
@@ -31,8 +31,6 @@ def reply_target_login(reply: Any) -> str:
     ).strip().casefold()
 
 
-
 def resolve_bot_login(configured_login: Any, authenticated_login: Any = None) -> str:
-    """Prefer the verified native Twitch bot account; retain compatibility fallback."""
-    authenticated = normalize_bot_login(authenticated_login)
-    return authenticated or normalize_bot_login(configured_login)
+    """Resolve the configured chat bot; broadcaster OAuth identity is not a bot identity."""
+    return normalize_bot_login(configured_login)
