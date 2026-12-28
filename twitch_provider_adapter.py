@@ -927,6 +927,8 @@ class NativeTwitchProviderAdapter:
         if not callable(on_event):
             raise ValueError("A normalized event callback is required.")
         self.data_dir = data_dir
+        # Serialize complete adapter connect/disconnect transactions.
+        self._lifecycle_lock = threading.RLock()
         if type(redemption_reconcile_interval) is not int or not 30 <= redemption_reconcile_interval <= 86400:
             raise ValueError("Redemption reconciliation interval must be 30 to 86400 seconds.")
         self._redemption_reconcile_interval = redemption_reconcile_interval
@@ -1532,6 +1534,10 @@ class NativeTwitchProviderAdapter:
         self._lifecycle_reporter = reporter
 
     def connect(self) -> None:
+        with self._lifecycle_lock:
+            self._connect_locked()
+
+    def _connect_locked(self) -> None:
         try:
             status = self.oauth.store.status()
         except Exception:
@@ -1811,6 +1817,10 @@ class NativeTwitchProviderAdapter:
                 self._redemption_reconcile_thread = None
 
     def disconnect(self) -> None:
+        with self._lifecycle_lock:
+            self._disconnect_locked()
+
+    def _disconnect_locked(self) -> None:
         self._stop_redemption_reconciliation()
         if self._websocket is not None and not self._websocket.stop():
             # Keep the lifecycle reporter attached while shutdown is incomplete;
