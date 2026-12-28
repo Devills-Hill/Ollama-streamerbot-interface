@@ -1161,13 +1161,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 except BaseException as cleanup_error:
                     cleanup_failures.append(type(cleanup_error).__name__)
             try:
-                self.command_redeem_dispatch.stop_workers(timeout=3.0)
+                workers_stopped = self.command_redeem_dispatch.stop_workers(timeout=3.0)
+                if workers_stopped is False or self.command_redeem_dispatch.worker_count > 0:
+                    cleanup_failures.append("CommandWorkersStillRunning")
             except BaseException as cleanup_error:
                 cleanup_failures.append(type(cleanup_error).__name__)
             try:
                 self.native_action_service.shutdown(
                     cancel_pending=True, wait=True, timeout=3.0
                 )
+                scheduler = getattr(self.native_action_service, "scheduler", None)
+                if scheduler is not None and not getattr(scheduler, "is_stopped", True):
+                    cleanup_failures.append("NativeActionWorkersStillRunning")
             except BaseException as cleanup_error:
                 cleanup_failures.append(type(cleanup_error).__name__)
             worker = self.worker

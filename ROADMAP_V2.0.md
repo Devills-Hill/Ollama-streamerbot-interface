@@ -1,3 +1,6 @@
+### Report incomplete command-worker cleanup after native startup rollback
+- Startup rollback now checks both the command/redeem worker-stop result and remaining worker count, and verifies that the Action scheduler actually reached its stopped state. Incomplete cleanup is surfaced in runtime diagnostics rather than silently treating rollback as complete; restart remains fenced by live command workers. Added a rollback regression; tests not executed.
+
 ### Release completed runtime event-consumer references on Stop
 - Runtime shutdown now clears the event-consumer reference once the joined worker is confirmed dead, while retaining live worker references to continue blocking unsafe restarts. Added a focused regression for completed-worker cleanup; tests not executed.
 

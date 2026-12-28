@@ -2387,6 +2387,36 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIsNone(runtime.native_twitch_adapter)
         self.assertEqual(runtime.native_twitch_state, "error")
 
+    def test_native_startup_rollback_reports_workers_that_fail_to_stop(self):
+        from provider_contracts import ProviderIdentity
+
+        class FakeNativeAdapter:
+            def __init__(self, **kwargs):
+                self.identity = ProviderIdentity("twitch", "twitch", "123456789")
+                self.is_connected = False
+            def connect(self):
+                raise RuntimeError("connect failed")
+            def disconnect(self):
+                self.is_connected = False
+            def capabilities(self):
+                return []
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"twitch_broadcaster_user_id": "123456789"}
+        runtime._start_obs_event_transport = Mock()
+        runtime._consume_events = Mock()
+        runtime.native_action_service.start = Mock()
+        runtime.native_action_service.shutdown = Mock()
+        runtime.command_redeem_dispatch.start_workers = Mock()
+        runtime.command_redeem_dispatch.stop_workers = Mock(return_value=False)
+        runtime.command_redeem_dispatch.worker_count = 1
+        with patch("headless_runtime.NativeTwitchProviderAdapter", FakeNativeAdapter):
+            with self.assertRaisesRegex(RuntimeError, "connect failed"):
+                runtime.start()
+        self.assertIn("CommandWorkersStillRunning", runtime.snapshot()["last_error"])
+        with self.assertRaisesRegex(RuntimeError, "command/redeem workers"):
+            runtime.start()
+
     def test_native_twitch_startup_event_ingress_and_chat_egress_share_one_adapter(self):
         from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
 
