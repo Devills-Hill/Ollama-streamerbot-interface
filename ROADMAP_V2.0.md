@@ -1,3 +1,7 @@
+### Lock native Twitch reply trigger semantics
+- Added policy regressions for EventSub snake_case parent identity, case-insensitive bot-login matching, and direct replies to another viewer when the thread root happens to be the bot. This protects the boundary between direct reply targets and thread metadata.
+- Tests added; not executed in this remote GitHub editing session.
+
 ### Native Twitch reply-to-bot detection
 - Validated optional EventSub reply context and carried parent message/user metadata into the runtime chat envelope. Replies to the configured bot login now use the existing addressed-chat trigger policy, while preserving the original message ID for threaded outbound responses.
 - Added EventSub normalization and runtime mapping regressions. Tests added; not executed in this remote GitHub editing session.
