@@ -9022,6 +9022,25 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         self.assertEqual(client._optional_recovery_history[-1]["duration_ms"], 0.0)
         self.assertEqual(len(clock_calls), 1)
 
+    def test_required_chat_retry_clock_runs_outside_status_lock(self):
+        client = self.make_client()
+        client._session_id = "session-live"
+        client._session_generation = 3
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
+        client._required_chat_retry_state = {
+            "status": "manual_pending", "attempts": 0, "next_retry_at": 0,
+        }
+        observed = []
+        def clock():
+            observed.append(client._status_lock._is_owned())
+            return 10.0
+        client._clock = clock
+        client._retry_required_chat_subscription()
+        self.assertEqual(observed, [False])
+
     def test_required_chat_retry_shutdown_takes_precedence_over_late_transient_failure(self):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {
