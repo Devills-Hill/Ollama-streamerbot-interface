@@ -363,3 +363,18 @@ test("Native Actions clipboard shortcuts work from row action controls", () => {
     dashboard.includes('heading.dataset.editorStepId'),
     "row-level identities should resolve through the existing clipboard model");
 });
+
+test("Native Actions keyboard shortcuts support undo and redo", () => {
+  const start = dashboard.indexOf('const findEditorItemLocation=(items,id,kind)=>');
+  const end = dashboard.indexOf('bindBulkControls("trigger")', start);
+  const shortcuts = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(shortcuts, "", "row keyboard shortcut handler must be discoverable");
+  assert.ok(shortcuts.includes('if(key==="z"||key==="y")'), "Ctrl/Cmd+Z and Ctrl/Cmd+Y should be handled");
+  assert.ok(shortcuts.includes('if(key==="y"||event.shiftKey)redoDraft();else undoDraft()'),
+    "Ctrl/Cmd+Y and Ctrl/Cmd+Shift+Z should redo while Ctrl/Cmd+Z undoes");
+  assert.ok(shortcuts.includes('event.preventDefault()'), "handled history shortcuts should prevent browser defaults");
+  assert.ok(shortcuts.includes('target?.isContentEditable') && shortcuts.includes('/^(INPUT|TEXTAREA|SELECT)$/'),
+    "history shortcuts must leave native text-field editing untouched");
+  assert.ok(shortcuts.includes('if(event.shiftKey&&key!=="z")return'),
+    "Shift should be accepted only for the redo shortcut");
+});
