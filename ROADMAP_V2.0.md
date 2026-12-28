@@ -1,3 +1,7 @@
+## 2026-12-28 — Align native Actions workbench with Streamer.bot layout
+
+- Reworked the Actions editor into the familiar two-pane arrangement: grouped Actions list on the left, with Triggers above Sub-Actions in the right work area. Existing control IDs and event wiring are preserved; the sub-action catalogue remains in the Sub-Actions pane. This is a layout milestone only; browser rendering and responsive behavior have not yet been exercised.
+
 ## 2026-12-28 — Enforce replay fixture account boundaries
 
 - Added a regression proving the offline HeadlessRuntime replay rejects a normalized event whose account identity differs from the fake adapter's verified Twitch account. This guards the production account-scope intake check as well as the harness repair. Tests remain unexecuted pending an exact-HEAD local environment.
