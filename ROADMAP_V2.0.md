@@ -1,3 +1,9 @@
+## 2026-12-28 — Improve Twitch reward redemption Action context
+
+- Reward redemption add events now expose explicit `redemptionAdded` and `redemptionEventType=add` markers; status updates expose `redemptionEventType=update` alongside the existing update flag.
+- When EventSub supplies `redeemed_at`, Action contexts expose consistent camelCase and snake_case timestamp aliases.
+- Added regression coverage for add/update distinction and timestamp projection. Tests added; not executed.
+
 ## 2026-12-28 — Expose matched command alias metadata
 
 - Chat-command Action contexts now expose the configured alias that matched the incoming command, its alias index, all matching aliases and matching trigger IDs.
