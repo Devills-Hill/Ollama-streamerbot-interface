@@ -4056,13 +4056,23 @@ class TwitchEventSubWebSocketClient:
             optional_recovery_history_archive = [dict(item) for item in self._optional_recovery_history_archive[-128:]]
             required_chat_recovery_history = [dict(item) for item in self._required_chat_recovery_history[-32:]]
             session_generation = self._session_generation
+            # Opaque claim tokens are scheduler-internal ownership markers.
+            # Never expose them through diagnostics or persistence snapshots.
             optional_retry_state = {
-                str(key): dict(value)
+                str(key): {
+                    field: item for field, item in value.items()
+                    if field != "_claim_token"
+                }
                 for key, value in self._optional_retry_state.items()
+                if type(value) is dict
             }
             optional_retry_lookup = {
-                key: dict(value) for key, value in self._optional_retry_state.items()
-                if isinstance(key, tuple) and len(key) == 2 and isinstance(value, dict)
+                key: {
+                    field: item for field, item in value.items()
+                    if field != "_claim_token"
+                }
+                for key, value in self._optional_retry_state.items()
+                if isinstance(key, tuple) and len(key) == 2 and type(value) is dict
             }
             retry_scheduler_metrics = dict(self._retry_scheduler_metrics)
             optional_subscription_registrations = tuple(
