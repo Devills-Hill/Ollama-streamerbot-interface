@@ -1,3 +1,9 @@
+## 2026-12-28 — Enforce Twitch shoutout event payload boundaries
+
+- Sent shoutouts now reject received-sender fields; received shoutouts reject sent-shoutout participant and cooldown fields.
+- Sent-shoutout cooldown timestamps must not precede the shoutout start.
+- Added focused regression tests; tests not executed.
+
 ## 2026-12-28 — Enforce Twitch AutoMod hold/decision payload boundaries
 
 - AutoMod hold events now reject decision-only status, and decision events reject hold-only timestamp/severity/category fields.
