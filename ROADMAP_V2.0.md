@@ -3761,3 +3761,9 @@
 
 - Added `core.variables.delete` to remove a value from the current invocation scope without mutating inherited parent scopes. The step publishes whether a local value was removed, so deleting an inherited-only name is a safe no-op.
 - Registered the operation in the definition allowlist and added focused runtime and definition regressions. Tests added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Expose Native Action variable deletion in the dashboard
+
+- Added a dedicated editor for `core.variables.delete`, including the variable-name field and explicit current-scope/inherited-scope behavior. Added discoverable palette entry and contextual help.
+- Added dashboard source regression coverage. Test added, not executed in the remote-only workflow.
