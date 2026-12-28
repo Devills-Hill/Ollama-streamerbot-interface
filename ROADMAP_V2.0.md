@@ -1,3 +1,8 @@
+## 2026-12-28 — Add command/redeem profile export API
+
+- Added a portable, read-only profile backup endpoint (`GET /api/v1/commands-redeems/profiles/export`) with schema version and profile count. Export omits the optimistic-concurrency revision; imports continue to force drafts disabled.
+- Added focused ProfileStore export coverage. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Add Native Action JSON object reconstruction
 
 - Added `core.json.object-from-entries` to rebuild an object from ordered `[key, value]` pairs. Invalid entries and duplicate keys fail before writing; source arrays remain unchanged and serialized output is capped at 16 KB.
