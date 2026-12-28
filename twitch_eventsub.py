@@ -6650,6 +6650,7 @@ class TwitchEventSubWebSocketClient:
             pending_batch = list(self._notification_pending_admissions.items())[
                 :self._notification_pending_admission_batch_size]
             self._notification_retry_last_outcome = "idle"
+            callback_error_seen = False
             for delivery_key, (event, fingerprint) in pending_batch:
                 # A callback may synchronously request provider shutdown or
                 # replace the active session. Finish accounting for the
@@ -6671,6 +6672,7 @@ class TwitchEventSubWebSocketClient:
                     self._notification_callback_errors += 1
                     self._notification_rejected += 1
                     self._notification_retry_last_outcome = "callback_error"
+                    callback_error_seen = True
                     # Exceptions have ambiguous side effects; suppress any later
                     # provider duplicate rather than invoking the callback again.
                     self._remember_notification_delivery(delivery_key, fingerprint)
@@ -6686,7 +6688,9 @@ class TwitchEventSubWebSocketClient:
                 self._notification_retry_last_outcome = "admitted"
                 self._remember_notification_delivery(delivery_key, fingerprint)
                 retried += 1
-            if retried:
+            if callback_error_seen and self._notification_retry_last_outcome != "backpressured":
+                self._notification_retry_last_outcome = "callback_error"
+            if retried or callback_error_seen:
                 self._persist_connection_history()
             return retried
 
