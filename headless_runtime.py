@@ -700,7 +700,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Keep the EventSub panel on the same live snapshot/event stream as
         # the dashboard. The browser expects this dedicated key; publishing
         # only `native_twitch` left the panel permanently in "Not available".
-        snapshot["native_twitch_eventsub"] = self.native_twitch_eventsub_diagnostics()
+        native_health = snapshot.get("native_twitch")
+        if isinstance(native_health, dict):
+            snapshot["native_twitch_eventsub"] = {
+                **native_health,
+                "available": True,
+                "detail": self.native_twitch_detail,
+            }
+        else:
+            snapshot["native_twitch_eventsub"] = self.native_twitch_eventsub_diagnostics()
         dispatch_service = getattr(self, "command_redeem_dispatch", None)
         if dispatch_service is not None:
             try:
@@ -1289,7 +1297,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "resumed_count": 0, "rewards": [],
                 },
             }
-        reader = getattr(adapter, "diagnostics", None)
+        reader = getattr(adapter, "runtime_health", None)
+        if not callable(reader):
+            reader = getattr(adapter, "diagnostics", None)
         if not callable(reader):
             return {
                 "available": False, "reason": "diagnostics_unavailable",
@@ -1307,15 +1317,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "available": False, "reason": "diagnostics_unavailable",
                 "state": self.native_twitch_state, "detail": self.native_twitch_detail,
             }
-        # The dashboard consumes the complete bounded EventSub diagnostic
-        # contract (required/optional subscriptions, retry state, history,
-        # socket health and notification metrics). Returning only state and
-        # redemption counters made a healthy diagnostics endpoint look empty.
-        return {
-            "available": True,
-            **snapshot,
-            "detail": self.native_twitch_detail,
-        }
+        # runtime_health includes the bounded connection-health summary,
+        # notification metrics and subscription inventory expected by the UI.
+        return {"available": True, **snapshot, "detail": self.native_twitch_detail}
 
     def recover_native_twitch_overflowed_redemptions(self) -> dict[str, Any]:
         """Reconcile reward-redemption EventSub overflow against Twitch Helix history."""
