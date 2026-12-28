@@ -36,7 +36,7 @@ NODE_LOG="$REPORT_DIR/javascript-tests.txt"
 NODE_STATUS=2
 : > "$NODE_LOG"
 mapfile -d '' NODE_TEST_FILES < <(
-  find "$ROOT_DIR/tests" -maxdepth 1 -type f \\( -name '*.test.mjs' -o -name 'test_*.js' \\) -print0 | sort -z
+  find "$ROOT_DIR/tests" -maxdepth 1 -type f \( -name '*.test.mjs' -o -name 'test_*.js' \) -print0 | sort -z
 )
 {
   echo "JavaScript runtime tests"
@@ -48,7 +48,7 @@ mapfile -d '' NODE_TEST_FILES < <(
   else
     echo "Node: $(node --version)"
     echo "Files:"
-    printf '  %s\\n' "${NODE_TEST_FILES[@]}"
+    printf '  %s\n' "${NODE_TEST_FILES[@]}"
     echo
     node --test "${NODE_TEST_FILES[@]}"
     NODE_STATUS=$?
