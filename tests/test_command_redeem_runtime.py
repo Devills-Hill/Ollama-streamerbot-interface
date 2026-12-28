@@ -140,6 +140,24 @@ class DispatchGateTests(unittest.TestCase):
             self.assertTrue(result[0], (permission, result))
             self.assertEqual(calls, [] if permission == "everyone" else [permission])
 
+    def test_dispatch_rejects_unsupported_and_non_string_modes(self):
+        class HostileMode:
+            def __eq__(self, _other):
+                raise AssertionError("mode equality must not run")
+
+        gate = DispatchGate()
+        for mode in ("unknown", None, [], {}, HostileMode()):
+            with self.subTest(mode=type(mode).__name__):
+                self.assertEqual(
+                    gate.evaluate(profile(mode=mode), {}, now=1),
+                    (False, "invalid_policy"),
+                )
+        for mode in ("ai_prompt", "fixed_template", "built_in"):
+            self.assertEqual(
+                DispatchGate().evaluate(profile(mode=mode), {}, now=1),
+                (True, "accepted"),
+            )
+
     def test_dispatch_rejects_custom_profile_and_context_mappings_before_access(self):
         class HostileDict(dict):
             def get(self, *_args, **_kwargs):
