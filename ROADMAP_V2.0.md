@@ -1,3 +1,8 @@
+## 2026-12-28 — Cover chained EventSub handoff backoff
+
+- Added a worker-level regression that drives two consecutive reconnect handoffs and asserts the delay grows from one to two seconds rather than allowing immediate replacement-session churn.
+- Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Back off chained EventSub reconnect handoffs
 
 - A replacement WebSocket that immediately requested another handoff bypassed the normal reconnect delay and could repeatedly cycle through connect/welcome without backoff.

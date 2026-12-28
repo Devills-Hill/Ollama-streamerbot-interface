@@ -3143,6 +3143,53 @@ class TwitchEventSubReconnectBackoffStabilityTests(unittest.TestCase):
         self.assertEqual(client.serve_count, 2)
 
 
+class TwitchEventSubChainedHandoffBackoffTests(unittest.TestCase):
+    def test_repeated_reconnect_handoffs_use_exponential_backoff(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        delays, attempted_urls = [], []
+
+        class Reconciler:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                return {
+                    "matched": [{"subscription_id": "sub-" + session_id, "status": "enabled"}],
+                    "created": [], "missing": [],
+                }
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=Reconciler(),
+                    broadcaster_subscription_client=Reconciler(),
+                    on_event=lambda event: True,
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=delays.append,
+                )
+
+            def _connect(self, url):
+                attempted_urls.append(url)
+                return FakeSocket()
+
+            def _welcome(self, sock, **kwargs):
+                return ("session-" + str(len(attempted_urls)), 10)
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count < 3:
+                    raise _ReconnectRequested(reconnect_url)
+                self._stop.set()
+
+        from unittest.mock import patch
+        client = Worker()
+        with patch("twitch_eventsub.random.random", return_value=0.0):
+            client._run()
+
+        self.assertEqual(client.serve_count, 3)
+        self.assertEqual(attempted_urls, [EVENTSUB_URL, reconnect_url, reconnect_url])
+        self.assertEqual(delays, [1.0, 2.0])
+
+
 class TwitchEventSubStopDuringBackoffTests(unittest.TestCase):
     def test_stop_during_reconnect_backoff_prevents_another_connection(self):
         states = []
