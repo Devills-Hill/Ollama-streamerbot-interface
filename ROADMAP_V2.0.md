@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate native global-variable trigger event metadata
+
+- Global-variable trigger matching now fails closed unless the incoming variable name is bounded and control-free, scope is exactly `global` or `user`, operation is `created`, `updated` or `deleted`, and persistence is an actual boolean. Type-specific triggers continue to enforce their exact scope/operation contract.
+- Added regression coverage for malformed values, including list-valued scope/operation fields that previously could raise during set membership. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Bound native custom-event trigger names
 
 - The trigger router now validates both saved and delivered custom-event names as non-empty, trimmed, control-free strings of at most 128 characters before matching. Malformed or oversized names fail closed instead of being eligible for routing.
