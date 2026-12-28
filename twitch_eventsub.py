@@ -6600,6 +6600,11 @@ class TwitchEventSubWebSocketClient:
             if not self._session_matches(session_id, session_generation):
                 return
             now = self._clock()
+            # The clock is injectable host code and may synchronously trigger
+            # lifecycle changes. Do not let a stale socket perform any retry
+            # work after that callback replaces the active session.
+            if not self._session_matches(session_id, session_generation):
+                return
             self._retry_pending_connection_history(now)
             if now >= next_notification_retry:
                 retried_notifications = self._retry_pending_notification_admissions(
