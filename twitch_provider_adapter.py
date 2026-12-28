@@ -1475,6 +1475,12 @@ class NativeTwitchProviderAdapter:
         # persistence without enqueueing a second execution.
         self._pending_redemption_deliveries: dict[str, NormalizedEvent] = {}
         self._pending_redemption_delivery_limit = 1024
+        self._redemption_recovery_lock = threading.RLock()
+        self._redemption_recovery_health = {
+            "last_attempt_at": None, "last_success_at": None,
+            "pending": 0, "recovered": 0, "failed": 0,
+            "failure_types": {}, "last_error": None,
+        }
         self.broadcaster_user_id = broadcaster_user_id.strip()
         self.on_event = on_event
         self.on_status = on_status or (lambda _state, _detail="": None)
@@ -1545,12 +1551,53 @@ class NativeTwitchProviderAdapter:
         self._redemption_status_store.commit_pending_delivery(event.delivery_id)
 
     def _recover_pending_redemption_deliveries(self) -> int:
-        """Finish a bounded startup batch without letting one conflict block recovery."""
-        recovery = self._redemption_status_store.recover_pending_deliveries(limit=1024)
-        return sum(
-            outcome not in {"missing", "duplicate", "error"}
-            for outcome in recovery["results"].values()
-        )
+        """Retry a bounded journal batch and retain an inspectable health snapshot."""
+        attempted_at = datetime.now().astimezone().isoformat()
+        with self._redemption_recovery_lock:
+            try:
+                recovery = self._redemption_status_store.recover_pending_deliveries(limit=1024)
+                recovered = sum(
+                    outcome not in {"missing", "duplicate", "error"}
+                    for outcome in recovery["results"].values()
+                )
+                self._redemption_recovery_health.update({
+                    "last_attempt_at": attempted_at,
+                    "last_success_at": (datetime.now().astimezone().isoformat()
+                                        if recovery["failed"] == 0 else
+                                        self._redemption_recovery_health["last_success_at"]),
+                    "pending": recovery["remaining"], "recovered": recovered,
+                    "failed": recovery["failed"],
+                    "failure_types": dict(recovery["failure_types"]), "last_error": None,
+                })
+                return recovered
+            except Exception as exc:
+                try:
+                    pending = len(self._redemption_status_store.pending_deliveries())
+                except Exception:
+                    pending = None
+                self._redemption_recovery_health.update({
+                    "last_attempt_at": attempted_at, "pending": pending,
+                    "failed": max(1, self._redemption_recovery_health["failed"]),
+                    "failure_types": {type(exc).__name__[:64]: 1},
+                    "last_error": type(exc).__name__[:64],
+                })
+                return 0
+
+    def redemption_delivery_recovery_health(self) -> dict:
+        """Return a detached, identity-free recovery diagnostic snapshot."""
+        with self._redemption_recovery_lock:
+            snapshot = copy.deepcopy(self._redemption_recovery_health)
+        try:
+            snapshot["pending"] = len(self._redemption_status_store.pending_deliveries())
+        except Exception as exc:
+            snapshot["pending"] = None
+            snapshot["last_error"] = type(exc).__name__[:64]
+        return snapshot
+
+    def retry_pending_redemption_recovery(self) -> dict:
+        """Retry pending journal entries and return the updated diagnostic snapshot."""
+        self._recover_pending_redemption_deliveries()
+        return self.redemption_delivery_recovery_health()
 
     def _receive_normalized_event(self, event: NormalizedEvent) -> None:
         """Admit verified events and recover persistence without duplicate enqueue."""
