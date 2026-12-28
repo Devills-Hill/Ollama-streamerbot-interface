@@ -1,3 +1,9 @@
+## 2026-12-28 — Complete Twitch subscription-upgrade state variables
+
+- Gift-upgrade and Prime-upgrade events now explicitly report `isSubscribed=True` and `subscriptionUpgraded=True`.
+- Upgrade events remain distinct from subscription-end events and do not fabricate cumulative subscription months or original start-date information.
+- Added regression assertions for both upgrade event types. Tests added; not executed.
+
 ## 2026-12-28 — Respect anonymous Twitch community-gift identity
 
 - Anonymous community-gift batches no longer expose the event actor through generic `user` / `userName` / `userId` Action variables or gifter-specific variables.
