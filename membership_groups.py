@@ -118,7 +118,9 @@ class MembershipGroupStore:
         return state["revision"]
 
     def snapshot(self):
-        with self._lock: return json.loads(json.dumps(self._state))
+        with self._lock:
+            self._state=self._load()
+            return json.loads(json.dumps(self._state))
 
     def create_group(self,name,*,group_id=None,expected_revision=None):
         name=_value(name,"group name")
@@ -175,12 +177,14 @@ class MembershipGroupStore:
             account_id=member.get("account_id"); user_id=member.get("user_id")
         key=":".join(_identity(provider,platform,account_id,user_id))
         with self._lock:
+            self._state=self._load()
             g=self._state["groups"].get(group_id)
             if g is None: raise KeyError("membership group not found")
             return key in g["members"]
 
     def list_groups(self):
         with self._lock:
+            self._state=self._load()
             return [{"id":gid,"name":g["name"],"member_count":len(g["members"])} for gid,g in sorted(self._state["groups"].items())]
 
     def rename_group(self,group_id,name,*,expected_revision=None):
