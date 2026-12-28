@@ -7353,6 +7353,18 @@ class TwitchSharedChatEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_shared_chat_notification(frame,broadcaster_user_id="123")
 
+    def test_shared_chat_end_rejects_active_participant_snapshot(self):
+        from twitch_eventsub import normalize_shared_chat_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"shared-end-mixed","message_type":"notification",
+            "message_timestamp":"2026-12-27T00:00:00Z","subscription_type":"channel.shared_chat.end",
+            "subscription_version":"1"},"payload":{"event":{"session_id":"session-1",
+            "broadcaster_user_id":"123","broadcaster_user_login":"streamer","broadcaster_user_name":"Streamer",
+            "host_broadcaster_user_id":"456","host_broadcaster_user_login":"host","host_broadcaster_user_name":"Host",
+            "participants":[{"broadcaster_user_id":"123","broadcaster_user_login":"streamer",
+            "broadcaster_user_name":"Streamer"}]}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shared_chat_notification(frame,broadcaster_user_id="123")
+
     def test_shared_chat_end_does_not_require_participants_and_rejects_mismatch(self):
         from twitch_eventsub import normalize_shared_chat_notification, TwitchEventSubError
         frame={"metadata":{"message_id":"shared-end-1","message_type":"notification",
