@@ -66,6 +66,27 @@ class TwitchAppTokenTests(unittest.TestCase):
             "access_token": token, "expires_in": expires, "token_type": "bearer"
         })
 
+    def test_invalid_cache_clock_is_sanitized_before_token_request(self):
+        for value in (float("nan"), float("inf"), True, "100"):
+            with self.subTest(value=value):
+                session = FakeSession([self.response()])
+                provider = TwitchAppTokenProvider(
+                    self.data, session=session, clock=lambda: value
+                )
+                with self.assertRaisesRegex(TwitchTokenError, "clock is unavailable"):
+                    provider.get_access_token()
+                self.assertEqual(session.calls, [])
+
+    def test_cache_clock_exception_is_sanitized(self):
+        def broken_clock():
+            raise RuntimeError("internal clock detail")
+        provider = TwitchAppTokenProvider(
+            self.data, session=FakeSession([self.response()]), clock=broken_clock
+        )
+        with self.assertRaises(TwitchTokenError) as caught:
+            provider.get_access_token()
+        self.assertNotIn("internal clock detail", str(caught.exception))
+
     def test_token_expiry_uses_single_pre_request_clock_sample(self):
         class CountingClock:
             def __init__(self):
