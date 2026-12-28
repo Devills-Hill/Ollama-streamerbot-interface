@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep malformed chat cooldown diagnostics from invalidating Twitch health
+
+- Fixed a contract mismatch between provider health sanitization and the dashboard validator: malformed/missing cooldown timing previously became `null`, which caused the dashboard to reject the entire native Twitch health payload. Invalid optional cooldown data now safely degrades to inactive/zero while valid sender cooldowns remain unchanged.
+- Extended the adapter regression for non-finite, null and missing timing. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Validate native Twitch chat cooldown health contract
 
 - The dashboard now validates the sender cooldown snapshot before rendering it: `active` must be boolean and `remaining_seconds` must be a finite number between zero and one day. Malformed provider diagnostics can no longer be silently presented as an inactive/unknown cooldown or pass unbounded values into the UI.

@@ -1354,7 +1354,13 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "active": True, "remaining_seconds": float("inf"),
             }
             health = adapter.runtime_health()["chat_delivery_cooldown"]
-            self.assertEqual(health, {"active": True, "remaining_seconds": None})
+            self.assertEqual(health, {"active": False, "remaining_seconds": 0.0})
+            adapter._chat_sender.cooldown_health = lambda: {"active": True, "remaining_seconds": None}
+            self.assertEqual(adapter.runtime_health()["chat_delivery_cooldown"],
+                             {"active": False, "remaining_seconds": 0.0})
+            adapter._chat_sender.cooldown_health = lambda: {}
+            self.assertEqual(adapter.runtime_health()["chat_delivery_cooldown"],
+                             {"active": False, "remaining_seconds": 0.0})
 
     def test_runtime_health_includes_redemption_delivery_recovery(self):
         with tempfile.TemporaryDirectory() as root:

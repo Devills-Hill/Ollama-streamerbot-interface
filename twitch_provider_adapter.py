@@ -2033,13 +2033,19 @@ class NativeTwitchProviderAdapter:
             chat_cooldown = {}
         if not isinstance(chat_cooldown, dict):
             chat_cooldown = {}
-        cooldown_active = chat_cooldown.get("active") is True
         cooldown_remaining = chat_cooldown.get("remaining_seconds")
-        if (isinstance(cooldown_remaining, bool)
-                or not isinstance(cooldown_remaining, (int, float))
-                or not math.isfinite(cooldown_remaining)
-                or not 0 <= cooldown_remaining <= 86400):
-            cooldown_remaining = None
+        cooldown_valid = not (
+            isinstance(cooldown_remaining, bool)
+            or not isinstance(cooldown_remaining, (int, float))
+            or not math.isfinite(cooldown_remaining)
+            or not 0 <= cooldown_remaining <= 86400
+        )
+        if not cooldown_valid:
+            # Keep the provider contract compatible with the dashboard's
+            # strict validator: malformed optional diagnostics must not make
+            # the entire native Twitch health snapshot disappear.
+            cooldown_remaining = 0.0
+        cooldown_active = chat_cooldown.get("active") is True and cooldown_valid and cooldown_remaining > 0
 
         return {
             "chat_delivery_cooldown": {
