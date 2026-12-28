@@ -1,3 +1,9 @@
+## 2026-12-28 — Complete Twitch community-gift batch Action variables
+
+- Community subscription gift batches now expose the validated anonymity flag, gift count and cumulative channel gift count, matching ordinary gift-batch variables.
+- The gifter remains the event actor; no individual recipient is fabricated for a batch event.
+- Added regression coverage for valid community-gift batches and invalid count/boolean values. Tests added; not executed.
+
 ## 2026-12-28 — Expose explicit Twitch subscription lifecycle Action flags
 
 - Native subscription Action contexts now expose `subscriptionStarted` for `channel.subscribe` and `isResubscription` for `channel.subscription.message`.
