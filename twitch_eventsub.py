@@ -3690,21 +3690,17 @@ class TwitchEventSubWebSocketClient:
 
     def _set_state(self, state, detail="", *, expected_session_id=None,
                    expected_session_generation=None):
-        # Serialize state decisions and notifications so an older callback
-        # cannot be delivered after a newer shutdown status.
+        # Publish state and durable history atomically, but never call host
+        # observers while holding the status lock: observers may synchronously
+        # stop/reconfigure providers and otherwise invert notification/lifecycle
+        # lock ordering against the EventSub reader.
         with self._status_lock:
-            # Connected publication is fenced in the same critical section as
-            # session ownership. A readiness check followed by a separate
-            # state update would leave a window for a replacement generation.
             if (expected_session_id is not None
                     and (expected_session_id != self._session_id
                          or expected_session_generation != self._session_generation
                          or not self._session_ready)):
                 return False
             with self._state_lock:
-                # stop() sets the event while holding this same state lock.
-                # Checking here makes the shutdown boundary atomic with state
-                # publication, rather than relying on a racy pre-lock check.
                 if self._stop.is_set() and state not in {
                         "stopping", "stopped", "authorization_revoked", "authorization_error"}:
                     return False
@@ -3721,13 +3717,13 @@ class TwitchEventSubWebSocketClient:
                     if len(self._connection_history) > 64:
                         del self._connection_history[:-64]
                     self._persist_connection_history()
-            try:
-                callback = getattr(self._worker_context, "on_status", self.on_status)
-                callback(state, detail[:160] if isinstance(detail, str) else "")
-            except BaseException:
-                # Status observers are optional integrations and must never
-                # terminate the transport worker or corrupt lifecycle cleanup.
-                pass
+        try:
+            callback = getattr(self._worker_context, "on_status", self.on_status)
+            callback(state, detail[:160] if isinstance(detail, str) else "")
+        except BaseException:
+            # Status observers are optional integrations and must never
+            # terminate the transport worker or corrupt lifecycle cleanup.
+            pass
         return True
 
     def _request_stop(self):
