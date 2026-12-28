@@ -1,3 +1,7 @@
+### Native Twitch cheer bits in chat Actions
+- Chat trigger minimum/maximum bit filters and the `bits` action argument now read Twitch EventSub's nested `cheer.bits` value, while preserving compatibility with existing flat `bits` payloads.
+- Added regression coverage for native cheer payloads and legacy compatibility. Tests added; not executed in this remote GitHub editing session.
+
 ### Native Twitch first-time chatter trigger compatibility
 - Mapped Twitch EventSub's `chatter_is_first_time` field into the Actions `first_message` filter and `firstMessage` action argument, retaining the existing normalized `first_message` field as the preferred compatibility value.
 - Added regression tests for EventSub matching, action context, and legacy-field precedence. Tests added; not executed in this remote GitHub editing session.
