@@ -8697,3 +8697,60 @@ class TwitchPayItForwardNotificationTests(unittest.TestCase):
             "type": "channel.subscription.pay_it_forward", "enabled": True,
             "config": {}}, event))
 
+
+
+
+class TwitchRaidAndUnraidActionVariableTests(unittest.TestCase):
+    def test_chat_raid_notice_exposes_raider_target_and_shared_chat_context(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="200", account_id="200", actor_id="100",
+            occurred_at="2026-12-28T15:00:00Z", delivery_id="chat-raid-vars",
+            data={
+                "from_broadcaster_user_id": "100",
+                "from_broadcaster_user_login": "raider",
+                "from_broadcaster_user_name": "Raider Display",
+                "to_broadcaster_user_id": "200",
+                "to_broadcaster_user_login": "target",
+                "to_broadcaster_user_name": "Target Display",
+                "viewers": 37, "shared_chat": True,
+                "raid_notice_type": "shared_chat_raid",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("raid-vars", "channel.raid")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["userId"], "100")
+        self.assertEqual(args["userName"], "raider")
+        self.assertEqual(args["user"], "Raider Display")
+        self.assertEqual(args["broadcastUserId"], "200")
+        self.assertEqual(args["viewers"], 37)
+        self.assertEqual(args["raidNoticeType"], "shared_chat_raid")
+        self.assertTrue(args["isSharedChatRaid"])
+
+    def test_unraid_notice_exposes_notice_semantics_without_inventing_raider(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-28T15:00:00Z", delivery_id="unraid-notice-vars",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "200",
+                "chatter_user_login": "moderator", "chatter_user_name": "Moderator",
+                "chatter_is_anonymous": False, "notice_type": "unraid",
+                "notice_data": {"unraid": {}},
+                "system_message": "The raid has ended.",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("unraid-vars", "channel.chat.notification",
+                          config={"notice_types": ["unraid"]})])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["noticeType"], "unraid")
+        self.assertTrue(args["isUnraid"])
+        self.assertEqual(args["systemMessage"], "The raid has ended.")
+        self.assertNotIn("raidUserId", args)
+        self.assertNotIn("viewers", args)
