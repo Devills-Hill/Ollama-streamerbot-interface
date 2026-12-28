@@ -6091,17 +6091,43 @@ class TwitchCommunityGiftActionVariableTests(unittest.TestCase):
             event, [action("community-gift", "channel.subscription")])
         self.assertEqual(len(matches), 1)
         args = matches[0][1].arguments
-        self.assertEqual(args["user"], "Gifter")
-        self.assertEqual(args["gifter"], "Gifter")
+        self.assertNotIn("user", args)
+        self.assertNotIn("userName", args)
+        self.assertNotIn("userId", args)
+        self.assertNotIn("gifter", args)
+        self.assertNotIn("gifterName", args)
+        self.assertNotIn("gifterId", args)
         self.assertTrue(args["isGift"])
         self.assertTrue(args["isCommunityGift"])
-        self.assertEqual(args["gifterId"], "300")
-        self.assertEqual(args["gifterName"], "gifter")
         self.assertTrue(args["anonymous"])
         self.assertEqual(args["totalGifts"], 7)
         self.assertEqual(args["totalSubsGifted"], 42)
         self.assertNotIn("recipient", args)
         self.assertNotIn("recipientId", args)
+
+    def test_named_community_gift_projects_gifter_identity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.community_gift", channel_id="100",
+            account_id="100", actor_id="300",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="community-gift-named-1",
+            data={
+                "broadcaster_user_id": "100", "user_id": "300",
+                "user_name": "Gifter", "user_login": "gifter",
+                "tier": "1000", "is_anonymous": False,
+                "total": 3, "cumulative_total": 12,
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("community-gift", "channel.subscription")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["user"], "Gifter")
+        self.assertEqual(args["userId"], "300")
+        self.assertEqual(args["gifter"], "Gifter")
+        self.assertEqual(args["gifterName"], "gifter")
+        self.assertEqual(args["gifterId"], "300")
+        self.assertFalse(args["anonymous"])
 
     def test_community_gift_rejects_invalid_batch_counts(self):
         event = NormalizedEvent(
