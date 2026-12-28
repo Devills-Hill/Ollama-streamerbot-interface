@@ -5077,6 +5077,12 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
                         "channel.channel_points_custom_reward_redemption.add": 3,
                         "bad": "untrusted",
                     },
+                    "retry_attempts": 17,
+                    "retry_admitted": 9,
+                    "retry_last_outcome": "backpressured",
+                    "retry_last_attempt_at": 1_800_000_000.12345,
+                    "retry_last_success_at": 1_800_000_000.0,
+                    "pending_admission_batch_size": 8,
                     "storage_status": "ready",
                     "storage_pending": True,
                 },
@@ -5101,6 +5107,11 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
                     "channel.channel.chat.message": 2,
                     "channel.channel_points_custom_reward_redemption.add": 3,
                 },
+                "retry_attempts": 17, "retry_admitted": 9,
+                "retry_last_outcome": "backpressured",
+                "retry_last_attempt_at": 1_800_000_000.123,
+                "retry_last_success_at": 1_800_000_000.0,
+                "pending_admission_batch_size": 8,
                 "storage_status": "ready", "storage_pending": True,
             })
 
@@ -7130,4 +7141,25 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
                 "retried": 0, "pending": 5, "reason": "backpressured",
             })
             socket.retry_pending_notification_admissions.assert_called_once_with()
+
+    def test_runtime_health_sanitizes_eventsub_retry_diagnostics(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._websocket.diagnostics.return_value = {"notifications": {
+                "retry_attempts": 4,
+                "retry_admitted": 2,
+                "retry_last_outcome": "sensitive-token",
+                "retry_last_attempt_at": float("nan"),
+                "retry_last_success_at": -1,
+                "pending_admission_batch_size": 8,
+            }}
+
+            admission = adapter.runtime_health()["notification_admission"]
+
+            self.assertEqual(admission["retry_attempts"], 4)
+            self.assertEqual(admission["retry_admitted"], 2)
+            self.assertEqual(admission["retry_last_outcome"], "unknown")
+            self.assertIsNone(admission["retry_last_attempt_at"])
+            self.assertIsNone(admission["retry_last_success_at"])
+            self.assertEqual(admission["pending_admission_batch_size"], 8)
 
