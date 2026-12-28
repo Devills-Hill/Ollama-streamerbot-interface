@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate durable EventSub retry envelopes at startup
+
+- The history loader now validates every pending retry envelope before mutating live state. Malformed or unknown typed-event envelopes mark the persisted document degraded immediately instead of surviving startup and being silently dropped only when a retry callback runs; legacy mapping records remain compatible.
+- Added a restart-loader regression for incomplete normalized-event envelopes. Test added, not executed in this remote-only workflow.
+
 ## 2026-12-28 — Synchronize EventSub persistence diagnostics
 
 - Fixed a lock-ownership race in notification diagnostics: connection-history storage health is now copied while holding the status lock that owns those fields, then combined with notification counters under their own lock.
