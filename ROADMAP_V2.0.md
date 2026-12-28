@@ -1,3 +1,7 @@
+### Add keyboard reordering for Native Actions triggers
+- Trigger headings now support ArrowUp and ArrowDown to reorder the selected trigger, matching the sub-action keyboard workflow. Focus returns to the moved trigger after rerender and the supported shortcuts are exposed to assistive technology.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Preserve keyboard focus while reordering Native Actions triggers
 - Trigger move-up and move-down controls now restore focus to the same trigger after rerender, using its stable ID. This complements the duplicate-trigger focus improvement and avoids forcing keyboard users to restart navigation after each reorder.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
