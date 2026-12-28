@@ -1,3 +1,9 @@
+## 2026-12-28 — Add Twitch suspicious-user state Action variables
+
+- Suspicious-user status updates now expose explicit low-trust, restricted and no-low-trust booleans, derived from the validated status enum.
+- Suspicious-user message events expose a distinct event flag and retain message text projection.
+- Added regression coverage for all status values and message-event separation. Tests added; not executed.
+
 ## 2026-12-28 — Complete Twitch AutoMod Action lifecycle flags
 
 - AutoMod hold and update events now expose explicit held/updated booleans.
