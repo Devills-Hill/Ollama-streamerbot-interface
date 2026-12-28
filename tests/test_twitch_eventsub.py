@@ -5107,7 +5107,10 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             clock=lambda: 123.5,
         )
         client._session_id = "session-1"
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
         }
@@ -5179,7 +5182,10 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         )
         client._session_id = "session-1"
         client._thread = object()
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         client.required_subscription_status = {"status": "unavailable", "reason": "RuntimeError"}
         client._required_chat_retry_state = {
             "attempts": 2, "next_retry_at": 0.0, "status": "scheduled",
@@ -5215,7 +5221,10 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         )
         client._session_id = "old-session"
         client._session_generation = 4
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         client.required_subscription_status = {"status": "unavailable", "reason": "RuntimeError"}
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
@@ -8574,7 +8583,10 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
     def test_required_chat_manual_retry_fails_closed_when_clock_raises(self):
         client = self._client(lambda: (_ for _ in ()).throw(RuntimeError("clock failed")))
         client.required_subscription_status = {"status": "unavailable"}
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         self.assertEqual(client.retry_optional_subscriptions(required_chat=True), {
             "scheduled": 0, "reason": "clock_unavailable",
         })
@@ -8680,7 +8692,10 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client.required_subscription_status = {
             "status": "unavailable", "reason": "previous_failure",
         }
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
         }
@@ -8704,7 +8719,10 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
     def test_stale_required_chat_auth_failure_cannot_block_replacement_claim(self):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
         }
@@ -8735,7 +8753,10 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
     def test_stale_required_chat_success_cannot_clear_replacement_claim(self):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
         }
@@ -8781,7 +8802,8 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
         client._required_chat_spec = {
-            "type": "channel.chat.message", "version": "1", "condition": {},
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
         }
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
@@ -8815,7 +8837,8 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
         client._required_chat_spec = {
-            "type": "channel.chat.message", "version": "1", "condition": {},
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
         }
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
@@ -8841,7 +8864,10 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client.required_subscription_status = {
             "status": "unavailable", "reason": "temporary_failure",
         }
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
         }
@@ -8891,7 +8917,10 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
     def test_background_required_chat_retry_leaves_claim_untouched_when_clock_raises(self):
         client = self._client(lambda: (_ for _ in ()).throw(RuntimeError("clock failed")))
         client.required_subscription_status = {"status": "unavailable"}
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
         }
@@ -8901,7 +8930,10 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
     def test_background_required_chat_retry_rejects_non_finite_clock(self):
         client = self._client(lambda: float("nan"))
         client.required_subscription_status = {"status": "unavailable"}
-        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
         client._required_chat_retry_state = {
             "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
         }
