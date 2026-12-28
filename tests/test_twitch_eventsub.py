@@ -6050,6 +6050,16 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         }
         self.assertTrue(client._required_chat_retry_due(10.0))
 
+    def test_optional_retry_scheduler_rejects_invalid_batch_limits_before_work(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: (_ for _ in ()).throw(AssertionError("clock must not run")),
+        )
+        for invalid in (True, 0, -1, 17, 1.0, "2", type("IntSubclass", (int,), {})(2)):
+            with self.subTest(max_families=invalid):
+                self.assertIsNone(client._retry_unavailable_optional_subscriptions(invalid))
+
     def test_retry_due_helpers_reject_custom_scheduler_mappings(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
