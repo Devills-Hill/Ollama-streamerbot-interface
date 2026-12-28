@@ -3749,3 +3749,9 @@
 
 - Added `core.variables.exists`, a side-effect-free invocation-scope operation that writes an exact boolean to a named execution variable and publishes a structured `{name, exists}` result. Missing variables deterministically write `false`; zero/false/empty values still count as existing.
 - Exposed the operation in the definition allowlist and dashboard editor palette with dedicated help text. Added runtime and editor regression tests. Tests added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Add Native Action variable type inspection
+
+- Added `core.variables.get-type` with deterministic labels for missing, null, boolean, number, string, array, object, and other values. Python booleans are explicitly distinguished from numbers. The type label is written to a destination execution variable and included in a structured result.
+- Added the operation to the definition allowlist and dashboard palette/editor, with regression tests for boolean-vs-number and missing-value behavior. Tests added, not executed in the remote-only workflow.
