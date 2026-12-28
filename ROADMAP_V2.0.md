@@ -1,3 +1,8 @@
+## 2026-12-28 — Carry provider cooldowns as typed delivery metadata
+
+- Extended the provider-neutral `DeliveryResult` contract with optional `retry_after_seconds`, restricted to finite 0–86,400 second delays on `retryable_failure` outcomes. Native Twitch chat now supplies this field from validated `Retry-After` or `Ratelimit-Reset` headers, while preserving the human-readable detail and safe ambiguous-send behavior.
+- Added contract validation and sender regression assertions for valid, missing, malformed, unbounded and status-incompatible retry hints. Tests were added but not executed in this remote editing session. The dispatch retry scheduler still needs to consume this field before it can schedule at the provider-requested time.
+
 ## 2026-12-28 — Respect Twitch chat rate-limit cooldown hints
 
 - Native Helix chat delivery now reads a bounded numeric `Retry-After` delay, falling back to Twitch's epoch-based `Ratelimit-Reset` header. The retryable 429 result includes a sanitized approximate cooldown; invalid, negative, or excessively long header values fall back to a generic provider-cooldown instruction.
