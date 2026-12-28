@@ -5613,3 +5613,7 @@
 - Existing diagnostic guidance remains available in the profile row tooltip. Browser verification was not run in this remote editing session.
 
 - Added `tests/test_command_redeem_dashboard.py` to lock the retry-safety labels, allowlist fallback and bounded guidance tooltip contract. Tests were added but not executed in this remote editing session.
+
+### Twitch OAuth dashboard return routing
+- Fixed the dashboard root handler to match the URL path independently of its query string, so OAuth return parameters such as `?twitch_oauth=error&grant=bot` load the dashboard instead of returning JSON 404.
+- Added a focused HTTP integration regression test for the query-string return URL. Tests not executed in this remote editing session.
