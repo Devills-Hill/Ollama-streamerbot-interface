@@ -205,6 +205,25 @@ class NativeTwitchRaidMappingTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 normalized_twitch_event_to_runtime(self.make_event(**{key: ""}))
 
+    def test_raid_preserves_explicit_shared_chat_and_notice_type(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(shared_chat=True, raid_notice_type="raid")
+        )
+        self.assertIs(mapped["data"]["shared_chat"], True)
+        self.assertEqual(mapped["data"]["raid_notice_type"], "raid")
+
+    def test_raid_rejects_malformed_shared_chat_flag(self):
+        for value in ("true", 1, None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(shared_chat=value))
+
+    def test_raid_rejects_blank_or_non_string_notice_type(self):
+        for value in (" ", [], {}):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(
+                    self.make_event(raid_notice_type=value)
+                )
+
     def test_raid_rejects_partial_optional_source_broadcaster(self):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(
