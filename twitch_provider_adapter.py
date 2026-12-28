@@ -847,7 +847,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     for value in (source_id, source_login, source_name,
                                   target_login, target_name))
                 or source_id == event.channel_id
-                or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0
+                or isinstance(viewers, bool) or not isinstance(viewers, int)
+                or viewers < 0 or viewers > 10000000
                 or not isinstance(shared_chat, bool)
                 or (raid_notice_type is not None and (
                     not isinstance(raid_notice_type, str) or not raid_notice_type.strip()
