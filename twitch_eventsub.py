@@ -5880,6 +5880,8 @@ class TwitchEventSubWebSocketClient:
                     if (retry.get("status") in {"manual_pending", "scheduled"}
                             and now >= retry.get("next_retry_at", now + 30.0)):
                         retry["status"] = "running"
+                        retry_claim = object()
+                        retry["_claim_token"] = retry_claim
                         due.append(spec)
                 before = dict(event_states)
             if not due:
@@ -5893,9 +5895,14 @@ class TwitchEventSubWebSocketClient:
                         or session_generation != self._session_generation):
                     return
                 claimed_retries = {
-                    (name, spec["type"]): dict(
-                        self._optional_retry_state.get((name, spec["type"]), {})
-                    )
+                    (name, spec["type"]): {
+                        "snapshot": dict(self._optional_retry_state.get(
+                            (name, spec["type"]), {}
+                        )),
+                        "token": self._optional_retry_state.get(
+                            (name, spec["type"]), {}
+                        ).get("_claim_token"),
+                    }
                     for spec in due
                 }
             result = {}
@@ -6067,10 +6074,19 @@ class TwitchEventSubWebSocketClient:
                 for spec in due:
                     event_type = spec["type"]
                     key = (name, event_type)
+                    current_claim = self._optional_retry_state.get(key, {})
+                    claimed = claimed_retries.get(key, {})
+                    # Retry state may be replaced by an explicit/manual retry
+                    # while the provider request is in flight. Only the exact
+                    # claim that started this request may publish or clear it.
+                    if (type(current_claim) is not dict
+                            or current_claim.get("_claim_token") is not claimed.get("token")
+                            or claimed.get("token") is None):
+                        continue
                     outcome = merged.get(event_type, {})
                     recovered = isinstance(outcome, dict) and outcome.get("status") == "enabled"
                     retry = self._optional_retry_state.get(key, {})
-                    claimed_retry = claimed_retries.get(key, retry)
+                    claimed_retry = claimed.get("snapshot", retry)
                     recovery_record = {
                         "session_generation": session_generation,
                         "family": name,
@@ -6097,6 +6113,7 @@ class TwitchEventSubWebSocketClient:
                     retry = self._optional_retry_state.setdefault(key, {
                         "attempts": 0, "next_retry_at": completed_at, "status": "scheduled",
                     })
+                    retry.pop("_claim_token", None)
                     retry["attempts"] = min(max_attempts, self._safe_retry_attempts(retry, max_attempts) + 1)
                     if retry["attempts"] >= max_attempts:
                         retry["status"] = "exhausted"
