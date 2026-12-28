@@ -703,7 +703,7 @@ class NativeActionTriggerRouter:
                     return False
         if trigger.get("type") == "channel.subscription.pay_it_forward":
             if (event.provider != "twitch" or event.event_type != "channel.chat.notification"
-                    or event.data.get("notice_type") not in {"pay_it_forward", "shared_chat_pay_it_forward"}):
+                    or event.data.get("notice_type") not in {"community_pay_it_forward", "shared_chat_pay_it_forward"}):
                 return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
@@ -851,7 +851,7 @@ class NativeActionTriggerRouter:
                     or event.data.get("notice_type") != config["notice_type"]):
                 return False
             if "notice_types" in config and (
-                    not _valid_unique_string_options(config["notice_types"], {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward"})
+                    not _valid_unique_string_options(config["notice_types"], {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "community_pay_it_forward", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward"})
                     or event.data.get("notice_type") not in config["notice_types"]):
                 return False
             if "anonymous" in config and not isinstance(config["anonymous"], bool):
