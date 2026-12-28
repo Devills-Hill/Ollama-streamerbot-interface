@@ -3760,6 +3760,29 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(mapped["data"]["meta"]["account_id"], "channel-1")
 
+    def test_normalized_chat_event_preserves_badges_and_color(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:00:00Z", delivery_id="chat-context-2",
+            data={
+                "message": "hello", "user_id": "viewer-1",
+                "roles": ["subscriber"],
+                "badges": [{"set_id": "subscriber", "id": "12", "info": "12"}],
+                "color": "#123456",
+            },
+        )
+
+        mapped = normalized_twitch_event_to_runtime(event)
+
+        self.assertEqual(mapped["data"]["user"]["badges"], [
+            {"set_id": "subscriber", "id": "12", "info": "12"},
+        ])
+        self.assertEqual(mapped["data"]["user"]["color"], "#123456")
+
     def test_normalized_chat_event_rejects_messages_over_twitch_limit(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
