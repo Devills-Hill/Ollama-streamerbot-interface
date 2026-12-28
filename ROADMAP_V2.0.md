@@ -1,3 +1,8 @@
+## 2026-12-28 — Fence EventSub reader after notification retry callbacks
+
+- The socket reader now rechecks its captured session generation immediately after pending-notification retry callbacks. If application admission synchronously replaces the session, the retired reader exits before socket I/O or later recovery scheduling.
+- Added a regression that replaces the session from the retry hook and asserts no subsequent socket read. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Keep EventSub status observers outside state locks
 
 - State/history publication remains atomic under the status lock, while optional status observers now run after releasing it. This prevents observer-triggered lifecycle calls from inverting EventSub admission and lifecycle lock ordering.
