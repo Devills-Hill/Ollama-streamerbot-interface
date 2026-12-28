@@ -1,3 +1,7 @@
+### Improve Native Actions picker nested-category search
+- Fixed right-click trigger/sub-action search so nested category labels are included when deciding whether a top-level category should be shown. Searching for terms such as “Channel Points” now reveals its Twitch category instead of incorrectly showing an empty result.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Fix Native Actions context-menu listener lifecycle
 - The categorized right-click trigger/sub-action picker now owns a single outside-click listener and removes it whenever the menu closes, including item selection and Escape. Previously each open/close cycle could leave document-level pointer listeners behind until a later outside click, accumulating stale handlers during normal editor use.
 - Focused browser tests were not run in this remote GitHub editing session.
