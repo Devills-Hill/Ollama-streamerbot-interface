@@ -643,6 +643,100 @@ class TwitchHelixClient:
             raise TwitchHelixMutationUnknownError("Twitch returned mismatched redemption acknowledgement.")
         return {"id": ids[2], "reward_id": ids[1], "broadcaster_id": ids[0], "status": status}
 
+    def get_charity_campaign(self, broadcaster_id: str, access_token: str) -> dict[str, Any] | None:
+        """Read the broadcaster's active charity campaign using channel:read:charity."""
+        ids = self._values([broadcaster_id], "user ID")
+        if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if (not isinstance(access_token, str) or not access_token.strip() or len(access_token) > 8192
+                or any(ord(char) < 33 or ord(char) > 126 for char in access_token)):
+            raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response = self._session.get(
+                "https://api.twitch.tv/helix/charity/campaigns",
+                params=[("broadcaster_id", ids[0])],
+                headers={"Authorization": f"Bearer {access_token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch charity campaign lookup could not reach the API.") from None
+        try:
+            status = response.status_code
+            if status == 401:
+                raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:read:charity.")
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch charity campaign lookup is rate limited.")
+            if status >= 500:
+                raise TwitchHelixTransientError("Twitch charity campaign is temporarily unavailable.")
+            if status != 200:
+                raise TwitchHelixRequestError("Twitch charity campaign lookup was rejected.")
+            try:
+                payload = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixRequestError("Twitch charity campaign response is invalid or oversized.") from None
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch charity campaign response was interrupted.") from None
+        finally:
+            response.close()
+
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list) or len(records) > 1:
+            raise TwitchHelixRequestError("Twitch charity campaign response has an invalid data list.")
+        if not records:
+            return None
+        item = records[0]
+        if not isinstance(item, dict) or item.get("broadcaster_id") != ids[0]:
+            raise TwitchHelixRequestError("Twitch charity campaign belongs to an unexpected broadcaster.")
+
+        def bounded_text(key: str, maximum: int, *, required: bool = True) -> str:
+            value = item.get(key)
+            if (not isinstance(value, str) or len(value) > maximum
+                    or (required and not value.strip())
+                    or any(ord(char) < 32 or ord(char) == 127
+                           or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+                raise TwitchHelixRequestError("Twitch charity campaign contains invalid text fields.")
+            return value
+
+        campaign_id = bounded_text("id", 256)
+        broadcaster_login = bounded_text("broadcaster_login", 64)
+        broadcaster_name = bounded_text("broadcaster_name", 128)
+        charity_name = bounded_text("charity_name", 256)
+        charity_description = bounded_text("charity_description", 2000, required=False)
+        charity_logo = bounded_text("charity_logo", 2048)
+        charity_website = bounded_text("charity_website", 2048)
+        for key, value in (("charity_logo", charity_logo), ("charity_website", charity_website)):
+            try:
+                parts = urlsplit(value)
+                port = parts.port
+            except ValueError:
+                raise TwitchHelixRequestError("Twitch charity campaign contains an invalid URL.") from None
+            if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+                    or parts.password is not None or parts.fragment or port not in (None, 443)):
+                raise TwitchHelixRequestError("Twitch charity campaign contains an unsafe URL.")
+
+        def amount(key: str) -> dict[str, Any]:
+            value = item.get(key)
+            if not isinstance(value, dict):
+                raise TwitchHelixRequestError("Twitch charity campaign contains invalid amount metadata.")
+            minor = value.get("value")
+            places = value.get("decimal_places")
+            currency = value.get("currency")
+            if (type(minor) is not int or not 0 <= minor <= 2_147_483_647
+                    or type(places) is not int or not 0 <= places <= 4
+                    or not isinstance(currency, str) or re.fullmatch(r"[A-Z]{3}", currency) is None):
+                raise TwitchHelixRequestError("Twitch charity campaign contains invalid amount metadata.")
+            return {"value": minor, "decimal_places": places, "currency": currency}
+
+        return {
+            "id": campaign_id, "broadcaster_id": ids[0],
+            "broadcaster_login": broadcaster_login, "broadcaster_name": broadcaster_name,
+            "charity_name": charity_name, "charity_description": charity_description,
+            "charity_logo": charity_logo, "charity_website": charity_website,
+            "current_amount": amount("current_amount"), "target_amount": amount("target_amount"),
+        }
+
     def get_creator_goals(self, broadcaster_id: str, access_token: str) -> list[dict[str, Any]]:
         """Read active creator goals with the broadcaster's channel:read:goals grant."""
         ids = self._values([broadcaster_id], "user ID")
