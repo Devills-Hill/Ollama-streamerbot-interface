@@ -2061,7 +2061,6 @@ async function connectTwitchPrimary(){
   await connectTwitchOAuth();
  }catch(error){status.textContent="Could not start Twitch connection: "+error.message;button.disabled=false}
 }
-$("twitch-connect-primary")?.addEventListener("click",connectTwitchPrimary);
 async function ensureTwitchApplicationConfigured(statusElement,statusEndpoint){
  const status=typeof statusElement==="string"?$(statusElement):statusElement;
  try{
