@@ -1110,7 +1110,7 @@ def configuration_overview() -> dict:
         [
             {
                 "key": key,
-                "saved_value": effective_stream_url if key == "stream_url" else settings.get(key),
+                "saved_value": settings.get(key),
                 "running_value": runtime_start_settings.get(key),
             }
             for key in runtime_restart_keys
