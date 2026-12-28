@@ -2178,6 +2178,36 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
         self.assertEqual(context.lookup("picked").value, {"keep": True})
 
+    def test_core_json_object_omit_excludes_requested_properties_in_source_order(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        source = {"first": 1, "second": 2, "third": 3}
+        context = ExecutionContext(variables={
+            "payload": source, "excludedKeys": ["second", "missing", "second"],
+        })
+        result = ActionExecutionEngine(registry).execute(action([
+            step("omit", "core.json.object-omit", {
+                "source_name": "payload", "keys_name": "excludedKeys", "target_name": "filtered",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("filtered").value, {"first": 1, "third": 3})
+        self.assertEqual(context.lookup("payload").value, source)
+        self.assertEqual(context.lookup("last_result").value["count"], 2)
+
+    def test_core_json_object_omit_rejects_non_string_selector_and_preserves_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={
+            "payload": {"keep": True}, "excludedKeys": [False], "filtered": {"old": True},
+        })
+        result = ActionExecutionEngine(registry).execute(action([
+            step("omit", "core.json.object-omit", {
+                "source_name": "payload", "keys_name": "excludedKeys", "target_name": "filtered",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("filtered").value, {"old": True})
     def test_core_json_object_entries_lists_key_value_pairs_in_source_order(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
