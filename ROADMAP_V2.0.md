@@ -4997,3 +4997,6 @@
 
 ### Runtime bring-up follow-up
 - Removed a duplicated, incomplete Twitch subscription event-filter block in `action_trigger_router.py` that prevented the backend module from importing. Backend rebuild and health confirmation remain pending.
+
+### Runtime bring-up follow-up
+- Corrected six JSON-style `true` literals to Python `True` values in `trigger_catalogue.py`; the catalogue is a Python tuple of dictionaries, not JSON. Backend rebuild and health confirmation remain pending.
