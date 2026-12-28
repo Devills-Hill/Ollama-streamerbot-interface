@@ -5057,6 +5057,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "user_id": actor_id,
                                 "user_login": user.get("userLogin") if isinstance(user.get("userLogin"), str) else None,
                                 "user_name": user.get("userName") if isinstance(user.get("userName"), str) else None,
+                                # Keep native chat context available to Action
+                                # subactions (thread/reply triggers, badge and
+                                # role filters) instead of flattening it away.
+                                "reply": data.get("reply") if isinstance(data.get("reply"), dict) else {},
+                                "reply_data": data.get("reply_data") if isinstance(data.get("reply_data"), dict) else {},
+                                "badges": user.get("badges") if isinstance(user.get("badges"), list) else [],
+                                "roles": user.get("roles") if isinstance(user.get("roles"), list) else [],
+                                "color": user.get("color") if isinstance(user.get("color"), str) else None,
                             },
                         ),
                         safety_check=lambda: self._native_action_safety_check(generation),
