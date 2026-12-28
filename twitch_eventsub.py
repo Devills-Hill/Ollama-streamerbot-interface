@@ -3972,19 +3972,20 @@ class TwitchEventSubWebSocketClient:
 
     def set_redemption_recovery_progress(self, reward_id: str, progress: dict | None):
         """Persist a bounded Helix cursor for resumable reward-history recovery."""
-        if (not isinstance(reward_id, str) or not re.fullmatch(r"[0-9]{1,64}", reward_id)):
+        if type(reward_id) is not str or not re.fullmatch(r"[0-9]{1,64}", reward_id):
             return False
         validated = None
         if progress is not None:
-            cursor = progress.get("cursor") if isinstance(progress, dict) else None
-            first_seen = progress.get("first_seen") if isinstance(progress, dict) else None
-            last_seen = progress.get("last_seen") if isinstance(progress, dict) else None
-            if (not isinstance(cursor, str) or not 1 <= len(cursor) <= 512
+            if type(progress) is not dict:
+                return False
+            cursor = progress.get("cursor")
+            first_seen = progress.get("first_seen")
+            last_seen = progress.get("last_seen")
+            if (type(cursor) is not str or not 1 <= len(cursor) <= 512
                     or not cursor.isascii()
                     or any(ord(char) < 33 or ord(char) > 126 for char in cursor)
-                    or isinstance(first_seen, bool) or not isinstance(first_seen, int)
-                    or isinstance(last_seen, bool) or not isinstance(last_seen, int)
-                    or first_seen < 1 or last_seen < first_seen):
+                    or type(first_seen) is not int or type(last_seen) is not int
+                    or not 1 <= first_seen <= 2**53 or not first_seen <= last_seen <= 2**53):
                 return False
             validated = {"cursor": cursor, "first_seen": first_seen, "last_seen": last_seen,
                          "interrupted": False}
