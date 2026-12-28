@@ -1,3 +1,8 @@
+## 2026-12-28 — Attempt both Twitch worker shutdowns on disconnect
+
+- Provider disconnect now attempts redemption reconciliation and EventSub shutdown independently. A timeout or exception from one worker no longer prevents the other worker from receiving its stop request. Lifecycle reporting remains attached until both shutdowns succeed, preserving registry retry behavior.
+- Added a regression test where reconciliation shutdown fails and verifies EventSub is still stopped and the lifecycle reporter is retained. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Roll back both Twitch workers after partial startup failure
 
 - Connection startup rollback now stops the redemption reconciliation worker as well as EventSub, collecting cleanup failures so one failed stop does not skip the other worker's cleanup. A partially launched reconciliation worker can no longer be left behind when startup raises.
