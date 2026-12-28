@@ -697,6 +697,39 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "keys_name": keys_name,
             "target_name": target_name, "object": picked, "count": len(picked)}, has_result=True)
 
+    def object_from_entries(config: Mapping[str, Any], context: ExecutionContext,
+                            cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name"}:
+            return StepExecutionOutcome("Object From Entries configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, list):
+            return StepExecutionOutcome("Source variable must contain an array of key/value pairs.")
+        result_object = {}
+        try:
+            for pair in source.value:
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution was cancelled.")
+                if not isinstance(pair, list) or len(pair) != 2 or not isinstance(pair[0], str):
+                    return StepExecutionOutcome("Each entry must be a two-item array with a string key.")
+                key, value = pair
+                if key in result_object:
+                    return StepExecutionOutcome("Source entries contain a duplicate property key.")
+                result_object[key] = value
+            encoded = json.dumps(result_object, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Reconstructed object exceeds the supported size.")
+            context.variables.set(target_name, result_object)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return StepExecutionOutcome("Source entries are not valid bounded JSON.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "object": result_object, "count": len(result_object), "created": True}, has_result=True)
+
     def object_values(config: Mapping[str, Any], context: ExecutionContext,
                        cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -2499,6 +2532,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.object-rename", rename_object_key)
     registry.register("core.json.object-pick", pick_object_keys)
     registry.register("core.json.object-omit", omit_object_keys)
+    registry.register("core.json.object-from-entries", object_from_entries)
     registry.register("core.json.object-values", object_values)
     registry.register("core.json.object-entries", object_entries)
     registry.register("core.json.object-values", get_object_values)
