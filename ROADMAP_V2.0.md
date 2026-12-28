@@ -1,3 +1,6 @@
+### Unicode-safe durable idempotency identities
+- Queue and journal idempotency validators now reject all Unicode Cc control characters, not only ASCII controls, while preserving valid Unicode identifiers. Added C1-control regressions for both admission and journal persistence; tests not executed.
+
 ### Atomic Action terminal-outcome fencing
 - Worker terminal-outcome selection now occurs in the same scheduler critical section that marks the job `finalizing`. This closes the interval where a completed result could be selected, then a late cancellation accepted before the finalization fence. Added a journal-blocking regression verifying cancellation is rejected after the terminal outcome is fenced; test not executed.
 

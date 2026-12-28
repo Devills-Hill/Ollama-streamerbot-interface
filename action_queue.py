@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import threading
 import time
+import unicodedata
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
@@ -116,7 +117,7 @@ class ActionQueueScheduler:
         """Validate an opaque key before it reaches in-memory or durable indexes."""
         if (type(value) is not str or not 1 <= len(value) <= 256
                 or value != value.strip()
-                or any(ord(char) < 32 or ord(char) == 127
+                or any(unicodedata.category(char) == "Cc"
                        or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
             raise ValueError("Queue idempotency key must be canonical, bounded text.")
         try:

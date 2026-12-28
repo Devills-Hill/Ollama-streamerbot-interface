@@ -20,7 +20,7 @@ from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt
 class JournalIdempotencyKeyCanonicalizationTests(unittest.TestCase):
     def test_record_rejects_noncanonical_idempotency_keys(self):
         invalid = ("", " leading", "trailing ", "line\nbreak", "nul\x00key",
-                   "bad\ud800key", "x" * 257, 123, ["key"])
+                   "bad\ud800key", "bad\u0085key", "bad\u009fkey", "x" * 257, 123, ["key"])
         with tempfile.TemporaryDirectory() as directory:
             journal = ActionInvocationJournal(Path(directory) / "journal.json")
             for index, key in enumerate(invalid):

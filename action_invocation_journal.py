@@ -13,6 +13,7 @@ import os
 import stat
 import tempfile
 import threading
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -58,7 +59,7 @@ def _validate_idempotency_key(value: Any) -> str:
     """Require the same canonical bounded UTF-8 identity as queue admission."""
     if (type(value) is not str or not 1 <= len(value) <= 256
             or value != value.strip()
-            or any(ord(char) < 32 or ord(char) == 127
+            or any(unicodedata.category(char) == "Cc"
                    or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
         raise ValueError("Invocation idempotency key is invalid.")
     try:
