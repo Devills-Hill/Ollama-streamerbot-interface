@@ -402,19 +402,15 @@ STREAMERBOT_PORT = int(os.environ.get("STREAMERBOT_PORT", "8080"))
 MAX_BODY = 64 * 1024
 
 SAFE_SETTINGS = {
-    "bot_login": str,
     "obs_websocket_host": str,
     "obs_websocket_port": int,
-    "stream_url": str,
     "native_twitch_viewer_lookup_enabled": bool,
-    "provider_mode": str,
     "twitch_broadcaster_user_id": str,
     "twitch_command_prefix": str,
     "stream_events_json": str,
     "event_response_events_json": str,
     "event_reaction_guidance_json": str,
     "event_reaction_cooldowns_json": str,
-    "send_platform": str,
     "chat_output_enabled": bool,
     "inference_timeout": (int, float),
     "model": str,
@@ -607,7 +603,7 @@ SETTING_BOUNDS = {
     "trait_eccentricity": (0, 100), "humour_level": (0, 100),
 }
 
-SETTING_RESTART_KEYS = {"model", "stream_url", "stream_events_json", "provider_mode", "twitch_broadcaster_user_id"}
+SETTING_RESTART_KEYS = {"model", "stream_events_json", "twitch_broadcaster_user_id"}
 
 _SETTING_NEXT_INFERENCE = {
     "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "consent_prompts_enabled",
@@ -617,12 +613,12 @@ _SETTING_NEXT_INFERENCE = {
     "response_length", "humour_level",
 }
 _SETTING_NEXT_EVENT = {
-    "twitch_command_prefix", "bot_login", "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
+    "twitch_command_prefix", "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
     "native_twitch_viewer_lookup_enabled",
     "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds",
     "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics",
 }
-_SETTING_NEXT_MESSAGE = {"send_platform", "chat_output_enabled", "offline_mode"}
+_SETTING_NEXT_MESSAGE = {"chat_output_enabled", "offline_mode"}
 _SETTING_NEXT_PROACTIVE = {
     "proactive_enabled", "proactive_quiet_period_seconds",
     "proactive_cooldown_seconds", "proactive_max_per_hour",
@@ -655,18 +651,14 @@ def setting_apply_info(key: str) -> dict:
     """Describe when a persisted setting is consumed; never trigger a restart."""
     if key in {"obs_websocket_host", "obs_websocket_port"}:
         return {"mode": "next_obs_reconciliation", "description": "After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection."}
-    if key == "bot_login":
-        return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
     if key == "twitch_command_prefix":
         return {"mode": "next_event", "description": "The next native Twitch chat command is matched using the saved punctuation prefix."}
     if key == "native_twitch_viewer_lookup_enabled":
-        return {"mode": "next_viewer_lookup", "description": "The selected identity source is read from saved settings for each Twitch viewer lookup; the next lookup uses native Twitch Helix or the compatibility-provider catalogue according to this selection."}
-    if key in {"provider_mode", "twitch_broadcaster_user_id"}:
-        return {"mode": "runtime_restart", "description": "Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes."}
-    if key in {"stream_url", "stream_events_json"}:
+        return {"mode": "next_viewer_lookup", "description": "Native Twitch Helix is the sole viewer identity source and is used for the next Twitch viewer lookup."}
+    if key in {"twitch_broadcaster_user_id", "stream_events_json"}:
         return {
             "mode": "runtime_restart",
-            "description": "Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
+            "description": "Restart the native Twitch chatbot runtime to apply broadcaster identity or event subscription changes.",
         }
     if key == "model":
         return {
@@ -1093,19 +1085,7 @@ def configuration_overview() -> dict:
             runtime_snapshot = {}
     runtime_running = runtime_snapshot.get("running") is True
     runtime_start_settings = runtime_snapshot.get("runtime_start_settings")
-    runtime_restart_keys = ("stream_url", "stream_events_json")
-    streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
-    try:
-        streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
-    except (TypeError, ValueError):
-        streamerbot_port = 8080
-    configured_stream_url = str(settings.get("stream_url") or "").strip()
-    default_stream_url = "ws://host.docker.internal:8080/"
-    effective_stream_url = (
-        configured_stream_url
-        if configured_stream_url and configured_stream_url != default_stream_url
-        else f"ws://{streamerbot_host}:{streamerbot_port}/"
-    )
+    runtime_restart_keys = ("twitch_broadcaster_user_id", "stream_events_json")
     runtime_start_settings_available = (
         isinstance(runtime_start_settings, dict)
         and all(
@@ -4172,7 +4152,7 @@ class Handler(BaseHTTPRequestHandler):
                         scheduled = True
                     else:
                         scheduled = False
-                self.send_json(200, {"scheduled": scheduled, "detail": "OBS state reconciliation requested." if scheduled else "Runtime is disconnected; OBS state will be reconciled on the next Streamer.bot connection."})
+                self.send_json(200, {"scheduled": scheduled, "detail": "OBS state reconciliation requested." if scheduled else "Runtime is disconnected; OBS state will be reconciled when the native Twitch runtime reconnects."})
                 return
             if self.path == "/api/v1/obs/credentials":
                 try:
