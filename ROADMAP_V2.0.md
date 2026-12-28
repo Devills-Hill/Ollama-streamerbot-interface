@@ -6588,3 +6588,7 @@
 - Fixed the post-subscription TypeError: the runtime was reporting each asynchronous Twitch lifecycle transition a second time directly to the provider registry, bypassing the operation-bound reporter and omitting its required generation argument. The adapter's already-installed reporter is now the sole lifecycle publisher.
 - Corrected the combined health contract so the main dashboard receives a scalar `eventsub` transport name instead of a nested object, while preserving detailed transport counters separately.
 - The EventSub workspace now receives the adapter's full transport diagnostics (actual worker/session state, required chat subscription, subscription inventory, retries and connection history), rather than the compact runtime health summary. Added/updated focused regression assertions; tests have not yet been executed in the deployment environment.
+
+### Native Actions nested bulk duplication
+- Fixed bulk sub-action duplication so selecting a parent group/condition and one of its descendants duplicates both selected items in their respective sibling collections. Previously, selecting a parent suppressed traversal into its children, silently skipping separately selected descendants.
+- Added a focused editor source-contract regression test. Test added; not executed in this remote GitHub editing session.
