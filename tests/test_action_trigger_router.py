@@ -94,6 +94,35 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                     expected.append("notification-compat")
                 self.assertEqual([match[0]["id"] for match in matches], expected)
 
+    def test_subscription_event_type_filter_accepts_gift_and_upgrade_aliases(self):
+        router = NativeActionTriggerRouter()
+        variants = (
+            "channel.subscribe",
+            "channel.subscription.gift",
+            "channel.subscription.message",
+            "channel.subscription.end",
+            "channel.subscription.community_gift",
+            "channel.subscription.gift_upgrade",
+            "channel.subscription.prime_upgrade",
+        )
+        for index, event_type in enumerate(variants):
+            with self.subTest(event_type=event_type):
+                event = self.event(
+                    event_type=event_type, delivery_id=f"subscription-filter-{index}"
+                )
+                trigger = {
+                    "type": "channel.subscription", "enabled": True,
+                    "config": {"event_types": [event_type]},
+                }
+                self.assertTrue(router._matches(trigger, event))
+        invalid = {
+            "type": "channel.subscription", "enabled": True,
+            "config": {"event_types": ["channel.subscription.unknown"]},
+        }
+        self.assertFalse(router._matches(
+            invalid, self.event(event_type="channel.subscription.unknown")
+        ))
+
     def test_generic_chat_message_trigger_remains_provider_neutral(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
