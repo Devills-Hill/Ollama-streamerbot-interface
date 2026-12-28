@@ -8243,11 +8243,11 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target variable name");
       row.append(make("label","Copy from variable"),sourceName,make("label","Copy to variable"),targetName);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
-     }else if(["core.variables.get","core.variables.exists","core.arguments.get-argument"].includes(step.type)){
-      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label",step.type==="core.arguments.get-argument"?"Argument name to read":"Variable name to check or read");
+     }else if(["core.variables.get","core.variables.get-type","core.variables.exists","core.arguments.get-argument"].includes(step.type)){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label",step.type==="core.arguments.get-argument"?"Argument name to read":"Variable name to inspect");
       const resultName=make("input");resultName.maxLength=64;resultName.value=step.config.variable_name||"lookupResult";resultName.setAttribute("aria-label","Store found value in execution variable");
       row.append(make("label",step.type==="core.arguments.get-argument"?"Argument name":step.type==="core.variables.exists"?"Variable name to check":"Variable name"),sourceName,make("label","Result variable"),resultName);
-      const note=make("p",step.type==="core.variables.exists"?"Publishes {name, exists} and stores a boolean in the result variable.":"Publishes {name, found, value} as the structured step result and stores the value (or an empty string when missing) in the result variable.");note.className="muted";row.append(note);
+      const note=make("p",step.type==="core.variables.exists"?"Publishes {name, exists} and stores a boolean in the result variable.":step.type==="core.variables.get-type"?"Publishes {name, found, type} and stores the type label in the result variable (missing, null, boolean, number, string, array, object, or other).":"Publishes {name, found, value} as the structured step result and stores the value (or an empty string when missing) in the result variable.");note.className="muted";row.append(note);
       readStepConfig=()=>({name:sourceName.value,variable_name:resultName.value});
      }else if(["core.variables.set","core.arguments.set-argument"].includes(step.type)){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||(step.type==="core.arguments.set-argument"?"argument":"value");variableName.setAttribute("aria-label",step.type==="core.arguments.set-argument"?"Argument name":"Variable name");
