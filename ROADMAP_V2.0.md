@@ -5976,3 +5976,8 @@
 ### Native Twitch normalized chat identity completeness
 - Tightened the normalized EventSub chat admission boundary to require a valid Twitch chatter login before queueing. The lower-level direct dispatch API remains backward-compatible, while incomplete provider events now fail closed instead of silently losing actor identity.
 - Added regression coverage for missing and malformed logins and updated the valid normalized-event fixture. Tests added; not executed in this remote GitHub editing session.
+
+
+### Native Commands & Redeems typed delivery outcomes
+- Preserved provider DeliveryResult objects at the native chat output boundary instead of collapsing every non-sent result to False. Retryable failures retain their bounded retry delay for dispatch diagnostics; unknown outcomes remain explicitly ambiguous and are never automatically replayed. Multi-chunk partial-delivery behavior remains fail-closed.
+- Added focused regression tests for retryable and unknown result preservation. Tests added; not executed in this remote GitHub editing session.

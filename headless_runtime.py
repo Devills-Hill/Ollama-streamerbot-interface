@@ -2217,9 +2217,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         "Native command/redeem response stopped after a non-sent chunk "
                         f"({index + 1}/{len(chunks)}, status={status}); automatic retry suppressed."
                     )
-                return False
+                # Preserve the provider's typed outcome. The dispatch service
+                # treats unknown as ambiguous (never replay) and retains
+                # retryable delays for diagnostics without automatically
+                # resending a potentially partially delivered multi-chunk reply.
+                if isinstance(delivery, DeliveryResult):
+                    return delivery
+                return DeliveryResult(
+                    "twitch", "twitch",
+                    status if status in {"rejected", "retryable_failure", "permanent_failure", "unknown"}
+                    else "unknown",
+                )
         self._log("Native command/redeem response delivered.")
-        return True
+        return DeliveryResult("twitch", "twitch", "sent")
 
     def _native_action_membership_group_members(self, group_id: str) -> list[dict[str, Any]]:
         """Return a defensive copy of one application-owned membership group."""

@@ -460,6 +460,44 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._log.assert_called_once()
         self.assertIn("not supported", runtime._log.call_args.args[0])
 
+    def test_native_command_redeem_preserves_retryable_delivery_result(self):
+        from command_redeem_queue import DispatchEnvelope
+        from provider_contracts import DeliveryResult
+
+        runtime = self.make_runtime()
+        expected = DeliveryResult(
+            "twitch", "twitch", "retryable_failure", retry_after_seconds=12,
+        )
+        runtime._send_native_action_chat = Mock(return_value=expected)
+        envelope = DispatchEnvelope(
+            provider_event_id="eventsub-retryable-delivery",
+            profile={"mode": "fixed_template", "template": "hello"},
+            context={"random_values": {}},
+        )
+        try:
+            result = runtime._execute_native_command_redeem(envelope, runtime.session_generation)
+            self.assertIs(result, expected)
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_native_command_redeem_preserves_unknown_delivery_result(self):
+        from command_redeem_queue import DispatchEnvelope
+        from provider_contracts import DeliveryResult
+
+        runtime = self.make_runtime()
+        expected = DeliveryResult("twitch", "twitch", "unknown")
+        runtime._send_native_action_chat = Mock(return_value=expected)
+        envelope = DispatchEnvelope(
+            provider_event_id="eventsub-unknown-delivery",
+            profile={"mode": "fixed_template", "template": "hello"},
+            context={"random_values": {}},
+        )
+        try:
+            result = runtime._execute_native_command_redeem(envelope, runtime.session_generation)
+            self.assertIs(result, expected)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_template_partial_delivery_is_not_retried(self):
         from command_redeem_queue import DispatchEnvelope
         from provider_contracts import DeliveryResult
