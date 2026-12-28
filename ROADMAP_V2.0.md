@@ -6341,3 +6341,7 @@
 ### Native Twitch malformed retry wakeup
 - The optional retry due-check now wakes the EventSub scheduler when an unavailable subscription has a malformed retry record. Previously the worker could skip the scheduler entirely, leaving the malformed record unrepaired indefinitely despite the scheduler's new repair logic.
 - Added a due-check regression proving a malformed record is considered actionable. Test added; not executed in this remote GitHub editing session.
+
+### Consistent fresh-consent behavior across Twitch OAuth grants
+- Every dashboard OAuth connect route (bot, broadcaster, and moderation) now requests Twitch `force_verify=true`, matching the browser redirect flow. Reconnecting after disconnect therefore consistently requests a fresh consent screen rather than silently reusing an existing authorization session.
+- Added HTTP integration coverage for all three grant routes. Test added; not executed in this remote GitHub editing session.
