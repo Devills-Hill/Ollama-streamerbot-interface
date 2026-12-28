@@ -5856,6 +5856,11 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["automod"]["status"], "denied")
 
+    def test_automod_hold_rejects_levels_outside_twitch_range(self):
+        for level in (-1, 5, 100, True, 3.5):
+            with self.subTest(level=level), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(level=level))
+
     def test_automod_decision_rejects_non_string_and_unhashable_status_values(self):
         base = {
             "broadcaster_user_id": "100", "moderator_user_id": "200",
