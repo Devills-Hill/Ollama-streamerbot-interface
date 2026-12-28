@@ -2026,10 +2026,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             safe_context = {
                 key: preview_context.get(key)
                 for key in (
-                    "kind", "channel", "command", "input", "reward", "reward_cost",
-                    "user", "user_id", "roles", "random_values",
-                    "redeemer_user_id", "redeemer_login", "redeemer_display_name",
-                    "provider_redemption_id", "redeemed_at",
+                    "kind", "event_type", "channel", "command", "command_resource_id",
+                    "input", "reward", "reward_cost", "user", "user_name", "user_type",
+                    "user_id", "user_role", "user_subscribed", "roles", "counter",
+                    "user_counter", "first_message", "returning_chatter",
+                    "first_message_timestamp", "random_values", "redeemer_user_id",
+                    "redeemer_login", "redeemer_display_name", "provider_redemption_id",
+                    "redeemed_at",
                 )
                 if key in preview_context
             }
@@ -2136,10 +2139,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             safe_context = {
                 key: context.get(key)
                 for key in (
-                    "kind", "channel", "command", "input", "reward", "reward_cost",
-                    "user", "user_id", "roles", "random_values",
-                    "redeemer_user_id", "redeemer_login", "redeemer_display_name",
-                    "provider_redemption_id", "redeemed_at",
+                    "kind", "event_type", "channel", "command", "command_resource_id",
+                    "input", "reward", "reward_cost", "user", "user_name", "user_type",
+                    "user_id", "user_role", "user_subscribed", "roles", "counter",
+                    "user_counter", "first_message", "returning_chatter",
+                    "first_message_timestamp", "random_values", "redeemer_user_id",
+                    "redeemer_login", "redeemer_display_name", "provider_redemption_id",
+                    "redeemed_at",
                 )
                 if key in context
             }

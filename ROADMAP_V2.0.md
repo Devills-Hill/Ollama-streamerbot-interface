@@ -5949,3 +5949,8 @@
 ### EventSub reconnect URL expiry fallback
 - A chained reconnect handoff can supply a replacement URL that expires before the worker connects. The transport now falls back to Twitch's fresh EventSub endpoint after a failed reconnect-target attempt, including fatal integration exceptions, instead of retrying the one-shot URL indefinitely.
 - Added a worker-level regression covering a successful first handoff, an expired chained handoff URL, and recovery through the fresh endpoint. Test added; not executed in this remote GitHub editing session.
+
+
+### Native command AI event context enrichment
+- Expanded the strict JSON-data allowlist used by live AI command/redeem execution and preview to include normalized event type/resource identity, Twitch login/type/role/subscription metadata, counters, and first/returning-chatter metadata. Provider values remain untrusted JSON data, separate from creator instructions.
+- Extended live-dispatch and preview regression assertions for the additional fields. Tests added; not executed in this remote GitHub editing session.
