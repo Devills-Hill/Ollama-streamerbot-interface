@@ -2975,3 +2975,9 @@
 ## 2026-12-28 — Clarify terminal EventSub deduplication policy
 
 - Updated the client initialization comment to match the implemented delivery contract: successful admissions and ambiguous callback exceptions are terminal/deduplicated, while explicit `False` rejections remain locally retryable. No runtime behavior changed; focused retry regressions were added in the preceding milestone and tests remain unexecuted.
+
+
+## 2026-12-28 — Initial EventSub callback failure regression
+
+- Added a focused regression that exercises the real notification frame handler: an initial callback exception is recorded as rejected/ambiguous, its delivery identity and fingerprint are remembered, and a duplicate notification is suppressed without invoking the callback again.
+- Expanded the focused test fixture with the rejection and duplicate counters required by the handler. Tests were added but not executed in this connector-only environment.
