@@ -2326,7 +2326,7 @@ class ConcurrentEventDispatchRetryTests(unittest.TestCase):
             second_call_started = threading.Event()
             fail_second_once = [True]
 
-            def controlled_submit(action, *, safety_check, context=None):
+            def controlled_submit(action, *, safety_check, context=None, idempotency_key=None, source_event_type=None):
                 if action["id"] == "first-action":
                     first_entered.set()
                     if not release_first.wait(timeout=3):
@@ -2334,7 +2334,7 @@ class ConcurrentEventDispatchRetryTests(unittest.TestCase):
                 elif action["id"] == "second-action" and fail_second_once[0]:
                     fail_second_once[0] = False
                     raise QueueSchedulerError("temporarily unavailable")
-                return original_submit(action, safety_check=safety_check, context=context)
+                return original_submit(action, safety_check=safety_check, context=context, idempotency_key=idempotency_key, source_event_type=source_event_type)
 
             service._submit_definition = controlled_submit
 
@@ -2392,7 +2392,7 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
                 event_type="channel.chat.message", channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
                 occurred_at=None, delivery_id="queue-admission-retry", data={"text": "hello"})
             original_submit = service._submit_definition
-            def fail_second(action, *, safety_check, context=None):
+            def fail_second(action, *, safety_check, context=None, idempotency_key=None, source_event_type=None):
                 if action["id"] == "second-action":
                     raise QueueSchedulerError("temporarily unavailable")
                 return original_submit(action, safety_check=safety_check, context=context)
@@ -5184,8 +5184,9 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                     "account_id": "broadcaster-1", "user_id": "viewer-7",
                 })
                 submitted = {}
-                def capture(action, *, safety_check, context, idempotency_key=None):
+                def capture(action, *, safety_check, context, idempotency_key=None, source_event_type=None):
                     submitted["context"] = context
+                    submitted["source_event_type"] = source_event_type
                     return "captured-job"
                 service._submit_definition = capture
                 event = NormalizedEvent(
@@ -5195,6 +5196,7 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                     delivery_id="membership-identity-dispatch", data={},
                 )
                 self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), ["captured-job"])
+                self.assertEqual(submitted["source_event_type"], "channel.follow")
                 context = submitted["context"]
                 resolver = context.metadata["_native_action_membership_group_resolver"]
                 self.assertTrue(resolver(group["id"], context.arguments.snapshot()))
