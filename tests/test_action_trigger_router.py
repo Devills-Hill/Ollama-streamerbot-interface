@@ -6179,11 +6179,43 @@ class TwitchSubscriptionUpgradeActionVariableTests(unittest.TestCase):
                 self.assertEqual(args["subscriptionEventType"], event_type)
                 for key, value in expected.items():
                     self.assertEqual(args[key], value)
+                if event_type in {
+                    "channel.subscription.gift_upgrade",
+                    "channel.subscription.prime_upgrade",
+                }:
+                    self.assertTrue(args["isSubscribed"])
+                    self.assertTrue(args["subscriptionUpgraded"])
+                    self.assertNotIn("subscriptionEnded", args)
                 if event_type == "channel.subscription.community_gift":
                     self.assertNotIn("isGiftUpgrade", args)
                     self.assertNotIn("isPrimeUpgrade", args)
                 else:
                     self.assertNotIn("isGift", args)
+
+
+class TwitchSubscriptionUpgradeStateTests(unittest.TestCase):
+    def test_upgrade_events_confirm_subscribed_state_without_end_state(self):
+        for index, event_type in enumerate((
+            "channel.subscription.gift_upgrade",
+            "channel.subscription.prime_upgrade",
+        )):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="300",
+                    occurred_at="2026-12-28T12:00:00Z",
+                    delivery_id=f"upgrade-state-{index}",
+                    data={"broadcaster_user_id": "100", "user_id": "300",
+                          "tier": "1000"},
+                )
+                matches = NativeActionTriggerRouter().route(
+                    event, [action("subscription-upgrade-state", "channel.subscription")])
+                self.assertEqual(len(matches), 1)
+                args = matches[0][1].arguments
+                self.assertTrue(args["isSubscribed"])
+                self.assertTrue(args["subscriptionUpgraded"])
+                self.assertNotIn("subscriptionEnded", args)
+                self.assertNotIn("monthsSubscribed", args)
 
 
 class TwitchSubscriptionUpgradeIdentityTests(unittest.TestCase):
