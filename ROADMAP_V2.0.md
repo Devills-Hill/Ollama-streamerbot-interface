@@ -1,3 +1,7 @@
+## 2026-12-28 — Correct While-loop iteration-limit comparison
+
+- Fixed the post-budget condition recheck to use the same strict type comparison and case-insensitive text normalization as normal loop iterations. A loop whose condition remains true after its final permitted iteration now reliably reports the iteration-limit failure instead of silently completing. Added focused regression tests; tests not executed.
+
 ## 2026-12-28 — EventSub pending delivery overwrite protection
 
 - Pending queue insertion now refuses a delivery key that is already queued, preserving the original event/fingerprint pair instead of silently replacing unadmitted work. Rejected duplicate insertions increment overflow diagnostics. Added regression coverage; tests not executed.
