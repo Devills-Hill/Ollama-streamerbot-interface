@@ -6003,3 +6003,7 @@
 
 ### Native Twitch command authorization hardening
 - Native chat permission resolution now verifies that any broadcaster badge belongs to the configured broadcaster user ID before granting broadcaster-level access. Added a regression covering spoofed/mismatched actor identity and the valid broadcaster case. Tests added; not executed in this remote GitHub editing session.
+
+
+### Native Twitch event account binding
+- Native chat and reward dispatch now require the normalized event's account identity to explicitly match its broadcaster channel identity. Events with a missing account binding are rejected before profile resolution or queue admission. Added coverage for chat, reward creation, and reward status updates. Tests added; not executed in this remote GitHub editing session.

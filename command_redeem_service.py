@@ -599,6 +599,10 @@ class NativeDispatchService:
                 or not _valid_delivery_identity(delivery_id)
                 or type(data) is not dict):
             return False, "invalid_normalized_event"
+        if (event_type in {"channel.chat.message", "channel.reward_redemption",
+                           "channel.reward_redemption_update"}
+                and account_id != channel_id):
+            return False, "account_identity_mismatch"
         if event_type == "channel.chat.message":
             if data.get("broadcaster_user_id") != channel_id:
                 return False, "broadcaster_identity_mismatch"

@@ -84,6 +84,23 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["event_type"], "channel.chat.message")
         self.assertEqual(received[0].context["command_resource_id"], "twitch:12345:command:hello")
 
+    def test_normalized_chat_and_reward_events_require_explicit_account_identity(self):
+        profile = valid_profile(id="twitch:12345:command:hello")
+        for event_type in ("channel.chat.message", "channel.reward_redemption",
+                           "channel.reward_redemption_update"):
+            with self.subTest(event_type=event_type):
+                event = SimpleNamespace(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="12345", account_id=None, delivery_id="delivery-account-missing",
+                    data={"broadcaster_user_id": "12345", "message": "!hello",
+                          "user_id": "23456", "user_name": "Viewer",
+                          "user_login": "viewer", "roles": []},
+                )
+                service = NativeDispatchService()
+                self.assertEqual(service.submit_normalized_twitch_event(event, [profile]),
+                                 (False, "account_identity_mismatch"))
+                self.assertEqual(service.queue.size, 0)
+
     def test_normalized_twitch_chat_context_rejects_missing_login(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello")
