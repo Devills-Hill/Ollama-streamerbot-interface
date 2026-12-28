@@ -1,6 +1,8 @@
 """Independent hash-chained audit trail for native invocation journal recovery."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import hashlib
 import hmac
 import json
