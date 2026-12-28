@@ -856,8 +856,22 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 or len(payload_actor_id) > 256):
             raise ValueError("Normalized Twitch subscription event has an invalid participant identity.")
         tier = data.get("tier")
-        if tier not in {"1000", "2000", "3000"}:
+        if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
             raise ValueError("Normalized Twitch subscription event has an invalid subscription tier.")
+        if event.event_type == "channel.subscription.gift":
+            gift_total = data.get("total")
+            if (isinstance(gift_total, bool) or not isinstance(gift_total, int)
+                    or gift_total < 1 or gift_total > 10_000_000):
+                raise ValueError("Normalized Twitch subscription gift has an invalid total.")
+            cumulative_total = data.get("cumulative_total")
+            if cumulative_total is not None and (
+                    isinstance(cumulative_total, bool)
+                    or not isinstance(cumulative_total, int)
+                    or cumulative_total < gift_total
+                    or cumulative_total > 10_000_000):
+                raise ValueError(
+                    "Normalized Twitch subscription gift has an invalid cumulative total."
+                )
         subscription = dict(data)
         if (event.actor_id is not None and payload_actor_id is not None
                 and event.actor_id != payload_actor_id):
