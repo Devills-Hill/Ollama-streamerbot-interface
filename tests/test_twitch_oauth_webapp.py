@@ -192,6 +192,28 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             self.assertNotIn("access_token", json.dumps(payload))
             self.assertNotIn("refresh_token", json.dumps(payload))
 
+    def test_twitch_oauth_audit_events_are_allowlisted(self):
+        events = (
+            "twitch_oauth_initiated", "twitch_oauth_connected", "twitch_oauth_denied",
+            "twitch_oauth_disconnected", "twitch_broadcaster_oauth_initiated",
+            "twitch_broadcaster_oauth_connected", "twitch_broadcaster_oauth_denied",
+            "twitch_broadcaster_oauth_disconnected", "twitch_moderation_oauth_initiated",
+            "twitch_moderation_oauth_connected", "twitch_moderation_oauth_denied",
+            "twitch_moderation_oauth_disconnected", "twitch_oauth_callback_failed",
+            "twitch_credentials_updated",
+        )
+        with tempfile.TemporaryDirectory() as directory, \\
+             patch.object(webapp, "DATA_DIR", Path(directory)), \\
+             patch.object(webapp, "AUDIT_FILE", Path(directory) / "audit.jsonl"):
+            for event in events:
+                with self.subTest(event=event):
+                    webapp.append_audit_event(event)
+        records = [
+            json.loads(line)
+            for line in (Path(directory) / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual([record["event"] for record in records], list(events))
+
     def test_oauth_status_rejects_unauthenticated_request(self):
         request = urllib.request.Request(self.base + "/api/v1/twitch/oauth/status")
         with self.assertRaises(urllib.error.HTTPError) as caught:
