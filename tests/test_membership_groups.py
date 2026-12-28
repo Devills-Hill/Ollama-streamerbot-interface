@@ -46,6 +46,11 @@ class MembershipGroupTests(unittest.TestCase):
   self.path.write_text('{"schema_version":true,"revision":0,"groups":{}}')
   with self.assertRaisesRegex(ValueError,"schema is invalid"):
    MembershipGroupStore(self.path)
+ def test_duplicate_persisted_group_names_are_rejected(self):
+  self.path.parent.mkdir(parents=True,exist_ok=True)
+  self.path.write_text('{"schema_version":1,"revision":0,"groups":{"one":{"name":"Regulars","members":{}},"two":{"name":"regulars","members":{}}}}')
+  with self.assertRaisesRegex(ValueError,"names are duplicated"):
+   MembershipGroupStore(self.path)
  def test_symlink_state_fails_closed(self):
   target=Path(self.tmp.name)/"target"; target.write_text('{"schema_version":1,"revision":0,"groups":{}}')
   self.path.symlink_to(target)
