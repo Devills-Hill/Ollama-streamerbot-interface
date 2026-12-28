@@ -11,6 +11,9 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('item.reason)?reasons[item.reason]:"unknown"', source)
         self.assertIn('const warning=issues.length?', source)
         self.assertIn('const recoveryDetail=recovery.length?', source)
+        self.assertIn('count(item.recovered)+" recovered / "+count(item.checked)', source)
+        self.assertIn('count(item.retried)+" retried / "+count(item.pending)', source)
+        self.assertIn('item.partial===true?" · partial":""', source)
 
     def test_core_text_transform_is_available_in_native_action_palette(self):
         self.assertIn('value="core.text.transform"', self.html)
