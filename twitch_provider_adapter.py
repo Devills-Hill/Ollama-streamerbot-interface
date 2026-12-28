@@ -196,6 +196,24 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if chatter_identity is not None:
             chatter["identity"] = chatter_identity
         runtime_notice_data = copy.deepcopy(notice_data)
+        # Keep subscription-specific fields in a stable, discoverable namespace
+        # while retaining the provider's original notice_data keys unchanged.
+        subscription_notice_types = {
+            "sub", "resub", "sub_gift", "community_sub_gift",
+            "gift_paid_upgrade", "prime_paid_upgrade",
+        }
+        notice_type = data.get("notice_type")
+        if isinstance(notice_type, str) and notice_type.casefold() in subscription_notice_types:
+            subscription_details = {}
+            for key in (
+                "sub_tier", "cumulative_months", "streak_months", "gift_months",
+                "mass_gift_count", "sender_count", "total", "is_prime",
+                "gifter_is_anonymous",
+            ):
+                if key in notice_data:
+                    subscription_details[key] = notice_data[key]
+            if subscription_details:
+                runtime_notice_data["subscription"] = subscription_details
         if runtime_notice_data.get("gifter_is_anonymous") is True:
             for key in ("gifter_user_id", "gifter_user_login", "gifter_user_name"):
                 runtime_notice_data.pop(key, None)
