@@ -273,6 +273,41 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable existence lookup is invalid.")
         return StepExecutionOutcome(result={"name": name, "exists": found}, has_result=True)
 
+    def get_variable_type(config: Mapping[str, Any], context: ExecutionContext,
+                          cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "variable_name"}:
+            return StepExecutionOutcome("Get Variable Type configuration is invalid.")
+        name, variable_name = config.get("name"), config.get("variable_name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Result variable name must be 1-64 characters.")
+        try:
+            lookup = context.variables.lookup(name)
+            value = lookup.value if lookup.found else None
+            if not lookup.found:
+                value_type = "missing"
+            elif value is None:
+                value_type = "null"
+            elif isinstance(value, bool):
+                value_type = "boolean"
+            elif isinstance(value, (int, float)):
+                value_type = "number"
+            elif isinstance(value, str):
+                value_type = "string"
+            elif isinstance(value, list):
+                value_type = "array"
+            elif isinstance(value, Mapping):
+                value_type = "object"
+            else:
+                value_type = "other"
+            context.variables.set(variable_name, value_type)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Variable type lookup is invalid.")
+        return StepExecutionOutcome(result={"name": name, "found": lookup.found, "type": value_type}, has_result=True)
+
     def get_variable(config: Mapping[str, Any], context: ExecutionContext,
                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -2093,6 +2128,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.arguments.set-argument", set_argument)
     registry.register("core.arguments.delete-argument", delete_argument)
     registry.register("core.variables.get", get_variable)
+    registry.register("core.variables.get-type", get_variable_type);
     registry.register("core.variables.exists", variable_exists);
     registry.register("core.variables.copy", copy_variable)
     registry.register("core.json.object-keys", get_object_keys)
