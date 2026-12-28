@@ -4642,3 +4642,10 @@
 - Native runtime dispatch now retains the exact EventSub type for new subscriptions, gift subscriptions, resubscription messages and subscription ends instead of collapsing all four into `channel.subscription`.
 - The trigger router continues to map these distinct event types into the shared subscription trigger family, preserving compatibility while allowing action conditions and variables to distinguish lifecycle semantics.
 - Added runtime regression coverage for all four variants. Tests added, not executed in this remote GitHub editing session.
+
+
+## 2026-12-28 — Twitch subscription gift and upgrade notice classification
+
+- Native Twitch chat notifications now promote recognized subscription notice types (`sub`, `resub`, `sub_gift`, `community_sub_gift`, `gift_paid_upgrade`, `prime_paid_upgrade`) into explicit subscription lifecycle event types.
+- Gift and upgrade events route through the existing `channel.subscription` action family, while preserving the original `notice_type` in the action event payload.
+- Added runtime classification coverage and trigger-router coverage for all subscription variants. Tests added, not executed in this remote GitHub editing session.
