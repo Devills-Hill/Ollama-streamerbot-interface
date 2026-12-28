@@ -1,3 +1,7 @@
+## 2026-12-28 — Harden poll creation
+
+- Poll creation now requires printable ASCII broadcaster tokens, matches acknowledgement choices against normalized submitted values, and requires a safe poll ID plus an explicit ACTIVE status. Added regression tests; tests not executed.
+
 ## 2026-12-28 — Harden prediction resolution
 
 - Prediction resolution/cancellation now requires safe prediction and outcome IDs and printable ASCII broadcaster tokens; request payloads use the validated IDs directly. Added malformed-input regression coverage; tests not executed.
