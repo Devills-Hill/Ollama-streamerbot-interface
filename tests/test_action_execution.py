@@ -2087,6 +2087,36 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("hasKey").value, "keep")
 
+    def test_core_json_object_defaults_only_fill_missing_properties(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        source = {"name": "Ada", "active": False, "score": 0, "nickname": None}
+        defaults = {"name": "Guest", "active": True, "score": 10, "theme": "dark", "nickname": "anon"}
+        context = ExecutionContext(variables={"profile": source, "fallbacks": defaults})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("defaults", "core.json.object-defaults", {
+                "source_name": "profile", "defaults_name": "fallbacks", "target_name": "resolved",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("resolved").value, {
+            "name": "Ada", "active": False, "score": 0, "nickname": None, "theme": "dark",
+        })
+        self.assertEqual(context.lookup("last_result").value["applied_defaults"], 1)
+        self.assertEqual(context.lookup("profile").value, source)
+        self.assertEqual(context.lookup("fallbacks").value, defaults)
+
+    def test_core_json_object_defaults_rejects_non_object_and_preserves_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"profile": [], "fallbacks": {"theme": "dark"}, "resolved": {"old": True}})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("defaults", "core.json.object-defaults", {
+                "source_name": "profile", "defaults_name": "fallbacks", "target_name": "resolved",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("resolved").value, {"old": True})
     def test_core_json_object_merge_applies_overlay_without_mutating_sources(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
