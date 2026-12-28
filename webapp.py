@@ -3485,21 +3485,9 @@ class Handler(BaseHTTPRequestHandler):
                 "model_count": len(llama["models"]),
             })
         elif self.path in {"/api/settings", "/api/v1/settings"}:
-            settings = safe_settings()
-            # The connection editor compares a complete canonical snapshot.
-            # Older installs legitimately omit fields introduced after their
-            # settings file was created; expose stable defaults instead of
-            # making a successful save look unconfirmed on read-back.
-            for key, default in {
-                "bot_login": "",
-                "stream_url": "",
-                "send_platform": "twitch",
-                "provider_mode": "compatibility",
-                "twitch_broadcaster_user_id": "",
-                "twitch_command_prefix": "!",
-            }.items():
-                settings.setdefault(key, default)
-            self.send_json(200, {"settings": settings})
+            # Preserve key presence: bulk settings compare-and-set uses it to
+            # distinguish a legacy-unset value from an explicitly saved default.
+            self.send_json(200, {"settings": safe_settings()})
         elif self.path in {"/api/v1/twitch/oauth/status", "/api/v1/twitch/oauth/broadcaster/status", "/api/v1/twitch/oauth/moderation/status"}:
             try:
                 oauth_client = (TWITCH_MODERATION_OAUTH if self.path.endswith("/moderation/status") else TWITCH_BROADCASTER_OAUTH if self.path.endswith("/broadcaster/status") else TWITCH_USER_OAUTH)
