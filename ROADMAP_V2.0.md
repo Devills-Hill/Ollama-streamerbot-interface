@@ -6365,3 +6365,7 @@
 ### Native moderation event broadcaster context
 - Ban and unban runtime events now include a consistent `broadcaster` identity object alongside the affected `user` and acting `moderator`. Optional broadcaster login/display-name fields are validated when supplied; the authoritative broadcaster ID always comes from the normalized event channel.
 - Added regression coverage for both ban and unban mapping. Test added; not executed in this remote GitHub editing session.
+
+### Standardized Twitch warning and trust-event participants
+- Warning send/acknowledgement, unban-request create/resolve, and suspicious-user message/update events now expose consistent `broadcaster` and `user` identity objects, plus `moderator` when Twitch supplies an acting moderator. Existing flat EventSub fields remain for backwards compatibility; events without a moderator do not fabricate one.
+- Extended mapping regressions for warning and suspicious-user paths. Test additions not executed in this remote GitHub editing session.
