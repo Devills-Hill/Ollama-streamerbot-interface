@@ -2300,8 +2300,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connected.set()
         client = Mock()
         client.get_streams.return_value = [{"user_id": "999", "stream_id": "123456"}]
-        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \\
-             patch("headless_runtime.TwitchAppTokenProvider"), \\
+        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \
+             patch("headless_runtime.TwitchAppTokenProvider"), \
              patch("headless_runtime.TwitchHelixClient", return_value=client):
             runtime._reconcile_native_twitch_stream_state(12, "123")
         self.assertEqual(runtime.stream_state, "unknown")
@@ -2315,8 +2315,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connected.set()
         client = Mock()
         client.get_streams.return_value = [{"user_id": "123", "stream_id": "../bad"}]
-        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \\
-             patch("headless_runtime.TwitchAppTokenProvider"), \\
+        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \
+             patch("headless_runtime.TwitchAppTokenProvider"), \
              patch("headless_runtime.TwitchHelixClient", return_value=client):
             runtime._reconcile_native_twitch_stream_state(13, "123")
         self.assertEqual(runtime.stream_state, "unknown")
@@ -2335,9 +2335,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._stream_state_revision = 4
         client = Mock()
         client.get_streams.return_value = [{"user_id": "123", "stream_id": "123456"}]
-        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \\
-             patch("headless_runtime.TwitchAppTokenProvider"), \\
-             patch("headless_runtime.TwitchHelixClient", return_value=client), \\
+        with patch("headless_runtime.read_twitch_credentials", return_value={"client_id": "client"}), \
+             patch("headless_runtime.TwitchAppTokenProvider"), \
+             patch("headless_runtime.TwitchHelixClient", return_value=client), \
              patch("headless_runtime.datetime") as clock:
             clock.now.side_effect = RuntimeError("clock unavailable")
             runtime._reconcile_native_twitch_stream_state(14, "123")
