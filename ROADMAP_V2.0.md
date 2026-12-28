@@ -1,5 +1,10 @@
 ## 2026-12-28 — Require canonical ASCII redemption timestamps
 
+## 2026-12-28 — Fail closed on malformed native action envelopes
+- The execution engine now validates the root action and its options mapping before reading enablement fields. Malformed caller data returns a structured failed result instead of leaking AttributeError or silently coercing an invalid action ID.
+- Added regressions for non-object definitions and null/list options. Tests added, not executed in this remote-only workflow.
+
+
 ## 2026-12-28 — Require parseable timestamps for Helix reconciliation batches
 - The durable redemption store now rejects Helix batch observations unless their timestamps parse as timezone-aware ISO timestamps. This prevents malformed observation metadata from being committed as authoritative reconciliation ordering data; validation remains atomic across the page.
 - Added a focused regression for malformed, timezone-naive and impossible dates. Test added, not executed.
