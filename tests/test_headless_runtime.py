@@ -2117,6 +2117,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     "notification_admission": {
                         "admitted": 7, "rejected": 2, "callback_errors": 1,
                         "duplicates_suppressed": 3,
+                        "deduplication_cache_limit": 4096,
                     },
                 }
 
