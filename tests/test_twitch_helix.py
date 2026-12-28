@@ -152,6 +152,24 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(len(self.session.calls), 1)
         self.assertTrue(self.session.response.closed)
 
+    def test_resolve_prediction_rejects_malformed_identifiers_and_tokens(self):
+        for prediction_id, outcome_id, token in (
+            ("bad/id", "outcome-1", "token"),
+            ("prediction-1", "bad/id", "token"),
+            ("prediction-1", "outcome-1", "bad token"),
+            ("prediction-1", "outcome-1", "bad\\ntoken"),
+            ("prediction-1", "outcome-1", "tökén"),
+        ):
+            with self.subTest(prediction_id=prediction_id, outcome_id=outcome_id, token=token):
+                with self.assertRaises(ValueError):
+                    self.client.resolve_prediction("123", prediction_id, outcome_id, token)
+        self.assertEqual(self.session.calls, [])
+
+    def test_cancel_prediction_rejects_malformed_prediction_id(self):
+        with self.assertRaises(ValueError):
+            self.client.resolve_prediction("123", "bad/id", None, "token", cancel=True)
+        self.assertEqual(self.session.calls, [])
+
     def test_resolve_and_cancel_prediction_verify_terminal_state(self):
         self.session.response = FakeResponse(payload={"data": [{
             "id": "prediction-1", "broadcaster_id": "123", "status": "RESOLVED"}]})
