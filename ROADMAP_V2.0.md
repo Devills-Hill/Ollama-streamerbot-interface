@@ -5047,3 +5047,4 @@
 - Action execution resolves the broadcaster from configuration or invocation arguments, checks runtime safety interlocks, validates broadcaster ownership of the returned campaign, and publishes campaign fields plus a `Found` flag into execution-local variables.
 - No active campaign returns a successful `None` result with `Found=false`; mismatched broadcaster data fails closed.
 - Added service-level tests for successful mapping, no campaign, and broadcaster mismatch. Tests added, not executed.
+- Fixed the malformed newline separator in event-reaction owner guidance, another import-time syntax blocker in the headless runtime.
