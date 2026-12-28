@@ -7162,6 +7162,15 @@ class TwitchCharityEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["current_amount"]["value"],25000)
         self.assertEqual(event.data["target_amount"]["currency"],"USD")
 
+    def test_active_campaign_rejects_stop_timestamp(self):
+        from twitch_eventsub import normalize_charity_notification, TwitchEventSubError
+        for event_type in ("channel.charity_campaign.start", "channel.charity_campaign.progress"):
+            frame = self.campaign_frame(event_type)
+            frame["payload"]["event"]["stopped_at"] = "2026-12-27T01:00:00Z"
+            with self.subTest(event_type=event_type):
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_charity_notification(frame, broadcaster_user_id="123")
+
     def test_campaign_stop_requires_stop_timestamp(self):
         from twitch_eventsub import normalize_charity_notification, TwitchEventSubError
         frame=self.campaign_frame("channel.charity_campaign.stop")
