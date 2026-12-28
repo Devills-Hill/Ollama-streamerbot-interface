@@ -201,8 +201,23 @@ window.LocalCastTwitchHealth = (() => {
      automatic_retry: "Automatic retry scheduled",
      manual_review: "Manual review required"
     };
+    const retry = item.retry && typeof item.retry === "object" ? item.retry : {};
+    const retryStatus = ["idle", "scheduled", "manual_pending", "running", "blocked",
+     "exhausted", "stopped", "unknown"].includes(retry.status) ? retry.status : "unknown";
+    const retryAttempts = Number.isSafeInteger(retry.attempts) && retry.attempts >= 0
+     ? retry.attempts : 0;
+    const retryLast = retry.last && typeof retry.last === "object" &&
+     ["none", "recovered", "failed", "blocked"].includes(retry.last.outcome)
+     ? retry.last.outcome : "none";
+    const retryLabel = {
+     idle: "Not queued", scheduled: "Scheduled", manual_pending: "Queued",
+     running: "Running", blocked: "Blocked", exhausted: "Attempts exhausted",
+     stopped: "Stopped", unknown: "State unavailable"
+    };
     detail.textContent = item.status + " · " +
-     (guidance[item.recovery_action] || guidance.manual_review);
+     (guidance[item.recovery_action] || guidance.manual_review) +
+     " · " + retryLabel[retryStatus] + " · attempts " + retryAttempts +
+     (retryLast !== "none" ? " · last " + retryLast : "");
     row.append(name, detail);
     fragment.appendChild(row);
    });
@@ -323,7 +338,12 @@ window.LocalCastTwitchHealth = (() => {
         typeof item.type === "string" && item.type.length <= 160 &&
         typeof item.status === "string" && item.status.length <= 40 &&
         ["reauthorize_account", "restore_subscription_access", "restore_moderator_access",
-         "update_subscription_version", "automatic_retry", "manual_review"].includes(item.recovery_action)))) return null;
+         "update_subscription_version", "automatic_retry", "manual_review"].includes(item.recovery_action) &&
+        item.retry && typeof item.retry === "object" &&
+        ["idle", "scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped", "unknown"].includes(item.retry.status) &&
+        Number.isSafeInteger(item.retry.attempts) && item.retry.attempts >= 0 &&
+        item.retry.last && typeof item.retry.last === "object" &&
+        ["none", "recovered", "failed", "blocked"].includes(item.retry.last.outcome)))) return null;
   const recoveryDetail = health.subscription_recovery_detail;
   const retryStatuses = ["scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped"];
   if (recoveryDetail !== undefined && (!recoveryDetail ||
