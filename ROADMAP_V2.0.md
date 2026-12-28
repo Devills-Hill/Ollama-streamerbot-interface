@@ -4840,3 +4840,11 @@
 - Anonymous gift events reject any exposed normalized gifter actor, suppress all gifter identity fields in the runtime action payload, and retain gift count/tier/lifecycle metadata.
 - Named gifts still require a usable gifter identity; non-gift subscription event identity requirements remain unchanged.
 - Added regression coverage for anonymous gift delivery and contradictory actor identity. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch gifted-subscription total validation
+
+- Runtime normalization now validates gift batch `total` as a positive bounded integer and optional `cumulative_total` as a bounded integer no smaller than the current batch.
+- Subscription tier validation now checks the value type before set membership, converting malformed list/object tiers into a controlled contract error instead of leaking `TypeError`.
+- Updated lifecycle fixtures to model the required gift batch metadata and added regression cases for malformed tiers, booleans, fractional/zero totals, and cumulative-total inconsistencies.
+- Tests added, not executed.
