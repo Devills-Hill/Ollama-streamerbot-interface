@@ -5760,3 +5760,8 @@
 ### Stream workspace row layout
 - Stream-tab integration and settings sections now each occupy a full-width horizontal row instead of sharing a multi-column dashboard grid. Nested controls retain their existing responsive layouts.
 - Browser layout verification was not run in this remote editing session.
+
+
+### Dashboard request-worker starvation fix
+- Replaced the persistent dashboard Server-Sent Events connection with a short-lived JSON snapshot request every two seconds. This prevents open dashboard tabs from permanently occupying Waitress workers and blocking the homepage and all API endpoints.
+- Browser and container verification is pending deployment.
