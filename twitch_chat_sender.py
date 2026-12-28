@@ -80,6 +80,20 @@ class TwitchChatSender:
         if message.platform.casefold() != "twitch":
             return DeliveryResult("twitch", message.platform, "permanent_failure",
                                   detail="Native Twitch sender only supports Twitch chat.")
+        # Threaded replies are bound to the exact channel identity verified
+        # by the action executor. Never let a valid message ID be replayed
+        # against a different channel or an unbound sender configuration.
+        if message.reply_parent_message_id is not None:
+            if message.reply_channel_id != self.broadcaster_user_id:
+                return DeliveryResult(
+                    "twitch", "twitch", "rejected",
+                    detail="Twitch reply context does not match the configured broadcaster channel.",
+                )
+        elif message.reply_channel_id is not None:
+            return DeliveryResult(
+                "twitch", "twitch", "rejected",
+                detail="Twitch reply channel context requires a parent message ID.",
+            )
         # A 429 cooldown applies to this sender/account, not just the request
         # that received it. Avoid hammering Helix while the provider window is
         # still closed; the caller receives the remaining delay as metadata.
