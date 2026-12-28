@@ -3714,6 +3714,8 @@ class NativeActionTriggerRouter:
                         "channel.subscription.gift", "channel.subscription.community_gift",
                     }:
                         subscription_fields["isGift"] = True
+                        if subscription_subtype == "channel.subscription.community_gift":
+                            subscription_fields["isCommunityGift"] = True
                     elif subscription_subtype in {
                         "channel.subscription.gift_upgrade", "channel.subscription.prime_upgrade",
                     }:
@@ -3742,6 +3744,18 @@ class NativeActionTriggerRouter:
                             subscription_fields["gifterName"] = gifter_login
                         if isinstance(gifter_name, str) and gifter_name.strip() and len(gifter_name) <= 100:
                             subscription_fields["gifter"] = gifter_name
+                    # In a community-gift batch, Twitch's primary
+                    # user identity is the gifter (unlike a single gift event,
+                    # which can separately identify its recipient and gifter).
+                    if event.event_type == "channel.subscription.community_gift" and actor_valid and broadcaster_valid:
+                        subscription_fields["gifterId"] = actor_id
+                        actor_login = event.data.get("user_login")
+                        actor_name = event.data.get("user_name")
+                        if isinstance(actor_login, str) and re.fullmatch(
+                                r"[A-Za-z0-9_]{1,25}", actor_login, flags=re.ASCII):
+                            subscription_fields["gifterName"] = actor_login
+                        if isinstance(actor_name, str) and actor_name.strip() and len(actor_name) <= 100:
+                            subscription_fields["gifter"] = actor_name
                     # The subscriber is the event actor for subscribe,
                     # resubscription-message and subscription-end records.
                     # Gift notifications identify the gifter, not a recipient,
