@@ -1,3 +1,8 @@
+## 2026-12-28 — Make reconciliation shutdown and result accounting atomic
+
+- Both successful and exceptional reconciliation publication now recheck the stop signal while holding the health lock. If disconnect wins the lock, late success or callback-cancellation exceptions are discarded without incrementing run counts, changing failure state, or notifying observers.
+- Added a coordinated regression for a Helix callback that raises after shutdown begins. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Discard in-flight reconciliation results after shutdown
 
 - The worker now rechecks its stop signal after the authoritative Helix scan and before publishing completion. If disconnect begins while that request is in flight, its late result is discarded: no completed-run count, health snapshot, or status observer event is emitted after shutdown.
