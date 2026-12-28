@@ -3451,3 +3451,8 @@
 
 - The redemption recovery worker now checks its stop fence before each independent recovery operation. If disconnect begins during overflow-history recovery, it does not launch pending-delivery retries or a Helix reconciliation pass afterward.
 - Added a focused regression for shutdown during overflow recovery. Tests added, not executed.
+
+
+## 2026-12-28 — Restore suspicious-user subscription reconciliation
+
+- Fixed the native EventSub client method declaration so the existing moderator-scoped suspicious-user reconciliation call and regression test resolve the intended `subscribe_suspicious_users` API. This restores runtime subscription setup for the feature; tests not executed in the connector-only workflow.
