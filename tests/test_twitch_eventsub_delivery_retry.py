@@ -62,7 +62,9 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
                 "schema_version": 5, "transition_count": 0, "records": [],
                 "notification_metrics": {"admitted": 0, "rejected": 1,
                                           "callback_errors": 0, "duplicates_suppressed": 0},
-                "delivery_fingerprints": [],
+                "delivery_fingerprints": [
+                    hashlib.sha256(b"delivery-terminal").hexdigest(),
+                ],
                 "pending_notification_admissions": [{
                     "delivery_id": "delivery-restart", "event": event,
                     "fingerprint": hashlib.sha256(b"delivery-restart").hexdigest(),
@@ -82,6 +84,10 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             self.assertEqual(client._connection_history_storage_status, "healthy")
             self.assertEqual(client._notification_pending_admissions["delivery-restart"],
                              (event, hashlib.sha256(b"delivery-restart").hexdigest()))
+            self.assertIn(
+                hashlib.sha256(b"delivery-terminal").hexdigest(),
+                client._notification_persisted_fingerprints,
+            )
 
     def test_pending_recovery_rejects_oversized_or_duplicate_delivery_records(self):
         import json
