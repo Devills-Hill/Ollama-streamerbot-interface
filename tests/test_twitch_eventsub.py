@@ -6387,6 +6387,38 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
         # The reader must carry the generation it captured into the final
         # admission boundary; a pre-dispatch check alone is not sufficient.
         self.assertEqual(dispatched, [])
+    def test_serve_backs_off_pending_notification_admission_retries(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: False,
+        )
+        with client._status_lock:
+            client._session_id = "session-live"
+            client._session_generation = 8
+        client._keepalive_timeout = 60
+        ticks = iter(index * 0.5 for index in range(1, 100))
+        client._clock = lambda: next(ticks)
+        retry_calls = []
+        client._retry_pending_notification_admissions = (
+            lambda **kwargs: retry_calls.append(kwargs) or 0
+        )
+        client._notification_pending_admissions["delivery-1"] = ({}, "fingerprint")
+        reads = []
+        def read(_sock):
+            reads.append(True)
+            if len(reads) >= 5:
+                client._stop.set()
+            return {"metadata": {"message_type": "session_keepalive"}}
+        client._read_json = read
+        client._handle_frame = lambda frame, **kwargs: None
+
+        client._serve(object())
+
+        self.assertEqual(len(retry_calls), 1)
+        self.assertEqual(retry_calls[0], {
+            "session_id": "session-live", "session_generation": 8,
+        })
+
     def test_serve_passes_captured_generation_into_frame_admission(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",

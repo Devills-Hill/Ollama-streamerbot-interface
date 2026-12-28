@@ -1,3 +1,9 @@
+## 2026-12-28 — EventSub notification admission retry backoff
+
+- Replaced per-reader-turn retries of explicitly rejected notification callbacks with a bounded 1–30 second exponential retry cadence.
+- Successful progress resets the cadence; a still-pending queue with no admissions backs off to reduce pressure on an overloaded runtime while preserving keepalive and subscription scheduling.
+- Added deterministic reader-loop regression coverage. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Strict pending EventSub delivery recovery accounting
 
 - The supervised reconciliation worker now treats missing, boolean, negative or malformed pending/retried counters as a failed recovery result instead of silently reporting healthy.

@@ -6090,15 +6090,25 @@ class TwitchEventSubWebSocketClient:
             session_generation = self._session_generation
         self._last_activity = self._clock()
         next_retry_check = self._clock() + 1.0
+        next_notification_retry = self._clock() + 1.0
+        notification_retry_delay = 1.0
         prefer_required = True
         while not self._stop.is_set():
             if not self._session_matches(session_id, session_generation):
                 return
             now = self._clock()
             self._retry_pending_connection_history(now)
-            self._retry_pending_notification_admissions(
-                session_id=session_id, session_generation=session_generation,
-            )
+            if now >= next_notification_retry:
+                retried_notifications = self._retry_pending_notification_admissions(
+                    session_id=session_id, session_generation=session_generation,
+                )
+                with self._notification_lock:
+                    pending_notifications = len(self._notification_pending_admissions)
+                if pending_notifications and retried_notifications <= 0:
+                    notification_retry_delay = min(30.0, notification_retry_delay * 2.0)
+                else:
+                    notification_retry_delay = 1.0
+                next_notification_retry = self._clock() + notification_retry_delay
             if now - self._last_activity > self._keepalive_timeout:
                 raise TwitchEventSubTransientError("Twitch EventSub keepalive deadline expired.")
             frame = self._read_json(sock)
