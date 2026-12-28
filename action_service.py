@@ -1538,7 +1538,14 @@ class NativeActionService:
                     return StepExecutionOutcome("Float random number configuration is invalid.")
                 if not callable(getattr(source, "random", None)):
                     return StepExecutionOutcome("Random number source is unavailable.")
-                value = source.random()
+                try:
+                    value = source.random()
+                except Exception:
+                    return StepExecutionOutcome("Random number source failed.")
+                if (isinstance(value, bool) or not isinstance(value, (int, float))
+                        or not math.isfinite(value) or not 0 <= value < 1):
+                    return StepExecutionOutcome("Random number source returned an invalid float.")
+                value = float(value)
                 context.variables.set("randomFloat", value)
                 context.variables.set("randomPercent", int(round(value * 100)))
                 if target:
@@ -1552,7 +1559,13 @@ class NativeActionService:
                 return StepExecutionOutcome("Random number configuration is invalid.")
             if not callable(getattr(source, "randint", None)):
                 return StepExecutionOutcome("Random number source is unavailable.")
-            value = source.randint(low, high)
+            try:
+                value = source.randint(low, high)
+            except Exception:
+                return StepExecutionOutcome("Random number source failed.")
+            if (isinstance(value, bool) or not isinstance(value, int)
+                    or not low <= value <= high):
+                return StepExecutionOutcome("Random number source returned an invalid integer.")
             context.variables.set("random_number", value)
             context.variables.set("randomNumber", value)
             if target:
