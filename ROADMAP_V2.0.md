@@ -6403,3 +6403,7 @@
 ### Structured Shared Chat participant identities
 - Shared Chat participant entries now retain their original flat broadcaster fields and also expose a nested `broadcaster` identity object. Each participant is validated before runtime dispatch, giving Actions a consistent identity shape for the host and every joined channel.
 - Added regression coverage for nested participant identity mapping. Test added; not executed in this remote GitHub editing session.
+
+### Shared broadcaster identity contract at the adapter boundary
+- `normalized_twitch_event_to_runtime()` now guarantees a root-level `broadcaster` identity for every native Twitch runtime event. The normalized event channel ID is authoritative; available login/display-name values are filled from EventSub fields without overwriting specialized mapped values. Malformed objects and conflicting broadcaster IDs fail closed. This centralizes the contract across event families and protects future additions from forgetting the shared identity.
+- Added regression coverage for automatic identity insertion, preservation of richer identity data, and rejection of channel/broadcaster mismatches. Tests added; not executed in this remote GitHub editing session.
