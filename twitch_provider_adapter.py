@@ -1268,13 +1268,16 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if event.event_type == STREAM_ONLINE_TYPE:
             stream_type = data.get("stream_type")
             started_at = data.get("started_at")
-            if stream_type not in {"live", "playlist", "watch_party", "premiere", "rerun"}:
+            if (
+                not isinstance(stream_type, str)
+                or stream_type not in {"live", "playlist", "watch_party", "premiere", "rerun"}
+            ):
                 raise ValueError("Normalized Twitch stream-online event has an invalid stream type.")
             if not isinstance(started_at, str) or started_at != event.occurred_at:
                 raise ValueError("Normalized Twitch stream-online event has inconsistent start time.")
             try:
                 parsed_start = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
-            except ValueError:
+            except (ValueError, AttributeError):
                 raise ValueError("Normalized Twitch stream-online event has an invalid start time.") from None
             if parsed_start.tzinfo is None or parsed_start.utcoffset() is None:
                 raise ValueError("Normalized Twitch stream-online start time must include a timezone.")
