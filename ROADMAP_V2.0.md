@@ -2981,3 +2981,5 @@
 
 - Added a focused regression that exercises the real notification frame handler: an initial callback exception is recorded as rejected/ambiguous, its delivery identity and fingerprint are remembered, and a duplicate notification is suppressed without invoking the callback again.
 - Expanded the focused test fixture with the rejection and duplicate counters required by the handler. Tests were added but not executed in this connector-only environment.
+
+- Extended the restart-recovery regression fixture to verify persisted terminal delivery fingerprints are restored into the deduplication cache after process startup.
