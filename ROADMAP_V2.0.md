@@ -6299,3 +6299,8 @@
 ### Required EventSub retry activity telemetry
 - Required chat recovery now reports `running` as active queued scheduler work, matching optional recovery telemetry. Its retry countdown remains `None` while the provider reconciliation call is already executing.
 - Added a focused diagnostics regression for the running state. Test added; not executed in this remote GitHub editing session.
+
+
+### Native Twitch required-chat recovery controls
+- The dashboard now disables the required-chat retry action when recovery is already scheduled, manually queued, or running, and displays the matching state. Blocked/exhausted retries remain manually actionable.
+- Added a dashboard contract regression for active required-chat scheduler states. Test added; not executed in this remote GitHub editing session.
