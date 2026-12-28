@@ -3649,6 +3649,7 @@ class TwitchEventSubWebSocketClient:
                 if retry_clock < self._next_history_storage_retry:
                     return
             temporary = None
+            temporary_descriptor = None
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 if path.is_symlink():
@@ -3682,10 +3683,13 @@ class TwitchEventSubWebSocketClient:
                 encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
                 if len(encoded) > 65536:
                     raise ValueError("file_too_large")
-                fd, temporary = tempfile.mkstemp(prefix=".twitch-eventsub-history-", suffix=".tmp", dir=str(path.parent))
+                temporary_descriptor, temporary = tempfile.mkstemp(
+                    prefix=".twitch-eventsub-history-", suffix=".tmp", dir=str(path.parent))
                 if hasattr(os, "fchmod"):
-                    os.fchmod(fd, 0o600)
-                with os.fdopen(fd, "wb") as stream:
+                    os.fchmod(temporary_descriptor, 0o600)
+                stream = os.fdopen(temporary_descriptor, "wb")
+                temporary_descriptor = None  # Ownership transferred to the file object.
+                with stream:
                     stream.write(encoded)
                     stream.flush()
                     os.fsync(stream.fileno())
@@ -3715,6 +3719,11 @@ class TwitchEventSubWebSocketClient:
                     else type(exc).__name__
                 )
             finally:
+                if temporary_descriptor is not None:
+                    try:
+                        os.close(temporary_descriptor)
+                    except OSError:
+                        pass
                 if temporary is not None:
                     try:
                         os.unlink(temporary)
