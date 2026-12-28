@@ -224,8 +224,8 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             "twitch_moderation_oauth_disconnected", "twitch_oauth_callback_failed",
             "twitch_credentials_updated",
         )
-        with tempfile.TemporaryDirectory() as directory, \\
-             patch.object(webapp, "DATA_DIR", Path(directory)), \\
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
              patch.object(webapp, "AUDIT_FILE", Path(directory) / "audit.jsonl"):
             for event in events:
                 with self.subTest(event=event):
@@ -266,8 +266,8 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                 "expires_at": 2000, "scopes": ["user:read:chat", "user:write:chat"],
                 "user_id": "123", "login": "botlogin",
             })
-            with patch.object(webapp, "DATA_DIR", data_dir), \\
-                 patch.object(webapp, "TWITCH_USER_OAUTH", oauth), \\
+            with patch.object(webapp, "DATA_DIR", data_dir), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH", oauth), \
                  patch.object(webapp, "append_audit_event"):
                 disconnect_status, payload, _ = self.request(
                     "/api/v1/twitch/oauth/disconnect", method="POST", body={}
@@ -299,10 +299,10 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                 "user_id": "123", "login": "botlogin",
             })
             transactions = TwitchOAuthTransactionStore(data_dir)
-            with patch.object(webapp, "DATA_DIR", data_dir), \\
-                 patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \\
-                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", transactions), \\
-                 patch.object(webapp, "TWITCH_USER_OAUTH", oauth), \\
+            with patch.object(webapp, "DATA_DIR", data_dir), \
+                 patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", transactions), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH", oauth), \
                  patch.object(webapp, "append_audit_event"):
                 disconnect_status, disconnected, _ = self.request(
                     "/api/v1/twitch/oauth/disconnect", method="POST", body={}
@@ -350,10 +350,10 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             )
             credentials.chmod(0o600)
             transactions = TwitchOAuthTransactionStore(data_dir)
-            with patch.object(webapp, "DATA_DIR", data_dir), \\
-                 patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \\
-                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", transactions), \\
-                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \\
+            with patch.object(webapp, "DATA_DIR", data_dir), \
+                 patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", transactions), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
                  patch.object(webapp, "append_audit_event"):
                 oauth.authorization_url.return_value = (
                     "https://id.twitch.tv/oauth2/authorize?client_id=client-id"
@@ -408,13 +408,13 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                 oauth.authorization_url.return_value = (
                     "https://id.twitch.tv/oauth2/authorize?client_id=client-id"
                 )
-                with self.subTest(path=path), \\
-                     patch.object(webapp, "DATA_DIR", data_dir), \\
-                     patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \\
-                     patch.object(webapp, client_name, oauth), \\
+                with self.subTest(path=path), \
+                     patch.object(webapp, "DATA_DIR", data_dir), \
+                     patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \
+                     patch.object(webapp, client_name, oauth), \
                      patch.object(webapp, transactions_name, TwitchOAuthTransactionStore(
                          data_dir, prefix="test-" + client_name.lower() + "-"
-                     )), \\
+                     )), \
                      patch.object(webapp, "append_audit_event"):
                     status, payload, _ = self.request(
                         path, method="POST", body={},
@@ -434,10 +434,10 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             )
             credentials.chmod(0o600)
             transactions = TwitchOAuthTransactionStore(data_dir)
-            with patch.object(webapp, "DATA_DIR", data_dir), \\
-                 patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", "https://localhost/api/v1/twitch/oauth/callback"), \\
-                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", transactions), \\
-                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \\
+            with patch.object(webapp, "DATA_DIR", data_dir), \
+                 patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", "https://localhost/api/v1/twitch/oauth/callback"), \
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", transactions), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
                  patch.object(webapp, "append_audit_event"):
                 oauth.authorization_url.return_value = "https://id.twitch.tv/oauth2/authorize?client_id=client-id"
                 opener = urllib.request.build_opener(
