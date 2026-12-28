@@ -3440,6 +3440,15 @@ class TwitchEventSubWebSocketClient:
                         or not 0 <= timestamp <= 2**31 - 1):
                     raise ValueError("invalid_document")
                 validated_overflow_first_seen[event_type] = timestamp
+            # Overflow windows are recorded as a pair: first-seen is set
+            # once and last-seen is updated for every subsequent overflow.
+            # Mismatched keys or reversed timestamps indicate a torn/corrupt
+            # snapshot and must not be restored as plausible telemetry.
+            if set(validated_overflow_first_seen) != set(validated_overflow_last_seen):
+                raise ValueError("invalid_document")
+            if any(validated_overflow_first_seen[key] > validated_overflow_last_seen[key]
+                   for key in validated_overflow_first_seen):
+                raise ValueError("invalid_document")
             recovery_progress = document.get("redemption_recovery_progress", {}) if schema_version >= 7 else {}
             if type(recovery_progress) is not dict or len(recovery_progress) > 20:
                 raise ValueError("invalid_document")
