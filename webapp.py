@@ -2066,12 +2066,18 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "filename", "sha256", "preview_id", "active_sha256",
         "backup_filename", "backup_sha256", "candidate_filename",
         "candidate_sha256", "outcome", "error_category", "replayed",
+        "changed_keys", "reset_keys", "keys",
     }
     if (not isinstance(safe_metadata, dict) or len(safe_metadata) > 12
             or set(safe_metadata) - allowed_audit_metadata):
         raise ValueError("Audit metadata must be a small allowlisted object.")
     for key, value in safe_metadata.items():
-        if key == "replayed":
+        if key in {"changed_keys", "reset_keys", "keys"}:
+            if (not isinstance(value, list) or len(value) > 12
+                    or any(not isinstance(item, str) or item not in SAFE_SETTINGS for item in value)
+                    or len(set(value)) != len(value)):
+                raise ValueError("Audit setting-key metadata is invalid.")
+        elif key == "replayed":
             if value is not False:
                 raise ValueError("Audit replay marker must be false.")
         elif not isinstance(value, str) or not 1 <= len(value) <= 160:
