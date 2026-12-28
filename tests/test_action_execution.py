@@ -76,6 +76,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         engine = ActionExecutionEngine(registry)
         corruptions = (
             lambda budget: setattr(budget, "deadline", float("nan")),
+            lambda budget: setattr(budget, "deadline", 10 ** 10000),
             lambda budget: setattr(budget, "max_steps", True),
             lambda budget: setattr(budget, "max_depth", 0),
             lambda budget: budget.counter.__setitem__(0, -1),
