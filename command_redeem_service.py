@@ -683,17 +683,17 @@ class NativeDispatchService:
         """Resolve a reward using its stable Twitch reward-definition ID."""
         if not _valid_delivery_identity(provider_delivery_id):
             return False, "delivery_identity_missing"
-        if not isinstance(reward, dict):
+        if type(reward) is not dict:
             return False, "invalid_reward"
         reward_id = reward.get("id")
-        if not isinstance(reward_id, str) or not re.fullmatch(r"[0-9]{1,64}", reward_id):
+        if type(reward_id) is not str or not re.fullmatch(r"[0-9]{1,64}", reward_id):
             return False, "reward_identity_missing"
         # This service is a domain boundary and must not rely solely on an
         # upstream adapter having validated the reward. Keep the reward fields
         # typed and bounded before they enter templates, AI context or history.
         reward_title = reward.get("title")
         reward_cost = reward.get("cost")
-        if (not isinstance(reward_title, str) or not reward_title.strip()
+        if (type(reward_title) is not str or not reward_title.strip()
                 or len(reward_title) > 300
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in reward_title)):
@@ -786,7 +786,7 @@ class NativeDispatchService:
         reward_id = reward.get("id")
         if not isinstance(reward_id, str) or not re.fullmatch(r"[0-9]{1,64}", reward_id):
             return False, "reward_identity_missing"
-        if not isinstance(context, dict):
+        if type(context) is not dict:
             return False, "invalid_context"
         broadcaster_id = context.get("channel")
         redemption_id = context.get("provider_redemption_id")
