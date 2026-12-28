@@ -5546,3 +5546,8 @@
 - Native Twitch health panel now displays pending/recovered/failed redemption delivery counts, timestamps and safe failure categories.
 - Added a guarded dashboard retry control backed by the new recovery API. Storage-unavailable pending counts no longer invalidate the entire health panel.
 - JavaScript syntax and browser tests not executed in this remote editing session.
+
+### Twitch redemption recovery endpoint coverage
+- Added authenticated API integration coverage for successful retry, aggregate audit metadata, rejection of extra fields, and disconnected-adapter behavior.
+- Added dashboard contract coverage for diagnostics rendering, retry request shape and response validation.
+- Tests added, not executed.
