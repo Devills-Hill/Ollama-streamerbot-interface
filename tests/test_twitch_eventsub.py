@@ -9123,6 +9123,32 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         })
         self.assertEqual(client._required_chat_recovery_history, [])
 
+    def test_stale_required_chat_auth_failure_does_not_escape_worker(self):
+        client = self._client(lambda: 100.0)
+        client.required_subscription_status = {
+            "status": "unavailable", "reason": "replacement-session-state",
+        }
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        def replace_then_fail(*_args, **_kwargs):
+            with client._status_lock:
+                client._session_id = "replacement-session"
+                client._session_generation += 1
+            raise TwitchEventSubAuthenticationError("retired session auth failure")
+        client.subscription_client = type(
+            "SubscriptionClient", (), {"reconcile_subscriptions": staticmethod(replace_then_fail)}
+        )()
+        client._retry_required_chat_subscription()
+        self.assertEqual(client.required_subscription_status, {
+            "status": "unavailable", "reason": "replacement-session-state",
+        })
+        self.assertEqual(client._required_chat_recovery_history, [])
+
     def test_stale_required_chat_auth_failure_cannot_block_replacement_claim(self):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {"status": "unavailable", "reason": "temporary"}
