@@ -4757,8 +4757,10 @@ class TwitchEventSubWebSocketClient:
         # and connect(). enable_multithread is a constructor option, so passing
         # it here leaks into connect() and raises TypeError. The library's
         # default already enables multithread support.
-        sock = factory(url, timeout=EVENTSUB_CONNECT_TIMEOUT_SECONDS,
-                       suppress_origin=True)
+        # Keep the handshake portable across websocket-client releases.
+        # Twitch EventSub does not require a custom Origin header, and this
+        # optional keyword is forwarded through connect() by create_connection.
+        sock = factory(url, timeout=EVENTSUB_CONNECT_TIMEOUT_SECONDS)
         set_timeout = getattr(sock, "settimeout", None)
         if callable(set_timeout):
             set_timeout(EVENTSUB_READ_TIMEOUT_SECONDS)
