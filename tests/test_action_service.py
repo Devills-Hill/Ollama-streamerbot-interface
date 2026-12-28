@@ -1266,6 +1266,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 self.assertEqual(len(sent), 1)
                 self.assertEqual(sent[0].message, "Thanks Ada!")
                 self.assertEqual(sent[0].reply_parent_message_id, "original-chat-42")
+                self.assertEqual(sent[0].reply_channel_id, "123456")
             finally:
                 service.shutdown()
 
@@ -3127,6 +3128,7 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
                 ), threading.Event())
                 self.assertTrue(valid.has_result)
                 self.assertEqual(calls[0].reply_parent_message_id, "parent-1")
+                self.assertEqual(calls[0].reply_channel_id, "123456")
 
                 invalid_cases = [
                     {**base, "provider": "youtube"},
