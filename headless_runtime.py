@@ -2045,9 +2045,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "inventing facts. Maximum 400 characters.\n"
                 "Creator instructions (trusted configuration):\n"
                 + str(profile.get("prompt", ""))[:8000]
-                "Creator instructions (trusted configuration):
-"
-                + str(profile.get("prompt", ""))[:8000]
             )
             options = {
                 "temperature": settings.get("temperature", 0.75),
