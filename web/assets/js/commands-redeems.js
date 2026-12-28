@@ -121,7 +121,10 @@ function renderList(){
   const readiness=profileReadiness.find(d=>d.kind===item.kind&&d.profile_id===item.id);
   const readinessLabel=readiness?" · readiness: "+readiness.status:"";
   const outcomeLabels={output_blocked:"Output blocked",dispatched_to_handler:"Dispatched",handler_failed:"Handler failed",rng_failed:"RNG failed",rng_unavailable:"RNG unavailable",suppressed:"Suppressed",queue_full:"Queue full",duplicate:"Duplicate",invalid_profile:"Invalid profile",unmatched_or_ambiguous:"Unmatched / ambiguous"};
-  const diagnosticLabel=diagnostic?" · "+diagnostic.dispatched+" dispatched / "+(Number.isSafeInteger(diagnostic.output_blocked)?diagnostic.output_blocked:0)+" output blocked / "+diagnostic.suppressed+" suppressed / "+diagnostic.failed+" failed · last: "+(outcomeLabels[diagnostic.last_outcome]||diagnostic.last_outcome):" · no runtime activity";
+  const retrySafetyLabels={safe_after_repair:"safe to retry after repair",manual_review:"manual review before retry",not_applicable:"no retry required"};
+  const retrySafety=diagnostic&&Object.prototype.hasOwnProperty.call(retrySafetyLabels,diagnostic.retry_safety)
+   ?retrySafetyLabels[diagnostic.retry_safety]:"retry safety unknown";
+  const diagnosticLabel=diagnostic?" · "+diagnostic.dispatched+" dispatched / "+(Number.isSafeInteger(diagnostic.output_blocked)?diagnostic.output_blocked:0)+" output blocked / "+diagnostic.suppressed+" suppressed / "+diagnostic.failed+" failed · last: "+(outcomeLabels[diagnostic.last_outcome]||diagnostic.last_outcome)+" · "+retrySafety:" · no runtime activity";
   if(diagnostic&&typeof diagnostic.last_outcome_guidance==="string"){
    button.title=diagnostic.last_outcome_guidance.slice(0,320);
   }
