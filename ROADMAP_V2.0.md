@@ -5597,3 +5597,8 @@
 ### Twitch OAuth audit allowlist repair
 - Added the bot, broadcaster and moderator OAuth lifecycle events (initiate, connect, denial, disconnect), callback failures and credential updates to the existing strict audit-event allowlist.
 - Added a focused integration regression test that writes every supported OAuth audit event through the real audit writer. Tests not executed in this remote editing session.
+
+
+### EventSub retry telemetry dashboard contract tests
+- Extended the focused dashboard contract tests to assert all six retry telemetry fields are rendered and that retry counters, outcome values and timestamps are validated before use.
+- Tests were added but not executed in this remote GitHub editing session.
