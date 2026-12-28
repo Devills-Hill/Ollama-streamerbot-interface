@@ -179,9 +179,13 @@ class NativeTwitchShoutoutMappingTests(unittest.TestCase):
                 normalized_twitch_event_to_runtime(self.make_event(count))
 
     def test_shoutout_validates_optional_cooldown_timestamps(self):
-        valid = self.make_event(cooldown_ends_at="2026-12-27T05:05:00Z")
-        mapped = normalized_twitch_event_to_runtime(valid)
-        self.assertEqual(mapped["data"]["cooldown_ends_at"], "2026-12-27T05:05:00Z")
+        for timestamp in ("2026-12-27T05:05:00Z", "2026-12-27T05:05:00.123Z",
+                          "2026-12-27T05:05:00+01:00"):
+            with self.subTest(timestamp=timestamp):
+                mapped = normalized_twitch_event_to_runtime(
+                    self.make_event(cooldown_ends_at=timestamp)
+                )
+                self.assertEqual(mapped["data"]["cooldown_ends_at"], timestamp)
         for value in ("invalid", "2026-12-27T04:59:59Z", "2026-12-27T05:05:00"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 normalized_twitch_event_to_runtime(self.make_event(cooldown_ends_at=value))
