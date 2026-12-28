@@ -4392,6 +4392,27 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             with patch("twitch_eventsub.time.monotonic", return_value=10.1):
                 self.assertFalse(client._retry_pending_connection_history(999999.0))
 
+    def test_history_persist_closes_temp_descriptor_when_chmod_fails(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            created = []
+            original_mkstemp = tempfile.mkstemp
+            def tracked_mkstemp(*args, **kwargs):
+                descriptor, name = original_mkstemp(*args, **kwargs)
+                created.append(descriptor)
+                return descriptor, name
+            with patch("twitch_eventsub.tempfile.mkstemp", side_effect=tracked_mkstemp):
+                with patch("twitch_eventsub.os.fchmod", side_effect=OSError("chmod failed")):
+                    client._persist_connection_history(force=True)
+            self.assertEqual(len(created), 1)
+            with self.assertRaises(OSError):
+                os.fstat(created[0])
+            self.assertTrue(client._connection_history_storage_dirty)
+
     def test_failed_history_retry_keeps_bounded_retry_deadline(self):
         import tempfile
         from pathlib import Path
