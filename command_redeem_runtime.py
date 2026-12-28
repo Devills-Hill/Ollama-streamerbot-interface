@@ -51,7 +51,7 @@ class DispatchGate:
         # This is a public policy boundary, not merely an internal helper:
         # malformed values must be rejected before set membership or string
         # operations can invoke hostile/unhashable objects.
-        if not isinstance(profile, dict):
+        if type(profile) is not dict:
             return None
         kind, profile_id = profile.get("kind"), profile.get("id")
         if type(kind) is not str or kind not in {"command", "redeem"}:
@@ -82,7 +82,9 @@ class DispatchGate:
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
                 now: float | None = None) -> tuple[bool, str, object | None]:
         """Reserve throttling capacity; caller must commit or release the token."""
-        if not isinstance(profile, dict) or not isinstance(context, dict):
+        if type(profile) is not dict:
+            return False, "invalid_profile", None
+        if type(context) is not dict:
             return False, "invalid_context", None
         if profile.get("enabled") is not True:
             return False, "disabled", None
