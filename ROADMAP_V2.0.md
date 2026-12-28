@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce strict native action Delay configuration
+
+- The native Delay executor now rejects non-mapping configuration and unknown fields instead of silently ignoring misspelled or unsupported options. Existing millisecond bounds, random-range validation, cancellation and shared execution-deadline behavior remain intact.
+- Added focused regression coverage for unknown fields and malformed random flags. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Distinguish unverified Twitch moderator authorization
 
 - Native moderation capability reporting now uses tri-state authorization semantics. A missing grant/scope or incomplete client is unsupported; unreadable or malformed moderator-grant metadata is unknown; only a verified connected moderator grant plus callable timeout/ban/unban operations is supported.
