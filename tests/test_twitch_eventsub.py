@@ -838,6 +838,18 @@ class TwitchEventSubTests(unittest.TestCase):
             }},
         }
 
+    def test_cheer_rejects_non_rfc3339_timestamp(self):
+        frame = {
+            "metadata": {"message_id": "cheer-1", "message_type": "notification",
+                         "subscription_type": "channel.cheer", "subscription_version": "beta",
+                         "message_timestamp": "20261227T120500Z"},
+            "payload": {"event": {"broadcaster_user_id": "123", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "is_anonymous": False, "user_id": "456",
+                "user_login": "viewer", "user_name": "Viewer", "message": "great stream", "bits": 250}},
+        }
+        with self.assertRaises(TwitchEventSubError):
+            normalize_cheer_notification(frame, broadcaster_user_id="123")
+
     def test_cheer_notification_validates_anonymous_and_named_cheers(self):
         frame = {
             "metadata": {"message_id": "cheer-1", "message_type": "notification",
