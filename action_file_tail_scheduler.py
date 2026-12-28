@@ -152,6 +152,36 @@ class NativeActionFileTailScheduler:
                     "File-tail scheduler iteration failed (%s).", type(exc).__name__
                 )
 
+    @staticmethod
+    def _trigger_is_current(snapshot: Any, action_id: str, trigger_id: str, path: str) -> bool:
+        """Confirm a file-tail trigger remains enabled and unchanged before admission."""
+        if not isinstance(snapshot, Mapping):
+            return False
+        actions = snapshot.get("actions")
+        if not isinstance(actions, list):
+            return False
+        for action in actions:
+            if not isinstance(action, Mapping) or action.get("id") != action_id:
+                continue
+            options = action.get("options", {})
+            if action.get("enabled") is not True or not isinstance(options, Mapping) or options.get("enabled") is not True:
+                return False
+            triggers = action.get("triggers")
+            if not isinstance(triggers, list):
+                return False
+            for trigger in triggers:
+                if not isinstance(trigger, Mapping) or trigger.get("id") != trigger_id:
+                    continue
+                config = trigger.get("config", {})
+                return (
+                    trigger.get("type") == "file.tail"
+                    and trigger.get("enabled") is True
+                    and isinstance(config, Mapping)
+                    and config.get("path") == path
+                )
+            return False
+        return False
+
     def _tick(self) -> None:
         with self._tick_lock:
             with self._lock:
@@ -281,6 +311,15 @@ class NativeActionFileTailScheduler:
                                 # Stop cannot retire this generation between the
                                 # final check and insertion into the runtime queue.
                                 with self._admission_lock:
+                                    with self._lock:
+                                        current = (generation == self._generation
+                                                   and not self._stop.is_set())
+                                    if not current:
+                                        break
+                                    latest = self.definitions.snapshot()
+                                    if not self._trigger_is_current(
+                                            latest, action_id, trigger_id, config.get("path")):
+                                        break
                                     with self._lock:
                                         current = (generation == self._generation
                                                    and not self._stop.is_set())
