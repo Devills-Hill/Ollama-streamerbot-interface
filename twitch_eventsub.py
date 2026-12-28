@@ -5941,7 +5941,10 @@ class TwitchEventSubWebSocketClient:
                 :self._notification_pending_admission_batch_size]
             for delivery_key, (event, fingerprint) in pending_batch:
                 try:
-                    admitted = self.on_event(event)
+                    # Consumer code receives a disposable copy. The queued
+                    # payload remains immutable across explicit rejections.
+                    callback_event = copy.deepcopy(event)
+                    admitted = self.on_event(callback_event)
                 except Exception:
                     # Exceptions have ambiguous side effects; never retry them.
                     self._notification_pending_admissions.pop(delivery_key, None)
