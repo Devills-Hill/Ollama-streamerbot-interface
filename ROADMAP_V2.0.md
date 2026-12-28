@@ -2,603 +2,2914 @@
 
 - Corrected the accidentally concatenated `points.user_multiplier.get` validation and `points.user_multiplier.set` branch in `action_definitions.py`. The malformed statement prevented Python from importing the action-definition module, so the backend exited before startup. Remote GitHub edit only; Python compilation and runtime tests have not yet been executed.
 
-## 2026-12-28 — Fix membership conflict startup import
-
-- Defined the dedicated `MembershipConflict` exception as a `ValueError` subclass and raised it for optimistic revision conflicts, matching the web API's existing HTTP 409 handler. Added a focused regression test asserting the exception type and that a rejected update leaves persisted membership state unchanged. Remote GitHub edit only; tests not executed in this session.
-
-## 2026-12-28 — Add dedicated Twitch Gift Subscription and Gift Bomb triggers
-
-- Added a Gift Subscription trigger for the recipient-side `channel.subscribe` event, requiring Twitch's `is_gift=true` and allowing recipient/tier filters. Added a separate Gift Bomb trigger for the gifter-side `channel.subscription.gift` batch event, requiring `total >= 2` and supporting gifter/tier/count filters. This keeps individual recipient alerts separate from the batch gifter event and does not invent a new EventSub subscription type. Added focused definition and routing tests; not yet executed.
-
-## 2026-12-28 — Persist Twitch subscription notice participant filters
-
-- Closed the same config/editor gap for Chat Notification triggers: tier, gift/upgrade flags, upgrade type, subscriber identity and gifter identity can now be saved and validated. Runtime matching already resolves subscriber and gifter from Twitch's structured notice payload; the editor now exposes the corresponding ID/login controls. Added validation and role-separation tests; not yet executed.
-
-## 2026-12-28 — Complete Twitch subscription recipient and gifter filters
-
-- Made the Subscription trigger's recipient/subscriber/gifter identity filters persistable and validated, rather than only being recognized by the runtime router. Added editor fields for recipient and gifter ID/login, and ensured explicit normalized gifter identity takes precedence over generic user identity on gift-batch events. Gift-batch counts remain sourced from `channel.subscription.gift.total`; recipients are matched only when the event actually carries their identity. Focused tests added; not yet executed.
-
-## 2026-12-28 — Enforce selected Twitch subscription event types
-
-- Fixed a routing gap: Subscription trigger event-type selections were validated and displayed but did not constrain runtime matching. The router now rejects events outside the configured selection; added positive and mismatch coverage for each supported subscription variant.
-
-## 2026-12-28 — Expose all native Twitch subscription event variants
-
-- Expanded the Subscription trigger's validated event-type selector to include community gift batches (Gift Bomb), gifted-subscription upgrades, and Prime upgrades. These were already normalized and routed but were missing from persisted-config validation and the editor, making them inaccessible through the normal workflow. Added focused validation coverage; tests not yet executed.
-
-## 2026-12-28 — Add Twitch subscription notice subtype filters
-
-- Added validated multi-select notice filters to the native Chat Notification trigger for standard/community gifts, paid and Prime upgrades, Pay It Forward, and Shared Chat equivalents. Filters use Twitch's actual `notice_type` values and remain channel-notification events rather than inventing unsupported EventSub subscription types. Focused routing tests added; not yet executed.
-
-## 2026-12-28 — Correct Twitch gifted-sub routing and add gift-batch filters
-
-- Treats the `is_gift` flag on `channel.subscribe` as the authoritative distinction between self-subscribed and gifted recipient events. Adds bounded minimum/maximum gift-batch filters using EventSub's `total` field, with fail-closed behavior on non-gift events. Exposes both filters in the native Subscription trigger editor. Focused tests added; not yet executed.
-
-## 2026-12-28 — Add keyboard sub-action reordering
-
-- Reorderable sub-action headings now support Arrow Up and Arrow Down, announce the move in the status area, and restore focus to the moved step after rerender. Existing pointer drag and move controls remain available. Static source verification only; browser keyboard interaction was not run.
-
-## 2026-12-28 — Keep latest-subscriber parity gated on a reliable ordering contract
-
-- Deferred the legacy latest-subscriber action: Twitch's current Get Broadcaster Subscriptions reference documents pagination and totals but does not promise chronological ordering. The Helix response cannot safely identify the latest subscriber, so no misleading action is exposed. Also corrected the recent-subscriber page-size validation message. No tests were run in this remote editing session.
-
-## 2026-12-28 — Improve sub-action workflow hierarchy and keyboard focus
-
-- Added semantic workflow-row and reorder-handle classes, clearer handle presentation, visible focus-within treatment, and a keyboard-visible focus outline while preserving drag/drop and move-button behavior. No browser interaction tests were run in this remote editing session.
-
-## 2026-12-28 — Add focused sub-action configuration panels
-
-- Moved each sub-action's type-specific settings into a collapsible Configure panel while keeping ordering, enablement, selection, duplication and delete controls visible in the workflow row. Nested group/condition branches remain in the workflow and existing configuration Apply handlers are retained. Added compact responsive field styling. Browser interaction and regression tests have not been run in this remote GitHub editing session.
-
-## 2026-12-28 — Align native Actions workbench with Streamer.bot layout
-
-- Reworked the Actions editor into the familiar two-pane arrangement: grouped Actions list on the left, with Triggers above Sub-Actions in the right work area. Existing control IDs and event wiring are preserved; the sub-action catalogue remains in the Sub-Actions pane. This is a layout milestone only; browser rendering and responsive behavior have not yet been exercised.
-
-## 2026-12-28 — Enforce replay fixture account boundaries
-
-- Added a regression proving the offline HeadlessRuntime replay rejects a normalized event whose account identity differs from the fake adapter's verified Twitch account. This guards the production account-scope intake check as well as the harness repair. Tests remain unexecuted pending an exact-HEAD local environment.
-
-## 2026-12-28 — Repair native runtime replay identity setup
-
-- The HeadlessRuntime replay harness installed a fake adapter with only a connected flag, while production normalized-event intake requires a verified `ProviderIdentity`. The harness now supplies an explicit Twitch account identity, and replay fixtures declare the matching account scope rather than relying on channel inference. The unsupported-event fixture also carries valid account scope so it reaches the intended unsupported-type rejection path. This repairs the P1 replay harness; tests have not been executed in this remote editing session.
-
-## 2026-12-28 — Preserve author metadata in normalized action contexts
-
-- Narrowed credential-key filtering so the generic `auth` substring no longer removes legitimate `author_id` and `author_name` event fields. Explicit authentication/authorization key forms remain filtered. Added regression assertions to the recursive event-sanitization test; tests not executed in this remote GitHub editing session.
-
-## 2026-12-28 — Open membership state without symlink-following races
-
-- Membership startup and refresh now open the state file with `O_NOFOLLOW` where supported, validate the opened descriptor with `fstat`, and read a bounded payload from that same descriptor. This removes the prior separate path-check/stat/read window and rejects non-regular or overly permissive files. Existing symlink regression retained; tests not executed in this remote GitHub editing session.
-
-## 2026-12-28 — Preserve membership commit state after directory fsync errors
-
-- Once the atomic membership-file replacement succeeds, a later directory-fsync error is now reported as a durability warning rather than a false transaction failure. The in-memory revision is advanced to match the visible persisted state, avoiding a misleading rollback and subsequent overwrite. Added a regression for the post-replace failure boundary. Test added, not executed in this remote GitHub editing session.
-
-## 2026-12-28 — Serialize membership updates across processes
-
-- Membership mutations now acquire a private OS-level lock file and reload the latest persisted state before checking revisions or applying changes. Independent runtime instances can no longer silently overwrite each other's updates; stale expected revisions fail against the on-disk revision. Added a two-instance regression. Test added, not executed in this remote GitHub editing session.
-
-## 2026-12-28 — Close membership temporary-file descriptor leaks
-
-- Membership persistence now retains ownership of the temporary descriptor until `os.fdopen` succeeds, closing it on permission-setting or file-object setup failures before unlinking the temporary file. Added a regression for permission-setting failure. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Validate persisted membership group names
-
-- Membership-store loading now enforces the same bounded, normalized group-name contract as writes and rejects case-insensitive duplicate names in persisted state. Added a corrupt-store regression. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Reject boolean membership schema versions
-
-- Tightened membership-store startup validation to require an exact integer schema version; JSON `true` no longer passes as version `1` through Python's boolean/integer equality. Added a corrupt-store regression. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Enforce membership revisions on no-op mutations
-
-- Membership add/remove/rename/delete/clear operations now validate the caller's expected revision before returning a no-op result. Stale clients can no longer mistake an unchanged duplicate/not-found/already-named/empty result for a successful check against the current state. Added focused regression coverage. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Correct JSON Pointer root replacement semantics
-
-- Fixed root replacement to accept any existing JSON value, including scalars, while continuing to require object/array values for non-root traversal. Root deletion remains explicitly rejected. Added scalar-root regression coverage.
-- Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Support the JSON Pointer document root
-
-- Native JSON path operations now recognize the RFC 6901 empty pointer as the document root: Get Path reads the whole source and Set Path replaces the target value without mutating the source. Delete Path rejects root deletion explicitly. Added focused regression coverage.
-- Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Numeric-leading execution interpolation names
-
-- Aligned template token parsing with the execution scope's accepted variable/argument names: tokens such as `${123viewer}` and `${7score}` now resolve instead of being silently left uninterpolated. Added a focused regression test.
-- Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Enforce canonical array indexes in dotted event paths
-
-- Shared execution-value resolution now rejects leading-zero and signed array indexes (for example `01` and `+1`), matching the native Core object-path contract and avoiding multiple textual paths resolving to the same array element. Added focused regression coverage for valid and invalid forms.
-- Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Keep Core reference discovery retryable
-
-- Corrected the documentation browser's first-open failure path: a failed category discovery or initial search now clears its lazy-load marker, so closing and reopening the panel retries instead of leaving the browser permanently stuck in an error state.
-- Added a focused dashboard source-contract regression. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Add category filtering to the Core reference browser
-
-- The Native Actions documentation browser now discovers the bounded Core catalogue's available categories on first open, exposes an accessible category selector, and combines category filtering with text search through the existing validated API. Entries remain explicitly reference-only and cannot be inserted into workflows.
-- Extended the dashboard contract test for the category selector, API parameter and change handling. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Fail closed on malformed Guest Star layout values
-
-- Native Twitch Guest Star settings mapping now validates `group_layout` as an exact plain string before set membership. JSON arrays/objects previously raised an uncaught `TypeError` instead of the mapper's documented validation `ValueError`; malformed layouts now fail closed consistently.
-- Added regression coverage for list, mapping and list-containing layout values. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Align EventSub persistence concurrency regression with schema v8
-
-- The concurrent history-write test was still asserting schema v4 even though the persisted document now writes schema v8 and the loader validates v8-only recovery sections. Updated the assertion to verify the current durable format, preventing a guaranteed stale expectation from obscuring the concurrency test.
-- Test updated, not executed in this remote editing session.
-
-## 2026-12-28 — Close EventSub temporary-file descriptor leaks
-
-- Persistence now explicitly retains ownership of the `mkstemp` descriptor until `os.fdopen` succeeds. If permission-setting or file-object creation fails, the descriptor is closed in the cleanup path before the temporary file is unlinked; successful handoff transfers ownership exactly once.
-- Added a regression simulating `fchmod` failure and verifying the descriptor is closed and storage remains dirty. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Correct bounded-read race regression
-
-- Adjusted the history-file bounded-read test to simulate a file growing after its initial `fstat` size check. The test now reaches and verifies the 65,537-byte read cap despite the early oversized-file rejection path, covering the intended time-of-check/time-of-use race.
-- Test updated, not executed in this remote editing session.
-
-## 2026-12-28 — Harden EventSub history file opening
-
-- Replaced the check-then-open history read with descriptor-based opening using `O_NOFOLLOW` where supported, non-blocking mode, and `fstat` regular-file validation. This closes the final-component symlink race and prevents a FIFO/device path from hanging the provider during startup. The 64 KiB cap is checked before and during the bounded read.
-- Updated the bounded-read regression and added a named-pipe rejection test. Tests added/updated, not executed in this remote editing session.
-
-## 2026-12-28 — Bound EventSub history reads and serialization failures
-
-- Durable history loading now reads at most 65,537 bytes before rejecting files above the 64 KiB limit, avoiding full allocation of oversized files before validation.
-- Persistence now catches recursion exhaustion from deeply nested in-memory event data and records a degraded storage state rather than allowing a serialization exception to escape the EventSub worker.
-- Added a regression proving the loader requests only the bounded read size. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Align EventSub persistence retry clocks
-
-- Fixed a clock-domain mismatch: persistence failures schedule retry deadlines using `time.monotonic()`, but the live retry loop previously compared them with the injectable host clock. Retry checks now sample the same monotonic clock as deadline creation, so arbitrary host clock epochs cannot suppress retries or trigger them early.
-- Updated success/failure retry tests to control the monotonic clock and deliberately use unrelated host-clock values. Tests updated, not executed in this remote editing session.
-
-## 2026-12-28 — Report EventSub checkpoint durability accurately
-
-- The redemption recovery checkpoint setter now distinguishes an accepted in-memory checkpoint from a durable write. It returns `False` when a configured history store remains dirty after persistence (while retaining the valid in-memory checkpoint for runtime continuity); memory-only operation without a configured path still returns `True`.
-- Added a persistence-failure regression that simulates atomic replace failure and verifies degraded storage while preserving the in-memory checkpoint. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Harden live EventSub redemption checkpoint writes
-
-- Applied the same exact-type and safe-integer bounds to the public checkpoint setter as startup restoration. Reward IDs and cursors must be plain strings, progress must be a plain dictionary, and first/last timestamps must be plain bounded integers with a valid ordered window. This prevents invalid state from being written only to fail on the next restart.
-- Added setter regressions for custom subclasses, booleans, and oversized integer timestamps. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Validate EventSub overflow telemetry window consistency
-
-- Startup now requires first-seen and last-seen overflow maps to contain identical event-type keys and each first timestamp to be no later than its last timestamp. Runtime updates maintain these paired invariants (`setdefault` for first-seen, update for last-seen), so mismatches indicate a corrupt or torn persisted snapshot.
-- Added tests for missing map counterparts and reversed time windows. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Normalize EventSub parser recursion diagnostics
-
-- Deeply nested persisted JSON now reports the stable `invalid_document` storage error instead of exposing Python's `RecursionError` implementation detail. Startup remains fail-closed and the storage state remains degraded.
-- Updated the nested-document regression to assert the stable public diagnostic. Test added/updated, not executed in this remote editing session.
-
-## 2026-12-28 — Handle deeply nested EventSub history JSON safely
-
-- The durable-history loader now treats JSON parser recursion exhaustion as a corrupt document instead of allowing `RecursionError` to escape startup. The existing 64 KiB file cap remains in place; recursion failures are surfaced as a degraded storage diagnostic.
-- Added a deeply nested JSON regression. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Close remaining EventSub persisted-type gaps
-
-- Completed exact-type checks for overflow first/last-seen map keys and timestamp counters, pending delivery records, and required recovery history containers. Boolean timestamps remain rejected explicitly as non-integer values.
-- Added regression coverage for boolean overflow timestamps. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Harden remaining persisted EventSub sections
-
-- Tightened exact JSON record/container types across connection history, notification metrics, fingerprints, overflow maps, pending deliveries, and recovery checkpoints. Bounded transition counters and redemption recovery windows to safe persisted integer ranges; booleans and oversized JSON integers are rejected.
-- Added regression coverage for oversized/boolean redemption recovery windows. Existing durable archive tests cover huge recovery timestamp/duration values. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Bound optional EventSub recovery archive records
-
-- Applied exact record/scalar type validation and bounded numeric checks to the optional recovery archive. Integer generation/timestamps are capped at the safe persisted range, durations are capped at one hour, and huge JSON integers are rejected before float conversion. This closes the same overflow path previously fixed in required-chat history.
-- Added regression coverage for enormous archive timestamps and durations. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Bound persisted EventSub recovery numbers before float checks
-
-- Required-chat recovery history now bounds integer timestamps before float finiteness checks and checks the duration limit before calling `math.isfinite`. This avoids `OverflowError` from attacker/corruption-sized JSON integers escaping the loader's validation path; ordinary finite float values remain supported.
-- Added regression coverage for enormous integer timestamps and durations. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Enforce exact EventSub required-recovery history types
-
-- Required chat recovery history restoration now accepts only exact dictionaries, exact plain-string outcomes, exact int/float timestamps and durations, and exact integer attempt counters. This rejects hostile container/scalar subclasses and boolean-as-number values consistently with the other durable EventSub sections.
-- Added regression coverage for custom dictionary/string subclasses and bool numeric fields. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Validate durable EventSub transition timestamps
-
-- Startup restoration now requires exact plain-string transition fields, nonempty state names, and parseable timezone-aware ISO-8601 timestamps. Previously malformed or timezone-naive timestamps could enter the dashboard's durable connection history as if they were valid records.
-- Added regression coverage for malformed, missing, and timezone-naive timestamps. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Make EventSub history restoration fully transactional
-
-- Moved all live-state assignments until after required chat recovery history has also been validated. A malformed late section can no longer leave connection transitions, notification counters, deduplication fingerprints, pending deliveries, or recovery checkpoints partially restored from a rejected document.
-- Added a schema-v8 regression with otherwise valid early sections and an invalid required-chat history record, asserting all live state remains at defaults. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Correct exception-safe EventSub retry persistence
-
-- Corrected the retry refactor so there is exactly one history persistence call, in the outer `finally` after the notification lock is released. Partial queue removals now persist even when dedupe bookkeeping raises; the retry-active guard still clears in its inner `finally`.
-- The regression added in the preceding change exercises this partial-mutation failure path. Runtime structure was inspected after correction; tests remain unexecuted.
-
-## 2026-12-28 — Persist partial EventSub retry decisions on exceptions
-
-- Retry persistence intent is now marked before removing a queued delivery. An outer `finally` persists history only after `_notification_lock` has been released, including when deduplication/accounting raises after the callback decision. The retry-active flag remains protected by its inner `finally`.
-- Added a regression proving partial queue mutation is persisted outside the admission lock and the active guard is released when dedupe bookkeeping fails. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Release EventSub retry guard on unexpected failures
-
-- Wrapped the serialized retry critical section in `try/finally`, guaranteeing `_notification_retry_active` is cleared even if delivery bookkeeping unexpectedly raises. This prevents one internal accounting/storage defect from permanently disabling all future retry attempts with `retry_in_progress`.
-- Added a regression that forces deduplication bookkeeping to raise and checks the active guard is released. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Surface reentrant retry status in dashboard
-
-- Added a fixed dashboard label for the EventSub `retry_in_progress` outcome so a nested/manual retry attempt is not shown as an unknown recovery reason.
-- Extended the dashboard contract test. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Prevent reentrant EventSub delivery retries
-
-- Added an admission-lock-protected retry-active guard. If consumer callback code synchronously invokes manual retry while the current batch is still processing that same queued delivery, the nested attempt returns `retry_in_progress` instead of recursively invoking the callback or duplicating delivery.
-- The active flag is cleared before releasing the queue lock, and the manual API reports the explicit reason. Added a reentrant-callback regression. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Snapshot EventSub retry queue results atomically
-
-- Manual retry now receives its remaining-queue count together with its outcome from the same `_notification_lock` critical section. A concurrent socket/manual retry can no longer make the returned `pending` count describe a later queue state than the batch whose `retried` and `reason` values are reported. Legacy internal callers still receive an integer.
-- Added a regression that inserts a new pending delivery immediately after the batch returns and verifies the manual response retains the batch-local zero-pending snapshot. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Bind manual EventSub retry results to their own batch
-
-- Manual retry now receives the outcome captured by its own serialized batch instead of rereading the shared last-outcome diagnostic after releasing the admission lock. Concurrent socket/manual retries can no longer overwrite the result reason between completion and response formatting. Existing internal callers retain the integer return contract.
-- Added a regression simulating a competing retry updating shared diagnostics immediately after the manual batch returns. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Avoid EventSub retry lock-order inversion
-
-- Manual pending-delivery retry now snapshots session readiness under `_status_lock`, releases it, and only then reads the pending queue under `_notification_lock`. This removes an unsynchronized queue-length read and avoids introducing the reverse of the notification-to-status lock order used by retry admission.
-- Added a regression confirming queued work is accurately reported while no session is ready. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Preserve terminal EventSub callback-error outcomes
-
-- Manual retry now reports `callback_error` even when the failed delivery was the final queued item. Previously the queue becoming empty incorrectly converted an ambiguous consumer failure into `completed`, hiding the failure from operators. Shutdown still takes precedence; backpressure remains prioritized when more work is queued.
-- Added a regression for a callback error that drains the queue. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Persist EventSub retry history outside admission lock
-
-- Pending notification retry now records whether a callback outcome changed durable delivery/deduplication state, releases `_notification_lock`, and only then persists connection history. This removes storage/status-lock work from the admission critical section while keeping queue mutation and callback ordering serialized.
-- Added a regression asserting the persistence hook runs without ownership of the notification admission lock. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Preserve callback-error signal across mixed retry batches
-
-- EventSub retry accounting now remembers whether any callback raised during the current batch. A later successful admission no longer overwrites that failure when more deliveries remain; backpressure remains the more actionable terminal outcome. History persistence also runs for callback-error-only batches so the dropped ambiguous delivery and dedupe marker are durable.
-- Added a mixed batch regression covering one callback error, a later success, and a remaining queued delivery. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Expose EventSub callback failures in retry outcomes
-
-- Manual delivery retry now resets its last-outcome marker for each attempt, preventing stale backpressure/error status from a previous batch from leaking into the current result. When a callback raises and queued deliveries remain, the manual result reports `callback_error` distinctly instead of generic pending work.
-- Dashboard maps this outcome to a fixed operator-facing label. Added runtime and dashboard contract regressions; tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Surface EventSub retry outcomes in dashboard
-
-- The Commands & Redeems recovery summary now recognizes EventSub retry outcomes for shutdown interruption, consumer backpressure, bounded batch deferral, and remaining pending work. Labels are fixed local strings; unknown reason codes remain safely generalized.
-- Expanded the dashboard contract regression for the new outcome labels. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Report pending-delivery retry outcomes accurately
-
-- Manual EventSub delivery recovery now distinguishes `backpressured`, `batch_limit`, generic `pending`, and `completed`, while preserving `shutdown_requested` as the highest-priority interruption result. Operators can tell whether a queue remains because the consumer rejected work or because the bounded batch intentionally deferred it.
-- Added regression tests for backpressure and batch-limit outcomes. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Interrupt pending EventSub delivery recovery on shutdown
-
-- Pending notification recovery now rechecks stop/session ownership before each queued callback. If an admission callback requests shutdown or replaces the active session, the callback already in flight is accounted for, but no subsequent queued delivery is invoked. Remaining entries stay queued for the next valid session, and the public result reports `shutdown_requested` rather than `completed`.
-- Added a regression test that requests shutdown from the first callback and verifies the second delivery remains pending. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Stop overflow replay promptly during provider shutdown
-
-- Overflow recovery now checks the reconciliation stop signal before each Helix page and before admitting each redemption. If shutdown begins mid-page, the scan stops immediately, reports `shutdown_requested`, and deliberately leaves the durable cursor unchanged so the partially processed page is replayed after reconnect (already admitted redemptions remain protected by the status store's dedupe).
-- Added a regression test that requests shutdown from the first recovered event and verifies the second item is not admitted and the cursor is not advanced. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Validate nested reconciliation health records
-
-- Dashboard health rendering now treats only non-array objects as reconciliation result/recovery records, requires state values to be strings, and filters partial-recovery codes to known strings before lookup. Malformed arrays and non-string values therefore cannot masquerade as structured recovery diagnostics.
-- Added a UI contract regression covering malformed nested records and partial-reason types. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Keep reconciliation health indicators fail-closed
-
-- Missing, malformed, or array-shaped reconciliation snapshots now explicitly mark the dashboard indicator degraded instead of leaving a previous healthy state visible. Unknown state values also map to degraded, and the rendered summary is reflected in the element's accessible label.
-- Added a UI contract regression for fail-closed health rendering. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Improve reconciliation health timestamps and state semantics
-
-- Dashboard now formats valid last/next run timestamps in the viewer's locale, safely falling back for malformed values. It also distinguishes stopped, pending/waiting/syncing, and stopping health states rather than marking every non-healthy state as unknown.
-- Added a UI contract regression for timestamp validation and state mapping. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Explain partial overflow recovery causes
-
-- The Commands & Redeems health panel now translates known partial-recovery reason codes into concise labels (history window, scan/page limits, time budget, API availability). Unknown codes are omitted, and provider-supplied free text is never inserted into the dashboard.
-- Expanded the dashboard UI contract test for the partial-reason allowlist. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Show recovery progress counts in dashboard
-
-- Extended the Twitch reconciliation health panel to show recovered/checked overflow totals and retried/pending EventSub delivery totals, plus an explicit partial marker. Counts use the existing safe-integer formatter; recovery reason labels remain allowlisted and untrusted provider text is not rendered.
-- Expanded the UI contract regression to cover both counter pairs and partial status. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Surface Twitch recovery failures in the dashboard
-
-- The Commands & Redeems reconciliation health panel now shows bounded, human-readable overflow and pending-delivery recovery outcomes and labels known degraded components. It uses fixed local labels and allowlists rather than rendering arbitrary callback text, making recovery diagnostics actionable without exposing untrusted strings.
-- Added a UI contract regression for the recovery issue labels and summary rendering. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Fence reconciliation cycle startup against shutdown
-
-- The worker now rechecks its stop signal while holding the reconciliation health lock immediately before publishing `syncing`. This closes the race where shutdown could publish `stopping` between the loop's initial stop check and the state transition, allowing a late `syncing` update or a new cycle attempt.
-- Added a coordinated regression that pauses the worker at its wait boundary, requests shutdown, and verifies no run begins and health remains stopped. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Make reconciliation shutdown and result accounting atomic
-
-- Both successful and exceptional reconciliation publication now recheck the stop signal while holding the health lock. If disconnect wins the lock, late success or callback-cancellation exceptions are discarded without incrementing run counts, changing failure state, or notifying observers.
-- Added a coordinated regression for a Helix callback that raises after shutdown begins. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Discard in-flight reconciliation results after shutdown
-
-- The worker now rechecks its stop signal after the authoritative Helix scan and before publishing completion. If disconnect begins while that request is in flight, its late result is discarded: no completed-run count, health snapshot, or status observer event is emitted after shutdown.
-- Added a coordinated regression test that blocks the Helix callback, requests stop, then releases the callback and verifies the cycle is discarded and the worker exits cleanly. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Require complete reconciliation summary counters
-
-- Overflow recovery summaries must include valid `checked` and `recovered` counts; pending-delivery summaries must include `pending` and `retried`; Helix summaries must include `checked`. Missing counters can no longer be interpreted as a successful empty reconciliation.
-- Added regression coverage for empty Helix results and omitted overflow counters. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Enforce consistency of partial-recovery metadata
-
-- Overflow recovery summaries now reject non-empty `partial_reasons` unless `partial` is explicitly true. This prevents contradictory summaries from being accepted as complete merely because the top-level reason says completed.
-- Added regression coverage for a completed result with `partial: false` and a non-empty partial-reason list. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Degrade health for malformed Helix counters
-
-- Helix reconciliation result validation now distinguishes a valid empty summary from malformed known counters. Boolean, negative, oversized, or non-integer counter values invalidate the summary and mark the reconciliation cycle degraded instead of silently omitting the field and reporting success.
-- Added regression coverage for a boolean `checked` count. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Degrade health for malformed overflow metadata
-
-- Recovery summary normalization now records malformed known fields instead of silently dropping them. Invalid reason strings, counters, `partial` flags, and partial-reason arrays mark overflow recovery as invalid and degrade the reconciliation cycle, even if the top-level reason claims completion.
-- Added regression coverage for a string-valued `partial` flag falsely accompanying a completed result. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Cover reconciliation thread-start rollback
-
-- Added focused regression coverage for operating-system/thread-runtime failure during reconciliation worker startup. The test verifies the adapter does not retain a phantom worker reference, leaves the stop signal set, and returns health to a terminal stopped state. Existing runtime rollback was already present; this milestone closes its missing test coverage. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Isolate reconciliation observer payloads from health state
-
-- Reconciliation health now stores a deep-copied result snapshot and status observers receive a separate deep copy. A callback can no longer mutate nested recovery summaries or issue lists retained in internal health state.
-- Added a regression where an observer deliberately mutates nested payload fields and verifies the stored health snapshot remains intact. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Whitelist reconciliation health summaries
-
-- Recovery and Helix callbacks now publish only a bounded allowlist of exact primitive summary fields. Unknown keys and arbitrary object values are discarded before health snapshots or status observers receive them; counts are exact non-negative integers with a hard upper bound, and partial-reason arrays are bounded plain strings.
-- Added a regression proving arbitrary objects in otherwise valid exact-dictionary results are not copied into health. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Require plain recovery reason strings
-
-- Redemption recovery classification now requires exact built-in strings before checking status reason allowlists. This prevents custom `str` subclasses from running attacker-controlled hashing or equality code during worker health accounting.
-- Added a regression using hostile string subclasses in both recovery summaries. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Treat malformed Helix reconciliation results as degraded
-
-- A non-exact-dictionary result from the authoritative redemption reconciliation callback is now explicitly classified as a Helix reconciliation issue. The worker no longer reports a healthy cycle merely because the two independent repair callbacks succeeded; the invalid result remains visible and triggers the existing bounded exponential retry backoff.
-- Strengthened the hostile-dictionary regression to assert degraded health and failure accounting. Test updated, not executed in this remote editing session.
-
-## 2026-12-28 — Validate redemption reconciliation result records exactly
-
-- Supervised redemption recovery and Helix reconciliation now accept only exact built-in dictionaries from result callbacks. Dict subclasses are normalized to invalid-result markers before any custom mapping methods can execute, avoiding untrusted `.get()`/iteration behavior in the worker's health and backoff path.
-- Added a regression using hostile dict subclasses for both recovery and Helix results. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Reject reconnect while the previous redemption worker is exiting
-
-- Reconciliation startup now distinguishes an active worker from a worker whose stop signal is already set. It remains idempotent for a healthy active worker, but fails startup while an older worker is still unwinding rather than silently treating that worker as the new connection's scheduler.
-- Added a regression test that holds a stopping worker alive and verifies restart fails closed without clearing its reference or stop signal. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Publish reconciliation stopped state only on worker exit
-
-- Self-initiated disconnect from a reconciliation status callback previously marked the worker stopped and cleared its thread reference before the current thread had actually exited. The worker now owns terminal-state publication in a `finally` block; self-stop leaves health at `stopping` until the thread exits, while external stop continues to join and publish completion.
-- Strengthened the reentrant-disconnect regression to assert the intermediate stopping state and final stopped state after join. Test updated, not executed in this remote editing session.
-
-## 2026-12-28 — Attempt both Twitch worker shutdowns on disconnect
-
-- Provider disconnect now attempts redemption reconciliation and EventSub shutdown independently. A timeout or exception from one worker no longer prevents the other worker from receiving its stop request. Lifecycle reporting remains attached until both shutdowns succeed, preserving registry retry behavior.
-- Added a regression test where reconciliation shutdown fails and verifies EventSub is still stopped and the lifecycle reporter is retained. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Roll back both Twitch workers after partial startup failure
-
-- Connection startup rollback now stops the redemption reconciliation worker as well as EventSub, collecting cleanup failures so one failed stop does not skip the other worker's cleanup. A partially launched reconciliation worker can no longer be left behind when startup raises.
-- Added a regression test that launches a real worker thread and then simulates a startup exception, verifying both workers are stopped and scheduler state is cleared. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Serialize Native Twitch adapter lifecycle transactions
-
-- Added a dedicated reentrant adapter lifecycle lock around complete `connect()` and `disconnect()` operations. Concurrent disconnect can no longer stop workers halfway through an in-flight connect, and reconnect cannot race a prior disconnect's worker cleanup. Internal locked implementations preserve the public API and allow same-thread lifecycle callbacks to re-enter safely.
-- Added a concurrency regression that blocks connect during OAuth status lookup, starts disconnect concurrently, then verifies connect completes before disconnect stops both workers. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Cover reentrant redemption shutdown callbacks
-
-- Added a concurrency regression for a reconciliation status observer that synchronously calls `disconnect()` from the worker thread. This exercises the reentrant callback-admission lock and the self-join avoidance path together, asserting the worker exits and health remains stopped without scheduling another run.
-- Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Serialize redemption status callbacks with shutdown
-
-- Redemption reconciliation status observers now share a reentrant admission lock with shutdown publication. A callback already admitted is allowed to finish before shutdown proceeds, while no new callback can begin after the stop signal is published. Reentrancy preserves observers that synchronously query health or disconnect the provider.
-- Added a concurrency regression test proving shutdown waits for an in-flight observer and completes cleanly. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Stop redemption reconciliation before the next Helix scan
-
-- The supervised redemption worker now checks its stop signal after pending-delivery recovery and before starting the separate authoritative Helix scan. A disconnect arriving during repair no longer allows another outbound API workflow to begin.
-- Updated lifecycle regressions to assert the Helix scan is skipped when pending recovery requests shutdown. Tests updated, not executed in this remote editing session.
-
-## 2026-12-28 — Fence required-chat shutdown exceptions by claim
-
-- Required-chat recovery now propagates a shutdown exception only while both the captured session generation and original opaque retry claim remain current. A late shutdown signal from a superseded provider attempt is discarded rather than escaping into the live socket worker; genuine owned shutdown still marks the retry stopped.
-- Added a regression test for replacement of the retry claim before a late shutdown exception. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Fence optional recovery shutdown exceptions by claim
-
-- Optional recovery now propagates a shutdown exception only while the current session still owns at least one original retry claim. A stale adapter exception after all claims have been superseded is discarded, so it cannot terminate the active worker or disturb replacement retry state. Owned claims are still marked stopped before a genuine shutdown exception propagates.
-- Added a regression test for claim replacement followed by a late shutdown exception. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Ignore superseded optional authorization failures
-
-- Optional recovery authentication handling now requires ownership of at least one original opaque retry claim as well as the current session. A late authorization failure from a superseded batch can no longer terminate the live worker or alter newer retry state.
-- Added a regression test replacing the event claim before raising an authorization failure. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Ignore superseded required-chat authorization failures
-
-- Required-chat recovery now treats a lost retry-claim token like a retired session when handling authentication failures. A provider response from a superseded attempt can no longer terminate the live socket worker even if the session itself remains current.
-- Updated the regression test to assert the replacement retry claim remains intact and the stale auth exception is ignored. Test added/updated, not executed in this remote editing session.
-
-## 2026-12-28 — Publish optional recovery outcomes only for owned claims
-
-- Optional recovery now filters provider outcomes against opaque claim tokens immediately before publication. If a manual retry replaces a claim while the provider request is in flight, that event's stale result is excluded from family health aggregation and retry history; if every claim was replaced, the old batch publishes nothing.
-- Added a regression test for a replaced claim during a normal provider return. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Fence stale optional transient failures before telemetry
-
-- Optional recovery now checks session generation and outstanding claim ownership as soon as a generic provider exception is caught. Retired batches return before the completion clock or retry publication, avoiding unnecessary host callbacks and stale bookkeeping.
-- Added a regression test that replaces the session during a transient provider failure and verifies only the initial scheduler clock runs. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Ignore retired required-chat authorization failures
-
-- Required-chat recovery now returns quietly when an authentication exception arrives after its session generation has been replaced. Previously, the stale exception could escape the recovery helper and terminate the replacement session's socket worker even though the old attempt no longer owned its retry claim.
-- Added a regression covering session replacement during an in-flight provider authorization failure. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Discard stale required-chat failures before telemetry
-
-- Required-chat recovery now fences session generation and claim ownership immediately on the generic provider-failure path, before invoking the injected completion clock. Late failures from retired sessions can no longer trigger host telemetry callbacks or influence retry publication.
-- Added a regression test asserting a stale provider failure skips the clock and recovery history. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Fence optional recovery after provider return
-
-- Optional subscription recovery now revalidates the captured session ID and generation immediately after the subscription adapter returns, before interpreting or publishing its result. A late normal return from a retired adapter is discarded just like a late exception.
-- Added a regression test for replacement-session handoff during a normal provider return. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Keep required-chat recovery clock outside status lock
-
-- Required-chat retry now snapshots session/spec/retry state under lock, samples the injected clock outside it, then revalidates the session and object identities before claiming the single-flight recovery slot. This avoids executing host callbacks inside the status critical section without weakening stale-claim fencing.
-- Added a lock-ownership regression test. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Fence EventSub reader after notification retry callbacks
-
-- The socket reader now rechecks its captured session generation immediately after pending-notification retry callbacks. If application admission synchronously replaces the session, the retired reader exits before socket I/O or later recovery scheduling.
-- Added a regression that replaces the session from the retry hook and asserts no subsequent socket read. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Keep EventSub status observers outside state locks
-
-- State/history publication remains atomic under the status lock, while optional status observers now run after releasing it. This prevents observer-triggered lifecycle calls from inverting EventSub admission and lifecycle lock ordering.
-- Added a regression asserting status observers run without status-lock ownership. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Keep EventSub frame clock callbacks outside admission locks
-
-- Notification and keepalive frame handling now samples the injected activity clock before acquiring notification/status locks, then applies the timestamp only after the existing stop and session-generation fence.
-- Added a regression checking the clock callback owns neither lock for notification nor keepalive handling. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Repair Native Action registry construction
-
-- Removed a stale registration referencing an undefined `argument_to_variable` executor. Core registry construction now retains the implemented `argument_copy_to_variable` handler and registers variable deletion once.
-- Added a focused regression that builds the complete Core executor registry and checks the expected argument/variable actions are available without duplicate types. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Remove duplicate Native Action registration
-
-- Removed the shadowed `core.json.object-values` registration so the single stricter implementation is consistently selected. The duplicate previously caused the earlier implementation to be silently overwritten during registry construction.
-
-## 2026-12-28 — Strict profile records at Twitch reward resolution
-
-- Reward profile lookup now accepts only plain dictionary records, avoiding execution of custom mapping overrides while resolving a provider redemption.
-- Added a dispatch regression confirming subclassed profile records are rejected before queue admission. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Sanitize Twitch reward titles
-
-- Reward titles now pass through the same URL, domain and email redaction as other untrusted Twitch text before entering command context, prompts, history or action handlers.
-- Added a dispatch-level regression for email-like reward titles. Test added, not executed in this remote editing session.
-
-## 2026-12-28 — Enforce strict reward status identity types
-
-- Twitch redemption status synchronization now rejects custom reward mappings, reward-ID string subclasses and broadcaster-ID string subclasses before storage access.
-- Added regression coverage asserting malformed types never call the status store. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Tighten Twitch reward domain-boundary types
-
-- Reward execution and status synchronization now require plain dictionaries and plain-string reward IDs, preventing custom mapping/string subclasses from crossing the native dispatch boundary.
-- Added regression coverage for reward mapping, ID and title subclasses. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Redact contact details in Twitch reward redeemer names
-
-- Native reward dispatch now redacts links, domains and email addresses in redeemer display names before those names reach templates, prompts, history or action handlers.
-- Added a normalized EventSub regression asserting both user-facing display-name fields are sanitized. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Redact contact details in Twitch chat display names
-
-- Native chat dispatch now applies the same link/domain/email redaction to the viewer display name that it already applies to command input, before the value reaches prompts, history or action handlers.
-- Added a normalized EventSub regression confirming email-like display names are redacted. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Reject raw control characters in native command events
-
-- Command event text validation now rejects control characters, DEL and unpaired Unicode surrogates before whitespace normalization, preventing malformed provider payloads from being silently rewritten into valid command labels or chat input.
-- Corrected regression inputs to instantiate actual DEL/surrogate characters rather than literal backslash escape text.
-
-## 2026-12-28 — Harden native command catalog text validation
-
-- GetCommands discovery now rejects control characters, DEL and invalid Unicode surrogate code points in command labels before normalization or profile-ID derivation. Command names and provider IDs must be plain strings, preventing hostile string subclasses from entering identity resolution.
-- Added focused catalog regressions for invalid Unicode/control text and string subclasses. Tests added; not executed in this remote editing session.
-
-## 2026-12-28 — Add automated profile backup integrity tests
-
-- Extracted canonical JSON serialization, SHA-256 digest generation and verification into a shared browser/CommonJS helper loaded before the Commands & Redeems editor.
-- Added Node built-in tests for recursive key-order stability, array/type sensitivity, successful digest verification, changed-profile rejection and malformed/unsupported integrity metadata.
-- Executed `node --test tests/test_profile_backup.js`: 4 tests passed.
-
-## 2026-12-28 — Canonicalize profile backup integrity checks
-
-- SHA-256 now covers a deterministic, recursively key-sorted JSON representation of the profile array, so harmless object-key reordering by editors or other JSON tools does not invalidate a backup.
-- Schema-v2 integrity metadata identifies the canonicalization scope; imports reject unsupported or missing scopes rather than silently verifying a different representation.
-- Schema-v1 imports remain compatible. Browser tests were not run in this remote editing session.
-
-## 2026-12-28 — Add integrity verification to profile backups
-
-- New dashboard exports use a SHA-256 digest over the exact serialized profile array and identify the backup as schema version 2.
-- Import verifies the digest before profile validation or any server write; damaged or altered v2 backups are rejected. Existing schema-version-1 backups remain importable for compatibility.
-- Verification uses the browser Web Crypto API. Focused manual/browser verification remains outstanding; tests were not run in this remote editing session.
-
-## 2026-12-28 — Connect profile backup to the dashboard
-
-- The Commands & Redeems export button now fetches a fresh, authoritative server-side profile snapshot before creating the downloadable backup, instead of exporting potentially stale browser state.
-- The UI validates the export envelope, disables the control while exporting, reports failures, and still marks all exported profiles as disabled drafts for safe import.
-
-## 2026-12-28 — Add command/redeem profile export API
-
-- Added a portable, read-only profile backup endpoint (`GET /api/v1/commands-redeems/profiles/export`) with schema version and profile count. Export omits the optimistic-concurrency revision; imports continue to force drafts disabled.
-- Added focused ProfileStore export coverage. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Add Native Action JSON object reconstruction
-
-- Added `core.json.object-from-entries` to rebuild an object from ordered `[key, value]` pairs. Invalid entries and duplicate keys fail before writing; source arrays remain unchanged and serialized output is capped at 16 KB.
-- Added runtime and definition regressions, dashboard editor and palette entry. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Add Native Action JSON object values
-
-- Added `core.json.object-values` to extract property values into an ordered array without mutating the source. It validates JSON-compatible values and enforces the existing 16 KB output bound.
-- Added runtime and definition regression coverage, dashboard editor and palette entry. Tests added, not executed in this remote editing session.
-
-## 2026-12-28 — Add Native Action JSON object key rename\n\n- Added `core.json.object-rename` to rename an existing property in a copied object, preserving property order and values. Missing keys and collisions fail without mutating the source; output is capped at 16 KB.\n- Added runtime and definition regression coverage, dashboard editor, palette entry and contextual help. Tests have not yet been executed.\n\n## 2026-12-28 — Add JSON object defaults
-
-- Added `core.json.object-defaults` to fill only missing properties from a defaults object. Existing values win even when explicitly null, false, zero or empty string; inputs remain unchanged and output is capped at 16 KB.
-- Added runtime and definition regression coverage, dashboard editor, palette entry and contextual help. Tests added, not executed.
-
-## 2026-12-28 — Add JSON object property omission
-
-- Added `core.json.object-omit` to copy a JSON object while excluding a selected array of property names. Unknown keys are ignored, source order is preserved, cancellation is checked during traversal, and output is capped at 16 KB.
-- Added runtime and definition regression coverage, dashboard editor, palette entry and contextual help. Tests added, not executed.
-
-## 2026-12-28 — Add bounded nested JSON array flattening
-
-- Added `core.json.array-flatten` with configurable expansion depth (1–16), stable item ordering, cancellation checks, and 4,096-item/16 KB output limits. The operation copies into a destination variable without mutating its source.
-- Added runtime and definition regressions, dashboard editor, palette entry and contextual help. Tests added, not executed.
-
-## 2026-12-28 — Support escaped JSON property paths
+"""Versioned, validated native action definitions with atomic persistence.
+
+Definitions describe workflows only. This module never executes actions or grants
+permissions; execution is owned by a separate runtime service.
+"""
+from __future__ import annotations
+
+import json
+import hashlib
+import errno
+import hmac
+import math
+import os
+import re
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+ACTION_STORE_SCHEMA_VERSION = 1
+MAX_ACTIONS = 2000
+MAX_ACTION_STORE_BACKUP_BYTES = 40 * 1024 * 1024
+MAX_ACTION_STORE_FILE_BYTES = 64 * 1024 * 1024
+MAX_ACTION_GROUP_PACKAGE_BYTES = 2 * 1024 * 1024
+MAX_TRIGGERS_PER_ACTION = 64
+MAX_SUBACTIONS_PER_ACTION = 500
+MAX_NESTING_DEPTH = 12
+_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
+_NAME_MAX = 160
+_ALLOWED_TRIGGER_TYPES = {
+    "chat.message", "chat.command", "stream.online", "stream.offline",
+    "channel.follow", "channel.subscription.pay_it_forward", "channel.subscription.gift_subscription", "channel.subscription.gift_bomb", "sub_counter.rollover", "channel.subscription", "channel.raid", "channel.chat.notification", "channel.chat.message_moderation", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "channel.stream_marker", "channel.shoutout", "channel.shared_chat", "channel.chat_settings", "channel.moderator", "channel.vip", "channel.shield_mode", "channel.suspicious_user", "channel.unban_request", "channel.warning", "channel.chat.clear", "channel.chat.message_delete", "twitch.automod.message.hold", "twitch.automod.message.update",
+    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "channel.ban", "channel.unban", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed", "manual",
+    "obs.connected", "obs.disconnected", "obs.streaming.started", "obs.streaming.stopped", "obs.recording.started", "obs.recording.stopped", "obs.scene.changed", "obs.event", "obs.vendor_event",
+}
+_ALLOWED_SUBACTION_TYPES = {
+    "core.text.transform", "core.text.replace", "core.text.split", "core.text.join", "core.text.contains", "core.text.length", "core.text.slice", "core.text.starts-with", "core.text.ends-with", "core.text.pad",     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
+    "variable.increment", "argument.set", "random.number", "core.arguments.get-argument", "core.arguments.get-or-default", "core.arguments.to-variable", "core.arguments.get-or-empty", "core.arguments.copy-or-default", "core.variables.get-or-default", "core.arguments.get-type", "core.arguments.exists", "core.arguments.copy-argument", "core.arguments.clear-arguments", "core.variables.get", "core.variables.get-type", "core.variables.exists", "core.variables.copy", "core.variables.delete", "core.json.object-keys", "core.json.object-from-entries", "core.json.object-values", "core.json.object-size", "core.json.object-has-key", "core.json.object-merge", "core.json.object-defaults", "core.json.object-rename", "core.json.object-pick", "core.json.object-omit", "core.json.object-entries", "core.json.get-path", "core.json.array-append", "core.json.set-path", "core.json.delete-path", "core.json.array-insert", "core.json.array-replace", "core.json.array-remove", "core.json.array-concat", "core.json.array-slice", "core.json.array-reverse", "core.json.array-flatten", "core.json.array-sort", "core.json.array-filter", "core.json.array-unique", "core.json.array-contains", "core.json.array-count", "core.json.array-index-of", "core.variables.toggle", "core.arguments.set-argument",
+    "core.arguments.delete-argument", "core.variables.set", "core.variables.to-argument", "core.variables.increment", "core.variables.decrement", "core.variables.multiply", "core.variables.divide", "core.variables.modulo", "core.variables.absolute", "core.variables.power", "core.variables.round", "core.variables.truncate", "core.variables.floor", "core.variables.ceiling", "core.variables.clamp", "core.variables.minimum", "core.variables.maximum", "core.variables.random", "core.variables.increase-percentage", "core.variables.decrease-percentage", "core.variables.percentage-of", "core.variables.negate", "core.variables.square-root",
+    "core.variables.clear", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.delete", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.goals", "twitch.channel.schedule", "twitch.channel.set_title", "twitch.channel.set_branded_content", "twitch.channel.set_content_classification_labels", "twitch.channel.set_category", "twitch.channel.set_tags", "twitch.channel.set_language", "twitch.chat.clear", "twitch.chat.message.delete", "twitch.chat.slow_mode.set", "twitch.chat.follower_mode.set", "twitch.chat.subscriber_mode.set", "twitch.shield_mode.set", "twitch.chat.emote_mode.set", "twitch.chat.unique_chat_mode.set", "twitch.chat.non_moderator_delay.set", "twitch.chat.color.set", "twitch.moderation.blocked_term.add", "twitch.moderation.blocked_term.remove", "twitch.moderation.automod_settings.set", "twitch.moderation.automod_message.manage", "twitch.chat.pin.get", "twitch.chat.pin", "twitch.chat.pin_duration.update", "twitch.chat.unpin", "twitch.chat.announcement.send", "twitch.clip.create", "twitch.stream_marker.create", "twitch.shoutout.create", "twitch.raid.create", "twitch.raid.cancel", "twitch.poll.create", "twitch.poll.end", "twitch.prediction.create", "twitch.prediction.resolve", "twitch.prediction.cancel", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "twitch.channel.follow_age", "twitch.channel_points.rewards.get", "twitch.channel_points.redemptions.get", "twitch.channel_points.reward.update", "twitch.channel_points.reward.create", "twitch.channel_points.reward.delete", "twitch.channel_points.redemption.update", "twitch.channel_points.redemption.reconcile", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.list", "membership.group.create", "membership.group.rename", "membership.group.delete", "membership.group.add_member", "membership.group.remove_member", "membership.group.contains", "membership.group.clear", "sub_counter.get", "sub_counter.set", "sub_counter.increment",
+}
+_ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
+_ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
+_ALLOWED_STEP_FIELDS = {"id", "type", "enabled", "name", "config", "children", "else_children", "weight"}
+
+
+def _bounded_text(value: Any, label: str, maximum: int, *, allow_empty: bool = False) -> str:
+    if not isinstance(value, str) or len(value) > maximum or (not allow_empty and not value.strip()):
+        raise ValueError(f"{label} must be {'empty or ' if allow_empty else ''}text no longer than {maximum} characters.")
+    return value.strip()
+
+
+def _validate_id(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not _ID_RE.fullmatch(value):
+        raise ValueError(f"{label} must be a stable identifier of 1-128 safe characters.")
+    return value
+
+
+def _validate_json_object(value: Any, label: str, *, max_bytes: int = 16_384) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be an object.")
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must contain JSON-compatible values.") from exc
+    if len(encoded.encode("utf-8")) > max_bytes:
+        raise ValueError(f"{label} exceeds the supported size.")
+    return json.loads(encoded)
+
+
+def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = None, parent_kind: str | None = None) -> list[dict[str, Any]]:
+    if depth > MAX_NESTING_DEPTH:
+        raise ValueError("Sub-action nesting exceeds the supported depth.")
+    if count is None:
+        count = [0]
+    if not isinstance(value, list):
+        raise ValueError("Sub-actions must be an ordered list.")
+    result: list[dict[str, Any]] = []
+    for raw in value:
+        count[0] += 1
+        if count[0] > MAX_SUBACTIONS_PER_ACTION:
+            raise ValueError("An action cannot contain more than 500 sub-actions.")
+        if not isinstance(raw, dict) or set(raw) - _ALLOWED_STEP_FIELDS:
+            raise ValueError("A sub-action contains unsupported fields.")
+        step_id = _validate_id(raw.get("id"), "Sub-action id")
+        kind = raw.get("type")
+        if not isinstance(kind, str) or kind not in _ALLOWED_SUBACTION_TYPES:
+            raise ValueError("Unsupported sub-action type.")
+        if kind in {"logic.case", "logic.default"} and parent_kind != "logic.switch":
+            raise ValueError("Switch branches are only valid directly inside a Switch.")
+        enabled = raw.get("enabled", True)
+        if not isinstance(enabled, bool):
+            raise ValueError("Sub-action enabled must be a boolean.")
+        config = _validate_json_object(raw.get("config", {}), "Sub-action config")
+        weight = raw.get("weight", 1)
+        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+            raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
+        step = {"id": step_id, "type": kind, "enabled": enabled,
+                "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
+                "config": config, "weight": weight}
+        if kind in {"sub_counter.get", "sub_counter.set"}:
+            channel_id = config.get("channel_id")
+            if channel_id is not None:
+                channel_id = _bounded_text(channel_id, "Sub-counter channel ID", 128)
+            variable_name = config.get("variable_name", "subCounter")
+            variable_name = _bounded_text(variable_name, "Sub-counter output variable", 64)
+            if kind == "sub_counter.get" and "count" in config:
+                raise ValueError("Sub-counter get does not accept a count.")
+            if kind == "sub_counter.set":
+                count = config.get("count")
+                if isinstance(count, bool) or not isinstance(count, (int, str)):
+                    raise ValueError("Sub-counter set requires an integer or variable expression.")
+                if isinstance(count, int) and not 0 <= count <= 2_147_483_647:
+                    raise ValueError("Sub-counter count is outside the supported range.")
+                if isinstance(count, str) and (not count.strip() or len(count) > 128):
+                    raise ValueError("Sub-counter count expression is invalid.")
+            if set(config) - {"channel_id", "variable_name", "count"}:
+                raise ValueError("Sub-counter action contains unsupported configuration fields.")
+            config["variable_name"] = variable_name
+            if channel_id is not None:
+                config["channel_id"] = channel_id
+            if kind == "sub_counter.set":
+                config["count"] = count
+        if kind == "membership.group.list":
+            if config:
+                raise ValueError("Membership group list does not accept configuration.")
+        if kind == "membership.group.create":
+            name = _bounded_text(config.get("name"), "Membership group name", 80)
+            if set(config) != {"name"}:
+                raise ValueError("Membership group create contains unsupported configuration fields.")
+            config["name"] = name
+        if kind in {"membership.group.rename", "membership.group.delete"}:
+            group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", group_id):
+                raise ValueError("Membership group ID must be a stable URL-safe identifier.")
+            expected = {"group_id", "name"} if kind == "membership.group.rename" else {"group_id"}
+            if set(config) != expected:
+                raise ValueError("Membership group operation contains unsupported configuration fields.")
+            config["group_id"] = group_id
+            if kind == "membership.group.rename":
+                config["name"] = _bounded_text(config.get("name"), "Membership group name", 80)
+        if kind in {"membership.group.add_member", "membership.group.remove_member"}:
+            group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", group_id):
+                raise ValueError("Membership group ID must be a stable URL-safe identifier.")
+            if set(config) != {"group_id"}:
+                raise ValueError("Membership member operation accepts only a group ID; member identity comes from the verified triggering user.")
+            config["group_id"] = group_id
+        if kind == "membership.group.clear":
+            group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", group_id):
+                raise ValueError("Membership group ID must be a stable URL-safe identifier.")
+            if config.get("confirmation") != "CLEAR GROUP MEMBERS":
+                raise ValueError("Clearing a membership group requires explicit confirmation.")
+            if set(config) != {"group_id", "confirmation"}:
+                raise ValueError("Membership group clear contains unsupported configuration fields.")
+            config.update({"group_id": group_id, "confirmation": "CLEAR GROUP MEMBERS"})
+        if kind == "input.get":
+            prompt = _bounded_text(config.get("prompt"), "Get Input prompt", 500)
+            input_type = config.get("input_type")
+            variable_name = _bounded_text(config.get("variable_name"), "Get Input output variable", 64)
+            success_variable = _bounded_text(config.get("success_variable", "inputSuccess"), "Get Input success variable", 64)
+            timeout_seconds = config.get("timeout_seconds", 30)
+            required = config.get("required", True)
+            placeholder = config.get("placeholder", "")
+            if not isinstance(input_type, str) or input_type not in {"text", "number", "boolean", "choice"}:
+                raise ValueError("Get Input type must be text, number, boolean or choice.")
+            if variable_name == success_variable:
+                raise ValueError("Get Input value and success variables must be different.")
+            if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) or not 1 <= timeout_seconds <= 60:
+                raise ValueError("Get Input timeout must be from 1 to 60 seconds.")
+            if not isinstance(required, bool):
+                raise ValueError("Get Input required must be boolean.")
+            placeholder = _bounded_text(placeholder, "Get Input placeholder", 120, allow_empty=True)
+            choices = config.get("choices", [])
+            if input_type == "choice":
+                if (not isinstance(choices, list) or not 1 <= len(choices) <= 20
+                        or any(not isinstance(choice, str) or not choice.strip() or len(choice) > 100 for choice in choices)
+                        or len(set(choices)) != len(choices)):
+                    raise ValueError("Choice input requires 1 to 20 unique options of at most 100 characters.")
+                config["choices"] = [choice.strip() for choice in choices]
+            elif choices:
+                raise ValueError("Choices are only supported for choice input.")
+            if set(config) - {"prompt", "input_type", "variable_name", "success_variable", "timeout_seconds", "required", "placeholder", "choices"}:
+                raise ValueError("Get Input contains unsupported configuration fields.")
+            config.update({"prompt": prompt, "variable_name": variable_name,
+                           "success_variable": success_variable, "timeout_seconds": timeout_seconds,
+                           "required": required, "placeholder": placeholder})
+            if input_type != "choice":
+                config.pop("choices", None)
+        if kind == "logic.switch":
+            source, name = config.get("source"), config.get("name")
+            if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
+                raise ValueError("Switch requires a variable or argument name.")
+            if set(config) != {"source", "name"}:
+                raise ValueError("Switch contains unsupported configuration fields.")
+        if kind == "logic.case":
+            if set(config) != {"value"} or isinstance(config.get("value"), (dict, list)):
+                raise ValueError("Switch case requires one JSON scalar value.")
+            _validate_json_object({"value": config["value"]}, "Switch case value")
+        if kind == "logic.default" and config:
+            raise ValueError("Switch default branch does not accept configuration fields.")
+        if kind == "logic.while":
+            source, name, operator = config.get("source"), config.get("name"), config.get("operator")
+            if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
+                raise ValueError("While requires a variable or argument name.")
+            if operator not in {"equals", "not_equals", "less_than", "greater_than"} or "value" not in config:
+                raise ValueError("While comparison is unsupported or missing a value.")
+            maximum = config.get("max_iterations", 100)
+            if isinstance(maximum, bool) or not isinstance(maximum, int) or not 1 <= maximum <= 1000:
+                raise ValueError("While maximum iterations must be from 1 to 1000.")
+            if not isinstance(config.get("ignore_case", False), bool):
+                raise ValueError("While ignore_case must be boolean.")
+            if set(config) - {"source", "name", "operator", "value", "max_iterations", "ignore_case"}:
+                raise ValueError("While contains unsupported configuration fields.")
+        if kind in {"flow.stop", "logic.break", "logic.loop-break", "logic.loop-continue"} and config:
+            raise ValueError("Stop-flow does not accept configuration fields.")
+        if kind == "comment":
+            text = config.get("text")
+            if not isinstance(text, str) or len(text) > 2000:
+                raise ValueError("Comment requires text of at most 2000 characters.")
+            if set(config) - {"text", "color"}:
+                raise ValueError("Comment contains unsupported configuration fields.")
+            color = config.get("color")
+            if color is not None and (
+                not isinstance(color, str)
+                or re.fullmatch(r"#[0-9A-Fa-f]{6}", color) is None
+            ):
+                raise ValueError("Comment color must be a six-digit hexadecimal color.")
+        if kind == "log.write":
+            message = config.get("message")
+            level = config.get("level", "info")
+            if not isinstance(message, str) or not message.strip() or len(message) > 2000:
+                raise ValueError("Log write requires a non-empty message of at most 2000 characters.")
+            if not isinstance(level, str) or level not in {"verbose", "debug", "info", "warning", "error"}:
+                raise ValueError("Log level must be verbose, debug, info, warning or error.")
+            if set(config) - {"message", "level"}:
+                raise ValueError("Log write contains unsupported configuration fields.")
+        if kind == "chat.reply":
+            message = config.get("message")
+            if not isinstance(message, str) or not message.strip() or len(message) > 500:
+                raise ValueError("Chat reply requires a non-empty message of at most 500 characters.")
+            bot = config.get("bot", True)
+            fallback = config.get("allow_sender_fallback", False)
+            if not isinstance(bot, bool) or not isinstance(fallback, bool):
+                raise ValueError("Chat sender and fallback selections must be booleans.")
+            config.update({"bot": bot, "allow_sender_fallback": fallback})
+            if set(config) - {"message", "bot", "allow_sender_fallback"}:
+                raise ValueError("Chat reply contains unsupported configuration fields.")
+        if kind == "moderation.ban":
+            reason = config.get("reason", "")
+            if not isinstance(reason, str) or len(reason) > 500:
+                raise ValueError("Ban reason must be text no longer than 500 characters.")
+            if config.get("operator_confirmed") is not True:
+                raise ValueError("Permanent ban requires explicit operator confirmation in the action definition.")
+            if set(config) - {"reason", "operator_confirmed"}:
+                raise ValueError("Ban contains unsupported configuration fields.")
+        if kind == "moderation.unban" and config:
+            raise ValueError("Unban does not accept configuration fields; its target comes from the triggering event.")
+        if kind == "moderation.timeout":
+            duration = config.get("duration_seconds")
+            if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 1_209_600:
+                raise ValueError("Moderation timeout duration must be between 1 second and 14 days.")
+            reason = config.get("reason", "")
+            if not isinstance(reason, str) or len(reason) > 500:
+                raise ValueError("Moderation timeout reason must be text no longer than 500 characters.")
+            if set(config) - {"duration_seconds", "reason"}:
+                raise ValueError("Moderation timeout contains unsupported configuration fields.")
+        if kind == "chat.send":
+            message = config.get("message")
+            if not isinstance(message, str) or not message.strip() or len(message) > 1000:
+                raise ValueError("Chat send requires a non-empty message of at most 1000 characters.")
+            platform = config.get("platform", "twitch")
+            if not isinstance(platform, str) or platform.casefold() not in {"twitch", "youtube", "kick"}:
+                raise ValueError("Chat send platform is unsupported.")
+            if platform.casefold() == "twitch" and len(message) > 500:
+                raise ValueError("Twitch chat messages cannot exceed 500 characters.")
+            bot = config.get("bot", True)
+            fallback = config.get("allow_sender_fallback", False)
+            if not isinstance(bot, bool) or not isinstance(fallback, bool):
+                raise ValueError("Chat sender and fallback selections must be booleans.")
+            config.update({"bot": bot, "allow_sender_fallback": fallback})
+            if set(config) - {"message", "platform", "bot", "allow_sender_fallback"}:
+                raise ValueError("Chat send contains unsupported configuration fields.")
+        if kind in {"queue.pause", "queue.resume", "queue.clear"}:
+            queue_id = config.get("queue_id", "default")
+            if not isinstance(queue_id, str) or not re.fullmatch(r"(?:all|[A-Za-z0-9._-]{1,64})", queue_id):
+                raise ValueError("Queue control requires a valid queue ID or all.")
+            config["queue_id"] = queue_id
+            if kind == "queue.pause":
+                clear_pending = config.get("clear_pending", False)
+                if not isinstance(clear_pending, bool):
+                    raise ValueError("Queue pause clear_pending must be a boolean.")
+                config["clear_pending"] = clear_pending
+                allowed_queue_fields = {"queue_id", "clear_pending"}
+            else:
+                allowed_queue_fields = {"queue_id"}
+            if set(config) - allowed_queue_fields:
+                raise ValueError("Queue control contains unsupported configuration fields.")
+        if kind == "queue.set_blocking_state":
+            queue_id = config.get("queue_id", "default")
+            if not isinstance(queue_id, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", queue_id):
+                raise ValueError("Queue blocking control requires an existing queue ID.")
+            state = config.get("state", "Enabled")
+            if state not in {"Enabled", "Disabled", "Toggle"}:
+                raise ValueError("Queue blocking state must be Enabled, Disabled or Toggle.")
+            if set(config) - {"queue_id", "state"}:
+                raise ValueError("Queue blocking control contains unsupported configuration fields.")
+            config.update({"queue_id": queue_id, "state": state})
+        if kind in {"file.exists", "folder.exists"}:
+            path = config.get("path")
+            if (not isinstance(path, str) or not path.strip() or len(path) > 512
+                    or any(ord(char) < 32 or ord(char) == 127 for char in path)):
+                raise ValueError("File and folder checks require a bounded relative path.")
+            normalized_path = path.strip().replace("\\", "/")
+            if (normalized_path.startswith("/") or re.match(r"^[A-Za-z]:", normalized_path)
+                    or any(part in {"", ".", ".."} for part in normalized_path.split("/"))):
+                raise ValueError("File and folder paths must stay inside the action-files directory.")
+            variable_name = config.get("variable_name", "fileExists" if kind == "file.exists" else "folderExists")
+            variable_name = _bounded_text(variable_name, "File result variable name", 64)
+            if set(config) - {"path", "variable_name"}:
+                raise ValueError("File and folder checks contain unsupported configuration fields.")
+            config["path"] = normalized_path
+            config["variable_name"] = variable_name
+        if kind in {"file.read_lines", "file.read_random_line", "file.read_line", "file.write"}:
+            path = config.get("path")
+            if (not isinstance(path, str) or not path.strip() or len(path) > 512
+                    or any(ord(char) < 32 or ord(char) == 127 for char in path)):
+                raise ValueError("File operations require a bounded relative path.")
+            normalized_path = path.strip().replace("\\", "/")
+            if (normalized_path.startswith("/") or re.match(r"^[A-Za-z]:", normalized_path)
+                    or any(part in {"", ".", ".."} for part in normalized_path.split("/"))):
+                raise ValueError("File paths must stay inside the action-files directory.")
+            allowed = {"path"}
+            if kind in {"file.read_lines", "file.read_random_line", "file.read_line"}:
+                variable = _bounded_text(config.get("variable_name", "fileLines" if kind == "file.read_lines" else "line" if kind == "file.read_line" else "fileLine"), "File result variable name", 64)
+                suffix_budget = 4 if kind == "file.read_lines" else 8 if kind == "file.read_random_line" else 0
+                if len(variable) > 64 - suffix_budget:
+                    raise ValueError("File result variable name is too long for indexed outputs.")
+                config["variable_name"] = variable
+                allowed.add("variable_name")
+                parse_variables = config.get("parse_variables", False)
+                auto_type = config.get("auto_type", False)
+                if not isinstance(parse_variables, bool) or not isinstance(auto_type, bool):
+                    raise ValueError("File parsing and auto-typing options must be boolean.")
+                config["parse_variables"] = parse_variables
+                config["auto_type"] = auto_type
+                allowed.update({"parse_variables", "auto_type"})
+                if kind == "file.read_line":
+                    line_number = config.get("line_number", 1)
+                    if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000:
+                        raise ValueError("File line number must be from 1 to 100000.")
+                    found_variable = _bounded_text(
+                        config.get("file_found_variable", "fileFound"),
+                        "File found result variable", 64,
+                    )
+                    if found_variable == variable:
+                        raise ValueError("File result and file-found variables must be distinct.")
+                    config["line_number"] = line_number
+                    config["file_found_variable"] = found_variable
+                    allowed.update({"line_number", "file_found_variable"})
+                if kind == "file.read_lines":
+                    found_variable = _bounded_text(
+                        config.get("file_found_variable", "fileFound"),
+                        "File found result variable", 64,
+                    )
+                    count_variable = _bounded_text(
+                        config.get("line_count_variable", "lineCount"),
+                        "File line-count result variable", 64,
+                    )
+                    if found_variable == count_variable or found_variable == variable or count_variable == variable:
+                        raise ValueError("File result metadata variables must be distinct.")
+                    config["file_found_variable"] = found_variable
+                    config["line_count_variable"] = count_variable
+                    allowed.update({"file_found_variable", "line_count_variable"})
+                if kind == "file.read_random_line":
+                    count = config.get("count", 1)
+                    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100:
+                        raise ValueError("Random line count must be from 1 to 100.")
+                    indices_variable = _bounded_text(config.get("indices_variable", "fileLineIndices"), "Random line indices variable", 64)
+                    found_variable = _bounded_text(config.get("file_found_variable", "fileFound"), "File found result variable", 64)
+                    if len({variable, indices_variable, found_variable}) != 3:
+                        raise ValueError("Random-line result variables must be distinct.")
+                    config.update({"count": count, "indices_variable": indices_variable, "file_found_variable": found_variable})
+                    allowed.update({"count", "indices_variable", "file_found_variable"})
+            else:
+                content = config.get("content")
+                append = config.get("append", False)
+                interpolate = config.get("interpolate", True)
+                if (not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000
+                        or not isinstance(append, bool) or not isinstance(interpolate, bool)):
+                    raise ValueError("File write content must be bounded UTF-8 text; append and interpolate must be boolean.")
+                config["interpolate"] = interpolate
+                allowed.update({"content", "append", "interpolate"})
+            if set(config) - allowed:
+                raise ValueError("File operation contains unsupported configuration fields.")
+            config["path"] = normalized_path
+        if kind == "twitch.channel_points.rewards.get":
+            if set(config) - {"manageable_only", "variable_name"}:
+                raise ValueError("Invalid custom reward lookup fields.")
+            if "manageable_only" in config and not isinstance(config["manageable_only"], bool):
+                raise ValueError("manageable_only must be a boolean.")
+            if "variable_name" in config and (not isinstance(config["variable_name"], str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", config["variable_name"])):
+                raise ValueError("Invalid custom reward output variable.")
+        if kind == "twitch.channel_points.redemptions.get":
+            if set(config) - {"reward_id", "redemption_id", "status", "first", "after", "variable_name"}:
+                raise ValueError("Invalid redemption lookup fields.")
+            reward_id = config.get("reward_id")
+            redemption_id = config.get("redemption_id")
+            status = config.get("status")
+            first = config.get("first", 50)
+            after = config.get("after")
+            variable_name = config.get("variable_name", "twitchRedemptions")
+            if (not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
+                    or any(ord(ch) < 33 or ord(ch) > 126 for ch in reward_id)
+                    or (redemption_id is not None and (
+                        not isinstance(redemption_id, str) or not redemption_id.strip()
+                        or len(redemption_id) > 256
+                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in redemption_id)))
+                    or (status is not None and (not isinstance(status, str)
+                        or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}))
+                    or type(first) is not int or not 1 <= first <= 50
+                    or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
+                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in after)))
+                    or not isinstance(variable_name, str)
+                    or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", variable_name)):
+                raise ValueError("Redemption lookup requires a valid reward, optional exact ID/status, page size and output variable.")
+            if redemption_id is not None:
+                config["redemption_id"] = redemption_id.strip()
+            if status is not None:
+                config["status"] = status
+            elif redemption_id is None:
+                config["status"] = "UNFULFILLED"
+            config.update({"first": first, "variable_name": variable_name})
+        if kind == "twitch.channel_points.redemption.reconcile":
+            if set(config) != {"reward_id", "redemption_id", "status"}:
+                raise ValueError("Redemption reconciliation requires reward_id, redemption_id and status.")
+            for key in ("reward_id", "redemption_id"):
+                value = config.get(key)
+                if (not isinstance(value, str) or not value.strip() or len(value) > 256
+                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in value)):
+                    raise ValueError("Redemption reconciliation requires valid exact Twitch identities.")
+                config[key] = value.strip()
+            if config.get("status") not in ("FULFILLED", "CANCELED"):
+                raise ValueError("Redemption reconciliation status must be FULFILLED or CANCELED.")
+        if kind == "twitch.channel_points.reward.update":
+            if set(config) != {"reward_id", "updates"} or not isinstance(config.get("reward_id"), str) or not config["reward_id"].strip() or not isinstance(config.get("updates"), dict) or not config["updates"]:
+                raise ValueError("Reward update requires reward_id and a non-empty updates object.")
+        if kind == "twitch.channel_points.reward.delete":
+            reward_id = config.get("reward_id")
+            if (set(config) != {"reward_id"} or not isinstance(reward_id, str)
+                    or not reward_id.strip() or len(reward_id) > 128
+                    or any(ord(ch) < 33 or ord(ch) > 126 for ch in reward_id)):
+                raise ValueError("Reward deletion requires one valid reward_id.")
+            config["reward_id"] = reward_id.strip()
+        if kind == "twitch.channel_points.reward.create":
+            reward = config.get("reward")
+            allowed_reward_fields = {"title", "cost", "prompt", "background_color", "is_enabled",
+                "is_user_input_required", "is_max_per_stream_enabled", "max_per_stream",
+                "is_max_per_user_per_stream_enabled", "max_per_user_per_stream",
+                "is_global_cooldown_enabled", "global_cooldown_seconds"}
+            if (set(config) - {"reward", "variable_name"} or not isinstance(reward, dict)
+                    or set(reward) - allowed_reward_fields
+                    or not isinstance(reward.get("title"), str) or not reward["title"].strip()
+                    or len(reward["title"]) > 45
+                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in reward["title"])
+                    or type(reward.get("cost")) is not int or not 1 <= reward["cost"] <= 1_000_000_000):
+                raise ValueError("Reward creation requires a valid title, cost and supported reward fields.")
+            if ("prompt" in reward and (not isinstance(reward["prompt"], str) or len(reward["prompt"]) > 200
+                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in reward["prompt"]))):
+                raise ValueError("Reward prompt must be bounded plain text.")
+            if ("background_color" in reward and (not isinstance(reward["background_color"], str)
+                    or not re.fullmatch(r"#[0-9A-Fa-f]{6}", reward["background_color"]))):
+                raise ValueError("Reward background_color must be a six-digit hex color.")
+            for key in ("is_enabled", "is_user_input_required", "is_max_per_stream_enabled",
+                        "is_max_per_user_per_stream_enabled", "is_global_cooldown_enabled"):
+                if key in reward and type(reward[key]) is not bool:
+                    raise ValueError(f"Reward {key} must be boolean.")
+            for key in ("max_per_stream", "max_per_user_per_stream", "global_cooldown_seconds"):
+                if key in reward and (type(reward[key]) is not int or not 0 <= reward[key] <= 31_536_000):
+                    raise ValueError(f"Reward {key} must be a non-negative integer.")
+            variable_name = config.get("variable_name", "twitchCustomReward")
+            if not isinstance(variable_name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", variable_name):
+                raise ValueError("Invalid custom reward output variable.")
+            config["variable_name"] = variable_name
+        if kind == "twitch.channel_points.redemption.update":
+            if set(config) != {"reward_id", "redemption_id", "status"} or any(not isinstance(config.get(key), str) or not config[key].strip() for key in ("reward_id", "redemption_id")) or config.get("status") not in ("FULFILLED", "CANCELED"):
+                raise ValueError("Redemption update requires reward_id, redemption_id and a terminal status.")
+        if kind == "twitch.user.profile":
+            login = config.get("login")
+            user_id = config.get("user_id")
+            if (bool(login) == bool(user_id)
+                    or (login is not None and (not isinstance(login, str) or not login.strip() or len(login) > 64))
+                    or (user_id is not None and (not isinstance(user_id, str) or not user_id.strip() or len(user_id) > 256))):
+                raise ValueError("Twitch user profile requires exactly one bounded login or user ID.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchUser"), "Twitch profile output variable", 48)
+            if set(config) - {"login", "user_id", "variable_name"}:
+                raise ValueError("Twitch user profile contains unsupported configuration fields.")
+            if login is not None: config["login"] = login.strip()
+            if user_id is not None: config["user_id"] = user_id.strip()
+            config["variable_name"] = variable_name
+        if kind == "twitch.channel.viewer_count":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchViewer"), "Twitch viewer-count output variable", 48)
+            if set(config) - {"broadcaster_id", "variable_name"}:
+                raise ValueError("Twitch viewer-count lookup contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            config["variable_name"] = variable_name
+        if kind == "twitch.channel.subscriber_count":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchSubscribers"), "Twitch subscriber-count output variable", 48)
+            if set(config) - {"broadcaster_id", "variable_name"}:
+                raise ValueError("Twitch subscriber-count lookup contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            config["variable_name"] = variable_name
+        if kind == "twitch.channel.follower_count":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchFollowers"), "Twitch follower-count output variable", 48)
+            if set(config) - {"broadcaster_id", "variable_name"}:
+                raise ValueError("Twitch follower-count lookup contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            config["variable_name"] = variable_name
+        if kind == "twitch.channel.latest_follower":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchLatestFollower"), "Twitch latest-follower output variable", 48)
+            if set(config) - {"broadcaster_id", "variable_name"}:
+                raise ValueError("Twitch latest-follower lookup contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            config["variable_name"] = variable_name
+        if kind == "twitch.channel.follow_age":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            target_source = config.get("target_source", "invoking_user")
+            if not isinstance(target_source, str) or target_source not in {"invoking_user", "input_token", "variable"}:
+                raise ValueError("Twitch follow-age target source is invalid.")
+            target_variable = _bounded_text(config.get("target_variable", "targetUser"), "Twitch follow-age target variable", 64)
+            variable_name = _bounded_text(config.get("variable_name", "followAge"), "Twitch follow-age output variable", 48)
+            if set(config) - {"broadcaster_id", "target_source", "target_variable", "variable_name"}:
+                raise ValueError("Twitch follow-age lookup contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            config["target_source"] = target_source
+            config["target_variable"] = target_variable
+            config["variable_name"] = variable_name
+        if kind == "twitch.channel.info":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchChannel"), "Twitch channel output variable", 48)
+            if set(config) - {"broadcaster_id", "variable_name"}:
+                raise ValueError("Twitch channel information contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            config["variable_name"] = variable_name
+
+
+
+        if kind == "twitch.channel.schedule":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            cursor = config.get("cursor")
+            if cursor is not None:
+                cursor = _bounded_text(cursor, "Twitch schedule pagination cursor", 512)
+                if not cursor.isascii() or any(ord(ch) < 33 or ord(ch) > 126 for ch in cursor):
+                    raise ValueError("Twitch schedule cursor must contain printable non-space ASCII characters.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchSchedule"), "Twitch schedule output variable", 48)
+            if set(config) - {"broadcaster_id", "cursor", "variable_name"}:
+                raise ValueError("Twitch stream schedule contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            if cursor is not None:
+                config["cursor"] = cursor
+            config["variable_name"] = variable_name
+
+        if kind == "twitch.chat.pin.get":
+            if set(config) - {"variable_name"}:
+                raise ValueError("Twitch pinned-message read contains unsupported configuration fields.")
+            variable_name = _bounded_text(config.get("variable_name", "twitchPinnedMessage"), "Twitch pinned-message output variable", 64)
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", variable_name) is None:
+                raise ValueError("Twitch pinned-message output variable must be a valid variable name.")
+            config["variable_name"] = variable_name
+
+        if kind in {"twitch.chat.pin", "twitch.chat.pin_duration.update", "twitch.chat.unpin"}:
+            message_id = _bounded_text(config.get("message_id"), "Twitch pinned chat message ID", 256)
+            variable_name = _bounded_text(config.get("variable_name", "twitchPinnedMessage"), "Twitch pinned-message output variable", 64)
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", variable_name) is None:
+                raise ValueError("Twitch pinned-message output variable must be a valid variable name.")
+            if any(ord(ch) < 33 or ord(ch) == 127 for ch in message_id):
+                raise ValueError("Twitch message ID contains invalid characters.")
+            duration = config.get("duration_seconds")
+            if kind == "twitch.chat.unpin":
+                if duration is not None or set(config) - {"message_id", "variable_name"}:
+                    raise ValueError("Twitch unpin accepts only a message_id and optional output variable.")
+            else:
+                if duration is not None and (isinstance(duration, bool) or not isinstance(duration, int) or not 30 <= duration <= 1800):
+                    raise ValueError("Twitch pinned-message duration must be between 30 and 1800 seconds.")
+                if set(config) - {"message_id", "duration_seconds", "variable_name"}:
+                    raise ValueError("Twitch pinned-message action contains unsupported fields.")
+            config["message_id"] = message_id
+            config["variable_name"] = variable_name
+            if kind != "twitch.chat.unpin":
+                config["duration_seconds"] = duration
+
+        if kind == "twitch.shoutout.create":
+            user_id = _bounded_text(config.get("user_id"), "Twitch shoutout target user ID", 32)
+            if re.fullmatch(r"[0-9]{1,32}", user_id) is None:
+                raise ValueError("Twitch shoutout target user ID must be numeric.")
+            if set(config) != {"user_id"}:
+                raise ValueError("Twitch shoutout accepts only a target user ID.")
+            config["user_id"] = user_id
+
+        if kind == "twitch.chat.message.delete":
+            message_id = _bounded_text(config.get("message_id"), "Twitch chat message ID", 32)
+            if re.fullmatch(r"[0-9]{1,32}", message_id) is None:
+                raise ValueError("Twitch chat message ID must contain 1-32 ASCII digits.")
+            if set(config) != {"message_id"}:
+                raise ValueError("Twitch chat deletion accepts only a message ID.")
+            config["message_id"] = message_id
+
+        if kind == "twitch.chat.follower_mode.set":
+            enabled = config.get("enabled")
+            duration = config.get("duration", 0)
+            if not isinstance(enabled, bool):
+                raise ValueError("Twitch follower mode enabled must be a boolean.")
+            if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 129600:
+                raise ValueError("Twitch follower mode duration must be an integer from 0 to 129600 minutes.")
+            if set(config) - {"enabled", "duration"}:
+                raise ValueError("Twitch follower mode contains unsupported configuration fields.")
+            config.update({"enabled": enabled, "duration": duration})
+
+        if kind in {"twitch.chat.subscriber_mode.set", "twitch.shield_mode.set"}:
+            if not isinstance(config.get("enabled"), bool):
+                raise ValueError("Twitch mode enabled must be a boolean.")
+            if set(config) != {"enabled"}:
+                raise ValueError("Twitch mode accepts only the enabled flag.")
+            config["enabled"] = config["enabled"]
+
+        if kind in {"twitch.chat.emote_mode.set", "twitch.chat.unique_chat_mode.set"}:
+            if not isinstance(config.get("enabled"), bool) or set(config) != {"enabled"}:
+                raise ValueError("Twitch emote/unique chat mode accepts only a boolean enabled flag.")
+
+        if kind == "twitch.chat.color.set":
+            color = config.get("color")
+            allowed_colors = {"blue", "blue_violet", "cadet_blue", "chocolate", "coral", "dodger_blue",
+                              "firebrick", "golden_rod", "green", "hot_pink", "orange_red", "red",
+                              "sea_green", "spring_green", "yellow_green"}
+            if not isinstance(color, str) or color not in allowed_colors or set(config) != {"color"}:
+                raise ValueError("Twitch chat color must be one supported named color.")
+            config["color"] = color
+
+        if kind == "twitch.chat.non_moderator_delay.set":
+            enabled = config.get("enabled")
+            duration = config.get("duration", 2)
+            if not isinstance(enabled, bool):
+                raise ValueError("Twitch non-moderator delay enabled must be a boolean.")
+            if isinstance(duration, bool) or not isinstance(duration, int) or duration not in {2, 4, 6}:
+                raise ValueError("Twitch non-moderator delay must be 2, 4 or 6 seconds.")
+            if set(config) - {"enabled", "duration"}:
+                raise ValueError("Twitch non-moderator delay contains unsupported configuration fields.")
+            config.update({"enabled": enabled, "duration": duration})
+
+        if kind in {"twitch.moderation.blocked_term.add", "twitch.moderation.blocked_term.remove"}:
+            field = "term" if kind.endswith(".add") else "term_id"
+            value = _bounded_text(config.get(field), "Twitch blocked term" if field == "term" else "Twitch blocked-term ID", 500)
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+                raise ValueError("Twitch blocked-term values must not contain control characters.")
+            if set(config) != {field}:
+                raise ValueError("Twitch blocked-term actions accept only their required value.")
+            config[field] = value
+
+        if kind == "twitch.moderation.automod_message.manage":
+            message_id = _bounded_text(config.get("message_id"), "Twitch AutoMod message ID", 256)
+            decision = config.get("decision")
+            if not isinstance(decision, str) or decision not in {"ALLOW", "DENY"} or set(config) != {"message_id", "decision"}:
+                raise ValueError("Twitch AutoMod message management requires a message ID and ALLOW or DENY decision.")
+            if any(ord(ch) < 33 or ord(ch) == 127 for ch in message_id):
+                raise ValueError("Twitch AutoMod message ID contains invalid characters.")
+            config.update({"message_id": message_id, "decision": decision})
+
+        if kind == "twitch.moderation.automod_settings.set":
+            settings = config.get("settings")
+            categories = {"disability", "aggression", "sexuality_sex_or_gender", "misogyny",
+                          "bullying", "swearing", "race_ethnicity_or_religion", "sex_based_terms"}
+            if not isinstance(settings, dict) or set(config) != {"settings"}:
+                raise ValueError("Twitch AutoMod settings require one settings object.")
+            keys = set(settings)
+            if keys != {"overall_level"} and keys != categories:
+                raise ValueError("AutoMod settings require overall_level alone or all eight category levels.")
+            if any(isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 4
+                   for value in settings.values()):
+                raise ValueError("Twitch AutoMod levels must be integers from 0 to 4.")
+            config["settings"] = dict(settings)
+
+        if kind == "twitch.chat.slow_mode.set":
+            enabled = config.get("enabled")
+            wait_time = config.get("wait_time", 30)
+            if not isinstance(enabled, bool):
+                raise ValueError("Twitch slow mode enabled must be a boolean.")
+            if isinstance(wait_time, bool) or not isinstance(wait_time, int) or not 3 <= wait_time <= 120:
+                raise ValueError("Twitch slow mode wait time must be an integer from 3 to 120 seconds.")
+            if set(config) - {"enabled", "wait_time"}:
+                raise ValueError("Twitch slow mode contains unsupported configuration fields.")
+            config.update({"enabled": enabled, "wait_time": wait_time})
+
+        if kind == "twitch.chat.clear":
+            if config.get("confirm") is not True or set(config) != {"confirm"}:
+                raise ValueError("Twitch chat clearing requires confirm=true and no other configuration fields.")
+            config["confirm"] = True
+
+        if kind == "twitch.chat.announcement.send":
+            message = _bounded_text(config.get("message"), "Twitch announcement message", 500)
+            color = config.get("color", "primary")
+            if not isinstance(color, str) or color not in {"primary", "blue", "green", "orange", "purple"}:
+                raise ValueError("Twitch announcement color is invalid.")
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in message):
+                raise ValueError("Twitch announcement message must not contain control characters.")
+            if set(config) - {"message", "color"}:
+                raise ValueError("Twitch announcement contains unsupported configuration fields.")
+            config["message"] = message
+            config["color"] = color
+
+        if kind == "twitch.stream_marker.create":
+            bid=config.get("broadcaster_id")
+            if bid is not None:
+                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
+                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
+            description=_bounded_text(config.get("description",""),"Twitch marker description",140,allow_empty=True)
+            if any(ord(ch)<32 or ord(ch)==127 for ch in description): raise ValueError("Twitch marker description must not contain control characters.")
+            if set(config)-{"broadcaster_id","description"}: raise ValueError("Twitch marker creation contains unsupported configuration fields.")
+            if bid is not None: config["broadcaster_id"]=bid
+            config["description"]=description
+        if kind == "twitch.clip.create":
+            bid=config.get("broadcaster_id")
+            if bid is not None:
+                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
+                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
+            delay=config.get("has_delay",False)
+            if not isinstance(delay,bool): raise ValueError("Twitch clip delay must be a boolean.")
+            if set(config)-{"broadcaster_id","has_delay"}: raise ValueError("Twitch clip creation contains unsupported configuration fields.")
+            if bid is not None: config["broadcaster_id"]=bid
+            config["has_delay"]=delay
+        if kind == "twitch.channel.set_category":
+            bid=config.get("broadcaster_id")
+            if bid is not None:
+                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
+                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
+            game=_bounded_text(config.get("game"),"Twitch category name or game ID",100)
+            if any(ord(ch)<32 or ord(ch)==127 for ch in game): raise ValueError("Twitch category must not contain control characters.")
+            if set(config)-{"broadcaster_id","game"}: raise ValueError("Twitch category update contains unsupported configuration fields.")
+            if bid is not None: config["broadcaster_id"]=bid
+            config["game"]=game
+
+        if kind == "twitch.channel.set_language":
+            bid=config.get("broadcaster_id")
+            if bid is not None:
+                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
+                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
+            raw_language=config.get("language")
+            language=_bounded_text(raw_language,"Twitch broadcaster language",3)
+            if raw_language != language or re.fullmatch(r"[a-z]{2,3}",language) is None: raise ValueError("Twitch language must be a 2-3 letter lowercase code.")
+            if set(config)-{"broadcaster_id","language"}: raise ValueError("Twitch language update contains unsupported configuration fields.")
+            if bid is not None: config["broadcaster_id"]=bid
+            config["language"]=language
+
+        if kind == "twitch.channel.set_tags":
+            bid=config.get("broadcaster_id")
+            if bid is not None:
+                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
+                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
+            tags=config.get("tags")
+            if not isinstance(tags,list) or len(tags)>10 or not tags:
+                raise ValueError("Twitch channel tags require a list of 1 to 10 values.")
+            if any(not isinstance(tag,str) or not tag.strip() or len(tag.strip())>25
+                   or any(ord(ch)<32 or ord(ch)==127 or 0xD800<=ord(ch)<=0xDFFF for ch in tag)
+                   for tag in tags):
+                raise ValueError("Each Twitch channel tag must be 1 to 25 characters without control characters.")
+            normalized=[tag.strip() for tag in tags]
+            if len({tag.casefold() for tag in normalized})!=len(normalized):
+                raise ValueError("Duplicate Twitch channel tags are not allowed.")
+            if set(config)-{"broadcaster_id","tags"}: raise ValueError("Twitch channel tag update contains unsupported configuration fields.")
+            if bid is not None: config["broadcaster_id"]=bid
+            config["tags"]=normalized
+        if kind == "twitch.channel.set_branded_content":
+            bid=config.get("broadcaster_id")
+            if bid is not None:
+                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
+                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
+            if type(config.get("enabled")) is not bool: raise ValueError("Branded-content disclosure requires an explicit boolean enabled value.")
+            if set(config)-{"broadcaster_id","enabled"}: raise ValueError("Branded-content update contains unsupported configuration fields.")
+            if bid is not None: config["broadcaster_id"]=bid
+        if kind == "twitch.channel.set_content_classification_labels":
+            bid = config.get("broadcaster_id")
+            if bid is not None:
+                bid = _bounded_text(bid, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", bid) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            labels = config.get("labels")
+            allowed = {"DrugsIntoxication", "SexualThemes", "ViolentGraphic", "Gambling", "MatureGame", "Profanity"}
+            if not isinstance(labels, dict) or not labels or len(labels) > len(allowed):
+                raise ValueError("At least one supported content-classification label state is required.")
+            if any(key not in allowed or type(value) is not bool for key, value in labels.items()):
+                raise ValueError("Content-classification labels require supported IDs and boolean states.")
+            if set(config) - {"broadcaster_id", "labels"}:
+                raise ValueError("Content-classification update contains unsupported configuration fields.")
+            if bid is not None:
+                config["broadcaster_id"] = bid
+            config["labels"] = labels
+        if kind == "twitch.prediction.create":
+            title = _bounded_text(config.get("title"), "Twitch prediction title", 45)
+            outcomes = config.get("outcomes")
+            window = config.get("prediction_window", 300)
+            if (not title.strip() or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in title)):
+                raise ValueError("Twitch prediction title must contain 1-45 printable characters.")
+            if (not isinstance(outcomes, list) or not 2 <= len(outcomes) <= 10
+                    or any(not isinstance(value, str) or not value.strip() or len(value.strip()) > 25
+                           or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in value)
+                           for value in outcomes)
+                    or len({value.strip().casefold() for value in outcomes}) != len(outcomes)):
+                raise ValueError("A Twitch prediction requires 2-10 distinct outcomes of 1-25 printable characters.")
+            if isinstance(window, bool) or not isinstance(window, int) or not 30 <= window <= 1800:
+                raise ValueError("Twitch prediction window must be from 30 to 1800 seconds.")
+            if set(config) - {"title", "outcomes", "prediction_window"}:
+                raise ValueError("Twitch prediction creation contains unsupported configuration fields.")
+            config.update({"title": title.strip(), "outcomes": [value.strip() for value in outcomes],
+                           "prediction_window": window})
+        if kind in {"twitch.prediction.resolve", "twitch.prediction.cancel"}:
+            prediction_id = _bounded_text(config.get("prediction_id"), "Twitch prediction ID", 128)
+            if not prediction_id or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in prediction_id):
+                raise ValueError("A valid Twitch prediction ID is required.")
+            if kind == "twitch.prediction.resolve":
+                winning_id = _bounded_text(config.get("winning_outcome_id"), "Twitch winning outcome ID", 128)
+                if not winning_id or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in winning_id):
+                    raise ValueError("A valid winning outcome ID is required.")
+                if set(config) != {"prediction_id", "winning_outcome_id"}:
+                    raise ValueError("Twitch prediction resolution requires only prediction and winning outcome IDs.")
+                config["winning_outcome_id"] = winning_id
+            elif set(config) != {"prediction_id"}:
+                raise ValueError("Twitch prediction cancellation requires only a prediction ID.")
+            config["prediction_id"] = prediction_id
+        if kind == "twitch.poll.end":
+            poll_id = _bounded_text(config.get("poll_id"), "Twitch poll ID", 128)
+            if not poll_id or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in poll_id):
+                raise ValueError("A valid Twitch poll ID is required.")
+            if set(config) != {"poll_id"}:
+                raise ValueError("Twitch poll termination requires only a poll ID.")
+            config["poll_id"] = poll_id
+        if kind == "twitch.poll.create":
+            title = _bounded_text(config.get("title"), "Twitch poll title", 60)
+            choices = config.get("choices")
+            duration = config.get("duration_seconds", 60)
+            if (not isinstance(choices, list) or not 2 <= len(choices) <= 5
+                    or any(not isinstance(choice, str) or not choice.strip() or len(choice.strip()) > 25
+                           or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in choice) for choice in choices)
+                    or len({choice.strip().casefold() for choice in choices}) != len(choices)):
+                raise ValueError("A Twitch poll requires 2-5 distinct choices of 1-25 printable characters.")
+            if isinstance(duration, bool) or not isinstance(duration, int) or not 15 <= duration <= 1800:
+                raise ValueError("Twitch poll duration must be from 15 to 1800 seconds.")
+            if set(config) - {"title", "choices", "duration_seconds"}:
+                raise ValueError("Twitch poll creation contains unsupported configuration fields.")
+            config.update({"title": title, "choices": [choice.strip() for choice in choices],
+                           "duration_seconds": duration})
+        if kind == "twitch.channel.set_title":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            title = _bounded_text(config.get("title"), "Twitch channel title", 140)
+            if any(ord(char) < 32 or ord(char) == 127 for char in title):
+                raise ValueError("Twitch channel title must not contain control characters.")
+            if set(config) - {"broadcaster_id", "title"}:
+                raise ValueError("Twitch channel title update contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            config["title"] = title
+        if kind == "quote.add":
+            quote = _bounded_text(config.get("quote"), "Quote text", 4_000)
+            if set(config) != {"quote"}:
+                raise ValueError("Add Quote contains unsupported configuration fields.")
+            config["quote"] = quote
+        if kind == "quote.delete":
+            quote_id = config.get("quote_id")
+            if isinstance(quote_id, bool) or not isinstance(quote_id, int) or not 1 <= quote_id < 2**63 - 1:
+                raise ValueError("Delete Quote requires a positive numeric quote ID.")
+            if config.get("confirmation") != "DELETE QUOTE":
+                raise ValueError("Delete Quote requires the exact DELETE QUOTE confirmation.")
+            if set(config) != {"quote_id", "confirmation"}:
+                raise ValueError("Delete Quote contains unsupported configuration fields.")
+        if kind == "quote.get":
+            mode = config.get("mode", "random")
+            if mode not in {"random", "specific"}:
+                raise ValueError("Get Quote mode must be random or specific.")
+            if mode == "specific":
+                quote_id = config.get("quote_id")
+                if isinstance(quote_id, bool) or not isinstance(quote_id, int) or not 1 <= quote_id < 2**63 - 1:
+                    raise ValueError("Specific Get Quote requires a positive numeric quote ID.")
+                config["quote_id"] = quote_id
+            elif "quote_id" in config:
+                raise ValueError("Random Get Quote does not accept a quote ID.")
+            if set(config) - {"mode", "quote_id"}:
+                raise ValueError("Get Quote contains unsupported configuration fields.")
+            config["mode"] = mode
+        if kind == "quote.count" and config:
+            raise ValueError("Get Quote Count does not accept configuration fields.")
+        if kind == "points.definition.create":
+            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            name = _bounded_text(config.get("name"), "Points definition name", 128)
+            currency = _bounded_text(config.get("currency"), "Points currency", 64)
+            starting = config.get("starting_balance", 0)
+            if type(starting) is not int or not 0 <= starting <= 2**53 - 1:
+                raise ValueError("Points starting balance must be a non-negative integer.")
+            if set(config) - {"definition_id", "name", "currency", "starting_balance"}:
+                raise ValueError("Points definition contains unsupported fields.")
+            config.update({"definition_id": definition_id, "name": name, "currency": currency, "starting_balance": starting})
+        if kind == "points.definition.get":
+            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            if set(config) != {"definition_id"}: raise ValueError("Get Points Definition contains unsupported fields.")
+            config["definition_id"] = definition_id
+        if kind == "points.definition.reset":
+            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            if config.get("confirm_reset") is not True:
+                raise ValueError("Reset Points Definition requires explicit confirmation.")
+            if set(config) != {"definition_id", "confirm_reset"}: raise ValueError("Reset Points Definition contains unsupported fields.")
+            config["definition_id"] = definition_id
+        if kind == "points.user_multiplier.get":
+            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            user_id = config.get("user_id")
+            if user_id is not None: config["user_id"] = _bounded_text(user_id, "Points user ID", 256)
+            if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
+            config["variable_name"] = _bounded_text(config.get("variable_name", "userMultiplier"), "Multiplier output variable", 64)
+            if set(config) - {"definition_id", "user_id", "platform", "variable_name"}: raise ValueError("Get User Multiplier contains unsupported fields.")        if kind == "points.user_multiplier.set":
+            config["definition_id"] = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            user_id = config.get("user_id")
+            if user_id is not None: config["user_id"] = _bounded_text(user_id, "Points user ID", 256)
+            if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
+            multiplier = config.get("multiplier")
+            if isinstance(multiplier, bool) or not isinstance(multiplier, (int, float, str)) or (isinstance(multiplier, str) and (not multiplier.strip() or len(multiplier) > 128)):
+                raise ValueError("User multiplier must be a finite number or variable expression.")
+            if isinstance(multiplier, (int, float)) and (not math.isfinite(multiplier) or not 0 <= multiplier <= 1000):
+                raise ValueError("User multiplier must be between 0 and 1000.")
+            config["multiplier"] = multiplier
+            if set(config) - {"definition_id", "user_id", "platform", "multiplier"}:
+                raise ValueError("Set User Multiplier contains unsupported fields.")
+            config["definition_id"] = definition_id
+        if kind in {"points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove"}:
+            config["definition_id"] = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            config["group"] = _bounded_text(config.get("group"), "Points group", 128)
+            allowed = {"definition_id", "group"}
+            if kind == "points.group_multiplier.set":
+                multiplier = config.get("multiplier")
+                if isinstance(multiplier, bool) or not isinstance(multiplier, (int, float, str)) or (isinstance(multiplier, str) and (not multiplier.strip() or len(multiplier) > 128)):
+                    raise ValueError("Group multiplier must be a finite number or variable expression.")
+                if isinstance(multiplier, (int, float)) and (not math.isfinite(multiplier) or not 0 <= multiplier <= 1000):
+                    raise ValueError("Group multiplier must be between 0 and 1000.")
+                config["multiplier"] = multiplier
+                allowed.add("multiplier")
+            if kind == "points.group_multiplier.get":
+                config["variable_name"] = _bounded_text(config.get("variable_name", "groupMultiplier"), "Multiplier output variable", 64)
+                allowed.add("variable_name")
+            if set(config) - allowed: raise ValueError("Group multiplier operation contains unsupported fields.")
+        if kind == "points.leaderboard":
+            config["definition_id"] = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            count = config.get("count", 10); offset = config.get("offset", 0)
+            if type(count) is not int or not 1 <= count <= 100 or type(offset) is not int or not 0 <= offset <= 100000:
+                raise ValueError("Leaderboard count or offset is outside supported bounds.")
+            if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
+            config.update({"count": count, "offset": offset})
+            if set(config) - {"definition_id", "count", "offset", "platform"}: raise ValueError("Leaderboard contains unsupported fields.")
+        if kind == "points.award_group":
+            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
+            amount = config.get("amount")
+            if isinstance(amount, bool) or not isinstance(amount, (int, str)) or (isinstance(amount, str) and (not amount.strip() or len(amount) > 128)):
+                raise ValueError("Group award amount must be an integer or bounded variable expression.")
+            if isinstance(amount, int) and not 0 <= amount <= 2**53 - 1:
+                raise ValueError("Group award amount is outside the supported range.")
+            variable_name = _bounded_text(config.get("variable_name", "pointsAwardedUsers"), "Points output variable", 64)
+            if set(config) - {"definition_id", "group_id", "amount", "variable_name"}:
+                raise ValueError("Award Points to Group contains unsupported configuration fields.")
+            config.update({"definition_id": definition_id, "group_id": group_id, "amount": amount, "variable_name": variable_name})
+        if kind in {"points.get", "points.check", "points.award", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer"}:
+            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            if kind == "points.transfer":
+                source_user_id = _bounded_text(config.get("source_user_id"), "Source user ID", 256)
+                target_user_id = _bounded_text(config.get("target_user_id"), "Target user ID", 256)
+                amount = config.get("amount")
+                if isinstance(amount, bool) or not isinstance(amount, (int, str)) or (isinstance(amount, str) and (not amount.strip() or len(amount) > 128)):
+                    raise ValueError("Points transfer amount must be an integer or bounded variable expression.")
+                if isinstance(amount, int) and not (-(2**53 - 1) <= amount <= 2**53 - 1 if kind == "points.update" else 0 <= amount <= 2**53 - 1):
+                    raise ValueError("Points transfer amount is outside the supported range.")
+                config.update({"definition_id": definition_id, "source_user_id": source_user_id,
+                               "target_user_id": target_user_id, "amount": amount})
+                for key in ("source_platform", "target_platform"):
+                    if key in config: config[key] = _bounded_text(config[key], key.replace("_", " ").title(), 48)
+                variable_name = _bounded_text(config.get("variable_name", "userPoints"), "Points output variable", 64)
+                config["variable_name"] = variable_name
+                allowed = {"definition_id", "source_user_id", "target_user_id", "amount", "source_platform", "target_platform", "variable_name"}
+            else:
+                user_id = config.get("user_id")
+                if user_id is not None: config["user_id"] = _bounded_text(user_id, "Points user ID", 256)
+                if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
+                variable_name = _bounded_text(config.get("variable_name", "userPoints"), "Points output variable", 64)
+                config["variable_name"] = variable_name
+                allowed = {"definition_id", "user_id", "platform", "variable_name"}
+                if kind not in {"points.get", "points.reset", "points.delete"}:
+                    amount = config.get("amount")
+                    if isinstance(amount, bool) or not isinstance(amount, (int, str)) or (isinstance(amount, str) and (not amount.strip() or len(amount) > 128)):
+                        raise ValueError("Points amount must be an integer or bounded variable expression.")
+                    if isinstance(amount, int) and not (-(2**53 - 1) <= amount <= 2**53 - 1 if kind == "points.update" else 0 <= amount <= 2**53 - 1):
+                        raise ValueError("Points amount is outside the supported range.")
+                    config["amount"] = amount
+                    allowed.add("amount")
+                if kind in {"points.check", "points.spend"}:
+                    break_on_failure = config.get("break_on_failure", True)
+                    if not isinstance(break_on_failure, bool):
+                        raise ValueError("Points operation break_on_failure must be boolean.")
+                    config["break_on_failure"] = break_on_failure
+                    allowed.add("break_on_failure")
+            if set(config) - allowed:
+                raise ValueError("Points operation contains unsupported configuration fields.")
+        if kind == "event.custom":
+            event_name = _bounded_text(config.get("event_name"), "Custom event name", 128)
+            if any(ord(char) < 32 or ord(char) == 127 for char in event_name):
+                raise ValueError("Custom event name contains unsupported characters.")
+            use_args = config.get("use_args", False)
+            if not isinstance(use_args, bool):
+                raise ValueError("Custom event Use Args must be a boolean.")
+            if set(config) - {"event_name", "use_args"}:
+                raise ValueError("Trigger Custom Event contains unsupported fields.")
+            config.update({"event_name": event_name, "use_args": use_args})
+        if kind in {"signal.send", "signal.wait"}:
+            name = _bounded_text(config.get("name"), "Local signal name", 128)
+            if any(ord(char) < 32 or ord(char) == 127 for char in name):
+                raise ValueError("Local signal name contains unsupported characters.")
+            if kind == "signal.send":
+                include_arguments = config.get("include_arguments", False)
+                arguments = config.get("arguments", {})
+                payload = _validate_json_object(arguments, "Local signal arguments", max_bytes=8_192)
+                queue_signal = config.get("queue_signal", True)
+                if not isinstance(include_arguments, bool) or not isinstance(queue_signal, bool):
+                    raise ValueError("Signal argument and queue options must be boolean.")
+                if set(config) - {"name", "include_arguments", "arguments", "queue_signal"}:
+                    raise ValueError("Send Local Signal contains unsupported configuration fields.")
+                config.update({"name": name, "include_arguments": include_arguments,
+                               "arguments": payload, "queue_signal": queue_signal})
+            else:
+                timeout = config.get("timeout_ms", 30_000)
+                overwrite = config.get("overwrite_variables", True)
+                if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 1:
+                    raise ValueError("Signal timeout must be a positive number of milliseconds.")
+                timeout = min(timeout, 30_000)
+                if not isinstance(overwrite, bool):
+                    raise ValueError("Signal overwrite option must be boolean.")
+                if set(config) - {"name", "timeout_ms", "overwrite_variables"}:
+                    raise ValueError("Wait for Local Signal contains unsupported configuration fields.")
+                config.update({"name": name, "timeout_ms": timeout, "overwrite_variables": overwrite})
+        if kind == "delay":
+            ms = config.get("milliseconds")
+            random_delay = config.get("random", False)
+            if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
+                raise ValueError("Delay milliseconds must be an integer from 0 to 3600000.")
+            if not isinstance(random_delay, bool):
+                raise ValueError("Random delay must be a boolean.")
+            if random_delay:
+                upper = config.get("to_milliseconds")
+                if isinstance(upper, bool) or not isinstance(upper, int) or not ms <= upper <= 3_600_000:
+                    raise ValueError("Random delay upper bound must be an integer between the delay and 3600000 milliseconds.")
+            elif "to_milliseconds" in config:
+                raise ValueError("Random delay upper bound requires random=true.")
+            if set(config) - {"milliseconds", "random", "to_milliseconds"}:
+                raise ValueError("Delay contains unsupported configuration fields.")
+        if kind == "random.number":
+            mode = config.get("mode", "between")
+            if not isinstance(mode, str) or mode not in {"between", "float"}:
+                raise ValueError("Random number mode must be between or float.")
+            if mode == "between":
+                low, high = config.get("minimum"), config.get("maximum")
+                if (any(isinstance(v, bool) or not isinstance(v, int) for v in (low, high))
+                        or low > high or low < -1_000_000_000 or high > 1_000_000_000):
+                    raise ValueError("Random number bounds must be ordered integers within the supported range.")
+            elif set(config) & {"minimum", "maximum"}:
+                raise ValueError("Float random mode does not accept integer bounds.")
+            if set(config) - {"mode", "minimum", "maximum", "variable"}:
+                raise ValueError("Random number contains unsupported configuration fields.")
+        if kind == "variable.set":
+            _bounded_text(config.get("name"), "Variable name", 64)
+            if "value" not in config:
+                raise ValueError("Variable set requires a value.")
+            if set(config) != {"name", "value"}:
+                raise ValueError("Variable set contains unsupported configuration fields.")
+        if kind == "variable.increment":
+            _bounded_text(config.get("name"), "Variable name", 64)
+            amount = config.get("amount", 1)
+            if (isinstance(amount, bool) or not isinstance(amount, (int, float))
+                    or (isinstance(amount, float) and not math.isfinite(amount))):
+                raise ValueError("Variable increment amount must be a finite number.")
+            if set(config) - {"name", "amount"}:
+                raise ValueError("Variable increment contains unsupported configuration fields.")
+        if kind == "global.get":
+            _bounded_text(config.get("name"), "Global variable name", 64)
+            _bounded_text(config.get("variable_name"), "Global result variable", 64)
+            scope, persisted, create = config.get("scope", "global"), config.get("persisted", True), config.get("create_if_missing", False)
+            if not isinstance(scope, str) or scope not in {"global", "user"} or not isinstance(persisted, bool) or not isinstance(create, bool):
+                raise ValueError("Global get scope or flags are invalid.")
+            if "found_variable" in config:
+                _bounded_text(config["found_variable"], "Global found variable", 64)
+            if create and "default_value" not in config:
+                raise ValueError("Global get default creation requires default_value.")
+            if not create and "default_value" in config:
+                raise ValueError("Global get default_value requires create_if_missing.")
+            if set(config) - {"name", "variable_name", "found_variable", "scope", "persisted", "create_if_missing", "default_value"}:
+                raise ValueError("Global get contains unsupported configuration fields.")
+            if "default_value" in config:
+                _validate_json_object({"value": config["default_value"]}, "Global default value")
+        if kind == "global.set":
+            _bounded_text(config.get("name"), "Global variable name", 64)
+            scope, persisted, mode = config.get("scope", "global"), config.get("persisted", True), config.get("mode", "set")
+            if (not isinstance(scope, str) or scope not in {"global", "user"}
+                    or not isinstance(persisted, bool) or not isinstance(mode, str)
+                    or mode not in {"set", "increment", "decrement"}):
+                raise ValueError("Global set scope, persistence or mode is invalid.")
+            if mode == "set":
+                if "value" not in config:
+                    raise ValueError("Global set mode requires a value.")
+                _validate_json_object({"value": config["value"]}, "Global value")
+            elif "value" in config:
+                amount = config["value"]
+                if isinstance(amount, bool) or not isinstance(amount, (int, float)) or (isinstance(amount, float) and not math.isfinite(amount)):
+                    raise ValueError("Global increment/decrement amount must be finite numeric data.")
+            if set(config) - {"name", "scope", "persisted", "mode", "value"}:
+                raise ValueError("Global set contains unsupported configuration fields.")
+        if kind == "global.delete":
+            _bounded_text(config.get("name"), "Global variable name", 64)
+            scope, persisted = config.get("scope", "global"), config.get("persisted", True)
+            if not isinstance(scope, str) or scope not in {"global", "user"} or not isinstance(persisted, bool):
+                raise ValueError("Global delete scope or persistence is invalid.")
+            if "found_variable" in config:
+                _bounded_text(config["found_variable"], "Global delete found variable", 64)
+            if set(config) - {"name", "scope", "persisted", "found_variable"}:
+                raise ValueError("Global delete contains unsupported configuration fields.")
+        if kind in {"global.clear_non_persisted", "global.clear_non_persisted_user"} and config:
+            raise ValueError("Global clear operations do not accept configuration.")
+        if kind == "argument.set":
+            _bounded_text(config.get("name"), "Argument name", 64)
+            if "value" not in config:
+                raise ValueError("Argument assignment requires a value.")
+            _validate_json_object({"value": config["value"]}, "Argument assignment value")
+            if set(config) != {"name", "value"}:
+                raise ValueError("Argument assignment contains unsupported configuration fields.")
+        if kind == "random.number" and "variable" in config:
+            _bounded_text(config["variable"], "Random result variable", 64)
+        if kind in {"action.set_subaction_state", "action.set_subaction_weight"}:
+            _validate_id(config.get("action_id"), "Parent action id")
+            _validate_id(config.get("subaction_id"), "Target sub-action id")
+            if kind == "action.set_subaction_state":
+                state = config.get("state", "Enabled")
+                if state not in {"Enabled", "Disabled", "Toggle"}:
+                    raise ValueError("Sub-action state must be Enabled, Disabled or Toggle.")
+                config["state"] = state
+                expected = {"action_id", "subaction_id", "state"}
+            else:
+                weight = config.get("weight")
+                if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+                    raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
+                expected = {"action_id", "subaction_id", "weight"}
+            if set(config) != expected:
+                raise ValueError("Sub-action control contains unsupported configuration fields.")
+        if kind == "action.set_timer_state":
+            _validate_id(config.get("action_id"), "Parent action id")
+            _validate_id(config.get("trigger_id"), "Target timer trigger id")
+            state = config.get("state", "Enabled")
+            if state not in {"Enabled", "Disabled", "Toggle"}:
+                raise ValueError("Timer state must be Enabled, Disabled or Toggle.")
+            config["state"] = state
+            if set(config) != {"action_id", "trigger_id", "state"}:
+                raise ValueError("Timer state operation contains unsupported configuration fields.")
+        if kind in {"action.set_trigger_state", "action.set_file_tail_state"}:
+            _validate_id(config.get("action_id"), "Parent action id")
+            _validate_id(config.get("trigger_id"), "Target trigger id")
+            state = config.get("state", "Enabled")
+            if state not in {"Enabled", "Disabled", "Toggle"}:
+                raise ValueError("Trigger state must be Enabled, Disabled or Toggle.")
+            config["state"] = state
+            if set(config) != {"action_id", "trigger_id", "state"}:
+                raise ValueError("Trigger state operation contains unsupported configuration fields.")
+        if kind in {"action.get_state", "action.set_state"}:
+            _validate_id(config.get("action_id"), "Target action id")
+            if kind == "action.get_state":
+                config["variable_name"] = _bounded_text(config.get("variable_name", "actionState"), "Action state variable", 64)
+                expected = {"action_id", "variable_name"}
+            else:
+                state = config.get("state")
+                if state not in {"Enabled", "Disabled", "Toggle"}:
+                    raise ValueError("Action state must be Enabled, Disabled or Toggle.")
+                expected = {"action_id", "state"}
+            if set(config) != expected:
+                raise ValueError("Action state operation contains unsupported configuration fields.")
+        if kind in {"action.get_group_state", "action.set_group_state"}:
+            config["group"] = _bounded_text(config.get("group"), "Action group", 80)
+            if kind == "action.get_group_state":
+                names = {
+                    "state_variable": _bounded_text(config.get("state_variable", "actionGroupState"), "Action group state variable", 64),
+                    "enabled_variable": _bounded_text(config.get("enabled_variable", "actionsEnabled"), "Enabled actions variable", 64),
+                    "disabled_variable": _bounded_text(config.get("disabled_variable", "actionsDisabled"), "Disabled actions variable", 64),
+                }
+                if len(set(names.values())) != 3:
+                    raise ValueError("Action group result variables must be distinct.")
+                config.update(names)
+                expected = {"group", *names}
+            else:
+                state = config.get("state")
+                if state not in {"Enabled", "Disabled", "Toggle"}:
+                    raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
+                expected = {"group", "state"}
+            if set(config) != expected:
+                raise ValueError("Action group state operation contains unsupported configuration fields.")
+        if kind == "action.run":
+            _validate_id(config.get("action_id"), "Nested action id")
+            if "arguments" in config:
+                _validate_json_object(config["arguments"], "Nested action arguments", max_bytes=8_192)
+            run_immediately = config.get("run_immediately", True)
+            if not isinstance(run_immediately, bool):
+                raise ValueError("Run Action Immediately must be a boolean.")
+            config["run_immediately"] = run_immediately
+            if set(config) - {"action_id", "arguments", "run_immediately"}:
+                raise ValueError("Nested action contains unsupported configuration fields.")
+        if kind in {"chat.send", "chat.reply"}:
+            message = _bounded_text(config.get("message"), "Chat message", 4000)
+            platform = config.get("platform", "twitch")
+            if not isinstance(platform, str) or platform.casefold() not in {"twitch", "youtube", "kick"}:
+                raise ValueError("Chat output platform is unsupported.")
+            platform = platform.casefold()
+            if platform == "twitch" and len(message) > 500:
+                raise ValueError("Twitch chat messages cannot exceed 500 characters.")
+            bot = config.get("bot", True)
+            fallback = config.get("allow_sender_fallback", False)
+            if not isinstance(bot, bool) or not isinstance(fallback, bool):
+                raise ValueError("Chat sender and fallback selections must be booleans.")
+            config.update({"platform": platform, "bot": bot, "allow_sender_fallback": fallback})
+            if kind == "chat.reply" and platform != "twitch":
+                raise ValueError("Native threaded replies are currently supported only on Twitch.")
+            if set(config) - {"message", "platform", "bot", "allow_sender_fallback"}:
+                raise ValueError("Chat sub-action contains unsupported configuration fields.")
+        if kind == "group":
+            random_selection = config.get("random", False)
+            if not isinstance(random_selection, bool):
+                raise ValueError("Group random selection must be a boolean.")
+            config["random"] = random_selection
+            if "children" not in raw:
+                raise ValueError("Group sub-actions require an ordered children list.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+            if "else_children" in raw:
+                raise ValueError("Only condition steps may define an else branch.")
+        elif kind == "condition":
+            source = config.get("source")
+            operator = config.get("operator")
+            operators = {"equals", "not_equals", "equals_ignore_case", "not_equals_ignore_case", "contains", "regex_match", "greater_than",
+                         "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists", "one_of", "not_one_of", "truthy", "falsy"}
+            if source == "membership_group":
+                if operator not in {"is_member", "is_not_member"}:
+                    raise ValueError("Membership group conditions require a membership operator.")
+                config["group_id"] = _bounded_text(config.get("group_id"), "Membership group ID", 64)
+                expected_fields = {"source", "group_id", "operator"}
+            else:
+                name = _bounded_text(config.get("name"), "Condition value name", 64)
+                if (not isinstance(source, str) or source not in {"variable", "argument"}
+                        or not isinstance(operator, str) or operator not in operators):
+                    raise ValueError("Condition source or operator is unsupported.")
+                config["auto_type"] = config.get("auto_type", True)
+                if type(config["auto_type"]) is not bool:
+                    raise ValueError("Condition auto_type must be a boolean.")
+                expected_fields = {"source", "name", "operator", "auto_type"} | (set() if operator in {"truthy", "falsy", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists"} else {"value"})
+            if set(config) != expected_fields:
+                raise ValueError("Condition contains unsupported or missing configuration fields.")
+            if "value" in config:
+                _validate_json_object({"value": config["value"]}, "Condition comparison value")
+                comparison = config["value"]
+                if operator in {"one_of", "not_one_of"}:
+                    if not isinstance(comparison, list) or len(comparison) > 100:
+                        raise ValueError("Membership conditions require a list of at most 100 JSON scalar values.")
+                    if any(isinstance(item, (dict, list)) for item in comparison):
+                        raise ValueError("Membership condition values must be JSON scalars.")
+                elif isinstance(comparison, (dict, list)):
+                    raise ValueError("Condition comparison value must be a JSON scalar.")
+                if operator == "regex_match" and (not isinstance(comparison, str) or not comparison or len(comparison) > 256):
+                    raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
+            if "children" not in raw:
+                raise ValueError("Condition sub-actions require an ordered children list.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+        elif kind == "logic.switch":
+            if "children" not in raw or "else_children" in raw:
+                raise ValueError("Switch requires an ordered children list of case/default branches.")
+            branches = _validate_steps(raw["children"], depth=depth + 1, count=count, parent_kind="logic.switch")
+            if not branches or any(branch["type"] not in {"logic.case", "logic.default"} for branch in branches):
+                raise ValueError("Switch children must be case or default branches.")
+            defaults = [index for index, branch in enumerate(branches) if branch["type"] == "logic.default"]
+            if len(defaults) > 1 or (defaults and defaults[0] != len(branches) - 1):
+                raise ValueError("Switch may contain one default branch, and it must be last.")
+            seen_values = []
+            for branch in branches:
+                if branch["type"] == "logic.case":
+                    value = branch["config"]["value"]
+                    if any(type(value) is type(previous) and value == previous for previous in seen_values):
+                        raise ValueError("Switch case values must be unique.")
+                    seen_values.append(value)
+            step["children"] = branches
+        elif kind in {"logic.case", "logic.default"}:
+            if "children" not in raw or "else_children" in raw:
+                raise ValueError("Switch branches require children and do not accept an else branch.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count, parent_kind=kind)
+        elif kind == "logic.while":
+            if "children" not in raw or "else_children" in raw:
+                raise ValueError("While requires children and does not accept an else branch.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+        elif "children" in raw:
+            raise ValueError("Only group, condition, while, switch and switch branches may contain children.")
+        if kind == "condition" and "else_children" in raw:
+            step["else_children"] = _validate_steps(raw["else_children"], depth=depth + 1, count=count)
+        elif kind != "condition" and "else_children" in raw:
+            raise ValueError("Only condition steps may contain an else branch.")
+        result.append(step)
+    return result
+
+
+def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
+    config = _validate_json_object(value, "Trigger config")
+    common = {"platform", "channel_id", "account_id", "actor_id"}
+    if trigger_type in {"channel.subscription.gift_subscription", "channel.subscription.gift_bomb"}:
+        gift_trigger_type = trigger_type
+        if gift_trigger_type == "channel.subscription.gift_subscription":
+            allowed_gift_fields = common | {
+                "tier", "recipient_user_id", "recipient_user_login", "recipient_user_name",
+                "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
+            }
+            if set(config) - allowed_gift_fields:
+                raise ValueError("Gift Subscription trigger accepts recipient and tier filters only.")
+            config["is_gift"] = True
+            config["event_types"] = ["channel.subscribe"]
+        else:
+            allowed_gift_fields = common | {
+                "tier", "gifter_user_id", "gifter_user_login", "gifter_user_name",
+                "minimum_gifts", "maximum_gifts",
+            }
+            if set(config) - allowed_gift_fields:
+                raise ValueError("Gift Bomb trigger accepts gifter, tier and gift-count filters only.")
+            config["event_types"] = ["channel.subscription.gift"]
+            config.setdefault("minimum_gifts", 2)
+        trigger_type = "channel.subscription"
+    if trigger_type == "chat.message":
+        # Accept the earlier draft key and normalize it to the canonical field.
+        if "contains" in config:
+            if "message_contains" in config:
+                raise ValueError("Chat message trigger cannot define both contains and message_contains.")
+            config["message_contains"] = config.pop("contains")
+        allowed = common | {
+            "message_contains", "message_starts_with", "message_ends_with",
+            "message_equals", "message_not_contains", "minimum_bits", "maximum_bits",
+            "first_message", "required_roles", "excluded_roles", "minimum_length",
+            "maximum_length", "minimum_words", "maximum_words",
+            "user_id", "user_login", "user_name",
+        }
+        if set(config) - allowed:
+            raise ValueError("Chat message trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
+                             ("message_contains", 500), ("message_starts_with", 500),
+                             ("message_ends_with", 500), ("message_equals", 500),
+                             ("message_not_contains", 500), ("user_id", 32),
+                             ("user_login", 25), ("user_name", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("minimum_bits", "maximum_bits", "minimum_length", "maximum_length",
+                    "minimum_words", "maximum_words"):
+            if key in config:
+                value = config[key]
+                limit = 2_147_483_647 if key.endswith("_bits") else (4096 if key.endswith("_length") else 2048)
+                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= limit:
+                    raise ValueError(f"Chat message {key} must be a non-negative integer no greater than {limit}.")
+        for minimum, maximum in (("minimum_bits", "maximum_bits"),
+                                 ("minimum_length", "maximum_length"),
+                                 ("minimum_words", "maximum_words")):
+            if minimum in config and maximum in config and config[minimum] > config[maximum]:
+                raise ValueError(f"Chat message {minimum} cannot exceed {maximum}.")
+        if "first_message" in config and not isinstance(config["first_message"], bool):
+            raise ValueError("Chat message first_message must be a boolean.")
+        supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+        for key in ("required_roles", "excluded_roles"):
+            if key in config:
+                roles = config[key]
+                if (not isinstance(roles, list) or not roles or len(roles) > len(supported_roles)
+                        or any(not isinstance(role, str) or role not in supported_roles for role in roles)
+                        or len(set(roles)) != len(roles)):
+                    raise ValueError(f"Chat message {key} must contain unique supported roles.")
+        return config
+    if trigger_type == "chat.command":
+        allowed = common | {"command", "commands", "case_sensitive", "required_roles",
+                            "excluded_roles", "arguments_contains", "arguments_equals",
+                            "arguments_starts_with", "arguments_ends_with",
+                            "minimum_arguments", "maximum_arguments", "argument_index",
+                            "argument_equals"}
+        if set(config) - allowed:
+            raise ValueError("Chat command trigger contains unsupported fields.")
+        if ("command" in config) == ("commands" in config):
+            raise ValueError("Chat command trigger requires exactly one command or commands list.")
+        if "command" in config:
+            config["command"] = _bounded_text(config["command"], "Trigger command", 128)
+            commands = [config["command"]]
+        else:
+            commands = config["commands"]
+            if (not isinstance(commands, list) or not commands or len(commands) > 25
+                    or any(not isinstance(item, str)
+                           or not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item)
+                           for item in commands)
+                    or len({item.casefold() for item in commands}) != len(commands)):
+                raise ValueError("Chat command commands must be 1–25 unique valid command tokens.")
+            config["commands"] = commands
+        if any(not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item) for item in commands):
+            raise ValueError("Chat command must use a bounded punctuation prefix and command name.")
+        if "case_sensitive" in config and not isinstance(config["case_sensitive"], bool):
+            raise ValueError("Chat command case_sensitive must be a boolean.")
+        config.setdefault("case_sensitive", False)
+        supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+        for key in ("required_roles", "excluded_roles"):
+            if key in config:
+                roles = config[key]
+                if (not isinstance(roles, list) or not roles or len(roles) > len(supported_roles)
+                        or any(not isinstance(role, str) or role not in supported_roles for role in roles)
+                        or len(set(roles)) != len(roles)):
+                    raise ValueError(f"Chat command {key} must contain unique supported roles.")
+        for key in ("arguments_contains", "arguments_equals",
+                    "arguments_starts_with", "arguments_ends_with"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", 500)
+        for key in ("minimum_arguments", "maximum_arguments", "argument_index"):
+            if key in config:
+                value = config[key]
+                limit = 99 if key == "argument_index" else 100
+                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= limit:
+                    raise ValueError(f"Chat command {key} must be an integer between 0 and {limit}.")
+        if ("minimum_arguments" in config and "maximum_arguments" in config
+                and config["minimum_arguments"] > config["maximum_arguments"]):
+            raise ValueError("Chat command minimum_arguments cannot exceed maximum_arguments.")
+        if ("argument_index" in config) != ("argument_equals" in config):
+            raise ValueError("Chat command argument_index and argument_equals must be configured together.")
+        if "argument_equals" in config:
+            config["argument_equals"] = _bounded_text(config["argument_equals"], "Trigger argument_equals", 256)
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type in {"stream.online", "stream.offline"}:
+        allowed = common | {"stream_id", "stream_type"}
+        if set(config) - allowed:
+            raise ValueError("Stream lifecycle trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("stream_id", 128), ("stream_type", 16)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "stream_id" in config and not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", config["stream_id"], flags=re.ASCII):
+            raise ValueError("Stream lifecycle stream_id is invalid.")
+        if trigger_type == "stream.offline" and "stream_id" in config:
+            raise ValueError("Stream-offline events do not include a stream ID filter.")
+        if "stream_type" in config and config["stream_type"] not in {"live", "playlist", "watch_party", "premiere", "rerun"}:
+            raise ValueError("Stream lifecycle stream_type is unsupported.")
+        return config
+    if trigger_type == "file.tail":
+        if set(config) != {"path"}:
+            raise ValueError("File-tail trigger requires only a sandbox-relative path.")
+        path = _bounded_text(config.get("path"), "File-tail path", 512)
+        normalized = path.replace("\\", "/")
+        if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in normalized.split("/")):
+            raise ValueError("File-tail path must stay inside the action-files directory.")
+        config["path"] = normalized
+        return config
+    if trigger_type in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}:
+        allowed = {"path", "watcher_name", "filter"}
+        if set(config) - allowed:
+            raise ValueError("File/folder watcher contains unsupported configuration fields.")
+        path = _bounded_text(config.get("path"), "Watcher path", 512)
+        normalized = path.strip().replace("\\", "/")
+        if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in normalized.split("/")):
+            raise ValueError("Watcher path must stay inside the action-files directory.")
+        config["path"] = normalized
+        config["watcher_name"] = _bounded_text(config.get("watcher_name", "default"), "Watcher name", 80)
+        config["filter"] = _bounded_text(config.get("filter", "*"), "Watcher filter", 128)
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in config["filter"]):
+            raise ValueError("Watcher filter contains unsupported characters.")
+        return config
+    if trigger_type == "timer.interval":
+        if set(config) != {"interval_seconds"}:
+            raise ValueError("Timer trigger requires only interval_seconds.")
+        interval = config.get("interval_seconds")
+        if isinstance(interval, bool) or not isinstance(interval, int) or not 5 <= interval <= 86400:
+            raise ValueError("Timer interval must be an integer from 5 to 86400 seconds.")
+        return config
+    if trigger_type == "channel.follow":
+        allowed = common | {"user_id", "user_login"}
+        if set(config) - allowed:
+            raise ValueError("Follow trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Follow user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Follow user_login must be a Twitch login.")
+        return config
+    if trigger_type == "channel.raid":
+        allowed = common | {"minimum_viewers", "maximum_viewers", "source_channel_id",
+                            "source_channel_login", "target_channel_id", "target_channel_login"}
+        if set(config) - allowed:
+            raise ValueError("Raid trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
+                             ("source_channel_id", 32), ("source_channel_login", 25),
+                             ("target_channel_id", 32), ("target_channel_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("source_channel_id", "target_channel_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Raid {key} must be a Twitch numeric ID.")
+        for key in ("source_channel_login", "target_channel_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Raid {key} must be a Twitch login.")
+        for key in ("minimum_viewers", "maximum_viewers"):
+            if key in config:
+                number = config[key]
+                if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10_000_000:
+                    raise ValueError(f"Raid {key} must be an integer from 0 to 10000000.")
+        if ("minimum_viewers" in config and "maximum_viewers" in config
+                and config["minimum_viewers"] > config["maximum_viewers"]):
+            raise ValueError("Raid minimum viewers cannot exceed maximum viewers.")
+        return config
+    if trigger_type == "channel.cheer":
+        allowed = common | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login"}
+        if set(config) - allowed:
+            raise ValueError("Cheer trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Cheer user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Cheer user_login must be a Twitch login.")
+        for key in ("minimum_bits", "maximum_bits"):
+            if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int) or not 1 <= config[key] <= 10000000):
+                raise ValueError(f"Cheer {key} must be an integer from 1 to 10000000.")
+        if "minimum_bits" in config and "maximum_bits" in config and config["minimum_bits"] > config["maximum_bits"]:
+            raise ValueError("Cheer minimum bits cannot exceed maximum bits.")
+        if "message_contains" in config:
+            config["message_contains"] = _bounded_text(config["message_contains"], "Cheer message filter", 500)
+        return config
+    if trigger_type == "channel.subscription":
+        allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login", "user_name", "recipient_user_id", "recipient_user_login", "recipient_user_name", "subscriber_user_id", "subscriber_user_login", "subscriber_user_name", "gifter_user_id", "gifter_user_login", "gifter_user_name", "minimum_gifts", "maximum_gifts", "minimum_cumulative_months", "maximum_cumulative_months", "minimum_duration_months", "minimum_streak_months"}
+        if set(config) - allowed:
+            raise ValueError("Subscription trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("user_id", 32), ("user_login", 25), ("user_name", 100), ("recipient_user_id", 32), ("recipient_user_login", 25), ("recipient_user_name", 100), ("subscriber_user_id", 32), ("subscriber_user_login", 25), ("subscriber_user_name", 100), ("gifter_user_id", 32), ("gifter_user_login", 25), ("gifter_user_name", 100), ("tier", 4)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Subscription user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Subscription user_login must be a Twitch login.")
+        for key in ("recipient_user_id", "subscriber_user_id", "gifter_user_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Subscription {key} must be a Twitch numeric ID.")
+        for key in ("recipient_user_login", "subscriber_user_login", "gifter_user_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Subscription {key} must be a Twitch login.")
+        if "tier" in config and config["tier"] not in {"1000", "2000", "3000"}:
+            raise ValueError("Subscription tier must be 1000, 2000 or 3000.")
+        if "is_gift" in config and not isinstance(config["is_gift"], bool):
+            raise ValueError("Subscription is_gift must be a boolean.")
+        for key in ("minimum_gifts", "maximum_gifts"):
+            if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int)
+                                  or not 1 <= config[key] <= 10_000_000):
+                raise ValueError(f"Subscription {key} must be an integer from 1 to 10000000.")
+        if ("minimum_gifts" in config and "maximum_gifts" in config
+                and config["minimum_gifts"] > config["maximum_gifts"]):
+            raise ValueError("Subscription minimum_gifts cannot exceed maximum_gifts.")
+        for key in ("minimum_cumulative_months", "maximum_cumulative_months",
+                    "minimum_duration_months", "minimum_streak_months"):
+            if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int)
+                                  or not 1 <= config[key] <= 10_000_000):
+                raise ValueError(f"Subscription {key} must be an integer from 1 to 10000000.")
+        if ("minimum_cumulative_months" in config and "maximum_cumulative_months" in config
+                and config["minimum_cumulative_months"] > config["maximum_cumulative_months"]):
+            raise ValueError("Subscription minimum cumulative months cannot exceed maximum.")
+        if "event_types" in config:
+            event_types = config["event_types"]
+            supported_types = {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+                "channel.subscription.community_gift",
+                "channel.subscription.gift_upgrade",
+                "channel.subscription.prime_upgrade",
+            }
+            if (not isinstance(event_types, list) or not event_types
+                    or len(event_types) > len(supported_types)
+                    or any(not isinstance(item, str) or item not in supported_types
+                           for item in event_types)
+                    or len(set(event_types)) != len(event_types)):
+                raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
+            config["event_types"] = list(event_types)
+        return config
+    if trigger_type == "channel.chat.notification":
+        allowed = common | {"notice_type", "notice_types", "message_contains", "system_message_contains", "anonymous", "tier", "is_gift", "is_upgrade", "upgrade_type", "subscriber_user_id", "subscriber_user_login", "subscriber_user_name", "gifter_user_id", "gifter_user_login", "gifter_user_name"}
+        if set(config) - allowed:
+            raise ValueError("Chat notification trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256),
+                             ("notice_type", 64), ("message_contains", 500),
+                             ("system_message_contains", 500), ("tier", 4),
+                             ("subscriber_user_id", 32), ("subscriber_user_login", 25),
+                             ("subscriber_user_name", 100), ("gifter_user_id", 32),
+                             ("gifter_user_login", 25), ("gifter_user_name", 100)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Chat notification {key}", maximum)
+        if "notice_types" in config:
+            supported_notices = {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward"}
+            values = config["notice_types"]
+            if (not isinstance(values, list) or not values
+                    or len(values) > len(supported_notices)
+                    or any(not isinstance(item, str) or item not in supported_notices for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Chat notification notice_types must be a unique non-empty list of supported Twitch notice types.")
+            config["notice_types"] = list(values)
+        if "anonymous" in config and type(config["anonymous"]) is not bool:
+            raise ValueError("Chat notification anonymous filter must be a boolean.")
+        if "tier" in config and (not isinstance(config["tier"], str)
+                                or config["tier"] not in {"1000", "2000", "3000"}):
+            raise ValueError("Chat notification tier must be 1000, 2000 or 3000.")
+        for key in ("is_gift", "is_upgrade"):
+            if key in config and type(config[key]) is not bool:
+                raise ValueError(f"Chat notification {key} filter must be a boolean.")
+        if "upgrade_type" in config and (not isinstance(config["upgrade_type"], str)
+                                        or config["upgrade_type"] not in {"paid", "prime"}):
+            raise ValueError("Chat notification upgrade_type must be paid or prime.")
+        for key in ("subscriber_user_id", "gifter_user_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Chat notification {key} must be a Twitch numeric ID.")
+        for key in ("subscriber_user_login", "gifter_user_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Chat notification {key} must be a Twitch login.")
+        return config
+    if trigger_type == "channel.chat.message_moderation":
+        allowed = common | {"event_types", "status", "user_id", "user_login", "message_contains"}
+        if set(config) - allowed:
+            raise ValueError("Message moderation trigger contains unsupported fields.")
+        supported = {"channel.chat.user_message_hold", "channel.chat.user_message_update"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Message moderation event_types must be a unique non-empty list of supported event types.")
+        if "status" in config and config["status"] not in {"approved", "denied", "invalid"}:
+            raise ValueError("Message moderation status must be approved, denied or invalid.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Message moderation user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Message moderation user_login must be a Twitch login.")
+        return config
+    if trigger_type == "channel.chat.message_delete":
+        allowed = common | {"target_user_id", "target_user_login", "message_id"}
+        if set(config) - allowed:
+            raise ValueError("Message delete trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("target_user_id", 32), ("target_user_login", 25),
+                             ("message_id", 128)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "target_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["target_user_id"], flags=re.ASCII):
+            raise ValueError("Message delete target_user_id must be a Twitch numeric ID.")
+        if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
+            raise ValueError("Message delete target_user_login must be a Twitch login.")
+        if "message_id" in config and not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", config["message_id"], flags=re.ASCII):
+            raise ValueError("Message delete message_id is invalid.")
+        return config
+    if trigger_type == "channel.chat.clear":
+        allowed = common | {"event_types", "target_user_id", "target_user_login"}
+        if set(config) - allowed:
+            raise ValueError("Chat clear trigger contains unsupported fields.")
+        supported = {"channel.chat.clear", "channel.chat.clear_user_messages"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Chat clear event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("target_user_id", 32), ("target_user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "target_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["target_user_id"], flags=re.ASCII):
+            raise ValueError("Chat clear target_user_id must be a Twitch numeric ID.")
+        if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
+            raise ValueError("Chat clear target_user_login must be a Twitch login.")
+        return config
+    if trigger_type in {"channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity"}:
+        event_options = {
+            "channel.hype_train": {"begin", "progress", "end"},
+            "channel.poll": {"begin", "progress", "end"},
+            "channel.prediction": {"begin", "progress", "lock", "end"},
+            "channel.goal": {"begin", "progress", "end"},
+            "channel.charity": {"start", "progress", "stop", "donate"},
+        }[trigger_type]
+        field_limits = {
+            "channel.hype_train": {"contribution_user_id": 32, "contribution_type": 16},
+            "channel.poll": {"status": 16, "choice_id": 256, "choice_title_contains": 100},
+            "channel.prediction": {"winning_outcome_id": 256, "outcome_id": 256,
+                "outcome_title_contains": 100},
+            "channel.goal": {"goal_type": 64},
+            "channel.charity": {"currency": 3, "user_id": 32, "user_login": 25},
+        }[trigger_type]
+        numeric_fields = {
+            "channel.hype_train": ("minimum_level", "minimum_total", "minimum_contribution_total"),
+            "channel.poll": ("minimum_votes", "minimum_choice_votes"),
+            "channel.prediction": ("minimum_points", "minimum_users", "minimum_outcome_points", "minimum_outcome_users"),
+            "channel.goal": ("minimum_amount", "minimum_progress_percent"),
+            "channel.charity": ("minimum_amount",),
+        }[trigger_type]
+        allowed = common | {"event_types"} | set(field_limits) | set(numeric_fields)
+        if set(config) - allowed:
+            raise ValueError(f"{trigger_type} trigger contains unsupported fields.")
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(event_options)
+                    or any(not isinstance(item, str) or item not in event_options for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError(f"{trigger_type} event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in ((key, 256) for key in ("platform", "channel_id", "account_id", "actor_id")):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key, maximum in field_limits.items():
+            if key in config:
+                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", maximum)
+        if "contribution_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["contribution_user_id"], flags=re.ASCII):
+            raise ValueError("Hype train contribution_user_id must be a Twitch numeric ID.")
+        if "user_id" in config and trigger_type == "channel.charity" and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Charity user_id must be a Twitch numeric ID.")
+        if "user_login" in config and trigger_type == "channel.charity" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Charity user_login must be a Twitch login.")
+        if "contribution_type" in config and config["contribution_type"] not in {"bits", "subscription", "other"}:
+            raise ValueError("Hype train contribution_type is unsupported.")
+        if "status" in config and trigger_type == "channel.poll" and config["status"] not in {"ACTIVE", "COMPLETED", "ARCHIVED"}:
+            raise ValueError("Poll status is unsupported.")
+        for key in numeric_fields:
+            if key in config:
+                value = config[key]
+                maximum = 100 if key == "minimum_progress_percent" else 10_000_000_000
+                if type(value) is not int or not 0 <= value <= maximum:
+                    raise ValueError(f"{trigger_type} {key} must be a bounded non-negative integer.")
+        return config
+    if trigger_type in {"channel.shared_chat", "channel.shoutout"}:
+        if trigger_type == "channel.shared_chat":
+            supported = {"begin", "update", "end"}
+            allowed = common | {"event_types", "host_broadcaster_user_id",
+                "host_broadcaster_user_login", "participant_user_id",
+                "participant_user_login", "minimum_participants"}
+            identity_fields = ("host_broadcaster_user_id", "participant_user_id")
+            login_fields = ("host_broadcaster_user_login", "participant_user_login")
+            numeric_fields = ("minimum_participants",)
+        else:
+            supported = {"create", "receive"}
+            allowed = common | {"event_types", "minimum_viewers",
+                "from_broadcaster_user_id", "from_broadcaster_user_login",
+                "to_broadcaster_user_id", "to_broadcaster_user_login",
+                "moderator_user_id", "moderator_user_login"}
+            identity_fields = ("from_broadcaster_user_id", "to_broadcaster_user_id", "moderator_user_id")
+            login_fields = ("from_broadcaster_user_login", "to_broadcaster_user_login", "moderator_user_login")
+            numeric_fields = ("minimum_viewers",)
+        if set(config) - allowed:
+            raise ValueError(f"{trigger_type} trigger contains unsupported fields.")
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError(f"{trigger_type} event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in identity_fields:
+            if key in config:
+                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", 32)
+                if not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                    raise ValueError(f"{trigger_type} {key} must be a Twitch numeric ID.")
+        for key in login_fields:
+            if key in config:
+                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", 25)
+                if not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                    raise ValueError(f"{trigger_type} {key} must be a Twitch login.")
+        for key in numeric_fields:
+            if key in config:
+                value = config[key]
+                if type(value) is not int or not 0 <= value <= 10_000_000:
+                    raise ValueError(f"{trigger_type} {key} must be an integer from 0 to 10000000.")
+        if trigger_type == "channel.shared_chat" and "minimum_participants" in config and config["minimum_participants"] < 1:
+            raise ValueError("Shared chat minimum_participants must be at least 1.")
+        return config
+    if trigger_type in {"channel.update", "channel.stream_marker"}:
+        if trigger_type == "channel.update":
+            text_fields = ("category_id", "category_name", "language", "title_contains",
+                           "title_equals", "title_starts_with", "title_ends_with", "content_label")
+            allowed = common | set(text_fields) | {"content_labels"}
+        else:
+            text_fields = ("description_contains",)
+            allowed = common | set(text_fields) | {"minimum_position_seconds", "maximum_position_seconds"}
+        if set(config) - allowed:
+            raise ValueError(f"{trigger_type} trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in text_fields:
+            if key in config:
+                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", 500)
+        if trigger_type == "channel.update" and "content_labels" in config:
+            labels = config["content_labels"]
+            if (not isinstance(labels, list) or not labels or len(labels) > 50
+                    or any(not isinstance(item, str) or not item or len(item) > 64
+                           or any(ord(char) < 32 or ord(char) == 127 for char in item)
+                           for item in labels)
+                    or len(set(labels)) != len(labels)):
+                raise ValueError("Channel update content_labels must be a unique non-empty list of bounded labels.")
+        if trigger_type == "channel.stream_marker":
+            for key in ("minimum_position_seconds", "maximum_position_seconds"):
+                if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
+                    raise ValueError(f"Stream marker {key} must be an integer from 0 to 86400.")
+            if ("minimum_position_seconds" in config and "maximum_position_seconds" in config
+                    and config["minimum_position_seconds"] > config["maximum_position_seconds"]):
+                raise ValueError("Stream marker minimum position cannot exceed maximum position.")
+        return config
+    if trigger_type == "channel.ad_break.begin":
+        allowed = common | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic"}
+        if set(config) - allowed:
+            raise ValueError("Ad-break trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("minimum_duration_seconds", "maximum_duration_seconds"):
+            if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
+                raise ValueError(f"Ad-break {key} must be an integer from 0 to 86400.")
+        if ("minimum_duration_seconds" in config and "maximum_duration_seconds" in config
+                and config["minimum_duration_seconds"] > config["maximum_duration_seconds"]):
+            raise ValueError("Ad-break minimum duration cannot exceed maximum duration.")
+        if "is_automatic" in config and type(config["is_automatic"]) is not bool:
+            raise ValueError("Ad-break is_automatic must be a boolean.")
+        return config
+    if trigger_type in {"channel.ban", "channel.unban"}:
+        allowed = common | {"user_id", "user_login", "moderator_user_id",
+                            "moderator_user_login", "reason_contains", "is_permanent"}
+        if set(config) - allowed:
+            raise ValueError("Ban/unban trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256),
+                             ("user_id", 32), ("moderator_user_id", 32),
+                             ("user_login", 25), ("moderator_user_login", 25),
+                             ("reason_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("user_id", "moderator_user_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Ban/unban {key} must be a Twitch numeric ID.")
+        for key in ("user_login", "moderator_user_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Ban/unban {key} must be a Twitch login.")
+        if "is_permanent" in config and type(config["is_permanent"]) is not bool:
+            raise ValueError("Ban/unban is_permanent must be a boolean.")
+        return config
+    if trigger_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+        allowed = common | {"reward_id", "redemption_id", "reward_title", "status",
+            "minimum_cost", "maximum_cost", "user_input_contains", "user_input_equals",
+            "user_input_starts_with", "user_input_ends_with", "user_id", "user_login", "user_name"}
+        if set(config) - allowed:
+            raise ValueError("Reward redemption trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256),
+                             ("reward_id", 256), ("redemption_id", 256),
+                             ("reward_title", 100), ("status", 16),
+                             ("user_id", 32), ("user_login", 25), ("user_name", 100),
+                             ("user_input_contains", 500), ("user_input_equals", 500),
+                             ("user_input_starts_with", 500), ("user_input_ends_with", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("user_id",):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError("Reward redemption user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Reward redemption user_login must be a Twitch login.")
+        if "status" in config and config["status"] not in {"UNFULFILLED", "FULFILLED", "CANCELED"}:
+            raise ValueError("Reward redemption status is unsupported.")
+        for key in ("minimum_cost", "maximum_cost"):
+            if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 10_000_000):
+                raise ValueError(f"Reward redemption {key} must be an integer from 0 to 10000000.")
+        if "minimum_cost" in config and "maximum_cost" in config and config["minimum_cost"] > config["maximum_cost"]:
+            raise ValueError("Reward redemption minimum cost cannot exceed maximum cost.")
+        return config
+    if trigger_type == "channel.chat_settings":
+        allowed = common | {
+            "emote_mode", "follower_mode", "follower_mode_duration_minutes",
+            "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode",
+            "unique_chat_mode", "non_moderator_chat_delay",
+            "non_moderator_chat_delay_duration_seconds",
+        }
+        if set(config) - allowed:
+            raise ValueError("Chat settings trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256),
+                             ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode",
+                    "unique_chat_mode", "non_moderator_chat_delay"):
+            if key in config and not isinstance(config[key], bool):
+                raise ValueError(f"Chat settings {key} must be a boolean.")
+        for key in ("follower_mode_duration_minutes", "slow_mode_wait_time_seconds",
+                    "non_moderator_chat_delay_duration_seconds"):
+            if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
+                raise ValueError(f"Chat settings {key} must be an integer from 0 to 86400.")
+        return config
+    if trigger_type == "channel.suspicious_user":
+        allowed = common | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
+        if set(config) - allowed:
+            raise ValueError("Suspicious-user trigger contains unsupported fields.")
+        supported = {"message", "update"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Suspicious-user event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500), ("classification", 64),
+                             ("low_trust_status", 32)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Suspicious-user user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Suspicious-user user_login must be a Twitch login.")
+        if "low_trust_status" in config and config["low_trust_status"] not in {"active_monitoring", "restricted", "no_treatment"}:
+            raise ValueError("Suspicious-user low_trust_status is unsupported.")
+        return config
+    if trigger_type in {"channel.moderator", "channel.vip"}:
+        allowed = common | {"event_types", "user_id", "user_login"}
+        if set(config) - allowed:
+            raise ValueError("Moderator/VIP trigger contains unsupported fields.")
+        supported = ({"channel.moderator.add", "channel.moderator.remove"}
+                     if trigger_type == "channel.moderator"
+                     else {"channel.vip.add", "channel.vip.remove"})
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Moderator/VIP event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Moderator/VIP user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Moderator/VIP user_login must be a Twitch login.")
+        return config
+    if trigger_type == "channel.shield_mode":
+        allowed = common | {"event_types", "moderator_user_id", "moderator_user_login"}
+        if set(config) - allowed:
+            raise ValueError("Shield Mode trigger contains unsupported fields.")
+        supported = {"channel.shield_mode.begin", "channel.shield_mode.end"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Shield Mode event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("moderator_user_id", 32),
+                             ("moderator_user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "moderator_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["moderator_user_id"], flags=re.ASCII):
+            raise ValueError("Shield Mode moderator_user_id must be a Twitch numeric ID.")
+        if "moderator_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["moderator_user_login"], flags=re.ASCII):
+            raise ValueError("Shield Mode moderator_user_login must be a Twitch login.")
+        return config
+    if trigger_type == "channel.unban_request":
+        allowed = common | {
+            "event_types", "user_id", "user_login", "message_contains",
+            "resolution_contains", "moderator_user_id", "moderator_user_login",
+        }
+        if set(config) - allowed:
+            raise ValueError("Unban-request trigger contains unsupported fields.")
+        supported = {"channel.unban_request.create", "channel.unban_request.resolve"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Unban-request event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500), ("resolution_contains", 500),
+                             ("moderator_user_id", 32), ("moderator_user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("user_id", "moderator_user_id"):
+            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
+                raise ValueError(f"Unban-request {key} must be a Twitch numeric ID.")
+        for key in ("user_login", "moderator_user_login"):
+            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
+                raise ValueError(f"Unban-request {key} must be a Twitch login.")
+        if "moderator_user_id" in config or "moderator_user_login" in config:
+            if "event_types" in config and "channel.unban_request.resolve" not in config["event_types"]:
+                raise ValueError("Unban-request moderator filters require the resolve event.")
+        return config
+    if trigger_type == "channel.warning":
+        allowed = common | {"event_types", "user_id", "user_login", "message_contains", "reason_contains"}
+        if set(config) - allowed:
+            raise ValueError("Warning trigger contains unsupported fields.")
+        supported = {"channel.warning.send", "channel.warning.acknowledge"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Warning event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500), ("reason_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Warning user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Warning user_login must be a Twitch login.")
+        return config
+    if trigger_type in {"global.variable.changed", "global.variable.created", "global.variable.updated",
+                        "global.variable.deleted", "user.global.variable.updated"}:
+        allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
+        if set(config) - allowed:
+            raise ValueError("Global-variable trigger config contains unsupported fields.")
+        if "name" in config:
+            config["name"] = _bounded_text(config["name"], "Global-variable name", 128)
+        if "scope" in config and config["scope"] not in {"global", "user"}:
+            raise ValueError("Global-variable scope must be global or user.")
+        if "operation" in config and config["operation"] not in {"created", "updated", "deleted"}:
+            raise ValueError("Global-variable operation must be created, updated or deleted.")
+        if "persisted" in config and not isinstance(config["persisted"], bool):
+            raise ValueError("Global-variable persisted filter must be a boolean.")
+        if "user_platform" in config:
+            config["user_platform"] = _bounded_text(config["user_platform"], "Global-variable user platform", 40)
+        if "user_id" in config:
+            config["user_id"] = _bounded_text(config["user_id"], "Global-variable user ID", 256)
+        if trigger_type == "user.global.variable.updated":
+            if config.get("scope", "user") != "user" or config.get("operation", "updated") != "updated":
+                raise ValueError("User global-variable updated trigger has a fixed user scope and updated operation.")
+            config["scope"] = "user"
+            config["operation"] = "updated"
+        elif trigger_type in {"global.variable.created", "global.variable.updated", "global.variable.deleted"}:
+            expected_operation = {
+                "global.variable.created": "created",
+                "global.variable.updated": "updated",
+                "global.variable.deleted": "deleted",
+            }[trigger_type]
+            if config.get("scope", "global") != "global" or config.get("operation", expected_operation) != expected_operation:
+                raise ValueError("Application global-variable trigger has a fixed global scope and operation.")
+            config["scope"] = "global"
+            config["operation"] = expected_operation
+            if "user_platform" in config or "user_id" in config:
+                raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
+        elif "user_platform" in config or "user_id" in config:
+            raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
+        return config
+    if trigger_type.startswith("obs."):
+        allowed = {"connection_id"}
+        if trigger_type == "obs.scene.changed":
+            allowed.add("scene_name")
+        elif trigger_type == "obs.event":
+            allowed |= {"event_name", "event_property", "event_value"}
+        elif trigger_type == "obs.vendor_event":
+            allowed |= {"vendor_name", "vendor_event_type"}
+        if set(config) - allowed:
+            raise ValueError("OBS trigger config contains unsupported fields.")
+        if "connection_id" in config:
+            config["connection_id"] = _bounded_text(config["connection_id"], "OBS connection ID", 256)
+        for key in ("scene_name", "event_name", "vendor_name", "vendor_event_type"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"OBS {key}", 256)
+        if trigger_type == "obs.event":
+            if "event_name" not in config:
+                raise ValueError("OBS event trigger requires an exact event name.")
+            if ("event_property" in config) != ("event_value" in config):
+                raise ValueError("OBS event property and value filters must be configured together.")
+            if "event_property" in config:
+                property_path = _bounded_text(config["event_property"], "OBS event property", 256)
+                parts = property_path.split(".")
+                if len(parts) > 8 or any(not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", part) for part in parts):
+                    raise ValueError("OBS event property must be a safe dotted property path.")
+                config["event_property"] = property_path
+                config["event_value"] = _bounded_text(config["event_value"], "OBS event property value", 512, allow_empty=True)
+        return config
+    if trigger_type == "channel.subscription.pay_it_forward":
+        if set(config) - common:
+            raise ValueError("Pay It Forward trigger accepts only common channel identity filters.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type == "sub_counter.rollover":
+        allowed = common | {"minimum_crossings", "maximum_crossings", "minimum_rollover_count"}
+        if set(config) - allowed:
+            raise ValueError("Sub-counter rollover trigger contains unsupported fields.")
+        for key in ("platform", "channel_id", "account_id", "actor_id"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", 256 if key != "platform" else 40)
+        for key in ("minimum_crossings", "maximum_crossings", "minimum_rollover_count"):
+            if key in config:
+                value = config[key]
+                if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 2_147_483_647:
+                    raise ValueError(f"Sub-counter {key} must be a positive bounded integer.")
+        if ("minimum_crossings" in config and "maximum_crossings" in config
+                and config["minimum_crossings"] > config["maximum_crossings"]):
+            raise ValueError("Minimum rollover crossings cannot exceed maximum crossings.")
+        return config
+    if trigger_type == "custom.event":
+        if set(config) != {"event_name"}:
+            raise ValueError("Custom event trigger requires only event_name.")
+        event_name = _bounded_text(config.get("event_name"), "Custom event name", 128)
+        if any(ord(char) < 32 or ord(char) == 127 for char in event_name):
+            raise ValueError("Custom event name contains unsupported characters.")
+        return {"event_name": event_name}
+    if trigger_type in {"channel.ad_break.begin", "quote.added", "quote.shown"}:
+        quote_filters = {"quote_id", "quote_contains"} if trigger_type in {"quote.added", "quote.shown"} else set()
+        if set(config) - (common | quote_filters):
+            raise ValueError("Trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "quote_id" in config:
+            quote_id = config["quote_id"]
+            if type(quote_id) is not int or not 1 <= quote_id <= 2**63 - 1:
+                raise ValueError("Quote ID filter must be a positive integer.")
+        if "quote_contains" in config:
+            config["quote_contains"] = _bounded_text(config["quote_contains"], "Quote text filter", 500)
+        return config
+    if trigger_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+        return config
+    allowed = common | {
+        "reward_id", "redemption_id", "reward_title", "status", "minimum_cost",
+        "maximum_cost", "user_input_contains", "user_input_equals",
+        "user_input_starts_with", "user_input_ends_with",
+        "user_id", "user_login", "user_name",
+    }
+    if set(config) - allowed:
+        raise ValueError("Reward redemption trigger config contains unsupported fields.")
+    for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
+                         ("reward_id", 64), ("redemption_id", 64), ("reward_title", 45),
+                         ("user_input_contains", 500), ("user_input_equals", 500),
+                         ("user_input_starts_with", 500), ("user_input_ends_with", 500),
+                         ("user_id", 32),
+                         ("user_login", 25), ("user_name", 25)):
+        if key in config:
+            config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+    if "status" in config and (not isinstance(config["status"], str)
+                               or config["status"] not in {"unfulfilled", "fulfilled", "canceled"}):
+        raise ValueError("Reward redemption status filter is unsupported.")
+    if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"]):
+        raise ValueError("Reward redeemer user_id must be an ASCII decimal Twitch ID.")
+    if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+        raise ValueError("Reward redeemer login must be a valid Twitch login.")
+    for key in ("minimum_cost", "maximum_cost"):
+        if key in config:
+            number = config[key]
+            if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10_000_000:
+                raise ValueError(f"Reward redemption {key} must be an integer from 0 to 10000000.")
+    if ("minimum_cost" in config and "maximum_cost" in config
+            and config["minimum_cost"] > config["maximum_cost"]):
+        raise ValueError("Reward redemption minimum cost cannot exceed maximum cost.")
+    return config
+
+
+def validate_action_definition(value: Any) -> dict[str, Any]:
+    """Normalize one action definition and reject unknown or unsafe structure."""
+    if not isinstance(value, dict):
+        raise ValueError("An action definition must be an object.")
+    allowed = {"schema_version", "id", "name", "group", "description", "enabled",
+               "options", "triggers", "subactions"}
+    if set(value) - allowed:
+        raise ValueError("Action definition contains unsupported fields.")
+    if value.get("schema_version", 1) != 1:
+        raise ValueError("Unsupported action definition schema version.")
+    action_id = _validate_id(value.get("id"), "Action id")
+    name = _bounded_text(value.get("name"), "Action name", _NAME_MAX)
+    group = _bounded_text(value.get("group", "Default"), "Action group", 80)
+    description = _bounded_text(value.get("description", ""), "Description", 2000, allow_empty=True)
+    enabled = value.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ValueError("Action enabled must be a boolean.")
+    options = value.get("options", {})
+    if not isinstance(options, dict) or set(options) - _ALLOWED_ACTION_OPTIONS:
+        raise ValueError("Action options contain unsupported fields.")
+    normalized_options = {
+        "enabled": options.get("enabled", enabled),
+        "concurrent": options.get("concurrent", False),
+        "always_run": options.get("always_run", False),
+        "exclude_from_history": options.get("exclude_from_history", False),
+        "offline_safe": options.get("offline_safe", False),
+        "random_weight": options.get("random_weight", 1),
+        "queue": options.get("queue", "default"),
+    }
+    for key in ("enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe"):
+        if not isinstance(normalized_options[key], bool):
+            raise ValueError(f"Action option {key} must be a boolean.")
+    weight = normalized_options["random_weight"]
+    if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+        raise ValueError("Random action weight must be an integer from 1 to 1000000.")
+    normalized_options["queue"] = _bounded_text(normalized_options["queue"], "Queue name", 80)
+    triggers = value.get("triggers", [])
+    if not isinstance(triggers, list) or len(triggers) > MAX_TRIGGERS_PER_ACTION:
+        raise ValueError("Triggers must be a list of at most 64 entries.")
+    normalized_triggers: list[dict[str, Any]] = []
+    seen_trigger_ids: set[str] = set()
+    for trigger in triggers:
+        if not isinstance(trigger, dict) or set(trigger) - _ALLOWED_TRIGGER_FIELDS:
+            raise ValueError("A trigger contains unsupported fields.")
+        trigger_id = _validate_id(trigger.get("id"), "Trigger id")
+        trigger_type = trigger.get("type")
+        if not isinstance(trigger_type, str) or trigger_type not in _ALLOWED_TRIGGER_TYPES:
+            raise ValueError("Unsupported trigger type.")
+        if trigger_id.casefold() in seen_trigger_ids:
+            raise ValueError("Trigger ids must be unique within an action.")
+        seen_trigger_ids.add(trigger_id.casefold())
+        trigger_enabled = trigger.get("enabled", True)
+        if not isinstance(trigger_enabled, bool):
+            raise ValueError("Trigger enabled must be a boolean.")
+        normalized_triggers.append({"id": trigger_id, "type": trigger_type,
+                                    "enabled": trigger_enabled,
+                                    "config": _validate_trigger_config(trigger_type, trigger.get("config", {}))})
+    steps = _validate_steps(value.get("subactions", []))
+    def contains_permanent_ban(items: list[dict[str, Any]]) -> bool:
+        for item in items:
+            if item["type"] == "moderation.ban":
+                return True
+            for branch in ("children", "else_children"):
+                nested = item.get(branch)
+                if isinstance(nested, list) and contains_permanent_ban(nested):
+                    return True
+        return False
+    if contains_permanent_ban(steps):
+        active_triggers = [trigger for trigger in normalized_triggers if trigger["enabled"]]
+        if (not active_triggers or any(trigger["type"] != "chat.command" for trigger in active_triggers)):
+            raise ValueError("Permanent ban actions require explicit chat-command triggers only; broad event triggers are not allowed.")
+    all_ids: list[str] = []
+    def collect(items: list[dict[str, Any]]) -> None:
+        for item in items:
+            all_ids.append(item["id"])
+            for branch in ("children", "else_children"):
+                nested = item.get(branch)
+                if isinstance(nested, list):
+                    collect(nested)
+    collect(steps)
+    if len({item.casefold() for item in all_ids}) != len(all_ids):
+        raise ValueError("Sub-action ids must be unique within an action.")
+    return {"schema_version": 1, "id": action_id, "name": name, "group": group,
+            "description": description, "enabled": enabled, "options": normalized_options,
+            "triggers": normalized_triggers, "subactions": steps}
+
+
+def _canonical_package_digest(payload: dict[str, Any]) -> str:
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _validated_group_package(bundle: Any) -> tuple[str, list[dict[str, Any]], bool]:
+    base_fields = {"format", "schema_version", "group", "actions"}
+    if not isinstance(bundle, dict) or set(bundle) not in (base_fields, base_fields | {"integrity"}):
+        raise ValueError("Action group package has an invalid structure.")
+    if (bundle.get("format") != "native-action-group"
+            or isinstance(bundle.get("schema_version"), bool)
+            or bundle.get("schema_version") != 1):
+        raise ValueError("Unsupported action group package format or schema version.")
+    try:
+        package_size = len(json.dumps(bundle, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False).encode("utf-8"))
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Action group package cannot be serialized.") from exc
+    if package_size > MAX_ACTION_GROUP_PACKAGE_BYTES:
+        raise ValueError("Action group package exceeds the supported 2 MiB size.")
+    verified = False
+    if "integrity" in bundle:
+        integrity = bundle["integrity"]
+        if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
+                or integrity.get("algorithm") != "sha256"
+                or not isinstance(integrity.get("digest"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
+            raise ValueError("Action group package integrity metadata is invalid.")
+        payload = {key: value for key, value in bundle.items() if key != "integrity"}
+        try:
+            expected = _canonical_package_digest(payload)
+        except (TypeError, ValueError, UnicodeError) as exc:
+            raise ValueError("Action group package cannot be canonicalized.") from exc
+        if not hmac.compare_digest(expected, integrity["digest"]):
+            raise ValueError("Action group package integrity check failed.")
+        verified = True
+    source_group = _bounded_text(bundle.get("group"), "Package group", 80)
+    incoming_raw = bundle.get("actions")
+    if not isinstance(incoming_raw, list) or not incoming_raw or len(incoming_raw) > MAX_ACTIONS:
+        raise ValueError("Action group package must contain 1–2000 actions.")
+    incoming = [validate_action_definition(item) for item in incoming_raw]
+    if any(item["group"] != source_group for item in incoming):
+        raise ValueError("Every packaged action must belong to the declared group.")
+    ids = [item["id"].casefold() for item in incoming]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Action group package contains duplicate action IDs.")
+    return source_group, incoming, verified
+
+
+def _validated_action_store_backup(bundle: Any) -> tuple[int, list[dict[str, Any]]]:
+    fields = {"format", "schema_version", "revision", "actions", "integrity"}
+    if not isinstance(bundle, dict) or set(bundle) != fields:
+        raise ValueError("Action store backup has an invalid structure.")
+    if (bundle.get("format") != "native-action-store-backup"
+            or isinstance(bundle.get("schema_version"), bool)
+            or bundle.get("schema_version") != 1
+            or isinstance(bundle.get("revision"), bool)
+            or not isinstance(bundle.get("revision"), int) or bundle["revision"] < 0):
+        raise ValueError("Unsupported action store backup format or revision.")
+    integrity = bundle["integrity"]
+    if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
+            or integrity.get("algorithm") != "sha256"
+            or not isinstance(integrity.get("digest"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
+        raise ValueError("Action store backup integrity metadata is invalid.")
+    try:
+        encoded_size = len(json.dumps(bundle, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False).encode("utf-8"))
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Action store backup cannot be serialized.") from exc
+    if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
+        raise ValueError("Action store backup exceeds the supported size.")
+    payload = {key: value for key, value in bundle.items() if key != "integrity"}
+    try:
+        expected_digest = _canonical_package_digest(payload)
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Action store backup cannot be canonicalized.") from exc
+    if not hmac.compare_digest(expected_digest, integrity["digest"]):
+        raise ValueError("Action store backup integrity check failed.")
+    raw_actions = bundle["actions"]
+    if not isinstance(raw_actions, list) or len(raw_actions) > MAX_ACTIONS:
+        raise ValueError("Action store backup action list is invalid.")
+    actions = [validate_action_definition(item) for item in raw_actions]
+    ids = [item["id"].casefold() for item in actions]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Action store backup contains duplicate action IDs.")
+    return bundle["revision"], actions
+
+
+class ActionDefinitionStore:
+    """Atomic versioned action store with revision-checked CRUD operations."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            with self.path.open("rb") as handle:
+                encoded = handle.read(MAX_ACTION_STORE_FILE_BYTES + 1)
+        except FileNotFoundError:
+            return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": 0, "actions": []}
+        except OSError as exc:
+            raise ValueError("Stored action definitions are unreadable.") from exc
+        if len(encoded) > MAX_ACTION_STORE_FILE_BYTES:
+            raise ValueError("Stored action definitions exceed the supported file size.")
+        try:
+            raw = json.loads(encoded.decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Stored action definitions are unreadable.") from exc
+        if (not isinstance(raw, dict) or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
+                or isinstance(raw.get("revision"), bool) or not isinstance(raw.get("revision"), int)
+                or raw["revision"] < 0 or not isinstance(raw.get("actions"), list)
+                or len(raw["actions"]) > MAX_ACTIONS):
+            raise ValueError("Stored action definition document is invalid.")
+        actions = [validate_action_definition(item) for item in raw["actions"]]
+        ids = [item["id"].casefold() for item in actions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Stored action definitions contain duplicate IDs.")
+        return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": raw["revision"], "actions": actions}
+
+    def _write(self, document: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".native-actions-", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(document, handle, ensure_ascii=False, indent=2, allow_nan=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+            # Persist the directory entry as well as file contents so the atomic
+            # replacement survives a host crash on filesystems that support it.
+            if os.name == "posix":
+                directory_fd = None
+                try:
+                    directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                    os.fsync(directory_fd)
+                except OSError as exc:
+                    unsupported = {errno.EINVAL, errno.EBADF}
+                    unsupported.update(value for value in (
+                        getattr(errno, "ENOTSUP", None),
+                        getattr(errno, "EOPNOTSUPP", None),
+                    ) if value is not None)
+                    if exc.errno not in unsupported:
+                        raise
+                finally:
+                    if directory_fd is not None:
+                        os.close(directory_fd)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def export_group(self, group: Any) -> dict[str, Any]:
+        group_name = _bounded_text(group, "Action group", 80)
+        with self._lock:
+            document = self._read()
+            actions = [item for item in document["actions"] if item["group"] == group_name]
+            if not actions:
+                raise KeyError("group_not_found")
+            package = {"format": "native-action-group", "schema_version": 1,
+                       "group": group_name, "actions": actions}
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
+            encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
+                                          separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            if encoded_size > MAX_ACTION_GROUP_PACKAGE_BYTES:
+                raise ValueError("Action group package exceeds the supported 2 MiB export size.")
+            return package
+
+    def export_backup(self) -> dict[str, Any]:
+        with self._lock:
+            document = self._read()
+            package = {"format": "native-action-store-backup", "schema_version": 1,
+                       "revision": document["revision"], "actions": document["actions"]}
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
+            encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
+                                          separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
+                raise ValueError("Action store backup exceeds the supported export size.")
+            return package
+
+    def preview_backup_restore(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
+        backup_revision, actions = _validated_action_store_backup(bundle)
+        if (isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
+                or expected_revision < 0):
+            raise ValueError("expected_revision must be a non-negative integer.")
+        groups = {}
+        for item in actions:
+            group = item["group"]
+            groups[group] = groups.get(group, 0) + 1
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+        return {
+            "valid": True,
+            "integrity_verified": True,
+            "backup_revision": backup_revision,
+            "current_revision": expected_revision,
+            "action_count": len(actions),
+            "enabled_count": sum(1 for item in actions if item.get("enabled", True)),
+            "disabled_count": sum(1 for item in actions if not item.get("enabled", True)),
+            "groups": [{"name": name, "count": count} for name, count in sorted(groups.items(), key=lambda pair: pair[0].casefold())],
+            "warning": "Restoration replaces the complete saved action collection. No actions are executed."
+        }
+
+    def restore_backup(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
+        _, actions = _validated_action_store_backup(bundle)
+        if (isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
+                or expected_revision < 0):
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            restored = {"schema_version": ACTION_STORE_SCHEMA_VERSION,
+                        "revision": document["revision"] + 1, "actions": actions}
+            self._write(restored)
+            return restored
+
+    def preview_group_import(self, bundle: Any, *, conflict: str = "skip",
+                              target_group: Any = None) -> dict[str, Any]:
+        source_group, incoming, integrity_verified = _validated_group_package(bundle)
+        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
+            raise ValueError("Conflict policy must be skip or replace.")
+        destination = _bounded_text(target_group if target_group is not None else source_group,
+                                    "Target group", 80)
+        with self._lock:
+            document = self._read()
+            existing = {item["id"].casefold(): item for item in document["actions"]}
+            added = replaced = skipped = 0
+            summaries = []
+            for item in incoming:
+                current = existing.get(item["id"].casefold())
+                outcome = "add" if current is None else ("replace" if conflict == "replace" else "skip")
+                if outcome == "add":
+                    added += 1
+                elif outcome == "replace":
+                    replaced += 1
+                else:
+                    skipped += 1
+                summaries.append({
+                    "id": item["id"], "name": item["name"], "outcome": outcome,
+                    "trigger_count": len(item["triggers"]),
+                    "subaction_count": len(item["subactions"]),
+                    "enabled": item["enabled"],
+                })
+            if len(document["actions"]) + added > MAX_ACTIONS:
+                raise ValueError("Import would exceed the maximum number of action definitions.")
+            return {"valid": True, "revision": document["revision"], "source_group": source_group,
+                    "target_group": destination, "conflict": conflict,
+                    "action_count": len(incoming), "integrity_verified": integrity_verified,
+                    "integrity_status": "verified" if integrity_verified else "legacy_unverified",
+                    "imported": added, "replaced": replaced,
+                    "skipped": skipped, "actions": summaries}
+
+    def import_group(self, bundle: Any, expected_revision: Any, *,
+                     conflict: str = "skip", target_group: Any = None) -> dict[str, Any]:
+        source_group, incoming, integrity_verified = _validated_group_package(bundle)
+        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
+            raise ValueError("Conflict policy must be skip or replace.")
+        destination = _bounded_text(target_group if target_group is not None else source_group,
+                                    "Target group", 80)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            existing = {item["id"].casefold(): index for index, item in enumerate(document["actions"])}
+            added = replaced = skipped = 0
+            result = list(document["actions"])
+            for item in incoming:
+                candidate = dict(item)
+                candidate["group"] = destination
+                index = existing.get(candidate["id"].casefold())
+                if index is None:
+                    if len(result) >= MAX_ACTIONS:
+                        raise ValueError("Import would exceed the maximum number of action definitions.")
+                    result.append(candidate)
+                    existing[candidate["id"].casefold()] = len(result) - 1
+                    added += 1
+                elif conflict == "replace":
+                    result[index] = candidate
+                    replaced += 1
+                else:
+                    skipped += 1
+            if added or replaced:
+                document["actions"] = result
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "actions": document["actions"],
+                    "imported": added, "replaced": replaced, "skipped": skipped,
+                    "group": destination, "integrity_verified": integrity_verified}
+
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return self._read()
+
+    def set_timer_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
+        """Enable, disable or toggle one timer.interval trigger atomically."""
+        _validate_id(action_id, "Parent action id")
+        _validate_id(trigger_id, "Target timer trigger id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Timer state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = [trigger for trigger in action["triggers"]
+                       if trigger["id"].casefold() == trigger_id.casefold()]
+            if not matches:
+                raise KeyError("trigger_not_found")
+            if len(matches) != 1:
+                raise ValueError("Timer trigger ID is ambiguous within the selected action.")
+            target = matches[0]
+            if target["type"] != "timer.interval":
+                raise ValueError("Selected trigger is not a native interval timer.")
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "trigger_id": target["id"], "enabled": enabled}
+
+    def set_file_tail_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
+        """Enable, disable or toggle one native file-tail trigger atomically."""
+        _validate_id(action_id, "Parent action id")
+        _validate_id(trigger_id, "Target file-tail trigger id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("File-tail state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = [trigger for trigger in action["triggers"] if trigger["id"].casefold() == trigger_id.casefold()]
+            if not matches:
+                raise KeyError("trigger_not_found")
+            if len(matches) != 1:
+                raise ValueError("File-tail trigger ID is ambiguous within the selected action.")
+            target = matches[0]
+            if target["type"] != "file.tail":
+                raise ValueError("Selected trigger is not a native file tail.")
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"], "trigger_id": target["id"], "enabled": enabled}
+
+    def set_trigger_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
+        """Enable, disable or toggle one uniquely identified trigger atomically."""
+        _validate_id(action_id, "Parent action id")
+        _validate_id(trigger_id, "Target trigger id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Trigger state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = [trigger for trigger in action["triggers"]
+                       if trigger["id"].casefold() == trigger_id.casefold()]
+            if not matches:
+                raise KeyError("trigger_not_found")
+            if len(matches) != 1:
+                raise ValueError("Trigger ID is ambiguous within the selected action.")
+            target = matches[0]
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "trigger_id": target["id"], "enabled": enabled}
+
+    def set_subaction_state(self, action_id: Any, subaction_id: Any, state: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Parent action id")
+        _validate_id(subaction_id, "Target sub-action id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Sub-action state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = []
+            def visit(steps):
+                for step in steps:
+                    if step["id"].casefold() == subaction_id.casefold():
+                        matches.append(step)
+                    visit(step.get("children", []))
+                    visit(step.get("else_children", []))
+            visit(action["subactions"])
+            if not matches:
+                raise KeyError("subaction_not_found")
+            if len(matches) != 1:
+                raise ValueError("Sub-action ID is ambiguous within the selected action.")
+            target = matches[0]
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "subaction_id": target["id"], "enabled": enabled}
+
+    def set_subaction_weight(self, action_id: Any, subaction_id: Any, weight: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Parent action id")
+        _validate_id(subaction_id, "Target sub-action id")
+        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+            raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = []
+            def visit(steps):
+                for step in steps:
+                    if step["id"].casefold() == subaction_id.casefold():
+                        matches.append(step)
+                    visit(step.get("children", []))
+                    visit(step.get("else_children", []))
+            visit(action["subactions"])
+            if not matches:
+                raise KeyError("subaction_not_found")
+            if len(matches) != 1:
+                raise ValueError("Sub-action ID is ambiguous within the selected action.")
+            target = matches[0]
+            if target["weight"] != weight:
+                target["weight"] = weight
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "subaction_id": target["id"], "weight": weight}
+
+    def get_action_state(self, action_id: Any) -> bool:
+        _validate_id(action_id, "Target action id")
+        with self._lock:
+            action = next((item for item in self._read()["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            return bool(action["enabled"] and action["options"]["enabled"])
+
+    def set_action_state(self, action_id: Any, state: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Target action id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Action state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            enabled = not bool(action["enabled"] and action["options"]["enabled"]) if state == "Toggle" else state == "Enabled"
+            if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
+                action["enabled"] = enabled
+                action["options"]["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"], "enabled": enabled}
+
+    def get_action_group_state(self, group: Any) -> dict[str, Any]:
+        name = _bounded_text(group, "Action group", 80)
+        with self._lock:
+            actions = [item for item in self._read()["actions"] if item["group"] == name]
+            if not actions:
+                raise KeyError("group_not_found")
+            enabled = [item["id"] for item in actions if item["enabled"] and item["options"]["enabled"]]
+            disabled = [item["id"] for item in actions if item["id"] not in enabled]
+            state = 0 if not enabled else 1 if not disabled else 2
+            return {"state": state, "enabled": enabled, "disabled": disabled}
+
+    def set_action_group_state(self, group: Any, state: Any) -> dict[str, Any]:
+        name = _bounded_text(group, "Action group", 80)
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            actions = [item for item in document["actions"] if item["group"] == name]
+            if not actions:
+                raise KeyError("group_not_found")
+            changed = False
+            for action in actions:
+                current = bool(action["enabled"] and action["options"]["enabled"])
+                enabled = not current if state == "Toggle" else state == "Enabled"
+                if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
+                    action["enabled"] = enabled
+                    action["options"]["enabled"] = enabled
+                    changed = True
+            if changed:
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "group": name, "state": state,
+                    "changed": changed, "action_count": len(actions)}
+
+    def save_many(self, definitions: Any, expected_revision: Any) -> dict[str, Any]:
+        """Validate and persist a set of action drafts in one revision-checked write."""
+        if not isinstance(definitions, list) or len(definitions) > MAX_ACTIONS:
+            raise ValueError("Action definitions must be a list of at most 2000 items.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        normalized = [validate_action_definition(item) for item in definitions]
+        identifiers = [item["id"].casefold() for item in normalized]
+        if len(set(identifiers)) != len(identifiers):
+            raise ValueError("Action definitions contain duplicate IDs.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            actions = document["actions"]
+            positions = {item["id"].casefold(): index for index, item in enumerate(actions)}
+            additions = [item for item in normalized if item["id"].casefold() not in positions]
+            if len(actions) + len(additions) > MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            for item in normalized:
+                key = item["id"].casefold()
+                index = positions.get(key)
+                if index is None:
+                    positions[key] = len(actions)
+                    actions.append(item)
+                else:
+                    actions[index] = item
+            if normalized:
+                document["revision"] += 1
+                self._write(document)
+            return document
+
+    def save(self, definition: Any, expected_revision: Any) -> dict[str, Any]:
+        normalized = validate_action_definition(definition)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            actions = document["actions"]
+            index = next((i for i, item in enumerate(actions) if item["id"].casefold() == normalized["id"].casefold()), None)
+            if index is None and len(actions) >= MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            if index is None:
+                actions.append(normalized)
+            else:
+                actions[index] = normalized
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+
+    def duplicate(self, action_id: Any, new_id: Any, expected_revision: Any) -> dict[str, Any]:
+        """Create a disabled copy with a fresh stable ID in one revision-checked write."""
+        _validate_id(action_id, "Action id")
+        _validate_id(new_id, "New action id")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            source = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if source is None:
+                raise KeyError("action_not_found")
+            if any(item["id"].casefold() == new_id.casefold() for item in document["actions"]):
+                raise ValueError("The new action ID is already in use.")
+            if len(document["actions"]) >= MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            duplicate = json.loads(json.dumps(source, ensure_ascii=False, allow_nan=False))
+            duplicate["id"] = new_id
+            duplicate["name"] = _bounded_text(source["name"][:_NAME_MAX - 7] + " (Copy)",
+                                               "Action name", _NAME_MAX)
+            duplicate["enabled"] = False
+            duplicate["options"]["enabled"] = False
+            document["actions"].append(validate_action_definition(duplicate))
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+    def delete(self, action_id: Any, expected_revision: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Action id")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            remaining = [item for item in document["actions"] if item["id"].casefold() != action_id.casefold()]
+            if len(remaining) == len(document["actions"]):
+                raise KeyError("action_not_found")
+            document["actions"] = remaining
+            document["revision"] += 1
+            self._write(document)
+            return document
