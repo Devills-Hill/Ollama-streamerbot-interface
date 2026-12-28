@@ -907,13 +907,6 @@ async function preview(){
    "\nNothing was sent; preview does not reserve cooldown or rate-limit capacity.";
  }catch(error){if(currentPreview===previewLoadToken&&currentSelection===selectionToken)$("commands-redeems-preview-result").textContent="Preview failed: "+error.message}
 }
-function canonicalProfileBackupJson(value){
- if(Array.isArray(value))return "["+value.map(canonicalProfileBackupJson).join(",")+"]";
- if(value&&typeof value==="object"){
-  return "{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+canonicalProfileBackupJson(value[key])).join(",")+"}";
- }
- return JSON.stringify(value);
-}
 async function exportProfileBackup(){
  const button=$("commands-redeems-export-profiles");
  if(busy)return;
@@ -925,7 +918,7 @@ async function exportProfileBackup(){
       ||snapshot.profile_count!==snapshot.profiles.length||snapshot.profiles.length>500)
    throw new Error("The server returned an invalid profile backup.");
   const safeProfiles=snapshot.profiles.map(profile=>({...profile,enabled:false}));
-  const digestBuffer=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonicalProfileBackupJson(safeProfiles)));
+  const digestBuffer=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(StreamerbotProfileBackup.canonicalJson(safeProfiles)));
   const digest=Array.from(new Uint8Array(digestBuffer),byte=>byte.toString(16).padStart(2,"0")).join("");
   const payload={format:"streamerbot-ai.commands-redeems",schema_version:2,
    exported_at:new Date().toISOString(),integrity:{algorithm:"SHA-256",scope:"canonical-profiles-json",digest},profiles:safeProfiles};
@@ -954,7 +947,7 @@ async function importProfileBackup(file){
    status("Import failed: the backup integrity record is missing or malformed.");return;
   }
   try{
-   const actualBuffer=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonicalProfileBackupJson(drafts)));
+   const actualBuffer=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(StreamerbotProfileBackup.canonicalJson(drafts)));
    const actual=Array.from(new Uint8Array(actualBuffer),byte=>byte.toString(16).padStart(2,"0")).join("");
    if(actual!==payload.integrity.digest){status("Import failed: the backup checksum does not match. The file may be damaged or modified.");return;}
   }catch(_error){status("Import failed: this browser cannot verify SHA-256 backups.");return;}
