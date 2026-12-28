@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce Twitch chat provider cooldown locally
+
+- TwitchChatSender now stores a monotonic account-sender cooldown after an explicit HTTP 429 with a valid provider delay. Subsequent sends during that window are rejected locally with the remaining bounded `retry_after_seconds`; no additional Helix POST is made. The gate is thread-safe and does not sleep worker threads. This gives upstream dispatch code a structured delay while preventing repeated requests from hammering a rate-limited endpoint.
+- Added a focused regression assertion that a second send during cooldown never reaches the HTTP session. Tests were added but not executed in this remote editing session. The generic queue scheduler still does not persist or reschedule arbitrary provider results; this change provides the safe provider-side guard meanwhile.
+
 ## 2026-12-28 — Carry provider cooldowns as typed delivery metadata
 
 - Extended the provider-neutral `DeliveryResult` contract with optional `retry_after_seconds`, restricted to finite 0–86,400 second delays on `retryable_failure` outcomes. Native Twitch chat now supplies this field from validated `Retry-After` or `Ratelimit-Reset` headers, while preserving the human-readable detail and safe ambiguous-send behavior.
