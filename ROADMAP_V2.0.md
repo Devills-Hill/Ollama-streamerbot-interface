@@ -1,3 +1,7 @@
+## 2026-12-28 — Prevent transient required-chat retries from racing shutdown
+
+- Required-chat recovery now rechecks the stop signal under the status lock immediately before publishing a transient failure and retry deadline. If shutdown won the race, the claim is released as stopped, prior health is preserved, and no retry history is emitted. Added focused regression coverage; tests not executed.
+
 ## 2026-12-28 — Preserve shutdown precedence in required-chat recovery
 
 - Required-chat recovery now treats a shutdown request as authoritative when an in-flight provider call returns an authentication error late. It releases the retry claim as stopped and avoids overwriting the existing subscription health with a stale authorization failure. Added a focused race regression test; tests not executed.
