@@ -861,11 +861,14 @@ class NativeActionTriggerRouter:
             notice_data = event.data.get("notice_data")
             if not isinstance(notice_data, Mapping):
                 notice_data = {}
-            subscription = notice_data.get("subscription")
+            notice_payload = notice_data.get(event.data.get("notice_type"))
+            if not isinstance(notice_payload, Mapping):
+                notice_payload = notice_data
+            subscription = notice_payload.get("subscription")
             if not isinstance(subscription, Mapping):
-                subscription = {}
+                subscription = notice_payload
             if "tier" in config:
-                tier = subscription.get("sub_tier", notice_data.get("sub_tier"))
+                tier = subscription.get("sub_tier", notice_payload.get("sub_tier"))
                 if (not isinstance(config["tier"], str)
                         or config["tier"] not in {"1000", "2000", "3000"}
                         or tier != config["tier"]):
@@ -874,7 +877,7 @@ class NativeActionTriggerRouter:
                 if flag in config:
                     if not isinstance(config[flag], bool):
                         return False
-                    actual_flag = subscription.get(flag, notice_data.get(flag))
+                    actual_flag = subscription.get(flag, notice_payload.get(flag))
                     if not isinstance(actual_flag, bool) or actual_flag is not config[flag]:
                         return False
             if "upgrade_type" in config:
@@ -892,7 +895,11 @@ class NativeActionTriggerRouter:
                         continue
                     participant = notice_data.get(role)
                     if role == "subscriber" and not isinstance(participant, Mapping):
-                        participant = notice_data.get("recipient")
+                        participant = notice_payload.get("subscriber", notice_payload.get("recipient"))
+                    if not isinstance(participant, Mapping):
+                        prefix = "recipient" if role == "subscriber" else "gifter"
+                        flat_value = notice_payload.get(f"{prefix}_{suffix}")
+                        participant = {payload_key: flat_value} if flat_value is not None else {}
                     if not isinstance(participant, Mapping):
                         return False
                     actual = participant.get(payload_key)
