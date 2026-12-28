@@ -1393,31 +1393,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.capability_status = "not_loaded"
                 self.capabilities = {}
 
-        # Native EventSub is asynchronous: mirror observed transport state
-        # rather than treating a successful worker start as a confirmed link.
-        if adapter is not None:
-            lifecycle_state = {
-                "connected": ProviderLifecycleState.CONNECTED,
-                "connecting": ProviderLifecycleState.CONNECTING,
-                "reconnecting": ProviderLifecycleState.RECONNECTING,
-                "handoff": ProviderLifecycleState.HANDOFF,
-                "stopping": ProviderLifecycleState.DISCONNECTING,
-                "stopped": ProviderLifecycleState.REGISTERED,
-                "failed": ProviderLifecycleState.ERROR,
-                "authorization_revoked": ProviderLifecycleState.ERROR,
-                "authorization_error": ProviderLifecycleState.ERROR,
-                "error": ProviderLifecycleState.ERROR,
-            }.get(normalized)
-            if lifecycle_state is not None:
-                try:
-                    self.provider_registry.report_lifecycle_state(
-                        adapter.identity, lifecycle_state, adapter=adapter,
-                    )
-                except BaseException as exc:
-                    self._log(
-                        "Native Twitch lifecycle diagnostics update failed "
-                        f"({type(exc).__name__})."
-                    )
+        # The provider adapter's worker_status callback already publishes
+        # lifecycle transitions through the operation-bound reporter installed
+        # by ProviderRegistry.connect(). Reporting a second time here bypassed
+        # that generation fence and omitted operation_generation, raising
+        # TypeError after Twitch had successfully confirmed chat subscription.
 
         if normalized == "connected" and adapter is not None:
             self._schedule_obs_stream_reconciliation(generation)
