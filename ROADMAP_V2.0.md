@@ -5236,3 +5236,10 @@
 
 - Added `twitch.channel.recent_followers` and `twitch.channel.recent_subscribers` to the native Action-definition allowlist. Both lookups were already present in the Actions editor and registered by the execution service, but validation rejected saved workflows using them.
 - Added focused definition-persistence regression coverage for both subactions. Tests added; not executed in this remote GitHub editing session.
+
+
+## 2026-12-28 — Validate Twitch recent lookup pagination
+
+- Recent follower/subscriber Action definitions now validate optional numeric broadcaster IDs, page sizes (1–100), printable bounded cursors, output variable names, and reject unknown configuration keys.
+- Normalize decimal-string page sizes to integers and provide distinct default output variables for followers and subscribers.
+- Corrected the follower/subscriber page-size validation messages in their respective executors. Added focused definition tests; tests added, not executed.
