@@ -466,28 +466,33 @@ async function loadRedemptions(rewardId, requestedCursor){
    if(!confirm(label.charAt(0).toUpperCase()+label.slice(1)+" "+ids.length+" selected Twitch redemptions?"))return;
    busy=true;fulfilSelected.disabled=true;cancelSelected.disabled=true;selectVisible.disabled=true;
    let succeeded=0;let recovered=0;const different=[];const stale=[];const unknown=[];
-   for(let index=0;index<ids.length;index++){
-    const id=ids[index];
-    try{
-     await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:id,status:targetStatus})});
-     succeeded++;
-    }catch(updateError){
+   try{
+    for(let index=0;index<ids.length;index++){
+     const id=ids[index];
      try{
-      const result=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:id})});
-      if(result.confirmed&&result.status===targetStatus){
-       if(redemptionRecoveryIsCurrent(result))recovered++;else stale.push(id);
-      }else if(result.confirmed)different.push(id);
-      else unknown.push(id);
-     }catch(recoveryError){unknown.push(id);}
+      await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:id,status:targetStatus})});
+      succeeded++;
+     }catch(updateError){
+      try{
+       const result=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:id})});
+       if(result.confirmed&&result.status===targetStatus){
+        if(redemptionRecoveryIsCurrent(result))recovered++;else stale.push(id);
+       }else if(result.confirmed)different.push(id);
+       else unknown.push(id);
+      }catch(recoveryError){unknown.push(id);}
+     }
+     status("Bulk "+label+" in progress: "+(index+1)+" of "+ids.length+" processed · "+succeeded+" acknowledged · "+recovered+" recovered · "+different.length+" different state · "+unknown.length+" unresolved.");
     }
-    status("Bulk "+label+" in progress: "+(index+1)+" of "+ids.length+" processed · "+succeeded+" acknowledged · "+recovered+" recovered · "+different.length+" different state · "+unknown.length+" unresolved.");
+    if(redemptionRewardId===rewardId){
+     selected.clear();
+     status("Bulk "+label+": "+succeeded+" acknowledged, "+recovered+" confirmed by recovery, "+different.length+" in a different confirmed state, "+stale.length+" confirmed remotely but superseded locally, "+unknown.length+" unresolved. "+((unknown.length||stale.length)?"Inspect these redemptions individually; do not blindly retry.":""));
+     await loadRedemptions(rewardId);
+    }
+   }catch(error){
+    status("Bulk "+label+" stopped unexpectedly after "+(succeeded+recovered+different.length+stale.length+unknown.length)+" of "+ids.length+" items. Inspect remote redemption state before retrying. "+(error&&error.message?error.message:"Unexpected client error."));
+   }finally{
+    busy=false;selectVisible.disabled=false;updateSelection();
    }
-   if(redemptionRewardId===rewardId){
-    selected.clear();
-    status("Bulk "+label+": "+succeeded+" acknowledged, "+recovered+" confirmed by recovery, "+different.length+" in a different confirmed state, "+stale.length+" confirmed remotely but superseded locally, "+unknown.length+" unresolved. "+((unknown.length||stale.length)?"Inspect these redemptions individually; do not blindly retry.":""));
-    await loadRedemptions(rewardId);
-   }
-   busy=false;
   };
   fulfilSelected.onclick=()=>runBulk("FULFILLED");cancelSelected.onclick=()=>runBulk("CANCELED");
   if(!items.length){const empty=document.createElement("p");empty.textContent="No "+redemptionStatus.toLowerCase()+" redemptions on this page.";panel.append(empty);}
