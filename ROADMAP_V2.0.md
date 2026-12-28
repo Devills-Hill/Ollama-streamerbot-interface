@@ -1,3 +1,7 @@
+### Native Twitch reply-to-bot detection
+- Validated optional EventSub reply context and carried parent message/user metadata into the runtime chat envelope. Replies to the configured bot login now use the existing addressed-chat trigger policy, while preserving the original message ID for threaded outbound responses.
+- Added EventSub normalization and runtime mapping regressions. Tests added; not executed in this remote GitHub editing session.
+
 ### Native Twitch addressed replies use message threads
 - Native EventSub chat message IDs now survive normalization and are carried through the addressed-reply queue into the first Helix chat chunk as `reply_parent_message_id`. Subsequent chunks remain normal channel messages to avoid fragmenting a thread. Legacy five-field queued items remain consumable.
 - Added focused coverage for reply-parent delivery and message-ID normalization. Tests added; not executed in this remote GitHub editing session.
