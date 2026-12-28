@@ -1,3 +1,8 @@
+## 2026-12-28 — Require broadcaster binding for native Action deliveries
+
+- Native Action dispatch now rejects Twitch events with a real provider delivery ID unless the normalized account identity matches the channel/broadcaster identity. This keeps the durable action idempotency key authoritative and prevents redeliveries from bypassing deduplication when account scope is absent or mismatched.
+- Added a focused service regression for missing and mismatched account bindings. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Freeze validated dispatch context before admission
 
 - Native dispatch now snapshots its bounded JSON context immediately after validation and before writing the durable delivery claim. Worker payloads therefore match the exact data that passed validation and size checks, even if a caller mutates nested input objects concurrently or after submission.

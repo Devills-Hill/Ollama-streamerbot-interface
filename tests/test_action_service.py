@@ -5129,6 +5129,27 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_twitch_action_delivery_requires_broadcaster_account_binding(self):
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                for account_id in (None, "another-account"):
+                    event = NormalizedEvent(
+                        provider="twitch", platform="twitch", event_type="channel.follow",
+                        channel_id="broadcaster-1", account_id=account_id,
+                        actor_id="viewer-7", occurred_at=None,
+                        delivery_id="unbound-action-delivery", data={},
+                    )
+                    with self.subTest(account_id=account_id):
+                        with self.assertRaisesRegex(ValueError, "not bound to its broadcaster account"):
+                            service.dispatch_event(event, safety_check=lambda: True)
+            finally:
+                service.shutdown()
+
     def test_dispatch_event_carries_verified_viewer_identity_into_membership_resolver(self):
         from provider_contracts import NormalizedEvent
         with tempfile.TemporaryDirectory() as directory:

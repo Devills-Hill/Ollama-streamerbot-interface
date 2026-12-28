@@ -4582,6 +4582,14 @@ class NativeActionService:
         """Queue each enabled action matching one normalized provider event."""
         if not isinstance(event, NormalizedEvent):
             raise ValueError("A normalized provider event is required.")
+        # A Twitch delivery ID is only safe for durable action idempotency when
+        # it is bound to the broadcaster account that owns the channel. Do not
+        # enqueue a real provider delivery under a missing/mismatched account:
+        # the scheduler would otherwise omit its durable idempotency key and a
+        # redelivery could execute the same action again.
+        if (event.provider == "twitch" and event.delivery_id is not None
+                and (event.account_id is None or event.account_id != event.channel_id)):
+            raise ValueError("Twitch action delivery is not bound to its broadcaster account.")
         if not callable(safety_check) or not _safety_check_allows(safety_check):
             raise PermissionError("Runtime safety interlocks do not permit trigger execution.")
         with self._event_dispatch_guard(event):
