@@ -5827,3 +5827,9 @@
 ### Native Twitch disconnect-to-status integration coverage
 - Added an HTTP integration test using the real OAuth client and private token store: disconnect invokes remote revocation, closes the provider response, clears the saved grant, and the immediately following authenticated status request reports disconnected.
 - The test uses a mocked Twitch transport; no live Twitch request or test execution was performed in this remote GitHub editing session.
+
+
+### Broadcaster OAuth channel identity auto-configuration
+- A successfully authorized broadcaster's numeric Twitch user ID is now persisted automatically when the configured channel ID is empty or still matches the previous saved value.
+- The update uses a compare-and-set settings write for only `twitch_broadcaster_user_id`, preserving unrelated unsaved connection edits and preventing stale settings from being overwritten.
+- Updated dashboard asset cache key. JavaScript syntax and browser/OAuth verification were not run in this remote editing session.
