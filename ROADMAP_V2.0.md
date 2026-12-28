@@ -6411,3 +6411,7 @@
 ### Central broadcaster display-identity validation
 - The adapter boundary now rejects malformed optional broadcaster login/display-name values (wrong type, blank strings, or values over 256 characters) whether they originate in a specialized mapper or flat EventSub fields. This keeps the shared broadcaster object safe and predictable for native Actions.
 - Added regression coverage for invalid login/name types and bounds. Tests added; not executed in this remote GitHub editing session.
+
+### Channel-bound native Twitch threaded replies
+- Extended `OutboundMessage` with an optional reply channel identity and require parent message ID/channel ID to be supplied together. The native Action executor attaches the channel ID only after validating the triggering event as a Twitch chat message whose broadcaster matches the canonical channel. `TwitchChatSender` rejects missing or mismatched reply-channel context before any Helix request, preventing a valid parent ID from being reused against a different configured channel.
+- Added/updated focused contract, Action service and sender regressions. Tests added; not executed in this remote GitHub editing session.
