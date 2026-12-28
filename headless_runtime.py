@@ -168,6 +168,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         on_log: Callable[[str], None] | None = None,
         obs_config_provider: Callable[[], dict[str, Any]] | None = None,
         invocation_journal: Any | None = None,
+        command_redeem_profile_store: ProfileStore | None = None,
         membership_group_store: MembershipGroupStore | None = None,
         sub_counter_store: SubCounterStore | None = None,
     ) -> None:
@@ -182,7 +183,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.llama_url = validate_local_llama_url(llama_url, allowed_hosts={"llama"}).rstrip("/")
         self.data_dir = Path(data_dir)
         self.viewer_memory_file = self.data_dir / "viewer_memory.json"
-        self.command_redeem_profile_store = ProfileStore(self.data_dir / "command_redeem_profiles.json")
+        if command_redeem_profile_store is not None and not isinstance(command_redeem_profile_store, ProfileStore):
+            raise ValueError("Command/redeem profile store must be a ProfileStore.")
+        self.command_redeem_profile_store = command_redeem_profile_store or ProfileStore(
+            self.data_dir / "command_redeem_profiles.json")
         self.command_redeem_history = CommandRedeemHistoryStore(self.data_dir / "command_redeem_history.json")
         self.command_redeem_dispatch = NativeDispatchService(
             roll_store=EventRollStore(self.data_dir / "command_redeem_event_rolls.json"),
