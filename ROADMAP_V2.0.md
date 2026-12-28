@@ -6308,3 +6308,7 @@
 ### Native Twitch targeted optional retry controls
 - Per-event recovery buttons now reflect the scheduler state for their own subscription: scheduled, queued, and running retries are disabled and labeled with the active state. Other unresolved optional subscriptions remain independently actionable.
 - Added a focused dashboard source-contract regression. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch bulk optional retry state
+- The bulk optional-subscription recovery action now disables only when every currently unavailable optional subscription already has scheduled, queued, or running recovery. Partially queued inventories can still schedule recovery for the remaining subscriptions.
+- Added a focused dashboard source-contract regression. Test added; not executed in this remote GitHub editing session.
