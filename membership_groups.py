@@ -41,9 +41,15 @@ class MembershipGroupStore:
         if (not isinstance(state,dict) or type(state.get("schema_version")) is not int or state.get("schema_version")!=_SCHEMA or type(state.get("revision")) is not int
             or state["revision"]<0 or not isinstance(state.get("groups"),dict) or len(state["groups"])>_MAX_GROUPS):
             raise ValueError("membership state schema is invalid")
+        seen_names=set()
         for gid,g in state["groups"].items():
-            if not isinstance(gid,str) or not _ID.fullmatch(gid) or not isinstance(g,dict) or not isinstance(g.get("name"),str) or not g["name"].strip() or not isinstance(g.get("members"),dict) or len(g["members"])>_MAX_MEMBERS:
+            if (not isinstance(gid,str) or not _ID.fullmatch(gid) or not isinstance(g,dict)
+                or not isinstance(g.get("name"),str) or _value(g["name"],"group name")!=g["name"]
+                or not isinstance(g.get("members"),dict) or len(g["members"])>_MAX_MEMBERS):
                 raise ValueError("membership group record is invalid")
+            normalized_name=g["name"].casefold()
+            if normalized_name in seen_names: raise ValueError("membership group names are duplicated")
+            seen_names.add(normalized_name)
             for key,m in g["members"].items():
                 if not isinstance(m,dict) or m.get("identity_key")!=key: raise ValueError("membership member record is invalid")
                 if key!=":".join(_identity(m.get("provider"),m.get("platform"),m.get("account_id"),m.get("user_id"))):
