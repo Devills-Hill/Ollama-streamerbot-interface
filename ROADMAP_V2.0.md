@@ -2,7 +2,7 @@
 - Refresh validation checks the previously authorized account ID before saving rotated credentials. Changed identity clears local credentials and never persists the unexpected pair. Added a pre-persistence regression; tests not executed.
 
 ### Standalone Native Twitch provider migration
-- Made Native Twitch the only runtime startup path and migrated saved installations to native mode without discarding existing settings. Removed the Streamer.bot URL/provider selector and legacy connection editor; native bot/broadcaster OAuth, Twitch command prefix and channel ID remain. Native Helix viewer lookup is mandatory. OBS stream-state reconciliation now runs directly over OBS WebSocket after native Twitch connects. Focused runtime/browser tests still need to be executed.
+- Made Native Twitch the only runtime startup path and migrated saved installations to native mode without discarding existing settings. Removed the Streamer.bot URL/provider selector and legacy connection editor; native bot/broadcaster OAuth, Twitch command prefix and channel ID remain. Native Helix viewer lookup is mandatory. OBS stream-state reconciliation now runs directly over OBS WebSocket after native Twitch connects. Added focused settings-migration, dashboard-contract and runtime-selection regressions; tests have not yet been executed.
 
 ### Validate Twitch account identity at token persistence
 - Twitch OAuth validation and token-store reads/writes now enforce numeric user IDs and Twitch login syntax (1–25 ASCII letters, digits or underscores). Malformed identities are rejected before credentials are persisted or trusted at runtime. Added malformed-identity regressions; tests not executed.
