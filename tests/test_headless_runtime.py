@@ -1729,6 +1729,55 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.delivery_id, "update-1")
         runtime.native_action_service.shutdown()
 
+    def test_native_chat_notifications_classify_subscription_gifts_and_upgrades(self):
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": True, "offline_mode": False,
+        }
+        runtime.native_action_service.dispatch_event = Mock()
+        generation = runtime.session_generation
+        cases = (
+            ("sub", "channel.subscribe"),
+            ("resub", "channel.subscription.message"),
+            ("sub_gift", "channel.subscription.gift"),
+            ("community_sub_gift", "channel.subscription.community_gift"),
+            ("gift_paid_upgrade", "channel.subscription.gift_upgrade"),
+            ("prime_paid_upgrade", "channel.subscription.prime_upgrade"),
+        )
+        for index, (notice_type, expected_type) in enumerate(cases):
+            runtime.native_action_service.dispatch_event.reset_mock()
+            event = {
+                "timestamp": "2026-12-28T12:10:00Z",
+                "source": "Twitch", "type": "ChatNotification",
+                "delivery_id": f"notice-{index}",
+                "data": {
+                    "notice_type": notice_type,
+                    "chatter": {
+                        "userId": "viewer-1", "userLogin": "viewer",
+                        "userName": "Viewer",
+                    },
+                    "meta": {
+                        "provider": "twitch", "channel_id": "channel-1",
+                        "account_id": "channel-1",
+                        "delivery_id": f"notice-{index}",
+                    },
+                },
+            }
+            runtime._handle_event(event, generation)
+            runtime.native_action_service.dispatch_event.assert_called_once()
+            normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+            self.assertIsInstance(normalized, NormalizedEvent)
+            self.assertEqual(normalized.event_type, expected_type)
+            self.assertEqual(normalized.data["notice_type"], notice_type)
+            self.assertEqual(normalized.actor_id, "viewer-1")
+            self.assertEqual(normalized.delivery_id, f"notice-{index}")
+        runtime.native_action_service.shutdown()
+
     def test_native_subscription_event_preserves_lifecycle_variant_for_shared_trigger(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
