@@ -67,6 +67,39 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(parent_frames, [{"signal": None}])
         self.assertIs(parent.metadata["_native_action_stop_requested"], False)
 
+    def test_engine_rejects_corrupted_inherited_execution_budgets(self):
+        from action_execution import ExecutionBudget
+
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        engine = ActionExecutionEngine(registry)
+        corruptions = (
+            lambda budget: setattr(budget, "deadline", float("nan")),
+            lambda budget: setattr(budget, "max_steps", True),
+            lambda budget: setattr(budget, "max_depth", 0),
+            lambda budget: budget.counter.__setitem__(0, -1),
+            lambda budget: budget.action_stack.append(object()),
+        )
+        for corrupt in corruptions:
+            with self.subTest(corrupt=corrupt):
+                budget = ExecutionBudget(time.monotonic() + 10, 10, 4)
+                corrupt(budget)
+                result = engine.execute(action([step("run", "test")]), context=ExecutionContext(
+                    metadata={"_native_action_execution_budget": budget},
+                ))
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.error, "Nested execution budget is invalid.")
+        self.assertEqual(calls, [])
+
+    def test_engine_rejects_wrong_type_inherited_execution_budget(self):
+        engine = ActionExecutionEngine(SubActionExecutorRegistry())
+        result = engine.execute(action([]), context=ExecutionContext(
+            metadata={"_native_action_execution_budget": {"deadline": 1}},
+        ))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "Nested execution budget is invalid.")
+
     def test_engine_rejects_malformed_action_and_options_without_raising(self):
         engine = ActionExecutionEngine(SubActionExecutorRegistry())
         for definition, expected in (
