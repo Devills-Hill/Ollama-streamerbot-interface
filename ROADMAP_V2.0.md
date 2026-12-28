@@ -1,3 +1,6 @@
+### Archive terminal-conflict and active-state regression coverage
+- Added regressions proving conflicting terminal snapshots fail closed without replacing the durable archive, and stale pending snapshots cannot downgrade a running tombstone. Existing synchronization behavior was retained; tests not executed.
+
 ### Compare archive timestamps as UTC instants
 - Replaced lexical string ordering in external archive merges with parsed UTC timestamp comparison. Valid ISO representations with different separators/offset notation can no longer make an older timestamp appear newer. Added a mixed-representation regression; test not executed.
 

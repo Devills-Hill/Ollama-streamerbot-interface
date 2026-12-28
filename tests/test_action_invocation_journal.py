@@ -138,6 +138,58 @@ class IdempotencyArchiveStatusMonotonicityTests(unittest.TestCase):
             self.assertGreaterEqual(archived["updated_at"], archived["created_at"])
 
 
+    def test_conflicting_terminal_snapshot_fails_closed_without_replacing_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "active.json"
+            source = ActionInvocationJournal(active)
+            source.record("conflict-job", "action", "default", "pending",
+                          idempotency_key="conflict-key")
+            exported = source.export_idempotency_archive()
+            archive_path = root / "external" / "idempotency.json"
+            archive_path.parent.mkdir(mode=0o700)
+            journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
+            journal.bootstrap_configured_idempotency_archive(exported)
+
+            journal.record("conflict-job", "action", "default", "running")
+            journal.record("conflict-job", "action", "default", "completed")
+            archive_before = archive_path.read_bytes()
+            conflicting = journal._read()
+            conflicting_record = next(
+                item for item in conflicting["records"]
+                if item["job_id"] == "conflict-job"
+            )
+            conflicting_record["status"] = "failed"
+
+            with self.assertRaisesRegex(ValueError, "conflicting terminal outcomes"):
+                journal._write_configured_idempotency_archive(conflicting)
+            self.assertEqual(archive_path.read_bytes(), archive_before)
+            self.assertEqual(
+                journal.find_by_idempotency_key("conflict-key")["status"],
+                "completed",
+            )
+
+    def test_running_archive_tombstone_cannot_regress_to_pending(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "active.json"
+            source = ActionInvocationJournal(active)
+            source.record("running-job", "action", "default", "pending",
+                          idempotency_key="running-key")
+            exported = source.export_idempotency_archive()
+            archive_path = root / "external" / "idempotency.json"
+            archive_path.parent.mkdir(mode=0o700)
+            journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
+            journal.bootstrap_configured_idempotency_archive(exported)
+
+            stale_snapshot = journal._read()
+            journal.record("running-job", "action", "default", "running")
+            journal._write_configured_idempotency_archive(stale_snapshot)
+
+            archived = journal.find_by_idempotency_key("running-key")
+            self.assertEqual(archived["status"], "running")
+
+
 class IdempotencyArchiveStatusFreshnessTests(unittest.TestCase):
     def test_verification_rejects_archive_exported_before_status_transition(self):
         with tempfile.TemporaryDirectory() as directory:
