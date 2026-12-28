@@ -8851,6 +8851,33 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
             "status": "unavailable", "reason": "temporary_failure",
         })
 
+    def test_required_chat_retry_clock_callback_cannot_replace_newer_claim(self):
+        client = self._client(lambda: 100.0)
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
+        original = {"attempts": 1, "next_retry_at": 0.0, "status": "scheduled"}
+        replacement = {
+            "attempts": 8, "next_retry_at": 999.0, "status": "scheduled",
+            "_claim_token": object(),
+        }
+        client._required_chat_retry_state = original
+
+        def replace_during_clock():
+            client._required_chat_retry_state = dict(replacement)
+            return 100.0
+
+        client._clock = replace_during_clock
+        client._retry_required_chat_subscription()
+
+        self.assertEqual(client._required_chat_retry_state["attempts"], 8)
+        self.assertEqual(client._required_chat_retry_state["status"], "scheduled")
+        self.assertIs(
+            client._required_chat_retry_state["_claim_token"], replacement["_claim_token"]
+        )
+
     def test_background_required_chat_retry_leaves_claim_untouched_when_clock_raises(self):
         client = self._client(lambda: (_ for _ in ()).throw(RuntimeError("clock failed")))
         client.required_subscription_status = {"status": "unavailable"}
