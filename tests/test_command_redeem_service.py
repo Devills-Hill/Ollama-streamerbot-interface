@@ -1113,6 +1113,23 @@ class NativeDispatchServiceTests(unittest.TestCase):
                                              {"kind": "command"}),
                              (False, "duplicate"))
 
+    def test_operator_safe_retry_can_use_retained_event_context_without_resubmitting_payload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeDispatchService(
+                roll_store=EventRollStore(Path(directory) / "rolls.json"))
+            profile = valid_profile(random_values=[{
+                "name": "roll", "minimum": 1, "maximum": 10,
+            }])
+            context = {"kind": "command", "user": "viewer"}
+            self.assertEqual(service.submit("operator-retry-retained", profile, context),
+                             (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (False, "rng_failed"))
+            self.assertEqual(service.retry_safe_delivery("operator-retry-retained"),
+                             (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (True, "dispatched_to_handler"))
+
     def test_operator_safe_retry_grant_is_one_shot_and_reacquires_durable_dedupe(self):
         with tempfile.TemporaryDirectory() as directory:
             dedupe = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")

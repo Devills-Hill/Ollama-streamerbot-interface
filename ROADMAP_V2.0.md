@@ -1,3 +1,8 @@
+## 2026-12-28 — Authenticated safe-dispatch recovery endpoint
+
+- Added `POST /api/v1/commands-redeems/retry-safe-delivery`, protected by the existing authenticated, same-origin mutation pipeline. It accepts only a provider event identity; profile and normalized context are retained internally from the original validated queue envelope and are never supplied by the browser.
+- One-shot recovery continues through normal validation and durable dedupe reacquisition. The endpoint records a minimal audit event and returns conflict when no safe grant exists. Added focused retained-context regression coverage. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — One-shot operator recovery for safe dispatch failures
 
 - Added `retry_safe_delivery()` for an explicitly authorized re-admission after a delivery failed before the handler boundary. Grants are in-memory, one-shot, expire after ten minutes, are bounded to 512 entries, and are bound to the original profile identity.

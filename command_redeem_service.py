@@ -210,8 +210,8 @@ class NativeDispatchService:
             )
             item["last_seen_at"] = time.time()
 
-    def retry_safe_delivery(self, provider_event_id: str, raw_profile: Any,
-                            context: Any) -> tuple[bool, str]:
+    def retry_safe_delivery(self, provider_event_id: str, raw_profile: Any = None,
+                            context: Any = None) -> tuple[bool, str]:
         """Re-admit one delivery after a confirmed pre-handler failure.
 
         A one-shot, short-lived grant is created only after the durable
@@ -244,6 +244,11 @@ class NativeDispatchService:
                 return False, "safe_retry_not_authorized"
             if grant[0] != kind or grant[1] != profile_id:
                 return False, "safe_retry_profile_mismatch"
+            if context is None:
+                profile = grant[3]
+                context = grant[4]
+                if not isinstance(profile, dict) or not isinstance(context, dict):
+                    return False, "safe_retry_payload_unavailable"
         accepted, reason = self.submit(event_id, profile, context)
         if accepted or reason in {"duplicate", "invalid_profile", "event_profile_kind_mismatch",
                                   "invalid_context", "context_too_large"}:
@@ -805,13 +810,17 @@ class NativeDispatchService:
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
                 timeout: float = 0.0) -> tuple[bool, str]:
         """Consume one queued event; only eligible items reach the supplied handler."""
-        outcome = {"reason": "empty", "profile": None}
+        outcome = {"reason": "empty", "profile": None, "retry_profile": None, "retry_context": None}
         result_event_id = None
 
         def process(envelope: DispatchEnvelope) -> str:
             nonlocal result_event_id
             result_event_id = envelope.provider_event_id
             outcome["profile"] = {"kind": envelope.profile.get("kind"), "id": envelope.profile.get("id")}
+            # Retain bounded, validated event data for an operator-triggered
+            # one-shot retry. These copies are never exposed in diagnostics.
+            outcome["retry_profile"] = json.loads(json.dumps(envelope.profile, allow_nan=False))
+            outcome["retry_context"] = json.loads(json.dumps(envelope.context, allow_nan=False))
             accepted, reason, reservation = self.gate.reserve(
                 envelope.profile, envelope.context,
                 permission_resolver=permission_resolver,
@@ -917,7 +926,8 @@ class NativeDispatchService:
                                                 key=lambda key: self._safe_retry_grants[key][2])
                                 self._safe_retry_grants.pop(oldest_id, None)
                             self._safe_retry_grants[result_event_id] = (
-                                kind, profile_id, now + 600.0
+                                kind, profile_id, now + 600.0,
+                                outcome.get("retry_profile"), outcome.get("retry_context"),
                             )
         processed_profile = outcome.get("profile")
         if processed_profile is not None:
