@@ -3377,7 +3377,7 @@ class NativeTwitchProviderAdapter:
             return "unknown"
 
         redemption_authorized = self._broadcaster_grant_with_scope({
-            "channel:read:redemptions", "channel:manage:redemptions",
+            "channel:read:redemptions",
         }) is not None
 
         moderation_state = "unsupported"
