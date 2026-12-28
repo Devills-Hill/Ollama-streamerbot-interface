@@ -3700,6 +3700,32 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     normalized_twitch_event_to_runtime(event)
 
+    def test_named_subscription_gift_rejects_malformed_gifter_identity(self):
+        from provider_contracts import NormalizedEvent
+        cases = (
+            {"user_id": "gifter-1\n"},
+            {"user_login": "bad\nlogin"},
+            {"user_name": "bad\x7fname"},
+            {"user_login": 123},
+        )
+        for index, changes in enumerate(cases):
+            with self.subTest(changes=changes):
+                data = {
+                    "broadcaster_user_id": "channel-1", "user_id": "gifter-1",
+                    "user_login": "gifter", "user_name": "Gifter",
+                    "tier": "1000", "is_anonymous": False, "total": 1,
+                }
+                data.update(changes)
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.subscription.gift",
+                    channel_id="channel-1", account_id="channel-1",
+                    actor_id=data["user_id"], occurred_at="2026-12-28T12:10:00Z",
+                    delivery_id=f"sub-gift-identity-{index}", data=data,
+                )
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)
+
     def test_subscription_gift_preserves_valid_cumulative_total(self):
         from provider_contracts import NormalizedEvent
         event = NormalizedEvent(
