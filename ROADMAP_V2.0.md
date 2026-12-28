@@ -4017,3 +4017,10 @@
 
 - The final dispatch gate now validates reaction mode against the supported `ai_prompt`, `fixed_template`, `built_in`, and `observe_only` values using exact built-in strings. Unsupported values and hostile objects fail closed before authorization or cooldown reservation.
 - Added regression coverage for unsupported modes, non-string/hostile values, and all dispatchable modes. Tests added but not executed remotely.
+
+
+## 2026-12-28 — Bound exact numeric dispatch policies
+
+- Final reservation and read-only inspection now require built-in integer cooldowns in the documented 0–86400 second range and built-in integer rate limits in the 1–120 range. Integer subclasses, booleans, floats, strings, negatives and oversized values fail closed.
+- Timestamp validation now accepts only built-in integers/floats and rejects numeric subclasses before coercion. Inspection now applies the same exact profile/context, reaction-mode and permission-policy checks as reservation, preventing eligibility previews from disagreeing with admission on malformed policies.
+- Added regression coverage for hostile numeric subclasses and documented boundaries. Tests added but not executed in the remote GitHub editing workflow.
