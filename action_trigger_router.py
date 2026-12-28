@@ -4242,8 +4242,15 @@ class NativeActionTriggerRouter:
                         moderator_id = event.data.get("moderator_id")
                         if isinstance(request_id, str) and 0 < len(request_id) <= 128:
                             moderation_context["unbanRequestId"] = request_id
+                        if event.event_type == "channel.unban_request.create":
+                            moderation_context["unbanRequestCreated"] = True
+                        else:
+                            moderation_context["unbanRequestResolved"] = True
                         if isinstance(status, str) and status in {"pending", "approved", "denied"}:
                             moderation_context["unbanRequestStatus"] = status
+                            if event.event_type == "channel.unban_request.resolve":
+                                moderation_context["unbanRequestApproved"] = status == "approved"
+                                moderation_context["unbanRequestDenied"] = status == "denied"
                         if isinstance(text_value, str) and len(text_value) <= 5000:
                             moderation_context["unbanRequestText"] = text_value
                             moderation_context["message"] = text_value
