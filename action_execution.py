@@ -717,7 +717,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
                     return StepExecutionOutcome("Execution was cancelled.")
                 if not isinstance(key, str):
                     return StepExecutionOutcome("Source object contains a non-string key.")
-                values.append([key, value])
+                values.append(value)
             encoded = json.dumps(values, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
             if len(encoded.encode("utf-8")) > 16_384:
                 return StepExecutionOutcome("Object values exceed the supported size.")
