@@ -286,6 +286,25 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertFalse(call["allow_redirects"])
         self.assertTrue(self.session.response.closed)
 
+    def test_create_stream_marker_rejects_invalid_acknowledgement_metadata(self):
+        valid = {"id": "marker123", "created_at": "2026-12-27T00:00:00Z",
+                 "position_seconds": 42, "description": "Milestone"}
+        invalid_records = (
+            {**valid, "id": "bad marker"},
+            {**valid, "created_at": "2026-12-27T00:00:00"},
+            {**valid, "created_at": "2026-12-27T00:00:00+99:99"},
+            {**valid, "position_seconds": True},
+            {**valid, "position_seconds": -1},
+            {**valid, "description": "bad\\ntext"},
+        )
+        for record in invalid_records:
+            with self.subTest(record=record):
+                self.session.response = FakeResponse(status=200, payload={"data": [record]})
+                with self.assertRaises(TwitchHelixMutationUnknownError):
+                    self.client.create_stream_marker("123", "broadcaster-token")
+                self.assertTrue(self.session.response.closed)
+        self.assertEqual(len(self.session.calls), len(invalid_records))
+
     def test_create_stream_marker_server_failure_is_unknown_without_retry(self):
         self.session.response=FakeResponse(status=503)
         with self.assertRaises(TwitchHelixMutationUnknownError): self.client.create_stream_marker("123","broadcaster-token")
