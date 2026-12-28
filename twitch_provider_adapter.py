@@ -1851,6 +1851,11 @@ class NativeTwitchProviderAdapter:
                     recovery_issues.append("pending_delivery_recovery")
                 if recovery_issues:
                     result["recovery_issues"] = recovery_issues
+                # A stop may arrive while the authoritative Helix request is
+                # in flight. Do not publish a completed cycle or status event
+                # after shutdown has been requested.
+                if self._redemption_reconcile_stop.is_set():
+                    return
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
                     health = self._redemption_reconcile_health
