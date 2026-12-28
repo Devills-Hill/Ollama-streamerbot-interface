@@ -1584,6 +1584,9 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             supported_types = {
                 "channel.subscribe", "channel.subscription.gift",
                 "channel.subscription.message", "channel.subscription.end",
+                "channel.subscription.community_gift",
+                "channel.subscription.gift_upgrade",
+                "channel.subscription.prime_upgrade",
             }
             if (not isinstance(event_types, list) or not event_types
                     or len(event_types) > len(supported_types)
