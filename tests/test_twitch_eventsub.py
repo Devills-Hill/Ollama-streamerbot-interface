@@ -4385,10 +4385,12 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             client._connection_history_storage_dirty = True
             def persist():
                 client._connection_history_storage_dirty = False
-            with patch.object(client, "_persist_connection_history", side_effect=persist):
-                self.assertTrue(client._retry_pending_connection_history(10.0))
+            with patch("twitch_eventsub.time.monotonic", return_value=10.0):
+                with patch.object(client, "_persist_connection_history", side_effect=persist):
+                    self.assertTrue(client._retry_pending_connection_history(-999999.0))
             self.assertEqual(client._next_history_storage_retry, 0.0)
-            self.assertFalse(client._retry_pending_connection_history(10.1))
+            with patch("twitch_eventsub.time.monotonic", return_value=10.1):
+                self.assertFalse(client._retry_pending_connection_history(999999.0))
 
     def test_failed_history_retry_keeps_bounded_retry_deadline(self):
         import tempfile
@@ -4398,15 +4400,17 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
             client._connection_history_storage_dirty = True
             clock = {"now": 10.0}
-            client._clock = lambda: clock["now"]
+            client._clock = lambda: -10**12  # Host clock epoch must not affect I/O backoff.
             def fail_persist():
                 client._connection_history_storage_dirty = True
                 client._next_history_storage_retry = clock["now"] + 5.0
-            with patch.object(client, "_persist_connection_history", side_effect=fail_persist):
-                self.assertTrue(client._retry_pending_connection_history(10.0))
-                self.assertFalse(client._retry_pending_connection_history(14.9))
-                clock["now"] = 15.0
-                self.assertTrue(client._retry_pending_connection_history(15.0))
+            with patch("twitch_eventsub.time.monotonic", side_effect=lambda: clock["now"]):
+                with patch.object(client, "_persist_connection_history", side_effect=fail_persist):
+                    self.assertTrue(client._retry_pending_connection_history(-10**12))
+                    clock["now"] = 14.9
+                    self.assertFalse(client._retry_pending_connection_history(10**12))
+                    clock["now"] = 15.0
+                    self.assertTrue(client._retry_pending_connection_history(10**12))
             self.assertEqual(client._next_history_storage_retry, 20.0)
 
     def test_optional_recovery_archive_is_restored_from_durable_history(self):
