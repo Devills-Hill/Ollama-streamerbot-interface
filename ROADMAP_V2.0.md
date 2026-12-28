@@ -1,3 +1,8 @@
+## 2026-12-28 — Ignore superseded optional authorization failures
+
+- Optional recovery authentication handling now requires ownership of at least one original opaque retry claim as well as the current session. A late authorization failure from a superseded batch can no longer terminate the live worker or alter newer retry state.
+- Added a regression test replacing the event claim before raising an authorization failure. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Ignore superseded required-chat authorization failures
 
 - Required-chat recovery now treats a lost retry-claim token like a retired session when handling authentication failures. A provider response from a superseded attempt can no longer terminate the live socket worker even if the session itself remains current.
