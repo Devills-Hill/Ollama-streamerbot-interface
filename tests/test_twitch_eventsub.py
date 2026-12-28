@@ -447,6 +447,18 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 1)
 
+    def test_pending_storage_owns_an_independent_event_snapshot(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: False,
+        )
+        event = {"data": {"nested": {"message": "original"}}}
+        self.assertTrue(client._store_pending_notification_admission(
+            "twitch:owned-snapshot", event, "c" * 64))
+        event["data"]["nested"]["message"] = "caller-mutated"
+        stored = client._notification_pending_admissions["twitch:owned-snapshot"][0]
+        self.assertEqual(stored["data"]["nested"]["message"], "original")
+
     def test_pending_retry_payload_survives_callback_mutation_and_rejection(self):
         seen = []
         def callback(event):
