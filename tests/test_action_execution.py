@@ -1551,6 +1551,31 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "source_name": "items", "target_name": "reversed", "length": 3, "reversed": True,
         })
 
+    def test_core_json_array_flatten_respects_depth_and_preserves_order(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        source = [1, [2, [3, 4]], [], [[5]]]
+        context = ExecutionContext(variables={"items": source})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("flatten", "core.json.array-flatten", {
+                "source_name": "items", "target_name": "flat", "depth": 2,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("items").value, source)
+        self.assertEqual(context.lookup("flat").value, [1, 2, 3, 4, 5])
+        self.assertEqual(context.lookup("last_result").value["depth"], 2)
+
+    def test_core_json_array_flatten_rejects_invalid_depth(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("flatten", "core.json.array-flatten", {
+                "source_name": "items", "target_name": "flat", "depth": True,
+            }),
+        ]), context=ExecutionContext(variables={"items": [[1]]}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIn("depth", result.error)
     def test_core_json_array_slice_copies_end_exclusive_range(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
