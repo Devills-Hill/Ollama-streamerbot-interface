@@ -811,6 +811,11 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
             data[key] = _validated_eventsub_timestamp(event[key], f"Hype Train {key}")
             if _eventsub_timestamp_datetime(data[key]) < _eventsub_timestamp_datetime(started_at):
                 raise TwitchEventSubError(f"Hype Train {key} cannot precede its start.")
+    if event_type == "channel.hype_train.end":
+        if "ended_at" not in data:
+            raise TwitchEventSubError("Hype Train end notification requires ended_at.")
+    elif "ended_at" in data:
+        raise TwitchEventSubError("An active Hype Train cannot include an end timestamp.")
     contributions = event.get("top_contributions", [])
     if not isinstance(contributions, list) or len(contributions) > 20:
         raise TwitchEventSubError("Hype Train contributions are invalid.")
