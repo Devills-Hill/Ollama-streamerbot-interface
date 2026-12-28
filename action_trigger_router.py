@@ -18,7 +18,6 @@ EVENT_TRIGGER_TYPES = {
     "channel.chat.message": {"chat.message", "chat.command"},
     "channel.follow": {"channel.follow"},
     "channel.subscribe": {"channel.subscription"},
-    "channel.chat.notification": {"channel.chat.notification", "channel.subscription.pay_it_forward"},
     "channel.subscription.gift": {"channel.subscription", "channel.chat.notification"},
     "channel.subscription.message": {"channel.subscription"},
     "channel.subscription.end": {"channel.subscription"},
