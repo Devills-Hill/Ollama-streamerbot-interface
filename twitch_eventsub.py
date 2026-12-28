@@ -4997,8 +4997,17 @@ class TwitchEventSubWebSocketClient:
                         and (self._session_id != expected_session_id
                              or self._session_generation != expected_session_generation)):
                     return
+                recovery_action = {
+                    "authorization_revoked": "reauthorize_account",
+                    "user_removed": "restore_subscription_access",
+                    "moderator_removed": "restore_moderator_access",
+                    "version_removed": "update_subscription_version",
+                    "beta_maintenance": "automatic_retry",
+                    "unknown": "manual_review",
+                }.get(status, "manual_review")
                 self._subscription_revocations.append({
                     "type": revoked_type, "status": status, "family": family or "required",
+                    "recovery_action": recovery_action,
                     "received_at": round(time.time(), 3),
                 })
                 self._subscription_revocations = self._subscription_revocations[-32:]
