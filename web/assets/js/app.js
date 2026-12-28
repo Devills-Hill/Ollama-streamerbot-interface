@@ -774,8 +774,7 @@ $("analytics-export").onclick=()=>{
  if(!lastAnalyticsReport){announceStatus("analytics-status","Load analytics before exporting.");return}
  const columns=["date","inference_requests","inference_successes","inference_failures","generated_responses","delivered_messages","delivery_failures","suppressed_messages","resource_samples","load_average_1m_milli_total","load_average_1m_reports","load_average_1m_milli_max","container_memory_current_bytes_max","container_memory_percent_milli_total","container_memory_percent_reports","container_memory_percent_milli_max","prompt_tokens","completion_tokens","inference_ms_total","inference_ms_max","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
  const rows=[columns,...(lastAnalyticsReport.daily||[]).map(day=>columns.map(key=>day[key]??0))];
- const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r
-");
+ const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="localcast-ai-usage-analytics-"+lastAnalyticsReport.period_days+"d.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
  announceStatus("analytics-status","Privacy-safe aggregate CSV export created; no viewer or chat content is included.");
 };
