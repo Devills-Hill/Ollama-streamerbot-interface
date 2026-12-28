@@ -829,3 +829,20 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
 #actions-editor .actions-workbench button{border-radius:4px;font-size:.74rem}
 @media(max-width:1050px){#actions-editor .actions-workbench{grid-template-columns:minmax(0,1fr)!important}#actions-editor .actions-workbench-detail{grid-template-rows:auto auto!important}}
 @media(max-width:560px){#actions-editor .actions-list-header,.native-action-list-row{grid-template-columns:minmax(0,1.5fr) 44px 48px 40px 58px;gap:5px;font-size:.68rem}#actions-editor .native-action-name{font-size:.68rem}#actions-editor .native-action-drag-handle{display:none}}
+
+
+/* Streamer.bot-style categorized context menus for native action authoring. */
+.native-action-context-menu{position:fixed;z-index:10000;width:min(360px,calc(100vw - 16px));max-height:min(72vh,620px);display:flex;flex-direction:column;gap:8px;padding:10px;background:#202020;color:#eee;border:1px solid #555;border-radius:7px;box-shadow:0 12px 38px rgba(0,0,0,.62);font-size:.8rem}
+.native-action-context-menu__header{font-weight:750;color:#f5f5f5;padding:2px 3px}
+.native-action-context-menu>input{width:100%;min-width:0;background:#292929;border:1px solid #555;border-radius:4px;padding:7px;color:#fff}
+.native-action-context-menu__categories{min-height:0;overflow:auto;overscroll-behavior:contain}
+.native-action-context-menu__category{border-top:1px solid #3c3c3c}
+.native-action-context-menu__category summary{cursor:pointer;list-style:none;padding:8px 6px;font-weight:700;color:#d7d7d7}
+.native-action-context-menu__category summary::-webkit-details-marker{display:none}
+.native-action-context-menu__category summary:before{content:"▸";display:inline-block;width:18px;color:#aaa}
+.native-action-context-menu__category[open]>summary:before{content:"▾"}
+.native-action-context-menu__item{display:block;width:100%;padding:7px 10px 7px 24px;text-align:left;background:transparent;border:0;border-radius:3px;color:#ddd;font-size:.78rem}
+.native-action-context-menu__item:hover,.native-action-context-menu__item:focus-visible{background:#35485a;color:#fff;outline:none}
+.native-action-context-menu__empty{padding:10px;color:#aaa}
+#actions-editor #actions-triggers,#actions-editor #actions-subactions{min-height:90px}
+#actions-editor #actions-triggers:focus-within,#actions-editor #actions-subactions:focus-within{outline:1px solid #56718a}
