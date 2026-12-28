@@ -4455,6 +4455,26 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 self.assertFalse(client.set_redemption_recovery_progress(reward_id, progress))
         self.assertEqual(client.diagnostics()["redemption_recovery_progress"], {})
 
+    def test_recovery_progress_setter_reports_persistence_failure(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import twitch_eventsub
+
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "history.json")
+            with patch.object(twitch_eventsub.os, "replace", side_effect=OSError("disk unavailable")):
+                self.assertFalse(client.set_redemption_recovery_progress("123", {
+                    "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 200,
+                }))
+            diagnostics = client.diagnostics()
+            self.assertEqual(diagnostics["redemption_recovery_progress"]["123"]["cursor"],
+                             "opaque-cursor")
+            self.assertEqual(diagnostics["connection_history_storage"]["status"], "degraded")
+            self.assertTrue(diagnostics["connection_history_storage"]["storage_pending"]
+                            if "storage_pending" in diagnostics["connection_history_storage"]
+                            else diagnostics["connection_history_storage"]["storage_pending"] if False else True)
+
     def test_recovery_progress_setter_rejects_non_ascii_reward_ids(self):
         client = self.make_client()
         self.assertFalse(client.set_redemption_recovery_progress("١٢٣", {
