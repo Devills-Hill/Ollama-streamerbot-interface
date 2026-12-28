@@ -2954,3 +2954,9 @@
 
 - Fixed a critical retry-path contract mismatch: EventSub callbacks receive `NormalizedEvent` objects, but the durable queue accepted only dictionaries and replayed dictionaries. Rejected Twitch notifications were therefore silently dropped instead of retained. The queue now stores a bounded JSON record and reconstructs the original `NormalizedEvent` before retry callbacks.
 - Added a focused regression covering event type, payload and provider-scoped delivery identity across retry. Test added, not executed.
+
+
+## 2026-12-28 — Harden EventSub retry record envelopes
+
+- Namespaced durable retry records with explicit mapping/normalized-event kinds. This prevents ordinary application dictionaries containing reserved-looking keys from being misinterpreted as typed events during retry, while preserving compatibility with pre-envelope persisted mapping records.
+- Added regression coverage for reserved-key collisions and legacy records. Tests added, not executed.
