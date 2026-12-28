@@ -1,3 +1,7 @@
+## 2026-12-28 — Correct Twitch gifted-sub routing and add gift-batch filters
+
+- Treats the `is_gift` flag on `channel.subscribe` as the authoritative distinction between self-subscribed and gifted recipient events. Adds bounded minimum/maximum gift-batch filters using EventSub's `total` field, with fail-closed behavior on non-gift events. Exposes both filters in the native Subscription trigger editor. Focused tests added; not yet executed.
+
 ## 2026-12-28 — Add keyboard sub-action reordering
 
 - Reorderable sub-action headings now support Arrow Up and Arrow Down, announce the move in the status area, and restore focus to the moved step after rerender. Existing pointer drag and move controls remain available. Static source verification only; browser keyboard interaction was not run.
