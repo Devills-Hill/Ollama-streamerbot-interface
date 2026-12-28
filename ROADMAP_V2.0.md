@@ -1,3 +1,8 @@
+## 2026-12-28 — Fail closed on malformed Guest Star layout values
+
+- Native Twitch Guest Star settings mapping now validates `group_layout` as an exact plain string before set membership. JSON arrays/objects previously raised an uncaught `TypeError` instead of the mapper's documented validation `ValueError`; malformed layouts now fail closed consistently.
+- Added regression coverage for list, mapping and list-containing layout values. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Align EventSub persistence concurrency regression with schema v8
 
 - The concurrent history-write test was still asserting schema v4 even though the persisted document now writes schema v8 and the loader validates v8-only recovery sections. Updated the assertion to verify the current durable format, preventing a guaranteed stale expectation from obscuring the concurrency test.
