@@ -4219,6 +4219,9 @@ class TwitchEventSubWebSocketClient:
             "connection_history_storage": {
                 "status": self._connection_history_storage_status,
                 "error": self._connection_history_storage_error,
+                "dirty": self._connection_history_storage_dirty,
+                "failures": self._connection_history_storage_failures,
+                "retry_pending": self._connection_history_storage_dirty,
             },
             "last_handoff_error": handoff_error,
             "handoff_failure_count": handoff_failures,

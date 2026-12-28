@@ -63,7 +63,10 @@ window.LocalCastTwitchHealth = (() => {
   const historyStorage = health.recovery_history_storage || { status: "unknown", configured: false };
   [
    ["Recovery history storage", historyStorage.status],
-   ["Recovery history persistence", historyStorage.configured ? "Configured" : "Not configured"]
+   ["Recovery history persistence", historyStorage.configured ? "Configured" : "Not configured"],
+   ["Recovery history retry", historyStorage.retry_pending ? "Retry pending" : "No retry pending"],
+   ["Recovery history dirty", historyStorage.dirty ? "Unsaved changes" : "Synchronized"],
+   ["Recovery history write failures", count(historyStorage.failures)]
   ].forEach(([label, value]) => {
    const row = document.createElement("div");
    row.className = "live-dashboard-audit-item";
@@ -228,7 +231,10 @@ window.LocalCastTwitchHealth = (() => {
   const historyStorage = health.recovery_history_storage;
   if (historyStorage !== undefined && (!historyStorage || typeof historyStorage !== "object" ||
       !["ready", "healthy", "degraded", "unknown"].includes(historyStorage.status) ||
-      typeof historyStorage.configured !== "boolean")) return null;
+      typeof historyStorage.configured !== "boolean" ||
+      typeof historyStorage.dirty !== "boolean" ||
+      typeof historyStorage.retry_pending !== "boolean" ||
+      count(historyStorage.failures) === null)) return null;
   const recovery = health.recovery_summary;
   if (recovery !== undefined && (!recovery || typeof recovery !== "object" ||
       !["healthy", "degraded", "stopping", "stopped", "unavailable"].includes(recovery.state) ||

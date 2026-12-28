@@ -1,3 +1,9 @@
+## 2026-12-28 — Twitch recovery-history retry visibility
+
+- Exposed whether durable history is dirty and awaiting its bounded automatic retry, plus a capped write-failure count.
+- Dashboard distinguishes synchronized storage from unsaved changes and shows when a retry is pending, allowing operators to verify recovery after a later successful write.
+- Kept filesystem paths and raw storage error details private; added adapter regression coverage and refreshed dashboard asset version. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Recovery-history storage health
 
 - Runtime health now surfaces whether durable EventSub recovery history is unconfigured, ready, healthy or degraded.
