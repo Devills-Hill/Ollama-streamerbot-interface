@@ -3551,6 +3551,27 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "follow-1")
 
 
+    def test_native_follow_rejects_missing_or_malformed_followed_at(self):
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        from provider_contracts import NormalizedEvent
+        base = {
+            "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+            "user_login": "viewer", "user_name": "Viewer",
+        }
+        for value in (None, "", "not-a-timestamp", "2026-12-23T12:00:00",
+                      "2026-12-23T12:00:00Z" + ("x" * 70)):
+            data = dict(base)
+            if value is not None:
+                data["followed_at"] = value
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+                occurred_at="2026-12-23T12:00:00Z", delivery_id="follow-invalid",
+                data=data,
+            )
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(event)
+
     def test_shared_chat_raid_event_uses_native_raid_runtime_mapping(self):
         from provider_contracts import NormalizedEvent
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.raid",
