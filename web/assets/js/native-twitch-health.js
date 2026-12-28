@@ -251,11 +251,12 @@ window.LocalCastTwitchHealth = (() => {
    const statusMessage = document.createElement("p");
    statusMessage.className = "configuration-overview-muted";
    statusMessage.setAttribute("role", "status");
-   const addRecoveryButton = (label, body) => {
+   const addRecoveryButton = (label, body, disabled = false) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button button-secondary";
     button.textContent = label;
+    button.disabled = disabled;
     button.addEventListener("click", async () => {
      if (button.disabled) return;
      button.disabled = true;
@@ -297,8 +298,19 @@ window.LocalCastTwitchHealth = (() => {
      });
     });
    }
-   if (subscriptionRecovery.required_chat_status === "unavailable")
-    addRecoveryButton("Retry required chat subscription", { required_chat: true });
+   if (subscriptionRecovery.required_chat_status === "unavailable") {
+    const requiredRetryStatus = subscriptionRecovery.required_retry_status;
+    const requiredRetryActive = ["scheduled", "manual_pending", "running"].includes(requiredRetryStatus);
+    const requiredRetryLabel = requiredRetryStatus === "running"
+     ? "Required chat recovery running…"
+     : requiredRetryStatus === "manual_pending"
+      ? "Required chat recovery already queued"
+      : "Required chat recovery scheduled";
+    addRecoveryButton(
+     requiredRetryActive ? requiredRetryLabel : "Retry required chat subscription",
+     { required_chat: true }, requiredRetryActive
+    );
+   }
    controls.appendChild(statusMessage);
    fragment.appendChild(controls);
   }
