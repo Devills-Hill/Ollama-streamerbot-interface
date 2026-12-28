@@ -1669,6 +1669,40 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertFalse(adapter.is_connected)
             self.assertIsNone(adapter._redemption_reconcile_thread)
 
+    def test_connect_rolls_back_partially_started_reconciliation_worker(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket)
+            worker_entered = threading.Event()
+            worker_release = threading.Event()
+            worker_exited = threading.Event()
+
+            def partial_start_then_fail():
+                def worker():
+                    worker_entered.set()
+                    worker_release.wait(2)
+                    worker_exited.set()
+                thread = threading.Thread(target=worker, daemon=True)
+                adapter._redemption_reconcile_thread = thread
+                adapter._redemption_reconcile_stop.clear()
+                thread.start()
+                self.assertTrue(worker_entered.wait(2))
+                worker_release.set()
+                raise RuntimeError("reconciliation startup failed after thread launch")
+
+            with patch.object(
+                adapter, "_start_redemption_reconciliation",
+                side_effect=partial_start_then_fail,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "after thread launch"):
+                    adapter.connect()
+
+            self.assertTrue(worker_exited.is_set())
+            self.assertIsNone(adapter._redemption_reconcile_thread)
+            self.assertTrue(adapter._redemption_reconcile_stop.is_set())
+            self.assertEqual(socket.stopped, 1)
+            self.assertFalse(adapter.is_connected)
+
     def test_eventsub_worker_reports_through_captured_operation_reporter(self):
         from provider_contracts import ProviderLifecycleState
         with tempfile.TemporaryDirectory() as root:
