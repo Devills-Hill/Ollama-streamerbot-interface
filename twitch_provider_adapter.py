@@ -1329,6 +1329,15 @@ class NativeTwitchProviderAdapter:
         retry_scheduler = snapshot.get("retry_scheduler")
         if not isinstance(retry_scheduler, dict):
             retry_scheduler = {}
+        retry_details = snapshot.get("optional_subscription_retry_details")
+        if not isinstance(retry_details, dict):
+            retry_details = {}
+        optional_history = snapshot.get("optional_recovery_history")
+        if not isinstance(optional_history, list):
+            optional_history = []
+        required_history = snapshot.get("required_chat_recovery_history")
+        if not isinstance(required_history, list):
+            required_history = []
 
         def bounded_count(value: object, maximum: int = 100_000) -> int:
             return value if type(value) is int and 0 <= value <= maximum else 0
@@ -1344,6 +1353,23 @@ class NativeTwitchProviderAdapter:
                 if (isinstance(event_type, str) and len(event_type) <= 160
                         and type(value) is int and 0 <= value <= 1_000_000_000):
                     overflow_by_type[event_type] = value
+        retry_status_counts = {
+            "scheduled": 0, "manual_pending": 0, "running": 0,
+            "blocked": 0, "exhausted": 0, "stopped": 0,
+        }
+        for detail in list(retry_details.values())[:256]:
+            if isinstance(detail, dict) and detail.get("status") in retry_status_counts:
+                retry_status_counts[detail["status"]] += 1
+        outcome_counts = {"recovered": 0, "failed": 0, "blocked": 0}
+        for record in optional_history[-32:]:
+            if isinstance(record, dict) and record.get("result") in outcome_counts:
+                outcome_counts[record["result"]] += 1
+        required_last_outcome = "none"
+        for record in reversed(required_history[-32:]):
+            if isinstance(record, dict) and record.get("result") in {"recovered", "failed"}:
+                required_last_outcome = record["result"]
+                break
+
         reconciliation = self.redemption_reconciliation_health()
         last_result = reconciliation.get("last_result", {})
         recovery_issues = (
@@ -1379,6 +1405,11 @@ class NativeTwitchProviderAdapter:
                         "blocked", "exhausted", "stopped",
                     } else "unknown"
                 ),
+            },
+            "subscription_recovery_detail": {
+                "retry_status_counts": retry_status_counts,
+                "recent_outcomes": outcome_counts,
+                "required_last_outcome": required_last_outcome,
             },
             "notification_admission": {
                 "admitted": count("admitted"),

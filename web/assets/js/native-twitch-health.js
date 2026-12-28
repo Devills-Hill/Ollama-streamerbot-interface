@@ -51,6 +51,27 @@ window.LocalCastTwitchHealth = (() => {
    row.append(name, detail);
    fragment.appendChild(row);
   });
+  const recoveryDetail = health.subscription_recovery_detail || {};
+  const retryCounts = recoveryDetail.retry_status_counts || {};
+  const outcomes = recoveryDetail.recent_outcomes || {};
+  [
+   ["Optional retries running", count(retryCounts.running)],
+   ["Optional retries blocked", count(retryCounts.blocked)],
+   ["Optional retries exhausted", count(retryCounts.exhausted)],
+   ["Recent recovered subscriptions", count(outcomes.recovered)],
+   ["Recent failed subscriptions", count(outcomes.failed)],
+   ["Required chat last outcome", recoveryDetail.required_last_outcome || "none"]
+  ].forEach(([label, value]) => {
+   const row = document.createElement("div");
+   row.className = "live-dashboard-audit-item";
+   const name = document.createElement("span");
+   name.className = "live-dashboard-audit-category";
+   name.textContent = label;
+   const detail = document.createElement("strong");
+   detail.textContent = String(value);
+   row.append(name, detail);
+   fragment.appendChild(row);
+  });
   const subscriptionRecovery = health.subscription_recovery || {};
   if (typeof api === "function" &&
       (subscriptionRecovery.optional_unavailable > 0 ||
@@ -133,6 +154,14 @@ window.LocalCastTwitchHealth = (() => {
       count(subscriptionRecovery.optional_unavailable) === null ||
       count(subscriptionRecovery.optional_retry_queued) === null ||
       !["idle", "scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped", "unknown"].includes(subscriptionRecovery.required_retry_status))) return null;
+  const recoveryDetail = health.subscription_recovery_detail;
+  const retryStatuses = ["scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped"];
+  if (recoveryDetail !== undefined && (!recoveryDetail ||
+      typeof recoveryDetail !== "object" ||
+      !recoveryDetail.retry_status_counts || !recoveryDetail.recent_outcomes ||
+      !retryStatuses.every(key => count(recoveryDetail.retry_status_counts[key]) !== null) ||
+      !["none", "recovered", "failed"].includes(recoveryDetail.required_last_outcome) ||
+      !["recovered", "failed", "blocked"].every(key => count(recoveryDetail.recent_outcomes[key]) !== null))) return null;
   const recovery = health.recovery_summary;
   if (recovery !== undefined && (!recovery || typeof recovery !== "object" ||
       !["healthy", "degraded", "stopping", "stopped", "unavailable"].includes(recovery.state) ||
@@ -144,7 +173,7 @@ window.LocalCastTwitchHealth = (() => {
   const keys = ["admitted", "rejected", "callback_errors", "pending_admissions", "pending_admission_overflow"];
   if (!keys.every(key => count(admission[key]) !== null) ||
       count(reconciliation.consecutive_failures) === null) return null;
-  return { transport, reconciliation, admission, recovery_summary: recovery, subscription_recovery: subscriptionRecovery };
+  return { transport, reconciliation, admission, recovery_summary: recovery, subscription_recovery: subscriptionRecovery, subscription_recovery_detail: recoveryDetail };
  }
  async function refresh(api, force = false) {
   if (inFlight) {

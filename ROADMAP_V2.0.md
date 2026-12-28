@@ -1,3 +1,9 @@
+## 2026-12-28 — Twitch recovery outcomes in dashboard health
+
+- Added bounded summaries of optional subscription retry states (running, blocked, exhausted, etc.), recent recovered/failed/blocked outcomes and the last required-chat recovery outcome.
+- Dashboard now exposes these operational results alongside unavailable and queued counts, making retry activity distinguishable from completion/failure without exposing provider error strings or raw event history.
+- Added adapter summary regression coverage and refreshed the dashboard asset version. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Twitch recovery action completion refresh
 
 - A successful manual EventSub subscription retry now forces a fresh runtime-health read so operators see updated unavailable/queued counts and subscription state without waiting for the normal dashboard polling cycle.

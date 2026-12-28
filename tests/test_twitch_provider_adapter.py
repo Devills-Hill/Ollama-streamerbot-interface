@@ -1552,6 +1552,33 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertIsNone(adapter._redemption_status_store.get(
                 "123", "not-admitted"))
 
+    def test_runtime_health_summarizes_subscription_retry_outcomes(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {},
+                "optional_subscription_retry_details": {
+                    "chat": {"status": "running"},
+                    "polls": {"status": "blocked"},
+                    "raids": {"status": "exhausted"},
+                },
+                "optional_recovery_history": [
+                    {"result": "recovered"}, {"result": "failed"},
+                    {"result": "blocked"}, {"result": "untrusted"},
+                ],
+                "required_chat_recovery_history": [{"result": "failed"}],
+            }
+            health = adapter.runtime_health()
+            self.assertEqual(health["subscription_recovery_detail"], {
+                "retry_status_counts": {
+                    "scheduled": 0, "manual_pending": 0, "running": 1,
+                    "blocked": 1, "exhausted": 1, "stopped": 0,
+                },
+                "recent_outcomes": {"recovered": 1, "failed": 1, "blocked": 1},
+                "required_last_outcome": "failed",
+            })
+
     def test_runtime_health_exposes_only_bounded_subscription_recovery_state(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
