@@ -5521,3 +5521,7 @@
 ### Twitch redemption interrupted-delivery recovery
 - Added a bounded, insertion-ordered recovery API for the durable redemption pending journal. Each delivery commits independently; a conflicting/corrupt record stays pending without blocking later valid records, and callers receive aggregate outcomes and remaining depth.
 - Added focused tests for conflict isolation, batch continuation and strict batch bounds; tests added, not executed.
+
+### Twitch redemption startup recovery integration
+- Wired the bounded pending-journal recovery API into native Twitch adapter startup. A conflicting pending redemption now remains journaled while independent recoverable deliveries are committed; startup no longer aborts at the first conflict.
+- Added an adapter-level restart regression test for conflict isolation and successful continuation. Tests added, not executed.
