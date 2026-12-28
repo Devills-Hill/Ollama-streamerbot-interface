@@ -3064,3 +3064,9 @@
 
 - Corrected an indentation regression in the bare-domain redaction branch so `command_redeem_dispatch.py` parses and its dispatch/context validation functions can be imported. The additional bare-domain redaction remains limited to free-text message and display fields.
 - Static syntax verification was not run in this remote-only workflow.
+
+
+## 2026-12-28 — Resolve Streamer.bot commands by canonical resource identity
+
+- Updated the shared command-profile resolver to use the documented `Command.Triggered` resource ID against canonical `streamerbot:command:<id>` profile IDs whenever the event supplies an ID. A supplied but unmatched ID now fails closed instead of falling back to a potentially misleading command label; label matching remains available for ID-less legacy events.
+- Added regressions for ID precedence and mismatch rejection. Tests not executed in this remote-only workflow.

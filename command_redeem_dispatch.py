@@ -89,25 +89,35 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
 
 
 def resolve_command_profile(data: dict[str, Any], profiles: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """Resolve by exact case-insensitive command label; ambiguity fails closed."""
+    """Resolve a command by provider resource ID when present, otherwise exact label."""
     event = validate_command_triggered(data)
-    # The catalog resolver and runtime observer deliberately trust only the
-    # documented `command` label. The schema's `name` field is not yet verified
-    # as a command alias on deployed Streamer.bot versions.
-    command_label = event.get("command")
-    if not command_label:
+    if type(profiles) is not list or len(profiles) > 2000:
         return None
-    label = command_label.casefold()
-    matches = []
-    for raw in profiles:
-        if type(raw) is not dict or raw.get("kind") != "command":
-            continue
-        display = raw.get("display_name")
-        if type(display) is str and display.strip().casefold() == label:
-            matches.append(raw)
-    if len(matches) != 1:
-        return None
-    return matches[0]
+
+    provider_id = event.get("id")
+    if provider_id:
+        # Command.Triggered's root id is the command resource identity, not a
+        # delivery ID. Never fall back to a label if a supplied resource ID
+        # fails to match: that could route an event to a different command.
+        canonical_id = ("streamerbot:command:" + provider_id).casefold()
+        matches = [
+            raw for raw in profiles
+            if type(raw) is dict and raw.get("kind") == "command"
+            and type(raw.get("id")) is str
+            and raw["id"].casefold() == canonical_id
+        ]
+    else:
+        command_label = event.get("command")
+        if not command_label:
+            return None
+        label = command_label.casefold()
+        matches = [
+            raw for raw in profiles
+            if type(raw) is dict and raw.get("kind") == "command"
+            and type(raw.get("display_name")) is str
+            and raw["display_name"].strip().casefold() == label
+        ]
+    return matches[0] if len(matches) == 1 else None
 
 
 def build_command_context(data: dict[str, Any], random_values: dict[str, Any] | None = None) -> dict[str, Any]:

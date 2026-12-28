@@ -114,10 +114,18 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
             {"kind": "command", "id": "a", "display_name": "!hello"},
             {"kind": "redeem", "id": "b", "display_name": "!hello"},
         ]
-        self.assertEqual(resolve_command_profile(self.event(), profiles), profiles[0])
-        self.assertIsNone(resolve_command_profile(self.event(), profiles + [
+        self.assertEqual(resolve_command_profile(self.event(id=None), profiles), profiles[0])
+        self.assertIsNone(resolve_command_profile(self.event(id=None), profiles + [
             {"kind": "command", "id": "c", "display_name": "!HELLO"}
         ]))
+
+    def test_profile_resolution_prefers_canonical_provider_resource_id(self):
+        profile = {"kind": "command", "id": "streamerbot:command:42",
+                   "display_name": "!hello"}
+        self.assertIs(resolve_command_profile(
+            self.event(id="42", command="!different"), [profile]), profile)
+        self.assertIsNone(resolve_command_profile(
+            self.event(id="unknown", command="!hello"), [profile]))
 
     def test_bare_domain_redaction_does_not_mutate_command_labels_or_ids(self):
         event = self.event(command="!hello.world", id="resource.example")
