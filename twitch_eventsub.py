@@ -5726,6 +5726,12 @@ class TwitchEventSubWebSocketClient:
             matched_records = result.get("matched", [])
             created_records = result.get("created", [])
             missing_records = result.get("missing", [])
+            outcomes = result.get("outcomes")
+            if (type(outcomes) is not list or len(outcomes) != 1
+                    or type(outcomes[0]) is not dict):
+                raise TwitchEventSubError(
+                    "Required chat reconciliation outcome is missing or malformed."
+                )
             if any(type(records) is not list for records in (
                     matched_records, created_records, missing_records)):
                 raise TwitchEventSubError(
@@ -5742,6 +5748,22 @@ class TwitchEventSubWebSocketClient:
             confirmed_record = confirmed[0]
             record_desired = confirmed_record.get("desired")
             subscription_id = confirmed_record.get("subscription_id")
+            outcome = outcomes[0]
+            if (type(outcome.get("type")) is not str
+                    or outcome.get("type") != required_chat_spec.get("type")
+                    or type(outcome.get("version")) is not str
+                    or outcome.get("version") != required_chat_spec.get("version")
+                    or type(outcome.get("condition")) is not dict
+                    or outcome.get("condition") != required_chat_spec.get("condition")
+                    or type(outcome.get("subscription_id")) is not str
+                    or outcome.get("subscription_id") != subscription_id
+                    or type(outcome.get("status")) is not str
+                    or outcome.get("status") not in {
+                        "matched", "created", "matched_after_conflict",
+                    }):
+                raise TwitchEventSubError(
+                    "Required chat reconciliation outcome does not confirm the subscription."
+                )
             if (type(record_desired) is not dict
                     or type(record_desired.get("type")) is not str
                     or record_desired.get("type") != required_chat_spec.get("type")
