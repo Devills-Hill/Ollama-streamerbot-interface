@@ -57,6 +57,15 @@ class SubCounterScopeTests(unittest.TestCase):
         self.assertEqual(result["rollover"], result["count"])
         self.assertEqual(result["rollover_count"], 1)
 
+    def test_increment_with_transition_reports_only_atomic_threshold_crossings(self):
+        self.store.set_count("channel-123", 4)
+        row, crossings = self.store.increment_with_transition("channel-123", 7, rollover_at=5)
+        self.assertEqual(row, {"count": 1, "rollover": 1, "rollover_count": 2})
+        self.assertEqual(crossings, 2)
+        row, crossings = self.store.increment_with_transition("channel-123", 1, rollover_at=5)
+        self.assertEqual(row["count"], 2)
+        self.assertEqual(crossings, 0)
+
     def test_non_rollover_increment_still_rejects_storage_overflow(self):
         from sub_counter import MAX_COUNTER
 
