@@ -2533,7 +2533,6 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.object-pick", pick_object_keys)
     registry.register("core.json.object-omit", omit_object_keys)
     registry.register("core.json.object-from-entries", object_from_entries)
-    registry.register("core.json.object-values", object_values)
     registry.register("core.json.object-entries", object_entries)
     registry.register("core.json.object-values", get_object_values)
     registry.register("core.json.get-path", get_object_path)
