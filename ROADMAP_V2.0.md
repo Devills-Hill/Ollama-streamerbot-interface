@@ -4760,3 +4760,11 @@
 - Twitch chat subscription notices now accept only canonical tier identifiers (`1000`, `2000`, `3000`) when `sub_tier` is supplied, matching EventSub normalization.
 - Empty, unknown, and incorrectly typed tier values are rejected before notice metadata reaches native action triggers.
 - Expanded malformed aggregation regression cases for unsupported and numeric tiers. Tests added, not executed.
+
+
+## 2026-12-28 — Chat notification chatter identity consistency
+
+- Twitch chat-notification normalization now rejects a normalized `actor_id` that conflicts with the explicit non-anonymous chatter user ID.
+- Non-anonymous chatter IDs, logins, and display names reject control characters and unreasonable lengths before identity construction.
+- Anonymous chatter remains supported without manufacturing an identity.
+- Added regression coverage for actor mismatch and malformed chatter identity fields. Tests added, not executed.
