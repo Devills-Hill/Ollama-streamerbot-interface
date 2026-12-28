@@ -1446,6 +1446,27 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(explicit_non_gift, matching), [])
 
 
+
+    def test_chat_notification_notice_type_filter_covers_twitch_subscription_lifecycle(self):
+        router = NativeActionTriggerRouter()
+        for notice_type in ("gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward",
+                            "shared_chat_pay_it_forward", "community_sub_gift"):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.chat.notification",
+                channel_id="100", actor_id="200", occurred_at="2026-12-23T12:30:00Z",
+                delivery_id=f"notice-{notice_type}", data={
+                    "broadcaster_user_id": "100", "notice_type": notice_type,
+                    "chatter_user_id": "200", "chatter_user_login": "viewer",
+                    "chatter_user_name": "Viewer", "notice": {}})
+            trigger = action("notice-filter", "channel.chat.notification",
+                             config={"notice_types": [notice_type]})
+            self.assertEqual([item[0] for item in router.route(event, [trigger])],
+                             ["notice-filter"], notice_type)
+            other = action("other-notice", "channel.chat.notification",
+                           config={"notice_types": ["pay_it_forward"]})
+            if notice_type != "pay_it_forward":
+                self.assertEqual(router.route(event, [other]), [], notice_type)
+
     def test_new_subscription_gift_flag_and_gift_batch_filters(self):
         router = NativeActionTriggerRouter()
         recipient_gift = NormalizedEvent(
