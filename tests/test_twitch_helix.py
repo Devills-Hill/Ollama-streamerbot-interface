@@ -16,12 +16,14 @@ class FakeTokenProvider:
     def __init__(self, token="app-token"):
         self.token = token
         self.invalidated = 0
+        self.rejected_tokens = []
 
     def get_access_token(self):
         return self.token
 
-    def invalidate(self):
+    def invalidate(self, rejected_token=None):
         self.invalidated += 1
+        self.rejected_tokens.append(rejected_token)
 
 
 class FakeResponse:
