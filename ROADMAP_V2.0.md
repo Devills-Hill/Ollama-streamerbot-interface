@@ -1,3 +1,8 @@
+### Make Native Twitch runtime activation visible and remove legacy Streamer.bot navigation
+- Removed the inactive optional Streamer.bot action/discovery links from Stream navigation and relabelled the workspace around Twitch and stream events.
+- Added Start/Stop chatbot controls and live runtime status directly to the Dashboard, wired to the existing runtime endpoints and state gating. Updated capability/diagnostics copy to describe Native Twitch rather than Streamer.bot.
+- Focused browser/backend tests not run in this remote GitHub editing session.
+
 ### Repair native settings dashboard metadata
 - Removed retired Streamer.bot/platform settings from the Advanced settings help taxonomy and aligned all `next_event` settings to one shared apply description. This restores settings inventory and configuration overview API responses after the standalone Native Twitch migration.
 - Added regression coverage for exact supported-setting help classification and consistent event apply metadata. Tests added; not executed in this remote GitHub editing session.
