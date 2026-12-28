@@ -96,6 +96,7 @@ class StandaloneNativeTwitchSettingsTests(unittest.TestCase):
             self.assertIn("<fieldset disabled", section)
         self.assertIn("Optional Streamer.bot actions", html)
         self.assertIn("Optional Streamer.bot discovery", html)
+        self.assertIn("Optional Streamer.bot discovery · inactive", html)
         self.assertIn("Streamer.bot discovery is unavailable in standalone V2.0", script)
         self.assertNotIn('api("/api/v1/streamerbot/capabilities/refresh"', script)
         self.assertIn('self.send_json(410, {', backend)
