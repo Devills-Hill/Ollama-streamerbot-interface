@@ -9780,3 +9780,73 @@ class TwitchSubscriptionLifecycleWithoutTierTests(unittest.TestCase):
                 self.assertEqual(args.get("subscriptionEnded", False), ended)
                 self.assertEqual(args.get("subscriptionUpgraded", False), upgraded)
                 self.assertNotIn("monthsSubscribed", args)
+
+
+
+class TwitchGenericSubscriptionEnvelopeTests(unittest.TestCase):
+    def _route(self, subtype, extra=None, delivery_id="generic-subscription"):
+        data = {
+            "event_type": subtype,
+            "broadcaster_user_id": "100",
+            "broadcaster_user_name": "Channel",
+            "broadcaster_user_login": "channel",
+            "user_id": "300",
+            "user_name": "Viewer",
+            "user_login": "viewer",
+        }
+        data.update(extra or {})
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription", channel_id="100",
+            account_id="100", actor_id="300",
+            occurred_at="2026-12-28T16:30:00Z",
+            delivery_id=delivery_id, data=data,
+        )
+        return NativeActionTriggerRouter().route(
+            event, [action("generic-subscription", "channel.subscription")])
+
+    def test_generic_envelope_projects_resubscription_lifecycle_and_message(self):
+        matches = self._route(
+            "channel.subscription.message",
+            {"tier": "1000", "cumulative_months": 8, "streak_months": 4,
+             "duration_months": 2, "message": {"text": "hello"}},
+        )
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["subscriptionEventType"], "channel.subscription.message")
+        self.assertTrue(args["isSubscribed"])
+        self.assertTrue(args["isResubscription"])
+        self.assertEqual(args["monthsSubscribed"], 8)
+        self.assertEqual(args["monthStreak"], 4)
+        self.assertEqual(args["message"], "hello")
+
+    def test_generic_envelope_projects_community_gift_and_anonymous_identity(self):
+        matches = self._route(
+            "channel.subscription.community_gift",
+            {"is_anonymous": True, "total": 5, "cumulative_total": 21,
+             "tier": "1000"},
+        )
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["subscriptionEventType"], "channel.subscription.community_gift")
+        self.assertTrue(args["isGift"])
+        self.assertTrue(args["isCommunityGift"])
+        self.assertTrue(args["anonymous"])
+        self.assertEqual(args["totalGifts"], 5)
+        self.assertEqual(args["totalSubsGifted"], 21)
+        self.assertNotIn("userId", args)
+        self.assertNotIn("gifterId", args)
+
+    def test_generic_envelope_end_and_upgrade_flags_follow_subtype(self):
+        for index, subtype, expected in (
+            (0, "channel.subscription.end", {"isSubscribed": False, "subscriptionEnded": True}),
+            (1, "channel.subscription.gift_upgrade", {"isSubscribed": True, "subscriptionUpgraded": True}),
+            (2, "channel.subscription.prime_upgrade", {"isSubscribed": True, "subscriptionUpgraded": True}),
+        ):
+            with self.subTest(subtype=subtype):
+                matches = self._route(subtype, delivery_id=f"generic-lifecycle-{index}")
+                self.assertEqual(len(matches), 1)
+                args = matches[0][1].arguments
+                self.assertEqual(args["subscriptionEventType"], subtype)
+                for key, value in expected.items():
+                    self.assertEqual(args[key], value)
