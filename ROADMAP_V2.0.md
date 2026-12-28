@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce strict RFC3339 follow timestamps
+
+- Replaced permissive follow-event timestamp parsing with the shared strict EventSub timestamp validator. Compact dates, missing timezones, invalid calendar dates and space-separated timestamps are rejected before dispatch.
+- Added focused malformed-timestamp regressions. Tests added, not executed.
+
 ## 2026-12-28 — Enforce Twitch ban event chronology
 
 - Ban notification timestamps must not precede the actual ban start timestamp. The check compares timezone-aware parsed values and applies to permanent and temporary bans.
