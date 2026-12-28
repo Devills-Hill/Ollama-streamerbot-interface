@@ -3809,3 +3809,9 @@
 
 - Added `core.variables.to-argument`, copying current/inherited execution variables into the current invocation argument frame. Missing sources deterministically write an empty string and the result reports source presence.
 - Added definition registration, dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add argument-to-variable transfer
+
+- Added `core.arguments.to-variable`, copying current/inherited invocation arguments into the current execution variable scope. Missing arguments deterministically write an empty string and the result reports source presence.
+- Added definition registration, dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
