@@ -1,3 +1,8 @@
+## 2026-12-28 — Serialize redemption status callbacks with shutdown
+
+- Redemption reconciliation status observers now share a reentrant admission lock with shutdown publication. A callback already admitted is allowed to finish before shutdown proceeds, while no new callback can begin after the stop signal is published. Reentrancy preserves observers that synchronously query health or disconnect the provider.
+- Added a concurrency regression test proving shutdown waits for an in-flight observer and completes cleanly. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Stop redemption reconciliation before the next Helix scan
 
 - The supervised redemption worker now checks its stop signal after pending-delivery recovery and before starting the separate authoritative Helix scan. A disconnect arriving during repair no longer allows another outbound API workflow to begin.
