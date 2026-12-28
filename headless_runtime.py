@@ -1530,6 +1530,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if scheduler is not None and not getattr(scheduler, "is_stopped", True):
             shutdown_pending = True
             self._log("Native Actions workers have not exited; shutdown remains pending.")
+        # The reply worker intentionally survives Stop/Start, but an
+        # inference already in progress may still be sending through the
+        # provider. Wait for that critical section before disconnecting it.
+        inference_acquired = False
+        try:
+            inference_acquired = self._inference_lock.acquire(timeout=3.0)
+        except BaseException as exc:
+            shutdown_pending = True
+            self._log(f"In-flight inference state check failed ({type(exc).__name__}).")
+        if inference_acquired:
+            self._inference_lock.release()
+        else:
+            shutdown_pending = True
+            self._log("In-flight reply generation has not exited; provider shutdown remains pending.")
         try:
             self._discard_queued_events()
         except BaseException as exc:

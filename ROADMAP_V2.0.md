@@ -1,3 +1,6 @@
+### Wait for in-flight AI replies before disconnecting Twitch
+- Runtime Stop now waits up to three seconds for the shared inference critical section to drain before disconnecting provider transports. The persistent reply worker may outlive Stop/Start, but an already-running generation can no longer lose its chat transport mid-send; a timeout keeps provider registration intact and shutdown pending. Added a focused busy-inference regression; tests not executed.
+
 ### Fence restarts when OBS transport shutdown is incomplete
 - Native startup rollback now treats an OBS stop failure as an active transport, retaining the native Twitch registration instead of disconnecting it underneath any OBS callback path. Start also checks OBS manager ownership before creating a new session, so an unclosed OBS client cannot be silently replaced. Added a rollback regression; tests not executed.
 
