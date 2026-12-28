@@ -5622,61 +5622,6 @@ class TwitchEventSubWebSocketClient:
         common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
         self._subscribe_optional(
             "stream_lifecycle",
-        if callable(reconcile):
-            desired_chat = build_chat_message_subscription(
-                broadcaster_user_id=self.broadcaster_user_id,
-                bot_user_id=self.bot_user_id, session_id=session_id,
-            )
-            with self._status_lock:
-                if (self._session_id != session_id
-                        or self._session_generation != session_generation
-                        or self._stop.is_set()):
-                    return {}
-                self._required_chat_spec = copy.deepcopy(desired_chat)
-            if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
-                reconciliation = reconcile(
-                    [desired_chat], session_id=session_id, should_stop=self._stop.is_set,
-                )
-            else:
-                reconciliation = reconcile([desired_chat], session_id=session_id)
-            if not self._session_matches(session_id, session_generation):
-                return {}
-            if reconciliation.get("missing"):
-                raise TwitchEventSubError(
-                    "The required Twitch chat subscription remains missing after reconciliation."
-                )
-            confirmed = reconciliation.get("matched") or reconciliation.get("created")
-            if not isinstance(confirmed, list) or len(confirmed) != 1:
-                raise TwitchEventSubError(
-                    "The required Twitch chat subscription was not confirmed."
-                )
-            result = {
-                "subscription_id": confirmed[0]["subscription_id"],
-                "status": "enabled", "session_id": session_id,
-                "type": CHAT_MESSAGE_TYPE,
-            }
-        else:
-            # Keep protocol test doubles and older injected adapters compatible;
-            # the production subscription client always uses reconciliation.
-            result = self.subscription_client.subscribe_chat_messages(
-                broadcaster_user_id=self.broadcaster_user_id,
-                bot_user_id=self.bot_user_id, session_id=session_id,
-            )
-        if not self._session_matches(session_id, session_generation):
-            return result
-        self._subscribe_optional(
-            "chat_notifications", None, result,
-            reconciliation_client=self.subscription_client,
-            desired_specs=[build_chat_notification_subscription(
-                broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id, session_id=session_id,
-            )], broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id,
-            session_id=session_id, expected_session_generation=session_generation,
-        )
-        if self._stop.is_set():
-            return result
-        common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
-        self._subscribe_optional(
-            "stream_lifecycle",
             getattr(self.subscription_client, "subscribe_stream_lifecycle", None),
             result, reconciliation_client=self.subscription_client,
             desired_specs=[
