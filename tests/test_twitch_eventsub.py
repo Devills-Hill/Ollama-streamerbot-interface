@@ -7280,6 +7280,32 @@ class TwitchShoutoutEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["to_broadcaster_user_id"],"456")
         self.assertEqual(event.data["viewer_count"],42)
 
+    def test_sent_shoutout_rejects_received_sender_fields(self):
+        from twitch_eventsub import normalize_shoutout_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"shoutout-mixed-1","message_type":"notification",
+            "subscription_type":"channel.shoutout.create","subscription_version":"1"},
+            "payload":{"event":{"broadcaster_user_id":"123","broadcaster_user_login":"streamer",
+            "broadcaster_user_name":"Streamer","moderator_user_id":"123",
+            "moderator_user_login":"streamer","moderator_user_name":"Streamer",
+            "to_broadcaster_user_id":"456","to_broadcaster_user_login":"guest",
+            "to_broadcaster_user_name":"Guest","from_broadcaster_user_id":"789",
+            "started_at":"2026-12-27T00:00:00Z","viewer_count":42}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shoutout_notification(frame,broadcaster_user_id="123")
+
+    def test_sent_shoutout_rejects_cooldown_before_start(self):
+        from twitch_eventsub import normalize_shoutout_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"shoutout-time-1","message_type":"notification",
+            "subscription_type":"channel.shoutout.create","subscription_version":"1"},
+            "payload":{"event":{"broadcaster_user_id":"123","broadcaster_user_login":"streamer",
+            "broadcaster_user_name":"Streamer","moderator_user_id":"123",
+            "moderator_user_login":"streamer","moderator_user_name":"Streamer",
+            "to_broadcaster_user_id":"456","to_broadcaster_user_login":"guest",
+            "to_broadcaster_user_name":"Guest","started_at":"2026-12-27T00:00:00Z",
+            "cooldown_ends_at":"2026-12-26T23:59:59Z","viewer_count":42}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shoutout_notification(frame,broadcaster_user_id="123")
+
     def test_received_shoutout_and_invalid_viewer_count(self):
         from twitch_eventsub import normalize_shoutout_notification, TwitchEventSubError
         frame={"metadata":{"message_id":"shoutout-received-1","message_type":"notification","subscription_type":"channel.shoutout.receive","subscription_version":"1"},"payload":{"event":{"broadcaster_user_id":"123","broadcaster_user_login":"streamer","broadcaster_user_name":"Streamer","from_broadcaster_user_id":"456","from_broadcaster_user_login":"guest","from_broadcaster_user_name":"Guest","started_at":"2026-12-27T00:00:00Z","viewer_count":0}}}
