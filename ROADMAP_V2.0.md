@@ -1,3 +1,8 @@
+## 2026-12-28 — Bound delivery identities by encoded UTF-8 size
+
+- Provider delivery identities are now limited to 256 encoded UTF-8 bytes rather than 256 Unicode code points. This aligns admission with durable JSON/storage boundaries and prevents multibyte identifiers from passing validation only to exceed downstream byte limits.
+- Added boundary coverage for a 256-byte multibyte identity and a 260-byte identity. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce ASCII reward IDs at recovery checkpoint writes
 
 - The live EventSub recovery-progress setter now applies the same canonical ASCII decimal reward-ID validation as durable-history restoration. This prevents non-ASCII numerals from entering in-memory state and later being serialized as invalid checkpoints.
