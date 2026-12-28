@@ -104,3 +104,12 @@ test("right-click sub-action menu builds nested service categories", () => {
     "Core utilities must be grouped by data type");
   assert.ok(menu.includes('make("details")'), "nested groups must be collapsible");
 });
+
+
+test("Channel Points sub-actions are not swallowed by Channel category", () => {
+  const menuStart = dashboard.indexOf("const openActionContextMenu=");
+  const menuEnd = dashboard.indexOf("const selected=()=>", menuStart);
+  const menu = dashboard.slice(menuStart, menuEnd);
+  assert.ok(menu.includes('option.value.startsWith("twitch.channel_points.")'),
+    "Channel Points needs a specific category match before generic channel");
+});
