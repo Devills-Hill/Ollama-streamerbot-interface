@@ -1,3 +1,7 @@
+### Fix native Twitch chat command action triggers
+- Corrected `chat.command` routing to read the canonical normalized Twitch EventSub `message` field. Previously it only read the legacy `text` field, so live Twitch chat commands could never match saved Native Actions despite chat messages arriving. Kept the legacy field as a compatibility fallback.
+- Added regressions for canonical EventSub payloads and legacy compatibility. Tests added; not executed in this remote GitHub editing session.
+
 ### Make Native Twitch runtime activation visible and remove legacy Streamer.bot navigation
 - Removed the inactive optional Streamer.bot action/discovery links from Stream navigation and relabelled the workspace around Twitch and stream events.
 - Added Start/Stop chatbot controls and live runtime status directly to the Dashboard, wired to the existing runtime endpoints and state gating. Updated capability/diagnostics copy to describe Native Twitch rather than Streamer.bot.
