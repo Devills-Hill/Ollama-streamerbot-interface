@@ -2749,6 +2749,24 @@ class ConditionalActionExecutionTests(unittest.TestCase):
                 self.assertEqual(result.status, ActionExecutionStatus.FAILED)
                 self.assertEqual(result.error, "Condition configuration is invalid.")
 
+    def test_group_rejects_malformed_branch_enabled_flags(self):
+        for random_mode in (False, True):
+            with self.subTest(random_mode=random_mode):
+                definition = action([{
+                    "id": "group", "type": "group", "enabled": True,
+                    "config": {"random": random_mode},
+                    "children": [{
+                        "id": "branch", "type": "noop", "enabled": "false",
+                        "config": {},
+                    }],
+                }])
+                registry = SubActionExecutorRegistry()
+                registry.register("noop", lambda config, context, cancel: None)
+                result = ActionExecutionEngine(registry).execute(definition)
+                self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+                self.assertEqual(result.error, "Random group contains an invalid branch definition."
+                                 if random_mode else "Group contains an invalid branch definition.")
+
     def test_condition_executes_children_when_variable_matches(self):
         registry = SubActionExecutorRegistry()
         calls = []
