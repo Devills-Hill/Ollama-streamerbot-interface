@@ -4940,3 +4940,10 @@
 - Native `channel.follow` runtime mapping now requires the EventSub v2 `followed_at` timestamp, bounds its length, parses ISO-8601 values, and rejects timestamps without an explicit timezone.
 - This prevents incomplete or ambiguous follow events from reaching native action triggers while preserving the original provider timestamp string.
 - Added regression coverage for missing, blank, malformed, oversized, and timezone-naive timestamps. Tests added, not executed.
+
+
+## 2026-12-28 — Native Twitch raid viewer-count parity
+
+- Runtime raid mapping now enforces the same maximum viewer count as the EventSub normalizer (10,000,000), in addition to rejecting booleans, non-integers, and negative counts.
+- This keeps directly supplied normalized events from bypassing the provider boundary's numeric constraints.
+- Added regression coverage for values above the EventSub limit and very large integers. Tests added, not executed.
