@@ -542,6 +542,7 @@ class NativeDispatchService:
         except (AttributeError, TypeError):
             return False, "invalid_normalized_event"
         if (provider != "twitch" or platform != "twitch"
+                or type(event_type) is not str
                 or type(channel_id) is not str
                 or not re.fullmatch(r"[0-9]{1,64}", channel_id)
                 or (account_id is not None and account_id != channel_id)
