@@ -1250,6 +1250,27 @@ class TwitchChannelMetadataControlCharacterTests(unittest.TestCase):
                     self.client.get_channel_info("123")
                 self.assertTrue(self.session.response.closed)
 
+    def test_channel_info_rejects_whitespace_only_identity_and_category_names(self):
+        from twitch_helix import TwitchChannelInfo
+        common = dict(
+            broadcaster_id="123", broadcaster_name="SomeUser",
+            broadcaster_language="", game_id="", game_name="", title="",
+            delay=0, tags=(), content_classification_labels=(), is_branded_content=False,
+        )
+        for field, value in (("broadcaster_name", "  \\t "),
+                             ("game_id", "509658"), ("game_name", "   ")):
+            with self.subTest(field=field, value=repr(value)):
+                with self.assertRaises(ValueError):
+                    TwitchChannelInfo(**{**common, field: value})
+
+    def test_get_channel_info_rejects_whitespace_only_broadcaster_name(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "broadcaster_id": "123", "broadcaster_name": "   ",
+        }]})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_channel_info("123")
+        self.assertTrue(self.session.response.closed)
+
     def test_channel_info_dataclass_requires_canonical_broadcaster_identity(self):
         from twitch_helix import TwitchChannelInfo
         common = dict(
