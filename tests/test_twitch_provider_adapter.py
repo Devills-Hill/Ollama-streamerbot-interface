@@ -7051,3 +7051,33 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
                     self.assertIn("durable_delivery_recovery", result["recovery_issues"])
                 else:
                     self.assertNotIn("recovery_issues", result)
+
+    def test_periodic_reconciliation_drains_multiple_durable_journal_pages(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            pages = iter((
+                {"pending": 2048, "recovered": 1024, "failed": 0},
+                {"pending": 1024, "recovered": 1024, "failed": 0},
+                {"pending": 0, "recovered": 1024, "failed": 0},
+            ))
+            calls = []
+            def retry_page():
+                calls.append("durable")
+                return next(pages)
+            adapter.retry_pending_redemption_recovery = retry_page
+            adapter.recover_overflowed_reward_redemptions = lambda: {
+                "reason": "completed", "checked": 0, "recovered": 0,
+            }
+            adapter.retry_pending_eventsub_deliveries = lambda: {
+                "reason": "completed", "pending": 0, "retried": 0,
+            }
+            adapter.reconcile_reward_redemptions = lambda: {"checked": 0, "reconciled": 0}
+            adapter.on_status = lambda _status, _detail=None: adapter._redemption_reconcile_stop.set()
+
+            adapter._run_redemption_reconciliation()
+
+            self.assertEqual(len(calls), 3)
+            result = adapter._redemption_reconcile_health["last_result"]
+            self.assertEqual(result["durable_delivery_recovery"]["pending"], 0)
+            self.assertEqual(result["durable_delivery_recovery"]["retried"], 3072)
+
