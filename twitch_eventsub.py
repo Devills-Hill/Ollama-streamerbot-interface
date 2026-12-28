@@ -4980,9 +4980,9 @@ class TwitchEventSubWebSocketClient:
                                 "Optional EventSub reconciliation returned an invalid result."
                             )
                         outcomes = state.get("outcomes")
-                        if outcomes is not None and type(outcomes) is not list:
+                        if type(outcomes) is not list:
                             raise TwitchEventSubError(
-                                "Optional EventSub reconciliation outcomes are malformed."
+                                "Optional EventSub reconciliation outcomes are missing or malformed."
                             )
                         if outcomes is not None:
                             if any(type(item) is not dict for item in outcomes):
@@ -5100,19 +5100,9 @@ class TwitchEventSubWebSocketClient:
                             raise TwitchEventSubError(
                                 "Optional EventSub subscription remains missing."
                             )
-                        if state.get("missing"):
-                            if attempt == 0:
-                                continue
-                            raise TwitchEventSubError(
-                                "Optional EventSub subscription remains missing."
-                            )
-                        confirmed = state.get("matched") or state.get("created") or []
-                        if len(confirmed) != 1:
-                            raise TwitchEventSubError(
-                                "Optional EventSub subscription was not confirmed."
-                            )
-                        value[event_type] = {"status": "enabled"}
-                        break
+                        raise TwitchEventSubError(
+                            "Optional EventSub reconciliation did not provide an explicit outcome."
+                        )
                 except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError,
                         TwitchEventSubShutdownError):
                     raise
@@ -5144,8 +5134,9 @@ class TwitchEventSubWebSocketClient:
                     or (expected_session_generation is not None
                         and expected_session_generation != self._session_generation)):
                 return
-            if (isinstance(value, dict) and value
-                    and all(isinstance(item, dict)
+            if (type(value) is dict and value
+                    and all(type(item) is dict
+                            and type(item.get("status")) is str
                             and item.get("status") in {"enabled", "unavailable"}
                             for item in value.values())):
                 states = [item["status"] for item in value.values()]
@@ -5171,7 +5162,9 @@ class TwitchEventSubWebSocketClient:
                             "status": "scheduled",
                         })
             else:
-                self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
+                self.optional_subscription_status[name] = {
+                    "status": "unavailable", "reason": "invalid_reconciliation_result",
+                }
 
     def _session_is_ready(self, session_id, expected_generation=None):
         """Confirm this exact session generation owns a reconciled runtime."""
