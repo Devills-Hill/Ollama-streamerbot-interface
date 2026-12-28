@@ -1,3 +1,8 @@
+## 2026-12-28 — Repair Native Action registry construction
+
+- Removed a stale registration referencing an undefined `argument_to_variable` executor. Core registry construction now retains the implemented `argument_copy_to_variable` handler and registers variable deletion once.
+- Added a focused regression that builds the complete Core executor registry and checks the expected argument/variable actions are available without duplicate types. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Remove duplicate Native Action registration
 
 - Removed the shadowed `core.json.object-values` registration so the single stricter implementation is consistently selected. The duplicate previously caused the earlier implementation to be silently overwritten during registry construction.
