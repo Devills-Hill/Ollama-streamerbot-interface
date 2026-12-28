@@ -8986,6 +8986,33 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client._retry_unavailable_optional_subscriptions()
         self.assertEqual(client._optional_retry_state, {})
 
+    def test_optional_retry_discards_normal_result_after_session_replacement(self):
+        client = self._client(lambda: 100.0)
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._optional_retry_state[("channel_follows", "channel.follow")] = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        def reconcile(*_args, **_kwargs):
+            with client._status_lock:
+                client._session_id = "replacement-session"
+                client._session_generation += 1
+            return None
+        with patch.object(client, "_subscribe_optional", side_effect=reconcile):
+            client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["events"]["channel.follow"]["status"],
+            "unavailable",
+        )
+        self.assertEqual(client._optional_recovery_history, [])
+
     def test_optional_auth_failure_is_recorded_when_clock_fails_after_claim(self):
         clock_calls = []
         def clock():
