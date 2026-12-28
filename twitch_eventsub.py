@@ -4556,6 +4556,10 @@ class TwitchEventSubWebSocketClient:
                     # cannot recover this delivery and would amplify local overload.
                     self._notification_callback_errors += 1
                     self._notification_rejected += 1
+                    # The callback may have performed side effects before raising.
+                    # Treat the outcome as terminal to prevent provider duplicates
+                    # from repeating those ambiguous effects.
+                    self._remember_notification_delivery(delivery_key, delivery_fingerprint)
                     self._persist_connection_history()
                     return
                 if admitted is False:
@@ -4572,15 +4576,7 @@ class TwitchEventSubWebSocketClient:
                     self._persist_connection_history()
                     return
                 self._notification_admitted += 1
-                if delivery_key is not None:
-                    self._notification_delivery_ids[delivery_key] = None
-                    self._notification_delivery_ids.move_to_end(delivery_key)
-                    self._notification_persisted_fingerprints[delivery_fingerprint] = None
-                    self._notification_persisted_fingerprints.move_to_end(delivery_fingerprint)
-                    while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
-                        self._notification_delivery_ids.popitem(last=False)
-                    while len(self._notification_persisted_fingerprints) > self._notification_persisted_deduplication_limit:
-                        self._notification_persisted_fingerprints.popitem(last=False)
+                self._remember_notification_delivery(delivery_key, delivery_fingerprint)
                 self._persist_connection_history()
                 return
         if kind == "revocation":
@@ -5934,6 +5930,19 @@ class TwitchEventSubWebSocketClient:
                 and self._retry_deadline_reached(now, retry, 0.0)
             )
 
+    def _remember_notification_delivery(self, delivery_key, fingerprint):
+        """Remember a terminal delivery outcome so provider duplicates cannot re-run it."""
+        if delivery_key is None or fingerprint is None:
+            return
+        self._notification_delivery_ids[delivery_key] = None
+        self._notification_delivery_ids.move_to_end(delivery_key)
+        self._notification_persisted_fingerprints[fingerprint] = None
+        self._notification_persisted_fingerprints.move_to_end(fingerprint)
+        while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
+            self._notification_delivery_ids.popitem(last=False)
+        while len(self._notification_persisted_fingerprints) > self._notification_persisted_deduplication_limit:
+            self._notification_persisted_fingerprints.popitem(last=False)
+
     def _store_pending_notification_admission(self, delivery_key, event, fingerprint, *, subscription_type=None):
         """Store a retry only when it fits; never evict older unadmitted work."""
         stored = False
@@ -6021,20 +6030,16 @@ class TwitchEventSubWebSocketClient:
                     self._notification_pending_admissions.pop(delivery_key, None)
                     self._notification_callback_errors += 1
                     self._notification_rejected += 1
+                    # Exceptions have ambiguous side effects; suppress any later
+                    # provider duplicate rather than invoking the callback again.
+                    self._remember_notification_delivery(delivery_key, fingerprint)
                     self._persist_connection_history()
                     continue
                 if admitted is False:
                     break
                 self._notification_pending_admissions.pop(delivery_key, None)
                 self._notification_admitted += 1
-                self._notification_delivery_ids[delivery_key] = None
-                self._notification_delivery_ids.move_to_end(delivery_key)
-                self._notification_persisted_fingerprints[fingerprint] = None
-                self._notification_persisted_fingerprints.move_to_end(fingerprint)
-                while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
-                    self._notification_delivery_ids.popitem(last=False)
-                while len(self._notification_persisted_fingerprints) > self._notification_persisted_deduplication_limit:
-                    self._notification_persisted_fingerprints.popitem(last=False)
+                self._remember_notification_delivery(delivery_key, fingerprint)
                 retried += 1
             if retried:
                 self._persist_connection_history()
