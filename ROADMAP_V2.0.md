@@ -3733,3 +3733,7 @@
 ## 2026-12-28 — Restore Native Action invocation stack integrity
 
 - Each action invocation now snapshots its caller stack and restores the original stack frame in `finally`, even if an executor mutates shared budget metadata. The post-execution budget is revalidated and corrupted state produces a structured failure. Added a focused regression for executor-driven stack corruption. Test added, not executed.
+
+## 2026-12-28 — Guarantee Native Action root-scope cleanup
+
+- Root-owned execution-budget and stop-flow metadata are now released from a `finally` block. Unexpected failures escaping sequence processing become a bounded failed result instead of leaving stale invocation state attached to a reusable context. Added a focused cleanup regression. Test added, not executed.
