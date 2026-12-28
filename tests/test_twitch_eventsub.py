@@ -4350,6 +4350,10 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         from pathlib import Path
         invalid_documents = [
             {"schema_version": True, "records": []},
+            {"schema_version": 7, "records": [], "redemption_recovery_progress": {
+                "١٢٣": {"cursor": "opaque-cursor", "first_seen": 100,
+                        "last_seen": 200},
+            }},
             {"schema_version": 4, "records": [], "optional_recovery_history_archive": [{
                 "session_generation": 1, "family": "stream\n_lifecycle",
                 "event_type": "stream.online", "result": "failed", "attempt": 1,
