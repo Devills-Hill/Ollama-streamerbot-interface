@@ -7682,6 +7682,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
         row.append(make("label","Store file-found flag in"),foundVariable,make("label","Store line count in"),countVariable);
         readStepConfig=()=>({path:path.value,variable_name:variableName.value,file_found_variable:foundVariable.value,line_count_variable:countVariable.value,parse_variables:parse.checked,auto_type:autoType.checked});
        }
+      }
       const note=make("p","File access is confined to data/action-files. Reads are limited to 1 MB and 10000 lines; writes are limited to 1 MB.");note.className="muted";row.append(note);
      }else if(step.type==="delay"){
       const milliseconds=make("input");milliseconds.type="number";milliseconds.min="0";milliseconds.max="3600000";milliseconds.step="1";milliseconds.value=String(step.config.milliseconds??0);milliseconds.setAttribute("aria-label","Delay milliseconds");
