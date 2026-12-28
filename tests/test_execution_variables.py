@@ -202,6 +202,13 @@ class ExecutionInterpolationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             interpolate_template("Value ${object}", args, variables)
 
+    def test_interpolates_numeric_leading_argument_and_variable_names(self):
+        arguments = ExecutionArgumentStack({"123viewer": "alice"})
+        variables = ExecutionVariableScope({"7score": 42})
+        self.assertEqual(
+            interpolate_template("viewer=${123viewer}; score=${7score}", arguments, variables),
+            "viewer=alice; score=42",
+        )
     def test_templates_without_tokens_are_unchanged(self):
         self.assertEqual(interpolate_template("plain text", ExecutionArgumentStack(), ExecutionVariableScope()), "plain text")
 
