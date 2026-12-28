@@ -6634,7 +6634,13 @@ void initialiseDashboardAccess();
  const deleteCurrentActionGroup=()=>{const source=byId("actions-group-filter").value;if(!source){status("Choose a group filter before deleting a group.");return}const targets=[...new Set(state.actions.map(a=>a.group).filter(g=>g!==source))];if(!targets.length){status("Cannot delete the only group. Create another group or move actions first.");return}const destination=window.prompt("Reassign every action in "+source+" to which existing group? "+targets.join(", "),targets[0]);if(destination===null)return;if(!targets.includes(destination)){status("Choose one of the listed existing destination groups. No actions were changed.");return}if(!window.confirm("Move all actions from "+source+" to "+destination+" and remove the empty group?"))return;const moving=state.actions.filter(a=>a.group===source);moving.forEach(a=>a.group=destination);state.groupOrder=state.groupOrder.filter(g=>g!==source);state.collapsedActionGroups.delete(source);byId("actions-group-filter").value=destination;persistGroupOrder();markDirty();render();status("Reassigned "+moving.length+" action(s) to "+destination+". No action definitions were deleted; save to persist.")};
  const renameCurrentActionGroup=()=>{const old=byId("actions-group-filter").value;if(!old)return;const next=window.prompt("Rename group "+old+" to:",old);if(next===null)return;const group=next.trim();if(!group||group.length>80){status("Group name must contain 1–80 characters.");return}const affected=state.actions.filter(a=>a.group===old);affected.forEach(a=>a.group=group);state.collapsedActionGroups.delete(old);markDirty();render();byId("actions-group-filter").value=group;status("Renamed "+affected.length+" action(s) in group.")};
  const renderDetail=()=>{
-  const a=selected();setEnabled(Boolean(a));renderQuickAdd();refreshClipboardControls();refreshBulkControls();
+  const a=selected();
+  if(a){
+   const liveTriggers=new Set(collectIds(a.triggers,"trigger",[]));
+   state.selectedTriggerIds.forEach(id=>{if(!liveTriggers.has(id))state.selectedTriggerIds.delete(id)});
+   pruneSubactionSelections(a);
+  }else clearEditorSelections();
+  setEnabled(Boolean(a));renderQuickAdd();refreshClipboardControls();refreshBulkControls();
   const triggers=byId("actions-triggers"),steps=byId("actions-subactions");triggers.replaceChildren();steps.replaceChildren();
   if(!a){triggers.textContent="Create or select an action.";steps.textContent="Create or select an action.";return}
   byId("actions-name").value=a.name;byId("actions-group").value=a.group;byId("actions-queue").value=a.options.queue;
