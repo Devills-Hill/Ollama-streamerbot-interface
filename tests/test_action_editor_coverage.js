@@ -203,3 +203,17 @@ test("trigger headings support keyboard reordering with focus retention", () => 
   assert.ok(triggerEditor.includes("dataset.triggerId===trigger.id") && triggerEditor.includes("?.focus()"),
     "keyboard movement must restore focus to the moved trigger");
 });
+
+
+test("bulk duplication processes selected nested descendants even when their parent is selected", () => {
+  const start = dashboard.indexOf("const bulkOperate=");
+  const end = dashboard.indexOf("const bindBulkControls=", start);
+  const bulk = start >= 0 && end > start ? dashboard.slice(start, end) : "";
+  assert.notEqual(bulk, "", "bulk operation handler must be discoverable");
+  assert.ok(bulk.includes('if(kind==="subaction")items.slice().forEach(item=>{if(Array.isArray(item.children))process(item.children);if(Array.isArray(item.else_children))process(item.else_children)});'),
+    "nested selections must be processed before duplicating siblings, including when an ancestor is selected");
+  assert.ok(bulk.includes('else if(operation==="duplicate")'),
+    "each selected item must be duplicated in its own sibling collection");
+  assert.ok(!bulk.includes('if(operation==="duplicate"&&kind==="subaction")'),
+    "selected ancestors must not suppress duplication of separately selected descendants");
+});
