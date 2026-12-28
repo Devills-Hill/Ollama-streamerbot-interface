@@ -6463,3 +6463,7 @@
 ### Native Twitch content-classification label clearing
 - `twitch.channel.set_content_classification_labels` now accepts an empty labels object as an intentional clear operation, matching the native Action's full-replacement semantics. Supported label IDs, strict boolean states, broadcaster identity validation, and unknown-field rejection remain enforced.
 - Added regression coverage for an empty clear configuration while retaining rejection tests for unknown IDs, non-boolean states, invalid broadcaster IDs, and extra fields. Test added; not executed in this remote GitHub editing session.
+
+### Match the Native Actions editor to the reference workbench
+- Reworked the action list into compact columns for Name, Enabled, Options, Triggers and Queue, retaining selection, drag-to-group and action selection behavior. Updated the two-pane workbench styling so the left action catalogue and right Triggers/Sub-Actions editors read like the supplied Streamer.bot Actions reference without introducing a Streamer.bot runtime dependency.
+- Browser verification was not run in this remote GitHub editing session; the app script URL was cache-busted for deployment.
