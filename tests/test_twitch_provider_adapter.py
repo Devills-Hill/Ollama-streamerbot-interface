@@ -1552,6 +1552,28 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertIsNone(adapter._redemption_status_store.get(
                 "123", "not-admitted"))
 
+    def test_runtime_health_exposes_bounded_recovery_summary(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_reconcile_health.update({
+                "state": "degraded", "consecutive_failures": 2,
+                "last_successful_run": "2026-12-28T01:00:00+00:00",
+                "next_run_at": "2026-12-28T01:05:00+00:00",
+                "last_result": {
+                    "recovery_issues": ["overflow_recovery", "untrusted_payload"],
+                },
+            })
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {"notifications": {}}
+            health = adapter.runtime_health()
+            self.assertEqual(health["recovery_summary"], {
+                "state": "degraded",
+                "issues": ["overflow_recovery"],
+                "last_successful_run": "2026-12-28T01:00:00+00:00",
+                "next_run_at": "2026-12-28T01:05:00+00:00",
+                "consecutive_failures": 2,
+            })
+
     def test_supervised_reconciliation_runs_overflow_recovery_each_cycle(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")

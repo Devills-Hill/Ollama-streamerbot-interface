@@ -1,3 +1,8 @@
+## 2026-12-28 — Twitch recovery dashboard detail
+
+- Extended the compact native Twitch health contract with a bounded recovery summary: worker state, allowlisted recovery issue categories, last successful Helix scan, next scheduled attempt and consecutive failures.
+- Dashboard now surfaces those details and an explicit degraded-state notice, rather than hiding partial recovery inside the generic last-result message. Added adapter contract coverage. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Twitch recovery health reflects partial work
 
 - Redemption reconciliation no longer reports a fully healthy cycle merely because the authoritative Helix scan succeeded. Partial/failed overflow recovery, unavailable recovery diagnostics, or a remaining EventSub admission backlog now mark the worker degraded, increment its consecutive failure counter and apply bounded exponential backoff.

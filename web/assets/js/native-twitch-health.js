@@ -21,10 +21,17 @@ window.LocalCastTwitchHealth = (() => {
   const transport = health.transport;
   const reconciliation = health.redemption_reconciliation;
   const admission = health.notification_admission;
+  const recovery = health.recovery_summary || {};
   const rows = [
    ["EventSub transport", transport.state],
    ["Redemption worker", reconciliation.state],
+   ["Recovery issues", Array.isArray(recovery.issues) && recovery.issues.length
+    ? recovery.issues.join(", ") : "None reported"],
    ["Reconciliation failures", count(reconciliation.consecutive_failures)],
+   ["Last successful Helix scan", typeof recovery.last_successful_run === "string"
+    ? recovery.last_successful_run : "Unknown"],
+   ["Next recovery attempt", typeof recovery.next_run_at === "string"
+    ? recovery.next_run_at : "Not scheduled"],
    ["Notifications admitted", count(admission.admitted)],
    ["Notifications rejected", count(admission.rejected)],
    ["Callback errors", count(admission.callback_errors)],
@@ -43,6 +50,13 @@ window.LocalCastTwitchHealth = (() => {
    row.append(name, detail);
    fragment.appendChild(row);
   });
+  if (recovery.state === "degraded" || (Array.isArray(recovery.issues) && recovery.issues.length)) {
+   const warning = document.createElement("p");
+   warning.className = "configuration-overview-muted";
+   warning.setAttribute("role", "status");
+   warning.textContent = "Twitch recovery is degraded. Check the recovery issue counters and next attempt time above; incomplete scans remain eligible for supervised continuation.";
+   fragment.appendChild(warning);
+  }
   const result = reconciliation.last_result;
   if (result && typeof result === "object" && !Array.isArray(result)) {
    const detail = document.createElement("p");
@@ -60,6 +74,11 @@ window.LocalCastTwitchHealth = (() => {
   const transport = health.transport;
   const reconciliation = health.redemption_reconciliation;
   const admission = health.notification_admission;
+  const recovery = health.recovery_summary;
+  if (recovery !== undefined && (!recovery || typeof recovery !== "object" ||
+      !["healthy", "degraded", "stopping", "stopped", "unavailable"].includes(recovery.state) ||
+      !Array.isArray(recovery.issues) || recovery.issues.length > 8 ||
+      !recovery.issues.every(item => ["overflow_recovery", "pending_delivery_recovery"].includes(item)))) return null;
   if (!transport || typeof transport !== "object" || typeof transport.state !== "string" ||
       !reconciliation || typeof reconciliation !== "object" || typeof reconciliation.state !== "string" ||
       !admission || typeof admission !== "object") return null;

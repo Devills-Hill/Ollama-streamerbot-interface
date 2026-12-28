@@ -1332,9 +1332,26 @@ class NativeTwitchProviderAdapter:
                 if (isinstance(event_type, str) and len(event_type) <= 160
                         and type(value) is int and 0 <= value <= 1_000_000_000):
                     overflow_by_type[event_type] = value
+        reconciliation = self.redemption_reconciliation_health()
+        last_result = reconciliation.get("last_result", {})
+        recovery_issues = (
+            [item for item in last_result.get("recovery_issues", [])[:8]
+             if isinstance(item, str) and item in {
+                 "overflow_recovery", "pending_delivery_recovery",
+             }]
+            if isinstance(last_result, dict)
+            and isinstance(last_result.get("recovery_issues"), list) else []
+        )
         return {
             "transport": transport,
-            "redemption_reconciliation": self.redemption_reconciliation_health(),
+            "redemption_reconciliation": reconciliation,
+            "recovery_summary": {
+                "state": reconciliation.get("state", "unavailable"),
+                "issues": recovery_issues,
+                "last_successful_run": reconciliation.get("last_successful_run"),
+                "next_run_at": reconciliation.get("next_run_at"),
+                "consecutive_failures": reconciliation.get("consecutive_failures", 0),
+            },
             "notification_admission": {
                 "admitted": count("admitted"),
                 "rejected": count("rejected"),
