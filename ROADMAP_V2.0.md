@@ -5037,3 +5037,4 @@
 - Corrected malformed newline escapes in the Twitch command/reward response prompt; awaiting rebuild to verify runtime boot.
 
 - Fixed another malformed newline literal in the Twitch command/redeem AI event-data prompt so the headless runtime can import cleanly.
+- Corrected the second Twitch command/redeem execution prompt's malformed newline literals, matching the preview path and allowing the runtime module to import.
