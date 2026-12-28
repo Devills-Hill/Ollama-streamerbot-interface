@@ -1,3 +1,9 @@
+## 2026-12-28 — Recovery-history storage health
+
+- Runtime health now surfaces whether durable EventSub recovery history is unconfigured, ready, healthy or degraded.
+- Dashboard exposes persistence health independently from subscription retry state; storage error strings and filesystem paths are deliberately excluded.
+- Added focused adapter regression coverage and refreshed the dashboard asset version. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Durable Twitch subscription recovery history
 
 - Extended the existing atomic EventSub history document to persist required-chat recovery attempts as well as optional per-event recovery history.

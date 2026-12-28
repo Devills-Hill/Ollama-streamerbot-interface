@@ -1579,6 +1579,21 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "required_last_outcome": "failed",
             })
 
+    def test_runtime_health_reports_recovery_history_storage_state_without_error_text(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {},
+                "connection_history_storage": {
+                    "status": "degraded",
+                    "error": "/private/path/token=secret",
+                },
+            }
+            self.assertEqual(adapter.runtime_health()["recovery_history_storage"], {
+                "status": "degraded", "configured": True,
+            })
+
     def test_runtime_health_exposes_bounded_per_event_recovery_history(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")

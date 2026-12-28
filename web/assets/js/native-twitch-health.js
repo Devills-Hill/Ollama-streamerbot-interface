@@ -60,6 +60,21 @@ window.LocalCastTwitchHealth = (() => {
    row.append(name, detail);
    fragment.appendChild(row);
   });
+  const historyStorage = health.recovery_history_storage || { status: "unknown", configured: false };
+  [
+   ["Recovery history storage", historyStorage.status],
+   ["Recovery history persistence", historyStorage.configured ? "Configured" : "Not configured"]
+  ].forEach(([label, value]) => {
+   const row = document.createElement("div");
+   row.className = "live-dashboard-audit-item";
+   const name = document.createElement("span");
+   name.className = "live-dashboard-audit-category";
+   name.textContent = label;
+   const detail = document.createElement("strong");
+   detail.textContent = String(value);
+   row.append(name, detail);
+   fragment.appendChild(row);
+  });
   const recoveryDetail = health.subscription_recovery_detail || {};
   const retryCounts = recoveryDetail.retry_status_counts || {};
   const outcomes = recoveryDetail.recent_outcomes || {};
@@ -210,6 +225,10 @@ window.LocalCastTwitchHealth = (() => {
          (item.last === undefined || (item.last && ["none", "recovered", "failed", "blocked"].includes(item.last.outcome) &&
           (item.last.at === null || (typeof item.last.at === "number" && Number.isFinite(item.last.at) && item.last.at >= 0)) &&
           (item.last.duration_ms === null || (typeof item.last.duration_ms === "number" && Number.isFinite(item.last.duration_ms) && item.last.duration_ms >= 0 && item.last.duration_ms <= 3600000))))))) return null;
+  const historyStorage = health.recovery_history_storage;
+  if (historyStorage !== undefined && (!historyStorage || typeof historyStorage !== "object" ||
+      !["ready", "healthy", "degraded", "unknown"].includes(historyStorage.status) ||
+      typeof historyStorage.configured !== "boolean")) return null;
   const recovery = health.recovery_summary;
   if (recovery !== undefined && (!recovery || typeof recovery !== "object" ||
       !["healthy", "degraded", "stopping", "stopped", "unavailable"].includes(recovery.state) ||

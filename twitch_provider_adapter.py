@@ -1339,6 +1339,13 @@ class NativeTwitchProviderAdapter:
         if not isinstance(required_history, list):
             required_history = []
 
+        storage = snapshot.get("connection_history_storage")
+        if not isinstance(storage, dict):
+            storage = {}
+        storage_status = storage.get("status")
+        if storage_status not in {"ready", "healthy", "degraded"}:
+            storage_status = "unknown"
+
         def bounded_count(value: object, maximum: int = 100_000) -> int:
             return value if type(value) is int and 0 <= value <= maximum else 0
 
@@ -1454,6 +1461,10 @@ class NativeTwitchProviderAdapter:
                         "blocked", "exhausted", "stopped",
                     } else "unknown"
                 ),
+            },
+            "recovery_history_storage": {
+                "status": storage_status,
+                "configured": storage_status != "unknown",
             },
             "subscription_recovery_detail": {
                 "retry_status_counts": retry_status_counts,
