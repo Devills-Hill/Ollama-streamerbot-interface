@@ -4684,3 +4684,10 @@
 - Subscription notice summaries now validate tier labels, month values, community gift counts, totals, and anonymity/Prime flags before exposing structured metadata.
 - Integer counts must be non-negative integers (booleans are rejected); provider boolean fields must be actual booleans. Zero counts remain valid.
 - Corrected the aggregation regression fixture to use the actual `community_sub_gift` notice type and added malformed-field coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch raid source identity consistency
+
+- Raid normalization now rejects a source broadcaster equal to the receiving channel, preventing an impossible self-targeted raid from entering native Actions.
+- Added regression coverage proving source broadcaster identity is attached only when the normalized actor ID matches the source broadcaster, with account scope preserved.
+- Added rejection coverage for actor mismatch and self-targeted raids. Tests added, not executed.
