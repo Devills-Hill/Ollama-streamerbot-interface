@@ -6321,3 +6321,7 @@
 - EventSub now reuses the validated loop timestamp when setting the next periodic retry check after provider recovery. It no longer invokes the injected clock again after recovery callbacks, avoiding unnecessary host-code execution and a late clock exception that could terminate the worker.
 - Updated the focused serve-loop regression to assert no extra clock sample is required. Test updated; not executed in this remote GitHub editing session.
 - Native dispatch regression cleanup: corrected reward-status validation fixtures, output-blocked diagnostic assertions and retry-capacity profile schema; repaired Twitch adapter test line continuation. Focused service/adapter tests still require a local rerun.
+
+### Native Twitch session-scoped retry wakeups
+- A new EventSub session now clears any pending optional-retry wakeup while holding the scheduler status lock. Manual retry signals from a retired session can no longer trigger a redundant recovery turn in the replacement session.
+- Extended the session-handoff regression to seed and verify clearing of a stale wakeup. Test updated; not executed in this remote GitHub editing session.
