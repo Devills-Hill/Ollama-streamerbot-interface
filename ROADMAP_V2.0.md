@@ -1,3 +1,7 @@
+## 2026-12-28 — Validate optional Channel Points reward runtime fields
+
+- Helix reward reads now validate nullable current-stream redemption counts and timezone-aware cooldown expiry timestamps rather than passing untrusted API values through. Added focused malformed-field and valid-null/UTC coverage; tests not executed.
+
 ## 2026-12-28 — Keep Helix token test doubles aligned with stale-token fencing
 
 - Updated the Helix fake token provider to accept and record the rejected token passed by production's conditional invalidation API. This preserves test fidelity for delayed 401 responses without weakening the stale-token protection contract. Tests not executed.
