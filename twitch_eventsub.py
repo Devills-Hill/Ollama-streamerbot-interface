@@ -3948,8 +3948,7 @@ class TwitchEventSubWebSocketClient:
 
     def set_redemption_recovery_progress(self, reward_id: str, progress: dict | None):
         """Persist a bounded Helix cursor for resumable reward-history recovery."""
-        if (not isinstance(reward_id, str) or not reward_id.isdigit()
-                or len(reward_id) > 64):
+        if (not isinstance(reward_id, str) or not re.fullmatch(r"[0-9]{1,64}", reward_id)):
             return False
         validated = None
         if progress is not None:
