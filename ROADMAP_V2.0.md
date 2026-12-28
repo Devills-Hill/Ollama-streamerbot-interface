@@ -6218,3 +6218,7 @@
 ### Verify late redemption creation ordering
 - Added restart-path regression coverage for an EventSub terminal update committed before its corresponding creation delivery. A late creation delivery is acknowledged without replacing the already-known terminal state.
 - Test added; not executed in this remote GitHub editing session.
+
+### Redact EventSub delivery identities from recovery diagnostics
+- Recovery now returns per-item outcomes in journal order without using provider delivery IDs as response keys. This closes an identity leak in the recovery diagnostics while retaining processed/remaining counts and bounded failure categories.
+- Updated focused tests to assert ordering and verify that neither successful nor failed delivery IDs appear in the returned diagnostics. Tests added/updated; not executed in this remote GitHub editing session.
