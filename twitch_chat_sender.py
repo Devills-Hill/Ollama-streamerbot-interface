@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from typing import Any
+from email.utils import parsedate_to_datetime
+from datetime import datetime, timezone
 import time
 import threading
 
@@ -193,9 +195,24 @@ class TwitchChatSender:
                     headers = response.headers
                     raw_delay = headers.get("Retry-After") if headers is not None else None
                     if raw_delay is not None:
-                        parsed = float(raw_delay)
-                        if 0 <= parsed <= 86400:
+                        try:
+                            parsed = float(raw_delay)
+                        except (TypeError, ValueError, OverflowError):
+                            # Retry-After also permits an HTTP-date. Parse it
+                            # only when timezone-aware and within the same
+                            # bounded window as delta-seconds.
+                            parsed = None
+                        if parsed is not None and 0 <= parsed <= 86400:
                             retry_delay = parsed
+                        elif parsed is None and isinstance(raw_delay, str):
+                            try:
+                                retry_at = parsedate_to_datetime(raw_delay)
+                                if retry_at.tzinfo is not None and retry_at.utcoffset() is not None:
+                                    delay = (retry_at - datetime.now(timezone.utc)).total_seconds()
+                                    if 0 <= delay <= 86400:
+                                        retry_delay = delay
+                            except (TypeError, ValueError, OverflowError):
+                                pass
                     if retry_delay is None and headers is not None:
                         raw_reset = headers.get("Ratelimit-Reset")
                         if raw_reset is not None:

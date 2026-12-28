@@ -792,8 +792,3 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
 .eventsub-import-notice--success{border-left-color:var(--success-color,#36b37e)}
 .eventsub-import-notice--warning{border-left-color:var(--warning-color,#e0a12f)}
 .eventsub-import-notice--error{border-left-color:var(--danger-color,#e05b65)}
-/* Stream workspace: keep each integration/settings section in its own full-width row. */
-#dashboard:has(#system-page-intro:not([hidden]))>section.card[data-tab-section="stream"]{
- grid-column:1/-1!important;
- width:100%;
-}

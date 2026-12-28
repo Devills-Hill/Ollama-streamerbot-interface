@@ -1,3 +1,8 @@
+## 2026-12-28 — Parse standard HTTP-date Twitch cooldown hints
+
+- Native Twitch chat now accepts both delta-seconds and the HTTP-date form permitted by Retry-After. Date values must include a timezone and resolve to a future delay no greater than 24 hours; stale, malformed and unbounded values remain unscheduled, preserving the existing Helix reset fallback and fail-safe behavior.
+- Added focused regression coverage for valid, stale and overlong HTTP-date values. Tests were added but not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Persist EventSub revocation audit history
 
 - Extended the existing atomic Twitch connection-history document to schema v9 with a bounded 32-entry EventSub revocation section. Revocation reason, event family/type, recovery classification and resolved timestamp are validated on load and survive process recreation; successful targeted recovery persists the resolved state. Unknown Twitch revocation reasons are normalized to a safe `unknown` classification before writing so future/unsupported reasons cannot poison history restoration.

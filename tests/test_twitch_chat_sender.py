@@ -445,6 +445,35 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertIn("cooldown is active", second.detail)
         self.assertEqual(len(session.calls), 1)
 
+    def test_rate_limit_accepts_http_date_retry_after(self):
+        from datetime import datetime, timedelta, timezone
+        from email.utils import format_datetime
+
+        retry_at = datetime.now(timezone.utc) + timedelta(seconds=20)
+        sender, _, _ = self.make_sender(FakeResponse(
+            status=429, headers={"Retry-After": format_datetime(retry_at, usegmt=True)},
+        ))
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "retryable_failure")
+        self.assertIsNotNone(result.retry_after_seconds)
+        self.assertGreater(result.retry_after_seconds, 0)
+        self.assertLessEqual(result.retry_after_seconds, 20)
+
+    def test_rate_limit_rejects_stale_or_unbounded_http_date_retry_after(self):
+        from datetime import datetime, timedelta, timezone
+        from email.utils import format_datetime
+
+        stale = format_datetime(datetime.now(timezone.utc) - timedelta(seconds=5), usegmt=True)
+        distant = format_datetime(datetime.now(timezone.utc) + timedelta(days=2), usegmt=True)
+        for value in (stale, distant):
+            with self.subTest(value=value):
+                sender, _, _ = self.make_sender(FakeResponse(
+                    status=429, headers={"Retry-After": value},
+                ))
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.status, "retryable_failure")
+                self.assertIsNone(result.retry_after_seconds)
+
     def test_rate_limit_uses_helix_reset_header_when_retry_after_missing(self):
         import time
         sender, _, _ = self.make_sender(FakeResponse(
