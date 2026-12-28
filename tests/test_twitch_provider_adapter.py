@@ -7198,6 +7198,29 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.update")
         self.assertEqual(mapped["data"]["meta"]["platform"], "twitch")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "channel-meta-1")
+        self.assertEqual(mapped["data"]["broadcaster"], {
+            "userId": "100", "userLogin": "broadcaster", "userName": "Broadcaster",
+        })
+
+    def test_adapter_boundary_adds_broadcaster_to_events_without_specialized_identity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.update",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="channel-meta-2",
+            data={"title": "Title", "language": "en"},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["data"]["broadcaster"], {"userId": "100"})
+
+    def test_adapter_boundary_rejects_mismatched_existing_broadcaster_identity(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.update",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="channel-meta-3",
+            data={"broadcaster": {"userId": "999"}, "title": "Title"},
+        )
+        with self.assertRaisesRegex(ValueError, "does not match event channel"):
+            normalized_twitch_event_to_runtime(event)
 
 
 class NativeTwitchHeldChatMessageValidationTests(unittest.TestCase):
