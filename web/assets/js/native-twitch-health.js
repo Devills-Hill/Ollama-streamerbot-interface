@@ -32,6 +32,7 @@ window.LocalCastTwitchHealth = (() => {
   const reconciliation = health.redemption_reconciliation;
   const admission = health.notification_admission;
   const recovery = health.recovery_summary || {};
+  const deliveryRecovery = health.redemption_delivery_recovery || null;
   const rows = [
    ["EventSub transport", transport.state],
    ["Redemption worker", reconciliation.state],
@@ -60,6 +61,63 @@ window.LocalCastTwitchHealth = (() => {
    row.append(name, detail);
    fragment.appendChild(row);
   });
+  if (deliveryRecovery) {
+   [
+    ["Pending redemption deliveries", count(deliveryRecovery.pending)],
+    ["Recovered on latest attempt", count(deliveryRecovery.recovered)],
+    ["Recovery failures", count(deliveryRecovery.failed)],
+    ["Last recovery attempt", deliveryRecovery.last_attempt_at || "Never"],
+    ["Last successful recovery", deliveryRecovery.last_success_at || "Never"],
+    ["Failure categories", Object.entries(deliveryRecovery.failure_types || {})
+     .map(([name, total]) => name + ": " + total).join(", ") || "None"]
+   ].forEach(([label, value]) => {
+    const row = document.createElement("div");
+    row.className = "live-dashboard-audit-item";
+    const name = document.createElement("span");
+    name.className = "live-dashboard-audit-category";
+    name.textContent = label;
+    const detail = document.createElement("strong");
+    detail.textContent = String(value === null ? "Unknown" : value).slice(0, 120);
+    row.append(name, detail);
+    fragment.appendChild(row);
+   });
+   if (typeof api === "function" && deliveryRecovery.pending > 0) {
+    const controls = document.createElement("div");
+    controls.className = "dashboard-twitch-recovery-controls";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button button-secondary";
+    button.textContent = "Retry pending redemption deliveries";
+    const message = document.createElement("p");
+    message.className = "configuration-overview-muted";
+    message.setAttribute("role", "status");
+    button.addEventListener("click", async () => {
+     button.disabled = true;
+     button.textContent = "Retrying…";
+     message.textContent = "";
+     try {
+      const result = await api("/api/v1/commands-redeems/redemptions", {
+       method: "POST", body: JSON.stringify({ action: "retry_recovery" }), timeoutMs: 10000
+      });
+      const snapshot = result && result.recovery;
+      if (!result || result.retried !== true || !snapshot ||
+          !Number.isSafeInteger(snapshot.pending) || !Number.isSafeInteger(snapshot.failed) ||
+          !Number.isSafeInteger(snapshot.recovered)) throw new Error("Invalid recovery response");
+      message.textContent = snapshot.failed
+       ? "Retry completed with " + snapshot.failed + " failure(s); " + snapshot.pending + " remain pending."
+       : "Retry completed; " + snapshot.pending + " delivery(ies) remain pending.";
+      button.textContent = "Retry complete";
+      void refresh(api, true);
+     } catch (error) {
+      message.textContent = "Could not retry pending redemption deliveries. Check the runtime connection.";
+      button.textContent = "Retry pending redemption deliveries";
+      button.disabled = false;
+     }
+    });
+    controls.append(button, message);
+    fragment.appendChild(controls);
+   }
+  }
   const historyStorage = health.recovery_history_storage || { status: "unknown", configured: false };
   [
    ["Recovery history storage", historyStorage.status],
@@ -246,7 +304,19 @@ window.LocalCastTwitchHealth = (() => {
   const keys = ["admitted", "rejected", "callback_errors", "pending_admissions", "pending_admission_overflow"];
   if (!keys.every(key => count(admission[key]) !== null) ||
       count(reconciliation.consecutive_failures) === null) return null;
-  return { transport, reconciliation, admission, recovery_summary: recovery, subscription_recovery: subscriptionRecovery, subscription_recovery_detail: recoveryDetail };
+  const deliveryRecovery = health.redemption_delivery_recovery;
+  if (deliveryRecovery !== undefined && (!deliveryRecovery || typeof deliveryRecovery !== "object" ||
+      ![deliveryRecovery.pending, deliveryRecovery.recovered, deliveryRecovery.failed].every(value => count(value) !== null) ||
+      !["last_attempt_at", "last_success_at", "last_error"].every(key =>
+       deliveryRecovery[key] === null || typeof deliveryRecovery[key] === "string") ||
+      !deliveryRecovery.failure_types || typeof deliveryRecovery.failure_types !== "object" ||
+      Array.isArray(deliveryRecovery.failure_types) ||
+      Object.keys(deliveryRecovery.failure_types).length > 16 ||
+      !Object.entries(deliveryRecovery.failure_types).every(([key, value]) =>
+       typeof key === "string" && key.length <= 64 && count(value) !== null))) return null;
+  return { transport, reconciliation, admission, recovery_summary: recovery,
+   redemption_delivery_recovery: deliveryRecovery,
+   subscription_recovery: subscriptionRecovery, subscription_recovery_detail: recoveryDetail };
  }
  async function refresh(api, force = false) {
   if (inFlight) {
