@@ -1130,6 +1130,21 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual(service.run_one(lambda _: None),
                              (True, "dispatched_to_handler"))
 
+    def test_safe_retry_candidates_only_expose_unexpired_pre_delivery_grants(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        self.assertEqual(service.safe_retry_candidates(), [])
+        service.submit("candidate-event-1", profile, {"kind": "command"})
+        service.run_one(lambda _: None)
+        candidates = service.safe_retry_candidates()
+        self.assertEqual(len(candidates), 1)
+        self.assertEqual(candidates[0]["provider_event_id"], "candidate-event-1")
+        self.assertEqual(candidates[0]["reason"], "pre_delivery_failure")
+        self.assertNotIn("context", candidates[0])
+        self.assertNotIn("profile", candidates[0])
+        with self.assertRaises(ValueError):
+            service.safe_retry_candidates(limit=101)
+
     def test_operator_safe_retry_grant_is_one_shot_and_reacquires_durable_dedupe(self):
         with tempfile.TemporaryDirectory() as directory:
             dedupe = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")

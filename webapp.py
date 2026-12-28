@@ -3510,6 +3510,20 @@ class Handler(BaseHTTPRequestHandler):
                     time.sleep(0.1)
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                 return
+        elif self.path == "/api/v1/commands-redeems/safe-retries":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+                dispatch = getattr(runtime, "command_redeem_dispatch", None) if runtime else None
+            if dispatch is None:
+                self.send_json(200, {"available": False, "items": []})
+            else:
+                try:
+                    self.send_json(200, {
+                        "available": True,
+                        "items": dispatch.safe_retry_candidates(limit=100),
+                    })
+                except (TypeError, ValueError, RuntimeError):
+                    self.send_json(503, {"error": "Safe retry candidates are temporarily unavailable."})
         elif self.path == "/api/v1/runtime":
             with RUNTIME_LOCK:
                 runtime = RUNTIME

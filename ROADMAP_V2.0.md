@@ -1,3 +1,9 @@
+## 2026-12-28 — Dashboard safe-recovery workflow
+
+- Added an authenticated read-only endpoint exposing only currently eligible, unexpired pre-delivery recovery candidates (bounded to 100). Candidate metadata omits event context and profile payload.
+- Dashboard now lists eligible command/redeem deliveries with expiry and a one-click retry action. Requests submit only the provider event identity and rely on the server-held one-shot grant, normal validation and durable dedupe reacquisition.
+- Added focused service coverage for candidate exposure and bounds. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Authenticated safe-dispatch recovery endpoint
 
 - Added `POST /api/v1/commands-redeems/retry-safe-delivery`, protected by the existing authenticated, same-origin mutation pipeline. It accepts only a provider event identity; profile and normalized context are retained internally from the original validated queue envelope and are never supplied by the browser.

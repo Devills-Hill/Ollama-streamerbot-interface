@@ -92,7 +92,76 @@ window.LocalCastCommandRedeemHealth = (() => {
    }
    fragment.appendChild(card);
   });
+  const retryTitle = document.createElement("h4");
+  retryTitle.textContent = "Eligible safe recovery";
+  fragment.appendChild(retryTitle);
+  const retryRoot = document.createElement("div");
+  retryRoot.id = "dashboard-command-redeem-safe-retries";
+  retryRoot.setAttribute("aria-live", "polite");
+  retryRoot.textContent = "Checking eligible recoveries…";
+  fragment.appendChild(retryRoot);
   root.replaceChildren(fragment);
+ }
+ async function loadSafeRetries(api) {
+  const target = document.getElementById("dashboard-command-redeem-safe-retries");
+  if (!target) return;
+  try {
+   const result = await api("/api/v1/commands-redeems/safe-retries", { feedback: false, timeoutMs: 8000 });
+   if (!result || typeof result.available !== "boolean" || !Array.isArray(result.items) ||
+       result.items.length > 100 || !result.items.every(item => item &&
+        typeof item.provider_event_id === "string" && item.provider_event_id.length <= 256 &&
+        ["command", "redeem"].includes(item.kind) &&
+        typeof item.profile_id === "string" && item.profile_id.length <= 200 &&
+        typeof item.display_name === "string" && item.display_name.length <= 100 &&
+        validCount(item.expires_in_seconds) !== null &&
+        item.reason === "pre_delivery_failure")) throw new Error("Invalid recovery response");
+   const fragment = document.createDocumentFragment();
+   if (!result.items.length) {
+    const empty = document.createElement("p");
+    empty.className = "configuration-overview-muted";
+    empty.textContent = result.available ? "No deliveries are currently eligible for safe recovery." :
+     "Dispatch runtime is not active.";
+    fragment.appendChild(empty);
+   }
+   result.items.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "live-dashboard-audit-item";
+    const detail = document.createElement("span");
+    detail.textContent = (item.kind === "redeem" ? "Redeem" : "Command") + " · " +
+     (item.display_name || item.profile_id) + " · expires in " + item.expires_in_seconds + "s";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button button-secondary";
+    button.textContent = "Retry safely";
+    button.addEventListener("click", async () => {
+     if (button.disabled) return;
+     button.disabled = true;
+     button.textContent = "Queueing…";
+     try {
+      const response = await api("/api/v1/commands-redeems/retry-safe-delivery", {
+       method: "POST", body: JSON.stringify({ provider_event_id: item.provider_event_id }),
+       timeoutMs: 10000
+      });
+      button.textContent = response.accepted ? "Queued" : "Not queued";
+      await loadSafeRetries(api);
+     } catch (error) {
+      button.disabled = false;
+      button.textContent = "Retry safely";
+      const message = document.createElement("p");
+      message.className = "configuration-overview-muted";
+      message.textContent = error && error.status === 409
+       ? "This recovery is no longer eligible. Refresh the dashboard."
+       : "Recovery request failed. Check runtime health before trying again.";
+      row.appendChild(message);
+     }
+    });
+    row.append(detail, button);
+    fragment.appendChild(row);
+   });
+   target.replaceChildren(fragment);
+  } catch (error) {
+   target.textContent = "Eligible recovery list unavailable.";
+  }
  }
  function validate(payload) {
   const data = payload && payload.runtime && payload.runtime.command_redeem_dispatch;
@@ -125,6 +194,7 @@ window.LocalCastCommandRedeemHealth = (() => {
    const payload = await api("/api/v1/runtime", { feedback: false, timeoutMs: 8000 });
    const snapshot = validate(payload);
    render(snapshot ? "Available" : "Unavailable", snapshot);
+   await loadSafeRetries(api);
   } catch (error) {
    render("Unavailable", null);
   } finally {

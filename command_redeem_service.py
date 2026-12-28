@@ -135,7 +135,7 @@ class NativeDispatchService:
         self._profile_diagnostics: dict[str, dict[str, Any]] = {}
         # One-shot operator recovery grants are held only in memory and only
         # for deliveries proven to have failed before the handler boundary.
-        self._safe_retry_grants: dict[str, tuple[str, str, float]] = {}
+        self._safe_retry_grants: dict[str, tuple[str, str, float, dict[str, Any], dict[str, Any]]] = {}
         self._worker_error_count = 0
         self._worker_last_error_type: str | None = None
         self._worker_last_error_at: float | None = None
@@ -244,6 +244,31 @@ class NativeDispatchService:
             with self._diagnostic_lock:
                 self._safe_retry_grants.pop(event_id, None)
         return accepted, reason
+
+    def safe_retry_candidates(self, *, limit: int = 100) -> list[dict[str, Any]]:
+        """Return bounded operator-visible metadata for currently safe retries."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100.")
+        now = time.monotonic()
+        candidates: list[dict[str, Any]] = []
+        with self._diagnostic_lock:
+            for event_id, grant in list(self._safe_retry_grants.items()):
+                if grant[2] <= now:
+                    self._safe_retry_grants.pop(event_id, None)
+                    continue
+                profile = grant[3]
+                if not isinstance(profile, dict):
+                    continue
+                candidates.append({
+                    "provider_event_id": event_id,
+                    "kind": grant[0],
+                    "profile_id": grant[1],
+                    "display_name": str(profile.get("display_name", ""))[:100],
+                    "expires_in_seconds": max(0, min(600, int(grant[2] - now))),
+                    "reason": "pre_delivery_failure",
+                })
+            candidates.sort(key=lambda item: item["expires_in_seconds"])
+            return candidates[:limit]
 
     def diagnostics_snapshot(self) -> dict[str, Any]:
         """Return bounded counters and persistence health without event identities."""
