@@ -13,7 +13,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('const recoveryDetail=recovery.length?', source)
         self.assertIn('count(item.recovered)+" recovered / "+count(item.checked)', source)
         self.assertIn('count(item.retried)+" retried / "+count(item.pending)', source)
-        self.assertIn('item.partial===true?" · partial":""', source)
+        self.assertIn('item.partial===true?" · partial": ""', source)
         self.assertIn('partialLabels={history_window_limited:', source)
         self.assertIn('const partialDetail=partialReasons.length?', source)
 
