@@ -6412,7 +6412,7 @@ void initialiseDashboardAccess();
   actionContextMenuOutsideHandler=ev=>{if(!menu.contains(ev.target))closeActionContextMenu()};
   document.addEventListener("pointerdown",actionContextMenuOutsideHandler,true);
   menu.addEventListener("keydown",ev=>{
-   if(ev.key==="Escape"){ev.preventDefault();closeActionContextMenu();return}
+   if(ev.key==="Escape"){ev.preventDefault();closeActionContextMenu();picker.focus();return}
    const items=Array.from(menu.querySelectorAll('button[role="menuitem"]:not(:disabled)'));
    if(!items.length)return;
    const current=items.indexOf(document.activeElement);
