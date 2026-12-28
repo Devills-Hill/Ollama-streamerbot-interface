@@ -6784,10 +6784,11 @@ class TwitchEventSubWebSocketClient:
                     if type(state) is not dict or state.get("status") != "unavailable":
                         continue
                     retry = retries.get((name, event_type))
-                    if retry is None:
+                    if retry is None or type(retry) is not dict:
+                        # Malformed records must wake the scheduler so it can
+                        # replace them with a clean bounded retry entry.
                         return True
-                    if (type(retry) is dict
-                            and type(retry.get("status")) is str
+                    if (type(retry.get("status")) is str
                             and retry.get("status") in {"manual_pending", "scheduled"}
                             and self._retry_deadline_reached(now, retry, now + 30.0)):
                         return True
