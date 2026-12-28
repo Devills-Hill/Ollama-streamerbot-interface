@@ -17,8 +17,8 @@ from provider_contracts import NormalizedEvent
 EVENT_TRIGGER_TYPES = {
     "channel.chat.message": {"chat.message", "chat.command"},
     "channel.follow": {"channel.follow"},
-    "channel.subscribe": {"channel.subscription"},
-    "channel.subscription.gift": {"channel.subscription", "channel.chat.notification"},
+    "channel.subscribe": {"channel.subscription", "channel.subscription.gift_subscription"},
+    "channel.subscription.gift": {"channel.subscription", "channel.chat.notification", "channel.subscription.gift_bomb"},
     "channel.subscription.message": {"channel.subscription"},
     "channel.subscription.end": {"channel.subscription"},
     "channel.subscription.community_gift": {"channel.subscription", "channel.chat.notification"},
@@ -263,6 +263,30 @@ class NativeActionTriggerRouter:
         trigger_type = trigger.get("type")
         if not isinstance(trigger_type, str) or trigger_type not in accepted:
             return False
+        # Dedicated gift triggers are narrow aliases over the real EventSub
+        # contracts: recipient gifts arrive as channel.subscribe with is_gift,
+        # while a Gift Bomb is the channel.subscription.gift batch event.
+        if trigger_type == "channel.subscription.gift_subscription":
+            if event.event_type != "channel.subscribe":
+                return False
+            trigger = dict(trigger)
+            trigger["type"] = "channel.subscription"
+            config = dict(trigger.get("config", {}))
+            config["is_gift"] = True
+            config["event_types"] = ["channel.subscribe"]
+            trigger["config"] = config
+        elif trigger_type == "channel.subscription.gift_bomb":
+            if event.event_type != "channel.subscription.gift":
+                return False
+            total = event.data.get("total")
+            if isinstance(total, bool) or not isinstance(total, int) or total < 2:
+                return False
+            trigger = dict(trigger)
+            trigger["type"] = "channel.subscription"
+            config = dict(trigger.get("config", {}))
+            config["event_types"] = ["channel.subscription.gift"]
+            config.setdefault("minimum_gifts", 2)
+            trigger["config"] = config
         # These trigger contracts are sourced from Twitch EventSub and must
         # never match a similarly named event emitted by another provider.
         twitch_native_triggers = {
