@@ -6256,22 +6256,30 @@ class TwitchEventSubWebSocketClient:
                 self._persist_connection_history()
                 raise
             except TwitchEventSubShutdownError:
-                # Shutdown is terminal for this worker. Release its claims
-                # without scheduling retries that can no longer run.
+                # Shutdown is terminal only while this session and at least
+                # one original retry claim still own the in-flight operation.
+                # A superseded adapter may raise after a manual retry replaced
+                # every claim; that stale exception must not stop the worker.
                 with self._status_lock:
-                    if (session_id == self._session_id
-                            and session_generation == self._session_generation):
-                        for spec in due:
-                            key = (name, spec["type"])
-                            retry = self._optional_retry_state.get(key, {})
-                            claim = claimed_retries.get(key, {}).get("token")
-                            if (type(retry) is not dict or claim is None
-                                    or retry.get("_claim_token") is not claim):
-                                continue
-                            self._optional_retry_state[key] = {
-                                **retry, "status": "stopped", "next_retry_at": 0.0,
-                            }
-                            self._optional_retry_state[key].pop("_claim_token", None)
+                    if (session_id != self._session_id
+                            or session_generation != self._session_generation):
+                        return
+                    owned_claims = []
+                    for spec in due:
+                        key = (name, spec["type"])
+                        retry = self._optional_retry_state.get(key, {})
+                        claim = claimed_retries.get(key, {}).get("token")
+                        if (type(retry) is not dict or claim is None
+                                or retry.get("_claim_token") is not claim):
+                            continue
+                        owned_claims.append((key, retry))
+                    if not owned_claims:
+                        return
+                    for key, retry in owned_claims:
+                        self._optional_retry_state[key] = {
+                            **retry, "status": "stopped", "next_retry_at": 0.0,
+                        }
+                        self._optional_retry_state[key].pop("_claim_token", None)
                 raise
             except Exception as exc:
                 # A failure from a retired adapter is no longer actionable.
