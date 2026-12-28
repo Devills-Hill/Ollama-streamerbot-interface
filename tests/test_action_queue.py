@@ -11,6 +11,26 @@ from action_invocation_journal import UnavailableActionInvocationJournal
 
 
 class ActionQueueSchedulerTests(unittest.TestCase):
+    def test_job_snapshot_retains_bounded_provider_event_origin(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        try:
+            scheduler.pause()
+            job_id = scheduler.submit(
+                "native-chat-action", lambda _cancel: None,
+                source_event_type="channel.chat.message",
+            )
+            job = next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)
+            self.assertEqual(job["source_event_type"], "channel.chat.message")
+            for malformed in ([], {}, " " + "x" * 128):
+                with self.subTest(source_event_type=malformed):
+                    with self.assertRaises(ValueError):
+                        scheduler.submit(
+                            "invalid-origin", lambda _cancel: None,
+                            source_event_type=malformed,
+                        )
+        finally:
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_completion_outcome_is_fenced_before_cancel_can_be_accepted(self):
         class BlockingJournal:
             def __init__(self):
