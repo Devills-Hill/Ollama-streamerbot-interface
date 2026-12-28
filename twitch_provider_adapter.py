@@ -1731,8 +1731,14 @@ class NativeTwitchProviderAdapter:
                      "overflow_observed")
                     if kind == "overflow_recovery" else ("pending", "retried")
                 )
+                required_count_fields = (
+                    ("checked", "recovered") if kind == "overflow_recovery"
+                    else ("pending", "retried")
+                )
                 for field in count_fields:
                     if field not in value:
+                        if field in required_count_fields:
+                            normalized["invalid_summary"] = True
                         continue
                     count = plain_count(value.get(field))
                     if count is None:
@@ -1802,6 +1808,8 @@ class NativeTwitchProviderAdapter:
                             helix_summary_invalid = True
                         else:
                             result[field] = count
+                    if "checked" not in result:
+                        helix_summary_invalid = True
                     if helix_summary_invalid:
                         result["invalid_summary"] = True
                         helix_result_valid = False
