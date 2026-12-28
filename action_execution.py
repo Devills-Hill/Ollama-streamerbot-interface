@@ -2218,7 +2218,29 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "value": value,
         }, has_result=True)
 
+    def variable_to_argument(config: Mapping[str, Any], context: ExecutionContext,
+                             cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"variable_name", "name"}:
+            return StepExecutionOutcome("Set Argument From Variable configuration is invalid.")
+        variable_name, name = config.get("variable_name"), config.get("name")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Source variable name must be 1-64 characters.")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Target argument name must be 1-64 characters.")
+        try:
+            lookup = context.variables.lookup(variable_name)
+            context.arguments.set(name, lookup.value if lookup.found else "")
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Set Argument From Variable value is invalid.")
+        return StepExecutionOutcome(result={
+            "variable_name": variable_name, "name": name, "found": lookup.found,
+            "value": lookup.value if lookup.found else None,
+        }, has_result=True)
+
     registry.register("core.arguments.get-argument", get_argument)
+    registry.register("core.variables.to-argument", variable_to_argument)
     registry.register("core.arguments.get-or-default", argument_get_or_default)
     registry.register("core.arguments.to-variable", argument_copy_to_variable)
     registry.register("core.arguments.get-type", argument_type)
