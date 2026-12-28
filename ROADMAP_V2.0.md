@@ -1,3 +1,7 @@
+### Thread native Twitch command responses
+- Native chat command admission now preserves the triggering EventSub message ID in the validated dispatch context. The first command/redeem response chunk is sent as a Twitch thread reply; later chunks remain ordinary messages to avoid splitting one response across multiple thread roots.
+- Added service and runtime regressions for message-ID preservation. Tests added; not executed in this remote GitHub editing session.
+
 ### Lock native Twitch reply trigger semantics
 - Added policy regressions for EventSub snake_case parent identity, case-insensitive bot-login matching, and direct replies to another viewer when the thread root happens to be the bot. This protects the boundary between direct reply targets and thread metadata.
 - Tests added; not executed in this remote GitHub editing session.
