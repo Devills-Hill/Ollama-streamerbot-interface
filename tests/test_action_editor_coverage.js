@@ -138,3 +138,12 @@ test("right-click picker search includes nested subcategory labels", () => {
   assert.ok(menu.includes("+subcategory).toLocaleLowerCase().includes(query)"),
     "nested labels must participate in search matching");
 });
+
+test("Escape from the Actions context picker restores focus to its source select", () => {
+  const menuStart = dashboard.indexOf("const openActionContextMenu=");
+  const menuEnd = dashboard.indexOf("const selected=()=>", menuStart);
+  const menu = menuStart >= 0 && menuEnd > menuStart ? dashboard.slice(menuStart, menuEnd) : "";
+  assert.notEqual(menu, "", "action context menu must be discoverable");
+  assert.ok(menu.includes('if(ev.key==="Escape"){ev.preventDefault();closeActionContextMenu();picker.focus();return}'),
+    "Escape must return keyboard focus to the trigger/sub-action select");
+});
