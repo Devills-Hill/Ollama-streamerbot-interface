@@ -1,3 +1,9 @@
+## 2026-12-28 — Enforce Twitch charity event identity consistency
+
+- Charity lifecycle routing rejects conflicting legacy `id` and canonical `campaign_id` values.
+- Donation routing rejects a donor `user_id` that conflicts with the normalized event actor identity.
+- Added focused regression tests for both identity boundaries. Tests added; not executed in this remote editing session.
+
 ## 2026-12-28 — Normalize charity campaign identity consistently
 
 - Campaign lifecycle EventSub payloads now expose the Twitch campaign ID as both the original `id` and an explicit `campaign_id`, matching donation events and simplifying action templates (`${event.campaign_id}`).
