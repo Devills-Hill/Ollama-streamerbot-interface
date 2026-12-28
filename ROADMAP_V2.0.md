@@ -5038,3 +5038,12 @@
 
 - Fixed another malformed newline literal in the Twitch command/redeem AI event-data prompt so the headless runtime can import cleanly.
 - Corrected the second Twitch command/redeem execution prompt's malformed newline literals, matching the preview path and allowing the runtime module to import.
+
+
+## 2026-12-28 — Charity campaign native Action integration
+
+- Registered `twitch.charity.campaign.get` as a native action subaction and added it to the explicit action-definition allowlist.
+- Added an injected campaign lookup boundary so OAuth/token ownership remains in the provider integration; action configuration never accepts or exposes access tokens.
+- Action execution resolves the broadcaster from configuration or invocation arguments, checks runtime safety interlocks, validates broadcaster ownership of the returned campaign, and publishes campaign fields plus a `Found` flag into execution-local variables.
+- No active campaign returns a successful `None` result with `Found=false`; mismatched broadcaster data fails closed.
+- Added service-level tests for successful mapping, no campaign, and broadcaster mismatch. Tests added, not executed.
