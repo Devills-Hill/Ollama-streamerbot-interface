@@ -7140,6 +7140,7 @@ class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
             }))
         self.assertEqual(mapped["type"], "HypeTrainProgress")
         self.assertEqual(mapped["data"]["progress"], 500)
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "100")
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.hype_train.progress")
 
     def test_poll_prediction_goal_and_charity_events_have_runtime_types(self):
@@ -7155,6 +7156,7 @@ class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
                     event_type, {"broadcaster_user_id": "100", "id": "resource-1"}))
                 self.assertEqual(mapped["type"], runtime_type)
                 self.assertEqual(mapped["data"]["id"], "resource-1")
+                self.assertEqual(mapped["data"]["broadcaster"]["userId"], "100")
                 self.assertEqual(mapped["delivery_id"], "channel-event-1")
 
     def test_channel_event_rejects_broadcaster_identity_mismatch(self):
