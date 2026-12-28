@@ -1440,6 +1440,41 @@ class NativeActionServiceTests(unittest.TestCase):
                 service.scheduler.shutdown()
 
 
+    def test_global_variable_read_and_write_reject_unknown_fields_before_store_access(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                context = ExecutionContext()
+                get_global = service.executors.get("global.get")
+                set_global = service.executors.get("global.set")
+                invalid_read = get_global(
+                    {"name": "score", "variable_name": "score", "unexpected": True},
+                    context, threading.Event(),
+                )
+                self.assertEqual(
+                    invalid_read.error,
+                    "Global variable read configuration is invalid.",
+                )
+                invalid_write = set_global(
+                    {"name": "score", "value": 10, "unexpected": True},
+                    context, threading.Event(),
+                )
+                self.assertEqual(
+                    invalid_write.error,
+                    "Global variable write configuration is invalid.",
+                )
+                self.assertEqual(
+                    set_global(None, context, threading.Event()).error,
+                    "Global variable write configuration is invalid.",
+                )
+            finally:
+                service.shutdown()
+
+
     def test_argument_and_variable_mutators_reject_unknown_fields(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
