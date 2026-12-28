@@ -5689,6 +5689,34 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             runtime_notice["gifter"]["identity"]["actor_id"],
         )
 
+    def test_upgrade_notice_uses_validated_chatter_as_subscriber_fallback(self):
+        for notice_type, upgrade_type in (
+            ("gift_paid_upgrade", "paid"),
+            ("prime_paid_upgrade", "prime"),
+        ):
+            with self.subTest(notice_type=notice_type):
+                mapped = normalized_twitch_event_to_runtime(
+                    self.make_event(False, {}, notice_type=notice_type)
+                )
+                details = mapped["data"]["notice_data"]
+                self.assertEqual(
+                    details["subscriber"]["userId"], "viewer-1"
+                )
+                self.assertEqual(
+                    details["recipient"]["userId"], "viewer-1"
+                )
+                self.assertEqual(
+                    details["subscriber"]["identity"]["actor_id"], "viewer-1"
+                )
+                self.assertEqual(
+                    details["subscription"]["upgrade_type"], upgrade_type
+                )
+
+    def test_upgrade_notice_rejects_missing_subscriber_identity(self):
+        event = self.make_event(True, {}, notice_type="prime_paid_upgrade")
+        with self.assertRaisesRegex(ValueError, "missing subscriber identity"):
+            normalized_twitch_event_to_runtime(event)
+
     def test_paid_and_prime_upgrade_notice_types_are_classified_explicitly(self):
         for notice_type, upgrade_type in (
             ("gift_paid_upgrade", "paid"),
