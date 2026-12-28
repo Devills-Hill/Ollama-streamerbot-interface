@@ -7242,30 +7242,38 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional numeric broadcaster ID";
        const first=make("input");first.type="number";first.min="1";first.max="100";first.step="1";first.value=step.config.first??20;
        const after=make("input");after.maxLength=512;after.value=step.config.after||"";after.placeholder="Optional cursor from a previous page";
-       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchRecentSubscribers";
+       const output=make("input");output.maxLength=48;output.value=step.config.variable_name||"twitchRecentSubscribers";
        row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Page size (1–100)"),first,
         make("label","Pagination cursor (optional)"),after,make("label","Output variable prefix"),output,
         make("p","Reads one page of subscriber identities using the connected broadcaster's channel:read:subscriptions grant. Enable Native Twitch viewer lookup in Settings. Outputs Subscribers, Count, Total and NextCursor; subscriber records include tier and gift status. Pass NextCursor into the next page to continue."));
        readStepConfig=()=>{
+        const broadcasterId=broadcaster.value.trim();
+        if(broadcasterId&&!/^[0-9]{1,32}$/.test(broadcasterId))throw new Error("Broadcaster ID must contain 1 to 32 digits.");
+        const outputName=output.value.trim();
+        if(outputName.length>48)throw new Error("Output variable prefix must be 48 characters or fewer.");
         const pageSize=Number(first.value);
         if(!Number.isInteger(pageSize)||pageSize<1||pageSize>100)throw new Error("Subscriber page size must be a whole number from 1 to 100.");
         if(after.value.trim()&&!/^[\\x21-\\x7E]{1,512}$/.test(after.value.trim()))throw new Error("Pagination cursor must be printable ASCII and no longer than 512 characters.");
-        return {...(/^[0-9]{1,32}$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),first:pageSize,
+        return {...(broadcasterId?{broadcaster_id:broadcasterId}:{}),first:pageSize,
          ...(after.value.trim()?{after:after.value.trim()}:{}),variable_name:output.value.trim()||"twitchRecentSubscribers"};
        };
       }else if(step.type==="twitch.channel.recent_followers"){
        const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional numeric broadcaster ID";
        const first=make("input");first.type="number";first.min="1";first.max="100";first.step="1";first.value=step.config.first??20;
        const after=make("input");after.maxLength=512;after.value=step.config.after||"";after.placeholder="Optional cursor from a previous page";
-       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchRecentFollowers";
+       const output=make("input");output.maxLength=48;output.value=step.config.variable_name||"twitchRecentFollowers";
        row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Page size (1–100)"),first,
         make("label","Pagination cursor (optional)"),after,make("label","Output variable prefix"),output,
         make("p","Reads one page of recent followers using the connected broadcaster's moderator:read:followers grant. Enable Native Twitch viewer lookup in Settings. Outputs Followers, Count, Total and NextCursor under this prefix; pass NextCursor into the next page's cursor field to continue."));
        readStepConfig=()=>{
+        const broadcasterId=broadcaster.value.trim();
+        if(broadcasterId&&!/^[0-9]{1,32}$/.test(broadcasterId))throw new Error("Broadcaster ID must contain 1 to 32 digits.");
+        const outputName=output.value.trim();
+        if(outputName.length>48)throw new Error("Output variable prefix must be 48 characters or fewer.");
         const pageSize=Number(first.value);
         if(!Number.isInteger(pageSize)||pageSize<1||pageSize>100)throw new Error("Follower page size must be a whole number from 1 to 100.");
         if(after.value.trim()&&!/^[\\x21-\\x7E]{1,512}$/.test(after.value.trim()))throw new Error("Pagination cursor must be printable ASCII and no longer than 512 characters.");
-        return {...(/^[0-9]{1,32}$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),first:pageSize,
+        return {...(broadcasterId?{broadcaster_id:broadcasterId}:{}),first:pageSize,
          ...(after.value.trim()?{after:after.value.trim()}:{}),variable_name:output.value.trim()||"twitchRecentFollowers"};
        };
       }else if(["twitch.channel.info","twitch.channel.viewer_count","twitch.channel.subscriber_count","twitch.channel.follower_count","twitch.channel.latest_follower"].includes(step.type)){
