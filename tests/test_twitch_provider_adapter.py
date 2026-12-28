@@ -599,6 +599,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             )
             self.assertNotIn("observer-corrupted", health["last_result"]["recovery_issues"])
 
+    def test_reconciliation_worker_degrades_on_malformed_overflow_metadata(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_reconcile_interval = 60
+            adapter.recover_overflowed_reward_redemptions = lambda: {
+                "reason": "completed", "recovered": 1, "partial": "false",
+            }
+            adapter.retry_pending_eventsub_deliveries = lambda: {
+                "reason": "completed", "pending": 0, "retried": 0,
+            }
+            adapter.reconcile_reward_redemptions = lambda: {"checked": 1}
+            adapter._start_redemption_reconciliation()
+            deadline = time.monotonic() + 2
+            health = adapter.redemption_reconciliation_health()
+            while health["runs_completed"] < 1 and time.monotonic() < deadline:
+                time.sleep(0.01)
+                health = adapter.redemption_reconciliation_health()
+            adapter._stop_redemption_reconciliation()
+            self.assertEqual(health["state"], "degraded")
+            self.assertIn("overflow_recovery", health["last_result"]["recovery_issues"])
+            self.assertTrue(
+                health["last_result"]["overflow_recovery"]["invalid_summary"]
+            )
+
     def test_reconciliation_worker_sanitizes_exact_dict_result_fields(self):
         class HostileValue:
             def __repr__(self):
