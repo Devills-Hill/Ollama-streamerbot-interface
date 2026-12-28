@@ -4593,3 +4593,48 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.update")
         self.assertEqual(mapped["data"]["meta"]["platform"], "twitch")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "channel-meta-1")
+
+
+class NativeTwitchHeldChatMessageValidationTests(unittest.TestCase):
+    def make_event(self, event_type="channel.chat.user_message_hold", **overrides):
+        data = {
+            "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer",
+            "user_id": "viewer-1",
+            "user_login": "viewer",
+            "user_name": "Viewer",
+            "message_id": "message-1",
+            "message": {"text": "held message", "fragments": []},
+        }
+        data.update(overrides)
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="channel-1", account_id="channel-1",
+            delivery_id="held-message-1", data=data,
+        )
+
+    def test_hold_maps_complete_participant_and_message_identity(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event())
+        self.assertEqual(mapped["type"], "ChatMessageHeld")
+        self.assertEqual(mapped["data"]["messageId"], "message-1")
+        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+
+    def test_update_requires_documented_moderation_decision(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event("channel.chat.user_message_update", status="approved"))
+        self.assertEqual(mapped["type"], "ChatMessageModerationUpdated")
+        self.assertEqual(mapped["data"]["status"], "approved")
+        for status in ("", "pending", "removed", None):
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(
+                    self.make_event("channel.chat.user_message_update", status=status))
+
+    def test_hold_and_update_reject_incomplete_identity_or_message(self):
+        for overrides in (
+            {"user_id": ""}, {"user_login": None}, {"user_name": " "},
+            {"broadcaster_user_name": ""}, {"message_id": ""},
+            {"message": None}, {"message": {"text": None}},
+        ):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**overrides))

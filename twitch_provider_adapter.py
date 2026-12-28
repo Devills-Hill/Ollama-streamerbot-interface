@@ -99,16 +99,26 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         }
     if event.event_type in {"channel.chat.user_message_hold", "channel.chat.user_message_update"}:
         data = event.data
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("message"), dict):
-            raise ValueError("Normalized Twitch held-message event is incomplete.")
+        message = data.get("message")
+        required_identity = ("user_id", "user_login", "user_name",
+                             "broadcaster_user_login", "broadcaster_user_name", "message_id")
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip()
+                       for key in required_identity)
+                or not isinstance(message, dict)
+                or not isinstance(message.get("text"), str)):
+            raise ValueError("Normalized Twitch held-message event has incomplete message or participant identity.")
+        is_update = event.event_type == "channel.chat.user_message_update"
+        if is_update and data.get("status") not in {"approved", "denied"}:
+            raise ValueError("Normalized Twitch held-message moderation status is invalid.")
         return {"timestamp": event.occurred_at, "source": "Twitch",
-            "type": "ChatMessageHeld" if event.event_type == "channel.chat.user_message_hold" else "ChatMessageModerationUpdated",
+            "type": "ChatMessageHeld" if not is_update else "ChatMessageModerationUpdated",
             "delivery_id": event.delivery_id, "data": {
-                "user": {"userId": data.get("user_id"), "userLogin": data.get("user_login"), "userName": data.get("user_name")},
-                "messageId": data.get("message_id"), "message": data["message"],
+                "user": {"userId": data["user_id"], "userLogin": data["user_login"], "userName": data["user_name"]},
+                "messageId": data["message_id"], "message": message,
                 "status": data.get("status"),
-                "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),
-                                "userName": data.get("broadcaster_user_name")},
+                "broadcaster": {"userId": event.channel_id, "userLogin": data["broadcaster_user_login"],
+                                "userName": data["broadcaster_user_name"]},
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                          "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type == "channel.chat.notification":
