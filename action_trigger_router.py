@@ -3908,6 +3908,22 @@ class NativeActionTriggerRouter:
                         charity_name = notice_payload.get("charity_name")
                         if isinstance(charity_name, str) and 0 < len(charity_name) <= 200:
                             notice_fields["charityName"] = charity_name
+                        charity_description = notice_payload.get("charity_description")
+                        if isinstance(charity_description, str) and len(charity_description) <= 1000:
+                            notice_fields["charityDescription"] = charity_description
+                        charity_logo = notice_payload.get("charity_logo")
+                        if isinstance(charity_logo, str) and len(charity_logo) <= 2048 and charity_logo.startswith("https://"):
+                            notice_fields["charityLogo"] = charity_logo
+                        if notice_type == "charity_donation":
+                            donor_id = notice_payload.get("user_id")
+                            donor_login = notice_payload.get("user_login")
+                            donor_name = notice_payload.get("user_name")
+                            if _is_twitch_user_id(donor_id) and broadcaster_valid:
+                                notice_fields["charityDonorId"] = donor_id
+                                if isinstance(donor_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", donor_login, flags=re.ASCII):
+                                    notice_fields["charityDonorLogin"] = donor_login
+                                if isinstance(donor_name, str) and 0 < len(donor_name) <= 100:
+                                    notice_fields["charityDonorName"] = donor_name
                         raid_user_id = notice_payload.get("user_id")
                         if _is_twitch_user_id(raid_user_id) and broadcaster_valid:
                             raid_login = notice_payload.get("user_login")
