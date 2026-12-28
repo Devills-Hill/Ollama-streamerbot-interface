@@ -2246,6 +2246,29 @@ class ActionExecutionEngine:
             with self._history_health_lock:
                 self._history_last_success_at = self._health_timestamp()
 
+    @staticmethod
+    def _valid_execution_budget(budget: ExecutionBudget) -> bool:
+        """Validate mutable shared budget state before trusting nested execution."""
+        if (not isinstance(budget, ExecutionBudget)
+                or isinstance(budget.deadline, bool)
+                or not isinstance(budget.deadline, (int, float))
+                or not math.isfinite(budget.deadline)
+                or type(budget.max_steps) is not int
+                or not 1 <= budget.max_steps <= MAX_EXECUTION_STEPS
+                or type(budget.max_depth) is not int
+                or not 1 <= budget.max_depth <= MAX_EXECUTION_DEPTH
+                or type(budget.counter) is not list
+                or len(budget.counter) != 1
+                or type(budget.counter[0]) is not int
+                or not 0 <= budget.counter[0] <= budget.max_steps
+                or type(budget.action_stack) is not list
+                or len(budget.action_stack) > budget.max_depth):
+            return False
+        return all(
+            isinstance(action_id, str) and 0 < len(action_id) <= 128
+            for action_id in budget.action_stack
+        )
+
     def execute(
         self,
         action: Mapping[str, Any],
@@ -2280,8 +2303,16 @@ class ActionExecutionEngine:
         if cancellation is None:
             cancellation = threading.Event()
         budget_key = "_native_action_execution_budget"
+        budget_present = budget_key in context.metadata
         budget = context.metadata.get(budget_key)
-        owns_budget = not isinstance(budget, ExecutionBudget)
+        if budget_present and not self._valid_execution_budget(budget):
+            result = ActionExecutionResult(
+                action_id, ActionExecutionStatus.FAILED, started, time.monotonic(), (),
+                "Nested execution budget is invalid.",
+            )
+            self._append_history_safely(result)
+            return result
+        owns_budget = not budget_present
         if owns_budget:
             context.metadata.pop("_native_action_stop_requested", None)
             budget = ExecutionBudget(
