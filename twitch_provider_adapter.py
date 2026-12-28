@@ -279,18 +279,31 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if runtime_notice_data.get("gifter_is_anonymous") is True:
             for key in ("gifter_user_id", "gifter_user_login", "gifter_user_name"):
                 runtime_notice_data.pop(key, None)
-        for role in ("recipient", "gifter"):
+        for role in ("recipient", "gifter", "subscriber"):
             participant = _runtime_notice_participant(event, notice_data, role)
             if participant is not None:
                 runtime_notice_data[role] = participant
         if (isinstance(notice_type, str)
-                and notice_type.casefold() in subscription_notice_types
-                and "recipient" in runtime_notice_data):
-            # The recipient is the subscriber; keep the gifter as a distinct
-            # participant so gift attribution never overwrites subscriber identity.
-            runtime_notice_data["subscriber"] = copy.deepcopy(
-                runtime_notice_data["recipient"]
-            )
+                and notice_type.casefold() in subscription_notice_types):
+            recipient = runtime_notice_data.get("recipient")
+            subscriber = runtime_notice_data.get("subscriber")
+            if recipient is not None and subscriber is not None:
+                # Both names describe the subscriber. Reject conflicting
+                # aliases rather than silently choosing one identity.
+                for field in ("userId", "userLogin", "userName"):
+                    left, right = recipient.get(field), subscriber.get(field)
+                    if left is not None and right is not None and (
+                            left.casefold() != right.casefold()
+                            if isinstance(left, str) and isinstance(right, str)
+                            else left != right):
+                        raise ValueError(
+                            "Twitch subscription recipient and subscriber identities conflict."
+                        )
+                runtime_notice_data["subscriber"] = copy.deepcopy(recipient)
+            elif recipient is not None:
+                runtime_notice_data["subscriber"] = copy.deepcopy(recipient)
+            elif subscriber is not None:
+                runtime_notice_data["recipient"] = copy.deepcopy(subscriber)
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChatNotification",
             "delivery_id": event.delivery_id, "data": {
                 "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),
