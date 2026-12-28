@@ -3821,7 +3821,10 @@ class NativeActionTriggerRouter:
                     notice = event.data.get("notice_data", event.data.get("notice"))
                     if isinstance(notice, Mapping):
                         notice_fields = {}
-                        tier = notice.get("sub_tier")
+                        subscription = notice.get("subscription")
+                        if not isinstance(subscription, Mapping):
+                            subscription = notice
+                        tier = subscription.get("sub_tier", notice.get("sub_tier"))
                         if type(tier) is str and tier in {"1000", "2000", "3000"}:
                             notice_fields["subscriptionTier"] = tier
                             notice_fields["tier"] = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}[tier]
@@ -3835,25 +3838,33 @@ class NativeActionTriggerRouter:
                             ("cumulative_total", "cumulativeTotalGifts"),
                             ("viewer_count", "viewers"),
                         ):
-                            value = notice.get(source)
+                            value = subscription.get(source, notice.get(source))
                             if target.endswith("Anonymous") or target == "isGift":
                                 if type(value) is bool:
                                     notice_fields[target] = value
                             elif type(value) is int and 0 <= value <= 2_147_483_647:
                                 notice_fields[target] = value
-                        recipient_id = notice.get("recipient_user_id")
-                        recipient_login = notice.get("recipient_user_login")
-                        recipient_name = notice.get("recipient_user_name")
+                        recipient = notice.get("subscriber")
+                        if not isinstance(recipient, Mapping):
+                            recipient = notice.get("recipient")
+                        if not isinstance(recipient, Mapping):
+                            recipient = {}
+                        recipient_id = recipient.get("userId", notice.get("recipient_user_id"))
+                        recipient_login = recipient.get("userLogin", notice.get("recipient_user_login"))
+                        recipient_name = recipient.get("userName", notice.get("recipient_user_name"))
                         if _is_twitch_user_id(recipient_id) and broadcaster_valid:
                             notice_fields.update({
                                 "recipientId": recipient_id,
                                 "recipientName": recipient_name if isinstance(recipient_name, str) and 0 < len(recipient_name) <= 100 else None,
                                 "recipientLogin": recipient_login if isinstance(recipient_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", recipient_login, flags=re.ASCII) else None,
                             })
-                        gifter_id = notice.get("gifter_user_id")
+                        gifter = notice.get("gifter")
+                        if not isinstance(gifter, Mapping):
+                            gifter = {}
+                        gifter_id = gifter.get("userId", notice.get("gifter_user_id"))
                         if _is_twitch_user_id(gifter_id) and broadcaster_valid:
-                            gifter_login = notice.get("gifter_user_login")
-                            gifter_name = notice.get("gifter_user_name")
+                            gifter_login = gifter.get("userLogin", notice.get("gifter_user_login"))
+                            gifter_name = gifter.get("userName", notice.get("gifter_user_name"))
                             notice_fields.update({
                                 "gifterId": gifter_id,
                                 "gifter": gifter_name if isinstance(gifter_name, str) and 0 < len(gifter_name) <= 100 else None,
