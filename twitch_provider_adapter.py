@@ -249,9 +249,40 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "shared_chat_prime_paid_upgrade"
                 if normalized_notice_type.startswith("shared_chat_") else "prime_paid_upgrade"
             )
-        if upgrade_metadata is not None:
+        upgrade_notice_types = {
+            "gift_paid_upgrade", "shared_chat_gift_paid_upgrade",
+            "prime_paid_upgrade", "shared_chat_prime_paid_upgrade",
+        }
+        if normalized_notice_type in upgrade_notice_types:
             if not isinstance(upgrade_metadata, dict):
                 raise ValueError("Normalized Twitch subscription upgrade metadata is invalid.")
+            if normalized_notice_type in {
+                    "gift_paid_upgrade", "shared_chat_gift_paid_upgrade"}:
+                anonymous = upgrade_metadata.get("gifter_is_anonymous")
+                if not isinstance(anonymous, bool):
+                    raise ValueError(
+                        "Normalized Twitch gift upgrade has invalid gifter anonymity metadata."
+                    )
+                identity_fields = (
+                    "gifter_user_id", "gifter_user_login", "gifter_user_name",
+                )
+                if anonymous:
+                    if any(upgrade_metadata.get(key) is not None for key in identity_fields):
+                        raise ValueError(
+                            "Anonymous Twitch gift upgrade cannot expose gifter identity."
+                        )
+                elif any(
+                        not isinstance(upgrade_metadata.get(key), str)
+                        or not upgrade_metadata[key].strip()
+                        for key in identity_fields):
+                    raise ValueError(
+                        "Named Twitch gift upgrade is missing valid gifter identity."
+                    )
+            elif (
+                    not isinstance(upgrade_metadata.get("sub_tier"), str)
+                    or upgrade_metadata["sub_tier"] not in {"1000", "2000", "3000"}):
+                raise ValueError("Normalized Twitch Prime upgrade has invalid sub_tier.")
+        if upgrade_metadata is not None:
             subscription_notice_data = dict(notice_data)
             for key, value in upgrade_metadata.items():
                 if key in subscription_notice_data and subscription_notice_data[key] != value:
@@ -346,7 +377,10 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 runtime_notice_data["subscriber"] = copy.deepcopy(recipient)
             elif subscriber is not None:
                 runtime_notice_data["recipient"] = copy.deepcopy(subscriber)
-            elif notice_type.casefold() in {"gift_paid_upgrade", "prime_paid_upgrade"}:
+            elif normalized_notice_type in {
+                    "gift_paid_upgrade", "prime_paid_upgrade",
+                    "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade",
+            }:
                 # Upgrade notices are emitted by the subscriber. When Twitch
                 # omits explicit recipient aliases, the validated chatter is
                 # the authoritative subscriber identity.
