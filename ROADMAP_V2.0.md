@@ -5129,3 +5129,8 @@
 ### Runtime startup repair
 - Corrected the missing closing parenthesis in the native Twitch AutoMod settings validation branch in `action_service.py`.
 - Host rebuild/runtime verification is pending.
+
+### Twitch chat notification subtype payload alignment
+- Corrected Action argument projection and trigger filtering to read the notice-specific EventSub object keyed by `notice_type` (for example `sub_gift`, `resub`, or `charity_donation`), rather than assuming a shared top-level subscription/recipient envelope.
+- Mapped subtype-local recipient and gifter identities and expose `isGift=true` for explicit gift notice variants.
+- Added regression coverage using Twitch's notice-specific payload shape for both Action variables and participant/tier filters. Tests added, not executed.
