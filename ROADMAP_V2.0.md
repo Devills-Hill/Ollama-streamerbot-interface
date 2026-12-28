@@ -1,3 +1,7 @@
+## 2026-12-28 — Strict Twitch reconnect generation validation
+
+- Stream reconciliation now accepts only non-negative exact integer connection generations (excluding booleans, floats, strings, and null) before touching credentials or network state. Added fail-closed regression coverage; tests not executed.
+
 ## 2026-12-28 — Atomic stream-state reconciliation
 
 - Compute the reconciliation timestamp before acquiring the state lock or mutating stream state. Clock failures now fail closed and preserve the previous state, source, detail, timestamp, and revision. Added regression coverage; tests not executed.
