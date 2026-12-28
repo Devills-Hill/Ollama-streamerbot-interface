@@ -1568,6 +1568,32 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
             scheduler.shutdown(wait=True)
 
 
+class QueueTerminalSnapshotConsistencyTests(unittest.TestCase):
+    def test_terminal_job_snapshot_includes_finished_timestamp(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        completed = threading.Event()
+        try:
+            job_id = scheduler.submit("terminal-snapshot", lambda _cancel: completed.set())
+            self.assertTrue(completed.wait(1))
+            deadline = time.monotonic() + 1
+            job = None
+            while time.monotonic() < deadline:
+                job = next(
+                    (item for item in scheduler.snapshot(include_completed=True)["jobs"]
+                     if item["id"] == job_id),
+                    None,
+                )
+                if job and job["status"] == "completed":
+                    break
+                time.sleep(0.005)
+            self.assertIsNotNone(job)
+            self.assertEqual(job["status"], "completed")
+            self.assertIsInstance(job["finished_at_monotonic"], (int, float))
+            self.assertGreaterEqual(job["finished_at_monotonic"], job["started_at_monotonic"])
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
+
+
 class QueueBulkControlTests(unittest.TestCase):
     def test_pause_and_resume_all_queues(self):
         scheduler = ActionQueueScheduler(default_capacity=4, default_workers=1)
