@@ -5464,6 +5464,62 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
                 self.assertEqual(participant["identity"]["account_id"], "channel-1")
         self.assertNotIn("recipient", notice_data)
         self.assertNotIn("gifter", notice_data)
+        self.assertEqual(
+            runtime_notice["subscriber"]["identity"]["actor_id"], "recipient-1"
+        )
+        self.assertNotEqual(
+            runtime_notice["subscriber"]["identity"]["actor_id"],
+            runtime_notice["gifter"]["identity"]["actor_id"],
+        )
+
+    def test_paid_and_prime_upgrade_notice_types_are_classified_explicitly(self):
+        for notice_type, upgrade_type in (
+            ("gift_paid_upgrade", "paid"),
+            ("prime_paid_upgrade", "prime"),
+        ):
+            with self.subTest(notice_type=notice_type):
+                mapped = normalized_twitch_event_to_runtime(
+                    self.make_event(
+                        False,
+                        {
+                            "recipient_user_id": "subscriber-1",
+                            "gifter_user_id": "original-gifter-1",
+                        },
+                        notice_type=notice_type,
+                    )
+                )
+                details = mapped["data"]["notice_data"]["subscription"]
+                self.assertIs(details["is_upgrade"], True)
+                self.assertEqual(details["upgrade_type"], upgrade_type)
+                self.assertEqual(
+                    mapped["data"]["notice_data"]["subscriber"]["userId"],
+                    "subscriber-1",
+                )
+                self.assertEqual(
+                    mapped["data"]["notice_data"]["gifter"]["userId"],
+                    "original-gifter-1",
+                )
+
+    def test_subscription_gift_notice_is_classified_without_conflating_gifter(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(
+                False,
+                {
+                    "recipient_user_id": "subscriber-1",
+                    "gifter_user_id": "gifter-1",
+                },
+                notice_type="sub_gift",
+            )
+        )
+        details = mapped["data"]["notice_data"]["subscription"]
+        self.assertIs(details["is_gift"], True)
+        self.assertIs(details["is_upgrade"], False)
+        self.assertEqual(
+            mapped["data"]["notice_data"]["subscriber"]["userId"], "subscriber-1"
+        )
+        self.assertEqual(
+            mapped["data"]["notice_data"]["gifter"]["userId"], "gifter-1"
+        )
 
     def test_subscription_notice_exposes_tier_months_and_gift_counts(self):
         notice_data = {
