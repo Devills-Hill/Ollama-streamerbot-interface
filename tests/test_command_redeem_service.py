@@ -759,7 +759,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit_twitch_reward_event(
             "eventsub-message-2", {"id": "42000", "title": "Hydrate", "cost": 100},
             {
-                "user_id": "234567", "user": "Viewer", "input": "see https://example.com and email me at viewer@example.com", "channel": "12345",
+                "user_id": "234567", "user": "Viewer", "input": "blue", "channel": "12345",
                 "redeemer_user_id": "234567", "redeemer_login": "viewer_login",
                 "redeemer_display_name": "Viewer", "provider_redemption_id": "redemption-uuid-2",
                 "redeemed_at": "2026-12-24T12:00:00Z",
@@ -914,7 +914,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             display_name="Hydrate", template="Hydrate {user}!",
         )
         context = {
-            "user_id": "234567", "user": "Viewer", "input": "blue",
+            "user_id": "234567", "user": "Viewer", "input": "see https://example.com and email me at viewer@example.com",
             "channel": "12345", "redeemer_user_id": "234567",
             "redeemer_login": "viewer_login", "redeemer_display_name": "Viewer",
             "provider_redemption_id": "redemption-allowlist",
