@@ -233,7 +233,8 @@ def _lookup_dotted_path(value: Any, path: str) -> VariableLookup:
                 return VariableLookup(False)
             current = current[segment]
         elif isinstance(current, list):
-            if not segment.isascii() or not segment.isdigit():
+            if (not segment.isascii() or not segment.isdigit()
+                    or (segment != "0" and segment.startswith("0"))):
                 return VariableLookup(False)
             # Avoid converting arbitrarily large numeric tokens to integers.
             if len(segment) > 9:
