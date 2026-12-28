@@ -39,6 +39,14 @@ def _valid_delivery_identity(value: Any) -> bool:
 
 
 
+
+def _normalize_untrusted_input(value: str) -> str:
+    """Bound and redact links/contact details before text reaches prompts/history."""
+    value = " ".join(value.strip().split())
+    value = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", value, flags=re.IGNORECASE)
+    return re.sub(r"\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", "[email]", value)
+
+
 def dispatch_persistence_warnings(diagnostics: Any) -> list[str]:
     """Return stable, non-sensitive readiness warnings for dispatch persistence."""
     if not isinstance(diagnostics, dict):
@@ -587,7 +595,7 @@ class NativeDispatchService:
         event_context.update({
             "kind": "command",
             "command": command,
-            "input": parts[1] if len(parts) > 1 else "",
+            "input": _normalize_untrusted_input(parts[1]) if len(parts) > 1 else "",
             "provider_delivery_id": provider_delivery_id.strip(),
         })
         return self.submit(provider_delivery_id.strip(), matches[0], event_context)
@@ -675,7 +683,7 @@ class NativeDispatchService:
             "redeemer_login": " ".join(redeemer_login.strip().split()),
             "redeemer_display_name": " ".join(redeemer_name.strip().split()),
             "redeemed_at": redeemed_at,
-            "input": user_input,
+            "input": _normalize_untrusted_input(user_input),
         }
         runtime_generation = context.get("runtime_generation")
         if runtime_generation is not None:
