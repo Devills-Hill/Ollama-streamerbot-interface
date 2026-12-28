@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 from twitch_oauth_browser import (
     SESSION_COOKIE_NAME, TwitchOAuthBrowserError, clear_session_cookie_header,
     new_session_binding, parse_callback_query, read_session_binding,
-    session_cookie_header, validate_redirect_uri,
+    resolve_redirect_uri, session_cookie_header, validate_redirect_uri,
 )
 
 
@@ -48,6 +48,30 @@ class TwitchOAuthBrowserTests(unittest.TestCase):
         ):
             with self.subTest(uri=bad), self.assertRaises(TwitchOAuthBrowserError):
                 validate_redirect_uri(bad)
+
+    def test_redirect_uri_auto_uses_local_dashboard_origin(self):
+        self.assertEqual(
+            resolve_redirect_uri("", "http://localhost:8000"),
+            "http://localhost:8000/api/v1/twitch/oauth/callback",
+        )
+        self.assertEqual(
+            resolve_redirect_uri("", "http://127.0.0.1:8000"),
+            "http://127.0.0.1:8000/api/v1/twitch/oauth/callback",
+        )
+
+    def test_redirect_uri_auto_rejects_lan_and_non_http_origins(self):
+        for origin in (
+            "http://192.168.1.50:8000",
+            "https://localhost:8000",
+            "http://evil.example:8000",
+            "http://localhost:8000/path",
+        ):
+            with self.subTest(origin=origin), self.assertRaises(TwitchOAuthBrowserError):
+                resolve_redirect_uri("", origin)
+
+    def test_explicit_redirect_uri_takes_precedence(self):
+        configured = "http://localhost:8000/api/v1/twitch/oauth/callback"
+        self.assertEqual(resolve_redirect_uri(configured, "http://localhost:9000"), configured)
 
     def test_callback_success_and_provider_error(self):
         success = parse_callback_query(urlencode({"code": "auth-code", "state": self.state}))
