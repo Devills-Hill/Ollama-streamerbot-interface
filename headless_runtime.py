@@ -4668,6 +4668,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # the explicit opt-in that allows them through the ordinary pipeline.
             return
         route = classify_headless_event_route(source, event_type, data, offline_mode)
+        if (route in {"online", "offline"} and source.casefold() == "twitch"
+                and isinstance(data.get("meta"), dict)
+                and data["meta"].get("provider") == "twitch"):
+            meta = data["meta"]
+            broadcaster_id = meta.get("channel_id")
+            account_id = meta.get("account_id")
+            if (not isinstance(broadcaster_id, str)
+                    or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                    or account_id != broadcaster_id):
+                self._log("Native Twitch stream lifecycle event rejected: broadcaster identity is invalid.")
+                return
+            with self._lock:
+                adapter = self.native_twitch_adapter
+                identity = getattr(adapter, "identity", None) if adapter is not None else None
+                adapter_account_id = getattr(identity, "account_id", None)
+                if adapter_account_id is not None and adapter_account_id != broadcaster_id:
+                    self._log("Native Twitch stream lifecycle event rejected: adapter identity mismatch.")
+                    return
         native_follow_event = (
             source.casefold() == "twitch" and event_type.casefold() == "follow"
             and isinstance(data, dict) and isinstance(data.get("meta"), dict)
