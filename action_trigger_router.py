@@ -4080,6 +4080,8 @@ class NativeActionTriggerRouter:
                     }
                     moderation_fields["moderationEventType"] = event.event_type
                     event_flags = {
+                        "channel.ban": ("userBanned", True),
+                        "channel.unban": ("userUnbanned", True),
                         "channel.chat.message_delete": ("messageDeleted", True),
                         "channel.chat.clear": ("chatCleared", True),
                         "channel.chat.clear_user_messages": ("userMessagesCleared", True),
@@ -4127,6 +4129,8 @@ class NativeActionTriggerRouter:
                             moderation_fields[target] = value
                     if type(event.data.get("is_permanent")) is bool:
                         moderation_fields["isPermanent"] = event.data["is_permanent"]
+                        if event.event_type == "channel.ban":
+                            moderation_fields["isTimeout"] = not event.data["is_permanent"]
                     message = event.data.get("message")
                     if isinstance(message, Mapping):
                         text = message.get("text")
