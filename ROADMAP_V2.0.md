@@ -1,3 +1,6 @@
+### Defer provider disconnect until runtime workers exit
+- Runtime Stop now retains native Twitch and compatibility provider registrations while command/redeem or Action workers remain active. This prevents tearing down provider transports underneath in-flight handlers; a subsequent Stop retries provider disconnection after worker shutdown completes. Added a live-worker regression; tests not executed.
+
 ### Report incomplete command-worker cleanup after native startup rollback
 - Startup rollback now checks both the command/redeem worker-stop result and remaining worker count, and verifies that the Action scheduler actually reached its stopped state. Incomplete cleanup is surfaced in runtime diagnostics rather than silently treating rollback as complete; restart remains fenced by live command workers. Added a rollback regression; tests not executed.
 

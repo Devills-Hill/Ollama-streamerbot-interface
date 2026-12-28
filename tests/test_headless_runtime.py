@@ -2576,6 +2576,38 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIsNone(runtime.provider_registry.get(compatibility.identity))
         self.assertEqual(runtime.native_twitch_state, "stopping")
 
+    def test_stop_defers_native_provider_disconnect_until_workers_exit(self):
+        from provider_contracts import ProviderIdentity
+
+        class Adapter:
+            def __init__(self):
+                self.identity = ProviderIdentity("twitch", "twitch", "123456789")
+                self.disconnect_calls = 0
+                self.state = "connected"
+            def connect(self):
+                return None
+            def disconnect(self):
+                self.disconnect_calls += 1
+                self.state = "stopped"
+            def capabilities(self):
+                return []
+
+        class LiveWorker:
+            def is_alive(self):
+                return True
+
+        runtime = self.make_runtime()
+        adapter = Adapter()
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.register(adapter)
+        runtime.command_redeem_dispatch._workers = [LiveWorker()]
+        with patch.object(runtime.command_redeem_dispatch, "stop_workers", return_value=False):
+            runtime.stop()
+        self.assertEqual(adapter.disconnect_calls, 0)
+        self.assertIs(runtime.native_twitch_adapter, adapter)
+        self.assertIs(runtime.provider_registry.get(adapter.identity), adapter)
+        self.assertIn("Stopping", runtime.snapshot()["status"])
+
     def test_stop_reports_pending_command_worker_and_blocks_restart(self):
         class LiveWorker:
             def is_alive(self):

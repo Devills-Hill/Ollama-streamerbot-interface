@@ -1522,7 +1522,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             shutdown_pending = True
             self._log(f"Reply queue shutdown failed ({type(exc).__name__}).")
         native_adapter = self.native_twitch_adapter
-        if native_adapter is not None:
+        if native_adapter is not None and not shutdown_pending:
             try:
                 registered_identity = self.provider_registry.identity_for_adapter(native_adapter)
                 removed = False
@@ -1548,12 +1548,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     shutdown_pending = True
                     self.native_twitch_state = getattr(native_adapter, "state", "stopping")
                     self._log("Native Twitch provider remains registered; shutdown will need to be retried.")
+        elif native_adapter is not None:
+            self.native_twitch_state = getattr(native_adapter, "state", "stopping")
+            self._log("Native Twitch disconnect deferred until runtime workers have exited.")
         else:
             self.native_twitch_state = "stopped"
 
         adapter = self.provider_adapter
         connection = self.connection
-        if adapter is not None:
+        if adapter is not None and not shutdown_pending:
             try:
                 registered_identity = self.provider_registry.identity_for_adapter(adapter)
                 removed = False
@@ -1575,7 +1578,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 else:
                     shutdown_pending = True
                     self._log("Streamer.bot provider remains registered; shutdown will need to be retried.")
-        elif connection is not None:
+        elif adapter is not None:
+            self._log("Streamer.bot disconnect deferred until runtime workers have exited.")
+        elif connection is not None and not shutdown_pending:
             try:
                 connection.stop()
             except BaseException as exc:
@@ -1583,6 +1588,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._log(f"Streamer.bot transport shutdown failed; retry is required ({type(exc).__name__}).")
             else:
                 self.connection = None
+        elif connection is not None:
+            self._log("Streamer.bot transport shutdown deferred until runtime workers have exited.")
 
         worker = self.worker
         if worker and worker is not threading.current_thread():
