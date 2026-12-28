@@ -1,3 +1,7 @@
+### Persist Twitch redemption overflow rotation across restarts
+- Added a dedicated durable last-reward cursor to the redemption status store (schema v6, with v5 and earlier migrations). Overflow recovery sorts reward IDs, resumes after the last committed batch, and persists the next cursor before scanning so repeated process restarts cannot pin recovery to the same first batch.
+- Added store restart/migration coverage; the existing adapter regression now verifies subsequent batches wrap fairly. Tests added; not executed in this remote GitHub editing session.
+
 ### Prevent Twitch redemption overflow recovery from starving later rewards
 - Bounded overflow recovery now rotates its starting reward between passes. Channels with more rewards than the per-run limit no longer repeatedly scan only the first batch; later rewards are reached on subsequent passes while the existing per-reward pagination and safety bounds remain intact.
 - Added a regression covering a 25-reward catalog across consecutive 20-reward passes. Test added; not executed in this remote GitHub editing session.
