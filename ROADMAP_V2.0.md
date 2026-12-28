@@ -2908,3 +2908,9 @@
 
 - Optional-subscription recovery now fails closed when its scheduler clock raises or returns a non-finite/invalid value, before claiming any retry work. It reuses the validated scheduler timestamp for recovery start and falls back to that timestamp if the completion clock fails, ensuring claimed retries can still be published and released.
 - Required-chat background recovery now applies the same finite-clock guard before claiming its single-flight slot and uses the last validated timestamp if completion-time clock reads fail. Added focused tests for raising and non-finite clocks across both recovery paths. Tests added, not executed.
+
+
+## 2026-12-28 — Unify dashboard and runtime Native Action stores
+
+- Injected the dashboard-owned action definition, file-watcher, execution-history, and moderation-audit stores into the headless runtime. Dashboard edits and runtime dispatch/history/audit operations now share the same in-memory instances instead of independently caching the same JSON files.
+- Added a focused runtime identity regression, including the stores passed into NativeActionService. Test added, not executed.
