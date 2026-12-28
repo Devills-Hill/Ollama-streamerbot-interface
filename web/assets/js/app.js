@@ -9188,6 +9188,36 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   if(!help){node.textContent="No native help is available for this type. Reference-catalogue entries are documentation-only and cannot be executed.";return}
   [["Purpose",help.purpose],["Configuration",help.settings],["Requirements",help.requirements]].forEach(([label,value])=>{const line=make("p");line.append(make("strong",label+": "),document.createTextNode(value));node.append(line)});
  };
+ const coreReferenceRoot=byId("actions-core-reference-results");
+ let coreReferenceTimer=null,coreReferenceRequest=0;
+ const renderCoreReferenceResults=records=>{
+  if(!coreReferenceRoot)return;
+  coreReferenceRoot.replaceChildren();
+  if(!records.length){coreReferenceRoot.append(make("p","No documentation entries match this search.","muted"));return}
+  records.forEach(record=>{
+   const row=make("article");row.style.cssText="border-top:1px solid var(--border,#444);padding:8px 0";
+   const heading=make("strong",record.title||record.key),badge=make("span","Reference only","muted");
+   badge.style.cssText="margin-left:8px;font-size:.85em";
+   const meta=make("p",(record.category||"Uncategorised")+" · "+record.key,"muted");meta.style.cssText="margin:3px 0";
+   row.append(heading,badge,meta);coreReferenceRoot.append(row);
+  });
+ };
+ const searchCoreReference=async()=>{
+  if(!coreReferenceRoot)return;
+  const request=++coreReferenceRequest,query=byId("actions-core-reference-search")?.value.trim()||"";
+  coreReferenceRoot.textContent="Searching Core documentation…";
+  try{
+   const result=await api("/api/v1/actions/catalogue/core?"+new URLSearchParams({query,limit:"50"}),{feedback:false});
+   if(request!==coreReferenceRequest)return;
+   if(result.kind!=="documentation-reference-index"||!Array.isArray(result.records)||result.records.some(item=>!item||item.execution_status!=="reference_only"||typeof item.key!=="string"||typeof item.title!=="string"||typeof item.category!=="string"))throw new Error("The reference catalogue response was invalid.");
+   renderCoreReferenceResults(result.records);
+   if(result.total>result.records.length)coreReferenceRoot.append(make("p","Showing "+result.records.length+" of "+result.total+" entries. Refine the search to narrow results.","muted"));
+  }catch(error){if(request===coreReferenceRequest)coreReferenceRoot.textContent="Unable to load Core documentation: "+error.message}
+ };
+ byId("actions-core-reference-search")?.addEventListener("input",()=>{
+  window.clearTimeout(coreReferenceTimer);coreReferenceTimer=window.setTimeout(()=>void searchCoreReference(),180);
+ });
+ byId("actions-core-reference")?.addEventListener("toggle",event=>{if(event.target.open&&!coreReferenceRoot?.dataset.loaded){if(coreReferenceRoot)coreReferenceRoot.dataset.loaded="true";void searchCoreReference()}});
  const appendStep=(items,type,value)=>{
   let config={};
   if(type==="chat.send"||type==="chat.reply")config={message:value||""};
