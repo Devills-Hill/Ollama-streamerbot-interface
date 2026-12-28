@@ -1,3 +1,9 @@
+## 2026-12-28 — Add Twitch redemption input metadata
+
+- Reward redemption Actions now expose `redemptionHasUserInput`, `redemptionInputIsEmpty` and `redemptionUserInputLength` for validated user input.
+- Whitespace-only input is classified as empty while its original length is retained; invalid input types do not produce metadata.
+- Added regression coverage for non-empty, empty, whitespace-only and invalid input values. Tests added; not executed.
+
 ## 2026-12-28 — Fix Twitch reward redemption cost aliases
 
 - Fixed Action argument projection so validated integer reward costs populate every documented compatibility alias, not only `rewardCost`.
