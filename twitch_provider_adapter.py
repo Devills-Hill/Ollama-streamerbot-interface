@@ -1695,10 +1695,17 @@ class NativeTwitchProviderAdapter:
                         }):
                     recovery_issues.append("overflow_recovery")
                 pending_result = recovery_results.get("pending_delivery_recovery", {})
+                pending_count = (
+                    pending_result.get("pending") if isinstance(pending_result, dict) else None
+                )
+                retried_count = (
+                    pending_result.get("retried") if isinstance(pending_result, dict) else None
+                )
                 if (not isinstance(pending_result, dict)
                         or pending_result.get("reason") not in {"completed", "drained"}
-                        or (type(pending_result.get("pending")) is int
-                            and pending_result["pending"] > 0)):
+                        or type(pending_count) is not int or pending_count < 0
+                        or type(retried_count) is not int or retried_count < 0
+                        or pending_count > 0):
                     recovery_issues.append("pending_delivery_recovery")
                 if recovery_issues:
                     result["recovery_issues"] = recovery_issues

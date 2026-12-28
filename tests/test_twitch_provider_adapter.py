@@ -1723,6 +1723,28 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             })
             self.assertEqual(adapter._redemption_reconcile_health["state"], "stopping")
 
+    def test_pending_delivery_recovery_rejects_malformed_counters(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_reconcile_interval = 3600
+            adapter.reconcile_reward_redemptions = Mock(return_value={"checked": 1})
+            adapter.recover_overflowed_reward_redemptions = Mock(return_value={
+                "reason": "completed", "partial": False,
+            })
+            def pending():
+                adapter._redemption_reconcile_stop.set()
+                return {"retried": 0, "pending": -1, "reason": "completed"}
+            adapter.retry_pending_eventsub_deliveries = Mock(side_effect=pending)
+
+            adapter._redemption_reconciliation_loop()
+
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "stopping")
+            self.assertEqual(health["consecutive_failures"], 1)
+            self.assertEqual(health["last_result"]["recovery_issues"], [
+                "pending_delivery_recovery",
+            ])
+
     def test_successful_helix_scan_still_degrades_health_for_partial_recovery(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")

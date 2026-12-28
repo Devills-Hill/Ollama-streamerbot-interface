@@ -1,3 +1,9 @@
+## 2026-12-28 — Strict pending EventSub delivery recovery accounting
+
+- The supervised reconciliation worker now treats missing, boolean, negative or malformed pending/retried counters as a failed recovery result instead of silently reporting healthy.
+- A delivery batch is healthy only when it returns an allowlisted completion reason, valid non-negative integer counters and zero remaining pending admissions.
+- Added a focused regression test for malformed negative backlog accounting. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Final Twitch history flush on shutdown
 
 - Fixed a shutdown durability gap: the final persistence attempt now bypasses the normal five-second retry backoff, so a transient write failure shortly before shutdown does not suppress the last flush.
