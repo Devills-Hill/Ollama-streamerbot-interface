@@ -1,3 +1,7 @@
+## 2026-12-28 — Cover reconciliation thread-start rollback
+
+- Added focused regression coverage for operating-system/thread-runtime failure during reconciliation worker startup. The test verifies the adapter does not retain a phantom worker reference, leaves the stop signal set, and returns health to a terminal stopped state. Existing runtime rollback was already present; this milestone closes its missing test coverage. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Isolate reconciliation observer payloads from health state
 
 - Reconciliation health now stores a deep-copied result snapshot and status observers receive a separate deep copy. A callback can no longer mutate nested recovery summaries or issue lists retained in internal health state.
