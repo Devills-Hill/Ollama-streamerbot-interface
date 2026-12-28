@@ -1,3 +1,7 @@
+## 2026-12-28 — Reject boolean membership schema versions
+
+- Tightened membership-store startup validation to require an exact integer schema version; JSON `true` no longer passes as version `1` through Python's boolean/integer equality. Added a corrupt-store regression. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Enforce membership revisions on no-op mutations
 
 - Membership add/remove/rename/delete/clear operations now validate the caller's expected revision before returning a no-op result. Stale clients can no longer mistake an unchanged duplicate/not-found/already-named/empty result for a successful check against the current state. Added focused regression coverage. Tests added, not executed in this remote editing session.
