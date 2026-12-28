@@ -140,7 +140,7 @@ class NativeDispatchService:
         self._profile_diagnostics: dict[str, dict[str, Any]] = {}
         # One-shot operator recovery grants are held only in memory and only
         # for deliveries proven to have failed before the handler boundary.
-        self._safe_retry_grants: dict[str, tuple[str, str, float, dict[str, Any], dict[str, Any]]] = {}
+        self._safe_retry_grants: dict[str, tuple[str, str, float, dict[str, Any], dict[str, Any], str]] = {}
         self._worker_error_count = 0
         self._worker_last_error_type: str | None = None
         self._worker_last_error_at: float | None = None
