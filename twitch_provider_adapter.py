@@ -2405,11 +2405,23 @@ class NativeTwitchProviderAdapter:
         return token
 
     def capabilities(self) -> list[Capability]:
-        connected = self.is_connected
-        broadcaster_subscription_state = (
-            getattr(self._websocket, "broadcaster_subscriptions_status", "not_configured")
-            if self._websocket is not None else "not_configured"
+        required_chat_status = (
+            getattr(self._websocket, "required_subscription_status", {})
+            if self._websocket is not None else {}
         )
+        required_chat_state = (
+            required_chat_status.get("status")
+            if isinstance(required_chat_status, dict) else None
+        )
+        if required_chat_state == "enabled":
+            chat_receive_state = "supported"
+            chat_receive_reason = "The required Twitch chat EventSub subscription is active."
+        elif required_chat_state == "unavailable":
+            chat_receive_state = "unsupported"
+            chat_receive_reason = "The required Twitch chat EventSub subscription is unavailable; inspect Twitch authorization and retry subscription recovery."
+        else:
+            chat_receive_state = "unknown"
+            chat_receive_reason = "The required Twitch chat EventSub subscription has not been confirmed."
         optional_status = (
             getattr(self._websocket, "optional_subscription_status", {})
             if self._websocket is not None else {}
@@ -2449,7 +2461,7 @@ class NativeTwitchProviderAdapter:
         )
 
         return [
-            Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
+            Capability("chat.receive", chat_receive_state, chat_receive_reason),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
             Capability("chat.reply", "supported", "Helix Send Chat Message replies to the verified triggering chat message ID."),
             Capability("chat.notifications", subscription_capability("chat_notifications"), "Structured Twitch chat notices are subscribed separately; Shared Chat raid notices become raid events, not AI chat input."),
