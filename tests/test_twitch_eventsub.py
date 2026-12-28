@@ -4395,6 +4395,8 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
     def test_history_persist_closes_temp_descriptor_when_chmod_fails(self):
         import os
         import tempfile
+        if not hasattr(os, "fchmod"):
+            self.skipTest("file descriptor chmod is not supported")
         from pathlib import Path
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as directory:
