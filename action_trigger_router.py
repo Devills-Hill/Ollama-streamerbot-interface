@@ -590,20 +590,26 @@ class NativeActionTriggerRouter:
                         "userLogin": notice_data.get("recipient_user_login"),
                         "userName": notice_data.get("recipient_user_name"),
                     } if isinstance(notice_data, Mapping) else {}
-                recipient_identity = recipient_data.get("identity")
                 recipient_id = recipient_data.get("userId")
                 recipient_login = recipient_data.get("userLogin")
                 recipient_name = recipient_data.get("userName")
                 if "recipient_user_id" in config and (
-                        not _is_twitch_user_id(recipient_id)
+                        not _is_twitch_user_id(config["recipient_user_id"])
+                        or not _is_twitch_user_id(recipient_id)
                         or recipient_id != config["recipient_user_id"]):
                     return False
                 if "recipient_user_login" in config and (
-                        not isinstance(recipient_login, str)
+                        not isinstance(config["recipient_user_login"], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["recipient_user_login"], flags=re.ASCII)
+                        or not isinstance(recipient_login, str)
                         or recipient_login.casefold() != config["recipient_user_login"].casefold()):
                     return False
                 if "recipient_user_name" in config and (
-                        not isinstance(recipient_name, str)
+                        not isinstance(config["recipient_user_name"], str)
+                        or not config["recipient_user_name"].strip()
+                        or len(config["recipient_user_name"]) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in config["recipient_user_name"])
+                        or not isinstance(recipient_name, str)
                         or recipient_name.casefold() != config["recipient_user_name"].casefold()):
                     return False
             if "user_name" in config:
