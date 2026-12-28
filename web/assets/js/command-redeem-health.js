@@ -97,6 +97,8 @@ window.LocalCastCommandRedeemHealth = (() => {
        ["command", "redeem"].includes(profile.kind) &&
        typeof profile.profile_id === "string" && profile.profile_id.length <= 200 &&
        typeof profile.last_outcome === "string" && profile.last_outcome.length <= 80 &&
+       (profile.last_seen_at === null ||
+        (typeof profile.last_seen_at === "number" && Number.isFinite(profile.last_seen_at))) &&
        (profile.last_outcome_guidance === undefined ||
         (typeof profile.last_outcome_guidance === "string" && profile.last_outcome_guidance.length <= 500)) &&
        ["admitted", "dispatched", "output_blocked", "suppressed", "failed"]
