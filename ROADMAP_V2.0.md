@@ -5838,3 +5838,8 @@
 - A successfully authorized broadcaster's numeric Twitch user ID is now persisted automatically when the configured channel ID is empty or still matches the previous saved value.
 - The update uses a compare-and-set settings write for only `twitch_broadcaster_user_id`, preserving unrelated unsaved connection edits and preventing stale settings from being overwritten.
 - Updated dashboard asset cache key. JavaScript syntax and browser/OAuth verification were not run in this remote editing session.
+
+
+### Native provider settings-save audit repair
+- The settings bulk/reset audit writer now accepts bounded arrays containing only known safe setting keys, matching the metadata emitted by the settings endpoints. This prevents a committed settings write from being misreported as failed when audit validation rejects `changed_keys`/`reset_keys`.
+- Added focused regression tests for valid provider-setting audit metadata and rejection of unknown/oversized key arrays. Tests added; not executed in this remote GitHub editing session.
