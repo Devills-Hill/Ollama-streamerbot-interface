@@ -5055,3 +5055,4 @@
 - Added service-level tests for successful mapping, no campaign, and broadcaster mismatch. Tests added, not executed.
 - Fixed the malformed newline separator in event-reaction owner guidance, another import-time syntax blocker in the headless runtime.
 - Repaired malformed multiline prompt literals across event reactions, proactive context, and viewer conversation assembly; source scan found no remaining quote-only multiline fragments in `headless_runtime.py`.
+- Fixed the remaining malformed viewer-guidance separator in the headless runtime; recovery outbox validation remains under investigation.
