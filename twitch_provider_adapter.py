@@ -2256,8 +2256,6 @@ class NativeTwitchProviderAdapter:
                         redemption_ids[(offset + index) % len(redemption_ids)]
                         for index in range(batch_count)
                     ]
-                    self._redemption_reconcile_item_cursors[reward_id] = (
-                        offset + len(batch)) % len(redemption_ids)
                     grouped = {reward_id: batch}
                 else:
                     grouped = {}
@@ -2269,6 +2267,12 @@ class NativeTwitchProviderAdapter:
                     next_offset=(offset + len(selected_ids)) % len(redemption_ids),
                     last_reward_id=selected_reward_id,
                 )
+                # Publish the in-memory reservation only after its durable
+                # checkpoint commits. A storage failure must leave selection
+                # state untouched so the next attempt cannot skip this batch.
+                with self._redemption_reconcile_lock:
+                    self._redemption_reconcile_item_cursors[selected_reward_id] = (
+                        offset + len(selected_ids)) % len(redemption_ids)
         result = {
             "checked": 0, "reconciled": 0, "refreshed": 0, "unchanged": 0,
             "stale_ignored": 0, "unordered": 0,
