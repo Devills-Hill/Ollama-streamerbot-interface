@@ -2055,6 +2055,7 @@ class NativeTwitchProviderAdapter:
                 ),
                 "storage_pending": notifications.get("storage_pending") is True,
             },
+            "redemption_delivery_recovery": self.redemption_delivery_recovery_health(),
         }
 
     def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False) -> dict[str, object]:
