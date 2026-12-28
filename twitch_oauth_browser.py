@@ -10,7 +10,7 @@ import http.cookies
 import ipaddress
 import re
 import secrets
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 SESSION_COOKIE_NAME = "twitch_oauth_session"
 SESSION_COOKIE_PATH = "/api/v1/twitch/oauth"
@@ -91,6 +91,33 @@ def read_session_binding(cookie_headers: object) -> str:
     if SESSION_COOKIE_NAME not in parsed:
         raise TwitchOAuthBrowserError("Twitch OAuth browser session is missing or invalid.")
     return validate_session_binding(parsed[SESSION_COOKIE_NAME].value)
+
+
+def resolve_redirect_uri(configured: object, origin: object) -> str:
+    """Use configured callback, or infer a localhost callback for a local dashboard."""
+    if isinstance(configured, str) and configured.strip():
+        return validate_redirect_uri(configured.strip())
+    if not isinstance(origin, str) or len(origin) > 512:
+        raise TwitchOAuthBrowserError("Twitch OAuth callback is not configured. Open the dashboard on the Docker host using http://localhost:8000.")
+    try:
+        parsed = urlsplit(origin)
+        hostname = (parsed.hostname or "").rstrip(".").casefold()
+        port = parsed.port
+    except ValueError:
+        raise TwitchOAuthBrowserError("Twitch OAuth dashboard origin is invalid.") from None
+    if (parsed.scheme != "http" or not hostname or parsed.username or parsed.password
+            or parsed.path not in {"", "/"} or parsed.query or parsed.fragment
+            or (port is not None and not 1 <= port <= 65535)):
+        raise TwitchOAuthBrowserError("Automatic Twitch OAuth requires the dashboard to be opened at http://localhost:8000 on the Docker host.")
+    try:
+        address = ipaddress.ip_address(hostname)
+        is_loopback = address.is_loopback
+    except ValueError:
+        is_loopback = hostname == "localhost"
+    if not is_loopback:
+        raise TwitchOAuthBrowserError("Automatic Twitch OAuth only works when this browser opens the dashboard on the Docker host at localhost. For another device, configure a supported HTTPS callback or use the dashboard on the Docker host.")
+    netloc = parsed.netloc
+    return validate_redirect_uri(urlunsplit(("http", netloc, "/api/v1/twitch/oauth/callback", "", "")))
 
 
 def validate_redirect_uri(value: object) -> str:
