@@ -1,3 +1,10 @@
+## 2026-12-28 — Guard reward create/update against stale editor state
+
+- Native Twitch reward create/update now capture and validate the editor generation, broadcaster and selected reward before applying asynchronous results.
+- Late responses from a previous editor selection cannot clear the current draft or overwrite the selected reward.
+- Successful API responses must include a reward object matching the full requested configuration before the UI reports success; otherwise the operation enters catalog reconciliation.
+- Editor controls are locked during writes and restored afterward. No browser test runner executed.
+
 ## 2026-12-28 — Guard reward deletion against account/selection changes
 
 - Native reward deletion now captures the editor generation, broadcaster and reward identity before the write.
