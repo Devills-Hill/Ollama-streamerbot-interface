@@ -278,25 +278,37 @@ function initNativeRewardEditor(){
  remove.onclick=async()=>{
   if(busy||!nativeBroadcasterId||!nativeRewardId)return;
   const rewardId=nativeRewardId,rewardTitle=title.value,broadcasterId=nativeBroadcasterId;
+  const editorToken=rewardEditorToken;
   if(!confirm("Permanently delete the selected app-managed Twitch reward '"+rewardTitle+"'? This cannot be undone."))return;
   busy=true;remove.disabled=true;state.textContent="Waiting for Twitch deletion confirmation…";
+  const editorIsCurrent=()=>editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId&&nativeRewardId===rewardId;
   try{
    await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify({action:"delete",reward_id:rewardId})});
-   rewardDraftDirty=false;nativeRewardId="";await load(true);
-   if(nativeBroadcasterId===broadcasterId){setFields(null,true);state.textContent="Deleted Twitch reward "+rewardTitle+".";}
+   if(!editorIsCurrent())return;
+   await load(true);
+   if(editorIsCurrent()){
+    rewardDraftDirty=false;nativeRewardId="";
+    setFields(null,true);state.textContent="Deleted Twitch reward "+rewardTitle+".";
+   }
   }catch(error){
-   if(broadcasterId===nativeBroadcasterId){
+   if(editorIsCurrent()){
     state.textContent="Deletion acknowledgement was not confirmed. Checking Twitch's reward catalog…";
     try{
      await load(true);
-     if(broadcasterId!==nativeBroadcasterId)return;
+     if(!editorIsCurrent())return;
      const remaining=redeems.find(item=>item.id===rewardId);
      if(remaining){setFields(remaining,true);state.textContent="Twitch still lists this reward. It was not confirmed deleted; review its current state before retrying. "+error.message;}
-     else{setFields(null,true);state.textContent="Twitch no longer lists reward "+rewardTitle+". Deletion is confirmed despite the missing acknowledgement.";}
-    }catch(recoveryError){state.textContent="Reward deletion outcome remains unknown; catalog verification failed. Do not retry blindly. "+recoveryError.message;}
+     else{nativeRewardId="";rewardDraftDirty=false;setFields(null,true);state.textContent="Twitch no longer lists reward "+rewardTitle+". Deletion is confirmed despite the missing acknowledgement.";}
+    }catch(recoveryError){
+     if(editorIsCurrent())state.textContent="Reward deletion outcome remains unknown; catalog verification failed. Do not retry blindly. "+recoveryError.message;
+    }
    }
   }
-  finally{busy=false;create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;remove.disabled=!nativeBroadcasterId||!nativeRewardId;}
+  finally{
+   busy=false;
+   create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;
+   remove.disabled=!nativeBroadcasterId||!nativeRewardId;
+  }
  };
  section._setReward=setFields;
  section._canLeave=()=>{if(!rewardDraftDirty)return true;if(!confirm("Discard unsaved Twitch reward changes?"))return false;rewardDraftDirty=false;return true;};
