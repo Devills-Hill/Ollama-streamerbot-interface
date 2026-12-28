@@ -5087,3 +5087,8 @@
 ### Runtime import repair
 - Repaired the malformed blocked-term moderation validation/authorization branch in `twitch_moderation.py`; moderator identity is now resolved and validated before the API request.
 - Static scan of the same file found no further instances of the malformed adjacent return-string pattern. Runtime import still requires host verification.
+
+
+### Backend image packaging repair
+- Added the existing `twitch_redemption_status.py` runtime module to the Dockerfile's explicit application-file copy list. The source module and focused tests were already present; the container image had omitted it, causing chatbot import failure.
+- Host rebuild is required to verify the runtime import and continue startup validation.
