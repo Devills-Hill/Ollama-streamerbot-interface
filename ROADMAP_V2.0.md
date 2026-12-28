@@ -1,3 +1,7 @@
+## 2026-12-28 — Atomic online/offline lifecycle updates
+
+- Stream online/offline handlers now acquire their timestamp before mutating runtime state. Clock failures leave stream flags, source, detail, timestamp, and revision untouched. Added regression coverage for both lifecycle routes; tests not executed.
+
 ## 2026-12-28 — Strict Twitch reconnect generation validation
 
 - Stream reconciliation now accepts only non-negative exact integer connection generations (excluding booleans, floats, strings, and null) before touching credentials or network state. Added fail-closed regression coverage; tests not executed.
