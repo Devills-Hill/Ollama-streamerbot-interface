@@ -28,7 +28,7 @@ from action_history import ActionExecutionHistoryStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError, QueueFullError
 from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
-from execution_variables import interpolate_template, VariableLookup
+from execution_variables import ExecutionArgumentStack, ExecutionVariableScope, interpolate_template, VariableLookup
 from action_timer_scheduler import NativeActionTimerScheduler
 from action_file_tail_scheduler import NativeActionFileTailScheduler
 from action_file_watcher_scheduler import NativeActionFileWatcherScheduler
@@ -4287,7 +4287,14 @@ class NativeActionService:
         # Give every queued job independent argument, variable and metadata scopes.
         # Sharing the caller's context lets concurrent submissions overwrite runtime
         # callbacks/random state and leak mutations between invocations.
-        frozen_context = context.child() if context is not None else ExecutionContext()
+        frozen_context = (
+            ExecutionContext(
+                arguments=ExecutionArgumentStack(context.arguments.snapshot()),
+                variables=ExecutionVariableScope(context.variables.snapshot()),
+                metadata=dict(context.metadata),
+            )
+            if context is not None else ExecutionContext()
+        )
         if not isinstance(frozen_context, ExecutionContext):
             raise ValueError("A valid execution context is required.")
 
