@@ -7096,3 +7096,38 @@ class NativeTwitchAutoModIdentityValidationTests(unittest.TestCase):
             self.assertEqual(result["pending"], 3)
             self.assertEqual(result["reason"], "session_not_ready")
 \n
+
+    def test_eventsub_recovery_drains_multiple_bounded_batches(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            class BatchedWebSocket:
+                def __init__(self):
+                    self.results = iter([
+                        {"retried": 8, "pending": 11, "reason": "batch_limit"},
+                        {"retried": 8, "pending": 3, "reason": "batch_limit"},
+                        {"retried": 3, "pending": 0, "reason": "completed"},
+                    ])
+                def retry_pending_notification_admissions(self):
+                    return next(self.results)
+            adapter._websocket = BatchedWebSocket()
+
+            result = adapter.retry_pending_eventsub_deliveries()
+
+            self.assertEqual(result, {"retried": 19, "pending": 0, "reason": "drained"})
+
+    def test_eventsub_recovery_stops_on_backpressure_without_spinning(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            socket = Mock()
+            socket.retry_pending_notification_admissions.return_value = {
+                "retried": 0, "pending": 5, "reason": "backpressured",
+            }
+            adapter._websocket = socket
+
+            result = adapter.retry_pending_eventsub_deliveries()
+
+            self.assertEqual(result, {
+                "retried": 0, "pending": 5, "reason": "backpressured",
+            })
+            socket.retry_pending_notification_admissions.assert_called_once_with()
+
