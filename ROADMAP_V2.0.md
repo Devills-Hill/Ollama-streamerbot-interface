@@ -4102,3 +4102,10 @@
 
 - Updated required-chat retry tests to use complete type/version/condition/transport specifications, ensuring the retry scheduler and confirmation paths are actually exercised rather than returning early on incomplete fixtures.
 - Test fixtures updated; suite not executed.
+
+
+## 2026-12-28 — Strict retry metadata parsing
+
+- EventSub retry counters now accept only plain integer values; booleans, floats, strings and custom mappings cannot be coerced into retry counts.
+- Retry deadlines now require plain finite numeric values and plain dictionary state. Malformed metadata remains safely due rather than executing custom mapping hooks or silently coercing types.
+- Added focused regression tests for hostile mappings, booleans, strings, non-finite values and deadline boundaries. Tests not executed.
