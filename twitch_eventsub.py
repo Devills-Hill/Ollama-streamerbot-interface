@@ -5452,17 +5452,32 @@ class TwitchEventSubWebSocketClient:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
                     return
-                self.required_subscription_status = {
-                    "status": "unavailable", "reason": type(exc).__name__,
-                }
-                self._required_chat_retry_state = {
-                    "attempts": attempts,
-                    "next_retry_at": completed_at + delay if attempts < 5 else 0.0,
-                    "status": "scheduled" if attempts < 5 else "exhausted",
-                }
-                self._required_chat_recovery_history.append(recovery_record)
-                if len(self._required_chat_recovery_history) > 32:
-                    del self._required_chat_recovery_history[:-32]
+                # A stop can race with the provider's ordinary failure path
+                # after the earlier ownership check. Re-check under the same
+                # lock used to publish retry state so shutdown cannot be
+                # overwritten by a newly scheduled retry.
+                if self._stop.is_set():
+                    self._required_chat_retry_state = {
+                        **retry, "status": "stopped", "next_retry_at": 0.0,
+                    }
+                    stopping = True
+                else:
+                    stopping = False
+                    self.required_subscription_status = {
+                        "status": "unavailable", "reason": type(exc).__name__,
+                    }
+                    self._required_chat_retry_state = {
+                        "attempts": attempts,
+                        "next_retry_at": completed_at + delay if attempts < 5 else 0.0,
+                        "status": "scheduled" if attempts < 5 else "exhausted",
+                    }
+                    self._required_chat_recovery_history.append(recovery_record)
+                    if len(self._required_chat_recovery_history) > 32:
+                        del self._required_chat_recovery_history[:-32]
+            if stopping:
+                raise TwitchEventSubShutdownError(
+                    "EventSub required chat recovery stopped."
+                ) from exc
 
     def _retry_unavailable_optional_subscriptions(self, max_families=1):
         """Repair due optional contracts with single-flight, session ownership."""
