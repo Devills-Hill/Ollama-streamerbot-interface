@@ -68,9 +68,12 @@ class MembershipGroupStore:
             except OSError: pass
             raise
 
-    def _commit(self,state,expected_revision):
+    def _check_revision(self,expected_revision):
         if expected_revision is not None and (type(expected_revision) is not int or expected_revision!=self._state["revision"]):
             raise ValueError("membership revision conflict")
+
+    def _commit(self,state,expected_revision):
+        self._check_revision(expected_revision)
         state["revision"]=self._state["revision"]+1
         self._save(state); self._state=state
         return state["revision"]
@@ -100,6 +103,7 @@ class MembershipGroupStore:
         ident=_identity(provider,platform,account_id,user_id); key=":".join(ident)
         labels={f:(_value(v,f) if v is not None else None) for f,v in (("login",login),("display_name",display_name))}
         with self._lock:
+            self._check_revision(expected_revision)
             s=self.snapshot(); g=s["groups"].get(group_id)
             if g is None: raise KeyError("membership group not found")
             if key in g["members"]: return "exists"
@@ -115,6 +119,7 @@ class MembershipGroupStore:
             account_id=member.get("account_id"); user_id=member.get("user_id")
         key=":".join(_identity(provider,platform,account_id,user_id))
         with self._lock:
+            self._check_revision(expected_revision)
             s=self.snapshot(); g=s["groups"].get(group_id)
             if g is None: raise KeyError("membership group not found")
             if key not in g["members"]: return "not_found"
@@ -139,6 +144,7 @@ class MembershipGroupStore:
     def rename_group(self,group_id,name,*,expected_revision=None):
         name=_value(name,"group name")
         with self._lock:
+            self._check_revision(expected_revision)
             s=self.snapshot(); group=s["groups"].get(group_id)
             if group is None: raise KeyError("membership group not found")
             if any(gid!=group_id and item["name"].casefold()==name.casefold()
@@ -151,6 +157,7 @@ class MembershipGroupStore:
 
     def delete_group(self,group_id,*,expected_revision=None):
         with self._lock:
+            self._check_revision(expected_revision)
             s=self.snapshot()
             if group_id not in s["groups"]: raise KeyError("membership group not found")
             del s["groups"][group_id]; self._commit(s,expected_revision)
@@ -158,6 +165,7 @@ class MembershipGroupStore:
 
     def clear_members(self,group_id,*,expected_revision=None):
         with self._lock:
+            self._check_revision(expected_revision)
             s=self.snapshot(); group=s["groups"].get(group_id)
             if group is None: raise KeyError("membership group not found")
             removed=len(group["members"])
