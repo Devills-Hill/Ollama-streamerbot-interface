@@ -1,3 +1,7 @@
+## 2026-12-28 — Persist Twitch subscription notice participant filters
+
+- Closed the same config/editor gap for Chat Notification triggers: tier, gift/upgrade flags, upgrade type, subscriber identity and gifter identity can now be saved and validated. Runtime matching already resolves subscriber and gifter from Twitch's structured notice payload; the editor now exposes the corresponding ID/login controls. Added validation and role-separation tests; not yet executed.
+
 ## 2026-12-28 — Complete Twitch subscription recipient and gifter filters
 
 - Made the Subscription trigger's recipient/subscriber/gifter identity filters persistable and validated, rather than only being recognized by the runtime router. Added editor fields for recipient and gifter ID/login, and ensured explicit normalized gifter identity takes precedence over generic user identity on gift-batch events. Gift-batch counts remain sourced from `channel.subscription.gift.total`; recipients are matched only when the event actually carries their identity. Focused tests added; not yet executed.
