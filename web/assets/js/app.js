@@ -6353,10 +6353,11 @@ void initialiseDashboardAccess();
   menu.append(header,search);
   const groups=new Map();
   const categoryFor=option=>{
-   const label=option.textContent.trim(),value=option.value;
-   if(label.includes(" · "))return label.split(" · ",1)[0].trim();
+   const declared=option.dataset?.category;
+   if(typeof declared==="string"&&declared.trim())return declared.trim();
+   const value=option.value;
    const prefix=value.split(/[._-]/)[0];
-   const known={channel:"Twitch",chat:"Twitch",stream:"Twitch",twitch:"Twitch",automod:"Twitch",obs:"OBS",file:"Files",folder:"Files",timer:"Timers",quote:"Quotes",global:"Variables",user:"Variables",logic:"Logic",queue:"Queues",condition:"Logic",core:"Core",custom:"Custom",manual:"General"};
+   const known={channel:"Twitch",chat:"Twitch",stream:"Twitch",twitch:"Twitch",automod:"Twitch",moderation:"Twitch",obs:"OBS",file:"Files",folder:"Files",timer:"Timers",quote:"Quotes",global:"Variables",user:"Variables",logic:"Logic",queue:"Queues",condition:"Logic",core:"Core",custom:"Custom",manual:"General"};
    return known[prefix]||"General";
   };
   options.forEach(option=>{const category=categoryFor(option);if(!groups.has(category))groups.set(category,[]);groups.get(category).push(option)});
@@ -8594,7 +8595,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   category.value=selectedCategory;
   const filtered=state.triggerCatalogue.filter(item=>(!selectedCategory||item.category===selectedCategory)&&(!query||[item.name,item.type,item.category,item.description].join(" ").toLocaleLowerCase().includes(query)));
   picker.replaceChildren();
-  filtered.forEach(item=>{const option=make("option",item.name+" · "+item.status.replaceAll("_"," "));option.value=item.type;option.title=item.description;picker.append(option)});
+  filtered.forEach(item=>{const option=make("option",item.name+" · "+item.status.replaceAll("_"," "));option.value=item.type;option.title=item.description;option.dataset.category=item.category;picker.append(option)});
   if(filtered.some(item=>item.type===previous))picker.value=previous;
   else if(filtered.length)picker.selectedIndex=0;
   const selected=state.triggerCatalogue.find(item=>item.type===picker.value);
