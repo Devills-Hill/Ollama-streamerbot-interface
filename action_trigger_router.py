@@ -4189,6 +4189,12 @@ class NativeActionTriggerRouter:
                             "userName": login if isinstance(login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", login, flags=re.ASCII) else None,
                         })
                     if event.event_type in {"automod.message.hold", "automod.message.update"}:
+                        moderation_context["automodMessageHeld"] = (
+                            event.event_type == "automod.message.hold"
+                        )
+                        moderation_context["automodMessageUpdated"] = (
+                            event.event_type == "automod.message.update"
+                        )
                         category = event.data.get("category")
                         level = event.data.get("level")
                         status = event.data.get("status")
@@ -4213,6 +4219,9 @@ class NativeActionTriggerRouter:
                             moderation_context["automodHeldAt"] = held_at
                         if status in {"approved", "denied", "invalid"}:
                             moderation_context["automodDecision"] = status
+                            moderation_context["automodApproved"] = status == "approved"
+                            moderation_context["automodDenied"] = status == "denied"
+                            moderation_context["automodInvalid"] = status == "invalid"
                     if event.event_type == "channel.suspicious_user.update":
                         status = event.data.get("low_trust_status")
                         if isinstance(status, str) and status in {"none", "low_trust", "restricted"}:
