@@ -9981,3 +9981,32 @@ class NativeTwitchChatFilterContextTests(unittest.TestCase):
         self.assertEqual(arguments["command"], "!song")
         self.assertEqual(arguments["arguments"], "play Daft Punk")
         self.assertEqual(arguments["argumentTokens"], ["play", "Daft", "Punk"])
+
+class NativeTwitchFirstMessageEventSubTests(unittest.TestCase):
+    def test_chatter_is_first_time_matches_first_message_trigger_filter(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="first-time-chat-1",
+            data={"message": "hello", "user_id": "200",
+                  "chatter_is_first_time": True},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("first-time", "chat.message",
+                   config={"first_message": True}),
+        ])
+        self.assertEqual(len(matches), 1)
+        self.assertIs(matches[0][1].arguments.snapshot()["firstMessage"], True)
+
+    def test_explicit_legacy_first_message_value_takes_precedence(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="first-time-chat-2",
+            data={"message": "hello", "user_id": "200",
+                  "first_message": False, "chatter_is_first_time": True},
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("not-first", "chat.message",
+                   config={"first_message": True}),
+        ]), [])
