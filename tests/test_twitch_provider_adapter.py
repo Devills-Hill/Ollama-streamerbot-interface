@@ -1552,6 +1552,25 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertIsNone(adapter._redemption_status_store.get(
                 "123", "not-admitted"))
 
+    def test_runtime_health_exposes_only_bounded_subscription_recovery_state(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {},
+                "subscription_inventory": {"unavailable": 3},
+                "required_subscription_status": {"status": "unavailable", "reason": "sensitive"},
+                "retry_scheduler": {"optional_queued": 2, "required_status": "blocked"},
+            }
+            health = adapter.runtime_health()
+            self.assertEqual(health["subscription_recovery"], {
+                "required_chat_status": "unavailable",
+                "optional_unavailable": 3,
+                "optional_retry_queued": 2,
+                "required_retry_status": "blocked",
+            })
+            self.assertNotIn("sensitive", str(health["subscription_recovery"]))
+
     def test_runtime_health_exposes_bounded_recovery_summary(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")

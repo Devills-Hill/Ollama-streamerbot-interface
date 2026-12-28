@@ -1320,6 +1320,18 @@ class NativeTwitchProviderAdapter:
         notifications = snapshot.get("notifications")
         if not isinstance(notifications, dict):
             notifications = {}
+        inventory = snapshot.get("subscription_inventory")
+        if not isinstance(inventory, dict):
+            inventory = {}
+        required_status = snapshot.get("required_subscription_status")
+        if not isinstance(required_status, dict):
+            required_status = {}
+        retry_scheduler = snapshot.get("retry_scheduler")
+        if not isinstance(retry_scheduler, dict):
+            retry_scheduler = {}
+
+        def bounded_count(value: object, maximum: int = 100_000) -> int:
+            return value if type(value) is int and 0 <= value <= maximum else 0
 
         def count(name: str, maximum: int = 1_000_000_000) -> int:
             value = notifications.get(name)
@@ -1351,6 +1363,22 @@ class NativeTwitchProviderAdapter:
                 "last_successful_run": reconciliation.get("last_successful_run"),
                 "next_run_at": reconciliation.get("next_run_at"),
                 "consecutive_failures": reconciliation.get("consecutive_failures", 0),
+            },
+            "subscription_recovery": {
+                "required_chat_status": (
+                    required_status.get("status")
+                    if required_status.get("status") in {"enabled", "unavailable"}
+                    else "unknown"
+                ),
+                "optional_unavailable": bounded_count(inventory.get("unavailable")),
+                "optional_retry_queued": bounded_count(retry_scheduler.get("optional_queued")),
+                "required_retry_status": (
+                    retry_scheduler.get("required_status")
+                    if retry_scheduler.get("required_status") in {
+                        "idle", "scheduled", "manual_pending", "running",
+                        "blocked", "exhausted", "stopped",
+                    } else "unknown"
+                ),
             },
             "notification_admission": {
                 "admitted": count("admitted"),

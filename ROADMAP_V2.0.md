@@ -1,3 +1,9 @@
+## 2026-12-28 — Twitch recovery controls reflect actual subscription state
+
+- Runtime health now exposes a small, allowlisted subscription recovery summary: required chat state, count of unavailable optional subscriptions, queued optional retries and required-chat retry state. Raw provider error/reason strings are not forwarded.
+- Dashboard renders only the recovery actions that are currently applicable; it no longer offers manual retry buttons when no matching subscription is unavailable.
+- Added focused adapter health coverage and bumped the dashboard asset version. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Twitch dashboard subscription recovery controls
 
 - Fixed the dashboard health validator dropping the newly added recovery summary before rendering, so degraded-state details now actually reach the UI.

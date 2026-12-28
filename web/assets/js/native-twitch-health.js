@@ -50,7 +50,10 @@ window.LocalCastTwitchHealth = (() => {
    row.append(name, detail);
    fragment.appendChild(row);
   });
-  if (typeof api === "function") {
+  const subscriptionRecovery = health.subscription_recovery || {};
+  if (typeof api === "function" &&
+      (subscriptionRecovery.optional_unavailable > 0 ||
+       subscriptionRecovery.required_chat_status === "unavailable")) {
    const controls = document.createElement("div");
    controls.className = "dashboard-twitch-recovery-controls";
    const statusMessage = document.createElement("p");
@@ -90,8 +93,10 @@ window.LocalCastTwitchHealth = (() => {
     });
     controls.appendChild(button);
    };
-   addRecoveryButton("Retry unavailable optional subscriptions", {});
-   addRecoveryButton("Retry required chat subscription", { required_chat: true });
+   if (subscriptionRecovery.optional_unavailable > 0)
+    addRecoveryButton("Retry unavailable optional subscriptions", {});
+   if (subscriptionRecovery.required_chat_status === "unavailable")
+    addRecoveryButton("Retry required chat subscription", { required_chat: true });
    controls.appendChild(statusMessage);
    fragment.appendChild(controls);
   }
@@ -119,6 +124,13 @@ window.LocalCastTwitchHealth = (() => {
   const transport = health.transport;
   const reconciliation = health.redemption_reconciliation;
   const admission = health.notification_admission;
+  const subscriptionRecovery = health.subscription_recovery;
+  if (subscriptionRecovery !== undefined && (!subscriptionRecovery ||
+      typeof subscriptionRecovery !== "object" ||
+      !["enabled", "unavailable", "unknown"].includes(subscriptionRecovery.required_chat_status) ||
+      count(subscriptionRecovery.optional_unavailable) === null ||
+      count(subscriptionRecovery.optional_retry_queued) === null ||
+      !["idle", "scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped", "unknown"].includes(subscriptionRecovery.required_retry_status))) return null;
   const recovery = health.recovery_summary;
   if (recovery !== undefined && (!recovery || typeof recovery !== "object" ||
       !["healthy", "degraded", "stopping", "stopped", "unavailable"].includes(recovery.state) ||
@@ -130,7 +142,7 @@ window.LocalCastTwitchHealth = (() => {
   const keys = ["admitted", "rejected", "callback_errors", "pending_admissions", "pending_admission_overflow"];
   if (!keys.every(key => count(admission[key]) !== null) ||
       count(reconciliation.consecutive_failures) === null) return null;
-  return { transport, reconciliation, admission, recovery_summary: recovery };
+  return { transport, reconciliation, admission, recovery_summary: recovery, subscription_recovery: subscriptionRecovery };
  }
  async function refresh(api) {
   if (inFlight || Date.now() - lastRefresh < refreshIntervalMs) return;
