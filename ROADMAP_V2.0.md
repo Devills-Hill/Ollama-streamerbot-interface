@@ -4691,3 +4691,10 @@
 - Raid normalization now rejects a source broadcaster equal to the receiving channel, preventing an impossible self-targeted raid from entering native Actions.
 - Added regression coverage proving source broadcaster identity is attached only when the normalized actor ID matches the source broadcaster, with account scope preserved.
 - Added rejection coverage for actor mismatch and self-targeted raids. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch subscription lifecycle replay deduplication
+
+- Added an action-service regression proving a repeated provider delivery identity is claimed once even if a replay is presented under a different normalized subscription lifecycle alias.
+- The assertion covers the durable queue boundary: the first event is admitted and the replay alias creates no second job. Delivery identity remains scoped to provider, platform, account, and provider-issued delivery ID rather than event label or timestamp.
+- Test added, not executed.
