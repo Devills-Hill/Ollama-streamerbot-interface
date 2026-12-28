@@ -910,9 +910,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "A previous provider transport has not shut down; retry Stop before starting again."
             )
         settings = self.settings_provider()
-        if settings.get("provider_mode", "compatibility") == "native_twitch":
-            self._start_native_twitch_locked(settings)
-            return
+        # Native Twitch is the only core provider in V2.0.
+        self._start_native_twitch_locked(settings)
+        return
         self.native_action_service.start(timer_safety_check=lambda: self._native_action_safety_check(self.session_generation))
         streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
         streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
@@ -1669,7 +1669,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.stream_state_checked_at = ""
                     self._stream_state_revision += 1
                 if self.stream_state == "unknown":
-                    self.stream_state_detail = "OBS status is not configured; waiting for Streamer.bot StreamOnline/StreamOffline."
+                    self.stream_state_detail = "OBS status is not configured; configure OBS WebSocket to reconcile stream state."
             return
         with self._lock:
             self._obs_reconcile_revision += 1
@@ -1688,7 +1688,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     source = "obs_websocket"
                 except Exception as exc:
                     state = None
-                    detail = f"OBS status unavailable ({type(exc).__name__}); waiting for Streamer.bot lifecycle events."
+                    detail = f"OBS status unavailable ({type(exc).__name__}); check the direct OBS WebSocket connection."
                     source = "none"
                 with self._lock:
                     if (connection_generation != self._connection_generation
