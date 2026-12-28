@@ -42,6 +42,30 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(invalid)
 
+    def test_subscription_trigger_validates_recipient_and_gifter_identity_filters(self):
+        item = sample_action()
+        item["triggers"] = [{
+            "id": "gift", "type": "channel.subscription", "enabled": True,
+            "config": {"recipient_user_id": "12345",
+                       "recipient_user_login": "recipient",
+                       "subscriber_user_name": "Subscriber",
+                       "gifter_user_id": "67890",
+                       "gifter_user_login": "gifter",
+                       "gifter_user_name": "Gift Sender"},
+        }]
+        config = validate_action_definition(item)["triggers"][0]["config"]
+        self.assertEqual(config["gifter_user_id"], "67890")
+        for key, value in (("gifter_user_id", "not-numeric"),
+                           ("recipient_user_login", "bad login"),
+                           ("subscriber_user_id", "bad-id")):
+            invalid = sample_action()
+            invalid["triggers"] = [{
+                "id": "gift", "type": "channel.subscription", "enabled": True,
+                "config": {key: value},
+            }]
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_subscription_trigger_validates_resubscription_month_filters(self):
         item = sample_action()
         item["triggers"] = [{"id": "resub", "type": "channel.subscription", "enabled": True,
