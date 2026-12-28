@@ -3975,3 +3975,9 @@
 
 - Extended the Core executor registry regression to assert every registered executor type is accepted by the persisted action-definition allowlist. Future runtime additions can no longer become silently unusable when definitions are validated.
 - Regression added; not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Native JSON object action editors
+
+- Added dedicated dashboard configuration controls for Object Keys, Object Values, Object Size, and Object Has Key. These common JSON operations no longer require users to edit raw sub-action configuration JSON; editor field names match the runtime contracts.
+- Dashboard JavaScript syntax/runtime checks were not available in the remote GitHub editing workflow.
