@@ -63,6 +63,12 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
         self.assertIn('"Retry " + item.type', self.health_source)
         self.assertIn('api("/api/v1/twitch/eventsub/retry"', self.health_source)
 
+    def test_bulk_optional_retry_disables_only_when_all_unavailable_are_active(self):
+        self.assertIn('const optionalRetryQueued = count(subscriptionRecovery.optional_retry_queued) || 0;', self.health_source)
+        self.assertIn('const allOptionalRetriesActive = optionalRetryQueued >= subscriptionRecovery.optional_unavailable;', self.health_source)
+        self.assertIn('"All unavailable optional subscriptions already queued"', self.health_source)
+        self.assertIn('{}, allOptionalRetriesActive', self.health_source)
+
     def test_targeted_optional_retry_controls_reflect_active_scheduler_state(self):
         self.assertIn('const retryActive = ["scheduled", "manual_pending", "running"].includes(retryStatus);', self.health_source)
         self.assertIn('"Retry running · " + item.type', self.health_source)
