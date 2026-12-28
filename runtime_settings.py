@@ -80,8 +80,8 @@ class Settings:
     num_predict: int = 180
     stream_url: str = "ws://127.0.0.1:8080/"
     stream_password: str = ""
-    native_twitch_viewer_lookup_enabled: bool = False
-    provider_mode: str = "compatibility"
+    native_twitch_viewer_lookup_enabled: bool = True
+    provider_mode: str = "native_twitch"
     twitch_broadcaster_user_id: str = ""
     twitch_command_prefix: str = "!"
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
@@ -173,6 +173,10 @@ class Settings:
                 if valid:
                     sanitized[key] = value
             candidate = cls(**sanitized)
+            # V2.0 runs as a standalone Twitch chatbot. Retain legacy config
+            # fields for safe reads, but migrate every saved profile to native.
+            candidate.provider_mode = "native_twitch"
+            candidate.native_twitch_viewer_lookup_enabled = True
             enum_fields = {
                 "provider_mode": {"compatibility", "native_twitch"},
                 "personality_state": {"auto", "curious", "excited", "playful", "sarcastic",
