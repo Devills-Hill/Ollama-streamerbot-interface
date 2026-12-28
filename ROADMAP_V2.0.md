@@ -4768,3 +4768,11 @@
 - Non-anonymous chatter IDs, logins, and display names reject control characters and unreasonable lengths before identity construction.
 - Anonymous chatter remains supported without manufacturing an identity.
 - Added regression coverage for actor mismatch and malformed chatter identity fields. Tests added, not executed.
+
+
+## 2026-12-28 — Chat-notification participant identity validation
+
+- Recipient and gifter identities now require a complete, bounded user ID whenever any participant identity field is supplied; malformed partial identities no longer silently disappear.
+- Optional participant logins and display names reject invalid types, blank values, control characters, and excessive lengths.
+- Anonymous flags must be booleans. Explicitly anonymous gifters remain suppressed, including their supplied identity fields.
+- Added regression coverage for partial identities, malformed fields, invalid anonymous flags, and anonymous-gifter suppression. Tests added, not executed.
