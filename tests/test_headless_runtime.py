@@ -3442,6 +3442,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with self.assertRaises(LookupError):
             runtime.resolve_twitch_user_id("Shared")
 
+    def test_addressed_native_twitch_reply_threads_to_incoming_message(self):
+        from provider_contracts import DeliveryResult, ProviderIdentity
+
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        adapter = Mock()
+        adapter.identity = ProviderIdentity("twitch", "twitch", "123456789")
+        adapter.is_connected = True
+        adapter.send_chat.return_value = DeliveryResult("twitch", "twitch", "sent")
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.register(adapter)
+        runtime.connection = Mock()
+        settings = {"send_platform": "twitch", "chat_output_enabled": True, "context_messages": 0}
+        with patch.object(runtime, "_model_id", return_value="localcast-model"), \
+             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello there!"}}]}), \
+             patch("headless_runtime.llama_response_text", return_value="Hello there!"):
+            runtime._generate_and_send_inner(
+                "Alice", "@localcastbot hello", settings, runtime.session_generation,
+                reply_parent_message_id="incoming-message-123",
+            )
+        sent = adapter.send_chat.call_args.args[0]
+        self.assertEqual(sent.reply_parent_message_id, "incoming-message-123")
+
     def test_addressed_reply_uses_90_second_default_inference_timeout(self):
         runtime = self.make_runtime()
         runtime.connected.set()
