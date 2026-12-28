@@ -1,3 +1,8 @@
+## 2026-12-28 — Persist EventSub retry history outside admission lock
+
+- Pending notification retry now records whether a callback outcome changed durable delivery/deduplication state, releases `_notification_lock`, and only then persists connection history. This removes storage/status-lock work from the admission critical section while keeping queue mutation and callback ordering serialized.
+- Added a regression asserting the persistence hook runs without ownership of the notification admission lock. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Preserve callback-error signal across mixed retry batches
 
 - EventSub retry accounting now remembers whether any callback raised during the current batch. A later successful admission no longer overwrites that failure when more deliveries remain; backpressure remains the more actionable terminal outcome. History persistence also runs for callback-error-only batches so the dropped ambiguous delivery and dedupe marker are durable.
