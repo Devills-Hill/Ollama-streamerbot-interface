@@ -748,7 +748,23 @@ async function loadHistory(profileId,offset=0){
   }catch(error){if(exportToken===historyLoadToken)status("History export failed: "+error.message);}
   finally{exportCsv.disabled=false;}
  };controls.append(exportCsv);panel.append(controls);
+ const historySearchWrap=document.createElement("label");historySearchWrap.textContent="Search this history page ";
+ const historySearch=document.createElement("input");historySearch.type="search";historySearch.placeholder="Outcome, timestamp or event fingerprint";historySearch.autocomplete="off";
+ historySearch.setAttribute("aria-label","Search dispatch history on the current page");historySearchWrap.append(historySearch);
+ const historySearchCount=document.createElement("span");historySearchCount.className="muted";historySearchCount.setAttribute("aria-live","polite");historySearchCount.textContent="Loading history…";
+ const historySearchClear=document.createElement("button");historySearchClear.type="button";historySearchClear.className="secondary";historySearchClear.textContent="Clear search";historySearchClear.disabled=true;
+ historySearchClear.onclick=()=>{historySearch.value="";applyHistorySearch();historySearch.focus();};
+ const historySearchToolbar=document.createElement("div");historySearchToolbar.className="grid";
+ historySearchToolbar.append(historySearchWrap,historySearchCount,historySearchClear);panel.append(historySearchToolbar);
  const list=document.createElement("ol");
+ const applyHistorySearch=()=>{
+  const query=historySearch.value.trim().toLowerCase();let visible=0;
+  Array.from(list.children).forEach(row=>{const matches=!query||row.textContent.toLowerCase().includes(query);row.hidden=!matches;if(matches)visible++;});
+  const total=list.children.length;
+  historySearchCount.textContent=query?visible+" of "+total+" records on this page":total+" records on this page";
+  historySearchClear.disabled=!query;
+ };
+ historySearch.addEventListener("input",applyHistorySearch);
  try{
   const query=new URLSearchParams({profile_id:profileId,limit:"20",offset:String(offset)});if(historyOutcome)query.set("outcome",historyOutcome);
   const data=await api("/api/v1/commands-redeems/history?"+query.toString());
@@ -764,7 +780,8 @@ async function loadHistory(profileId,offset=0){
    finally{busy=false;}
   };
   retentionWrap.append(retention);panel.insertBefore(retentionWrap,controls);
-  (data.records||[]).forEach(item=>{const row=document.createElement("li");const labels={admitted:"Admitted",dispatched_to_handler:"Dispatched",output_blocked:"Output blocked",suppressed:"Suppressed",handler_failed:"Handler failed",rng_failed:"RNG failed",rng_unavailable:"RNG unavailable",reservation_lost:"Reservation lost",queue_full:"Queue full",duplicate:"Duplicate",invalid_profile:"Invalid profile",unmatched_or_ambiguous:"Unmatched / ambiguous"};row.textContent=item.occurred_at+" · "+(labels[item.outcome]||String(item.outcome||"Unknown outcome"))+" · event "+item.event_fingerprint;list.append(row);});
+  (data.records||[]).forEach(item=>{const row=document.createElement("li");const labels={admitted:"Admitted",dispatched_to_handler:"Dispatched",output_blocked:"Output blocked",suppressed:"Suppressed",handler_failed:"Handler failed",rng_failed:"RNG failed",rng_unavailable:"RNG unavailable",reservation_lost:"Reservation lost",queue_full:"Queue full",duplicate:"Duplicate",invalid_profile:"Invalid profile",unmatched_or_ambiguous:"Unmatched / ambiguous"};row.textContent=String(item.occurred_at||"Unknown time")+" · "+(labels[item.outcome]||String(item.outcome||"Unknown outcome"))+" · event "+String(item.event_fingerprint||"Unavailable fingerprint");list.append(row);});
+  applyHistorySearch();
   if(!list.children.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No retained history matches this filter.";panel.append(empty);}else panel.append(list);
   const paging=document.createElement("div");paging.style.marginTop="8px";
   const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous";previous.disabled=offset<=0;previous.onclick=()=>loadHistory(profileId,Math.max(0,offset-20));
