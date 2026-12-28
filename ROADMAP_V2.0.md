@@ -1,4 +1,4 @@
-## 2026-12-28 — Correct While-loop iteration-limit comparison
+## 2026-12-28 — Share application-owned action stores with the runtime\n\n- NativeActionService now accepts the runtime-owned membership-group and subscriber-counter stores. HeadlessRuntime injects the same instances used by the dashboard and trigger callbacks, preventing native actions and management APIs from reading/writing separate persistence files. Added an identity regression test; tests not executed.\n\n## 2026-12-28 — Correct While-loop iteration-limit comparison
 
 - Fixed the post-budget condition recheck to use the same strict type comparison and case-insensitive text normalization as normal loop iterations. A loop whose condition remains true after its final permitted iteration now reliably reports the iteration-limit failure instead of silently completing. Added focused regression tests; tests not executed.
 
