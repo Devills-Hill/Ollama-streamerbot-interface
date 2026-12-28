@@ -1001,6 +1001,7 @@ bash run-full-diagnostics.sh
 The runner:
 - Executes `run-tests.sh --all` (all discovered `tests/test_*.py` unittest modules, branch coverage, Python compilation, Bash syntax, JavaScript syntax, Docker Compose validation when available, and Docker startup import inventory).
 - Runs discovered Node.js test files (`tests/*.test.mjs` and `tests/test_*.js`) when Node.js is installed.
+- Runs the dedicated `tests/run_twitch_connection_checks.py` lifecycle/connection regression checks in addition to the complete unittest discovery.
 - Keeps the existing detailed report directory and ZIP archive, and additionally combines the summary, environment, static checks, complete Python output, coverage, Node output and failure tracebacks into one file under `test-results/full-diagnostic-*.txt`.
 - Redacts the one-time first-run dashboard token from captured test output. Review the report for other sensitive information before uploading it.
 
