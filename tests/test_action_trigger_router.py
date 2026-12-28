@@ -8931,6 +8931,23 @@ class NativeGuestStarTriggerDispatchContractTests(unittest.TestCase):
         self.assertEqual(arguments["event"]["slot_count"], 4)
         self.assertEqual(arguments["delivery_id"], "guest-settings-1")
 
+    def test_guest_star_settings_rejects_malformed_delivered_layout(self):
+        router = NativeActionTriggerRouter()
+        for malformed_layout in ([], {}):
+            with self.subTest(group_layout=malformed_layout):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.guest_star_settings.update",
+                    channel_id="100", account_id="100", actor_id=None,
+                    occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id="guest-settings-malformed-layout",
+                    data={"broadcaster_user_id": "100", "slot_count": 4,
+                          "group_layout": malformed_layout},
+                )
+                self.assertEqual(router.route(event, [
+                    action("guest-star", "channel.guest_star"),
+                ]), [])
+
     def test_unsupported_guest_star_session_update_is_not_routable(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
