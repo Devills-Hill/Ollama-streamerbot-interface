@@ -5228,6 +5228,33 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["attempt"], 2)
         self.assertEqual(client.required_subscription_status["status"], "enabled")
 
+    def test_notification_retry_stops_after_callback_requests_shutdown(self):
+        client = self.make_client()
+        first = self.make_pending_event("first")
+        second = self.make_pending_event("second")
+        client._notification_pending_admissions["first"] = (first, "fingerprint-first")
+        client._notification_pending_admissions["second"] = (second, "fingerprint-second")
+        calls = []
+
+        def admit(event):
+            calls.append(event.data["message_id"])
+            client._stop.set()
+            return True
+
+        client.on_event = admit
+        with client._status_lock:
+            client._session_id = "session"
+            client._session_generation = 7
+            client._session_ready = True
+        result = client.retry_pending_notification_admissions()
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result["retried"], 1)
+        self.assertEqual(result["pending"], 1)
+        self.assertEqual(result["reason"], "shutdown_requested")
+        self.assertNotIn("first", client._notification_pending_admissions)
+        self.assertIn("second", client._notification_pending_admissions)
+
     def test_notification_retry_clock_runs_outside_admission_lock(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
