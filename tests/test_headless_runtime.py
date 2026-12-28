@@ -3570,6 +3570,40 @@ class HeadlessRuntimeTests(unittest.TestCase):
             for call in runtime._log.call_args_list
         ))
 
+    def test_subscription_reconciliation_failure_schedules_bounded_retry(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.is_connected = True
+        adapter.discover_capabilities.return_value = {}
+        adapter.reconcile_command_subscriptions.side_effect = RuntimeError("temporary provider failure")
+        runtime.provider_adapter = adapter
+        runtime._log = Mock()
+        with patch.object(runtime, "_schedule_command_subscription_retry") as schedule:
+            runtime.refresh_capabilities()
+            worker = runtime.capability_thread
+            worker.join(timeout=2)
+        self.assertFalse(worker.is_alive())
+        schedule.assert_called_once_with(adapter)
+
+    def test_subscription_retry_backoff_is_capped_and_skips_stale_provider(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.is_connected = True
+        runtime.provider_adapter = adapter
+        with patch("headless_runtime.threading.Timer") as timer_factory:
+            timer = Mock()
+            timer.is_alive.return_value = False
+            timer_factory.return_value = timer
+            for _ in range(8):
+                runtime._schedule_command_subscription_retry(adapter)
+            self.assertEqual(timer_factory.call_args.args[0], 60)
+            self.assertEqual(runtime._command_subscription_retry_attempt, 5)
+            runtime.provider_adapter = Mock()
+            timer_factory.reset_mock()
+            runtime._schedule_command_subscription_retry(adapter)
+            timer_factory.assert_not_called()
+        runtime.stop_event.set()
+
     def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
         runtime = self.make_runtime()
         runtime.connection = Mock()

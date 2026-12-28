@@ -349,6 +349,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.capability_status = "not_loaded"
         self.capability_thread: threading.Thread | None = None
         self._capability_refresh_pending = False
+        self._command_subscription_retry_timer: threading.Timer | None = None
+        self._command_subscription_retry_attempt = 0
         self.action_last_run: dict[str, float] = {}
         self._action_lock = threading.Lock()
         self._actions_in_flight: set[str] = set()
@@ -1785,6 +1787,42 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             finally:
                 self.reply_queue.task_done()
 
+    def _schedule_command_subscription_retry(self, adapter: Any) -> None:
+        """Retry transient subscription reconciliation failures with bounded backoff."""
+        with self._lock:
+            if (self.stop_event.is_set() or adapter is not self.provider_adapter
+                    or not adapter.is_connected):
+                return
+            self._command_subscription_retry_attempt = min(
+                self._command_subscription_retry_attempt + 1, 5
+            )
+            delay = min(5 * (2 ** (self._command_subscription_retry_attempt - 1)), 60)
+            current = self._command_subscription_retry_timer
+            if current is not None and current.is_alive():
+                return
+
+            def retry() -> None:
+                with self._lock:
+                    if self._command_subscription_retry_timer is threading.current_thread():
+                        self._command_subscription_retry_timer = None
+                if (adapter is self.provider_adapter and adapter.is_connected
+                        and not self.stop_event.is_set()):
+                    self._log("Retrying deferred native command subscription reconciliation.")
+                    self.refresh_capabilities()
+
+            timer = threading.Timer(delay, retry)
+            timer.daemon = True
+            self._command_subscription_retry_timer = timer
+            timer.start()
+
+    def _reset_command_subscription_retry(self) -> None:
+        with self._lock:
+            self._command_subscription_retry_attempt = 0
+            timer = self._command_subscription_retry_timer
+            self._command_subscription_retry_timer = None
+        if timer is not None:
+            timer.cancel()
+
     def refresh_capabilities(self) -> None:
         adapter = self.provider_adapter
         if self.stop_event.is_set():
@@ -1826,10 +1864,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 self._log("Native command event subscription reconciled and acknowledged.")
                             else:
                                 self._log("Native command event subscriptions already match the active connection.")
+                            self._reset_command_subscription_retry()
                         else:
                             self._log("Native command subscription reconciliation skipped because the provider changed.")
                     except Exception as exc:
                         self._log(f"Native command subscription reconciliation deferred ({type(exc).__name__}).")
+                        self._schedule_command_subscription_retry(adapter)
             except Exception as exc:
                 if adapter is self.provider_adapter and adapter.is_connected:
                     with self._lock:

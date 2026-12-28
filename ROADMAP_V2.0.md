@@ -3099,3 +3099,10 @@
 
 - Command/redeem profile mutations already request native subscription reconciliation after durable writes. Hardened the scheduling boundary so a thread/discovery scheduling failure is logged and reported as not scheduled, without converting an already-committed profile save into an HTTP error that could prompt unsafe stale-revision retries.
 - Added focused tests for disconnected, connected, and scheduling-failure paths. Tests not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Recover transient native command subscription failures
+
+- Added an automatic retry for failed native command subscription reconciliation after successful capability discovery. Retries use capped exponential backoff (5–60 seconds), are tied to the exact active provider adapter, and stop scheduling when the runtime stops or the provider changes.
+- A successful reconciliation resets the backoff. Capability discovery failures remain non-retrying to avoid tight loops against unsupported APIs.
+- Added focused runtime tests for retry scheduling, backoff cap, and stale-provider rejection. Tests not executed in this remote-only workflow.
