@@ -3654,6 +3654,7 @@ class NativeActionTriggerRouter:
                     })
                 elif event.event_type in {
                     "channel.subscribe", "channel.subscription.gift",
+                    "channel.subscription.community_gift",
                     "channel.subscription.message", "channel.subscription.end",
                     "channel.subscription.gift_upgrade",
                     "channel.subscription.prime_upgrade",
