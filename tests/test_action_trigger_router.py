@@ -6044,6 +6044,8 @@ class TwitchSubscriptionActionVariableTests(unittest.TestCase):
         self.assertTrue(args["isGift"])
         self.assertEqual(args["subscriptionTier"], 1000)
         self.assertEqual(args["subscriptionEventType"], "channel.subscribe")
+        self.assertTrue(args["subscriptionStarted"])
+        self.assertNotIn("isResubscription", args)
 
     def test_gift_batch_exposes_gift_counts_without_inventing_recipient(self):
         router = NativeActionTriggerRouter()
@@ -6135,6 +6137,8 @@ class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
         ])
         self.assertEqual(args["monthStreak"], 3)
         self.assertEqual(args["cumulative"], 6)
+        self.assertTrue(args["isResubscription"])
+        self.assertNotIn("subscriptionStarted", args)
 
     def test_subscription_end_explicitly_exposes_ended_state(self):
         event = NormalizedEvent(
@@ -6151,6 +6155,8 @@ class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
         args = matches[0][1].arguments
         self.assertFalse(args["isSubscribed"])
         self.assertTrue(args["subscriptionEnded"])
+        self.assertNotIn("subscriptionStarted", args)
+        self.assertNotIn("isResubscription", args)
         self.assertEqual(args["subscriptionTier"], 3000)
         self.assertEqual(args["subscriptionEventType"], "channel.subscription.end")
 
