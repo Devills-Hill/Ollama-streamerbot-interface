@@ -7027,6 +7027,15 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
                 self.assertEqual(mapped["type"], "AutoModMessageModerationUpdated")
                 self.assertEqual(mapped["data"]["status"], status)
 
+    def test_hold_mapping_rejects_out_of_range_levels_and_blank_fields(self):
+        for overrides in (
+            {"level": -1}, {"level": 5}, {"level": 100}, {"level": True},
+            {"level": 2.5}, {"category": " "}, {"held_at": " "},
+            {"message": {"text": " "}},
+        ):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**overrides))
+
     def test_mapping_rejects_mismatched_broadcaster_and_invalid_payload(self):
         for overrides in ({"broadcaster_user_id": "other"}, {"level": True},
                           {"category": " "}, {"message": None}):
