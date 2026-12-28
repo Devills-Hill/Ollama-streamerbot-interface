@@ -43,6 +43,13 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
         with response:
             return response.status, json.loads(response.read()), response.headers
 
+    def test_dashboard_root_accepts_oauth_return_query_parameters(self):
+        request = urllib.request.Request(self.base + "/?twitch_oauth=error&grant=bot")
+        with urllib.request.urlopen(request, timeout=3) as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn("text/html", response.headers.get("Content-Type", ""))
+            self.assertIn(b"<!DOCTYPE html", response.read()[:512])
+
     def test_twitch_credential_status_is_authenticated_and_secret_free(self):
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(webapp, "DATA_DIR", Path(directory)), \
