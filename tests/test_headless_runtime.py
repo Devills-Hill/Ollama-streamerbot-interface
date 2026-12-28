@@ -7898,6 +7898,23 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
             runtime.stop()
 
 
+    def test_runtime_uses_dashboard_command_redeem_roll_store(self):
+        from command_redeem_profiles import EventRollStore
+
+        directory = Path(tempfile.mkdtemp(prefix="localcast-shared-roll-store-test-"))
+        rolls = EventRollStore(directory / "command_redeem_event_rolls.json")
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"bot_login": "localcastbot", "stream_url": "ws://host.docker.internal:8080/"},
+            llama_url="http://llama:8080/v1", data_dir=directory,
+            command_redeem_roll_store=rolls,
+        )
+        try:
+            self.assertIs(runtime.command_redeem_roll_store, rolls)
+            self.assertIs(runtime.command_redeem_dispatch.roll_store, rolls)
+        finally:
+            runtime.stop()
+
+
     def test_runtime_uses_dashboard_command_redeem_profile_store(self):
         from command_redeem_profiles import ProfileStore
         directory = Path(tempfile.mkdtemp(prefix="localcast-shared-profile-store-test-"))
