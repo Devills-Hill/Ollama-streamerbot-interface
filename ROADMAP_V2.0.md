@@ -1,3 +1,10 @@
+## 2026-12-28 — Guard individual redemption actions against stale queue views
+
+- Fulfil/cancel operations now capture the queue-load generation and selected reward identity before writing.
+- Late write and recovery responses cannot report success, trigger reconciliation or overwrite status after the user has switched reward/status/page and the queue generation has changed.
+- Uncertain outcomes remain recoverable against Twitch's authoritative redemption state; the action is only re-enabled when its original queue view is still active.
+- Updated dashboard script cache key. No browser tests executed.
+
 ## 2026-12-28 — Guard reward create/update against stale editor state
 
 - Native Twitch reward create/update now capture and validate the editor generation, broadcaster and selected reward before applying asynchronous results.
