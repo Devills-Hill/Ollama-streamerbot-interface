@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep Twitch delivery recovery running during Helix outages
+
+- Reordered the supervised cycle so EventSub overflow repair and pending-notification retries run before the Helix redemption reconciliation. A temporary Helix API failure therefore no longer starves independent local EventSub recovery; failure health now retains the recovery results for diagnosis.
+- Added a regression test covering both recovery passes during a failed Helix reconciliation. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Isolate supervised Twitch recovery channels
 
 - Separated EventSub overflow-history repair and retained-notification retries from the authoritative Helix redemption reconciliation result. Each bounded recovery pass now runs even if the other fails; its error is recorded in health diagnostics without incorrectly marking a successful reconciliation as degraded.

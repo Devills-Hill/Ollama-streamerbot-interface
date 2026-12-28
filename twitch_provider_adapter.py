@@ -1469,28 +1469,29 @@ class NativeTwitchProviderAdapter:
                     state="syncing", last_run=started_at.isoformat(),
                     next_run_at=None,
                 )
+            recovery_results = {}
             try:
-                result = self.reconcile_reward_redemptions()
-                # Recovery channels are independent of the authoritative
-                # redemption reconciliation. A transient failure in one
-                # bounded repair pass must not suppress the other pass or mark
-                # a successful Helix reconciliation as failed.
-                result = dict(result) if isinstance(result, dict) else {"result": result}
+                # Run bounded repair work before the authoritative Helix scan:
+                # a transient Helix failure must not starve retained EventSub
+                # delivery retries or overflow-history recovery.
                 for recovery_key, recovery in (
                     ("overflow_recovery", self.recover_overflowed_reward_redemptions),
                     ("pending_delivery_recovery", self.retry_pending_eventsub_deliveries),
                 ):
                     try:
                         recovery_result = recovery()
-                        result[recovery_key] = (
+                        recovery_results[recovery_key] = (
                             recovery_result if isinstance(recovery_result, dict)
                             else {"reason": "invalid_recovery_result"}
                         )
                     except Exception as recovery_error:
-                        result[recovery_key] = {
+                        recovery_results[recovery_key] = {
                             "reason": "recovery_failed",
                             "error": type(recovery_error).__name__,
                         }
+                result = self.reconcile_reward_redemptions()
+                result = dict(result) if isinstance(result, dict) else {"result": result}
+                result.update(recovery_results)
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
                     health = self._redemption_reconcile_health
@@ -1525,7 +1526,10 @@ class NativeTwitchProviderAdapter:
                             (completed_at + timedelta(seconds=wait_seconds)).isoformat()),
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
                         consecutive_failures=failures,
-                        last_result={"error": "PermissionError" if isinstance(exc, PermissionError) else type(exc).__name__},
+                        last_result={
+                            "error": "PermissionError" if isinstance(exc, PermissionError) else type(exc).__name__,
+                            "recovery": dict(recovery_results),
+                        },
                     )
                 if not self._redemption_reconcile_stop.is_set():
                     try:

@@ -1605,6 +1605,36 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "pending_delivery_recovery": pending_result,
             })
 
+    def test_supervised_recovery_runs_even_when_helix_reconciliation_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_reconcile_interval = 3600
+            recovery_calls = []
+            def overflow():
+                recovery_calls.append("overflow")
+                return {"recovered": 1}
+            def pending():
+                recovery_calls.append("pending")
+                adapter._redemption_reconcile_stop.set()
+                return {"retried": 2, "pending": 0}
+            adapter.recover_overflowed_reward_redemptions = Mock(side_effect=overflow)
+            adapter.retry_pending_eventsub_deliveries = Mock(side_effect=pending)
+            adapter.reconcile_reward_redemptions = Mock(
+                side_effect=RuntimeError("Helix unavailable"))
+
+            adapter._redemption_reconciliation_loop()
+
+            self.assertEqual(recovery_calls, ["overflow", "pending"])
+            self.assertEqual(adapter._redemption_reconcile_health["state"], "stopping")
+            self.assertEqual(adapter._redemption_reconcile_health["consecutive_failures"], 1)
+            self.assertEqual(adapter._redemption_reconcile_health["last_result"], {
+                "error": "RuntimeError",
+                "recovery": {
+                    "overflow_recovery": {"recovered": 1},
+                    "pending_delivery_recovery": {"retried": 2, "pending": 0},
+                },
+            })
+
     def test_overflow_recovery_replays_only_unfulfilled_reward_history(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
