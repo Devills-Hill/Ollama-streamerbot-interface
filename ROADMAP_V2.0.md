@@ -1,3 +1,10 @@
+## 2026-12-28 — Add native Twitch charity trigger editor
+
+- Added the dedicated `channel.charity` action-trigger editor with selectable campaign-start, progress, stop and donation events.
+- Exposes broadcaster, currency, donor ID/login, and minimum/maximum amount filters; donor filters are documented as donation-only.
+- Amount bounds are explicitly expressed in Twitch's integer minor currency units and checked client-side for safe integer/range and min/max ordering.
+- Extended trigger-definition validation to persist the maximum amount filter and added schema/editor contract regressions. Tests added, not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Enforce Twitch charity amount precision at the action boundary
 
 - Native charity trigger matching now validates optional `decimal_places` metadata as an exact integer from 0–4, rejecting booleans and out-of-range values even for directly supplied normalized events.
