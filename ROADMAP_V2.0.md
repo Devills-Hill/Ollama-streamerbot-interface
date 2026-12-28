@@ -1,3 +1,9 @@
+## 2026-12-28 — Correct terminal EventSub retry outcome telemetry
+
+- Fixed retry telemetry so callback exceptions are recorded as the explicit terminal `callback_error` outcome instead of leaving a stale `idle` or `backpressured` status.
+- Preserved the at-most-once policy for ambiguous callback exceptions: the pending item is removed and deduplicated rather than retried.
+- Added a regression test asserting the terminal outcome, queue removal and single callback invocation. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — EventSub pending-admission recovery telemetry
 
 - Added bounded counters and monotonic timestamps for local retry attempts and successful admissions, plus a small allowlisted last-outcome field (idle, backpressured, admitted or callback error).

@@ -6082,6 +6082,7 @@ class TwitchEventSubWebSocketClient:
                     self._notification_pending_admissions.pop(delivery_key, None)
                     self._notification_callback_errors += 1
                     self._notification_rejected += 1
+                    self._notification_retry_last_outcome = "callback_error"
                     # Exceptions have ambiguous side effects; suppress any later
                     # provider duplicate rather than invoking the callback again.
                     self._remember_notification_delivery(delivery_key, fingerprint)

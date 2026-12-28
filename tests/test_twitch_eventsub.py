@@ -524,6 +524,32 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(diagnostic["retry_last_outcome"], "admitted")
         self.assertEqual(diagnostic["pending_admissions"], 0)
 
+    def test_pending_retry_diagnostics_report_terminal_callback_error(self):
+        calls = []
+        def callback(_event):
+            calls.append(True)
+            raise RuntimeError("consumer unavailable")
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=callback,
+        )
+        key = "twitch:retry-callback-error"
+        client._notification_pending_admissions[key] = (
+            {"data": {"message": "queued"}},
+            hashlib.sha256(key.encode("utf-8")).hexdigest(),
+        )
+
+        self.assertEqual(client._retry_pending_notification_admissions(
+            session_id=None, session_generation=client._session_generation,
+        ), 0)
+        diagnostics = client.diagnostics()["notifications"]
+        self.assertEqual(diagnostics["retry_attempts"], 1)
+        self.assertEqual(diagnostics["retry_admitted"], 0)
+        self.assertEqual(diagnostics["retry_last_outcome"], "callback_error")
+        self.assertEqual(diagnostics["pending_admissions"], 0)
+        self.assertEqual(diagnostics["callback_errors"], 1)
+        self.assertEqual(len(calls), 1)
+
     def test_pending_retry_payload_survives_callback_mutation_and_rejection(self):
         seen = []
         def callback(event):
