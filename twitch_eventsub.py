@@ -315,6 +315,14 @@ def normalize_ban_notification(frame: dict[str, Any], *, broadcaster_user_id: st
         data["ends_at"] = None
         data["banned_at"] = None
     occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "moderation event")
+    if event_type == "channel.ban":
+        try:
+            event_time = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
+            ban_time = datetime.fromisoformat(data["banned_at"].replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            raise TwitchEventSubError("EventSub moderation timestamps are invalid.")
+        if event_time < ban_time:
+            raise TwitchEventSubError("A ban notification cannot precede its ban start timestamp.")
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
         actor_id=event["user_id"], occurred_at=occurred_at, delivery_id=delivery_id, data=data)
