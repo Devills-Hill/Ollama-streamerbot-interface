@@ -26,6 +26,26 @@ def valid_profile(**updates):
 
 
 class NativeDispatchServiceTests(unittest.TestCase):
+    def test_disabled_profiles_are_rejected_at_final_admission_boundary(self):
+        service = NativeDispatchService()
+        disabled_command = valid_profile(
+            id="twitch:12345:command:hello", enabled=False)
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "disabled-command-delivery", "!hello",
+            {"user_id": "23456", "user": "Viewer", "channel": "12345"},
+            [disabled_command]), (False, "profile_disabled"))
+
+        disabled_reward = valid_profile(
+            kind="redeem", id="twitch:12345:redeem:42000",
+            display_name="Hydrate", enabled=False)
+        self.assertEqual(service.submit_twitch_reward_event(
+            "disabled-reward-delivery",
+            {"id": "42000", "title": "Hydrate", "cost": 100},
+            {"channel": "12345", "provider_redemption_id": "redemption-disabled",
+             "redeemer_user_id": "23456"},
+            [disabled_reward]), (False, "profile_disabled"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_normalized_twitch_chat_event_routes_to_native_command_dispatch(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello")
