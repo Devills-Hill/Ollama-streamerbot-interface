@@ -5022,6 +5022,17 @@ class NativeTwitchBroadcasterGrantValidationTests(unittest.TestCase):
                     self.assertEqual(states["channel.subscriber_count"], "unsupported")
                     self.assertEqual(states["channel.reward_redemption.reconciliation"], "unsupported")
 
+    def test_read_only_redemption_grant_supports_reconciliation_capability(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            oauth.store.status.return_value = {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:read:redemptions"],
+            }
+            adapter = self.make_adapter(root, oauth)
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["channel.reward_redemption.reconciliation"], "supported")
+
     def test_valid_broadcaster_grant_enables_only_matching_capabilities(self):
         with tempfile.TemporaryDirectory() as root:
             oauth = FakeOAuth()
