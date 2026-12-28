@@ -2016,6 +2016,7 @@ function renderDashboardActivity(data){
  const streamLive=runtime.stream_live===true;const streamState=runtime.stream_state||"unknown";dashboardStatus("dashboard-stream-status",streamLive,streamLive?"Live":streamState==="offline"?"Offline":running?(runtime.stream_state_detail||"Waiting for stream status"):"Not running");const streamSource=runtime.stream_state_source==="obs_websocket"?"OBS WebSocket":runtime.stream_state_source==="streamerbot_event"?"Streamer.bot event":"";$("dashboard-stream-detail").textContent=[streamSource,runtime.stream_state_checked_at?"Checked "+runtime.stream_state_checked_at:""].filter(Boolean).join(" · ")||"Stream state is not yet confirmed.";
  renderDashboardGpuTelemetry(data.gpu_telemetry,data.inference_gpu_uuids||[]);
  void window.LocalCastTwitchRecovery.refresh(api);
+ void window.LocalCastTwitchHealth.refresh(api);
  renderDashboardAttention(runtime,llama,streamerbot,data.gpu_telemetry,data.inference_gpu_uuids||[]);
  const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("
 ")||"No runtime activity recorded yet.";

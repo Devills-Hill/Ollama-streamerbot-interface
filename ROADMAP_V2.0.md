@@ -1,3 +1,8 @@
+## 2026-12-28 — Dashboard native Twitch runtime health panel
+
+- Added a read-only dashboard panel backed by the unified runtime snapshot. It surfaces EventSub connection state, redemption worker state/failures, admission/rejection/callback counters, pending notifications, overflow and delivery-storage status. The panel validates its input and renders values through text nodes; it does not expose raw event payloads or internal recovery details.
+- Wired a throttled refresh into the dashboard and updated the static asset cache key. Frontend tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Publish unified Twitch health through runtime snapshots
 
 - Headless runtime snapshots now consume the native Twitch adapter's combined `runtime_health()` contract, exposing EventSub transport, notification admission and redemption reconciliation together for dashboard/diagnostics consumers. Older adapters retain a transport-only fallback; failures remain sanitized.
