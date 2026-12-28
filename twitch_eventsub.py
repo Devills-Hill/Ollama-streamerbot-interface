@@ -3032,7 +3032,7 @@ class TwitchEventSubSubscriptionClient:
         return results
 
 
-    def subscribe_suspicious_usersself, *, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+    def subscribe_suspicious_users(self, *, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
         if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(moderator_user_id)
                 or not _safe_eventsub_text(session_id, maximum=256)):
             raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
