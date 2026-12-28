@@ -2324,7 +2324,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertNotIn("sensitive adapter detail", str(snapshot))
         runtime.native_action_service.shutdown()
 
-    def test_native_provider_mode_starts_without_compatibility_transport(self):
+    def test_standalone_runtime_forces_native_even_with_legacy_provider_settings(self):
         from provider_contracts import Capability, DeliveryResult, ProviderIdentity
         from unittest.mock import patch
 
@@ -2365,6 +2365,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertIsNone(runtime.connection)
             self.assertIsNone(runtime.provider_adapter)
             self.assertIsNotNone(runtime.native_twitch_adapter)
+            self.assertEqual(runtime._runtime_start_settings["provider_mode"], "native_twitch")
             self.assertTrue(runtime.connected.is_set())
             self.assertEqual(runtime.capabilities["chat.receive"]["status"], "supported")
             compatibility_transport.assert_not_called()
