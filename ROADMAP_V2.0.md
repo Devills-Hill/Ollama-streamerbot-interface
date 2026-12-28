@@ -5642,3 +5642,7 @@
 ### Dispatch history to safe-recovery linkage
 - Safe-retry candidates now include the same truncated SHA-256 event fingerprint persisted by dispatch history (never the raw event ID in history). Matching profile history rows display a direct “Retry this delivery safely” action only when the live dispatch service still holds an unexpired pre-handler recovery grant. The existing server-side retry authorization remains the final gate.
 - Extended the focused dashboard contract test to cover fingerprint correlation and direct row actions. Tests/browser verification were not executed in this remote GitHub editing session.
+
+### Twitch application credential setup visibility
+- The application Client ID/Secret editor now hides itself when the backend reports credentials supplied by the environment (`.env`). It remains visible when environment credentials are absent, allowing initial setup; account Connect controls remain visible.
+- Browser verification was not run in this remote editing session.
