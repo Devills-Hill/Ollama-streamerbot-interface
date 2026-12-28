@@ -7869,6 +7869,35 @@ class NativeTwitchEventSubDiagnosticsTests(unittest.TestCase):
                 self.assertIn("self.native_twitch_adapter is adapter", source)
 
 
+    def test_runtime_uses_dashboard_native_action_stores(self):
+        from action_definitions import ActionDefinitionStore
+        from action_file_watcher_registry import FileWatcherRegistry
+        from action_history import ActionExecutionHistoryStore
+        from moderation_audit import ModerationAuditStore
+
+        directory = Path(tempfile.mkdtemp(prefix="localcast-shared-action-stores-test-"))
+        stores = {
+            "action_definition_store": ActionDefinitionStore(directory / "action_definitions.json"),
+            "file_watcher_registry": FileWatcherRegistry(directory / "action_file_watchers.json"),
+            "action_execution_history": ActionExecutionHistoryStore(directory / "action_execution_history.json"),
+            "moderation_audit": ModerationAuditStore(directory / "moderation_audit.json"),
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"bot_login": "localcastbot", "stream_url": "ws://host.docker.internal:8080/"},
+            llama_url="http://llama:8080/v1", data_dir=directory,
+            **stores,
+        )
+        try:
+            self.assertIs(runtime.action_definition_store, stores["action_definition_store"])
+            self.assertIs(runtime.file_watcher_registry, stores["file_watcher_registry"])
+            self.assertIs(runtime.action_execution_history, stores["action_execution_history"])
+            self.assertIs(runtime.moderation_audit, stores["moderation_audit"])
+            self.assertIs(runtime.native_action_service.definitions, stores["action_definition_store"])
+            self.assertIs(runtime.native_action_service.history, stores["action_execution_history"])
+        finally:
+            runtime.stop()
+
+
     def test_runtime_uses_dashboard_command_redeem_profile_store(self):
         from command_redeem_profiles import ProfileStore
         directory = Path(tempfile.mkdtemp(prefix="localcast-shared-profile-store-test-"))
