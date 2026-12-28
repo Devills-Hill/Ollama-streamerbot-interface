@@ -6527,9 +6527,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log("Curiosity store was invalid or unsafe; ignored for this reply.")
         curiosity_context = load_curiosity_context(curiosity_store, viewer_text)
         if curiosity_context:
-            system_prompt += "
-
-" + curiosity_context
+            system_prompt += "\n\n" + curiosity_context
         if viewer_id:
             retention_days = self._bounded_int_setting(
                 settings, "viewer_memory_retention_days", 0, 0, 3650,
