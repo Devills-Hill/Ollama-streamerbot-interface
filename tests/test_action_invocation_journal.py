@@ -129,6 +129,25 @@ class StartupArchiveSynchronizationRetryTests(unittest.TestCase):
             )
 
 
+class ExportedIdempotencyArchiveCanonicalIdentityTests(unittest.TestCase):
+    def test_verification_rejects_noncanonical_archive_identifiers_with_valid_checksum(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            journal.record("verify-job", "verify-action", "default", "pending",
+                           idempotency_key="verify-key")
+            archive = journal.export_idempotency_archive()
+            archive["records"][0]["queue_id"] = " padded "
+            payload = {key: archive[key] for key in (
+                "schema_version", "source_journal_revision", "exported_at",
+                "record_count", "records",
+            )}
+            canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                   ensure_ascii=True, allow_nan=False).encode("utf-8")
+            archive["sha256"] = hashlib.sha256(canonical).hexdigest()
+            with self.assertRaisesRegex(ValueError, "identifier"):
+                journal.verify_idempotency_archive(archive)
+
+
 class ExternalIdempotencyArchiveCanonicalIdentityTests(unittest.TestCase):
     def test_archive_sync_rejects_noncanonical_record_identifiers(self):
         with tempfile.TemporaryDirectory() as directory:

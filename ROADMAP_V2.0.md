@@ -1,3 +1,6 @@
+### Strict exported archive verification
+- Archive verification now applies canonical idempotency-key and identifier validation before accepting checksummed exports. A recomputed checksum can no longer legitimize padded, control-bearing or unencodable identities. Added a verification regression; test not executed.
+
 ### External idempotency archive identity hardening
 - Configured archive synchronization now applies the same canonical UTF-8/control/whitespace validation to job, action and queue IDs as the primary journal. This prevents a checksum-valid but malformed archive from being silently propagated during future writes. Added a tampered-archive regression; test not executed.
 

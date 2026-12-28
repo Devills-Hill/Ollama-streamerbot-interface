@@ -1841,11 +1841,10 @@ class ActionInvocationJournal:
         for item in archive["records"]:
             if not isinstance(item, dict) or set(item) != fields:
                 raise ValueError("Idempotency archive record fields are invalid.")
-            limits = {"idempotency_key": 256, "job_id": 64, "action_id": 128, "queue_id": 64}
-            for name, limit in limits.items():
-                value = item[name]
-                if not isinstance(value, str) or not 1 <= len(value) <= limit:
-                    raise ValueError("Idempotency archive record identity is invalid.")
+            _validate_idempotency_key(item["idempotency_key"])
+            _validate_identifier(item["job_id"], 64, "job identifier")
+            _validate_identifier(item["action_id"], 128, "action identifier")
+            _validate_identifier(item["queue_id"], 64, "queue identifier")
             if (item["idempotency_key"] in seen or item["job_id"] in seen_jobs
                     or not isinstance(item["status"], str)
                     or item["status"] not in {"pending", "running"} | TERMINAL):
