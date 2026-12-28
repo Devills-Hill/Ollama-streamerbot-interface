@@ -3553,12 +3553,38 @@ class NativeActionTriggerRouter:
                                         named_defaults.setdefault(default_key, default_value)
                                 resolved_named_arguments = dict(named_defaults)
                                 resolved_named_arguments.update(named_arguments)
+                                positional_defaults = []
+                                for matched_trigger in matched_trigger_definitions:
+                                    if matched_trigger.get("type") != "chat.command":
+                                        continue
+                                    configured_defaults = matched_trigger.get("config", {}).get(
+                                        "positional_argument_defaults", []
+                                    )
+                                    if len(configured_defaults) > len(positional_defaults):
+                                        positional_defaults.extend(
+                                            [None] * (len(configured_defaults) - len(positional_defaults))
+                                        )
+                                    for default_index, default_value in enumerate(configured_defaults):
+                                        if positional_defaults[default_index] is None:
+                                            positional_defaults[default_index] = default_value
+                                resolved_positional_arguments = list(positional_arguments)
+                                if len(resolved_positional_arguments) < len(positional_defaults):
+                                    resolved_positional_arguments.extend(
+                                        positional_defaults[len(resolved_positional_arguments):]
+                                    )
                                 action_arguments.update({
                                     "resolvedNamedArguments": resolved_named_arguments,
                                     "namedArgumentDefaultKeys": [
                                         key for key in named_defaults if key not in named_arguments
                                     ],
                                     "namedArgumentProvidedKeys": list(named_arguments),
+                                    "resolvedPositionalArguments": resolved_positional_arguments,
+                                    "positionalArgumentDefaultIndexes": [
+                                        index for index in range(len(positional_defaults))
+                                        if index >= len(positional_arguments)
+                                        and positional_defaults[index] is not None
+                                    ],
+                                    "positionalArgumentProvidedCount": len(positional_arguments),
                                 })
                 elif event.event_type == "channel.follow":
                     # Streamer.bot exposes TwitchBroadcaster and TwitchUser
