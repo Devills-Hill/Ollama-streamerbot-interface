@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate Twitch redemption status update timestamps
+
+- The native redemption-status synchronization boundary now accepts only valid ISO-8601 timestamps with explicit timezone offsets when `updated_at` is supplied. Invalid, date-only and timezone-naive values are rejected before the status store is called; empty timestamps remain supported for unordered legacy updates.
+- Added focused regression cases. Tests added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Validate Twitch redemption timestamps at dispatch
 
 - The native reward-dispatch boundary now rejects malformed and timezone-naive non-empty `redeemed_at` values before they enter templates, AI context or history. Empty timestamps remain tolerated for legacy/provider-neutral callers; native EventSub normalization continues to own required-field enforcement.
