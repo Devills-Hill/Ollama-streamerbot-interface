@@ -3755,3 +3755,9 @@
 
 - Added `core.variables.get-type` with deterministic labels for missing, null, boolean, number, string, array, object, and other values. Python booleans are explicitly distinguished from numbers. The type label is written to a destination execution variable and included in a structured result.
 - Added the operation to the definition allowlist and dashboard palette/editor, with regression tests for boolean-vs-number and missing-value behavior. Tests added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Add Native Action variable deletion
+
+- Added `core.variables.delete` to remove a value from the current invocation scope without mutating inherited parent scopes. The step publishes whether a local value was removed, so deleting an inherited-only name is a safe no-op.
+- Registered the operation in the definition allowlist and added focused runtime and definition regressions. Tests added, not executed in the remote-only workflow.
