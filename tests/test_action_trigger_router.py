@@ -1503,6 +1503,23 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
 
 
+    def test_dedicated_pay_it_forward_trigger_matches_only_supported_notice_subtypes(self):
+        router = NativeActionTriggerRouter()
+        for notice_type in ("pay_it_forward", "shared_chat_pay_it_forward"):
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.chat.notification", channel_id="100", actor_id="200",
+                occurred_at="2026-12-28T12:00:00Z", delivery_id=f"forward-{notice_type}",
+                data={"broadcaster_user_id": "100", "notice_type": notice_type})
+            trigger = action("pay-forward", "channel.subscription.pay_it_forward")
+            self.assertEqual([item[0]["id"] for item in router.route(event, [trigger])],
+                             ["pay-forward"])
+        unrelated = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="forward-other",
+            data={"broadcaster_user_id": "100", "notice_type": "sub"})
+        self.assertEqual(router.route(unrelated, [action("pay-forward",
+            "channel.subscription.pay_it_forward")]), [])
+
     def test_chat_notification_notice_type_filter_covers_twitch_subscription_lifecycle(self):
         router = NativeActionTriggerRouter()
         for notice_type in ("gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward",
