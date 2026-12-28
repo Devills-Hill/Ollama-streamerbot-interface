@@ -1,3 +1,8 @@
+## 2026-12-28 — Fence stale optional transient failures before telemetry
+
+- Optional recovery now checks session generation and outstanding claim ownership as soon as a generic provider exception is caught. Retired batches return before the completion clock or retry publication, avoiding unnecessary host callbacks and stale bookkeeping.
+- Added a regression test that replaces the session during a transient provider failure and verifies only the initial scheduler clock runs. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Ignore retired required-chat authorization failures
 
 - Required-chat recovery now returns quietly when an authentication exception arrives after its session generation has been replaced. Previously, the stale exception could escape the recovery helper and terminate the replacement session's socket worker even though the old attempt no longer owned its retry claim.
