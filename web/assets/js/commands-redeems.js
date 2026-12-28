@@ -907,13 +907,25 @@ async function preview(){
    "\nNothing was sent; preview does not reserve cooldown or rate-limit capacity.";
  }catch(error){if(currentPreview===previewLoadToken&&currentSelection===selectionToken)$("commands-redeems-preview-result").textContent="Preview failed: "+error.message}
 }
-function exportProfileBackup(){
- const payload={format:"streamerbot-ai.commands-redeems",schema_version:1,exported_at:new Date().toISOString(),profiles:profiles.map(profile=>({...profile,enabled:false}))};
- const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
- const url=URL.createObjectURL(blob),link=document.createElement("a");
- link.href=url;link.download="commands-redeems-profile-backup.json";link.click();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
- status("Exported "+payload.profiles.length+" disabled profile draft(s). The backup does not include Twitch rewards or secrets.");
+async function exportProfileBackup(){
+ const button=$("commands-redeems-export-profiles");
+ if(busy)return;
+ if(button)button.disabled=true;
+ try{
+  // Export from the authoritative store rather than the possibly stale dashboard snapshot.
+  const snapshot=await api("/api/v1/commands-redeems/profiles/export");
+  if(!snapshot||snapshot.schema_version!==1||!Array.isArray(snapshot.profiles)
+      ||snapshot.profile_count!==snapshot.profiles.length||snapshot.profiles.length>500)
+   throw new Error("The server returned an invalid profile backup.");
+  const payload={format:"streamerbot-ai.commands-redeems",schema_version:1,
+   exported_at:new Date().toISOString(),profiles:snapshot.profiles.map(profile=>({...profile,enabled:false}))};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="commands-redeems-profile-backup.json";link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  status("Exported "+payload.profiles.length+" disabled profile draft(s) from the latest server snapshot. The backup does not include Twitch rewards or secrets.");
+ }catch(error){status("Profile export failed: "+error.message);}
+ finally{if(button)button.disabled=false;}
 }
 async function importProfileBackup(file){
  if(busy||!file)return;
