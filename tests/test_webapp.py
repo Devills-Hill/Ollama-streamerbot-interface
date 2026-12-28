@@ -5229,6 +5229,34 @@ class RecoveryAuditAnchorDeliveryTests(unittest.TestCase):
         outbox.verify_against_audit.assert_not_called()
         thread_factory.assert_not_called()
 
+class SettingsBulkAuditMetadataTests(unittest.TestCase):
+    def test_settings_bulk_audit_accepts_bounded_allowlisted_setting_key_arrays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            with patch.object(webapp, "AUDIT_FILE", audit), patch.object(webapp, "DATA_DIR", Path(directory)):
+                webapp.append_audit_event("settings_bulk_updated", {
+                    "changed_keys": ["provider_mode", "twitch_broadcaster_user_id"],
+                    "reset_keys": [],
+                })
+                webapp.append_audit_event("settings_reset", {"keys": ["provider_mode"]})
+            records = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(records[0]["metadata"]["changed_keys"],
+                         ["provider_mode", "twitch_broadcaster_user_id"])
+        self.assertEqual(records[0]["metadata"]["reset_keys"], [])
+        self.assertEqual(records[1]["metadata"]["keys"], ["provider_mode"])
+
+    def test_settings_bulk_audit_rejects_unknown_or_unbounded_setting_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            with patch.object(webapp, "AUDIT_FILE", audit), patch.object(webapp, "DATA_DIR", Path(directory)):
+                with self.assertRaises(ValueError):
+                    webapp.append_audit_event("settings_bulk_updated", {"changed_keys": ["secret_value"]})
+                with self.assertRaises(ValueError):
+                    webapp.append_audit_event("settings_bulk_updated", {
+                        "changed_keys": ["provider_mode"] * 13,
+                    })
+
+
 if __name__ == "__main__":
     unittest.main()
 
