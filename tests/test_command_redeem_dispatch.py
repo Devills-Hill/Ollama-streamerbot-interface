@@ -169,12 +169,12 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
     def test_rejects_surrogates_del_and_string_subclasses(self):
         class TextSubclass(str):
             pass
-        for value in ("bad\\ud800", "bad\\x7f", TextSubclass("!hello")):
+        for value in ("bad\ud800", "bad\x7f", TextSubclass("!hello")):
             with self.subTest(value=repr(value)):
                 with self.assertRaises(ValueError):
                     validate_command_triggered(self.event(command=value))
         with self.assertRaises(ValueError):
-            validate_command_triggered(self.event(message="bad\\udfff"))
+            validate_command_triggered(self.event(message="bad\udfff"))
 
     def test_rejects_container_subclasses_and_non_string_keys(self):
         class EventDict(dict):
