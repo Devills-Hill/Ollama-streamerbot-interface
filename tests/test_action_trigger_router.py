@@ -6160,6 +6160,52 @@ class TwitchSubscriptionUpgradeActionVariableTests(unittest.TestCase):
                     self.assertNotIn("isGift", args)
 
 
+class TwitchSubscriptionUpgradeIdentityTests(unittest.TestCase):
+    def _route(self, event_type, data, delivery_id):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="100", account_id="100", actor_id="300",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id=delivery_id,
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                  "broadcaster_user_name": "Channel", "user_id": "300",
+                  "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+                  **data},
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("subscription-upgrade-identity", "channel.subscription")])
+        self.assertEqual(len(matches), 1)
+        return matches[0][1].arguments
+
+    def test_upgrade_events_project_subscriber_identity(self):
+        for event_type in ("channel.subscription.gift_upgrade", "channel.subscription.prime_upgrade"):
+            with self.subTest(event_type=event_type):
+                args = self._route(event_type, {}, "upgrade-identity-"+event_type)
+                self.assertEqual(args["user"], "Viewer")
+                self.assertEqual(args["userName"], "viewer")
+                self.assertEqual(args["userId"], "300")
+                self.assertEqual(args["broadcastUserId"], "100")
+
+    def test_gift_upgrade_projects_named_gifter(self):
+        args = self._route("channel.subscription.gift_upgrade", {
+            "gifter_is_anonymous": False, "gifter_user_id": "400",
+            "gifter_user_login": "gifter", "gifter_user_name": "Gift Sender",
+        }, "gift-upgrade-gifter-identity")
+        self.assertFalse(args["anonymous"])
+        self.assertEqual(args["gifterId"], "400")
+        self.assertEqual(args["gifterName"], "gifter")
+        self.assertEqual(args["gifter"], "Gift Sender")
+
+    def test_anonymous_gift_upgrade_does_not_expose_gifter_identity(self):
+        args = self._route("channel.subscription.gift_upgrade", {
+            "gifter_is_anonymous": True, "gifter_user_id": "400",
+            "gifter_user_login": "gifter", "gifter_user_name": "Gift Sender",
+        }, "gift-upgrade-anonymous")
+        self.assertTrue(args["anonymous"])
+        self.assertNotIn("gifterId", args)
+        self.assertNotIn("gifterName", args)
+        self.assertNotIn("gifter", args)
+
+
 class TwitchSubscriptionDetailVariableTests(unittest.TestCase):
     def test_resub_message_exposes_only_validated_emote_ranges(self):
         event = NormalizedEvent(
