@@ -6214,3 +6214,7 @@
 
 ### Fix Docker regression-test discovery
 - Removed the `tests` exclusion from `.dockerignore` and explicitly copied `tests/` into the backend image. The test package marker was already present; the previous image simply omitted the directory. Rebuild the backend image before running unittest discovery. Tests have not yet been executed.
+
+### Verify late redemption creation ordering
+- Added restart-path regression coverage for an EventSub terminal update committed before its corresponding creation delivery. A late creation delivery is acknowledged without replacing the already-known terminal state.
+- Test added; not executed in this remote GitHub editing session.
