@@ -5978,6 +5978,57 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
                     "original-gifter-1",
                 )
 
+    def test_nested_upgrade_metadata_is_normalized_for_regular_and_shared_chat(self):
+        cases = (
+            ("gift_paid_upgrade", "gift_paid_upgrade", "paid",
+             {"gifter_is_anonymous": False, "gifter_user_id": "gifter-1",
+              "gifter_user_login": "gifter", "gifter_user_name": "Gifter"}),
+            ("prime_paid_upgrade", "prime_paid_upgrade", "prime",
+             {"sub_tier": "2000"}),
+            ("shared_chat_gift_paid_upgrade", "shared_chat_gift_paid_upgrade", "paid",
+             {"gifter_is_anonymous": False, "gifter_user_id": "gifter-2",
+              "gifter_user_login": "gifter2", "gifter_user_name": "Gifter Two"}),
+            ("shared_chat_prime_paid_upgrade", "shared_chat_prime_paid_upgrade", "prime",
+             {"sub_tier": "3000"}),
+        )
+        for notice_type, nested_key, upgrade_type, metadata in cases:
+            with self.subTest(notice_type=notice_type):
+                mapped = normalized_twitch_event_to_runtime(
+                    self.make_event(
+                        False,
+                        {nested_key: metadata},
+                        notice_type=notice_type,
+                    )
+                )
+                runtime_notice = mapped["data"]["notice_data"]
+                details = runtime_notice["subscription"]
+                self.assertTrue(details["is_upgrade"])
+                self.assertEqual(details["upgrade_type"], upgrade_type)
+                if upgrade_type == "paid":
+                    self.assertEqual(runtime_notice["gifter"]["userId"], metadata["gifter_user_id"])
+                    self.assertEqual(runtime_notice["gifter"]["userLogin"], metadata["gifter_user_login"])
+                else:
+                    self.assertEqual(details["sub_tier"], metadata["sub_tier"])
+                self.assertEqual(runtime_notice["subscriber"]["userId"], "viewer-1")
+                self.assertIn(nested_key, runtime_notice)
+
+    def test_anonymous_gift_paid_upgrade_does_not_expose_nested_gifter(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(
+                False,
+                {"gift_paid_upgrade": {
+                    "gifter_is_anonymous": True, "gifter_user_id": None,
+                    "gifter_user_login": None, "gifter_user_name": None,
+                }},
+                notice_type="gift_paid_upgrade",
+            )
+        )
+        runtime_notice = mapped["data"]["notice_data"]
+        self.assertNotIn("gifter", runtime_notice)
+        self.assertNotIn("gifter_user_id", runtime_notice)
+        self.assertTrue(runtime_notice["subscription"]["is_upgrade"])
+        self.assertEqual(runtime_notice["subscription"]["upgrade_type"], "paid")
+
     def test_subscription_gift_notice_is_classified_without_conflating_gifter(self):
         mapped = normalized_twitch_event_to_runtime(
             self.make_event(
