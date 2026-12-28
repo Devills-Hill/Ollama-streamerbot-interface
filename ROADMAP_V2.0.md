@@ -1,3 +1,6 @@
+### Preserve native provider during incomplete startup rollback
+- Startup rollback now waits until command/redeem, Action scheduler and event-consumer workers are confirmed stopped before unregistering/disconnecting the native Twitch adapter. If any worker remains live, the adapter and registry entry are retained to prevent transport teardown underneath active work and to fence a fresh Start. Added a live-worker rollback regression; tests not executed.
+
 ### Defer provider disconnect until runtime workers exit
 - Runtime Stop now retains native Twitch and compatibility provider registrations while command/redeem or Action workers remain active. This prevents tearing down provider transports underneath in-flight handlers; a subsequent Stop retries provider disconnection after worker shutdown completes. Added a live-worker regression; tests not executed.
 

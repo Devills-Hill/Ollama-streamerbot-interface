@@ -1144,17 +1144,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.obs_connection_manager.stop()
             except BaseException as cleanup_error:
                 cleanup_failures.append(type(cleanup_error).__name__)
-            if registered and identity is not None and native_adapter is not None and self.provider_registry.get(identity) is native_adapter:
-                try:
-                    removed = self.provider_registry.unregister(identity)
-                except BaseException as cleanup_error:
-                    cleanup_failures.append(type(cleanup_error).__name__)
-                else:
-                    if removed or self.provider_registry.get(identity) is None:
-                        if self.native_twitch_adapter is native_adapter:
-                            self.native_twitch_adapter = None
-            elif native_adapter is not None and self.native_twitch_adapter is native_adapter:
-                self.native_twitch_adapter = None
             for cleanup in (self._discard_queued_events, self._discard_queued_replies):
                 try:
                     cleanup()
@@ -1185,6 +1174,29 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         cleanup_failures.append("EventConsumerStillRunning")
                 except BaseException as cleanup_error:
                     cleanup_failures.append(type(cleanup_error).__name__)
+            worker_cleanup_incomplete = any(
+                marker in cleanup_failures
+                for marker in (
+                    "CommandWorkersStillRunning", "NativeActionWorkersStillRunning",
+                    "EventConsumerStillRunning",
+                )
+            )
+            if worker_cleanup_incomplete:
+                if registered and native_adapter is not None:
+                    self.native_twitch_adapter = native_adapter
+                    self.native_twitch_state = getattr(native_adapter, "state", "stopping")
+            else:
+                if registered and identity is not None and native_adapter is not None and self.provider_registry.get(identity) is native_adapter:
+                    try:
+                        removed = self.provider_registry.unregister(identity)
+                    except BaseException as cleanup_error:
+                        cleanup_failures.append(type(cleanup_error).__name__)
+                    else:
+                        if removed or self.provider_registry.get(identity) is None:
+                            if self.native_twitch_adapter is native_adapter:
+                                self.native_twitch_adapter = None
+                elif native_adapter is not None and self.native_twitch_adapter is native_adapter:
+                    self.native_twitch_adapter = None
             self.native_twitch_state = "error"
             self.capability_status = "failed"
             if cleanup_failures:

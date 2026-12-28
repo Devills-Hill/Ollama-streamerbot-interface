@@ -2387,6 +2387,40 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIsNone(runtime.native_twitch_adapter)
         self.assertEqual(runtime.native_twitch_state, "error")
 
+    def test_native_startup_rollback_retains_provider_when_workers_remain_live(self):
+        from provider_contracts import ProviderIdentity
+
+        class Adapter:
+            def __init__(self, **kwargs):
+                self.identity = ProviderIdentity("twitch", "twitch", "123456789")
+                self.disconnect_calls = 0
+                self.state = "connected"
+            def connect(self):
+                raise RuntimeError("connect failed")
+            def disconnect(self):
+                self.disconnect_calls += 1
+                self.state = "stopped"
+            def capabilities(self):
+                return []
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"twitch_broadcaster_user_id": "123456789"}
+        runtime._start_obs_event_transport = Mock()
+        runtime._consume_events = Mock()
+        runtime.native_action_service.start = Mock()
+        runtime.native_action_service.shutdown = Mock()
+        runtime.command_redeem_dispatch.start_workers = Mock()
+        runtime.command_redeem_dispatch.stop_workers = Mock(return_value=False)
+        with patch("headless_runtime.NativeTwitchProviderAdapter", Adapter):
+            with self.assertRaisesRegex(RuntimeError, "connect failed"):
+                runtime.start()
+        adapter = runtime.native_twitch_adapter
+        self.assertIsNotNone(adapter)
+        self.assertEqual(adapter.disconnect_calls, 0)
+        self.assertIs(runtime.provider_registry.get(adapter.identity), adapter)
+        with self.assertRaisesRegex(RuntimeError, "previous provider transport"):
+            runtime.start()
+
     def test_native_startup_rollback_reports_workers_that_fail_to_stop(self):
         from provider_contracts import ProviderIdentity
 
