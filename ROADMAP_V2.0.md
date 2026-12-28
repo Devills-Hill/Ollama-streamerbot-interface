@@ -5525,3 +5525,8 @@
 ### Twitch redemption startup recovery integration
 - Wired the bounded pending-journal recovery API into native Twitch adapter startup. A conflicting pending redemption now remains journaled while independent recoverable deliveries are committed; startup no longer aborts at the first conflict.
 - Added an adapter-level restart regression test for conflict isolation and successful continuation. Tests added, not executed.
+
+### Twitch redemption recovery diagnostics and retry
+- Recovery now reports aggregate failure categories without exposing delivery IDs, redemption identities, payloads or local paths.
+- Native adapter startup records recovery health while remaining available after transient store errors. Added identity-free health inspection and an explicit retry method.
+- Added focused tests for failure reporting, detached health snapshots and manual retry. Tests added, not executed.
