@@ -306,7 +306,8 @@ window.LocalCastTwitchHealth = (() => {
       count(reconciliation.consecutive_failures) === null) return null;
   const deliveryRecovery = health.redemption_delivery_recovery;
   if (deliveryRecovery !== undefined && (!deliveryRecovery || typeof deliveryRecovery !== "object" ||
-      ![deliveryRecovery.pending, deliveryRecovery.recovered, deliveryRecovery.failed].every(value => count(value) !== null) ||
+      (deliveryRecovery.pending !== null && count(deliveryRecovery.pending) === null) ||
+      count(deliveryRecovery.recovered) === null || count(deliveryRecovery.failed) === null ||
       !["last_attempt_at", "last_success_at", "last_error"].every(key =>
        deliveryRecovery[key] === null || typeof deliveryRecovery[key] === "string") ||
       !deliveryRecovery.failure_types || typeof deliveryRecovery.failure_types !== "object" ||
