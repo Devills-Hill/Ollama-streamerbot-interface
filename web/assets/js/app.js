@@ -7060,8 +7060,8 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
    const up=make("button","Move up","secondary"),down=make("button","Move down","secondary"),duplicate=make("button","Duplicate trigger","secondary"),remove=make("button","Remove trigger","secondary");
    [up,down,duplicate,remove].forEach(button=>{button.type="button";actions.append(button)});
    up.disabled=index===0;down.disabled=index===a.triggers.length-1;
-   up.addEventListener("click",()=>{[a.triggers[index-1],a.triggers[index]]=[a.triggers[index],a.triggers[index-1]];markDirty();renderDetail()});
-   down.addEventListener("click",()=>{[a.triggers[index+1],a.triggers[index]]=[a.triggers[index],a.triggers[index+1]];markDirty();renderDetail()});
+   up.addEventListener("click",()=>{[a.triggers[index-1],a.triggers[index]]=[a.triggers[index],a.triggers[index-1]];markDirty();renderDetail();requestAnimationFrame(()=>Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===trigger.id)?.focus())});
+   down.addEventListener("click",()=>{[a.triggers[index+1],a.triggers[index]]=[a.triggers[index],a.triggers[index+1]];markDirty();renderDetail();requestAnimationFrame(()=>Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===trigger.id)?.focus())});
    duplicate.addEventListener("click",()=>{const copy=JSON.parse(JSON.stringify(trigger));copy.id="trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16);a.triggers.splice(index+1,0,copy);markDirty();renderDetail();requestAnimationFrame(()=>{const target=Array.from(document.querySelectorAll("[data-trigger-id]")).find(node=>node.dataset.triggerId===copy.id);target?.focus()});status("Trigger duplicated. Review its filters before saving.")});
    remove.addEventListener("click",()=>{a.triggers.splice(index,1);markDirty();renderDetail()});actions.append(testMatch,apply);if(trigger.type==="manual")actions.append(invokeManual);row.append(actions);triggers.append(row);
   });
