@@ -35,6 +35,19 @@ class MembershipGroupTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,"revision conflict"):
    self.store.clear_members("empty",expected_revision=stale)
 
+
+ def test_independent_store_instances_serialize_updates_and_revisions(self):
+  second=MembershipGroupStore(self.path)
+  revision=self.store.snapshot()["revision"]
+  self.store.add_member("regulars",**self.ident(user_id="viewer-a"))
+  second.add_member("regulars",**self.ident(user_id="viewer-b"))
+  latest=MembershipGroupStore(self.path)
+  self.assertTrue(latest.contains("regulars",**self.ident(user_id="viewer-a")))
+  self.assertTrue(latest.contains("regulars",**self.ident(user_id="viewer-b")))
+  with self.assertRaisesRegex(ValueError,"revision conflict"):
+   second.create_group("Stale",group_id="stale",expected_revision=revision)
+  self.assertEqual(latest.snapshot()["revision"],revision+2)
+
  def test_temp_descriptor_closes_when_permission_setup_fails(self):
   descriptors=[]
   def fail_fchmod(fd,mode):
