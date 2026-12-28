@@ -1,3 +1,7 @@
+## 2026-12-28 — Complete Twitch subscription recipient and gifter filters
+
+- Made the Subscription trigger's recipient/subscriber/gifter identity filters persistable and validated, rather than only being recognized by the runtime router. Added editor fields for recipient and gifter ID/login, and ensured explicit normalized gifter identity takes precedence over generic user identity on gift-batch events. Gift-batch counts remain sourced from `channel.subscription.gift.total`; recipients are matched only when the event actually carries their identity. Focused tests added; not yet executed.
+
 ## 2026-12-28 — Enforce selected Twitch subscription event types
 
 - Fixed a routing gap: Subscription trigger event-type selections were validated and displayed but did not constrain runtime matching. The router now rejects events outside the configured selection; added positive and mismatch coverage for each supported subscription variant.
