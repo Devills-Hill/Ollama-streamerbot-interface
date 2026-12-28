@@ -5740,3 +5740,7 @@
 ### Native Twitch bot consent reauthorization
 - The bot-account browser OAuth start now includes Twitch's `force_verify=true` parameter so reconnecting does not silently reuse a previously approved grant; broadcaster and moderator authorization flows retain their existing prompt behavior.
 - Added focused coverage for the authorization URL option. Tests and live Twitch consent verification were not run in this remote GitHub editing session.
+
+### Stream workspace row layout
+- Stream-tab integration and settings sections now each occupy a full-width horizontal row instead of sharing a multi-column dashboard grid. Nested controls retain their existing responsive layouts.
+- Browser layout verification was not run in this remote editing session.
