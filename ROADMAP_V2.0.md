@@ -1,3 +1,8 @@
+## 2026-12-28 — Connect profile backup to the dashboard
+
+- The Commands & Redeems export button now fetches a fresh, authoritative server-side profile snapshot before creating the downloadable backup, instead of exporting potentially stale browser state.
+- The UI validates the export envelope, disables the control while exporting, reports failures, and still marks all exported profiles as disabled drafts for safe import.
+
 ## 2026-12-28 — Add command/redeem profile export API
 
 - Added a portable, read-only profile backup endpoint (`GET /api/v1/commands-redeems/profiles/export`) with schema version and profile count. Export omits the optimistic-concurrency revision; imports continue to force drafts disabled.
