@@ -123,6 +123,90 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             invalid, self.event(event_type="channel.subscription.unknown")
         ))
 
+    def test_subscription_gift_filters_include_all_gift_lifecycle_variants(self):
+        router = NativeActionTriggerRouter()
+        gift_variants = (
+            "channel.subscription.gift",
+            "channel.subscription.community_gift",
+            "channel.subscription.gift_upgrade",
+            "channel.subscription.prime_upgrade",
+        )
+        for index, event_type in enumerate(gift_variants):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", actor_id="gifter-1",
+                    occurred_at="2026-12-28T12:00:00Z",
+                    delivery_id=f"gift-variant-{index}",
+                    data={"tier": "1000", "is_gift": True, "user_id": "gifter-1"},
+                )
+                trigger = {
+                    "type": "channel.subscription", "enabled": True,
+                    "config": {"is_gift": True, "tier": "1000"},
+                }
+                self.assertTrue(router._matches(trigger, event))
+                trigger["config"]["is_gift"] = False
+                self.assertFalse(router._matches(trigger, event))
+
+    def test_subscription_trigger_can_filter_recipient_identity(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift",
+            channel_id="100", actor_id="gifter-1",
+            occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="gift-recipient-filter",
+            data={
+                "tier": "2000", "is_gift": True, "user_id": "gifter-1",
+                "notice_data": {
+                    "recipient": {
+                        "userId": "recipient-42",
+                        "userLogin": "recipient_login",
+                        "userName": "Recipient Name",
+                    },
+                },
+            },
+        )
+        base = {"type": "channel.subscription", "enabled": True, "config": {
+            "recipient_user_id": "recipient-42",
+            "recipient_user_login": "recipient_login",
+            "recipient_user_name": "Recipient Name",
+            "tier": "2000", "is_gift": True,
+        }}
+        self.assertTrue(router._matches(base, event))
+        for key, wrong in (
+            ("recipient_user_id", "recipient-43"),
+            ("recipient_user_login", "someone_else"),
+            ("recipient_user_name", "Someone Else"),
+        ):
+            with self.subTest(key=key):
+                mismatch = {"type": base["type"], "enabled": True,
+                            "config": dict(base["config"])}
+                mismatch["config"][key] = wrong
+                self.assertFalse(router._matches(mismatch, event))
+
+    def test_subscription_recipient_filter_rejects_malformed_configuration(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift",
+            channel_id="100", actor_id="gifter-1",
+            occurred_at="2026-12-28T12:00:00Z",
+            delivery_id="gift-recipient-invalid",
+            data={"tier": "1000", "is_gift": True, "user_id": "gifter-1",
+                  "notice_data": {"recipient": {"userId": "recipient-1"}}},
+        )
+        for key, value in (
+            ("recipient_user_id", True),
+            ("recipient_user_login", "bad login"),
+            ("recipient_user_name", ""),
+        ):
+            with self.subTest(key=key), self.assertRaises((ValueError, TypeError)):
+                router._matches({
+                    "type": "channel.subscription", "enabled": True,
+                    "config": {key: value},
+                }, event)
+
     def test_generic_chat_message_trigger_remains_provider_neutral(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
