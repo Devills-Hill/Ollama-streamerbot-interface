@@ -3751,6 +3751,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["type"], "ChatMessage")
         self.assertEqual(mapped["data"]["message"]["text"], "hello")
         self.assertEqual(mapped["data"]["message"]["message_id"], "message-1")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "100")
+        self.assertEqual(mapped["data"]["user"]["userId"], "200")
+        self.assertNotIn("moderator", mapped["data"])
         self.assertEqual(mapped["data"]["reply"]["parentUserLogin"], "localcastbot")
         self.assertEqual(mapped["data"]["reply"]["parentMessageId"], "parent-1")
         self.assertEqual(mapped["data"]["user"]["actor_id"], "viewer-1")
@@ -6072,11 +6075,17 @@ class NativeTwitchWarningIdentityValidationTests(unittest.TestCase):
         self.assertEqual(mapped["type"], "ChannelWarningSent")
         self.assertEqual(mapped["data"]["moderator_user_id"], "300")
         self.assertEqual(mapped["data"]["reason"], "Be respectful")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "100")
+        self.assertEqual(mapped["data"]["user"]["userId"], "200")
+        self.assertEqual(mapped["data"]["moderator"]["userId"], "300")
 
     def test_warning_acknowledgement_maps_complete_broadcaster_and_target(self):
         mapped = normalized_twitch_event_to_runtime(self._event("channel.warning.acknowledge"))
         self.assertEqual(mapped["type"], "ChannelWarningAcknowledged")
         self.assertEqual(mapped["data"]["user_id"], "200")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "100")
+        self.assertEqual(mapped["data"]["user"]["userId"], "200")
+        self.assertNotIn("moderator", mapped["data"])
 
     def test_warning_events_reject_incomplete_required_identity_or_details(self):
         cases = [
@@ -6164,6 +6173,9 @@ class NativeTwitchSuspiciousUserIdentityValidationTests(unittest.TestCase):
         self.assertEqual(mapped["type"], "SuspiciousUserUpdate")
         self.assertEqual(mapped["data"]["moderator_user_id"], "300")
         self.assertEqual(mapped["data"]["low_trust_status"], "restricted")
+        self.assertEqual(mapped["data"]["broadcaster"]["userId"], "100")
+        self.assertEqual(mapped["data"]["user"]["userId"], "200")
+        self.assertEqual(mapped["data"]["moderator"]["userId"], "300")
 
     def test_suspicious_user_message_maps_message_identity(self):
         mapped = normalized_twitch_event_to_runtime(
