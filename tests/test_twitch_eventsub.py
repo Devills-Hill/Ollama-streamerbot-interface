@@ -3602,6 +3602,21 @@ class TwitchEventSubShutdownDiagnosticsTests(unittest.TestCase):
         self.assertTrue(client.stop(timeout=0.1))
         self.assertEqual(client.state, "stopped")
 
+    def test_diagnostics_report_pending_notification_admissions_as_degraded(self):
+        self.client._notification_pending_admissions["pending-id"] = (
+            {"metadata": {"message_type": "notification"}}, "fingerprint",
+        )
+        with self.client._status_lock:
+            self.client._state = "connected"
+        self.client._thread = type("Worker", (), {"is_alive": lambda self: True})()
+        diagnostics = self.client.diagnostics()
+        self.assertEqual(diagnostics["connection_health"]["status"], "degraded")
+        self.assertEqual(
+            diagnostics["connection_health"]["issue"],
+            "notification_admissions_pending",
+        )
+        self.assertEqual(diagnostics["notifications"]["pending_admissions"], 1)
+
     def test_diagnostics_distinguish_blocked_close_from_worker_exit(self):
         entered = threading.Event()
         release = threading.Event()

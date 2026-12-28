@@ -1,3 +1,9 @@
+## 2026-12-28 — Surface pending EventSub notification admissions
+
+- Connected EventSub health now reports a degraded state while notification admissions remain queued, instead of appearing healthy when callback admission is still backpressured.
+- Operator guidance points to consumer backpressure and the supervised retry queue; the exact delivery identifiers and payloads remain private.
+- Added a focused health regression test. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Correct EventSub storage diagnostics snapshot
 
 - Corrected the earlier incomplete diagnostics repair: storage health is now read from the actual persistence fields while holding their owning status lock, rather than unpacking an undefined mapping.

@@ -4166,6 +4166,13 @@ class TwitchEventSubWebSocketClient:
                 "action": "Inspect the local EventSub connection-history storage path and permissions; notification delivery may continue, but recovery and deduplication history may not survive a restart.",
                 "retry_in": None,
             }
+        elif state == "connected" and notification_metrics.get("pending_admissions", 0):
+            connection_health = {
+                "status": "degraded",
+                "issue": "notification_admissions_pending",
+                "action": "EventSub notifications are waiting for local admission. Inspect consumer backpressure and allow the supervised retry queue to drain.",
+                "retry_in": None,
+            }
         elif state == "connected" and notification_metrics.get("callback_errors", 0):
             connection_health = {
                 "status": "degraded",
