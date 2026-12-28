@@ -131,7 +131,7 @@ class TwitchRedemptionStatusStore:
         try:
             fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
-            return {"schema_version": 5, "revision": 0, "redemptions": {}, "deliveries": [], "pending": {}, "reconcile_pending": None, "reconcile_cursors": {}, "reconcile_last_reward_id": None}
+            return {"schema_version": 6, "revision": 0, "redemptions": {}, "deliveries": [], "pending": {}, "reconcile_pending": None, "reconcile_cursors": {}, "reconcile_last_reward_id": None, "overflow_last_reward_id": None}
         except OSError:
             raise ValueError("Redemption status state file is unsafe.") from None
         try:
@@ -167,10 +167,15 @@ class TwitchRedemptionStatusStore:
                 "schema_version", "revision", "redemptions", "deliveries",
                 "pending", "reconcile_pending", "reconcile_cursors"}:
             data = {**data, "schema_version": 5, "reconcile_last_reward_id": None}
+        if data["schema_version"] == 5 and set(data) == {
+                "schema_version", "revision", "redemptions", "deliveries",
+                "pending", "reconcile_pending", "reconcile_cursors",
+                "reconcile_last_reward_id"}:
+            data = {**data, "schema_version": 6, "overflow_last_reward_id": None}
         if (set(data) != {"schema_version", "revision", "redemptions", "deliveries",
                           "pending", "reconcile_pending", "reconcile_cursors",
-                          "reconcile_last_reward_id"}
-                or data["schema_version"] != 5
+                          "reconcile_last_reward_id", "overflow_last_reward_id"}
+                or data["schema_version"] != 6
                 or type(data.get("revision")) is not int or data["revision"] < 0
                 or type(data.get("redemptions")) is not dict
                 or type(data.get("deliveries")) is not list
@@ -198,6 +203,9 @@ class TwitchRedemptionStatusStore:
         last_reward_id = data["reconcile_last_reward_id"]
         if last_reward_id is not None and not self._numeric_identity(last_reward_id):
             raise ValueError("Last reconciliation reward identity is invalid.")
+        overflow_last_reward_id = data["overflow_last_reward_id"]
+        if overflow_last_reward_id is not None and not self._numeric_identity(overflow_last_reward_id):
+            raise ValueError("Last overflow recovery reward identity is invalid.")
         for reward_id, offset in data["reconcile_cursors"].items():
             if (not self._numeric_identity(reward_id) or type(offset) is not int
                     or offset < 0 or offset > self.max_redemptions):
@@ -270,6 +278,21 @@ class TwitchRedemptionStatusStore:
     def reconciliation_last_reward_id(self) -> str | None:
         with self._guard():
             return self._read()["reconcile_last_reward_id"]
+
+    def overflow_recovery_last_reward_id(self) -> str | None:
+        with self._guard():
+            return self._read()["overflow_last_reward_id"]
+
+    def save_overflow_recovery_last_reward_id(self, reward_id: str) -> None:
+        if not self._numeric_identity(reward_id):
+            raise ValueError("Overflow recovery reward identity is invalid.")
+        with self._guard():
+            data = self._read()
+            if data["overflow_last_reward_id"] == reward_id:
+                return
+            data["overflow_last_reward_id"] = reward_id
+            data["revision"] += 1
+            self._write(data)
 
     def reconciliation_cursor(self, reward_id: str) -> int:
         if not self._numeric_identity(reward_id):
