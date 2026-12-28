@@ -3821,10 +3821,16 @@ class NativeActionTriggerRouter:
                     notice = event.data.get("notice_data", event.data.get("notice"))
                     if isinstance(notice, Mapping):
                         notice_fields = {}
-                        subscription = notice.get("subscription")
+                        # Twitch's EventSub envelope stores each notice's
+                        # fields under a key named by notice_type (sub_gift,
+                        # resub, charity_donation, etc.).
+                        notice_payload = notice.get(notice_type)
+                        if not isinstance(notice_payload, Mapping):
+                            notice_payload = notice
+                        subscription = notice_payload.get("subscription")
                         if not isinstance(subscription, Mapping):
-                            subscription = notice
-                        tier = subscription.get("sub_tier", notice.get("sub_tier"))
+                            subscription = notice_payload
+                        tier = subscription.get("sub_tier", notice_payload.get("sub_tier"))
                         if type(tier) is str and tier in {"1000", "2000", "3000"}:
                             notice_fields["subscriptionTier"] = tier
                             notice_fields["tier"] = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}[tier]
@@ -3838,45 +3844,45 @@ class NativeActionTriggerRouter:
                             ("cumulative_total", "cumulativeTotalGifts"),
                             ("viewer_count", "viewers"),
                         ):
-                            value = subscription.get(source, notice.get(source))
+                            value = subscription.get(source, notice_payload.get(source))
                             if target.endswith("Anonymous") or target == "isGift":
                                 if type(value) is bool:
                                     notice_fields[target] = value
                             elif type(value) is int and 0 <= value <= 2_147_483_647:
                                 notice_fields[target] = value
-                        recipient = notice.get("subscriber")
+                        recipient = notice_payload.get("subscriber")
                         if not isinstance(recipient, Mapping):
-                            recipient = notice.get("recipient")
+                            recipient = notice_payload.get("recipient")
                         if not isinstance(recipient, Mapping):
                             recipient = {}
-                        recipient_id = recipient.get("userId", notice.get("recipient_user_id"))
-                        recipient_login = recipient.get("userLogin", notice.get("recipient_user_login"))
-                        recipient_name = recipient.get("userName", notice.get("recipient_user_name"))
+                        recipient_id = recipient.get("userId", notice_payload.get("recipient_user_id"))
+                        recipient_login = recipient.get("userLogin", notice_payload.get("recipient_user_login"))
+                        recipient_name = recipient.get("userName", notice_payload.get("recipient_user_name"))
                         if _is_twitch_user_id(recipient_id) and broadcaster_valid:
                             notice_fields.update({
                                 "recipientId": recipient_id,
                                 "recipientName": recipient_name if isinstance(recipient_name, str) and 0 < len(recipient_name) <= 100 else None,
                                 "recipientLogin": recipient_login if isinstance(recipient_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", recipient_login, flags=re.ASCII) else None,
                             })
-                        gifter = notice.get("gifter")
+                        gifter = notice_payload.get("gifter")
                         if not isinstance(gifter, Mapping):
                             gifter = {}
-                        gifter_id = gifter.get("userId", notice.get("gifter_user_id"))
+                        gifter_id = gifter.get("userId", notice_payload.get("gifter_user_id"))
                         if _is_twitch_user_id(gifter_id) and broadcaster_valid:
-                            gifter_login = gifter.get("userLogin", notice.get("gifter_user_login"))
-                            gifter_name = gifter.get("userName", notice.get("gifter_user_name"))
+                            gifter_login = gifter.get("userLogin", notice_payload.get("gifter_user_login"))
+                            gifter_name = gifter.get("userName", notice_payload.get("gifter_user_name"))
                             notice_fields.update({
                                 "gifterId": gifter_id,
                                 "gifter": gifter_name if isinstance(gifter_name, str) and 0 < len(gifter_name) <= 100 else None,
                                 "gifterName": gifter_login if isinstance(gifter_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", gifter_login, flags=re.ASCII) else None,
                             })
-                        notice_message = notice.get("message")
+                        notice_message = notice_payload.get("message")
                         if isinstance(notice_message, Mapping):
                             text = notice_message.get("text")
                             if isinstance(text, str) and len(text) <= 5000:
                                 notice_fields["message"] = text
                                 notice_fields["rawInput"] = text
-                        charity_amount = notice.get("amount") if isinstance(notice.get("amount"), Mapping) else notice.get("charity_amount")
+                        charity_amount = notice_payload.get("amount") if isinstance(notice_payload.get("amount"), Mapping) else notice_payload.get("charity_amount")
                         if isinstance(charity_amount, Mapping):
                             amount = charity_amount.get("value")
                             decimals = charity_amount.get("decimal_places")
@@ -3889,19 +3895,19 @@ class NativeActionTriggerRouter:
                                     "charityAmountDecimalPlaces": decimals,
                                     "charityCurrency": currency,
                                 })
-                        charity_name = notice.get("charity_name")
+                        charity_name = notice_payload.get("charity_name")
                         if isinstance(charity_name, str) and 0 < len(charity_name) <= 200:
                             notice_fields["charityName"] = charity_name
-                        raid_user_id = notice.get("user_id")
+                        raid_user_id = notice_payload.get("user_id")
                         if _is_twitch_user_id(raid_user_id) and broadcaster_valid:
-                            raid_login = notice.get("user_login")
-                            raid_name = notice.get("user_name")
+                            raid_login = notice_payload.get("user_login")
+                            raid_name = notice_payload.get("user_name")
                             notice_fields.update({
                                 "raidUserId": raid_user_id,
                                 "raidUserLogin": raid_login if isinstance(raid_login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", raid_login, flags=re.ASCII) else None,
                                 "raidUserName": raid_name if isinstance(raid_name, str) and 0 < len(raid_name) <= 100 else None,
                             })
-                        announcement_color = notice.get("color")
+                        announcement_color = notice_payload.get("color")
                         if announcement_color in {"primary", "blue", "green", "orange", "purple"}:
                             notice_fields["announcementColor"] = announcement_color
                         action_arguments.update({
