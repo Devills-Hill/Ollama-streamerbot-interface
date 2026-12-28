@@ -1,3 +1,7 @@
+## 2026-12-28 — Repair EventSub recovery test fixture
+
+- Fixed a malformed indentation block in the pending-delivery restart regression test and initialized the bounded overflow-diagnostic fields used by the current loader. This restores test-module parseability and keeps the fixture aligned with the runtime state shape. Focused test execution is pending.
+
 ## 2026-12-28 — Expose membership group membership check in the editor
 
 - Added the already-implemented `membership.group.contains` action to the native action palette. The editor already loads application-owned groups and checks the verified invoking viewer identity; this closes the discoverability gap. Added focused regression coverage, including a palette-to-definition parity guard that excludes only structural Switch branch nodes; tests not executed.
