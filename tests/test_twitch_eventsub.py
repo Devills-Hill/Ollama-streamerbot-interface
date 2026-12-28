@@ -7108,7 +7108,9 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=GenerationChangingClient(), on_event=lambda event: True,
         )
+        client._optional_retry_wakeup.set()
         client._subscribe("reused-session-id")
+        self.assertFalse(client._optional_retry_wakeup.is_set())
         self.assertEqual(client._session_id, "reused-session-id")
         self.assertEqual(client._session_generation, 2)
         self.assertFalse(client._session_ready)
