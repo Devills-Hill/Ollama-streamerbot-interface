@@ -1,3 +1,8 @@
+## 2026-12-28 — Close EventSub temporary-file descriptor leaks
+
+- Persistence now explicitly retains ownership of the `mkstemp` descriptor until `os.fdopen` succeeds. If permission-setting or file-object creation fails, the descriptor is closed in the cleanup path before the temporary file is unlinked; successful handoff transfers ownership exactly once.
+- Added a regression simulating `fchmod` failure and verifying the descriptor is closed and storage remains dirty. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Correct bounded-read race regression
 
 - Adjusted the history-file bounded-read test to simulate a file growing after its initial `fstat` size check. The test now reaches and verifies the 65,537-byte read cap despite the early oversized-file rejection path, covering the intended time-of-check/time-of-use race.
