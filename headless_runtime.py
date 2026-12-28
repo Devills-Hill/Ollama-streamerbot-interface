@@ -4999,6 +4999,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             user = data.get("user") if isinstance(data.get("user"), dict) else {}
             message = data.get("message") if isinstance(data.get("message"), dict) else {}
             if meta.get("provider") == "twitch":
+                # Suppress the bot account own chat echoes before Actions and command dispatch.
+                # Use the bot grant identity, not the broadcaster channel identity.
+                with self._lock:
+                    adapter = self.native_twitch_adapter
+                    if generation != self.session_generation or self.stop_event.is_set():
+                        return
+                token_store = getattr(getattr(adapter, "oauth", None), "store", None)
+                status_reader = getattr(token_store, "status", None)
+                actor_id = user.get("userId")
+                if isinstance(actor_id, str) and actor_id and callable(status_reader):
+                    try:
+                        bot_status = status_reader()
+                        bot_user_id = bot_status.get("user_id") if isinstance(bot_status, dict) else None
+                        if isinstance(bot_user_id, str) and bot_user_id and actor_id == bot_user_id:
+                            return
+                    except Exception:
+                        self._log("Native Twitch bot identity lookup failed; chat event will continue through normal policy.")
                 account_id = meta.get("account_id")
                 if not isinstance(account_id, str) or not account_id.strip():
                     account_id = None
