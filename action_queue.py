@@ -658,9 +658,11 @@ class ActionQueueScheduler:
             queue_id = original.queue_id
             runner = original.runner
             allow_concurrent = original.allow_concurrent
+            source_event_type = original.source_event_type
         # submit() rechecks scheduler state, queue capacity and per-action shares.
         return self.submit(
             action_id, runner, queue_id=queue_id, allow_concurrent=allow_concurrent,
+            source_event_type=source_event_type,
         )
 
     def cancel(self, job_id: str) -> bool:
