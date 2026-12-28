@@ -1518,6 +1518,28 @@ class TwitchEventSubTests(unittest.TestCase):
             )
 
 
+    def test_chat_message_preserves_reply_parent_identity(self):
+        frame = {
+            "metadata": {"message_id": "delivery-1", "message_type": "notification",
+                         "subscription_type": "channel.chat.message", "subscription_version": "1",
+                         "message_timestamp": "2026-12-23T12:00:00Z"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "viewer-1",
+                "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                "message_id": "chat-1", "message": {"text": "hello"},
+                "reply": {"parent_message_id": "parent-1", "parent_user_id": "bot-1",
+                          "parent_user_login": "localcastbot", "parent_user_name": "LocalCastBot",
+                          "parent_message_body": "hello", "thread_message_id": "thread-1",
+                          "thread_user_id": "bot-1"},
+            }},
+        }
+        normalized = normalize_chat_message_notification(
+            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+        )
+        self.assertEqual(normalized.data["reply"]["parent_user_login"], "localcastbot")
+        self.assertEqual(normalized.data["reply"]["parent_message_id"], "parent-1")
+
     def test_chat_message_rejects_non_rfc3339_metadata_timestamp(self):
         frame = self.chat_frame()
         frame["metadata"]["message_timestamp"] = "20261227T120000Z"
