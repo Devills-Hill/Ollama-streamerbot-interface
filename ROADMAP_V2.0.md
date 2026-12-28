@@ -3935,3 +3935,7 @@
 ## 2026-12-28 — Require plain profile records for Twitch chat command resolution
 
 - Native Twitch chat command matching now ignores custom dictionary subclasses before inspecting profile fields, matching the strict record boundary already applied to reward resolution. Added a regression proving custom mapping methods are never invoked and no event is queued. Test added; not executed in the remote-only workflow.
+
+## 2026-12-28 — Enforce exact profile identity strings at Twitch resolution
+
+- Native Twitch command and reward profile matching now requires plain strings for profile kind and canonical ID; command display names also require plain strings. String subclasses cannot influence identity comparisons or matching. Added focused command/reward regression coverage. Tests added, not executed in the remote-only workflow.
