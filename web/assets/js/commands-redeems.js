@@ -44,7 +44,7 @@ function renderSafeRetryCandidates(candidates){
  for(const item of items){
   if(!item||typeof item.provider_event_id!=="string"||!["command","redeem"].includes(item.kind)||typeof item.profile_id!=="string")continue;
   const row=document.createElement("div");row.className="row";row.style.cssText="align-items:center;justify-content:space-between;margin:6px 0";
-  const label=document.createElement("span");label.textContent=(item.kind==="command"?"Command":"Redeem")+" · "+String(item.display_name||item.profile_id).slice(0,100)+" · expires in "+(Number.isSafeInteger(item.expires_in_seconds)?item.expires_in_seconds:"?")+"s";
+  const reasonLabels={rng_failed:"Random-value storage failed",rng_unavailable:"Random-value store unavailable",pre_delivery_failure:"Failed before output handler"};const reason=typeof item.reason==="string"&&Object.prototype.hasOwnProperty.call(reasonLabels,item.reason)?reasonLabels[item.reason]:"Pre-delivery failure";const label=document.createElement("span");label.textContent=(item.kind==="command"?"Command":"Redeem")+" · "+String(item.display_name||item.profile_id).slice(0,100)+" · "+reason+" · expires in "+(Number.isSafeInteger(item.expires_in_seconds)?item.expires_in_seconds:"?")+"s";
   const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry safely";button.disabled=busy;
   button.onclick=async()=>{if(busy)return;busy=true;button.disabled=true;try{
    const result=await api("/api/v1/commands-redeems/retry-safe-delivery",{method:"POST",body:JSON.stringify({provider_event_id:item.provider_event_id})});
