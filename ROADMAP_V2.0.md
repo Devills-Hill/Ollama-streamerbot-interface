@@ -1,3 +1,8 @@
+## 2026-12-28 — Bound optional EventSub recovery archive records
+
+- Applied exact record/scalar type validation and bounded numeric checks to the optional recovery archive. Integer generation/timestamps are capped at the safe persisted range, durations are capped at one hour, and huge JSON integers are rejected before float conversion. This closes the same overflow path previously fixed in required-chat history.
+- Added regression coverage for enormous archive timestamps and durations. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Bound persisted EventSub recovery numbers before float checks
 
 - Required-chat recovery history now bounds integer timestamps before float finiteness checks and checks the duration limit before calling `math.isfinite`. This avoids `OverflowError` from attacker/corruption-sized JSON integers escaping the loader's validation path; ordinary finite float values remain supported.
