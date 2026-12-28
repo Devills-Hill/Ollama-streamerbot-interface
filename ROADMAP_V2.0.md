@@ -1,3 +1,8 @@
+## 2026-12-28 — Separate Twitch EventSub handshake and read timeouts
+
+- Raised the initial WebSocket connection/upgrade budget to 10 seconds, then switches the established socket to the existing 250 ms polling timeout. Previously the same 250 ms timeout governed DNS/TCP/TLS/HTTP upgrade, making native EventSub startup and reconnects unnecessarily fragile on ordinary network latency.
+- Added a focused regression asserting the handshake timeout and post-connect read timeout independently. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Verify Twitch bot reconnect after revocation
 
 - Added an HTTP-level lifecycle regression that revokes a real stored bot grant through the disconnect route, then immediately starts the native browser OAuth route with the same client. It asserts the old token is cleared and the fresh 303 targets Twitch authorization with the configured client, local callback, code flow and `force_verify=true`.

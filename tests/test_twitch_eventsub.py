@@ -5102,18 +5102,31 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
                     client._connect(url)
         self.assertEqual(calls, [])
 
-    def test_connect_accepts_documented_eventsub_endpoint(self):
+    def test_connect_uses_separate_handshake_and_read_timeouts(self):
         calls = []
+        class TimedSocket(FakeSocket):
+            def __init__(self):
+                super().__init__([])
+                self.read_timeout = None
+            def settimeout(self, value):
+                self.read_timeout = value
+        sock = TimedSocket()
+        def factory(url, **kwargs):
+            calls.append((url, kwargs))
+            return sock
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=FakeSubscriptionClient(),
             on_event=lambda event: True,
             on_status=lambda state, detail="": None,
-            websocket_factory=lambda url, **kwargs: calls.append(url) or FakeSocket(),
+            websocket_factory=factory,
         )
         url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
-        client._connect(url)
-        self.assertEqual(calls, [url])
+        self.assertIs(client._connect(url), sock)
+        self.assertEqual(calls, [(url, {
+            "timeout": 10.0, "enable_multithread": True, "suppress_origin": True,
+        })])
+        self.assertEqual(sock.read_timeout, 0.25)
 
 
 class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):

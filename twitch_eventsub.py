@@ -28,6 +28,8 @@ from twitch_http import read_bounded_json
 from twitch_user_oauth import TwitchUserOAuthTransientError
 
 EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
+EVENTSUB_CONNECT_TIMEOUT_SECONDS = 10.0
+EVENTSUB_READ_TIMEOUT_SECONDS = 0.25
 SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/eventsub/subscriptions"
 CHAT_MESSAGE_TYPE = "channel.chat.message"
 CHAT_MESSAGE_VERSION = "1"
@@ -4709,8 +4711,17 @@ class TwitchEventSubWebSocketClient:
             factory = websocket.create_connection
         else:
             factory = self._factory
-        return factory(url, timeout=0.25, enable_multithread=True,
-                       suppress_origin=True)
+        # The WebSocket library uses its initial timeout for the TCP/TLS
+        # connection and HTTP upgrade as well as subsequent reads. A 250 ms
+        # handshake budget is too short for real deployments; use a practical
+        # connect deadline, then switch the established socket to the short
+        # polling timeout used by the worker's keepalive/recovery loop.
+        sock = factory(url, timeout=EVENTSUB_CONNECT_TIMEOUT_SECONDS,
+                       enable_multithread=True, suppress_origin=True)
+        set_timeout = getattr(sock, "settimeout", None)
+        if callable(set_timeout):
+            set_timeout(EVENTSUB_READ_TIMEOUT_SECONDS)
+        return sock
 
     @staticmethod
     def _recv(sock):
