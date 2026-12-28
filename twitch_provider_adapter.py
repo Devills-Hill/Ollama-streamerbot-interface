@@ -868,6 +868,18 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             else supplied_gift_flag if supplied_gift_flag is not None else False
         )
         subscription["is_upgrade"] = False
+        subscription["is_renewal"] = event.event_type == "channel.subscription.message"
+        subscription["is_ended"] = event.event_type == "channel.subscription.end"
+        subscription["is_active"] = not subscription["is_ended"]
+        for month_field in ("duration_months", "cumulative_months", "streak_months"):
+            if month_field in data:
+                month_value = data[month_field]
+                if (isinstance(month_value, bool) or not isinstance(month_value, int)
+                        or month_value < 0):
+                    raise ValueError(
+                        f"Normalized Twitch subscription event has an invalid {month_field}."
+                    )
+                subscription[month_field] = month_value
         if event.event_type == "channel.subscription.gift":
             subscription["gifter_user_id"] = data.get("user_id")
         else:
