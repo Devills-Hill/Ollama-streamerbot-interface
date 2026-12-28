@@ -23,6 +23,17 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                         delivery_id="delivery-2", updated_at="",
                     )
 
+    def test_timestamps_reject_non_ascii_and_control_characters(self):
+        for timestamp in ("２０２６-12-26T12:00:00Z", "2026-12-26T12:00:00Z😀",
+                          "2026-12-26T12:00:00Z\\n"):
+            with self.subTest(timestamp=timestamp):
+                with self.assertRaisesRegex(ValueError, "timestamp"):
+                    TwitchRedemptionStatusStore.validate_update(
+                        broadcaster_id="123", redemption_id="r-1",
+                        reward_id="456", status="fulfilled",
+                        delivery_id="delivery-time", updated_at=timestamp,
+                    )
+
     def test_pending_delivery_journal_survives_restart_and_can_be_cleared(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "state.json"
