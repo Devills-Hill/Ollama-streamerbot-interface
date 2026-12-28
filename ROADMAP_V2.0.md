@@ -1,3 +1,7 @@
+## 2026-12-28 — Add Twitch subscription notice subtype filters
+
+- Added validated multi-select notice filters to the native Chat Notification trigger for standard/community gifts, paid and Prime upgrades, Pay It Forward, and Shared Chat equivalents. Filters use Twitch's actual `notice_type` values and remain channel-notification events rather than inventing unsupported EventSub subscription types. Focused routing tests added; not yet executed.
+
 ## 2026-12-28 — Correct Twitch gifted-sub routing and add gift-batch filters
 
 - Treats the `is_gift` flag on `channel.subscribe` as the authoritative distinction between self-subscribed and gifted recipient events. Adds bounded minimum/maximum gift-batch filters using EventSub's `total` field, with fail-closed behavior on non-gift events. Exposes both filters in the native Subscription trigger editor. Focused tests added; not yet executed.
