@@ -7168,6 +7168,22 @@ class TwitchStreamMarkerEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_stream_marker_notification(frame,broadcaster_user_id="123")
 
+    def test_stream_marker_rejects_unsafe_urls(self):
+        from twitch_eventsub import normalize_stream_marker_notification, TwitchEventSubError
+        frame={"metadata":{"message_id":"marker-delivery","message_type":"notification",
+            "subscription_type":"channel.stream_marker","subscription_version":"1"},
+            "payload":{"event":{"user_id":"123","id":"marker-1","description":"",
+            "position_seconds":0,"created_at":"2026-12-27T00:00:00Z"}}}
+        for url in ("https://user:pass@example.com/marker", "https://example.com:8443/marker",
+                    "https://example.com/marker#fragment", "https://example.com:invalid/marker"):
+            with self.subTest(url=url):
+                frame["payload"]["event"]["url"] = url
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_stream_marker_notification(frame,broadcaster_user_id="123")
+        frame["payload"]["event"]["url"] = "https://www.twitch.tv/videos/123"
+        self.assertEqual(normalize_stream_marker_notification(
+            frame,broadcaster_user_id="123").data["url"], "https://www.twitch.tv/videos/123")
+
 
 class TwitchShoutoutEventSubTests(unittest.TestCase):
     def test_sent_shoutout_normalizes_target_and_viewer_count(self):
