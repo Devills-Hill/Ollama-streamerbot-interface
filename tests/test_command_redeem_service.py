@@ -172,7 +172,8 @@ class NativeDispatchServiceTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="12345", account_id="12345", delivery_id="eventsub-private-name",
             data={"broadcaster_user_id": "12345", "message": "!hello",
-                  "user_id": "23456", "user_name": "Viewer@example.com", "roles": []},
+                  "user_id": "23456", "user_name": "Viewer@example.com",
+                  "user_login": "viewer", "roles": []},
         )
         self.assertEqual(service.submit_normalized_twitch_event(event, [profile]), (True, "queued"))
         received = []
