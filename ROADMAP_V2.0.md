@@ -5033,3 +5033,5 @@
 - Campaign amount values remain integer minor units with their original decimal-place and ISO currency metadata; no floating-point conversion is performed.
 - Validates broadcaster ownership, bounded text, safe HTTPS logo/website URLs, currency codes, and non-negative integer amount fields.
 - Added deterministic tests for active/no-campaign responses, request identity, amount preservation, malformed provider payloads, authorization/rate-limit errors and preflight input validation. Tests added, not executed.
+
+- Corrected malformed newline escapes in the Twitch command/reward response prompt; awaiting rebuild to verify runtime boot.
