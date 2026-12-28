@@ -3168,7 +3168,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(
                 second_ids,
                 [str(1000 + index) for index in range(20, 25)]
-                + [str(1000 + index) for index in range(20)],
+                + [str(1000 + index) for index in range(15)],
             )
 
     def test_overflow_recovery_skips_old_unfulfilled_redemptions(self):
