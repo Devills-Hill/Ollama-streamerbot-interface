@@ -1437,6 +1437,7 @@ def get_runtime():
                 on_log=lambda message: LOG.info("runtime: %s", message),
                 obs_config_provider=lambda: obs_connection_config(safe_settings(), DATA_DIR),
                 invocation_journal=ACTION_INVOCATION_JOURNAL,
+                command_redeem_profile_store=COMMAND_REDEEM_PROFILE_STORE,
                 membership_group_store=MEMBERSHIP_GROUP_STORE,
                 sub_counter_store=SUB_COUNTER_STORE,
             )
