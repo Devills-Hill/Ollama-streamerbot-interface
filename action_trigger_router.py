@@ -635,6 +635,9 @@ class NativeActionTriggerRouter:
             supported_event_types = {
                 "channel.subscribe", "channel.subscription.gift",
                 "channel.subscription.message", "channel.subscription.end",
+                "channel.subscription.community_gift",
+                "channel.subscription.gift_upgrade",
+                "channel.subscription.prime_upgrade",
             }
             configured_event_types = config["event_types"]
             if (not isinstance(configured_event_types, list) or not configured_event_types
