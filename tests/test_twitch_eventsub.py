@@ -4344,6 +4344,16 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [record])
             self.assertEqual(diagnostic["optional_recovery_history"], [record])
 
+    def test_recovery_progress_setter_rejects_non_ascii_reward_ids(self):
+        client = self.make_client()
+        self.assertFalse(client.set_redemption_recovery_progress("١٢٣", {
+            "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 200,
+        }))
+        self.assertEqual(client.diagnostics()["redemption_recovery_progress"], {})
+        self.assertTrue(client.set_redemption_recovery_progress("123", {
+            "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 200,
+        }))
+
     def test_durable_history_rejects_boolean_schema_and_unsafe_recovery_identifiers(self):
         import json
         import tempfile
