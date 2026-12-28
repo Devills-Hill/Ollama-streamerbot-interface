@@ -4,7 +4,7 @@
 ## 2026-12-28 — Isolate legacy Streamer.bot screens from standalone runtime
 - Moved Streamer.bot guarded-action and command/trigger discovery panels into clearly marked optional-integration references. Their controls are disabled, the navigation labels identify them as inactive, and dashboard code no longer initiates discovery.
 - Retired the legacy discovery refresh API with an explicit 410 response while keeping native provider capability reporting internal to the runtime. Updated automatic-start logging to describe Native Twitch.
-- Added/updated focused UI and API regressions; live Twitch OAuth/chat delivery still requires verification against an authorized running instance.
+- Added focused UI/API regressions and an integrated native adapter test covering startup, EventSub chat ingress, command admission and Twitch chat egress. Tests have not been executed; live OAuth/chat delivery still requires an authorized running instance.
 
 ### Make transient Twitch revocation failures retryable
 - Revocation now classifies HTTP 408/425/429 and server errors as transient, and sanitizes transport failures into the same retryable error category. Local tokens remain intact until Twitch confirms revocation. Updated the existing server-error regression and added rate-limit and timeout coverage; tests not executed.
