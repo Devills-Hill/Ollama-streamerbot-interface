@@ -1440,6 +1440,41 @@ class NativeActionServiceTests(unittest.TestCase):
                 service.scheduler.shutdown()
 
 
+    def test_global_variable_delete_and_clear_reject_invalid_configuration(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                context = ExecutionContext()
+                delete = service.executors.get("global.delete")
+                clear = service.executors.get("global.clear_non_persisted")
+                for config in (
+                    None,
+                    {"name": "score", "scope": "channel"},
+                    {"name": "score", "persisted": "false"},
+                    {"name": "score", "unexpected": True},
+                    {"scope": "global"},
+                ):
+                    with self.subTest(config=config):
+                        outcome = delete(config, context, threading.Event())
+                        self.assertEqual(
+                            outcome.error,
+                            "Global variable deletion configuration is invalid.",
+                        )
+                for config in (None, {"unexpected": True}):
+                    with self.subTest(clear_config=config):
+                        outcome = clear(config, context, threading.Event())
+                        self.assertEqual(
+                            outcome.error,
+                            "Global variable clear configuration is invalid.",
+                        )
+            finally:
+                service.shutdown()
+
+
     def test_global_variable_read_and_write_reject_unknown_fields_before_store_access(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
