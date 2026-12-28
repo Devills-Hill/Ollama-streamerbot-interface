@@ -6419,3 +6419,7 @@
 ### Threaded reply compatibility guard
 - Preserved existing internal chat and command/redeem reply paths that rely on the sender's fixed configured broadcaster channel: a parent message ID may remain channel-unannotated for legacy callers, but any explicit channel ID is checked against the sender's configured channel before Helix delivery. New native Action replies always carry the verified originating channel. A channel ID without a parent remains invalid.
 - Added contract coverage for legacy parent-only replies while retaining explicit mismatch rejection tests. Tests added; not executed in this remote GitHub editing session.
+
+### Atomic Twitch chat send cooldown admission
+- `TwitchChatSender` now serializes the cooldown check and Helix send as one sender-scoped operation. Concurrent messages can no longer all pass the preflight check while the first request is in flight and then continue posting after that request establishes a 429 cooldown. Waiting sends re-check cooldown before any network request.
+- Added a threaded regression test that blocks the first POST, returns a 429 with `Retry-After`, and verifies the waiting second message is rejected by cooldown without a second HTTP request. Test added; not executed in this remote GitHub editing session.
