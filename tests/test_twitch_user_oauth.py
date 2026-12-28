@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 from twitch_credentials import save_twitch_credentials
 from twitch_user_oauth import (
-    OPTIONAL_MODERATOR_SCOPES, OPTIONAL_BROADCASTER_SCOPES, REQUIRED_CHAT_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
+    OPTIONAL_MODERATOR_SCOPES, OPTIONAL_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, REQUIRED_CHAT_SCOPES, REQUESTED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
     TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,
 )
 
@@ -32,6 +32,22 @@ class FakeResponse:
 
 
 class TwitchOAuthTransactionTests(unittest.TestCase):
+    def test_broadcaster_authorization_omits_unsupported_stream_schedule_scope(self):
+        from urllib.parse import parse_qs, urlsplit
+        self.assertNotIn("channel:read:stream_schedule", OPTIONAL_BROADCASTER_SCOPES)
+        client = TwitchUserOAuthClient(
+            self.root, required_scopes=REQUIRED_BROADCASTER_SCOPES,
+            authorization_scopes=REQUESTED_BROADCASTER_SCOPES,
+        )
+        url = client.authorization_url(
+            redirect_uri="http://localhost/callback",
+            state="s" * 32, code_challenge="c" * 43,
+        )
+        scopes = set(parse_qs(urlsplit(url).query)["scope"][0].split())
+        self.assertNotIn("channel:read:stream_schedule", scopes)
+        self.assertTrue(REQUIRED_BROADCASTER_SCOPES.issubset(scopes))
+
+
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.clock = Mock(return_value=1000)
