@@ -9,6 +9,7 @@ import math
 import threading
 import time
 import re
+from urllib.parse import urlsplit
 from typing import Any, Iterable
 
 import requests
@@ -956,7 +957,20 @@ class TwitchHelixClient:
         if not isinstance(data,list) or len(data)!=1 or not isinstance(data[0],dict):
             raise TwitchHelixMutationUnknownError("Twitch accepted a clip request but returned no usable clip identity; check your Clips dashboard.")
         item=data[0]; clip_id=item.get("id"); edit_url=item.get("edit_url")
-        if not isinstance(clip_id,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",clip_id) or not isinstance(edit_url,str) or len(edit_url)>2048 or not edit_url.startswith("https://clips.twitch.tv/"):
+        valid_edit_url = False
+        if isinstance(edit_url, str) and len(edit_url) <= 2048 and isinstance(clip_id, str):
+            try:
+                parsed_url = urlsplit(edit_url)
+                valid_edit_url = (
+                    parsed_url.scheme == "https"
+                    and parsed_url.netloc == "clips.twitch.tv"
+                    and parsed_url.path == f"/{clip_id}/edit"
+                    and not parsed_url.query
+                    and not parsed_url.fragment
+                )
+            except ValueError:
+                valid_edit_url = False
+        if not isinstance(clip_id,str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}",clip_id) is None or not valid_edit_url:
             raise TwitchHelixMutationUnknownError("Twitch accepted a clip request but returned an invalid clip identity; check your Clips dashboard.")
         return {"clip_id":clip_id,"edit_url":edit_url,"broadcaster_id":ids[0]}
 
