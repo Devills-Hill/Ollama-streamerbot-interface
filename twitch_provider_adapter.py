@@ -234,6 +234,16 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                         "Normalized Twitch subscription notice has invalid sub_tier."
                     )
                 subscription_details[key] = value
+            subscription_details["notice_type"] = notice_type.casefold()
+            subscription_details["is_upgrade"] = notice_type.casefold() in {
+                "gift_paid_upgrade", "prime_paid_upgrade",
+            }
+            if notice_type.casefold() == "gift_paid_upgrade":
+                subscription_details["upgrade_type"] = "paid"
+            elif notice_type.casefold() == "prime_paid_upgrade":
+                subscription_details["upgrade_type"] = "prime"
+            if notice_type.casefold() in {"sub_gift", "community_sub_gift"}:
+                subscription_details["is_gift"] = True
             if subscription_details:
                 runtime_notice_data["subscription"] = subscription_details
         if runtime_notice_data.get("gifter_is_anonymous") is True:
@@ -243,6 +253,14 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             participant = _runtime_notice_participant(event, notice_data, role)
             if participant is not None:
                 runtime_notice_data[role] = participant
+        if (isinstance(notice_type, str)
+                and notice_type.casefold() in subscription_notice_types
+                and "recipient" in runtime_notice_data):
+            # The recipient is the subscriber; keep the gifter as a distinct
+            # participant so gift attribution never overwrites subscriber identity.
+            runtime_notice_data["subscriber"] = copy.deepcopy(
+                runtime_notice_data["recipient"]
+            )
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "ChatNotification",
             "delivery_id": event.delivery_id, "data": {
                 "broadcaster": {"userId": event.channel_id, "userLogin": data.get("broadcaster_user_login"),
