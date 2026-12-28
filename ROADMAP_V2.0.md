@@ -5785,3 +5785,8 @@
 ### Commands & Redeems retry-delay dashboard visibility
 - The dashboard's Commands & Redeems processing panel now displays a bounded provider-requested retry wait for retryable output failures. It explicitly labels the delay advisory and confirms that no automatic retry is scheduled.
 - Runtime snapshot validation accepts only null/absent or finite 0–86400 second delays. Added a focused dashboard source-contract test; not executed in this remote editing session.
+
+
+### Twitch OAuth revocation cleanup
+- Removed an unreachable duplicate revocation implementation after the lock-protected `revoke_and_clear` path. The active serialized revocation flow remains the single source of truth for remote revoke, response closure and local token deletion.
+- Existing focused revocation tests cover successful clearing, failure retention and refresh/revoke serialization; tests were not run in this remote GitHub editing session.
