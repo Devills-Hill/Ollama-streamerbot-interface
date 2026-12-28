@@ -856,7 +856,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             else:
                 for key in ("user_login", "user_name"):
                     value = data.get(key)
-                    if (not isinstance(value, str) or not value.strip() or len(value) > 100
+                    if value is not None and (
+                            not isinstance(value, str) or not value.strip() or len(value) > 100
                             or any(ord(char) < 32 or ord(char) == 127 for char in value)):
                         raise ValueError(
                             f"Normalized Twitch subscription gift has an invalid {key}."
