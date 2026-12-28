@@ -6357,3 +6357,7 @@
 ### Native Twitch chat badge and color propagation
 - EventSub chat normalization now retains validated badge metadata (`set_id`, `id`, and `info`) alongside the existing derived role list. The runtime adapter validates and maps badges plus chat color into the canonical user object consumed by native Actions.
 - Added adapter regression coverage for badge and color propagation. Test added; not executed in this remote GitHub editing session.
+
+### Native chat notification participant context
+- Chat notification mapping now exposes validated badge metadata and color directly on the `chatter` identity, matching the shape available on regular chat messages. Native Actions can filter or format subscription/announcement/raid notice chatter consistently without unpacking raw top-level EventSub fields.
+- Added propagation and malformed-metadata regression tests. Tests added; not executed in this remote GitHub editing session.
