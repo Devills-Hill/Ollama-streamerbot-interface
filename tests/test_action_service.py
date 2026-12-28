@@ -1682,7 +1682,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 delay = service.executors.get("delay")
                 for config in (
                     {"milliseconds": 0, "millseconds": 10},
-                    {"milliseconds": 0, "random": False, "to_milliseconds": 1},
+                    {"milliseconds": 0, "random": "yes", "to_milliseconds": 1},
                     {"milliseconds": 0, "unexpected": True},
                 ):
                     with self.subTest(config=config):
