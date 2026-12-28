@@ -1,3 +1,7 @@
+## 2026-12-28 — Improve sub-action workflow hierarchy and keyboard focus
+
+- Added semantic workflow-row and reorder-handle classes, clearer handle presentation, visible focus-within treatment, and a keyboard-visible focus outline while preserving drag/drop and move-button behavior. No browser interaction tests were run in this remote editing session.
+
 ## 2026-12-28 — Add focused sub-action configuration panels
 
 - Moved each sub-action's type-specific settings into a collapsible Configure panel while keeping ordering, enablement, selection, duplication and delete controls visible in the workflow row. Nested group/condition branches remain in the workflow and existing configuration Apply handlers are retained. Added compact responsive field styling. Browser interaction and regression tests have not been run in this remote GitHub editing session.
