@@ -1445,6 +1445,33 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "tier": "2000", "event_type": "channel.subscription.gift", "is_gift": False})
         self.assertEqual(NativeActionTriggerRouter().route(explicit_non_gift, matching), [])
 
+
+    def test_new_subscription_gift_flag_and_gift_batch_filters(self):
+        router = NativeActionTriggerRouter()
+        recipient_gift = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscribe",
+            channel_id="100", actor_id="200", occurred_at="2026-12-23T12:30:00Z",
+            delivery_id="recipient-gift", data={"broadcaster_user_id": "100",
+                "user_id": "200", "user_login": "recipient", "user_name": "Recipient",
+                "tier": "1000", "is_gift": True})
+        self.assertEqual([item[0] for item in router.route(recipient_gift, [
+            action("gifted-recipient", "channel.subscription", config={"is_gift": True})])],
+            ["gifted-recipient"])
+        self.assertEqual(router.route(recipient_gift, [
+            action("not-gifted", "channel.subscription", config={"is_gift": False})]), [])
+
+        gift_batch = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.gift",
+            channel_id="100", actor_id="300", occurred_at="2026-12-23T12:31:00Z",
+            delivery_id="gift-batch", data={"broadcaster_user_id": "100",
+                "tier": "1000", "is_anonymous": False, "total": 5,
+                "user_id": "300", "user_login": "gifter", "user_name": "Gifter"})
+        batch_trigger = action("gift-bomb", "channel.subscription", config={"minimum_gifts": 5})
+        self.assertEqual([item[0] for item in router.route(gift_batch, [batch_trigger])], ["gift-bomb"])
+        self.assertEqual(router.route(gift_batch, [
+            action("too-small", "channel.subscription", config={"minimum_gifts": 6})]), [])
+        self.assertEqual(router.route(recipient_gift, [batch_trigger]), [])
+
     def test_explicit_subscription_subtype_cannot_be_overridden_by_payload_metadata(self):
         gift_event = NormalizedEvent(
             provider="twitch", platform="twitch",
