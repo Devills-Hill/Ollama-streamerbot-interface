@@ -4905,3 +4905,11 @@
 - Prime upgrades now require a valid subscription tier inside the nested provider object. Missing, malformed, or conflicting nested metadata is rejected instead of silently classifying an incomplete upgrade.
 - Shared-chat paid/Prime upgrades now receive the same chatter-based subscriber/recipient fallback as regular upgrade notices when explicit subscriber aliases are absent.
 - Added regression coverage for incomplete and contradictory nested payloads and shared-chat fallback. Tests added, not executed.
+
+
+## 2026-12-28 — Shared-chat subscription participant attribution
+
+- Shared-chat subscription notices now validate and flatten their nested provider metadata into the stable subscription details namespace while preserving the original nested EventSub object.
+- Nested gifter identity is now exposed to the common participant mapper for shared-chat gift and community-gift notices; anonymous gifter identity remains suppressed.
+- Conflicting top-level and nested participant fields are rejected instead of silently choosing one source.
+- Added regression coverage for shared-chat subscribe, resubscribe, sub-gift, community-gift, anonymous gifter privacy, and conflicting identity metadata. Tests added, not executed.
