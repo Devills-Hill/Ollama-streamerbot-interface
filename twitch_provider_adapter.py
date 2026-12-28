@@ -196,6 +196,9 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         if chatter_identity is not None:
             chatter["identity"] = chatter_identity
         runtime_notice_data = copy.deepcopy(notice_data)
+        if runtime_notice_data.get("gifter_is_anonymous") is True:
+            for key in ("gifter_user_id", "gifter_user_login", "gifter_user_name"):
+                runtime_notice_data.pop(key, None)
         for role in ("recipient", "gifter"):
             participant = _runtime_notice_participant(event, notice_data, role)
             if participant is not None:
