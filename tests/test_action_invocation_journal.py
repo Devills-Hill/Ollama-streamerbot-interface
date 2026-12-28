@@ -17,6 +17,35 @@ from pathlib import Path
 from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
+class StartupReconciliationArchiveSynchronizationTests(unittest.TestCase):
+    def test_reconcile_startup_updates_configured_idempotency_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = ActionInvocationJournal(root / "source.json")
+            source.record("archive-job-1", "archive-action", "default", "pending", idempotency_key="event-key-1")
+            source.record("archive-job-1", "archive-action", "default", "running")
+            exported = source.export_idempotency_archive()
+
+            active = root / "active.json"
+            archive_path = root / "external" / "idempotency.json"
+            archive_path.parent.mkdir(mode=0o700)
+            journal = ActionInvocationJournal(active, idempotency_archive_path=archive_path)
+            journal.bootstrap_configured_idempotency_archive(exported)
+            recovered = journal.reconcile_startup()
+            self.assertEqual(recovered["status"], "recovered")
+            self.assertEqual(recovered["interrupted_count"], 1)
+
+            archive = journal._read_configured_idempotency_archive()
+            self.assertEqual(archive["record_count"], 1)
+            self.assertEqual(archive["records"][0]["idempotency_key"], "event-key-1")
+            self.assertEqual(archive["records"][0]["status"], "interrupted")
+            self.assertEqual(archive["records"][0]["job_id"], "archive-job-1")
+            self.assertEqual(
+                journal.find_by_idempotency_key("event-key-1")["status"],
+                "interrupted",
+            )
+
+
 class CorruptJournalEvidenceDirectoryCloseTests(unittest.TestCase):
     def test_directory_close_failure_is_not_retried_after_ownership_release(self):
         with tempfile.TemporaryDirectory() as directory:
