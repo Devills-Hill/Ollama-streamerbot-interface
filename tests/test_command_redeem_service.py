@@ -351,6 +351,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.assertEqual(NativeDispatchService().sync_twitch_reward_status(
                     "status-typed", reward, context, store),
                     (False, "invalid_reward") if type(reward) is not dict
+                    else (False, "reward_identity_missing") if type(reward.get("id")) is not str
                     else (False, "account_identity_missing"))
                 self.assertEqual(store.calls, [])
 
@@ -1445,7 +1446,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         base = {
             "channel": "12345",
             "provider_redemption_id": "redemption-1",
-            "status": "FULFILLED",
+            "status": "fulfilled",
         }
         for generation in (True, -1, 2_147_483_648, "7"):
             with self.subTest(generation=generation):
@@ -1889,6 +1890,11 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (True, "queued"))
         self.assertEqual(service.run_one(lambda _: False),
                          (False, "output_blocked"))
+        blocked_item = service.diagnostics_snapshot()["profiles"][0]
+        self.assertEqual(
+            blocked_item["last_outcome_guidance"],
+            "The response was not confirmed delivered. Check the configured output destination, provider connection and transport status before retrying.",
+        )
         # A declined delivery must roll back the reservation; a subsequent
         # event can proceed immediately rather than consuming the cooldown.
         self.assertEqual(service.submit(
@@ -1901,10 +1907,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(item["dispatched"], 1)
         self.assertEqual(item["suppressed"], 0)
         self.assertEqual(item["failed"], 0)
-        self.assertEqual(
-            item["last_outcome_guidance"],
-            "The response was not confirmed delivered. Check the configured output destination, provider connection and transport status before retrying.",
-        )
+        self.assertEqual(item["last_outcome"], "dispatched_to_handler")
         self.assertNotIn("blocked-diagnostic", repr(item))
 
     def test_handler_failure_guidance_warns_about_ambiguous_external_effects(self):
@@ -2295,7 +2298,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
     def test_safe_retry_grant_capacity_never_evicts_inflight_grants(self):
         service = NativeDispatchService()
         now = time.monotonic()
-        profile = valid_profile(random_values=[{"name": "roll", "min": 1, "max": 10}])
+        profile = valid_profile(random_values=[{"name": "roll", "minimum": 1, "maximum": 10}])
         context = {"kind": "command"}
         for index in range(512):
             event_id = f"inflight-{index:03d}"
