@@ -3208,6 +3208,22 @@ class LiveProgressObserverTests(unittest.TestCase):
         self.assertEqual(updates[-1]["state"], "completed")
         self.assertNotIn("private", repr(updates))
 
+    def test_failed_sub_action_progress_includes_safe_failure_detail(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("fail", lambda config, context, cancel: StepExecutionOutcome(
+            "Sub-action configuration is invalid.",
+        ))
+        updates = []
+        context = ExecutionContext(metadata={"_native_action_progress": updates.append})
+        result = ActionExecutionEngine(registry).execute(
+            action([step("failed-step", "fail", {"secret": "never publish"})]),
+            context=context,
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(updates[-1]["state"], "failed")
+        self.assertEqual(updates[-1]["error"], "Sub-action execution failed.")
+        self.assertNotIn("secret", repr(updates))
+
     def test_nested_execution_progress_identifies_depth_without_arguments(self):
         from action_execution import ExecutionBudget
         registry = SubActionExecutorRegistry()
