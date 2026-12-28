@@ -127,6 +127,29 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.assertEqual(store.calls, [])
 
 
+
+    def test_reward_status_sync_rejects_malformed_timestamp_before_storage(self):
+        class StatusStore:
+            def __init__(self):
+                self.calls = []
+            def apply_update(self, **kwargs):
+                self.calls.append(kwargs)
+                return "applied"
+
+        for timestamp in (None, 42, "x" * 65, "bad\\nvalue", "\\ud800"):
+            with self.subTest(timestamp=repr(timestamp)):
+                store = StatusStore()
+                service = NativeDispatchService()
+                context = {
+                    "channel": "12345", "provider_redemption_id": "redemption-1",
+                    "status": "fulfilled", "updated_at": timestamp,
+                }
+                self.assertEqual(service.sync_twitch_reward_status(
+                    "status-delivery", {"id": "42000"}, context, store),
+                    (False, "invalid_redemption_update"))
+                self.assertEqual(store.calls, [])
+
+
     def test_twitch_status_update_is_persisted_without_dispatching_redeem(self):
         from twitch_redemption_status import TwitchRedemptionStatusStore
 
