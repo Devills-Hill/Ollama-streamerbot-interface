@@ -3462,7 +3462,7 @@ class TwitchEventSubWebSocketClient:
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
             if (type(schema_version) is not int
-                    or schema_version not in {1, 2, 3, 4, 5, 6, 7, 8}
+                    or schema_version not in {1, 2, 3, 4, 5, 6, 7, 8, 9}
                     or type(records) is not list or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
@@ -3640,6 +3640,47 @@ class TwitchEventSubWebSocketClient:
                     "result": result, "attempt": attempt, "reason": reason,
                     "at": float(at), "recorded_at": float(recorded_at), "duration_ms": float(duration),
                 })
+            revocation_history = document.get("subscription_revocations", []) if schema_version >= 9 else []
+            if type(revocation_history) is not list or len(revocation_history) > 32:
+                raise ValueError("invalid_document")
+            validated_revocations = []
+            valid_revocation_statuses = {
+                "authorization_revoked", "user_removed", "moderator_removed",
+                "version_removed", "beta_maintenance", "unknown",
+            }
+            valid_recovery_actions = {
+                "reauthorize_account", "restore_subscription_access",
+                "restore_moderator_access", "update_subscription_version",
+                "automatic_retry", "manual_review",
+            }
+            for item in revocation_history:
+                if type(item) is not dict:
+                    raise ValueError("invalid_record")
+                family, event_type, status = item.get("family"), item.get("type"), item.get("status")
+                action, received_at = item.get("recovery_action"), item.get("received_at")
+                resolved = item.get("resolved", False)
+                resolved_at = item.get("resolved_at")
+                if (type(family) is not str or not 1 <= len(family) <= 80
+                        or not family.isascii() or not all(char.isalnum() or char in "_.-" for char in family)
+                        or type(event_type) is not str or not 1 <= len(event_type) <= 160
+                        or not event_type.isascii() or not all(char.isalnum() or char in "_.-" for char in event_type)
+                        or type(status) is not str or status not in valid_revocation_statuses
+                        or type(action) is not str or action not in valid_recovery_actions
+                        or type(received_at) not in (int, float) or not 0 <= received_at <= 2**53
+                        or (type(received_at) is float and not math.isfinite(received_at))
+                        or type(resolved) is not bool
+                        or (resolved_at is not None and (
+                            type(resolved_at) not in (int, float) or not 0 <= resolved_at <= 2**53
+                            or (type(resolved_at) is float and not math.isfinite(resolved_at))
+                        ))
+                        or (resolved and resolved_at is None)):
+                    raise ValueError("invalid_record")
+                validated_revocations.append({
+                    "family": family, "type": event_type, "status": status,
+                    "recovery_action": action, "received_at": float(received_at),
+                    "resolved": resolved,
+                    "resolved_at": float(resolved_at) if resolved_at is not None else None,
+                })
             required_history = document.get("required_chat_recovery_history", []) if schema_version >= 8 else []
             if type(required_history) is not list or len(required_history) > 32:
                 raise ValueError("invalid_document")
@@ -3684,6 +3725,7 @@ class TwitchEventSubWebSocketClient:
             self._redemption_recovery_progress = validated_recovery_progress
             self._optional_recovery_history_archive = validated_recovery_history
             self._required_chat_recovery_history = validated_required_history
+            self._subscription_revocations = validated_revocations
             # Rehydrate the session-facing window from durable records too.
             # The archive is the canonical cross-restart history; the smaller
             # list remains the dashboard's recent-history view.
@@ -3743,7 +3785,7 @@ class TwitchEventSubWebSocketClient:
                 if path.is_symlink():
                     raise ValueError("unsafe_file")
                 document = {
-                    "schema_version": 8,
+                    "schema_version": 9,
                     "transition_count": self._connection_transition_count,
                     "records": self._connection_history[-64:],
                     "notification_metrics": {
@@ -3767,6 +3809,7 @@ class TwitchEventSubWebSocketClient:
                     ],
                     "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
                     "required_chat_recovery_history": self._required_chat_recovery_history[-32:],
+                    "subscription_revocations": self._subscription_revocations[-32:],
                 }
                 encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
                 if len(encoded) > 65536:
@@ -5011,6 +5054,7 @@ class TwitchEventSubWebSocketClient:
                     "received_at": round(time.time(), 3),
                 })
                 self._subscription_revocations = self._subscription_revocations[-32:]
+                self._persist_connection_history()
                 if family is None:
                     self.required_subscription_status = {
                         "status": "unavailable", "reason": reason,
@@ -6564,6 +6608,7 @@ class TwitchEventSubWebSocketClient:
                                     and revocation.get("type") == event_type):
                                 revocation["resolved"] = True
                                 revocation["resolved_at"] = round(time.time(), 3)
+                        self._persist_connection_history()
                         continue
                     retry = self._optional_retry_state.setdefault(key, {
                         "attempts": 0, "next_retry_at": completed_at, "status": "scheduled",
