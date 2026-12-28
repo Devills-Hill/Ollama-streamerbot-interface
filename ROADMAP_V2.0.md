@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate nested reconciliation health records
+
+- Dashboard health rendering now treats only non-array objects as reconciliation result/recovery records, requires state values to be strings, and filters partial-recovery codes to known strings before lookup. Malformed arrays and non-string values therefore cannot masquerade as structured recovery diagnostics.
+- Added a UI contract regression covering malformed nested records and partial-reason types. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Keep reconciliation health indicators fail-closed
 
 - Missing, malformed, or array-shaped reconciliation snapshots now explicitly mark the dashboard indicator degraded instead of leaving a previous healthy state visible. Unknown state values also map to degraded, and the rendered summary is reflected in the element's accessible label.
