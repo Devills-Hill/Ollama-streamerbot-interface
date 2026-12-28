@@ -3062,6 +3062,20 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(statuses["after-group"], StepExecutionStatus.SKIPPED)
         self.assertEqual(statuses["nested-after"], StepExecutionStatus.SKIPPED)
 
+    def test_stop_flow_bounds_deep_skipped_branch_history(self):
+        registry = SubActionExecutorRegistry()
+        nested = step("deep-leaf", "test")
+        for index in range(1500):
+            nested = step(f"deep-{index}", "group", {"random": False}, children=[nested])
+        result = ActionExecutionEngine(registry, max_steps=10).execute(action([
+            step("stop", "flow.stop"),
+            nested,
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        skipped = [record for record in result.steps if record.status == StepExecutionStatus.SKIPPED]
+        self.assertEqual(len(skipped), 9)
+        self.assertLessEqual(len(result.steps), 10)
+
     def test_stop_flow_inside_nested_group_stops_parent_sequence(self):
         registry = SubActionExecutorRegistry()
         calls = []
