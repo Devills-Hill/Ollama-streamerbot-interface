@@ -24,6 +24,14 @@ class SafeRetryDashboardTests(unittest.TestCase):
         self.assertIn('Retry this delivery safely', self.script)
         self.assertIn('entry.event_fingerprint===item.event_fingerprint', self.script)
 
+    def test_history_explains_outcomes_and_only_marks_live_safe_candidates_retryable(self):
+        self.assertIn('const guidance={admitted:', self.script)
+        self.assertIn('handler_failed:"Handler failed. Review side effects before any manual replay', self.script)
+        self.assertIn('candidate?"Safe retry available"', self.script)
+        self.assertIn('"Manual review required"', self.script)
+        self.assertIn('"No retry required"', self.script)
+        self.assertIn('if(guidance[outcome])row.title=guidance[outcome]', self.script)
+
     def test_retry_action_uses_existing_safe_retry_endpoint(self):
         self.assertIn('/api/v1/commands-redeems/retry-safe-delivery', self.script)
         self.assertIn('JSON.stringify({provider_event_id:item.provider_event_id})', self.script)
