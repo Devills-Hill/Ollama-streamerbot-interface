@@ -686,6 +686,9 @@ class ActionInvocationJournal:
             if len(records) > MAX_RECORDS:
                 raise ValueError("External idempotency archive exceeds its record limit.")
             exported_at = _now()
+            exported_at = _monotonic_timestamp(exported_at, current["exported_at"])
+            for item in records:
+                exported_at = _monotonic_timestamp(item["updated_at"], exported_at)
             archive_payload = {
                 "schema_version": 1,
                 # A recovered local journal can legitimately restart at a lower
@@ -1783,10 +1786,13 @@ class ActionInvocationJournal:
             records = sorted(retained.values(), key=lambda item: item["idempotency_key"])
             if len(records) > MAX_RECORDS:
                 raise ValueError("Idempotency archive exceeds its record limit.")
+            exported_at = _now()
+            for item in records:
+                exported_at = _monotonic_timestamp(item["updated_at"], exported_at)
             payload = {
                 "schema_version": 1,
                 "source_journal_revision": source_revision,
-                "exported_at": _now(),
+                "exported_at": exported_at,
                 "record_count": len(records),
                 "records": records,
             }

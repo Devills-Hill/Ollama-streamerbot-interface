@@ -1,3 +1,6 @@
+### Clock-rollback-safe idempotency archive exports
+- Archive synchronization and export now keep `exported_at` at or after every retained record's `updated_at`, including previously installed archive history. This prevents valid monotonic journal transitions from producing exports rejected as future-dated after wall-clock rollback. Added a verification regression; test not executed.
+
 ### Clock-rollback-safe journal transitions
 - Ordinary invocation state transitions now preserve per-record timestamp order when the system clock moves backwards, matching startup recovery and acknowledgement behavior. Added a pending-to-running restart regression; test not executed.
 

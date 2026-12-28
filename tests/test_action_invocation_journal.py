@@ -17,6 +17,19 @@ from pathlib import Path
 from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
+class IdempotencyArchiveClockRollbackTests(unittest.TestCase):
+    def test_exported_at_covers_retained_records_after_clock_rollback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            with patch.object(journal_module, "_now", return_value="2099-01-01T00:00:00.000Z"):
+                journal.record("archive-clock-job", "action", "default", "pending",
+                               idempotency_key="archive-clock-key")
+            with patch.object(journal_module, "_now", return_value="2000-01-01T00:00:00.000Z"):
+                archive = journal.export_idempotency_archive()
+            self.assertEqual(archive["exported_at"], "2099-01-01T00:00:00.000Z")
+            self.assertEqual(journal.verify_idempotency_archive(archive)["status"], "verified")
+
+
 class JournalTransitionClockRollbackTests(unittest.TestCase):
     def test_running_transition_survives_clock_rollback_and_restart(self):
         with tempfile.TemporaryDirectory() as directory:
