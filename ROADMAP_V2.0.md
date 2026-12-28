@@ -1,3 +1,8 @@
+## 2026-12-28 — Freeze queued native action context values
+
+- Queue admission now snapshots argument and variable values into independent scopes. Caller mutations made after submission can no longer alter the queued invocation's inputs.
+- Extended regression coverage to mutate nested arguments and variables while jobs are paused. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Tighten native action context validation
 
 - Reject invalid caller execution contexts with a stable validation error before queue preparation; also corrected a malformed lifecycle rollback comment.
