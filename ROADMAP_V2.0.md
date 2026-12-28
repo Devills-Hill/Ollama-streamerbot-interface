@@ -6369,3 +6369,7 @@
 ### Standardized Twitch warning and trust-event participants
 - Warning send/acknowledgement, unban-request create/resolve, and suspicious-user message/update events now expose consistent `broadcaster` and `user` identity objects, plus `moderator` when Twitch supplies an acting moderator. Existing flat EventSub fields remain for backwards compatibility; events without a moderator do not fabricate one.
 - Extended mapping regressions for warning and suspicious-user paths. Test additions not executed in this remote GitHub editing session.
+
+### Follow and raid broadcaster context
+- Native Follow events now expose a `broadcaster` identity alongside the follower `user`. Native Raid events expose the target channel through the same `broadcaster` alias while retaining the existing `to_broadcaster` field for compatibility. This makes broadcaster-scoped Action filters consistent across event families.
+- Extended follow and raid adapter assertions. Tests added; not executed in this remote GitHub editing session.
