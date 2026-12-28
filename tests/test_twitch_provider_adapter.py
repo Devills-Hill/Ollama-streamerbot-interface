@@ -1316,6 +1316,37 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
                 adapter._receive_normalized_event(event)
 
+    def test_redemption_recovery_health_exposes_failures_and_manual_retry(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
+            store = adapter._redemption_status_store
+            store.stage_pending_delivery(
+                kind="update", broadcaster_id="123", redemption_id="conflict-redemption",
+                reward_id="789", status="fulfilled", delivery_id="conflicting-pending",
+            )
+            store.record_creation(
+                broadcaster_id="123", redemption_id="conflict-redemption",
+                reward_id="456", status="unfulfilled", delivery_id="existing-delivery",
+            )
+            adapter._recover_pending_redemption_deliveries()
+            health = adapter.redemption_delivery_recovery_health()
+            self.assertEqual(health["pending"], 1)
+            self.assertEqual(health["failed"], 1)
+            self.assertEqual(health["failure_types"], {"ValueError": 1})
+            self.assertNotIn("conflicting-pending", str(health))
+            store.clear_pending_delivery("conflicting-pending")
+            retry = adapter.retry_pending_redemption_recovery()
+            self.assertEqual(retry["pending"], 0)
+            self.assertEqual(retry["failed"], 0)
+            self.assertIsNotNone(retry["last_attempt_at"])
+
+    def test_redemption_recovery_health_is_a_detached_snapshot(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
+            snapshot = adapter.redemption_delivery_recovery_health()
+            snapshot["failure_types"]["FakeError"] = 10
+            self.assertNotIn("FakeError", adapter.redemption_delivery_recovery_health()["failure_types"])
+
     def test_pending_redemption_journal_recovers_after_adapter_restart(self):
         with tempfile.TemporaryDirectory() as root:
             first_received = []
