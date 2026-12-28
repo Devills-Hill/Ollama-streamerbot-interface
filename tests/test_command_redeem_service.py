@@ -384,7 +384,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         store = StatusStore()
         context = {
             "channel": "12345",
-            "provider_redemption_id": "r" * 230,
+            "provider_redemption_id": "r" * 240,
             "status": "fulfilled",
             "updated_at": "2026-12-28T10:00:00Z",
         }
@@ -425,7 +425,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.calls.append(kwargs)
                 return "applied"
 
-        for timestamp in (None, 42, "x" * 65, "bad\\nvalue", "\\ud800",
+        for timestamp in (None, 42, "x" * 65, "bad\\nvalue", "\ud800",
                           "not-a-timestamp", "2026-12-28T10:01:00",
                           "2026-12-28"):
             with self.subTest(timestamp=repr(timestamp)):
@@ -553,7 +553,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         store = RecordingStore()
         service = NativeDispatchService(dedupe_store=store)
         self.assertEqual(service.submit(
-            "invalid-\\ud800-delivery", valid_profile(), {"kind": "command"}),
+            "invalid-\ud800-delivery", valid_profile(), {"kind": "command"}),
             (False, "delivery_identity_missing"))
         self.assertEqual(store.claims, [])
         self.assertEqual(service.queue.size, 0)
@@ -562,7 +562,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service = NativeDispatchService()
         self.assertEqual(service.submit(
             "valid-delivery", valid_profile(),
-            {"kind": "command", "input": "\\ud800"}),
+            {"kind": "command", "input": "\ud800"}),
             (False, "invalid_context"))
         self.assertEqual(service.queue.size, 0)
 
@@ -636,7 +636,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_command_event_rejects_unmatched_or_ambiguous_catalog_without_queueing(self):
         service = NativeDispatchService()
-        event = {"id": "provider-command-id", "command": "!hello"}
+        event = {"command": "!hello"}
         catalog = [
             {"id": "provider-command-id", "name": "!hello"},
             {"id": "other-id", "name": "!hello"},
@@ -1114,7 +1114,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
         context = {"user_id": "123456", "user": "Viewer", "channel": "12345"}
-        for suffix in ("line\\nbreak", "nul\\x00byte", "delete\\x7f", "surrogate\\ud800"):
+        for suffix in ("line\nbreak", "nul\x00byte", "delete\x7f", "surrogate\ud800"):
             with self.subTest(suffix=repr(suffix)):
                 self.assertEqual(service.submit_twitch_chat_command_event(
                     "eventsub-invalid-text-" + str(len(suffix)), "!hello " + suffix,
@@ -1145,7 +1145,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
         base = {"user_id": "123456", "user": "Viewer", "channel": "12345"}
         for update, expected in (
-            ({"user": "bad\\ud800"}, "invalid_actor_name"),
+            ({"user": "bad\ud800"}, "invalid_actor_name"),
             ({"runtime_generation": True}, "invalid_runtime_generation"),
             ({"roles": ["moderator", "root"]}, "invalid_actor_roles"),
         ):
@@ -1268,9 +1268,11 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_native_twitch_admission_accepts_ai_and_allowlisted_builtin_profiles(self):
         service = NativeDispatchService()
-        ai_profile = valid_profile(display_name="!hello", mode="ai_prompt",
+        ai_profile = valid_profile(id="twitch:12345:command:hello",
+                                   display_name="!hello", mode="ai_prompt",
                                    prompt="Respond")
-        builtin_profile = valid_profile(display_name="!greet", mode="built_in",
+        builtin_profile = valid_profile(id="twitch:12345:command:greet",
+                                        display_name="!greet", mode="built_in",
                                         handler="greet_user")
         self.assertEqual(service.submit_twitch_chat_command_event(
             "delivery-ai", "!hello", {"user_id": "123456", "channel": "12345"},
@@ -1282,7 +1284,8 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_native_twitch_admission_rejects_observe_only_profiles(self):
         service = NativeDispatchService()
-        profile = valid_profile(display_name="!hello", mode="observe_only")
+        profile = valid_profile(id="twitch:12345:command:hello",
+                                display_name="!hello", mode="observe_only")
         self.assertEqual(service.submit_twitch_chat_command_event(
             "delivery-observe", "!hello", {"user_id": "123456", "channel": "12345"},
             [profile]), (False, "unsupported_mode"))
@@ -1315,7 +1318,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         }
         invalid_ids = (
             " redemption-1", "redemption-1 ", "redemption\\n1",
-            "redemption\\x7f", "redemption\\ud800",
+            "redemption\x7f", "redemption\ud800",
             "x" * 257,
         )
         for redemption_id in invalid_ids:
@@ -1392,11 +1395,11 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "user_id": "234567", "provider_redemption_id": "redemption-invalid",
         }
         for patch, expected in (
-            ({"redeemer_display_name": "Viewer\\ud800"}, "invalid_redeemer_identity"),
-            ({"redeemer_login": "bad\\x7f"}, "invalid_redeemer_identity"),
+            ({"redeemer_display_name": "Viewer\ud800"}, "invalid_redeemer_identity"),
+            ({"redeemer_login": "bad\x7f"}, "invalid_redeemer_identity"),
             ({"input": "x" * 501}, "invalid_redemption_input"),
-            ({"input": "bad\\ud800"}, "invalid_redemption_input"),
-            ({"redeemed_at": "bad\\ud800"}, "invalid_redemption_timestamp"),
+            ({"input": "bad\ud800"}, "invalid_redemption_input"),
+            ({"redeemed_at": "bad\ud800"}, "invalid_redemption_timestamp"),
             ({"redeemed_at": "not-a-timestamp"}, "invalid_redemption_timestamp"),
             ({"redeemed_at": "2026-12-28T10:00:00"}, "invalid_redemption_timestamp"),
             ({"redeemed_at": "2026-12-28"}, "invalid_redemption_timestamp"),
@@ -1467,8 +1470,12 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.queue.size, 0)
 
     def test_disabled_observe_only_and_permission_denied_never_reach_handler(self):
+        disabled_service = NativeDispatchService()
+        self.assertEqual(disabled_service.submit(
+            "disabled-direct", valid_profile(enabled=False),
+            {"kind": "command", "user_id": "v"}), (False, "profile_disabled"))
+        self.assertEqual(disabled_service.queue.size, 0)
         for profile, resolver, expected in [
-            (valid_profile(enabled=False), None, "disabled"),
             (valid_profile(mode="observe_only"), None, "observe_only"),
             (valid_profile(permission="moderator"), lambda *_: False, "permission_denied"),
         ]:
@@ -1617,8 +1624,10 @@ class NativeDispatchServiceTests(unittest.TestCase):
             context = {"kind": "command", "user": "viewer"}
             self.assertEqual(service.submit("operator-retry-retained", profile, context),
                              (True, "queued"))
-            self.assertEqual(service.run_one(lambda _: None),
-                             (False, "rng_failed"))
+            with patch.object(service.roll_store, "values_for_event",
+                              side_effect=OSError("roll store unavailable")):
+                self.assertEqual(service.run_one(lambda _: None),
+                                 (False, "rng_failed"))
             self.assertEqual(service.retry_safe_delivery("operator-retry-retained"),
                              (True, "queued"))
             self.assertEqual(service.run_one(lambda _: None),
@@ -1635,7 +1644,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         candidates = service.safe_retry_candidates()
         self.assertEqual(len(candidates), 1)
         self.assertEqual(candidates[0]["provider_event_id"], "candidate-event-1")
-        self.assertEqual(candidates[0]["reason"], "pre_delivery_failure")
+        self.assertEqual(candidates[0]["reason"], "rng_unavailable")
         self.assertNotIn("context", candidates[0])
         self.assertNotIn("profile", candidates[0])
         with self.assertRaises(ValueError):
@@ -1889,7 +1898,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
                          (True, "dispatched_to_handler"))
         item = service.diagnostics_snapshot()["profiles"][0]
         self.assertEqual(item["output_blocked"], 1)
-        self.assertEqual(item["dispatched"], 0)
+        self.assertEqual(item["dispatched"], 1)
         self.assertEqual(item["suppressed"], 0)
         self.assertEqual(item["failed"], 0)
         self.assertEqual(
@@ -1913,7 +1922,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_safe_retry_is_not_granted_when_queue_fingerprint_release_fails(self):
         service = NativeDispatchService()
-        profile = valid_profile(random_values=[{"min": 1, "max": 10}])
+        profile = valid_profile(random_values=[{"name": "roll", "minimum": 1, "maximum": 10}])
         self.assertEqual(service.submit(
             "queue-release-failure", profile, {"kind": "command"}), (True, "queued"))
         with patch.object(service.queue, "release_event_id", return_value=False):
@@ -2155,7 +2164,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             def values_for_event(self, *_):
                 raise SystemExit("sensitive RNG detail")
         service = NativeDispatchService(roll_store=FatalRollStore())
-        profile = valid_profile(random_values=[{"name": "roll"}])
+        profile = valid_profile(random_values=[{"name": "roll", "minimum": 1, "maximum": 10}])
         self.assertEqual(service.submit(
             "fatal-rng", profile, {"kind": "command"}), (True, "queued"))
         invoked = []
@@ -2204,7 +2213,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             pass
 
         service._record_diagnostic({"kind": [], "id": "safe"}, "admitted")
-        service._record_diagnostic({"kind": "command", "id": "bad\\ud800"}, "admitted")
+        service._record_diagnostic({"kind": "command", "id": "bad\ud800"}, "admitted")
         service._record_diagnostic({"kind": "command", "id": "x" * 201}, "admitted")
         service._record_diagnostic(DictSubclass({"kind": "command", "id": "safe"}), "admitted")
         service._record_diagnostic({"kind": "command", "id": "safe"}, "admitted")
