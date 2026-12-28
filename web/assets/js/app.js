@@ -7130,6 +7130,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
     const enabled=make("input");enabled.type="checkbox";enabled.checked=step.enabled;const label=make("label","Enabled ");label.prepend(enabled);controls.append(label);enabled.addEventListener("change",()=>{step.enabled=enabled.checked;markDirty()});
     row.append(controls);
     const stepWeight=make("input");stepWeight.type="number";stepWeight.min="1";stepWeight.max="1000000";stepWeight.value=String(step.weight||1);stepWeight.setAttribute("aria-label","Random group child weight");stepWeight.addEventListener("change",()=>{step.weight=Number(stepWeight.value);markDirty()});row.append(make("label","Selection weight "),stepWeight);
+    const configStart=row.childNodes.length;
     let readStepConfig;
     if(step.type==="group"){
      const groupName=make("input");groupName.value=step.name||"Group";groupName.maxLength=160;groupName.setAttribute("aria-label","Group name");groupName.addEventListener("input",()=>{step.name=groupName.value;markDirty()});row.append(groupName);
@@ -8625,6 +8626,13 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       readStepConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};
      }
      const apply=make("button","Apply step config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{step.config=readStepConfig();markDirty();status("Sub-action configuration updated in the draft.")}catch(error){status("Invalid sub-action configuration: "+error.message)}});row.append(apply);
+    }
+    if(row.childNodes.length>configStart){
+     const editor=make("details");editor.className="native-subaction-config";
+     const summary=make("summary","Configure "+(step.name||step.type));
+     const fields=make("div");fields.className="native-subaction-config-fields";
+     while(row.childNodes.length>configStart)fields.append(row.childNodes[configStart]);
+     editor.append(summary,fields);row.append(editor);
     }
     steps.append(row);if((step.type==="group"||step.type==="condition"||step.type==="logic.switch"||step.type==="logic.case"||step.type==="logic.default")&&step.children)renderSteps(step.children,depth+1);if(step.type==="condition"&&Array.isArray(step.else_children)&&step.else_children.length){const branch=make("p","Else branch · runs when condition does not match");branch.className="muted";branch.style.marginLeft=((depth+1)*14)+"px";steps.append(branch);renderSteps(step.else_children,depth+1)}
    });
