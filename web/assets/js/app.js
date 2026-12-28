@@ -10500,10 +10500,15 @@ Each component replacement is individually atomic with its own evidence preserva
   if(!pendingRoot)return;
   if(pendingStatus)pendingStatus.textContent="Loading…";
   try{
-   const data=await api("/api/v1/actions/queues");
-   const jobs=Array.isArray(data.jobs)?data.jobs.filter(job=>["pending","running"].includes(job.status)):[];
+   const data=await api("/api/v1/actions/queues?include_completed=true");
+   const allJobs=Array.isArray(data.jobs)?data.jobs:[];
+   const jobs=allJobs.filter(job=>["pending","running","finalizing"].includes(job.status));
+   const outcomes=allJobs.filter(job=>["completed","failed","cancelled","timed_out","unsupported","not_enabled"].includes(job.status)).slice(-12).reverse();
    pendingRoot.replaceChildren();
-   if(!jobs.length)pendingRoot.textContent="No pending or running native action executions.";
+   if(!jobs.length&&!outcomes.length)pendingRoot.textContent="No native action executions yet.";
+   if(jobs.length){
+    const activeHeading=document.createElement("h4");activeHeading.textContent="Active executions";pendingRoot.append(activeHeading);
+   }
    for(const job of jobs){
     const row=document.createElement("section");row.className="card";row.style.margin="8px 0";
     const title=document.createElement("strong");title.textContent=job.action_id||"Unknown action";row.append(title);
@@ -10528,7 +10533,18 @@ Each component replacement is individually atomic with its own evidence preserva
     }
     pendingRoot.append(row);
    }
-   if(pendingStatus)pendingStatus.textContent=jobs.length+" active job(s).";
+   if(outcomes.length){
+    const outcomesHeading=document.createElement("h4");outcomesHeading.textContent="Recent outcomes";pendingRoot.append(outcomesHeading);
+    for(const job of outcomes){
+     const row=document.createElement("section");row.className="card";row.style.margin="8px 0";
+     const title=document.createElement("strong");title.textContent=job.action_id||"Unknown action";row.append(title);
+     appendText(row," · "+job.status+" · queue "+job.queue_id,"muted");
+     if(job.error)appendText(row,job.error,"muted");
+     const id=document.createElement("div");id.className="muted";id.textContent="Job "+job.id;row.append(id);
+     pendingRoot.append(row);
+    }
+   }
+   if(pendingStatus)pendingStatus.textContent=jobs.length+" active · "+outcomes.length+" recent outcome(s).";
   }catch(error){if(pendingStatus)pendingStatus.textContent="Pending jobs unavailable: "+error.message}
  };
  const invocationRoot=$("actions-invocations-list"),invocationStatus=$("actions-invocations-status"),acknowledgeInvocationsButton=$("actions-invocations-acknowledge"),restorePreviewButton=$("actions-invocations-restore-preview"),createCandidateButton=$("actions-invocations-create-candidate"),restorePreviewResult=$("actions-invocations-restore-preview-result");
