@@ -533,6 +533,37 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             "name": "absent", "found": False, "value": None,
         })
 
+    def test_core_json_pointer_empty_path_addresses_document_root(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"profile": {"name": "alice"}}})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("get-root", "core.json.get-path", {
+                "source_name": "payload", "path": "", "variable_name": "root",
+            }),
+            step("replace-root", "core.json.set-path", {
+                "source_name": "payload", "path": "", "value": {"status": "ready"},
+                "target_name": "replaced",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("root").value, {"profile": {"name": "alice"}})
+        self.assertEqual(context.variables.lookup("replaced").value, {"status": "ready"})
+        self.assertEqual(context.variables.lookup("payload").value, {"profile": {"name": "alice"}})
+
+    def test_core_json_pointer_root_cannot_be_deleted(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"keep": True}})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("delete-root", "core.json.delete-path", {
+                "source_name": "payload", "path": "", "target_name": "deleted",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "The document root cannot be deleted.")
+        self.assertEqual(context.variables.lookup("payload").value, {"keep": True})
+
     def test_core_get_object_path_clears_destination_when_path_is_missing(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
