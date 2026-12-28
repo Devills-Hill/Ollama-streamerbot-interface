@@ -1,4 +1,5 @@
 ### Native Actions clipboard shortcuts from row controls
+- The categorized Native Actions right-click picker now closes on viewport resize or page scroll and removes both viewport listeners with its existing outside-click cleanup, preventing detached menus and listener leaks.
 - Fixed nested bulk duplication so selecting a parent and one of its descendants creates independent copies without accidentally copying the descendant's new duplicate into the parent's clone.
 - Native Actions now support Ctrl/Cmd+Z undo, Ctrl/Cmd+Y redo, and Ctrl/Cmd+Shift+Z redo from focused trigger/sub-action rows; text inputs retain native editing shortcuts.
 - Extended keyboard copy/cut/paste target resolution to the full trigger and sub-action row, so shortcuts also work when focus is on a row's buttons or other non-editable controls, not only its reorder heading. Text inputs remain excluded.
