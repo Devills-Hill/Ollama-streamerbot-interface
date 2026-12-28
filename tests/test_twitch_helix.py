@@ -428,6 +428,18 @@ class TwitchHelixTests(unittest.TestCase):
                 self.client.update_channel_language("123", language, "broadcaster-token")
         self.assertEqual(self.session.calls, [])
 
+    def test_channel_mutation_tokens_reject_non_ascii_for_remaining_operations(self):
+        for token in ("bad token", "bad\\ntoken", "token\\x7f", "tökén"):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.update_channel_language("123", "en", token)
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.update_channel_tags("123", ["English"], token)
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.update_channel_category("123", "456", token)
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.client.update_channel_branded_content("123", True, token)
+        self.assertEqual(self.session.calls, [])
+
     def test_update_channel_language_marks_server_failure_unknown(self):
         for token in ("bad token", "bad\\ntoken", "token\\x7f", "tökén"):
             with self.subTest(token=token), self.assertRaises(ValueError):
