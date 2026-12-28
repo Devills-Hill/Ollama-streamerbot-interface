@@ -299,6 +299,14 @@ def normalize_ban_notification(frame: dict[str, Any], *, broadcaster_user_id: st
         else:
             data["ends_at"] = _validated_eventsub_timestamp(ends_at, "ban end")
         data["banned_at"] = _validated_eventsub_timestamp(event.get("banned_at"), "ban start")
+        if not data["is_permanent"]:
+            try:
+                ban_started = datetime.fromisoformat(data["banned_at"].replace("Z", "+00:00"))
+                ban_ends = datetime.fromisoformat(data["ends_at"].replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                raise TwitchEventSubError("EventSub ban timestamps are invalid.")
+            if ban_ends <= ban_started:
+                raise TwitchEventSubError("A timeout must end after its start timestamp.")
     else:
         # channel.unban does not report whether a ban or timeout was removed.
         # Do not manufacture ban-only fields or imply permanence.
