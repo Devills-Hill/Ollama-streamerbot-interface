@@ -2,2914 +2,4967 @@
 
 - Corrected the accidentally concatenated `points.user_multiplier.get` validation and `points.user_multiplier.set` branch in `action_definitions.py`. The malformed statement prevented Python from importing the action-definition module, so the backend exited before startup. Remote GitHub edit only; Python compilation and runtime tests have not yet been executed.
 
-"""Versioned, validated native action definitions with atomic persistence.
-
-Definitions describe workflows only. This module never executes actions or grants
-permissions; execution is owned by a separate runtime service.
-"""
-from __future__ import annotations
-
-import json
-import hashlib
-import errno
-import hmac
-import math
-import os
-import re
-import tempfile
-import threading
-from pathlib import Path
-from typing import Any
-
-ACTION_STORE_SCHEMA_VERSION = 1
-MAX_ACTIONS = 2000
-MAX_ACTION_STORE_BACKUP_BYTES = 40 * 1024 * 1024
-MAX_ACTION_STORE_FILE_BYTES = 64 * 1024 * 1024
-MAX_ACTION_GROUP_PACKAGE_BYTES = 2 * 1024 * 1024
-MAX_TRIGGERS_PER_ACTION = 64
-MAX_SUBACTIONS_PER_ACTION = 500
-MAX_NESTING_DEPTH = 12
-_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
-_NAME_MAX = 160
-_ALLOWED_TRIGGER_TYPES = {
-    "chat.message", "chat.command", "stream.online", "stream.offline",
-    "channel.follow", "channel.subscription.pay_it_forward", "channel.subscription.gift_subscription", "channel.subscription.gift_bomb", "sub_counter.rollover", "channel.subscription", "channel.raid", "channel.chat.notification", "channel.chat.message_moderation", "channel.cheer", "channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity", "channel.update", "channel.stream_marker", "channel.shoutout", "channel.shared_chat", "channel.chat_settings", "channel.moderator", "channel.vip", "channel.shield_mode", "channel.suspicious_user", "channel.unban_request", "channel.warning", "channel.chat.clear", "channel.chat.message_delete", "twitch.automod.message.hold", "twitch.automod.message.update",
-    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "channel.ban", "channel.unban", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed", "manual",
-    "obs.connected", "obs.disconnected", "obs.streaming.started", "obs.streaming.stopped", "obs.recording.started", "obs.recording.stopped", "obs.scene.changed", "obs.event", "obs.vendor_event",
-}
-_ALLOWED_SUBACTION_TYPES = {
-    "core.text.transform", "core.text.replace", "core.text.split", "core.text.join", "core.text.contains", "core.text.length", "core.text.slice", "core.text.starts-with", "core.text.ends-with", "core.text.pad",     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "core.arguments.get-argument", "core.arguments.get-or-default", "core.arguments.to-variable", "core.arguments.get-or-empty", "core.arguments.copy-or-default", "core.variables.get-or-default", "core.arguments.get-type", "core.arguments.exists", "core.arguments.copy-argument", "core.arguments.clear-arguments", "core.variables.get", "core.variables.get-type", "core.variables.exists", "core.variables.copy", "core.variables.delete", "core.json.object-keys", "core.json.object-from-entries", "core.json.object-values", "core.json.object-size", "core.json.object-has-key", "core.json.object-merge", "core.json.object-defaults", "core.json.object-rename", "core.json.object-pick", "core.json.object-omit", "core.json.object-entries", "core.json.get-path", "core.json.array-append", "core.json.set-path", "core.json.delete-path", "core.json.array-insert", "core.json.array-replace", "core.json.array-remove", "core.json.array-concat", "core.json.array-slice", "core.json.array-reverse", "core.json.array-flatten", "core.json.array-sort", "core.json.array-filter", "core.json.array-unique", "core.json.array-contains", "core.json.array-count", "core.json.array-index-of", "core.variables.toggle", "core.arguments.set-argument",
-    "core.arguments.delete-argument", "core.variables.set", "core.variables.to-argument", "core.variables.increment", "core.variables.decrement", "core.variables.multiply", "core.variables.divide", "core.variables.modulo", "core.variables.absolute", "core.variables.power", "core.variables.round", "core.variables.truncate", "core.variables.floor", "core.variables.ceiling", "core.variables.clamp", "core.variables.minimum", "core.variables.maximum", "core.variables.random", "core.variables.increase-percentage", "core.variables.decrease-percentage", "core.variables.percentage-of", "core.variables.negate", "core.variables.square-root",
-    "core.variables.clear", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.delete", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.goals", "twitch.channel.schedule", "twitch.channel.set_title", "twitch.channel.set_branded_content", "twitch.channel.set_content_classification_labels", "twitch.channel.set_category", "twitch.channel.set_tags", "twitch.channel.set_language", "twitch.chat.clear", "twitch.chat.message.delete", "twitch.chat.slow_mode.set", "twitch.chat.follower_mode.set", "twitch.chat.subscriber_mode.set", "twitch.shield_mode.set", "twitch.chat.emote_mode.set", "twitch.chat.unique_chat_mode.set", "twitch.chat.non_moderator_delay.set", "twitch.chat.color.set", "twitch.moderation.blocked_term.add", "twitch.moderation.blocked_term.remove", "twitch.moderation.automod_settings.set", "twitch.moderation.automod_message.manage", "twitch.chat.pin.get", "twitch.chat.pin", "twitch.chat.pin_duration.update", "twitch.chat.unpin", "twitch.chat.announcement.send", "twitch.clip.create", "twitch.stream_marker.create", "twitch.shoutout.create", "twitch.raid.create", "twitch.raid.cancel", "twitch.poll.create", "twitch.poll.end", "twitch.prediction.create", "twitch.prediction.resolve", "twitch.prediction.cancel", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "twitch.channel.follow_age", "twitch.channel_points.rewards.get", "twitch.channel_points.redemptions.get", "twitch.channel_points.reward.update", "twitch.channel_points.reward.create", "twitch.channel_points.reward.delete", "twitch.channel_points.redemption.update", "twitch.channel_points.redemption.reconcile", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.list", "membership.group.create", "membership.group.rename", "membership.group.delete", "membership.group.add_member", "membership.group.remove_member", "membership.group.contains", "membership.group.clear", "sub_counter.get", "sub_counter.set", "sub_counter.increment",
-}
-_ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
-_ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
-_ALLOWED_STEP_FIELDS = {"id", "type", "enabled", "name", "config", "children", "else_children", "weight"}
-
-
-def _bounded_text(value: Any, label: str, maximum: int, *, allow_empty: bool = False) -> str:
-    if not isinstance(value, str) or len(value) > maximum or (not allow_empty and not value.strip()):
-        raise ValueError(f"{label} must be {'empty or ' if allow_empty else ''}text no longer than {maximum} characters.")
-    return value.strip()
-
-
-def _validate_id(value: Any, label: str) -> str:
-    if not isinstance(value, str) or not _ID_RE.fullmatch(value):
-        raise ValueError(f"{label} must be a stable identifier of 1-128 safe characters.")
-    return value
-
-
-def _validate_json_object(value: Any, label: str, *, max_bytes: int = 16_384) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise ValueError(f"{label} must be an object.")
-    try:
-        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must contain JSON-compatible values.") from exc
-    if len(encoded.encode("utf-8")) > max_bytes:
-        raise ValueError(f"{label} exceeds the supported size.")
-    return json.loads(encoded)
-
-
-def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = None, parent_kind: str | None = None) -> list[dict[str, Any]]:
-    if depth > MAX_NESTING_DEPTH:
-        raise ValueError("Sub-action nesting exceeds the supported depth.")
-    if count is None:
-        count = [0]
-    if not isinstance(value, list):
-        raise ValueError("Sub-actions must be an ordered list.")
-    result: list[dict[str, Any]] = []
-    for raw in value:
-        count[0] += 1
-        if count[0] > MAX_SUBACTIONS_PER_ACTION:
-            raise ValueError("An action cannot contain more than 500 sub-actions.")
-        if not isinstance(raw, dict) or set(raw) - _ALLOWED_STEP_FIELDS:
-            raise ValueError("A sub-action contains unsupported fields.")
-        step_id = _validate_id(raw.get("id"), "Sub-action id")
-        kind = raw.get("type")
-        if not isinstance(kind, str) or kind not in _ALLOWED_SUBACTION_TYPES:
-            raise ValueError("Unsupported sub-action type.")
-        if kind in {"logic.case", "logic.default"} and parent_kind != "logic.switch":
-            raise ValueError("Switch branches are only valid directly inside a Switch.")
-        enabled = raw.get("enabled", True)
-        if not isinstance(enabled, bool):
-            raise ValueError("Sub-action enabled must be a boolean.")
-        config = _validate_json_object(raw.get("config", {}), "Sub-action config")
-        weight = raw.get("weight", 1)
-        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
-            raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
-        step = {"id": step_id, "type": kind, "enabled": enabled,
-                "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
-                "config": config, "weight": weight}
-        if kind in {"sub_counter.get", "sub_counter.set"}:
-            channel_id = config.get("channel_id")
-            if channel_id is not None:
-                channel_id = _bounded_text(channel_id, "Sub-counter channel ID", 128)
-            variable_name = config.get("variable_name", "subCounter")
-            variable_name = _bounded_text(variable_name, "Sub-counter output variable", 64)
-            if kind == "sub_counter.get" and "count" in config:
-                raise ValueError("Sub-counter get does not accept a count.")
-            if kind == "sub_counter.set":
-                count = config.get("count")
-                if isinstance(count, bool) or not isinstance(count, (int, str)):
-                    raise ValueError("Sub-counter set requires an integer or variable expression.")
-                if isinstance(count, int) and not 0 <= count <= 2_147_483_647:
-                    raise ValueError("Sub-counter count is outside the supported range.")
-                if isinstance(count, str) and (not count.strip() or len(count) > 128):
-                    raise ValueError("Sub-counter count expression is invalid.")
-            if set(config) - {"channel_id", "variable_name", "count"}:
-                raise ValueError("Sub-counter action contains unsupported configuration fields.")
-            config["variable_name"] = variable_name
-            if channel_id is not None:
-                config["channel_id"] = channel_id
-            if kind == "sub_counter.set":
-                config["count"] = count
-        if kind == "membership.group.list":
-            if config:
-                raise ValueError("Membership group list does not accept configuration.")
-        if kind == "membership.group.create":
-            name = _bounded_text(config.get("name"), "Membership group name", 80)
-            if set(config) != {"name"}:
-                raise ValueError("Membership group create contains unsupported configuration fields.")
-            config["name"] = name
-        if kind in {"membership.group.rename", "membership.group.delete"}:
-            group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
-            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", group_id):
-                raise ValueError("Membership group ID must be a stable URL-safe identifier.")
-            expected = {"group_id", "name"} if kind == "membership.group.rename" else {"group_id"}
-            if set(config) != expected:
-                raise ValueError("Membership group operation contains unsupported configuration fields.")
-            config["group_id"] = group_id
-            if kind == "membership.group.rename":
-                config["name"] = _bounded_text(config.get("name"), "Membership group name", 80)
-        if kind in {"membership.group.add_member", "membership.group.remove_member"}:
-            group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
-            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", group_id):
-                raise ValueError("Membership group ID must be a stable URL-safe identifier.")
-            if set(config) != {"group_id"}:
-                raise ValueError("Membership member operation accepts only a group ID; member identity comes from the verified triggering user.")
-            config["group_id"] = group_id
-        if kind == "membership.group.clear":
-            group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
-            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", group_id):
-                raise ValueError("Membership group ID must be a stable URL-safe identifier.")
-            if config.get("confirmation") != "CLEAR GROUP MEMBERS":
-                raise ValueError("Clearing a membership group requires explicit confirmation.")
-            if set(config) != {"group_id", "confirmation"}:
-                raise ValueError("Membership group clear contains unsupported configuration fields.")
-            config.update({"group_id": group_id, "confirmation": "CLEAR GROUP MEMBERS"})
-        if kind == "input.get":
-            prompt = _bounded_text(config.get("prompt"), "Get Input prompt", 500)
-            input_type = config.get("input_type")
-            variable_name = _bounded_text(config.get("variable_name"), "Get Input output variable", 64)
-            success_variable = _bounded_text(config.get("success_variable", "inputSuccess"), "Get Input success variable", 64)
-            timeout_seconds = config.get("timeout_seconds", 30)
-            required = config.get("required", True)
-            placeholder = config.get("placeholder", "")
-            if not isinstance(input_type, str) or input_type not in {"text", "number", "boolean", "choice"}:
-                raise ValueError("Get Input type must be text, number, boolean or choice.")
-            if variable_name == success_variable:
-                raise ValueError("Get Input value and success variables must be different.")
-            if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) or not 1 <= timeout_seconds <= 60:
-                raise ValueError("Get Input timeout must be from 1 to 60 seconds.")
-            if not isinstance(required, bool):
-                raise ValueError("Get Input required must be boolean.")
-            placeholder = _bounded_text(placeholder, "Get Input placeholder", 120, allow_empty=True)
-            choices = config.get("choices", [])
-            if input_type == "choice":
-                if (not isinstance(choices, list) or not 1 <= len(choices) <= 20
-                        or any(not isinstance(choice, str) or not choice.strip() or len(choice) > 100 for choice in choices)
-                        or len(set(choices)) != len(choices)):
-                    raise ValueError("Choice input requires 1 to 20 unique options of at most 100 characters.")
-                config["choices"] = [choice.strip() for choice in choices]
-            elif choices:
-                raise ValueError("Choices are only supported for choice input.")
-            if set(config) - {"prompt", "input_type", "variable_name", "success_variable", "timeout_seconds", "required", "placeholder", "choices"}:
-                raise ValueError("Get Input contains unsupported configuration fields.")
-            config.update({"prompt": prompt, "variable_name": variable_name,
-                           "success_variable": success_variable, "timeout_seconds": timeout_seconds,
-                           "required": required, "placeholder": placeholder})
-            if input_type != "choice":
-                config.pop("choices", None)
-        if kind == "logic.switch":
-            source, name = config.get("source"), config.get("name")
-            if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
-                raise ValueError("Switch requires a variable or argument name.")
-            if set(config) != {"source", "name"}:
-                raise ValueError("Switch contains unsupported configuration fields.")
-        if kind == "logic.case":
-            if set(config) != {"value"} or isinstance(config.get("value"), (dict, list)):
-                raise ValueError("Switch case requires one JSON scalar value.")
-            _validate_json_object({"value": config["value"]}, "Switch case value")
-        if kind == "logic.default" and config:
-            raise ValueError("Switch default branch does not accept configuration fields.")
-        if kind == "logic.while":
-            source, name, operator = config.get("source"), config.get("name"), config.get("operator")
-            if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
-                raise ValueError("While requires a variable or argument name.")
-            if operator not in {"equals", "not_equals", "less_than", "greater_than"} or "value" not in config:
-                raise ValueError("While comparison is unsupported or missing a value.")
-            maximum = config.get("max_iterations", 100)
-            if isinstance(maximum, bool) or not isinstance(maximum, int) or not 1 <= maximum <= 1000:
-                raise ValueError("While maximum iterations must be from 1 to 1000.")
-            if not isinstance(config.get("ignore_case", False), bool):
-                raise ValueError("While ignore_case must be boolean.")
-            if set(config) - {"source", "name", "operator", "value", "max_iterations", "ignore_case"}:
-                raise ValueError("While contains unsupported configuration fields.")
-        if kind in {"flow.stop", "logic.break", "logic.loop-break", "logic.loop-continue"} and config:
-            raise ValueError("Stop-flow does not accept configuration fields.")
-        if kind == "comment":
-            text = config.get("text")
-            if not isinstance(text, str) or len(text) > 2000:
-                raise ValueError("Comment requires text of at most 2000 characters.")
-            if set(config) - {"text", "color"}:
-                raise ValueError("Comment contains unsupported configuration fields.")
-            color = config.get("color")
-            if color is not None and (
-                not isinstance(color, str)
-                or re.fullmatch(r"#[0-9A-Fa-f]{6}", color) is None
-            ):
-                raise ValueError("Comment color must be a six-digit hexadecimal color.")
-        if kind == "log.write":
-            message = config.get("message")
-            level = config.get("level", "info")
-            if not isinstance(message, str) or not message.strip() or len(message) > 2000:
-                raise ValueError("Log write requires a non-empty message of at most 2000 characters.")
-            if not isinstance(level, str) or level not in {"verbose", "debug", "info", "warning", "error"}:
-                raise ValueError("Log level must be verbose, debug, info, warning or error.")
-            if set(config) - {"message", "level"}:
-                raise ValueError("Log write contains unsupported configuration fields.")
-        if kind == "chat.reply":
-            message = config.get("message")
-            if not isinstance(message, str) or not message.strip() or len(message) > 500:
-                raise ValueError("Chat reply requires a non-empty message of at most 500 characters.")
-            bot = config.get("bot", True)
-            fallback = config.get("allow_sender_fallback", False)
-            if not isinstance(bot, bool) or not isinstance(fallback, bool):
-                raise ValueError("Chat sender and fallback selections must be booleans.")
-            config.update({"bot": bot, "allow_sender_fallback": fallback})
-            if set(config) - {"message", "bot", "allow_sender_fallback"}:
-                raise ValueError("Chat reply contains unsupported configuration fields.")
-        if kind == "moderation.ban":
-            reason = config.get("reason", "")
-            if not isinstance(reason, str) or len(reason) > 500:
-                raise ValueError("Ban reason must be text no longer than 500 characters.")
-            if config.get("operator_confirmed") is not True:
-                raise ValueError("Permanent ban requires explicit operator confirmation in the action definition.")
-            if set(config) - {"reason", "operator_confirmed"}:
-                raise ValueError("Ban contains unsupported configuration fields.")
-        if kind == "moderation.unban" and config:
-            raise ValueError("Unban does not accept configuration fields; its target comes from the triggering event.")
-        if kind == "moderation.timeout":
-            duration = config.get("duration_seconds")
-            if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 1_209_600:
-                raise ValueError("Moderation timeout duration must be between 1 second and 14 days.")
-            reason = config.get("reason", "")
-            if not isinstance(reason, str) or len(reason) > 500:
-                raise ValueError("Moderation timeout reason must be text no longer than 500 characters.")
-            if set(config) - {"duration_seconds", "reason"}:
-                raise ValueError("Moderation timeout contains unsupported configuration fields.")
-        if kind == "chat.send":
-            message = config.get("message")
-            if not isinstance(message, str) or not message.strip() or len(message) > 1000:
-                raise ValueError("Chat send requires a non-empty message of at most 1000 characters.")
-            platform = config.get("platform", "twitch")
-            if not isinstance(platform, str) or platform.casefold() not in {"twitch", "youtube", "kick"}:
-                raise ValueError("Chat send platform is unsupported.")
-            if platform.casefold() == "twitch" and len(message) > 500:
-                raise ValueError("Twitch chat messages cannot exceed 500 characters.")
-            bot = config.get("bot", True)
-            fallback = config.get("allow_sender_fallback", False)
-            if not isinstance(bot, bool) or not isinstance(fallback, bool):
-                raise ValueError("Chat sender and fallback selections must be booleans.")
-            config.update({"bot": bot, "allow_sender_fallback": fallback})
-            if set(config) - {"message", "platform", "bot", "allow_sender_fallback"}:
-                raise ValueError("Chat send contains unsupported configuration fields.")
-        if kind in {"queue.pause", "queue.resume", "queue.clear"}:
-            queue_id = config.get("queue_id", "default")
-            if not isinstance(queue_id, str) or not re.fullmatch(r"(?:all|[A-Za-z0-9._-]{1,64})", queue_id):
-                raise ValueError("Queue control requires a valid queue ID or all.")
-            config["queue_id"] = queue_id
-            if kind == "queue.pause":
-                clear_pending = config.get("clear_pending", False)
-                if not isinstance(clear_pending, bool):
-                    raise ValueError("Queue pause clear_pending must be a boolean.")
-                config["clear_pending"] = clear_pending
-                allowed_queue_fields = {"queue_id", "clear_pending"}
-            else:
-                allowed_queue_fields = {"queue_id"}
-            if set(config) - allowed_queue_fields:
-                raise ValueError("Queue control contains unsupported configuration fields.")
-        if kind == "queue.set_blocking_state":
-            queue_id = config.get("queue_id", "default")
-            if not isinstance(queue_id, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", queue_id):
-                raise ValueError("Queue blocking control requires an existing queue ID.")
-            state = config.get("state", "Enabled")
-            if state not in {"Enabled", "Disabled", "Toggle"}:
-                raise ValueError("Queue blocking state must be Enabled, Disabled or Toggle.")
-            if set(config) - {"queue_id", "state"}:
-                raise ValueError("Queue blocking control contains unsupported configuration fields.")
-            config.update({"queue_id": queue_id, "state": state})
-        if kind in {"file.exists", "folder.exists"}:
-            path = config.get("path")
-            if (not isinstance(path, str) or not path.strip() or len(path) > 512
-                    or any(ord(char) < 32 or ord(char) == 127 for char in path)):
-                raise ValueError("File and folder checks require a bounded relative path.")
-            normalized_path = path.strip().replace("\\", "/")
-            if (normalized_path.startswith("/") or re.match(r"^[A-Za-z]:", normalized_path)
-                    or any(part in {"", ".", ".."} for part in normalized_path.split("/"))):
-                raise ValueError("File and folder paths must stay inside the action-files directory.")
-            variable_name = config.get("variable_name", "fileExists" if kind == "file.exists" else "folderExists")
-            variable_name = _bounded_text(variable_name, "File result variable name", 64)
-            if set(config) - {"path", "variable_name"}:
-                raise ValueError("File and folder checks contain unsupported configuration fields.")
-            config["path"] = normalized_path
-            config["variable_name"] = variable_name
-        if kind in {"file.read_lines", "file.read_random_line", "file.read_line", "file.write"}:
-            path = config.get("path")
-            if (not isinstance(path, str) or not path.strip() or len(path) > 512
-                    or any(ord(char) < 32 or ord(char) == 127 for char in path)):
-                raise ValueError("File operations require a bounded relative path.")
-            normalized_path = path.strip().replace("\\", "/")
-            if (normalized_path.startswith("/") or re.match(r"^[A-Za-z]:", normalized_path)
-                    or any(part in {"", ".", ".."} for part in normalized_path.split("/"))):
-                raise ValueError("File paths must stay inside the action-files directory.")
-            allowed = {"path"}
-            if kind in {"file.read_lines", "file.read_random_line", "file.read_line"}:
-                variable = _bounded_text(config.get("variable_name", "fileLines" if kind == "file.read_lines" else "line" if kind == "file.read_line" else "fileLine"), "File result variable name", 64)
-                suffix_budget = 4 if kind == "file.read_lines" else 8 if kind == "file.read_random_line" else 0
-                if len(variable) > 64 - suffix_budget:
-                    raise ValueError("File result variable name is too long for indexed outputs.")
-                config["variable_name"] = variable
-                allowed.add("variable_name")
-                parse_variables = config.get("parse_variables", False)
-                auto_type = config.get("auto_type", False)
-                if not isinstance(parse_variables, bool) or not isinstance(auto_type, bool):
-                    raise ValueError("File parsing and auto-typing options must be boolean.")
-                config["parse_variables"] = parse_variables
-                config["auto_type"] = auto_type
-                allowed.update({"parse_variables", "auto_type"})
-                if kind == "file.read_line":
-                    line_number = config.get("line_number", 1)
-                    if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000:
-                        raise ValueError("File line number must be from 1 to 100000.")
-                    found_variable = _bounded_text(
-                        config.get("file_found_variable", "fileFound"),
-                        "File found result variable", 64,
-                    )
-                    if found_variable == variable:
-                        raise ValueError("File result and file-found variables must be distinct.")
-                    config["line_number"] = line_number
-                    config["file_found_variable"] = found_variable
-                    allowed.update({"line_number", "file_found_variable"})
-                if kind == "file.read_lines":
-                    found_variable = _bounded_text(
-                        config.get("file_found_variable", "fileFound"),
-                        "File found result variable", 64,
-                    )
-                    count_variable = _bounded_text(
-                        config.get("line_count_variable", "lineCount"),
-                        "File line-count result variable", 64,
-                    )
-                    if found_variable == count_variable or found_variable == variable or count_variable == variable:
-                        raise ValueError("File result metadata variables must be distinct.")
-                    config["file_found_variable"] = found_variable
-                    config["line_count_variable"] = count_variable
-                    allowed.update({"file_found_variable", "line_count_variable"})
-                if kind == "file.read_random_line":
-                    count = config.get("count", 1)
-                    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100:
-                        raise ValueError("Random line count must be from 1 to 100.")
-                    indices_variable = _bounded_text(config.get("indices_variable", "fileLineIndices"), "Random line indices variable", 64)
-                    found_variable = _bounded_text(config.get("file_found_variable", "fileFound"), "File found result variable", 64)
-                    if len({variable, indices_variable, found_variable}) != 3:
-                        raise ValueError("Random-line result variables must be distinct.")
-                    config.update({"count": count, "indices_variable": indices_variable, "file_found_variable": found_variable})
-                    allowed.update({"count", "indices_variable", "file_found_variable"})
-            else:
-                content = config.get("content")
-                append = config.get("append", False)
-                interpolate = config.get("interpolate", True)
-                if (not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000
-                        or not isinstance(append, bool) or not isinstance(interpolate, bool)):
-                    raise ValueError("File write content must be bounded UTF-8 text; append and interpolate must be boolean.")
-                config["interpolate"] = interpolate
-                allowed.update({"content", "append", "interpolate"})
-            if set(config) - allowed:
-                raise ValueError("File operation contains unsupported configuration fields.")
-            config["path"] = normalized_path
-        if kind == "twitch.channel_points.rewards.get":
-            if set(config) - {"manageable_only", "variable_name"}:
-                raise ValueError("Invalid custom reward lookup fields.")
-            if "manageable_only" in config and not isinstance(config["manageable_only"], bool):
-                raise ValueError("manageable_only must be a boolean.")
-            if "variable_name" in config and (not isinstance(config["variable_name"], str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", config["variable_name"])):
-                raise ValueError("Invalid custom reward output variable.")
-        if kind == "twitch.channel_points.redemptions.get":
-            if set(config) - {"reward_id", "redemption_id", "status", "first", "after", "variable_name"}:
-                raise ValueError("Invalid redemption lookup fields.")
-            reward_id = config.get("reward_id")
-            redemption_id = config.get("redemption_id")
-            status = config.get("status")
-            first = config.get("first", 50)
-            after = config.get("after")
-            variable_name = config.get("variable_name", "twitchRedemptions")
-            if (not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
-                    or any(ord(ch) < 33 or ord(ch) > 126 for ch in reward_id)
-                    or (redemption_id is not None and (
-                        not isinstance(redemption_id, str) or not redemption_id.strip()
-                        or len(redemption_id) > 256
-                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in redemption_id)))
-                    or (status is not None and (not isinstance(status, str)
-                        or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}))
-                    or type(first) is not int or not 1 <= first <= 50
-                    or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
-                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in after)))
-                    or not isinstance(variable_name, str)
-                    or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", variable_name)):
-                raise ValueError("Redemption lookup requires a valid reward, optional exact ID/status, page size and output variable.")
-            if redemption_id is not None:
-                config["redemption_id"] = redemption_id.strip()
-            if status is not None:
-                config["status"] = status
-            elif redemption_id is None:
-                config["status"] = "UNFULFILLED"
-            config.update({"first": first, "variable_name": variable_name})
-        if kind == "twitch.channel_points.redemption.reconcile":
-            if set(config) != {"reward_id", "redemption_id", "status"}:
-                raise ValueError("Redemption reconciliation requires reward_id, redemption_id and status.")
-            for key in ("reward_id", "redemption_id"):
-                value = config.get(key)
-                if (not isinstance(value, str) or not value.strip() or len(value) > 256
-                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in value)):
-                    raise ValueError("Redemption reconciliation requires valid exact Twitch identities.")
-                config[key] = value.strip()
-            if config.get("status") not in ("FULFILLED", "CANCELED"):
-                raise ValueError("Redemption reconciliation status must be FULFILLED or CANCELED.")
-        if kind == "twitch.channel_points.reward.update":
-            if set(config) != {"reward_id", "updates"} or not isinstance(config.get("reward_id"), str) or not config["reward_id"].strip() or not isinstance(config.get("updates"), dict) or not config["updates"]:
-                raise ValueError("Reward update requires reward_id and a non-empty updates object.")
-        if kind == "twitch.channel_points.reward.delete":
-            reward_id = config.get("reward_id")
-            if (set(config) != {"reward_id"} or not isinstance(reward_id, str)
-                    or not reward_id.strip() or len(reward_id) > 128
-                    or any(ord(ch) < 33 or ord(ch) > 126 for ch in reward_id)):
-                raise ValueError("Reward deletion requires one valid reward_id.")
-            config["reward_id"] = reward_id.strip()
-        if kind == "twitch.channel_points.reward.create":
-            reward = config.get("reward")
-            allowed_reward_fields = {"title", "cost", "prompt", "background_color", "is_enabled",
-                "is_user_input_required", "is_max_per_stream_enabled", "max_per_stream",
-                "is_max_per_user_per_stream_enabled", "max_per_user_per_stream",
-                "is_global_cooldown_enabled", "global_cooldown_seconds"}
-            if (set(config) - {"reward", "variable_name"} or not isinstance(reward, dict)
-                    or set(reward) - allowed_reward_fields
-                    or not isinstance(reward.get("title"), str) or not reward["title"].strip()
-                    or len(reward["title"]) > 45
-                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in reward["title"])
-                    or type(reward.get("cost")) is not int or not 1 <= reward["cost"] <= 1_000_000_000):
-                raise ValueError("Reward creation requires a valid title, cost and supported reward fields.")
-            if ("prompt" in reward and (not isinstance(reward["prompt"], str) or len(reward["prompt"]) > 200
-                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in reward["prompt"]))):
-                raise ValueError("Reward prompt must be bounded plain text.")
-            if ("background_color" in reward and (not isinstance(reward["background_color"], str)
-                    or not re.fullmatch(r"#[0-9A-Fa-f]{6}", reward["background_color"]))):
-                raise ValueError("Reward background_color must be a six-digit hex color.")
-            for key in ("is_enabled", "is_user_input_required", "is_max_per_stream_enabled",
-                        "is_max_per_user_per_stream_enabled", "is_global_cooldown_enabled"):
-                if key in reward and type(reward[key]) is not bool:
-                    raise ValueError(f"Reward {key} must be boolean.")
-            for key in ("max_per_stream", "max_per_user_per_stream", "global_cooldown_seconds"):
-                if key in reward and (type(reward[key]) is not int or not 0 <= reward[key] <= 31_536_000):
-                    raise ValueError(f"Reward {key} must be a non-negative integer.")
-            variable_name = config.get("variable_name", "twitchCustomReward")
-            if not isinstance(variable_name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", variable_name):
-                raise ValueError("Invalid custom reward output variable.")
-            config["variable_name"] = variable_name
-        if kind == "twitch.channel_points.redemption.update":
-            if set(config) != {"reward_id", "redemption_id", "status"} or any(not isinstance(config.get(key), str) or not config[key].strip() for key in ("reward_id", "redemption_id")) or config.get("status") not in ("FULFILLED", "CANCELED"):
-                raise ValueError("Redemption update requires reward_id, redemption_id and a terminal status.")
-        if kind == "twitch.user.profile":
-            login = config.get("login")
-            user_id = config.get("user_id")
-            if (bool(login) == bool(user_id)
-                    or (login is not None and (not isinstance(login, str) or not login.strip() or len(login) > 64))
-                    or (user_id is not None and (not isinstance(user_id, str) or not user_id.strip() or len(user_id) > 256))):
-                raise ValueError("Twitch user profile requires exactly one bounded login or user ID.")
-            variable_name = _bounded_text(config.get("variable_name", "twitchUser"), "Twitch profile output variable", 48)
-            if set(config) - {"login", "user_id", "variable_name"}:
-                raise ValueError("Twitch user profile contains unsupported configuration fields.")
-            if login is not None: config["login"] = login.strip()
-            if user_id is not None: config["user_id"] = user_id.strip()
-            config["variable_name"] = variable_name
-        if kind == "twitch.channel.viewer_count":
-            broadcaster_id = config.get("broadcaster_id")
-            if broadcaster_id is not None:
-                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
-                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
-                    raise ValueError("Twitch broadcaster ID must be numeric.")
-            variable_name = _bounded_text(config.get("variable_name", "twitchViewer"), "Twitch viewer-count output variable", 48)
-            if set(config) - {"broadcaster_id", "variable_name"}:
-                raise ValueError("Twitch viewer-count lookup contains unsupported configuration fields.")
-            if broadcaster_id is not None:
-                config["broadcaster_id"] = broadcaster_id
-            config["variable_name"] = variable_name
-        if kind == "twitch.channel.subscriber_count":
-            broadcaster_id = config.get("broadcaster_id")
-            if broadcaster_id is not None:
-                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
-                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
-                    raise ValueError("Twitch broadcaster ID must be numeric.")
-            variable_name = _bounded_text(config.get("variable_name", "twitchSubscribers"), "Twitch subscriber-count output variable", 48)
-            if set(config) - {"broadcaster_id", "variable_name"}:
-                raise ValueError("Twitch subscriber-count lookup contains unsupported configuration fields.")
-            if broadcaster_id is not None:
-                config["broadcaster_id"] = broadcaster_id
-            config["variable_name"] = variable_name
-        if kind == "twitch.channel.follower_count":
-            broadcaster_id = config.get("broadcaster_id")
-            if broadcaster_id is not None:
-                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
-                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
-                    raise ValueError("Twitch broadcaster ID must be numeric.")
-            variable_name = _bounded_text(config.get("variable_name", "twitchFollowers"), "Twitch follower-count output variable", 48)
-            if set(config) - {"broadcaster_id", "variable_name"}:
-                raise ValueError("Twitch follower-count lookup contains unsupported configuration fields.")
-            if broadcaster_id is not None:
-                config["broadcaster_id"] = broadcaster_id
-            config["variable_name"] = variable_name
-        if kind == "twitch.channel.latest_follower":
-            broadcaster_id = config.get("broadcaster_id")
-            if broadcaster_id is not None:
-                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
-                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
-                    raise ValueError("Twitch broadcaster ID must be numeric.")
-            variable_name = _bounded_text(config.get("variable_name", "twitchLatestFollower"), "Twitch latest-follower output variable", 48)
-            if set(config) - {"broadcaster_id", "variable_name"}:
-                raise ValueError("Twitch latest-follower lookup contains unsupported configuration fields.")
-            if broadcaster_id is not None:
-                config["broadcaster_id"] = broadcaster_id
-            config["variable_name"] = variable_name
-        if kind == "twitch.channel.follow_age":
-            broadcaster_id = config.get("broadcaster_id")
-            if broadcaster_id is not None:
-                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
-                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
-                    raise ValueError("Twitch broadcaster ID must be numeric.")
-            target_source = config.get("target_source", "invoking_user")
-            if not isinstance(target_source, str) or target_source not in {"invoking_user", "input_token", "variable"}:
-                raise ValueError("Twitch follow-age target source is invalid.")
-            target_variable = _bounded_text(config.get("target_variable", "targetUser"), "Twitch follow-age target variable", 64)
-            variable_name = _bounded_text(config.get("variable_name", "followAge"), "Twitch follow-age output variable", 48)
-            if set(config) - {"broadcaster_id", "target_source", "target_variable", "variable_name"}:
-                raise ValueError("Twitch follow-age lookup contains unsupported configuration fields.")
-            if broadcaster_id is not None:
-                config["broadcaster_id"] = broadcaster_id
-            config["target_source"] = target_source
-            config["target_variable"] = target_variable
-            config["variable_name"] = variable_name
-        if kind == "twitch.channel.info":
-            broadcaster_id = config.get("broadcaster_id")
-            if broadcaster_id is not None:
-                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
-                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
-                    raise ValueError("Twitch broadcaster ID must be numeric.")
-            variable_name = _bounded_text(config.get("variable_name", "twitchChannel"), "Twitch channel output variable", 48)
-            if set(config) - {"broadcaster_id", "variable_name"}:
-                raise ValueError("Twitch channel information contains unsupported configuration fields.")
-            if broadcaster_id is not None:
-                config["broadcaster_id"] = broadcaster_id
-            config["variable_name"] = variable_name
-
-
-
-        if kind == "twitch.channel.schedule":
-            broadcaster_id = config.get("broadcaster_id")
-            if broadcaster_id is not None:
-                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
-                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
-                    raise ValueError("Twitch broadcaster ID must be numeric.")
-            cursor = config.get("cursor")
-            if cursor is not None:
-                cursor = _bounded_text(cursor, "Twitch schedule pagination cursor", 512)
-                if not cursor.isascii() or any(ord(ch) < 33 or ord(ch) > 126 for ch in cursor):
-                    raise ValueError("Twitch schedule cursor must contain printable non-space ASCII characters.")
-            variable_name = _bounded_text(config.get("variable_name", "twitchSchedule"), "Twitch schedule output variable", 48)
-            if set(config) - {"broadcaster_id", "cursor", "variable_name"}:
-                raise ValueError("Twitch stream schedule contains unsupported configuration fields.")
-            if broadcaster_id is not None:
-                config["broadcaster_id"] = broadcaster_id
-            if cursor is not None:
-                config["cursor"] = cursor
-            config["variable_name"] = variable_name
-
-        if kind == "twitch.chat.pin.get":
-            if set(config) - {"variable_name"}:
-                raise ValueError("Twitch pinned-message read contains unsupported configuration fields.")
-            variable_name = _bounded_text(config.get("variable_name", "twitchPinnedMessage"), "Twitch pinned-message output variable", 64)
-            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", variable_name) is None:
-                raise ValueError("Twitch pinned-message output variable must be a valid variable name.")
-            config["variable_name"] = variable_name
-
-        if kind in {"twitch.chat.pin", "twitch.chat.pin_duration.update", "twitch.chat.unpin"}:
-            message_id = _bounded_text(config.get("message_id"), "Twitch pinned chat message ID", 256)
-            variable_name = _bounded_text(config.get("variable_name", "twitchPinnedMessage"), "Twitch pinned-message output variable", 64)
-            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", variable_name) is None:
-                raise ValueError("Twitch pinned-message output variable must be a valid variable name.")
-            if any(ord(ch) < 33 or ord(ch) == 127 for ch in message_id):
-                raise ValueError("Twitch message ID contains invalid characters.")
-            duration = config.get("duration_seconds")
-            if kind == "twitch.chat.unpin":
-                if duration is not None or set(config) - {"message_id", "variable_name"}:
-                    raise ValueError("Twitch unpin accepts only a message_id and optional output variable.")
-            else:
-                if duration is not None and (isinstance(duration, bool) or not isinstance(duration, int) or not 30 <= duration <= 1800):
-                    raise ValueError("Twitch pinned-message duration must be between 30 and 1800 seconds.")
-                if set(config) - {"message_id", "duration_seconds", "variable_name"}:
-                    raise ValueError("Twitch pinned-message action contains unsupported fields.")
-            config["message_id"] = message_id
-            config["variable_name"] = variable_name
-            if kind != "twitch.chat.unpin":
-                config["duration_seconds"] = duration
-
-        if kind == "twitch.shoutout.create":
-            user_id = _bounded_text(config.get("user_id"), "Twitch shoutout target user ID", 32)
-            if re.fullmatch(r"[0-9]{1,32}", user_id) is None:
-                raise ValueError("Twitch shoutout target user ID must be numeric.")
-            if set(config) != {"user_id"}:
-                raise ValueError("Twitch shoutout accepts only a target user ID.")
-            config["user_id"] = user_id
-
-        if kind == "twitch.chat.message.delete":
-            message_id = _bounded_text(config.get("message_id"), "Twitch chat message ID", 32)
-            if re.fullmatch(r"[0-9]{1,32}", message_id) is None:
-                raise ValueError("Twitch chat message ID must contain 1-32 ASCII digits.")
-            if set(config) != {"message_id"}:
-                raise ValueError("Twitch chat deletion accepts only a message ID.")
-            config["message_id"] = message_id
-
-        if kind == "twitch.chat.follower_mode.set":
-            enabled = config.get("enabled")
-            duration = config.get("duration", 0)
-            if not isinstance(enabled, bool):
-                raise ValueError("Twitch follower mode enabled must be a boolean.")
-            if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 129600:
-                raise ValueError("Twitch follower mode duration must be an integer from 0 to 129600 minutes.")
-            if set(config) - {"enabled", "duration"}:
-                raise ValueError("Twitch follower mode contains unsupported configuration fields.")
-            config.update({"enabled": enabled, "duration": duration})
-
-        if kind in {"twitch.chat.subscriber_mode.set", "twitch.shield_mode.set"}:
-            if not isinstance(config.get("enabled"), bool):
-                raise ValueError("Twitch mode enabled must be a boolean.")
-            if set(config) != {"enabled"}:
-                raise ValueError("Twitch mode accepts only the enabled flag.")
-            config["enabled"] = config["enabled"]
-
-        if kind in {"twitch.chat.emote_mode.set", "twitch.chat.unique_chat_mode.set"}:
-            if not isinstance(config.get("enabled"), bool) or set(config) != {"enabled"}:
-                raise ValueError("Twitch emote/unique chat mode accepts only a boolean enabled flag.")
-
-        if kind == "twitch.chat.color.set":
-            color = config.get("color")
-            allowed_colors = {"blue", "blue_violet", "cadet_blue", "chocolate", "coral", "dodger_blue",
-                              "firebrick", "golden_rod", "green", "hot_pink", "orange_red", "red",
-                              "sea_green", "spring_green", "yellow_green"}
-            if not isinstance(color, str) or color not in allowed_colors or set(config) != {"color"}:
-                raise ValueError("Twitch chat color must be one supported named color.")
-            config["color"] = color
-
-        if kind == "twitch.chat.non_moderator_delay.set":
-            enabled = config.get("enabled")
-            duration = config.get("duration", 2)
-            if not isinstance(enabled, bool):
-                raise ValueError("Twitch non-moderator delay enabled must be a boolean.")
-            if isinstance(duration, bool) or not isinstance(duration, int) or duration not in {2, 4, 6}:
-                raise ValueError("Twitch non-moderator delay must be 2, 4 or 6 seconds.")
-            if set(config) - {"enabled", "duration"}:
-                raise ValueError("Twitch non-moderator delay contains unsupported configuration fields.")
-            config.update({"enabled": enabled, "duration": duration})
-
-        if kind in {"twitch.moderation.blocked_term.add", "twitch.moderation.blocked_term.remove"}:
-            field = "term" if kind.endswith(".add") else "term_id"
-            value = _bounded_text(config.get(field), "Twitch blocked term" if field == "term" else "Twitch blocked-term ID", 500)
-            if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
-                raise ValueError("Twitch blocked-term values must not contain control characters.")
-            if set(config) != {field}:
-                raise ValueError("Twitch blocked-term actions accept only their required value.")
-            config[field] = value
-
-        if kind == "twitch.moderation.automod_message.manage":
-            message_id = _bounded_text(config.get("message_id"), "Twitch AutoMod message ID", 256)
-            decision = config.get("decision")
-            if not isinstance(decision, str) or decision not in {"ALLOW", "DENY"} or set(config) != {"message_id", "decision"}:
-                raise ValueError("Twitch AutoMod message management requires a message ID and ALLOW or DENY decision.")
-            if any(ord(ch) < 33 or ord(ch) == 127 for ch in message_id):
-                raise ValueError("Twitch AutoMod message ID contains invalid characters.")
-            config.update({"message_id": message_id, "decision": decision})
-
-        if kind == "twitch.moderation.automod_settings.set":
-            settings = config.get("settings")
-            categories = {"disability", "aggression", "sexuality_sex_or_gender", "misogyny",
-                          "bullying", "swearing", "race_ethnicity_or_religion", "sex_based_terms"}
-            if not isinstance(settings, dict) or set(config) != {"settings"}:
-                raise ValueError("Twitch AutoMod settings require one settings object.")
-            keys = set(settings)
-            if keys != {"overall_level"} and keys != categories:
-                raise ValueError("AutoMod settings require overall_level alone or all eight category levels.")
-            if any(isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 4
-                   for value in settings.values()):
-                raise ValueError("Twitch AutoMod levels must be integers from 0 to 4.")
-            config["settings"] = dict(settings)
-
-        if kind == "twitch.chat.slow_mode.set":
-            enabled = config.get("enabled")
-            wait_time = config.get("wait_time", 30)
-            if not isinstance(enabled, bool):
-                raise ValueError("Twitch slow mode enabled must be a boolean.")
-            if isinstance(wait_time, bool) or not isinstance(wait_time, int) or not 3 <= wait_time <= 120:
-                raise ValueError("Twitch slow mode wait time must be an integer from 3 to 120 seconds.")
-            if set(config) - {"enabled", "wait_time"}:
-                raise ValueError("Twitch slow mode contains unsupported configuration fields.")
-            config.update({"enabled": enabled, "wait_time": wait_time})
-
-        if kind == "twitch.chat.clear":
-            if config.get("confirm") is not True or set(config) != {"confirm"}:
-                raise ValueError("Twitch chat clearing requires confirm=true and no other configuration fields.")
-            config["confirm"] = True
-
-        if kind == "twitch.chat.announcement.send":
-            message = _bounded_text(config.get("message"), "Twitch announcement message", 500)
-            color = config.get("color", "primary")
-            if not isinstance(color, str) or color not in {"primary", "blue", "green", "orange", "purple"}:
-                raise ValueError("Twitch announcement color is invalid.")
-            if any(ord(ch) < 32 or ord(ch) == 127 for ch in message):
-                raise ValueError("Twitch announcement message must not contain control characters.")
-            if set(config) - {"message", "color"}:
-                raise ValueError("Twitch announcement contains unsupported configuration fields.")
-            config["message"] = message
-            config["color"] = color
-
-        if kind == "twitch.stream_marker.create":
-            bid=config.get("broadcaster_id")
-            if bid is not None:
-                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
-                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
-            description=_bounded_text(config.get("description",""),"Twitch marker description",140,allow_empty=True)
-            if any(ord(ch)<32 or ord(ch)==127 for ch in description): raise ValueError("Twitch marker description must not contain control characters.")
-            if set(config)-{"broadcaster_id","description"}: raise ValueError("Twitch marker creation contains unsupported configuration fields.")
-            if bid is not None: config["broadcaster_id"]=bid
-            config["description"]=description
-        if kind == "twitch.clip.create":
-            bid=config.get("broadcaster_id")
-            if bid is not None:
-                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
-                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
-            delay=config.get("has_delay",False)
-            if not isinstance(delay,bool): raise ValueError("Twitch clip delay must be a boolean.")
-            if set(config)-{"broadcaster_id","has_delay"}: raise ValueError("Twitch clip creation contains unsupported configuration fields.")
-            if bid is not None: config["broadcaster_id"]=bid
-            config["has_delay"]=delay
-        if kind == "twitch.channel.set_category":
-            bid=config.get("broadcaster_id")
-            if bid is not None:
-                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
-                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
-            game=_bounded_text(config.get("game"),"Twitch category name or game ID",100)
-            if any(ord(ch)<32 or ord(ch)==127 for ch in game): raise ValueError("Twitch category must not contain control characters.")
-            if set(config)-{"broadcaster_id","game"}: raise ValueError("Twitch category update contains unsupported configuration fields.")
-            if bid is not None: config["broadcaster_id"]=bid
-            config["game"]=game
-
-        if kind == "twitch.channel.set_language":
-            bid=config.get("broadcaster_id")
-            if bid is not None:
-                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
-                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
-            raw_language=config.get("language")
-            language=_bounded_text(raw_language,"Twitch broadcaster language",3)
-            if raw_language != language or re.fullmatch(r"[a-z]{2,3}",language) is None: raise ValueError("Twitch language must be a 2-3 letter lowercase code.")
-            if set(config)-{"broadcaster_id","language"}: raise ValueError("Twitch language update contains unsupported configuration fields.")
-            if bid is not None: config["broadcaster_id"]=bid
-            config["language"]=language
-
-        if kind == "twitch.channel.set_tags":
-            bid=config.get("broadcaster_id")
-            if bid is not None:
-                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
-                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
-            tags=config.get("tags")
-            if not isinstance(tags,list) or len(tags)>10 or not tags:
-                raise ValueError("Twitch channel tags require a list of 1 to 10 values.")
-            if any(not isinstance(tag,str) or not tag.strip() or len(tag.strip())>25
-                   or any(ord(ch)<32 or ord(ch)==127 or 0xD800<=ord(ch)<=0xDFFF for ch in tag)
-                   for tag in tags):
-                raise ValueError("Each Twitch channel tag must be 1 to 25 characters without control characters.")
-            normalized=[tag.strip() for tag in tags]
-            if len({tag.casefold() for tag in normalized})!=len(normalized):
-                raise ValueError("Duplicate Twitch channel tags are not allowed.")
-            if set(config)-{"broadcaster_id","tags"}: raise ValueError("Twitch channel tag update contains unsupported configuration fields.")
-            if bid is not None: config["broadcaster_id"]=bid
-            config["tags"]=normalized
-        if kind == "twitch.channel.set_branded_content":
-            bid=config.get("broadcaster_id")
-            if bid is not None:
-                bid=_bounded_text(bid,"Twitch broadcaster ID",32)
-                if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
-            if type(config.get("enabled")) is not bool: raise ValueError("Branded-content disclosure requires an explicit boolean enabled value.")
-            if set(config)-{"broadcaster_id","enabled"}: raise ValueError("Branded-content update contains unsupported configuration fields.")
-            if bid is not None: config["broadcaster_id"]=bid
-        if kind == "twitch.channel.set_content_classification_labels":
-            bid = config.get("broadcaster_id")
-            if bid is not None:
-                bid = _bounded_text(bid, "Twitch broadcaster ID", 32)
-                if re.fullmatch(r"[0-9]{1,32}", bid) is None:
-                    raise ValueError("Twitch broadcaster ID must be numeric.")
-            labels = config.get("labels")
-            allowed = {"DrugsIntoxication", "SexualThemes", "ViolentGraphic", "Gambling", "MatureGame", "Profanity"}
-            if not isinstance(labels, dict) or not labels or len(labels) > len(allowed):
-                raise ValueError("At least one supported content-classification label state is required.")
-            if any(key not in allowed or type(value) is not bool for key, value in labels.items()):
-                raise ValueError("Content-classification labels require supported IDs and boolean states.")
-            if set(config) - {"broadcaster_id", "labels"}:
-                raise ValueError("Content-classification update contains unsupported configuration fields.")
-            if bid is not None:
-                config["broadcaster_id"] = bid
-            config["labels"] = labels
-        if kind == "twitch.prediction.create":
-            title = _bounded_text(config.get("title"), "Twitch prediction title", 45)
-            outcomes = config.get("outcomes")
-            window = config.get("prediction_window", 300)
-            if (not title.strip() or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in title)):
-                raise ValueError("Twitch prediction title must contain 1-45 printable characters.")
-            if (not isinstance(outcomes, list) or not 2 <= len(outcomes) <= 10
-                    or any(not isinstance(value, str) or not value.strip() or len(value.strip()) > 25
-                           or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in value)
-                           for value in outcomes)
-                    or len({value.strip().casefold() for value in outcomes}) != len(outcomes)):
-                raise ValueError("A Twitch prediction requires 2-10 distinct outcomes of 1-25 printable characters.")
-            if isinstance(window, bool) or not isinstance(window, int) or not 30 <= window <= 1800:
-                raise ValueError("Twitch prediction window must be from 30 to 1800 seconds.")
-            if set(config) - {"title", "outcomes", "prediction_window"}:
-                raise ValueError("Twitch prediction creation contains unsupported configuration fields.")
-            config.update({"title": title.strip(), "outcomes": [value.strip() for value in outcomes],
-                           "prediction_window": window})
-        if kind in {"twitch.prediction.resolve", "twitch.prediction.cancel"}:
-            prediction_id = _bounded_text(config.get("prediction_id"), "Twitch prediction ID", 128)
-            if not prediction_id or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in prediction_id):
-                raise ValueError("A valid Twitch prediction ID is required.")
-            if kind == "twitch.prediction.resolve":
-                winning_id = _bounded_text(config.get("winning_outcome_id"), "Twitch winning outcome ID", 128)
-                if not winning_id or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in winning_id):
-                    raise ValueError("A valid winning outcome ID is required.")
-                if set(config) != {"prediction_id", "winning_outcome_id"}:
-                    raise ValueError("Twitch prediction resolution requires only prediction and winning outcome IDs.")
-                config["winning_outcome_id"] = winning_id
-            elif set(config) != {"prediction_id"}:
-                raise ValueError("Twitch prediction cancellation requires only a prediction ID.")
-            config["prediction_id"] = prediction_id
-        if kind == "twitch.poll.end":
-            poll_id = _bounded_text(config.get("poll_id"), "Twitch poll ID", 128)
-            if not poll_id or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in poll_id):
-                raise ValueError("A valid Twitch poll ID is required.")
-            if set(config) != {"poll_id"}:
-                raise ValueError("Twitch poll termination requires only a poll ID.")
-            config["poll_id"] = poll_id
-        if kind == "twitch.poll.create":
-            title = _bounded_text(config.get("title"), "Twitch poll title", 60)
-            choices = config.get("choices")
-            duration = config.get("duration_seconds", 60)
-            if (not isinstance(choices, list) or not 2 <= len(choices) <= 5
-                    or any(not isinstance(choice, str) or not choice.strip() or len(choice.strip()) > 25
-                           or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in choice) for choice in choices)
-                    or len({choice.strip().casefold() for choice in choices}) != len(choices)):
-                raise ValueError("A Twitch poll requires 2-5 distinct choices of 1-25 printable characters.")
-            if isinstance(duration, bool) or not isinstance(duration, int) or not 15 <= duration <= 1800:
-                raise ValueError("Twitch poll duration must be from 15 to 1800 seconds.")
-            if set(config) - {"title", "choices", "duration_seconds"}:
-                raise ValueError("Twitch poll creation contains unsupported configuration fields.")
-            config.update({"title": title, "choices": [choice.strip() for choice in choices],
-                           "duration_seconds": duration})
-        if kind == "twitch.channel.set_title":
-            broadcaster_id = config.get("broadcaster_id")
-            if broadcaster_id is not None:
-                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
-                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
-                    raise ValueError("Twitch broadcaster ID must be numeric.")
-            title = _bounded_text(config.get("title"), "Twitch channel title", 140)
-            if any(ord(char) < 32 or ord(char) == 127 for char in title):
-                raise ValueError("Twitch channel title must not contain control characters.")
-            if set(config) - {"broadcaster_id", "title"}:
-                raise ValueError("Twitch channel title update contains unsupported configuration fields.")
-            if broadcaster_id is not None:
-                config["broadcaster_id"] = broadcaster_id
-            config["title"] = title
-        if kind == "quote.add":
-            quote = _bounded_text(config.get("quote"), "Quote text", 4_000)
-            if set(config) != {"quote"}:
-                raise ValueError("Add Quote contains unsupported configuration fields.")
-            config["quote"] = quote
-        if kind == "quote.delete":
-            quote_id = config.get("quote_id")
-            if isinstance(quote_id, bool) or not isinstance(quote_id, int) or not 1 <= quote_id < 2**63 - 1:
-                raise ValueError("Delete Quote requires a positive numeric quote ID.")
-            if config.get("confirmation") != "DELETE QUOTE":
-                raise ValueError("Delete Quote requires the exact DELETE QUOTE confirmation.")
-            if set(config) != {"quote_id", "confirmation"}:
-                raise ValueError("Delete Quote contains unsupported configuration fields.")
-        if kind == "quote.get":
-            mode = config.get("mode", "random")
-            if mode not in {"random", "specific"}:
-                raise ValueError("Get Quote mode must be random or specific.")
-            if mode == "specific":
-                quote_id = config.get("quote_id")
-                if isinstance(quote_id, bool) or not isinstance(quote_id, int) or not 1 <= quote_id < 2**63 - 1:
-                    raise ValueError("Specific Get Quote requires a positive numeric quote ID.")
-                config["quote_id"] = quote_id
-            elif "quote_id" in config:
-                raise ValueError("Random Get Quote does not accept a quote ID.")
-            if set(config) - {"mode", "quote_id"}:
-                raise ValueError("Get Quote contains unsupported configuration fields.")
-            config["mode"] = mode
-        if kind == "quote.count" and config:
-            raise ValueError("Get Quote Count does not accept configuration fields.")
-        if kind == "points.definition.create":
-            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            name = _bounded_text(config.get("name"), "Points definition name", 128)
-            currency = _bounded_text(config.get("currency"), "Points currency", 64)
-            starting = config.get("starting_balance", 0)
-            if type(starting) is not int or not 0 <= starting <= 2**53 - 1:
-                raise ValueError("Points starting balance must be a non-negative integer.")
-            if set(config) - {"definition_id", "name", "currency", "starting_balance"}:
-                raise ValueError("Points definition contains unsupported fields.")
-            config.update({"definition_id": definition_id, "name": name, "currency": currency, "starting_balance": starting})
-        if kind == "points.definition.get":
-            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            if set(config) != {"definition_id"}: raise ValueError("Get Points Definition contains unsupported fields.")
-            config["definition_id"] = definition_id
-        if kind == "points.definition.reset":
-            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            if config.get("confirm_reset") is not True:
-                raise ValueError("Reset Points Definition requires explicit confirmation.")
-            if set(config) != {"definition_id", "confirm_reset"}: raise ValueError("Reset Points Definition contains unsupported fields.")
-            config["definition_id"] = definition_id
-        if kind == "points.user_multiplier.get":
-            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            user_id = config.get("user_id")
-            if user_id is not None: config["user_id"] = _bounded_text(user_id, "Points user ID", 256)
-            if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
-            config["variable_name"] = _bounded_text(config.get("variable_name", "userMultiplier"), "Multiplier output variable", 64)
-            if set(config) - {"definition_id", "user_id", "platform", "variable_name"}: raise ValueError("Get User Multiplier contains unsupported fields.")        if kind == "points.user_multiplier.set":
-            config["definition_id"] = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            user_id = config.get("user_id")
-            if user_id is not None: config["user_id"] = _bounded_text(user_id, "Points user ID", 256)
-            if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
-            multiplier = config.get("multiplier")
-            if isinstance(multiplier, bool) or not isinstance(multiplier, (int, float, str)) or (isinstance(multiplier, str) and (not multiplier.strip() or len(multiplier) > 128)):
-                raise ValueError("User multiplier must be a finite number or variable expression.")
-            if isinstance(multiplier, (int, float)) and (not math.isfinite(multiplier) or not 0 <= multiplier <= 1000):
-                raise ValueError("User multiplier must be between 0 and 1000.")
-            config["multiplier"] = multiplier
-            if set(config) - {"definition_id", "user_id", "platform", "multiplier"}:
-                raise ValueError("Set User Multiplier contains unsupported fields.")
-            config["definition_id"] = definition_id
-        if kind in {"points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove"}:
-            config["definition_id"] = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            config["group"] = _bounded_text(config.get("group"), "Points group", 128)
-            allowed = {"definition_id", "group"}
-            if kind == "points.group_multiplier.set":
-                multiplier = config.get("multiplier")
-                if isinstance(multiplier, bool) or not isinstance(multiplier, (int, float, str)) or (isinstance(multiplier, str) and (not multiplier.strip() or len(multiplier) > 128)):
-                    raise ValueError("Group multiplier must be a finite number or variable expression.")
-                if isinstance(multiplier, (int, float)) and (not math.isfinite(multiplier) or not 0 <= multiplier <= 1000):
-                    raise ValueError("Group multiplier must be between 0 and 1000.")
-                config["multiplier"] = multiplier
-                allowed.add("multiplier")
-            if kind == "points.group_multiplier.get":
-                config["variable_name"] = _bounded_text(config.get("variable_name", "groupMultiplier"), "Multiplier output variable", 64)
-                allowed.add("variable_name")
-            if set(config) - allowed: raise ValueError("Group multiplier operation contains unsupported fields.")
-        if kind == "points.leaderboard":
-            config["definition_id"] = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            count = config.get("count", 10); offset = config.get("offset", 0)
-            if type(count) is not int or not 1 <= count <= 100 or type(offset) is not int or not 0 <= offset <= 100000:
-                raise ValueError("Leaderboard count or offset is outside supported bounds.")
-            if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
-            config.update({"count": count, "offset": offset})
-            if set(config) - {"definition_id", "count", "offset", "platform"}: raise ValueError("Leaderboard contains unsupported fields.")
-        if kind == "points.award_group":
-            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
-            amount = config.get("amount")
-            if isinstance(amount, bool) or not isinstance(amount, (int, str)) or (isinstance(amount, str) and (not amount.strip() or len(amount) > 128)):
-                raise ValueError("Group award amount must be an integer or bounded variable expression.")
-            if isinstance(amount, int) and not 0 <= amount <= 2**53 - 1:
-                raise ValueError("Group award amount is outside the supported range.")
-            variable_name = _bounded_text(config.get("variable_name", "pointsAwardedUsers"), "Points output variable", 64)
-            if set(config) - {"definition_id", "group_id", "amount", "variable_name"}:
-                raise ValueError("Award Points to Group contains unsupported configuration fields.")
-            config.update({"definition_id": definition_id, "group_id": group_id, "amount": amount, "variable_name": variable_name})
-        if kind in {"points.get", "points.check", "points.award", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer"}:
-            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            if kind == "points.transfer":
-                source_user_id = _bounded_text(config.get("source_user_id"), "Source user ID", 256)
-                target_user_id = _bounded_text(config.get("target_user_id"), "Target user ID", 256)
-                amount = config.get("amount")
-                if isinstance(amount, bool) or not isinstance(amount, (int, str)) or (isinstance(amount, str) and (not amount.strip() or len(amount) > 128)):
-                    raise ValueError("Points transfer amount must be an integer or bounded variable expression.")
-                if isinstance(amount, int) and not (-(2**53 - 1) <= amount <= 2**53 - 1 if kind == "points.update" else 0 <= amount <= 2**53 - 1):
-                    raise ValueError("Points transfer amount is outside the supported range.")
-                config.update({"definition_id": definition_id, "source_user_id": source_user_id,
-                               "target_user_id": target_user_id, "amount": amount})
-                for key in ("source_platform", "target_platform"):
-                    if key in config: config[key] = _bounded_text(config[key], key.replace("_", " ").title(), 48)
-                variable_name = _bounded_text(config.get("variable_name", "userPoints"), "Points output variable", 64)
-                config["variable_name"] = variable_name
-                allowed = {"definition_id", "source_user_id", "target_user_id", "amount", "source_platform", "target_platform", "variable_name"}
-            else:
-                user_id = config.get("user_id")
-                if user_id is not None: config["user_id"] = _bounded_text(user_id, "Points user ID", 256)
-                if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
-                variable_name = _bounded_text(config.get("variable_name", "userPoints"), "Points output variable", 64)
-                config["variable_name"] = variable_name
-                allowed = {"definition_id", "user_id", "platform", "variable_name"}
-                if kind not in {"points.get", "points.reset", "points.delete"}:
-                    amount = config.get("amount")
-                    if isinstance(amount, bool) or not isinstance(amount, (int, str)) or (isinstance(amount, str) and (not amount.strip() or len(amount) > 128)):
-                        raise ValueError("Points amount must be an integer or bounded variable expression.")
-                    if isinstance(amount, int) and not (-(2**53 - 1) <= amount <= 2**53 - 1 if kind == "points.update" else 0 <= amount <= 2**53 - 1):
-                        raise ValueError("Points amount is outside the supported range.")
-                    config["amount"] = amount
-                    allowed.add("amount")
-                if kind in {"points.check", "points.spend"}:
-                    break_on_failure = config.get("break_on_failure", True)
-                    if not isinstance(break_on_failure, bool):
-                        raise ValueError("Points operation break_on_failure must be boolean.")
-                    config["break_on_failure"] = break_on_failure
-                    allowed.add("break_on_failure")
-            if set(config) - allowed:
-                raise ValueError("Points operation contains unsupported configuration fields.")
-        if kind == "event.custom":
-            event_name = _bounded_text(config.get("event_name"), "Custom event name", 128)
-            if any(ord(char) < 32 or ord(char) == 127 for char in event_name):
-                raise ValueError("Custom event name contains unsupported characters.")
-            use_args = config.get("use_args", False)
-            if not isinstance(use_args, bool):
-                raise ValueError("Custom event Use Args must be a boolean.")
-            if set(config) - {"event_name", "use_args"}:
-                raise ValueError("Trigger Custom Event contains unsupported fields.")
-            config.update({"event_name": event_name, "use_args": use_args})
-        if kind in {"signal.send", "signal.wait"}:
-            name = _bounded_text(config.get("name"), "Local signal name", 128)
-            if any(ord(char) < 32 or ord(char) == 127 for char in name):
-                raise ValueError("Local signal name contains unsupported characters.")
-            if kind == "signal.send":
-                include_arguments = config.get("include_arguments", False)
-                arguments = config.get("arguments", {})
-                payload = _validate_json_object(arguments, "Local signal arguments", max_bytes=8_192)
-                queue_signal = config.get("queue_signal", True)
-                if not isinstance(include_arguments, bool) or not isinstance(queue_signal, bool):
-                    raise ValueError("Signal argument and queue options must be boolean.")
-                if set(config) - {"name", "include_arguments", "arguments", "queue_signal"}:
-                    raise ValueError("Send Local Signal contains unsupported configuration fields.")
-                config.update({"name": name, "include_arguments": include_arguments,
-                               "arguments": payload, "queue_signal": queue_signal})
-            else:
-                timeout = config.get("timeout_ms", 30_000)
-                overwrite = config.get("overwrite_variables", True)
-                if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 1:
-                    raise ValueError("Signal timeout must be a positive number of milliseconds.")
-                timeout = min(timeout, 30_000)
-                if not isinstance(overwrite, bool):
-                    raise ValueError("Signal overwrite option must be boolean.")
-                if set(config) - {"name", "timeout_ms", "overwrite_variables"}:
-                    raise ValueError("Wait for Local Signal contains unsupported configuration fields.")
-                config.update({"name": name, "timeout_ms": timeout, "overwrite_variables": overwrite})
-        if kind == "delay":
-            ms = config.get("milliseconds")
-            random_delay = config.get("random", False)
-            if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
-                raise ValueError("Delay milliseconds must be an integer from 0 to 3600000.")
-            if not isinstance(random_delay, bool):
-                raise ValueError("Random delay must be a boolean.")
-            if random_delay:
-                upper = config.get("to_milliseconds")
-                if isinstance(upper, bool) or not isinstance(upper, int) or not ms <= upper <= 3_600_000:
-                    raise ValueError("Random delay upper bound must be an integer between the delay and 3600000 milliseconds.")
-            elif "to_milliseconds" in config:
-                raise ValueError("Random delay upper bound requires random=true.")
-            if set(config) - {"milliseconds", "random", "to_milliseconds"}:
-                raise ValueError("Delay contains unsupported configuration fields.")
-        if kind == "random.number":
-            mode = config.get("mode", "between")
-            if not isinstance(mode, str) or mode not in {"between", "float"}:
-                raise ValueError("Random number mode must be between or float.")
-            if mode == "between":
-                low, high = config.get("minimum"), config.get("maximum")
-                if (any(isinstance(v, bool) or not isinstance(v, int) for v in (low, high))
-                        or low > high or low < -1_000_000_000 or high > 1_000_000_000):
-                    raise ValueError("Random number bounds must be ordered integers within the supported range.")
-            elif set(config) & {"minimum", "maximum"}:
-                raise ValueError("Float random mode does not accept integer bounds.")
-            if set(config) - {"mode", "minimum", "maximum", "variable"}:
-                raise ValueError("Random number contains unsupported configuration fields.")
-        if kind == "variable.set":
-            _bounded_text(config.get("name"), "Variable name", 64)
-            if "value" not in config:
-                raise ValueError("Variable set requires a value.")
-            if set(config) != {"name", "value"}:
-                raise ValueError("Variable set contains unsupported configuration fields.")
-        if kind == "variable.increment":
-            _bounded_text(config.get("name"), "Variable name", 64)
-            amount = config.get("amount", 1)
-            if (isinstance(amount, bool) or not isinstance(amount, (int, float))
-                    or (isinstance(amount, float) and not math.isfinite(amount))):
-                raise ValueError("Variable increment amount must be a finite number.")
-            if set(config) - {"name", "amount"}:
-                raise ValueError("Variable increment contains unsupported configuration fields.")
-        if kind == "global.get":
-            _bounded_text(config.get("name"), "Global variable name", 64)
-            _bounded_text(config.get("variable_name"), "Global result variable", 64)
-            scope, persisted, create = config.get("scope", "global"), config.get("persisted", True), config.get("create_if_missing", False)
-            if not isinstance(scope, str) or scope not in {"global", "user"} or not isinstance(persisted, bool) or not isinstance(create, bool):
-                raise ValueError("Global get scope or flags are invalid.")
-            if "found_variable" in config:
-                _bounded_text(config["found_variable"], "Global found variable", 64)
-            if create and "default_value" not in config:
-                raise ValueError("Global get default creation requires default_value.")
-            if not create and "default_value" in config:
-                raise ValueError("Global get default_value requires create_if_missing.")
-            if set(config) - {"name", "variable_name", "found_variable", "scope", "persisted", "create_if_missing", "default_value"}:
-                raise ValueError("Global get contains unsupported configuration fields.")
-            if "default_value" in config:
-                _validate_json_object({"value": config["default_value"]}, "Global default value")
-        if kind == "global.set":
-            _bounded_text(config.get("name"), "Global variable name", 64)
-            scope, persisted, mode = config.get("scope", "global"), config.get("persisted", True), config.get("mode", "set")
-            if (not isinstance(scope, str) or scope not in {"global", "user"}
-                    or not isinstance(persisted, bool) or not isinstance(mode, str)
-                    or mode not in {"set", "increment", "decrement"}):
-                raise ValueError("Global set scope, persistence or mode is invalid.")
-            if mode == "set":
-                if "value" not in config:
-                    raise ValueError("Global set mode requires a value.")
-                _validate_json_object({"value": config["value"]}, "Global value")
-            elif "value" in config:
-                amount = config["value"]
-                if isinstance(amount, bool) or not isinstance(amount, (int, float)) or (isinstance(amount, float) and not math.isfinite(amount)):
-                    raise ValueError("Global increment/decrement amount must be finite numeric data.")
-            if set(config) - {"name", "scope", "persisted", "mode", "value"}:
-                raise ValueError("Global set contains unsupported configuration fields.")
-        if kind == "global.delete":
-            _bounded_text(config.get("name"), "Global variable name", 64)
-            scope, persisted = config.get("scope", "global"), config.get("persisted", True)
-            if not isinstance(scope, str) or scope not in {"global", "user"} or not isinstance(persisted, bool):
-                raise ValueError("Global delete scope or persistence is invalid.")
-            if "found_variable" in config:
-                _bounded_text(config["found_variable"], "Global delete found variable", 64)
-            if set(config) - {"name", "scope", "persisted", "found_variable"}:
-                raise ValueError("Global delete contains unsupported configuration fields.")
-        if kind in {"global.clear_non_persisted", "global.clear_non_persisted_user"} and config:
-            raise ValueError("Global clear operations do not accept configuration.")
-        if kind == "argument.set":
-            _bounded_text(config.get("name"), "Argument name", 64)
-            if "value" not in config:
-                raise ValueError("Argument assignment requires a value.")
-            _validate_json_object({"value": config["value"]}, "Argument assignment value")
-            if set(config) != {"name", "value"}:
-                raise ValueError("Argument assignment contains unsupported configuration fields.")
-        if kind == "random.number" and "variable" in config:
-            _bounded_text(config["variable"], "Random result variable", 64)
-        if kind in {"action.set_subaction_state", "action.set_subaction_weight"}:
-            _validate_id(config.get("action_id"), "Parent action id")
-            _validate_id(config.get("subaction_id"), "Target sub-action id")
-            if kind == "action.set_subaction_state":
-                state = config.get("state", "Enabled")
-                if state not in {"Enabled", "Disabled", "Toggle"}:
-                    raise ValueError("Sub-action state must be Enabled, Disabled or Toggle.")
-                config["state"] = state
-                expected = {"action_id", "subaction_id", "state"}
-            else:
-                weight = config.get("weight")
-                if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
-                    raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
-                expected = {"action_id", "subaction_id", "weight"}
-            if set(config) != expected:
-                raise ValueError("Sub-action control contains unsupported configuration fields.")
-        if kind == "action.set_timer_state":
-            _validate_id(config.get("action_id"), "Parent action id")
-            _validate_id(config.get("trigger_id"), "Target timer trigger id")
-            state = config.get("state", "Enabled")
-            if state not in {"Enabled", "Disabled", "Toggle"}:
-                raise ValueError("Timer state must be Enabled, Disabled or Toggle.")
-            config["state"] = state
-            if set(config) != {"action_id", "trigger_id", "state"}:
-                raise ValueError("Timer state operation contains unsupported configuration fields.")
-        if kind in {"action.set_trigger_state", "action.set_file_tail_state"}:
-            _validate_id(config.get("action_id"), "Parent action id")
-            _validate_id(config.get("trigger_id"), "Target trigger id")
-            state = config.get("state", "Enabled")
-            if state not in {"Enabled", "Disabled", "Toggle"}:
-                raise ValueError("Trigger state must be Enabled, Disabled or Toggle.")
-            config["state"] = state
-            if set(config) != {"action_id", "trigger_id", "state"}:
-                raise ValueError("Trigger state operation contains unsupported configuration fields.")
-        if kind in {"action.get_state", "action.set_state"}:
-            _validate_id(config.get("action_id"), "Target action id")
-            if kind == "action.get_state":
-                config["variable_name"] = _bounded_text(config.get("variable_name", "actionState"), "Action state variable", 64)
-                expected = {"action_id", "variable_name"}
-            else:
-                state = config.get("state")
-                if state not in {"Enabled", "Disabled", "Toggle"}:
-                    raise ValueError("Action state must be Enabled, Disabled or Toggle.")
-                expected = {"action_id", "state"}
-            if set(config) != expected:
-                raise ValueError("Action state operation contains unsupported configuration fields.")
-        if kind in {"action.get_group_state", "action.set_group_state"}:
-            config["group"] = _bounded_text(config.get("group"), "Action group", 80)
-            if kind == "action.get_group_state":
-                names = {
-                    "state_variable": _bounded_text(config.get("state_variable", "actionGroupState"), "Action group state variable", 64),
-                    "enabled_variable": _bounded_text(config.get("enabled_variable", "actionsEnabled"), "Enabled actions variable", 64),
-                    "disabled_variable": _bounded_text(config.get("disabled_variable", "actionsDisabled"), "Disabled actions variable", 64),
-                }
-                if len(set(names.values())) != 3:
-                    raise ValueError("Action group result variables must be distinct.")
-                config.update(names)
-                expected = {"group", *names}
-            else:
-                state = config.get("state")
-                if state not in {"Enabled", "Disabled", "Toggle"}:
-                    raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
-                expected = {"group", "state"}
-            if set(config) != expected:
-                raise ValueError("Action group state operation contains unsupported configuration fields.")
-        if kind == "action.run":
-            _validate_id(config.get("action_id"), "Nested action id")
-            if "arguments" in config:
-                _validate_json_object(config["arguments"], "Nested action arguments", max_bytes=8_192)
-            run_immediately = config.get("run_immediately", True)
-            if not isinstance(run_immediately, bool):
-                raise ValueError("Run Action Immediately must be a boolean.")
-            config["run_immediately"] = run_immediately
-            if set(config) - {"action_id", "arguments", "run_immediately"}:
-                raise ValueError("Nested action contains unsupported configuration fields.")
-        if kind in {"chat.send", "chat.reply"}:
-            message = _bounded_text(config.get("message"), "Chat message", 4000)
-            platform = config.get("platform", "twitch")
-            if not isinstance(platform, str) or platform.casefold() not in {"twitch", "youtube", "kick"}:
-                raise ValueError("Chat output platform is unsupported.")
-            platform = platform.casefold()
-            if platform == "twitch" and len(message) > 500:
-                raise ValueError("Twitch chat messages cannot exceed 500 characters.")
-            bot = config.get("bot", True)
-            fallback = config.get("allow_sender_fallback", False)
-            if not isinstance(bot, bool) or not isinstance(fallback, bool):
-                raise ValueError("Chat sender and fallback selections must be booleans.")
-            config.update({"platform": platform, "bot": bot, "allow_sender_fallback": fallback})
-            if kind == "chat.reply" and platform != "twitch":
-                raise ValueError("Native threaded replies are currently supported only on Twitch.")
-            if set(config) - {"message", "platform", "bot", "allow_sender_fallback"}:
-                raise ValueError("Chat sub-action contains unsupported configuration fields.")
-        if kind == "group":
-            random_selection = config.get("random", False)
-            if not isinstance(random_selection, bool):
-                raise ValueError("Group random selection must be a boolean.")
-            config["random"] = random_selection
-            if "children" not in raw:
-                raise ValueError("Group sub-actions require an ordered children list.")
-            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
-            if "else_children" in raw:
-                raise ValueError("Only condition steps may define an else branch.")
-        elif kind == "condition":
-            source = config.get("source")
-            operator = config.get("operator")
-            operators = {"equals", "not_equals", "equals_ignore_case", "not_equals_ignore_case", "contains", "regex_match", "greater_than",
-                         "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists", "one_of", "not_one_of", "truthy", "falsy"}
-            if source == "membership_group":
-                if operator not in {"is_member", "is_not_member"}:
-                    raise ValueError("Membership group conditions require a membership operator.")
-                config["group_id"] = _bounded_text(config.get("group_id"), "Membership group ID", 64)
-                expected_fields = {"source", "group_id", "operator"}
-            else:
-                name = _bounded_text(config.get("name"), "Condition value name", 64)
-                if (not isinstance(source, str) or source not in {"variable", "argument"}
-                        or not isinstance(operator, str) or operator not in operators):
-                    raise ValueError("Condition source or operator is unsupported.")
-                config["auto_type"] = config.get("auto_type", True)
-                if type(config["auto_type"]) is not bool:
-                    raise ValueError("Condition auto_type must be a boolean.")
-                expected_fields = {"source", "name", "operator", "auto_type"} | (set() if operator in {"truthy", "falsy", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists"} else {"value"})
-            if set(config) != expected_fields:
-                raise ValueError("Condition contains unsupported or missing configuration fields.")
-            if "value" in config:
-                _validate_json_object({"value": config["value"]}, "Condition comparison value")
-                comparison = config["value"]
-                if operator in {"one_of", "not_one_of"}:
-                    if not isinstance(comparison, list) or len(comparison) > 100:
-                        raise ValueError("Membership conditions require a list of at most 100 JSON scalar values.")
-                    if any(isinstance(item, (dict, list)) for item in comparison):
-                        raise ValueError("Membership condition values must be JSON scalars.")
-                elif isinstance(comparison, (dict, list)):
-                    raise ValueError("Condition comparison value must be a JSON scalar.")
-                if operator == "regex_match" and (not isinstance(comparison, str) or not comparison or len(comparison) > 256):
-                    raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
-            if "children" not in raw:
-                raise ValueError("Condition sub-actions require an ordered children list.")
-            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
-        elif kind == "logic.switch":
-            if "children" not in raw or "else_children" in raw:
-                raise ValueError("Switch requires an ordered children list of case/default branches.")
-            branches = _validate_steps(raw["children"], depth=depth + 1, count=count, parent_kind="logic.switch")
-            if not branches or any(branch["type"] not in {"logic.case", "logic.default"} for branch in branches):
-                raise ValueError("Switch children must be case or default branches.")
-            defaults = [index for index, branch in enumerate(branches) if branch["type"] == "logic.default"]
-            if len(defaults) > 1 or (defaults and defaults[0] != len(branches) - 1):
-                raise ValueError("Switch may contain one default branch, and it must be last.")
-            seen_values = []
-            for branch in branches:
-                if branch["type"] == "logic.case":
-                    value = branch["config"]["value"]
-                    if any(type(value) is type(previous) and value == previous for previous in seen_values):
-                        raise ValueError("Switch case values must be unique.")
-                    seen_values.append(value)
-            step["children"] = branches
-        elif kind in {"logic.case", "logic.default"}:
-            if "children" not in raw or "else_children" in raw:
-                raise ValueError("Switch branches require children and do not accept an else branch.")
-            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count, parent_kind=kind)
-        elif kind == "logic.while":
-            if "children" not in raw or "else_children" in raw:
-                raise ValueError("While requires children and does not accept an else branch.")
-            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
-        elif "children" in raw:
-            raise ValueError("Only group, condition, while, switch and switch branches may contain children.")
-        if kind == "condition" and "else_children" in raw:
-            step["else_children"] = _validate_steps(raw["else_children"], depth=depth + 1, count=count)
-        elif kind != "condition" and "else_children" in raw:
-            raise ValueError("Only condition steps may contain an else branch.")
-        result.append(step)
-    return result
-
-
-def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
-    config = _validate_json_object(value, "Trigger config")
-    common = {"platform", "channel_id", "account_id", "actor_id"}
-    if trigger_type in {"channel.subscription.gift_subscription", "channel.subscription.gift_bomb"}:
-        gift_trigger_type = trigger_type
-        if gift_trigger_type == "channel.subscription.gift_subscription":
-            allowed_gift_fields = common | {
-                "tier", "recipient_user_id", "recipient_user_login", "recipient_user_name",
-                "subscriber_user_id", "subscriber_user_login", "subscriber_user_name",
-            }
-            if set(config) - allowed_gift_fields:
-                raise ValueError("Gift Subscription trigger accepts recipient and tier filters only.")
-            config["is_gift"] = True
-            config["event_types"] = ["channel.subscribe"]
-        else:
-            allowed_gift_fields = common | {
-                "tier", "gifter_user_id", "gifter_user_login", "gifter_user_name",
-                "minimum_gifts", "maximum_gifts",
-            }
-            if set(config) - allowed_gift_fields:
-                raise ValueError("Gift Bomb trigger accepts gifter, tier and gift-count filters only.")
-            config["event_types"] = ["channel.subscription.gift"]
-            config.setdefault("minimum_gifts", 2)
-        trigger_type = "channel.subscription"
-    if trigger_type == "chat.message":
-        # Accept the earlier draft key and normalize it to the canonical field.
-        if "contains" in config:
-            if "message_contains" in config:
-                raise ValueError("Chat message trigger cannot define both contains and message_contains.")
-            config["message_contains"] = config.pop("contains")
-        allowed = common | {
-            "message_contains", "message_starts_with", "message_ends_with",
-            "message_equals", "message_not_contains", "minimum_bits", "maximum_bits",
-            "first_message", "required_roles", "excluded_roles", "minimum_length",
-            "maximum_length", "minimum_words", "maximum_words",
-            "user_id", "user_login", "user_name",
-        }
-        if set(config) - allowed:
-            raise ValueError("Chat message trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
-                             ("message_contains", 500), ("message_starts_with", 500),
-                             ("message_ends_with", 500), ("message_equals", 500),
-                             ("message_not_contains", 500), ("user_id", 32),
-                             ("user_login", 25), ("user_name", 25)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key in ("minimum_bits", "maximum_bits", "minimum_length", "maximum_length",
-                    "minimum_words", "maximum_words"):
-            if key in config:
-                value = config[key]
-                limit = 2_147_483_647 if key.endswith("_bits") else (4096 if key.endswith("_length") else 2048)
-                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= limit:
-                    raise ValueError(f"Chat message {key} must be a non-negative integer no greater than {limit}.")
-        for minimum, maximum in (("minimum_bits", "maximum_bits"),
-                                 ("minimum_length", "maximum_length"),
-                                 ("minimum_words", "maximum_words")):
-            if minimum in config and maximum in config and config[minimum] > config[maximum]:
-                raise ValueError(f"Chat message {minimum} cannot exceed {maximum}.")
-        if "first_message" in config and not isinstance(config["first_message"], bool):
-            raise ValueError("Chat message first_message must be a boolean.")
-        supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
-        for key in ("required_roles", "excluded_roles"):
-            if key in config:
-                roles = config[key]
-                if (not isinstance(roles, list) or not roles or len(roles) > len(supported_roles)
-                        or any(not isinstance(role, str) or role not in supported_roles for role in roles)
-                        or len(set(roles)) != len(roles)):
-                    raise ValueError(f"Chat message {key} must contain unique supported roles.")
-        return config
-    if trigger_type == "chat.command":
-        allowed = common | {"command", "commands", "case_sensitive", "required_roles",
-                            "excluded_roles", "arguments_contains", "arguments_equals",
-                            "arguments_starts_with", "arguments_ends_with",
-                            "minimum_arguments", "maximum_arguments", "argument_index",
-                            "argument_equals"}
-        if set(config) - allowed:
-            raise ValueError("Chat command trigger contains unsupported fields.")
-        if ("command" in config) == ("commands" in config):
-            raise ValueError("Chat command trigger requires exactly one command or commands list.")
-        if "command" in config:
-            config["command"] = _bounded_text(config["command"], "Trigger command", 128)
-            commands = [config["command"]]
-        else:
-            commands = config["commands"]
-            if (not isinstance(commands, list) or not commands or len(commands) > 25
-                    or any(not isinstance(item, str)
-                           or not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item)
-                           for item in commands)
-                    or len({item.casefold() for item in commands}) != len(commands)):
-                raise ValueError("Chat command commands must be 1–25 unique valid command tokens.")
-            config["commands"] = commands
-        if any(not re.fullmatch(r"[^A-Za-z0-9_\s]{1,8}[A-Za-z0-9_-]{1,120}", item) for item in commands):
-            raise ValueError("Chat command must use a bounded punctuation prefix and command name.")
-        if "case_sensitive" in config and not isinstance(config["case_sensitive"], bool):
-            raise ValueError("Chat command case_sensitive must be a boolean.")
-        config.setdefault("case_sensitive", False)
-        supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
-        for key in ("required_roles", "excluded_roles"):
-            if key in config:
-                roles = config[key]
-                if (not isinstance(roles, list) or not roles or len(roles) > len(supported_roles)
-                        or any(not isinstance(role, str) or role not in supported_roles for role in roles)
-                        or len(set(roles)) != len(roles)):
-                    raise ValueError(f"Chat command {key} must contain unique supported roles.")
-        for key in ("arguments_contains", "arguments_equals",
-                    "arguments_starts_with", "arguments_ends_with"):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", 500)
-        for key in ("minimum_arguments", "maximum_arguments", "argument_index"):
-            if key in config:
-                value = config[key]
-                limit = 99 if key == "argument_index" else 100
-                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= limit:
-                    raise ValueError(f"Chat command {key} must be an integer between 0 and {limit}.")
-        if ("minimum_arguments" in config and "maximum_arguments" in config
-                and config["minimum_arguments"] > config["maximum_arguments"]):
-            raise ValueError("Chat command minimum_arguments cannot exceed maximum_arguments.")
-        if ("argument_index" in config) != ("argument_equals" in config):
-            raise ValueError("Chat command argument_index and argument_equals must be configured together.")
-        if "argument_equals" in config:
-            config["argument_equals"] = _bounded_text(config["argument_equals"], "Trigger argument_equals", 256)
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        return config
-    if trigger_type in {"stream.online", "stream.offline"}:
-        allowed = common | {"stream_id", "stream_type"}
-        if set(config) - allowed:
-            raise ValueError("Stream lifecycle trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("stream_id", 128), ("stream_type", 16)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "stream_id" in config and not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", config["stream_id"], flags=re.ASCII):
-            raise ValueError("Stream lifecycle stream_id is invalid.")
-        if trigger_type == "stream.offline" and "stream_id" in config:
-            raise ValueError("Stream-offline events do not include a stream ID filter.")
-        if "stream_type" in config and config["stream_type"] not in {"live", "playlist", "watch_party", "premiere", "rerun"}:
-            raise ValueError("Stream lifecycle stream_type is unsupported.")
-        return config
-    if trigger_type == "file.tail":
-        if set(config) != {"path"}:
-            raise ValueError("File-tail trigger requires only a sandbox-relative path.")
-        path = _bounded_text(config.get("path"), "File-tail path", 512)
-        normalized = path.replace("\\", "/")
-        if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in normalized.split("/")):
-            raise ValueError("File-tail path must stay inside the action-files directory.")
-        config["path"] = normalized
-        return config
-    if trigger_type in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}:
-        allowed = {"path", "watcher_name", "filter"}
-        if set(config) - allowed:
-            raise ValueError("File/folder watcher contains unsupported configuration fields.")
-        path = _bounded_text(config.get("path"), "Watcher path", 512)
-        normalized = path.strip().replace("\\", "/")
-        if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in normalized.split("/")):
-            raise ValueError("Watcher path must stay inside the action-files directory.")
-        config["path"] = normalized
-        config["watcher_name"] = _bounded_text(config.get("watcher_name", "default"), "Watcher name", 80)
-        config["filter"] = _bounded_text(config.get("filter", "*"), "Watcher filter", 128)
-        if any(ord(ch) < 32 or ord(ch) == 127 for ch in config["filter"]):
-            raise ValueError("Watcher filter contains unsupported characters.")
-        return config
-    if trigger_type == "timer.interval":
-        if set(config) != {"interval_seconds"}:
-            raise ValueError("Timer trigger requires only interval_seconds.")
-        interval = config.get("interval_seconds")
-        if isinstance(interval, bool) or not isinstance(interval, int) or not 5 <= interval <= 86400:
-            raise ValueError("Timer interval must be an integer from 5 to 86400 seconds.")
-        return config
-    if trigger_type == "channel.follow":
-        allowed = common | {"user_id", "user_login"}
-        if set(config) - allowed:
-            raise ValueError("Follow trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("user_id", 32), ("user_login", 25)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
-            raise ValueError("Follow user_id must be a Twitch numeric ID.")
-        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-            raise ValueError("Follow user_login must be a Twitch login.")
-        return config
-    if trigger_type == "channel.raid":
-        allowed = common | {"minimum_viewers", "maximum_viewers", "source_channel_id",
-                            "source_channel_login", "target_channel_id", "target_channel_login"}
-        if set(config) - allowed:
-            raise ValueError("Raid trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
-                             ("source_channel_id", 32), ("source_channel_login", 25),
-                             ("target_channel_id", 32), ("target_channel_login", 25)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key in ("source_channel_id", "target_channel_id"):
-            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
-                raise ValueError(f"Raid {key} must be a Twitch numeric ID.")
-        for key in ("source_channel_login", "target_channel_login"):
-            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
-                raise ValueError(f"Raid {key} must be a Twitch login.")
-        for key in ("minimum_viewers", "maximum_viewers"):
-            if key in config:
-                number = config[key]
-                if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10_000_000:
-                    raise ValueError(f"Raid {key} must be an integer from 0 to 10000000.")
-        if ("minimum_viewers" in config and "maximum_viewers" in config
-                and config["minimum_viewers"] > config["maximum_viewers"]):
-            raise ValueError("Raid minimum viewers cannot exceed maximum viewers.")
-        return config
-    if trigger_type == "channel.cheer":
-        allowed = common | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login"}
-        if set(config) - allowed:
-            raise ValueError("Cheer trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("user_id", 32), ("user_login", 25)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
-            raise ValueError("Cheer user_id must be a Twitch numeric ID.")
-        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-            raise ValueError("Cheer user_login must be a Twitch login.")
-        for key in ("minimum_bits", "maximum_bits"):
-            if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int) or not 1 <= config[key] <= 10000000):
-                raise ValueError(f"Cheer {key} must be an integer from 1 to 10000000.")
-        if "minimum_bits" in config and "maximum_bits" in config and config["minimum_bits"] > config["maximum_bits"]:
-            raise ValueError("Cheer minimum bits cannot exceed maximum bits.")
-        if "message_contains" in config:
-            config["message_contains"] = _bounded_text(config["message_contains"], "Cheer message filter", 500)
-        return config
-    if trigger_type == "channel.subscription":
-        allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login", "user_name", "recipient_user_id", "recipient_user_login", "recipient_user_name", "subscriber_user_id", "subscriber_user_login", "subscriber_user_name", "gifter_user_id", "gifter_user_login", "gifter_user_name", "minimum_gifts", "maximum_gifts", "minimum_cumulative_months", "maximum_cumulative_months", "minimum_duration_months", "minimum_streak_months"}
-        if set(config) - allowed:
-            raise ValueError("Subscription trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("user_id", 32), ("user_login", 25), ("user_name", 100), ("recipient_user_id", 32), ("recipient_user_login", 25), ("recipient_user_name", 100), ("subscriber_user_id", 32), ("subscriber_user_login", 25), ("subscriber_user_name", 100), ("gifter_user_id", 32), ("gifter_user_login", 25), ("gifter_user_name", 100), ("tier", 4)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
-            raise ValueError("Subscription user_id must be a Twitch numeric ID.")
-        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-            raise ValueError("Subscription user_login must be a Twitch login.")
-        for key in ("recipient_user_id", "subscriber_user_id", "gifter_user_id"):
-            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
-                raise ValueError(f"Subscription {key} must be a Twitch numeric ID.")
-        for key in ("recipient_user_login", "subscriber_user_login", "gifter_user_login"):
-            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
-                raise ValueError(f"Subscription {key} must be a Twitch login.")
-        if "tier" in config and config["tier"] not in {"1000", "2000", "3000"}:
-            raise ValueError("Subscription tier must be 1000, 2000 or 3000.")
-        if "is_gift" in config and not isinstance(config["is_gift"], bool):
-            raise ValueError("Subscription is_gift must be a boolean.")
-        for key in ("minimum_gifts", "maximum_gifts"):
-            if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int)
-                                  or not 1 <= config[key] <= 10_000_000):
-                raise ValueError(f"Subscription {key} must be an integer from 1 to 10000000.")
-        if ("minimum_gifts" in config and "maximum_gifts" in config
-                and config["minimum_gifts"] > config["maximum_gifts"]):
-            raise ValueError("Subscription minimum_gifts cannot exceed maximum_gifts.")
-        for key in ("minimum_cumulative_months", "maximum_cumulative_months",
-                    "minimum_duration_months", "minimum_streak_months"):
-            if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int)
-                                  or not 1 <= config[key] <= 10_000_000):
-                raise ValueError(f"Subscription {key} must be an integer from 1 to 10000000.")
-        if ("minimum_cumulative_months" in config and "maximum_cumulative_months" in config
-                and config["minimum_cumulative_months"] > config["maximum_cumulative_months"]):
-            raise ValueError("Subscription minimum cumulative months cannot exceed maximum.")
-        if "event_types" in config:
-            event_types = config["event_types"]
-            supported_types = {
-                "channel.subscribe", "channel.subscription.gift",
-                "channel.subscription.message", "channel.subscription.end",
-                "channel.subscription.community_gift",
-                "channel.subscription.gift_upgrade",
-                "channel.subscription.prime_upgrade",
-            }
-            if (not isinstance(event_types, list) or not event_types
-                    or len(event_types) > len(supported_types)
-                    or any(not isinstance(item, str) or item not in supported_types
-                           for item in event_types)
-                    or len(set(event_types)) != len(event_types)):
-                raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
-            config["event_types"] = list(event_types)
-        return config
-    if trigger_type == "channel.chat.notification":
-        allowed = common | {"notice_type", "notice_types", "message_contains", "system_message_contains", "anonymous", "tier", "is_gift", "is_upgrade", "upgrade_type", "subscriber_user_id", "subscriber_user_login", "subscriber_user_name", "gifter_user_id", "gifter_user_login", "gifter_user_name"}
-        if set(config) - allowed:
-            raise ValueError("Chat notification trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256),
-                             ("account_id", 256), ("actor_id", 256),
-                             ("notice_type", 64), ("message_contains", 500),
-                             ("system_message_contains", 500), ("tier", 4),
-                             ("subscriber_user_id", 32), ("subscriber_user_login", 25),
-                             ("subscriber_user_name", 100), ("gifter_user_id", 32),
-                             ("gifter_user_login", 25), ("gifter_user_name", 100)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Chat notification {key}", maximum)
-        if "notice_types" in config:
-            supported_notices = {"sub", "resub", "sub_gift", "community_sub_gift", "gift_paid_upgrade", "prime_paid_upgrade", "pay_it_forward", "shared_chat_sub", "shared_chat_resub", "shared_chat_sub_gift", "shared_chat_community_sub_gift", "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade", "shared_chat_pay_it_forward"}
-            values = config["notice_types"]
-            if (not isinstance(values, list) or not values
-                    or len(values) > len(supported_notices)
-                    or any(not isinstance(item, str) or item not in supported_notices for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError("Chat notification notice_types must be a unique non-empty list of supported Twitch notice types.")
-            config["notice_types"] = list(values)
-        if "anonymous" in config and type(config["anonymous"]) is not bool:
-            raise ValueError("Chat notification anonymous filter must be a boolean.")
-        if "tier" in config and (not isinstance(config["tier"], str)
-                                or config["tier"] not in {"1000", "2000", "3000"}):
-            raise ValueError("Chat notification tier must be 1000, 2000 or 3000.")
-        for key in ("is_gift", "is_upgrade"):
-            if key in config and type(config[key]) is not bool:
-                raise ValueError(f"Chat notification {key} filter must be a boolean.")
-        if "upgrade_type" in config and (not isinstance(config["upgrade_type"], str)
-                                        or config["upgrade_type"] not in {"paid", "prime"}):
-            raise ValueError("Chat notification upgrade_type must be paid or prime.")
-        for key in ("subscriber_user_id", "gifter_user_id"):
-            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
-                raise ValueError(f"Chat notification {key} must be a Twitch numeric ID.")
-        for key in ("subscriber_user_login", "gifter_user_login"):
-            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
-                raise ValueError(f"Chat notification {key} must be a Twitch login.")
-        return config
-    if trigger_type == "channel.chat.message_moderation":
-        allowed = common | {"event_types", "status", "user_id", "user_login", "message_contains"}
-        if set(config) - allowed:
-            raise ValueError("Message moderation trigger contains unsupported fields.")
-        supported = {"channel.chat.user_message_hold", "channel.chat.user_message_update"}
-        if "event_types" in config:
-            values = config["event_types"]
-            if (not isinstance(values, list) or not values or len(values) > len(supported)
-                    or any(not isinstance(item, str) or item not in supported for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError("Message moderation event_types must be a unique non-empty list of supported event types.")
-        if "status" in config and config["status"] not in {"approved", "denied", "invalid"}:
-            raise ValueError("Message moderation status must be approved, denied or invalid.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
-                             ("message_contains", 500)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
-            raise ValueError("Message moderation user_id must be a Twitch numeric ID.")
-        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-            raise ValueError("Message moderation user_login must be a Twitch login.")
-        return config
-    if trigger_type == "channel.chat.message_delete":
-        allowed = common | {"target_user_id", "target_user_login", "message_id"}
-        if set(config) - allowed:
-            raise ValueError("Message delete trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("target_user_id", 32), ("target_user_login", 25),
-                             ("message_id", 128)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "target_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["target_user_id"], flags=re.ASCII):
-            raise ValueError("Message delete target_user_id must be a Twitch numeric ID.")
-        if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
-            raise ValueError("Message delete target_user_login must be a Twitch login.")
-        if "message_id" in config and not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", config["message_id"], flags=re.ASCII):
-            raise ValueError("Message delete message_id is invalid.")
-        return config
-    if trigger_type == "channel.chat.clear":
-        allowed = common | {"event_types", "target_user_id", "target_user_login"}
-        if set(config) - allowed:
-            raise ValueError("Chat clear trigger contains unsupported fields.")
-        supported = {"channel.chat.clear", "channel.chat.clear_user_messages"}
-        if "event_types" in config:
-            values = config["event_types"]
-            if (not isinstance(values, list) or not values or len(values) > len(supported)
-                    or any(not isinstance(item, str) or item not in supported for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError("Chat clear event_types must be a unique non-empty list of supported event types.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("target_user_id", 32), ("target_user_login", 25)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "target_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["target_user_id"], flags=re.ASCII):
-            raise ValueError("Chat clear target_user_id must be a Twitch numeric ID.")
-        if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
-            raise ValueError("Chat clear target_user_login must be a Twitch login.")
-        return config
-    if trigger_type in {"channel.hype_train", "channel.poll", "channel.prediction", "channel.goal", "channel.charity"}:
-        event_options = {
-            "channel.hype_train": {"begin", "progress", "end"},
-            "channel.poll": {"begin", "progress", "end"},
-            "channel.prediction": {"begin", "progress", "lock", "end"},
-            "channel.goal": {"begin", "progress", "end"},
-            "channel.charity": {"start", "progress", "stop", "donate"},
-        }[trigger_type]
-        field_limits = {
-            "channel.hype_train": {"contribution_user_id": 32, "contribution_type": 16},
-            "channel.poll": {"status": 16, "choice_id": 256, "choice_title_contains": 100},
-            "channel.prediction": {"winning_outcome_id": 256, "outcome_id": 256,
-                "outcome_title_contains": 100},
-            "channel.goal": {"goal_type": 64},
-            "channel.charity": {"currency": 3, "user_id": 32, "user_login": 25},
-        }[trigger_type]
-        numeric_fields = {
-            "channel.hype_train": ("minimum_level", "minimum_total", "minimum_contribution_total"),
-            "channel.poll": ("minimum_votes", "minimum_choice_votes"),
-            "channel.prediction": ("minimum_points", "minimum_users", "minimum_outcome_points", "minimum_outcome_users"),
-            "channel.goal": ("minimum_amount", "minimum_progress_percent"),
-            "channel.charity": ("minimum_amount",),
-        }[trigger_type]
-        allowed = common | {"event_types"} | set(field_limits) | set(numeric_fields)
-        if set(config) - allowed:
-            raise ValueError(f"{trigger_type} trigger contains unsupported fields.")
-        if "event_types" in config:
-            values = config["event_types"]
-            if (not isinstance(values, list) or not values or len(values) > len(event_options)
-                    or any(not isinstance(item, str) or item not in event_options for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError(f"{trigger_type} event_types must be a unique non-empty list of supported event types.")
-        for key, maximum in ((key, 256) for key in ("platform", "channel_id", "account_id", "actor_id")):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key, maximum in field_limits.items():
-            if key in config:
-                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", maximum)
-        if "contribution_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["contribution_user_id"], flags=re.ASCII):
-            raise ValueError("Hype train contribution_user_id must be a Twitch numeric ID.")
-        if "user_id" in config and trigger_type == "channel.charity" and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
-            raise ValueError("Charity user_id must be a Twitch numeric ID.")
-        if "user_login" in config and trigger_type == "channel.charity" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-            raise ValueError("Charity user_login must be a Twitch login.")
-        if "contribution_type" in config and config["contribution_type"] not in {"bits", "subscription", "other"}:
-            raise ValueError("Hype train contribution_type is unsupported.")
-        if "status" in config and trigger_type == "channel.poll" and config["status"] not in {"ACTIVE", "COMPLETED", "ARCHIVED"}:
-            raise ValueError("Poll status is unsupported.")
-        for key in numeric_fields:
-            if key in config:
-                value = config[key]
-                maximum = 100 if key == "minimum_progress_percent" else 10_000_000_000
-                if type(value) is not int or not 0 <= value <= maximum:
-                    raise ValueError(f"{trigger_type} {key} must be a bounded non-negative integer.")
-        return config
-    if trigger_type in {"channel.shared_chat", "channel.shoutout"}:
-        if trigger_type == "channel.shared_chat":
-            supported = {"begin", "update", "end"}
-            allowed = common | {"event_types", "host_broadcaster_user_id",
-                "host_broadcaster_user_login", "participant_user_id",
-                "participant_user_login", "minimum_participants"}
-            identity_fields = ("host_broadcaster_user_id", "participant_user_id")
-            login_fields = ("host_broadcaster_user_login", "participant_user_login")
-            numeric_fields = ("minimum_participants",)
-        else:
-            supported = {"create", "receive"}
-            allowed = common | {"event_types", "minimum_viewers",
-                "from_broadcaster_user_id", "from_broadcaster_user_login",
-                "to_broadcaster_user_id", "to_broadcaster_user_login",
-                "moderator_user_id", "moderator_user_login"}
-            identity_fields = ("from_broadcaster_user_id", "to_broadcaster_user_id", "moderator_user_id")
-            login_fields = ("from_broadcaster_user_login", "to_broadcaster_user_login", "moderator_user_login")
-            numeric_fields = ("minimum_viewers",)
-        if set(config) - allowed:
-            raise ValueError(f"{trigger_type} trigger contains unsupported fields.")
-        if "event_types" in config:
-            values = config["event_types"]
-            if (not isinstance(values, list) or not values or len(values) > len(supported)
-                    or any(not isinstance(item, str) or item not in supported for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError(f"{trigger_type} event_types must be a unique non-empty list of supported event types.")
-        for key, maximum in (("platform", 40), ("channel_id", 256),
-                             ("account_id", 256), ("actor_id", 256)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key in identity_fields:
-            if key in config:
-                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", 32)
-                if not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
-                    raise ValueError(f"{trigger_type} {key} must be a Twitch numeric ID.")
-        for key in login_fields:
-            if key in config:
-                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", 25)
-                if not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
-                    raise ValueError(f"{trigger_type} {key} must be a Twitch login.")
-        for key in numeric_fields:
-            if key in config:
-                value = config[key]
-                if type(value) is not int or not 0 <= value <= 10_000_000:
-                    raise ValueError(f"{trigger_type} {key} must be an integer from 0 to 10000000.")
-        if trigger_type == "channel.shared_chat" and "minimum_participants" in config and config["minimum_participants"] < 1:
-            raise ValueError("Shared chat minimum_participants must be at least 1.")
-        return config
-    if trigger_type in {"channel.update", "channel.stream_marker"}:
-        if trigger_type == "channel.update":
-            text_fields = ("category_id", "category_name", "language", "title_contains",
-                           "title_equals", "title_starts_with", "title_ends_with", "content_label")
-            allowed = common | set(text_fields) | {"content_labels"}
-        else:
-            text_fields = ("description_contains",)
-            allowed = common | set(text_fields) | {"minimum_position_seconds", "maximum_position_seconds"}
-        if set(config) - allowed:
-            raise ValueError(f"{trigger_type} trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256),
-                             ("account_id", 256), ("actor_id", 256)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key in text_fields:
-            if key in config:
-                config[key] = _bounded_text(config[key], f"{trigger_type} {key}", 500)
-        if trigger_type == "channel.update" and "content_labels" in config:
-            labels = config["content_labels"]
-            if (not isinstance(labels, list) or not labels or len(labels) > 50
-                    or any(not isinstance(item, str) or not item or len(item) > 64
-                           or any(ord(char) < 32 or ord(char) == 127 for char in item)
-                           for item in labels)
-                    or len(set(labels)) != len(labels)):
-                raise ValueError("Channel update content_labels must be a unique non-empty list of bounded labels.")
-        if trigger_type == "channel.stream_marker":
-            for key in ("minimum_position_seconds", "maximum_position_seconds"):
-                if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
-                    raise ValueError(f"Stream marker {key} must be an integer from 0 to 86400.")
-            if ("minimum_position_seconds" in config and "maximum_position_seconds" in config
-                    and config["minimum_position_seconds"] > config["maximum_position_seconds"]):
-                raise ValueError("Stream marker minimum position cannot exceed maximum position.")
-        return config
-    if trigger_type == "channel.ad_break.begin":
-        allowed = common | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic"}
-        if set(config) - allowed:
-            raise ValueError("Ad-break trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256),
-                             ("account_id", 256), ("actor_id", 256)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key in ("minimum_duration_seconds", "maximum_duration_seconds"):
-            if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
-                raise ValueError(f"Ad-break {key} must be an integer from 0 to 86400.")
-        if ("minimum_duration_seconds" in config and "maximum_duration_seconds" in config
-                and config["minimum_duration_seconds"] > config["maximum_duration_seconds"]):
-            raise ValueError("Ad-break minimum duration cannot exceed maximum duration.")
-        if "is_automatic" in config and type(config["is_automatic"]) is not bool:
-            raise ValueError("Ad-break is_automatic must be a boolean.")
-        return config
-    if trigger_type in {"channel.ban", "channel.unban"}:
-        allowed = common | {"user_id", "user_login", "moderator_user_id",
-                            "moderator_user_login", "reason_contains", "is_permanent"}
-        if set(config) - allowed:
-            raise ValueError("Ban/unban trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256),
-                             ("account_id", 256), ("actor_id", 256),
-                             ("user_id", 32), ("moderator_user_id", 32),
-                             ("user_login", 25), ("moderator_user_login", 25),
-                             ("reason_contains", 500)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key in ("user_id", "moderator_user_id"):
-            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
-                raise ValueError(f"Ban/unban {key} must be a Twitch numeric ID.")
-        for key in ("user_login", "moderator_user_login"):
-            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
-                raise ValueError(f"Ban/unban {key} must be a Twitch login.")
-        if "is_permanent" in config and type(config["is_permanent"]) is not bool:
-            raise ValueError("Ban/unban is_permanent must be a boolean.")
-        return config
-    if trigger_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
-        allowed = common | {"reward_id", "redemption_id", "reward_title", "status",
-            "minimum_cost", "maximum_cost", "user_input_contains", "user_input_equals",
-            "user_input_starts_with", "user_input_ends_with", "user_id", "user_login", "user_name"}
-        if set(config) - allowed:
-            raise ValueError("Reward redemption trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256),
-                             ("account_id", 256), ("actor_id", 256),
-                             ("reward_id", 256), ("redemption_id", 256),
-                             ("reward_title", 100), ("status", 16),
-                             ("user_id", 32), ("user_login", 25), ("user_name", 100),
-                             ("user_input_contains", 500), ("user_input_equals", 500),
-                             ("user_input_starts_with", 500), ("user_input_ends_with", 500)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key in ("user_id",):
-            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
-                raise ValueError("Reward redemption user_id must be a Twitch numeric ID.")
-        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-            raise ValueError("Reward redemption user_login must be a Twitch login.")
-        if "status" in config and config["status"] not in {"UNFULFILLED", "FULFILLED", "CANCELED"}:
-            raise ValueError("Reward redemption status is unsupported.")
-        for key in ("minimum_cost", "maximum_cost"):
-            if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 10_000_000):
-                raise ValueError(f"Reward redemption {key} must be an integer from 0 to 10000000.")
-        if "minimum_cost" in config and "maximum_cost" in config and config["minimum_cost"] > config["maximum_cost"]:
-            raise ValueError("Reward redemption minimum cost cannot exceed maximum cost.")
-        return config
-    if trigger_type == "channel.chat_settings":
-        allowed = common | {
-            "emote_mode", "follower_mode", "follower_mode_duration_minutes",
-            "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode",
-            "unique_chat_mode", "non_moderator_chat_delay",
-            "non_moderator_chat_delay_duration_seconds",
-        }
-        if set(config) - allowed:
-            raise ValueError("Chat settings trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256),
-                             ("account_id", 256), ("actor_id", 256)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key in ("emote_mode", "follower_mode", "slow_mode", "subscriber_mode",
-                    "unique_chat_mode", "non_moderator_chat_delay"):
-            if key in config and not isinstance(config[key], bool):
-                raise ValueError(f"Chat settings {key} must be a boolean.")
-        for key in ("follower_mode_duration_minutes", "slow_mode_wait_time_seconds",
-                    "non_moderator_chat_delay_duration_seconds"):
-            if key in config and (type(config[key]) is not int or not 0 <= config[key] <= 86400):
-                raise ValueError(f"Chat settings {key} must be an integer from 0 to 86400.")
-        return config
-    if trigger_type == "channel.suspicious_user":
-        allowed = common | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
-        if set(config) - allowed:
-            raise ValueError("Suspicious-user trigger contains unsupported fields.")
-        supported = {"message", "update"}
-        if "event_types" in config:
-            values = config["event_types"]
-            if (not isinstance(values, list) or not values or len(values) > len(supported)
-                    or any(not isinstance(item, str) or item not in supported for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError("Suspicious-user event_types must be a unique non-empty list of supported event types.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
-                             ("message_contains", 500), ("classification", 64),
-                             ("low_trust_status", 32)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
-            raise ValueError("Suspicious-user user_id must be a Twitch numeric ID.")
-        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-            raise ValueError("Suspicious-user user_login must be a Twitch login.")
-        if "low_trust_status" in config and config["low_trust_status"] not in {"active_monitoring", "restricted", "no_treatment"}:
-            raise ValueError("Suspicious-user low_trust_status is unsupported.")
-        return config
-    if trigger_type in {"channel.moderator", "channel.vip"}:
-        allowed = common | {"event_types", "user_id", "user_login"}
-        if set(config) - allowed:
-            raise ValueError("Moderator/VIP trigger contains unsupported fields.")
-        supported = ({"channel.moderator.add", "channel.moderator.remove"}
-                     if trigger_type == "channel.moderator"
-                     else {"channel.vip.add", "channel.vip.remove"})
-        if "event_types" in config:
-            values = config["event_types"]
-            if (not isinstance(values, list) or not values or len(values) > len(supported)
-                    or any(not isinstance(item, str) or item not in supported for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError("Moderator/VIP event_types must be a unique non-empty list of supported event types.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("user_id", 32), ("user_login", 25)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
-            raise ValueError("Moderator/VIP user_id must be a Twitch numeric ID.")
-        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-            raise ValueError("Moderator/VIP user_login must be a Twitch login.")
-        return config
-    if trigger_type == "channel.shield_mode":
-        allowed = common | {"event_types", "moderator_user_id", "moderator_user_login"}
-        if set(config) - allowed:
-            raise ValueError("Shield Mode trigger contains unsupported fields.")
-        supported = {"channel.shield_mode.begin", "channel.shield_mode.end"}
-        if "event_types" in config:
-            values = config["event_types"]
-            if (not isinstance(values, list) or not values or len(values) > len(supported)
-                    or any(not isinstance(item, str) or item not in supported for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError("Shield Mode event_types must be a unique non-empty list of supported event types.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("moderator_user_id", 32),
-                             ("moderator_user_login", 25)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "moderator_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["moderator_user_id"], flags=re.ASCII):
-            raise ValueError("Shield Mode moderator_user_id must be a Twitch numeric ID.")
-        if "moderator_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["moderator_user_login"], flags=re.ASCII):
-            raise ValueError("Shield Mode moderator_user_login must be a Twitch login.")
-        return config
-    if trigger_type == "channel.unban_request":
-        allowed = common | {
-            "event_types", "user_id", "user_login", "message_contains",
-            "resolution_contains", "moderator_user_id", "moderator_user_login",
-        }
-        if set(config) - allowed:
-            raise ValueError("Unban-request trigger contains unsupported fields.")
-        supported = {"channel.unban_request.create", "channel.unban_request.resolve"}
-        if "event_types" in config:
-            values = config["event_types"]
-            if (not isinstance(values, list) or not values or len(values) > len(supported)
-                    or any(not isinstance(item, str) or item not in supported for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError("Unban-request event_types must be a unique non-empty list of supported event types.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
-                             ("message_contains", 500), ("resolution_contains", 500),
-                             ("moderator_user_id", 32), ("moderator_user_login", 25)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        for key in ("user_id", "moderator_user_id"):
-            if key in config and not re.fullmatch(r"[0-9]{1,32}", config[key], flags=re.ASCII):
-                raise ValueError(f"Unban-request {key} must be a Twitch numeric ID.")
-        for key in ("user_login", "moderator_user_login"):
-            if key in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config[key], flags=re.ASCII):
-                raise ValueError(f"Unban-request {key} must be a Twitch login.")
-        if "moderator_user_id" in config or "moderator_user_login" in config:
-            if "event_types" in config and "channel.unban_request.resolve" not in config["event_types"]:
-                raise ValueError("Unban-request moderator filters require the resolve event.")
-        return config
-    if trigger_type == "channel.warning":
-        allowed = common | {"event_types", "user_id", "user_login", "message_contains", "reason_contains"}
-        if set(config) - allowed:
-            raise ValueError("Warning trigger contains unsupported fields.")
-        supported = {"channel.warning.send", "channel.warning.acknowledge"}
-        if "event_types" in config:
-            values = config["event_types"]
-            if (not isinstance(values, list) or not values or len(values) > len(supported)
-                    or any(not isinstance(item, str) or item not in supported for item in values)
-                    or len(set(values)) != len(values)):
-                raise ValueError("Warning event_types must be a unique non-empty list of supported event types.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
-                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
-                             ("message_contains", 500), ("reason_contains", 500)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
-            raise ValueError("Warning user_id must be a Twitch numeric ID.")
-        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-            raise ValueError("Warning user_login must be a Twitch login.")
-        return config
-    if trigger_type in {"global.variable.changed", "global.variable.created", "global.variable.updated",
-                        "global.variable.deleted", "user.global.variable.updated"}:
-        allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
-        if set(config) - allowed:
-            raise ValueError("Global-variable trigger config contains unsupported fields.")
-        if "name" in config:
-            config["name"] = _bounded_text(config["name"], "Global-variable name", 128)
-        if "scope" in config and config["scope"] not in {"global", "user"}:
-            raise ValueError("Global-variable scope must be global or user.")
-        if "operation" in config and config["operation"] not in {"created", "updated", "deleted"}:
-            raise ValueError("Global-variable operation must be created, updated or deleted.")
-        if "persisted" in config and not isinstance(config["persisted"], bool):
-            raise ValueError("Global-variable persisted filter must be a boolean.")
-        if "user_platform" in config:
-            config["user_platform"] = _bounded_text(config["user_platform"], "Global-variable user platform", 40)
-        if "user_id" in config:
-            config["user_id"] = _bounded_text(config["user_id"], "Global-variable user ID", 256)
-        if trigger_type == "user.global.variable.updated":
-            if config.get("scope", "user") != "user" or config.get("operation", "updated") != "updated":
-                raise ValueError("User global-variable updated trigger has a fixed user scope and updated operation.")
-            config["scope"] = "user"
-            config["operation"] = "updated"
-        elif trigger_type in {"global.variable.created", "global.variable.updated", "global.variable.deleted"}:
-            expected_operation = {
-                "global.variable.created": "created",
-                "global.variable.updated": "updated",
-                "global.variable.deleted": "deleted",
-            }[trigger_type]
-            if config.get("scope", "global") != "global" or config.get("operation", expected_operation) != expected_operation:
-                raise ValueError("Application global-variable trigger has a fixed global scope and operation.")
-            config["scope"] = "global"
-            config["operation"] = expected_operation
-            if "user_platform" in config or "user_id" in config:
-                raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
-        elif "user_platform" in config or "user_id" in config:
-            raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
-        return config
-    if trigger_type.startswith("obs."):
-        allowed = {"connection_id"}
-        if trigger_type == "obs.scene.changed":
-            allowed.add("scene_name")
-        elif trigger_type == "obs.event":
-            allowed |= {"event_name", "event_property", "event_value"}
-        elif trigger_type == "obs.vendor_event":
-            allowed |= {"vendor_name", "vendor_event_type"}
-        if set(config) - allowed:
-            raise ValueError("OBS trigger config contains unsupported fields.")
-        if "connection_id" in config:
-            config["connection_id"] = _bounded_text(config["connection_id"], "OBS connection ID", 256)
-        for key in ("scene_name", "event_name", "vendor_name", "vendor_event_type"):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"OBS {key}", 256)
-        if trigger_type == "obs.event":
-            if "event_name" not in config:
-                raise ValueError("OBS event trigger requires an exact event name.")
-            if ("event_property" in config) != ("event_value" in config):
-                raise ValueError("OBS event property and value filters must be configured together.")
-            if "event_property" in config:
-                property_path = _bounded_text(config["event_property"], "OBS event property", 256)
-                parts = property_path.split(".")
-                if len(parts) > 8 or any(not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", part) for part in parts):
-                    raise ValueError("OBS event property must be a safe dotted property path.")
-                config["event_property"] = property_path
-                config["event_value"] = _bounded_text(config["event_value"], "OBS event property value", 512, allow_empty=True)
-        return config
-    if trigger_type == "channel.subscription.pay_it_forward":
-        if set(config) - common:
-            raise ValueError("Pay It Forward trigger accepts only common channel identity filters.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        return config
-    if trigger_type == "sub_counter.rollover":
-        allowed = common | {"minimum_crossings", "maximum_crossings", "minimum_rollover_count"}
-        if set(config) - allowed:
-            raise ValueError("Sub-counter rollover trigger contains unsupported fields.")
-        for key in ("platform", "channel_id", "account_id", "actor_id"):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", 256 if key != "platform" else 40)
-        for key in ("minimum_crossings", "maximum_crossings", "minimum_rollover_count"):
-            if key in config:
-                value = config[key]
-                if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 2_147_483_647:
-                    raise ValueError(f"Sub-counter {key} must be a positive bounded integer.")
-        if ("minimum_crossings" in config and "maximum_crossings" in config
-                and config["minimum_crossings"] > config["maximum_crossings"]):
-            raise ValueError("Minimum rollover crossings cannot exceed maximum crossings.")
-        return config
-    if trigger_type == "custom.event":
-        if set(config) != {"event_name"}:
-            raise ValueError("Custom event trigger requires only event_name.")
-        event_name = _bounded_text(config.get("event_name"), "Custom event name", 128)
-        if any(ord(char) < 32 or ord(char) == 127 for char in event_name):
-            raise ValueError("Custom event name contains unsupported characters.")
-        return {"event_name": event_name}
-    if trigger_type in {"channel.ad_break.begin", "quote.added", "quote.shown"}:
-        quote_filters = {"quote_id", "quote_contains"} if trigger_type in {"quote.added", "quote.shown"} else set()
-        if set(config) - (common | quote_filters):
-            raise ValueError("Trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
-            if key in config:
-                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-        if "quote_id" in config:
-            quote_id = config["quote_id"]
-            if type(quote_id) is not int or not 1 <= quote_id <= 2**63 - 1:
-                raise ValueError("Quote ID filter must be a positive integer.")
-        if "quote_contains" in config:
-            config["quote_contains"] = _bounded_text(config["quote_contains"], "Quote text filter", 500)
-        return config
-    if trigger_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
-        return config
-    allowed = common | {
-        "reward_id", "redemption_id", "reward_title", "status", "minimum_cost",
-        "maximum_cost", "user_input_contains", "user_input_equals",
-        "user_input_starts_with", "user_input_ends_with",
-        "user_id", "user_login", "user_name",
-    }
-    if set(config) - allowed:
-        raise ValueError("Reward redemption trigger config contains unsupported fields.")
-    for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
-                         ("reward_id", 64), ("redemption_id", 64), ("reward_title", 45),
-                         ("user_input_contains", 500), ("user_input_equals", 500),
-                         ("user_input_starts_with", 500), ("user_input_ends_with", 500),
-                         ("user_id", 32),
-                         ("user_login", 25), ("user_name", 25)):
-        if key in config:
-            config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
-    if "status" in config and (not isinstance(config["status"], str)
-                               or config["status"] not in {"unfulfilled", "fulfilled", "canceled"}):
-        raise ValueError("Reward redemption status filter is unsupported.")
-    if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"]):
-        raise ValueError("Reward redeemer user_id must be an ASCII decimal Twitch ID.")
-    if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
-        raise ValueError("Reward redeemer login must be a valid Twitch login.")
-    for key in ("minimum_cost", "maximum_cost"):
-        if key in config:
-            number = config[key]
-            if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10_000_000:
-                raise ValueError(f"Reward redemption {key} must be an integer from 0 to 10000000.")
-    if ("minimum_cost" in config and "maximum_cost" in config
-            and config["minimum_cost"] > config["maximum_cost"]):
-        raise ValueError("Reward redemption minimum cost cannot exceed maximum cost.")
-    return config
-
-
-def validate_action_definition(value: Any) -> dict[str, Any]:
-    """Normalize one action definition and reject unknown or unsafe structure."""
-    if not isinstance(value, dict):
-        raise ValueError("An action definition must be an object.")
-    allowed = {"schema_version", "id", "name", "group", "description", "enabled",
-               "options", "triggers", "subactions"}
-    if set(value) - allowed:
-        raise ValueError("Action definition contains unsupported fields.")
-    if value.get("schema_version", 1) != 1:
-        raise ValueError("Unsupported action definition schema version.")
-    action_id = _validate_id(value.get("id"), "Action id")
-    name = _bounded_text(value.get("name"), "Action name", _NAME_MAX)
-    group = _bounded_text(value.get("group", "Default"), "Action group", 80)
-    description = _bounded_text(value.get("description", ""), "Description", 2000, allow_empty=True)
-    enabled = value.get("enabled", False)
-    if not isinstance(enabled, bool):
-        raise ValueError("Action enabled must be a boolean.")
-    options = value.get("options", {})
-    if not isinstance(options, dict) or set(options) - _ALLOWED_ACTION_OPTIONS:
-        raise ValueError("Action options contain unsupported fields.")
-    normalized_options = {
-        "enabled": options.get("enabled", enabled),
-        "concurrent": options.get("concurrent", False),
-        "always_run": options.get("always_run", False),
-        "exclude_from_history": options.get("exclude_from_history", False),
-        "offline_safe": options.get("offline_safe", False),
-        "random_weight": options.get("random_weight", 1),
-        "queue": options.get("queue", "default"),
-    }
-    for key in ("enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe"):
-        if not isinstance(normalized_options[key], bool):
-            raise ValueError(f"Action option {key} must be a boolean.")
-    weight = normalized_options["random_weight"]
-    if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
-        raise ValueError("Random action weight must be an integer from 1 to 1000000.")
-    normalized_options["queue"] = _bounded_text(normalized_options["queue"], "Queue name", 80)
-    triggers = value.get("triggers", [])
-    if not isinstance(triggers, list) or len(triggers) > MAX_TRIGGERS_PER_ACTION:
-        raise ValueError("Triggers must be a list of at most 64 entries.")
-    normalized_triggers: list[dict[str, Any]] = []
-    seen_trigger_ids: set[str] = set()
-    for trigger in triggers:
-        if not isinstance(trigger, dict) or set(trigger) - _ALLOWED_TRIGGER_FIELDS:
-            raise ValueError("A trigger contains unsupported fields.")
-        trigger_id = _validate_id(trigger.get("id"), "Trigger id")
-        trigger_type = trigger.get("type")
-        if not isinstance(trigger_type, str) or trigger_type not in _ALLOWED_TRIGGER_TYPES:
-            raise ValueError("Unsupported trigger type.")
-        if trigger_id.casefold() in seen_trigger_ids:
-            raise ValueError("Trigger ids must be unique within an action.")
-        seen_trigger_ids.add(trigger_id.casefold())
-        trigger_enabled = trigger.get("enabled", True)
-        if not isinstance(trigger_enabled, bool):
-            raise ValueError("Trigger enabled must be a boolean.")
-        normalized_triggers.append({"id": trigger_id, "type": trigger_type,
-                                    "enabled": trigger_enabled,
-                                    "config": _validate_trigger_config(trigger_type, trigger.get("config", {}))})
-    steps = _validate_steps(value.get("subactions", []))
-    def contains_permanent_ban(items: list[dict[str, Any]]) -> bool:
-        for item in items:
-            if item["type"] == "moderation.ban":
-                return True
-            for branch in ("children", "else_children"):
-                nested = item.get(branch)
-                if isinstance(nested, list) and contains_permanent_ban(nested):
-                    return True
-        return False
-    if contains_permanent_ban(steps):
-        active_triggers = [trigger for trigger in normalized_triggers if trigger["enabled"]]
-        if (not active_triggers or any(trigger["type"] != "chat.command" for trigger in active_triggers)):
-            raise ValueError("Permanent ban actions require explicit chat-command triggers only; broad event triggers are not allowed.")
-    all_ids: list[str] = []
-    def collect(items: list[dict[str, Any]]) -> None:
-        for item in items:
-            all_ids.append(item["id"])
-            for branch in ("children", "else_children"):
-                nested = item.get(branch)
-                if isinstance(nested, list):
-                    collect(nested)
-    collect(steps)
-    if len({item.casefold() for item in all_ids}) != len(all_ids):
-        raise ValueError("Sub-action ids must be unique within an action.")
-    return {"schema_version": 1, "id": action_id, "name": name, "group": group,
-            "description": description, "enabled": enabled, "options": normalized_options,
-            "triggers": normalized_triggers, "subactions": steps}
-
-
-def _canonical_package_digest(payload: dict[str, Any]) -> str:
-    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
-                         separators=(",", ":"), allow_nan=False).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
-
-
-def _validated_group_package(bundle: Any) -> tuple[str, list[dict[str, Any]], bool]:
-    base_fields = {"format", "schema_version", "group", "actions"}
-    if not isinstance(bundle, dict) or set(bundle) not in (base_fields, base_fields | {"integrity"}):
-        raise ValueError("Action group package has an invalid structure.")
-    if (bundle.get("format") != "native-action-group"
-            or isinstance(bundle.get("schema_version"), bool)
-            or bundle.get("schema_version") != 1):
-        raise ValueError("Unsupported action group package format or schema version.")
-    try:
-        package_size = len(json.dumps(bundle, ensure_ascii=False, sort_keys=True,
-                                      separators=(",", ":"), allow_nan=False).encode("utf-8"))
-    except (TypeError, ValueError, UnicodeError) as exc:
-        raise ValueError("Action group package cannot be serialized.") from exc
-    if package_size > MAX_ACTION_GROUP_PACKAGE_BYTES:
-        raise ValueError("Action group package exceeds the supported 2 MiB size.")
-    verified = False
-    if "integrity" in bundle:
-        integrity = bundle["integrity"]
-        if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
-                or integrity.get("algorithm") != "sha256"
-                or not isinstance(integrity.get("digest"), str)
-                or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
-            raise ValueError("Action group package integrity metadata is invalid.")
-        payload = {key: value for key, value in bundle.items() if key != "integrity"}
-        try:
-            expected = _canonical_package_digest(payload)
-        except (TypeError, ValueError, UnicodeError) as exc:
-            raise ValueError("Action group package cannot be canonicalized.") from exc
-        if not hmac.compare_digest(expected, integrity["digest"]):
-            raise ValueError("Action group package integrity check failed.")
-        verified = True
-    source_group = _bounded_text(bundle.get("group"), "Package group", 80)
-    incoming_raw = bundle.get("actions")
-    if not isinstance(incoming_raw, list) or not incoming_raw or len(incoming_raw) > MAX_ACTIONS:
-        raise ValueError("Action group package must contain 1–2000 actions.")
-    incoming = [validate_action_definition(item) for item in incoming_raw]
-    if any(item["group"] != source_group for item in incoming):
-        raise ValueError("Every packaged action must belong to the declared group.")
-    ids = [item["id"].casefold() for item in incoming]
-    if len(set(ids)) != len(ids):
-        raise ValueError("Action group package contains duplicate action IDs.")
-    return source_group, incoming, verified
-
-
-def _validated_action_store_backup(bundle: Any) -> tuple[int, list[dict[str, Any]]]:
-    fields = {"format", "schema_version", "revision", "actions", "integrity"}
-    if not isinstance(bundle, dict) or set(bundle) != fields:
-        raise ValueError("Action store backup has an invalid structure.")
-    if (bundle.get("format") != "native-action-store-backup"
-            or isinstance(bundle.get("schema_version"), bool)
-            or bundle.get("schema_version") != 1
-            or isinstance(bundle.get("revision"), bool)
-            or not isinstance(bundle.get("revision"), int) or bundle["revision"] < 0):
-        raise ValueError("Unsupported action store backup format or revision.")
-    integrity = bundle["integrity"]
-    if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
-            or integrity.get("algorithm") != "sha256"
-            or not isinstance(integrity.get("digest"), str)
-            or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
-        raise ValueError("Action store backup integrity metadata is invalid.")
-    try:
-        encoded_size = len(json.dumps(bundle, ensure_ascii=False, sort_keys=True,
-                                      separators=(",", ":"), allow_nan=False).encode("utf-8"))
-    except (TypeError, ValueError, UnicodeError) as exc:
-        raise ValueError("Action store backup cannot be serialized.") from exc
-    if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
-        raise ValueError("Action store backup exceeds the supported size.")
-    payload = {key: value for key, value in bundle.items() if key != "integrity"}
-    try:
-        expected_digest = _canonical_package_digest(payload)
-    except (TypeError, ValueError, UnicodeError) as exc:
-        raise ValueError("Action store backup cannot be canonicalized.") from exc
-    if not hmac.compare_digest(expected_digest, integrity["digest"]):
-        raise ValueError("Action store backup integrity check failed.")
-    raw_actions = bundle["actions"]
-    if not isinstance(raw_actions, list) or len(raw_actions) > MAX_ACTIONS:
-        raise ValueError("Action store backup action list is invalid.")
-    actions = [validate_action_definition(item) for item in raw_actions]
-    ids = [item["id"].casefold() for item in actions]
-    if len(set(ids)) != len(ids):
-        raise ValueError("Action store backup contains duplicate action IDs.")
-    return bundle["revision"], actions
-
-
-class ActionDefinitionStore:
-    """Atomic versioned action store with revision-checked CRUD operations."""
-
-    def __init__(self, path: str | Path):
-        self.path = Path(path)
-        self._lock = threading.RLock()
-
-    def _read(self) -> dict[str, Any]:
-        try:
-            with self.path.open("rb") as handle:
-                encoded = handle.read(MAX_ACTION_STORE_FILE_BYTES + 1)
-        except FileNotFoundError:
-            return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": 0, "actions": []}
-        except OSError as exc:
-            raise ValueError("Stored action definitions are unreadable.") from exc
-        if len(encoded) > MAX_ACTION_STORE_FILE_BYTES:
-            raise ValueError("Stored action definitions exceed the supported file size.")
-        try:
-            raw = json.loads(encoded.decode("utf-8"))
-        except (UnicodeError, json.JSONDecodeError) as exc:
-            raise ValueError("Stored action definitions are unreadable.") from exc
-        if (not isinstance(raw, dict) or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
-                or isinstance(raw.get("revision"), bool) or not isinstance(raw.get("revision"), int)
-                or raw["revision"] < 0 or not isinstance(raw.get("actions"), list)
-                or len(raw["actions"]) > MAX_ACTIONS):
-            raise ValueError("Stored action definition document is invalid.")
-        actions = [validate_action_definition(item) for item in raw["actions"]]
-        ids = [item["id"].casefold() for item in actions]
-        if len(set(ids)) != len(ids):
-            raise ValueError("Stored action definitions contain duplicate IDs.")
-        return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": raw["revision"], "actions": actions}
-
-    def _write(self, document: dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd, temporary = tempfile.mkstemp(prefix=".native-actions-", dir=self.path.parent)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(document, handle, ensure_ascii=False, indent=2, allow_nan=False)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, self.path)
-            # Persist the directory entry as well as file contents so the atomic
-            # replacement survives a host crash on filesystems that support it.
-            if os.name == "posix":
-                directory_fd = None
-                try:
-                    directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-                    os.fsync(directory_fd)
-                except OSError as exc:
-                    unsupported = {errno.EINVAL, errno.EBADF}
-                    unsupported.update(value for value in (
-                        getattr(errno, "ENOTSUP", None),
-                        getattr(errno, "EOPNOTSUPP", None),
-                    ) if value is not None)
-                    if exc.errno not in unsupported:
-                        raise
-                finally:
-                    if directory_fd is not None:
-                        os.close(directory_fd)
-        finally:
-            try:
-                os.unlink(temporary)
-            except FileNotFoundError:
-                pass
-
-    def export_group(self, group: Any) -> dict[str, Any]:
-        group_name = _bounded_text(group, "Action group", 80)
-        with self._lock:
-            document = self._read()
-            actions = [item for item in document["actions"] if item["group"] == group_name]
-            if not actions:
-                raise KeyError("group_not_found")
-            package = {"format": "native-action-group", "schema_version": 1,
-                       "group": group_name, "actions": actions}
-            package["integrity"] = {"algorithm": "sha256",
-                                    "digest": _canonical_package_digest(package)}
-            encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
-                                          separators=(",", ":"), allow_nan=False).encode("utf-8"))
-            if encoded_size > MAX_ACTION_GROUP_PACKAGE_BYTES:
-                raise ValueError("Action group package exceeds the supported 2 MiB export size.")
-            return package
-
-    def export_backup(self) -> dict[str, Any]:
-        with self._lock:
-            document = self._read()
-            package = {"format": "native-action-store-backup", "schema_version": 1,
-                       "revision": document["revision"], "actions": document["actions"]}
-            package["integrity"] = {"algorithm": "sha256",
-                                    "digest": _canonical_package_digest(package)}
-            encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
-                                          separators=(",", ":"), allow_nan=False).encode("utf-8"))
-            if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
-                raise ValueError("Action store backup exceeds the supported export size.")
-            return package
-
-    def preview_backup_restore(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
-        backup_revision, actions = _validated_action_store_backup(bundle)
-        if (isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
-                or expected_revision < 0):
-            raise ValueError("expected_revision must be a non-negative integer.")
-        groups = {}
-        for item in actions:
-            group = item["group"]
-            groups[group] = groups.get(group, 0) + 1
-        with self._lock:
-            document = self._read()
-            if document["revision"] != expected_revision:
-                raise RuntimeError("conflict")
-        return {
-            "valid": True,
-            "integrity_verified": True,
-            "backup_revision": backup_revision,
-            "current_revision": expected_revision,
-            "action_count": len(actions),
-            "enabled_count": sum(1 for item in actions if item.get("enabled", True)),
-            "disabled_count": sum(1 for item in actions if not item.get("enabled", True)),
-            "groups": [{"name": name, "count": count} for name, count in sorted(groups.items(), key=lambda pair: pair[0].casefold())],
-            "warning": "Restoration replaces the complete saved action collection. No actions are executed."
-        }
-
-    def restore_backup(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
-        _, actions = _validated_action_store_backup(bundle)
-        if (isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
-                or expected_revision < 0):
-            raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
-            document = self._read()
-            if document["revision"] != expected_revision:
-                raise RuntimeError("conflict")
-            restored = {"schema_version": ACTION_STORE_SCHEMA_VERSION,
-                        "revision": document["revision"] + 1, "actions": actions}
-            self._write(restored)
-            return restored
-
-    def preview_group_import(self, bundle: Any, *, conflict: str = "skip",
-                              target_group: Any = None) -> dict[str, Any]:
-        source_group, incoming, integrity_verified = _validated_group_package(bundle)
-        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
-            raise ValueError("Conflict policy must be skip or replace.")
-        destination = _bounded_text(target_group if target_group is not None else source_group,
-                                    "Target group", 80)
-        with self._lock:
-            document = self._read()
-            existing = {item["id"].casefold(): item for item in document["actions"]}
-            added = replaced = skipped = 0
-            summaries = []
-            for item in incoming:
-                current = existing.get(item["id"].casefold())
-                outcome = "add" if current is None else ("replace" if conflict == "replace" else "skip")
-                if outcome == "add":
-                    added += 1
-                elif outcome == "replace":
-                    replaced += 1
-                else:
-                    skipped += 1
-                summaries.append({
-                    "id": item["id"], "name": item["name"], "outcome": outcome,
-                    "trigger_count": len(item["triggers"]),
-                    "subaction_count": len(item["subactions"]),
-                    "enabled": item["enabled"],
-                })
-            if len(document["actions"]) + added > MAX_ACTIONS:
-                raise ValueError("Import would exceed the maximum number of action definitions.")
-            return {"valid": True, "revision": document["revision"], "source_group": source_group,
-                    "target_group": destination, "conflict": conflict,
-                    "action_count": len(incoming), "integrity_verified": integrity_verified,
-                    "integrity_status": "verified" if integrity_verified else "legacy_unverified",
-                    "imported": added, "replaced": replaced,
-                    "skipped": skipped, "actions": summaries}
-
-    def import_group(self, bundle: Any, expected_revision: Any, *,
-                     conflict: str = "skip", target_group: Any = None) -> dict[str, Any]:
-        source_group, incoming, integrity_verified = _validated_group_package(bundle)
-        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
-            raise ValueError("Conflict policy must be skip or replace.")
-        destination = _bounded_text(target_group if target_group is not None else source_group,
-                                    "Target group", 80)
-        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
-            raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
-            document = self._read()
-            if document["revision"] != expected_revision:
-                raise RuntimeError("conflict")
-            existing = {item["id"].casefold(): index for index, item in enumerate(document["actions"])}
-            added = replaced = skipped = 0
-            result = list(document["actions"])
-            for item in incoming:
-                candidate = dict(item)
-                candidate["group"] = destination
-                index = existing.get(candidate["id"].casefold())
-                if index is None:
-                    if len(result) >= MAX_ACTIONS:
-                        raise ValueError("Import would exceed the maximum number of action definitions.")
-                    result.append(candidate)
-                    existing[candidate["id"].casefold()] = len(result) - 1
-                    added += 1
-                elif conflict == "replace":
-                    result[index] = candidate
-                    replaced += 1
-                else:
-                    skipped += 1
-            if added or replaced:
-                document["actions"] = result
-                document["revision"] += 1
-                self._write(document)
-            return {"revision": document["revision"], "actions": document["actions"],
-                    "imported": added, "replaced": replaced, "skipped": skipped,
-                    "group": destination, "integrity_verified": integrity_verified}
-
-
-    def snapshot(self) -> dict[str, Any]:
-        with self._lock:
-            return self._read()
-
-    def set_timer_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
-        """Enable, disable or toggle one timer.interval trigger atomically."""
-        _validate_id(action_id, "Parent action id")
-        _validate_id(trigger_id, "Target timer trigger id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
-            raise ValueError("Timer state must be Enabled, Disabled or Toggle.")
-        with self._lock:
-            document = self._read()
-            action = next((item for item in document["actions"]
-                           if item["id"].casefold() == action_id.casefold()), None)
-            if action is None:
-                raise KeyError("action_not_found")
-            matches = [trigger for trigger in action["triggers"]
-                       if trigger["id"].casefold() == trigger_id.casefold()]
-            if not matches:
-                raise KeyError("trigger_not_found")
-            if len(matches) != 1:
-                raise ValueError("Timer trigger ID is ambiguous within the selected action.")
-            target = matches[0]
-            if target["type"] != "timer.interval":
-                raise ValueError("Selected trigger is not a native interval timer.")
-            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
-            if target["enabled"] != enabled:
-                target["enabled"] = enabled
-                document["revision"] += 1
-                self._write(document)
-            return {"revision": document["revision"], "action_id": action["id"],
-                    "trigger_id": target["id"], "enabled": enabled}
-
-    def set_file_tail_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
-        """Enable, disable or toggle one native file-tail trigger atomically."""
-        _validate_id(action_id, "Parent action id")
-        _validate_id(trigger_id, "Target file-tail trigger id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
-            raise ValueError("File-tail state must be Enabled, Disabled or Toggle.")
-        with self._lock:
-            document = self._read()
-            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
-            if action is None:
-                raise KeyError("action_not_found")
-            matches = [trigger for trigger in action["triggers"] if trigger["id"].casefold() == trigger_id.casefold()]
-            if not matches:
-                raise KeyError("trigger_not_found")
-            if len(matches) != 1:
-                raise ValueError("File-tail trigger ID is ambiguous within the selected action.")
-            target = matches[0]
-            if target["type"] != "file.tail":
-                raise ValueError("Selected trigger is not a native file tail.")
-            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
-            if target["enabled"] != enabled:
-                target["enabled"] = enabled
-                document["revision"] += 1
-                self._write(document)
-            return {"revision": document["revision"], "action_id": action["id"], "trigger_id": target["id"], "enabled": enabled}
-
-    def set_trigger_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
-        """Enable, disable or toggle one uniquely identified trigger atomically."""
-        _validate_id(action_id, "Parent action id")
-        _validate_id(trigger_id, "Target trigger id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
-            raise ValueError("Trigger state must be Enabled, Disabled or Toggle.")
-        with self._lock:
-            document = self._read()
-            action = next((item for item in document["actions"]
-                           if item["id"].casefold() == action_id.casefold()), None)
-            if action is None:
-                raise KeyError("action_not_found")
-            matches = [trigger for trigger in action["triggers"]
-                       if trigger["id"].casefold() == trigger_id.casefold()]
-            if not matches:
-                raise KeyError("trigger_not_found")
-            if len(matches) != 1:
-                raise ValueError("Trigger ID is ambiguous within the selected action.")
-            target = matches[0]
-            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
-            if target["enabled"] != enabled:
-                target["enabled"] = enabled
-                document["revision"] += 1
-                self._write(document)
-            return {"revision": document["revision"], "action_id": action["id"],
-                    "trigger_id": target["id"], "enabled": enabled}
-
-    def set_subaction_state(self, action_id: Any, subaction_id: Any, state: Any) -> dict[str, Any]:
-        _validate_id(action_id, "Parent action id")
-        _validate_id(subaction_id, "Target sub-action id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
-            raise ValueError("Sub-action state must be Enabled, Disabled or Toggle.")
-        with self._lock:
-            document = self._read()
-            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
-            if action is None:
-                raise KeyError("action_not_found")
-            matches = []
-            def visit(steps):
-                for step in steps:
-                    if step["id"].casefold() == subaction_id.casefold():
-                        matches.append(step)
-                    visit(step.get("children", []))
-                    visit(step.get("else_children", []))
-            visit(action["subactions"])
-            if not matches:
-                raise KeyError("subaction_not_found")
-            if len(matches) != 1:
-                raise ValueError("Sub-action ID is ambiguous within the selected action.")
-            target = matches[0]
-            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
-            if target["enabled"] != enabled:
-                target["enabled"] = enabled
-                document["revision"] += 1
-                self._write(document)
-            return {"revision": document["revision"], "action_id": action["id"],
-                    "subaction_id": target["id"], "enabled": enabled}
-
-    def set_subaction_weight(self, action_id: Any, subaction_id: Any, weight: Any) -> dict[str, Any]:
-        _validate_id(action_id, "Parent action id")
-        _validate_id(subaction_id, "Target sub-action id")
-        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
-            raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
-        with self._lock:
-            document = self._read()
-            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
-            if action is None:
-                raise KeyError("action_not_found")
-            matches = []
-            def visit(steps):
-                for step in steps:
-                    if step["id"].casefold() == subaction_id.casefold():
-                        matches.append(step)
-                    visit(step.get("children", []))
-                    visit(step.get("else_children", []))
-            visit(action["subactions"])
-            if not matches:
-                raise KeyError("subaction_not_found")
-            if len(matches) != 1:
-                raise ValueError("Sub-action ID is ambiguous within the selected action.")
-            target = matches[0]
-            if target["weight"] != weight:
-                target["weight"] = weight
-                document["revision"] += 1
-                self._write(document)
-            return {"revision": document["revision"], "action_id": action["id"],
-                    "subaction_id": target["id"], "weight": weight}
-
-    def get_action_state(self, action_id: Any) -> bool:
-        _validate_id(action_id, "Target action id")
-        with self._lock:
-            action = next((item for item in self._read()["actions"]
-                           if item["id"].casefold() == action_id.casefold()), None)
-            if action is None:
-                raise KeyError("action_not_found")
-            return bool(action["enabled"] and action["options"]["enabled"])
-
-    def set_action_state(self, action_id: Any, state: Any) -> dict[str, Any]:
-        _validate_id(action_id, "Target action id")
-        if state not in {"Enabled", "Disabled", "Toggle"}:
-            raise ValueError("Action state must be Enabled, Disabled or Toggle.")
-        with self._lock:
-            document = self._read()
-            action = next((item for item in document["actions"]
-                           if item["id"].casefold() == action_id.casefold()), None)
-            if action is None:
-                raise KeyError("action_not_found")
-            enabled = not bool(action["enabled"] and action["options"]["enabled"]) if state == "Toggle" else state == "Enabled"
-            if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
-                action["enabled"] = enabled
-                action["options"]["enabled"] = enabled
-                document["revision"] += 1
-                self._write(document)
-            return {"revision": document["revision"], "action_id": action["id"], "enabled": enabled}
-
-    def get_action_group_state(self, group: Any) -> dict[str, Any]:
-        name = _bounded_text(group, "Action group", 80)
-        with self._lock:
-            actions = [item for item in self._read()["actions"] if item["group"] == name]
-            if not actions:
-                raise KeyError("group_not_found")
-            enabled = [item["id"] for item in actions if item["enabled"] and item["options"]["enabled"]]
-            disabled = [item["id"] for item in actions if item["id"] not in enabled]
-            state = 0 if not enabled else 1 if not disabled else 2
-            return {"state": state, "enabled": enabled, "disabled": disabled}
-
-    def set_action_group_state(self, group: Any, state: Any) -> dict[str, Any]:
-        name = _bounded_text(group, "Action group", 80)
-        if state not in {"Enabled", "Disabled", "Toggle"}:
-            raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
-        with self._lock:
-            document = self._read()
-            actions = [item for item in document["actions"] if item["group"] == name]
-            if not actions:
-                raise KeyError("group_not_found")
-            changed = False
-            for action in actions:
-                current = bool(action["enabled"] and action["options"]["enabled"])
-                enabled = not current if state == "Toggle" else state == "Enabled"
-                if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
-                    action["enabled"] = enabled
-                    action["options"]["enabled"] = enabled
-                    changed = True
-            if changed:
-                document["revision"] += 1
-                self._write(document)
-            return {"revision": document["revision"], "group": name, "state": state,
-                    "changed": changed, "action_count": len(actions)}
-
-    def save_many(self, definitions: Any, expected_revision: Any) -> dict[str, Any]:
-        """Validate and persist a set of action drafts in one revision-checked write."""
-        if not isinstance(definitions, list) or len(definitions) > MAX_ACTIONS:
-            raise ValueError("Action definitions must be a list of at most 2000 items.")
-        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
-            raise ValueError("expected_revision must be a non-negative integer.")
-        normalized = [validate_action_definition(item) for item in definitions]
-        identifiers = [item["id"].casefold() for item in normalized]
-        if len(set(identifiers)) != len(identifiers):
-            raise ValueError("Action definitions contain duplicate IDs.")
-        with self._lock:
-            document = self._read()
-            if document["revision"] != expected_revision:
-                raise RuntimeError("conflict")
-            actions = document["actions"]
-            positions = {item["id"].casefold(): index for index, item in enumerate(actions)}
-            additions = [item for item in normalized if item["id"].casefold() not in positions]
-            if len(actions) + len(additions) > MAX_ACTIONS:
-                raise ValueError("The maximum number of action definitions has been reached.")
-            for item in normalized:
-                key = item["id"].casefold()
-                index = positions.get(key)
-                if index is None:
-                    positions[key] = len(actions)
-                    actions.append(item)
-                else:
-                    actions[index] = item
-            if normalized:
-                document["revision"] += 1
-                self._write(document)
-            return document
-
-    def save(self, definition: Any, expected_revision: Any) -> dict[str, Any]:
-        normalized = validate_action_definition(definition)
-        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
-            raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
-            document = self._read()
-            if document["revision"] != expected_revision:
-                raise RuntimeError("conflict")
-            actions = document["actions"]
-            index = next((i for i, item in enumerate(actions) if item["id"].casefold() == normalized["id"].casefold()), None)
-            if index is None and len(actions) >= MAX_ACTIONS:
-                raise ValueError("The maximum number of action definitions has been reached.")
-            if index is None:
-                actions.append(normalized)
-            else:
-                actions[index] = normalized
-            document["revision"] += 1
-            self._write(document)
-            return document
-
-
-    def duplicate(self, action_id: Any, new_id: Any, expected_revision: Any) -> dict[str, Any]:
-        """Create a disabled copy with a fresh stable ID in one revision-checked write."""
-        _validate_id(action_id, "Action id")
-        _validate_id(new_id, "New action id")
-        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
-            raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
-            document = self._read()
-            if document["revision"] != expected_revision:
-                raise RuntimeError("conflict")
-            source = next((item for item in document["actions"]
-                           if item["id"].casefold() == action_id.casefold()), None)
-            if source is None:
-                raise KeyError("action_not_found")
-            if any(item["id"].casefold() == new_id.casefold() for item in document["actions"]):
-                raise ValueError("The new action ID is already in use.")
-            if len(document["actions"]) >= MAX_ACTIONS:
-                raise ValueError("The maximum number of action definitions has been reached.")
-            duplicate = json.loads(json.dumps(source, ensure_ascii=False, allow_nan=False))
-            duplicate["id"] = new_id
-            duplicate["name"] = _bounded_text(source["name"][:_NAME_MAX - 7] + " (Copy)",
-                                               "Action name", _NAME_MAX)
-            duplicate["enabled"] = False
-            duplicate["options"]["enabled"] = False
-            document["actions"].append(validate_action_definition(duplicate))
-            document["revision"] += 1
-            self._write(document)
-            return document
-
-    def delete(self, action_id: Any, expected_revision: Any) -> dict[str, Any]:
-        _validate_id(action_id, "Action id")
-        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
-            raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
-            document = self._read()
-            if document["revision"] != expected_revision:
-                raise RuntimeError("conflict")
-            remaining = [item for item in document["actions"] if item["id"].casefold() != action_id.casefold()]
-            if len(remaining) == len(document["actions"]):
-                raise KeyError("action_not_found")
-            document["actions"] = remaining
-            document["revision"] += 1
-            self._write(document)
-            return document
+## 2026-12-28 — Fix membership conflict startup import
+
+- Defined the dedicated `MembershipConflict` exception as a `ValueError` subclass and raised it for optimistic revision conflicts, matching the web API's existing HTTP 409 handler. Added a focused regression test asserting the exception type and that a rejected update leaves persisted membership state unchanged. Remote GitHub edit only; tests not executed in this session.
+
+## 2026-12-28 — Add dedicated Twitch Gift Subscription and Gift Bomb triggers
+
+- Added a Gift Subscription trigger for the recipient-side `channel.subscribe` event, requiring Twitch's `is_gift=true` and allowing recipient/tier filters. Added a separate Gift Bomb trigger for the gifter-side `channel.subscription.gift` batch event, requiring `total >= 2` and supporting gifter/tier/count filters. This keeps individual recipient alerts separate from the batch gifter event and does not invent a new EventSub subscription type. Added focused definition and routing tests; not yet executed.
+
+## 2026-12-28 — Persist Twitch subscription notice participant filters
+
+- Closed the same config/editor gap for Chat Notification triggers: tier, gift/upgrade flags, upgrade type, subscriber identity and gifter identity can now be saved and validated. Runtime matching already resolves subscriber and gifter from Twitch's structured notice payload; the editor now exposes the corresponding ID/login controls. Added validation and role-separation tests; not yet executed.
+
+## 2026-12-28 — Complete Twitch subscription recipient and gifter filters
+
+- Made the Subscription trigger's recipient/subscriber/gifter identity filters persistable and validated, rather than only being recognized by the runtime router. Added editor fields for recipient and gifter ID/login, and ensured explicit normalized gifter identity takes precedence over generic user identity on gift-batch events. Gift-batch counts remain sourced from `channel.subscription.gift.total`; recipients are matched only when the event actually carries their identity. Focused tests added; not yet executed.
+
+## 2026-12-28 — Enforce selected Twitch subscription event types
+
+- Fixed a routing gap: Subscription trigger event-type selections were validated and displayed but did not constrain runtime matching. The router now rejects events outside the configured selection; added positive and mismatch coverage for each supported subscription variant.
+
+## 2026-12-28 — Expose all native Twitch subscription event variants
+
+- Expanded the Subscription trigger's validated event-type selector to include community gift batches (Gift Bomb), gifted-subscription upgrades, and Prime upgrades. These were already normalized and routed but were missing from persisted-config validation and the editor, making them inaccessible through the normal workflow. Added focused validation coverage; tests not yet executed.
+
+## 2026-12-28 — Add Twitch subscription notice subtype filters
+
+- Added validated multi-select notice filters to the native Chat Notification trigger for standard/community gifts, paid and Prime upgrades, Pay It Forward, and Shared Chat equivalents. Filters use Twitch's actual `notice_type` values and remain channel-notification events rather than inventing unsupported EventSub subscription types. Focused routing tests added; not yet executed.
+
+## 2026-12-28 — Correct Twitch gifted-sub routing and add gift-batch filters
+
+- Treats the `is_gift` flag on `channel.subscribe` as the authoritative distinction between self-subscribed and gifted recipient events. Adds bounded minimum/maximum gift-batch filters using EventSub's `total` field, with fail-closed behavior on non-gift events. Exposes both filters in the native Subscription trigger editor. Focused tests added; not yet executed.
+
+## 2026-12-28 — Add keyboard sub-action reordering
+
+- Reorderable sub-action headings now support Arrow Up and Arrow Down, announce the move in the status area, and restore focus to the moved step after rerender. Existing pointer drag and move controls remain available. Static source verification only; browser keyboard interaction was not run.
+
+## 2026-12-28 — Keep latest-subscriber parity gated on a reliable ordering contract
+
+- Deferred the legacy latest-subscriber action: Twitch's current Get Broadcaster Subscriptions reference documents pagination and totals but does not promise chronological ordering. The Helix response cannot safely identify the latest subscriber, so no misleading action is exposed. Also corrected the recent-subscriber page-size validation message. No tests were run in this remote editing session.
+
+## 2026-12-28 — Improve sub-action workflow hierarchy and keyboard focus
+
+- Added semantic workflow-row and reorder-handle classes, clearer handle presentation, visible focus-within treatment, and a keyboard-visible focus outline while preserving drag/drop and move-button behavior. No browser interaction tests were run in this remote editing session.
+
+## 2026-12-28 — Add focused sub-action configuration panels
+
+- Moved each sub-action's type-specific settings into a collapsible Configure panel while keeping ordering, enablement, selection, duplication and delete controls visible in the workflow row. Nested group/condition branches remain in the workflow and existing configuration Apply handlers are retained. Added compact responsive field styling. Browser interaction and regression tests have not been run in this remote GitHub editing session.
+
+## 2026-12-28 — Align native Actions workbench with Streamer.bot layout
+
+- Reworked the Actions editor into the familiar two-pane arrangement: grouped Actions list on the left, with Triggers above Sub-Actions in the right work area. Existing control IDs and event wiring are preserved; the sub-action catalogue remains in the Sub-Actions pane. This is a layout milestone only; browser rendering and responsive behavior have not yet been exercised.
+
+## 2026-12-28 — Enforce replay fixture account boundaries
+
+- Added a regression proving the offline HeadlessRuntime replay rejects a normalized event whose account identity differs from the fake adapter's verified Twitch account. This guards the production account-scope intake check as well as the harness repair. Tests remain unexecuted pending an exact-HEAD local environment.
+
+## 2026-12-28 — Repair native runtime replay identity setup
+
+- The HeadlessRuntime replay harness installed a fake adapter with only a connected flag, while production normalized-event intake requires a verified `ProviderIdentity`. The harness now supplies an explicit Twitch account identity, and replay fixtures declare the matching account scope rather than relying on channel inference. The unsupported-event fixture also carries valid account scope so it reaches the intended unsupported-type rejection path. This repairs the P1 replay harness; tests have not been executed in this remote editing session.
+
+## 2026-12-28 — Preserve author metadata in normalized action contexts
+
+- Narrowed credential-key filtering so the generic `auth` substring no longer removes legitimate `author_id` and `author_name` event fields. Explicit authentication/authorization key forms remain filtered. Added regression assertions to the recursive event-sanitization test; tests not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Open membership state without symlink-following races
+
+- Membership startup and refresh now open the state file with `O_NOFOLLOW` where supported, validate the opened descriptor with `fstat`, and read a bounded payload from that same descriptor. This removes the prior separate path-check/stat/read window and rejects non-regular or overly permissive files. Existing symlink regression retained; tests not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Preserve membership commit state after directory fsync errors
+
+- Once the atomic membership-file replacement succeeds, a later directory-fsync error is now reported as a durability warning rather than a false transaction failure. The in-memory revision is advanced to match the visible persisted state, avoiding a misleading rollback and subsequent overwrite. Added a regression for the post-replace failure boundary. Test added, not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Serialize membership updates across processes
+
+- Membership mutations now acquire a private OS-level lock file and reload the latest persisted state before checking revisions or applying changes. Independent runtime instances can no longer silently overwrite each other's updates; stale expected revisions fail against the on-disk revision. Added a two-instance regression. Test added, not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Close membership temporary-file descriptor leaks
+
+- Membership persistence now retains ownership of the temporary descriptor until `os.fdopen` succeeds, closing it on permission-setting or file-object setup failures before unlinking the temporary file. Added a regression for permission-setting failure. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Validate persisted membership group names
+
+- Membership-store loading now enforces the same bounded, normalized group-name contract as writes and rejects case-insensitive duplicate names in persisted state. Added a corrupt-store regression. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Reject boolean membership schema versions
+
+- Tightened membership-store startup validation to require an exact integer schema version; JSON `true` no longer passes as version `1` through Python's boolean/integer equality. Added a corrupt-store regression. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Enforce membership revisions on no-op mutations
+
+- Membership add/remove/rename/delete/clear operations now validate the caller's expected revision before returning a no-op result. Stale clients can no longer mistake an unchanged duplicate/not-found/already-named/empty result for a successful check against the current state. Added focused regression coverage. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Correct JSON Pointer root replacement semantics
+
+- Fixed root replacement to accept any existing JSON value, including scalars, while continuing to require object/array values for non-root traversal. Root deletion remains explicitly rejected. Added scalar-root regression coverage.
+- Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Support the JSON Pointer document root
+
+- Native JSON path operations now recognize the RFC 6901 empty pointer as the document root: Get Path reads the whole source and Set Path replaces the target value without mutating the source. Delete Path rejects root deletion explicitly. Added focused regression coverage.
+- Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Numeric-leading execution interpolation names
+
+- Aligned template token parsing with the execution scope's accepted variable/argument names: tokens such as `${123viewer}` and `${7score}` now resolve instead of being silently left uninterpolated. Added a focused regression test.
+- Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Enforce canonical array indexes in dotted event paths
+
+- Shared execution-value resolution now rejects leading-zero and signed array indexes (for example `01` and `+1`), matching the native Core object-path contract and avoiding multiple textual paths resolving to the same array element. Added focused regression coverage for valid and invalid forms.
+- Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Keep Core reference discovery retryable
+
+- Corrected the documentation browser's first-open failure path: a failed category discovery or initial search now clears its lazy-load marker, so closing and reopening the panel retries instead of leaving the browser permanently stuck in an error state.
+- Added a focused dashboard source-contract regression. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Add category filtering to the Core reference browser
+
+- The Native Actions documentation browser now discovers the bounded Core catalogue's available categories on first open, exposes an accessible category selector, and combines category filtering with text search through the existing validated API. Entries remain explicitly reference-only and cannot be inserted into workflows.
+- Extended the dashboard contract test for the category selector, API parameter and change handling. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Fail closed on malformed Guest Star layout values
+
+- Native Twitch Guest Star settings mapping now validates `group_layout` as an exact plain string before set membership. JSON arrays/objects previously raised an uncaught `TypeError` instead of the mapper's documented validation `ValueError`; malformed layouts now fail closed consistently.
+- Added regression coverage for list, mapping and list-containing layout values. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Align EventSub persistence concurrency regression with schema v8
+
+- The concurrent history-write test was still asserting schema v4 even though the persisted document now writes schema v8 and the loader validates v8-only recovery sections. Updated the assertion to verify the current durable format, preventing a guaranteed stale expectation from obscuring the concurrency test.
+- Test updated, not executed in this remote editing session.
+
+## 2026-12-28 — Close EventSub temporary-file descriptor leaks
+
+- Persistence now explicitly retains ownership of the `mkstemp` descriptor until `os.fdopen` succeeds. If permission-setting or file-object creation fails, the descriptor is closed in the cleanup path before the temporary file is unlinked; successful handoff transfers ownership exactly once.
+- Added a regression simulating `fchmod` failure and verifying the descriptor is closed and storage remains dirty. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Correct bounded-read race regression
+
+- Adjusted the history-file bounded-read test to simulate a file growing after its initial `fstat` size check. The test now reaches and verifies the 65,537-byte read cap despite the early oversized-file rejection path, covering the intended time-of-check/time-of-use race.
+- Test updated, not executed in this remote editing session.
+
+## 2026-12-28 — Harden EventSub history file opening
+
+- Replaced the check-then-open history read with descriptor-based opening using `O_NOFOLLOW` where supported, non-blocking mode, and `fstat` regular-file validation. This closes the final-component symlink race and prevents a FIFO/device path from hanging the provider during startup. The 64 KiB cap is checked before and during the bounded read.
+- Updated the bounded-read regression and added a named-pipe rejection test. Tests added/updated, not executed in this remote editing session.
+
+## 2026-12-28 — Bound EventSub history reads and serialization failures
+
+- Durable history loading now reads at most 65,537 bytes before rejecting files above the 64 KiB limit, avoiding full allocation of oversized files before validation.
+- Persistence now catches recursion exhaustion from deeply nested in-memory event data and records a degraded storage state rather than allowing a serialization exception to escape the EventSub worker.
+- Added a regression proving the loader requests only the bounded read size. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Align EventSub persistence retry clocks
+
+- Fixed a clock-domain mismatch: persistence failures schedule retry deadlines using `time.monotonic()`, but the live retry loop previously compared them with the injectable host clock. Retry checks now sample the same monotonic clock as deadline creation, so arbitrary host clock epochs cannot suppress retries or trigger them early.
+- Updated success/failure retry tests to control the monotonic clock and deliberately use unrelated host-clock values. Tests updated, not executed in this remote editing session.
+
+## 2026-12-28 — Report EventSub checkpoint durability accurately
+
+- The redemption recovery checkpoint setter now distinguishes an accepted in-memory checkpoint from a durable write. It returns `False` when a configured history store remains dirty after persistence (while retaining the valid in-memory checkpoint for runtime continuity); memory-only operation without a configured path still returns `True`.
+- Added a persistence-failure regression that simulates atomic replace failure and verifies degraded storage while preserving the in-memory checkpoint. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Harden live EventSub redemption checkpoint writes
+
+- Applied the same exact-type and safe-integer bounds to the public checkpoint setter as startup restoration. Reward IDs and cursors must be plain strings, progress must be a plain dictionary, and first/last timestamps must be plain bounded integers with a valid ordered window. This prevents invalid state from being written only to fail on the next restart.
+- Added setter regressions for custom subclasses, booleans, and oversized integer timestamps. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Validate EventSub overflow telemetry window consistency
+
+- Startup now requires first-seen and last-seen overflow maps to contain identical event-type keys and each first timestamp to be no later than its last timestamp. Runtime updates maintain these paired invariants (`setdefault` for first-seen, update for last-seen), so mismatches indicate a corrupt or torn persisted snapshot.
+- Added tests for missing map counterparts and reversed time windows. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Normalize EventSub parser recursion diagnostics
+
+- Deeply nested persisted JSON now reports the stable `invalid_document` storage error instead of exposing Python's `RecursionError` implementation detail. Startup remains fail-closed and the storage state remains degraded.
+- Updated the nested-document regression to assert the stable public diagnostic. Test added/updated, not executed in this remote editing session.
+
+## 2026-12-28 — Handle deeply nested EventSub history JSON safely
+
+- The durable-history loader now treats JSON parser recursion exhaustion as a corrupt document instead of allowing `RecursionError` to escape startup. The existing 64 KiB file cap remains in place; recursion failures are surfaced as a degraded storage diagnostic.
+- Added a deeply nested JSON regression. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Close remaining EventSub persisted-type gaps
+
+- Completed exact-type checks for overflow first/last-seen map keys and timestamp counters, pending delivery records, and required recovery history containers. Boolean timestamps remain rejected explicitly as non-integer values.
+- Added regression coverage for boolean overflow timestamps. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Harden remaining persisted EventSub sections
+
+- Tightened exact JSON record/container types across connection history, notification metrics, fingerprints, overflow maps, pending deliveries, and recovery checkpoints. Bounded transition counters and redemption recovery windows to safe persisted integer ranges; booleans and oversized JSON integers are rejected.
+- Added regression coverage for oversized/boolean redemption recovery windows. Existing durable archive tests cover huge recovery timestamp/duration values. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Bound optional EventSub recovery archive records
+
+- Applied exact record/scalar type validation and bounded numeric checks to the optional recovery archive. Integer generation/timestamps are capped at the safe persisted range, durations are capped at one hour, and huge JSON integers are rejected before float conversion. This closes the same overflow path previously fixed in required-chat history.
+- Added regression coverage for enormous archive timestamps and durations. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Bound persisted EventSub recovery numbers before float checks
+
+- Required-chat recovery history now bounds integer timestamps before float finiteness checks and checks the duration limit before calling `math.isfinite`. This avoids `OverflowError` from attacker/corruption-sized JSON integers escaping the loader's validation path; ordinary finite float values remain supported.
+- Added regression coverage for enormous integer timestamps and durations. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Enforce exact EventSub required-recovery history types
+
+- Required chat recovery history restoration now accepts only exact dictionaries, exact plain-string outcomes, exact int/float timestamps and durations, and exact integer attempt counters. This rejects hostile container/scalar subclasses and boolean-as-number values consistently with the other durable EventSub sections.
+- Added regression coverage for custom dictionary/string subclasses and bool numeric fields. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Validate durable EventSub transition timestamps
+
+- Startup restoration now requires exact plain-string transition fields, nonempty state names, and parseable timezone-aware ISO-8601 timestamps. Previously malformed or timezone-naive timestamps could enter the dashboard's durable connection history as if they were valid records.
+- Added regression coverage for malformed, missing, and timezone-naive timestamps. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Make EventSub history restoration fully transactional
+
+- Moved all live-state assignments until after required chat recovery history has also been validated. A malformed late section can no longer leave connection transitions, notification counters, deduplication fingerprints, pending deliveries, or recovery checkpoints partially restored from a rejected document.
+- Added a schema-v8 regression with otherwise valid early sections and an invalid required-chat history record, asserting all live state remains at defaults. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Correct exception-safe EventSub retry persistence
+
+- Corrected the retry refactor so there is exactly one history persistence call, in the outer `finally` after the notification lock is released. Partial queue removals now persist even when dedupe bookkeeping raises; the retry-active guard still clears in its inner `finally`.
+- The regression added in the preceding change exercises this partial-mutation failure path. Runtime structure was inspected after correction; tests remain unexecuted.
+
+## 2026-12-28 — Persist partial EventSub retry decisions on exceptions
+
+- Retry persistence intent is now marked before removing a queued delivery. An outer `finally` persists history only after `_notification_lock` has been released, including when deduplication/accounting raises after the callback decision. The retry-active flag remains protected by its inner `finally`.
+- Added a regression proving partial queue mutation is persisted outside the admission lock and the active guard is released when dedupe bookkeeping fails. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Release EventSub retry guard on unexpected failures
+
+- Wrapped the serialized retry critical section in `try/finally`, guaranteeing `_notification_retry_active` is cleared even if delivery bookkeeping unexpectedly raises. This prevents one internal accounting/storage defect from permanently disabling all future retry attempts with `retry_in_progress`.
+- Added a regression that forces deduplication bookkeeping to raise and checks the active guard is released. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Surface reentrant retry status in dashboard
+
+- Added a fixed dashboard label for the EventSub `retry_in_progress` outcome so a nested/manual retry attempt is not shown as an unknown recovery reason.
+- Extended the dashboard contract test. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Prevent reentrant EventSub delivery retries
+
+- Added an admission-lock-protected retry-active guard. If consumer callback code synchronously invokes manual retry while the current batch is still processing that same queued delivery, the nested attempt returns `retry_in_progress` instead of recursively invoking the callback or duplicating delivery.
+- The active flag is cleared before releasing the queue lock, and the manual API reports the explicit reason. Added a reentrant-callback regression. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Snapshot EventSub retry queue results atomically
+
+- Manual retry now receives its remaining-queue count together with its outcome from the same `_notification_lock` critical section. A concurrent socket/manual retry can no longer make the returned `pending` count describe a later queue state than the batch whose `retried` and `reason` values are reported. Legacy internal callers still receive an integer.
+- Added a regression that inserts a new pending delivery immediately after the batch returns and verifies the manual response retains the batch-local zero-pending snapshot. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Bind manual EventSub retry results to their own batch
+
+- Manual retry now receives the outcome captured by its own serialized batch instead of rereading the shared last-outcome diagnostic after releasing the admission lock. Concurrent socket/manual retries can no longer overwrite the result reason between completion and response formatting. Existing internal callers retain the integer return contract.
+- Added a regression simulating a competing retry updating shared diagnostics immediately after the manual batch returns. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Avoid EventSub retry lock-order inversion
+
+- Manual pending-delivery retry now snapshots session readiness under `_status_lock`, releases it, and only then reads the pending queue under `_notification_lock`. This removes an unsynchronized queue-length read and avoids introducing the reverse of the notification-to-status lock order used by retry admission.
+- Added a regression confirming queued work is accurately reported while no session is ready. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Preserve terminal EventSub callback-error outcomes
+
+- Manual retry now reports `callback_error` even when the failed delivery was the final queued item. Previously the queue becoming empty incorrectly converted an ambiguous consumer failure into `completed`, hiding the failure from operators. Shutdown still takes precedence; backpressure remains prioritized when more work is queued.
+- Added a regression for a callback error that drains the queue. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Persist EventSub retry history outside admission lock
+
+- Pending notification retry now records whether a callback outcome changed durable delivery/deduplication state, releases `_notification_lock`, and only then persists connection history. This removes storage/status-lock work from the admission critical section while keeping queue mutation and callback ordering serialized.
+- Added a regression asserting the persistence hook runs without ownership of the notification admission lock. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Preserve callback-error signal across mixed retry batches
+
+- EventSub retry accounting now remembers whether any callback raised during the current batch. A later successful admission no longer overwrites that failure when more deliveries remain; backpressure remains the more actionable terminal outcome. History persistence also runs for callback-error-only batches so the dropped ambiguous delivery and dedupe marker are durable.
+- Added a mixed batch regression covering one callback error, a later success, and a remaining queued delivery. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Expose EventSub callback failures in retry outcomes
+
+- Manual delivery retry now resets its last-outcome marker for each attempt, preventing stale backpressure/error status from a previous batch from leaking into the current result. When a callback raises and queued deliveries remain, the manual result reports `callback_error` distinctly instead of generic pending work.
+- Dashboard maps this outcome to a fixed operator-facing label. Added runtime and dashboard contract regressions; tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Surface EventSub retry outcomes in dashboard
+
+- The Commands & Redeems recovery summary now recognizes EventSub retry outcomes for shutdown interruption, consumer backpressure, bounded batch deferral, and remaining pending work. Labels are fixed local strings; unknown reason codes remain safely generalized.
+- Expanded the dashboard contract regression for the new outcome labels. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Report pending-delivery retry outcomes accurately
+
+- Manual EventSub delivery recovery now distinguishes `backpressured`, `batch_limit`, generic `pending`, and `completed`, while preserving `shutdown_requested` as the highest-priority interruption result. Operators can tell whether a queue remains because the consumer rejected work or because the bounded batch intentionally deferred it.
+- Added regression tests for backpressure and batch-limit outcomes. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Interrupt pending EventSub delivery recovery on shutdown
+
+- Pending notification recovery now rechecks stop/session ownership before each queued callback. If an admission callback requests shutdown or replaces the active session, the callback already in flight is accounted for, but no subsequent queued delivery is invoked. Remaining entries stay queued for the next valid session, and the public result reports `shutdown_requested` rather than `completed`.
+- Added a regression test that requests shutdown from the first callback and verifies the second delivery remains pending. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Stop overflow replay promptly during provider shutdown
+
+- Overflow recovery now checks the reconciliation stop signal before each Helix page and before admitting each redemption. If shutdown begins mid-page, the scan stops immediately, reports `shutdown_requested`, and deliberately leaves the durable cursor unchanged so the partially processed page is replayed after reconnect (already admitted redemptions remain protected by the status store's dedupe).
+- Added a regression test that requests shutdown from the first recovered event and verifies the second item is not admitted and the cursor is not advanced. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Validate nested reconciliation health records
+
+- Dashboard health rendering now treats only non-array objects as reconciliation result/recovery records, requires state values to be strings, and filters partial-recovery codes to known strings before lookup. Malformed arrays and non-string values therefore cannot masquerade as structured recovery diagnostics.
+- Added a UI contract regression covering malformed nested records and partial-reason types. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Keep reconciliation health indicators fail-closed
+
+- Missing, malformed, or array-shaped reconciliation snapshots now explicitly mark the dashboard indicator degraded instead of leaving a previous healthy state visible. Unknown state values also map to degraded, and the rendered summary is reflected in the element's accessible label.
+- Added a UI contract regression for fail-closed health rendering. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Improve reconciliation health timestamps and state semantics
+
+- Dashboard now formats valid last/next run timestamps in the viewer's locale, safely falling back for malformed values. It also distinguishes stopped, pending/waiting/syncing, and stopping health states rather than marking every non-healthy state as unknown.
+- Added a UI contract regression for timestamp validation and state mapping. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Explain partial overflow recovery causes
+
+- The Commands & Redeems health panel now translates known partial-recovery reason codes into concise labels (history window, scan/page limits, time budget, API availability). Unknown codes are omitted, and provider-supplied free text is never inserted into the dashboard.
+- Expanded the dashboard UI contract test for the partial-reason allowlist. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Show recovery progress counts in dashboard
+
+- Extended the Twitch reconciliation health panel to show recovered/checked overflow totals and retried/pending EventSub delivery totals, plus an explicit partial marker. Counts use the existing safe-integer formatter; recovery reason labels remain allowlisted and untrusted provider text is not rendered.
+- Expanded the UI contract regression to cover both counter pairs and partial status. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Surface Twitch recovery failures in the dashboard
+
+- The Commands & Redeems reconciliation health panel now shows bounded, human-readable overflow and pending-delivery recovery outcomes and labels known degraded components. It uses fixed local labels and allowlists rather than rendering arbitrary callback text, making recovery diagnostics actionable without exposing untrusted strings.
+- Added a UI contract regression for the recovery issue labels and summary rendering. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Fence reconciliation cycle startup against shutdown
+
+- The worker now rechecks its stop signal while holding the reconciliation health lock immediately before publishing `syncing`. This closes the race where shutdown could publish `stopping` between the loop's initial stop check and the state transition, allowing a late `syncing` update or a new cycle attempt.
+- Added a coordinated regression that pauses the worker at its wait boundary, requests shutdown, and verifies no run begins and health remains stopped. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Make reconciliation shutdown and result accounting atomic
+
+- Both successful and exceptional reconciliation publication now recheck the stop signal while holding the health lock. If disconnect wins the lock, late success or callback-cancellation exceptions are discarded without incrementing run counts, changing failure state, or notifying observers.
+- Added a coordinated regression for a Helix callback that raises after shutdown begins. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Discard in-flight reconciliation results after shutdown
+
+- The worker now rechecks its stop signal after the authoritative Helix scan and before publishing completion. If disconnect begins while that request is in flight, its late result is discarded: no completed-run count, health snapshot, or status observer event is emitted after shutdown.
+- Added a coordinated regression test that blocks the Helix callback, requests stop, then releases the callback and verifies the cycle is discarded and the worker exits cleanly. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Require complete reconciliation summary counters
+
+- Overflow recovery summaries must include valid `checked` and `recovered` counts; pending-delivery summaries must include `pending` and `retried`; Helix summaries must include `checked`. Missing counters can no longer be interpreted as a successful empty reconciliation.
+- Added regression coverage for empty Helix results and omitted overflow counters. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Enforce consistency of partial-recovery metadata
+
+- Overflow recovery summaries now reject non-empty `partial_reasons` unless `partial` is explicitly true. This prevents contradictory summaries from being accepted as complete merely because the top-level reason says completed.
+- Added regression coverage for a completed result with `partial: false` and a non-empty partial-reason list. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Degrade health for malformed Helix counters
+
+- Helix reconciliation result validation now distinguishes a valid empty summary from malformed known counters. Boolean, negative, oversized, or non-integer counter values invalidate the summary and mark the reconciliation cycle degraded instead of silently omitting the field and reporting success.
+- Added regression coverage for a boolean `checked` count. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Degrade health for malformed overflow metadata
+
+- Recovery summary normalization now records malformed known fields instead of silently dropping them. Invalid reason strings, counters, `partial` flags, and partial-reason arrays mark overflow recovery as invalid and degrade the reconciliation cycle, even if the top-level reason claims completion.
+- Added regression coverage for a string-valued `partial` flag falsely accompanying a completed result. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Cover reconciliation thread-start rollback
+
+- Added focused regression coverage for operating-system/thread-runtime failure during reconciliation worker startup. The test verifies the adapter does not retain a phantom worker reference, leaves the stop signal set, and returns health to a terminal stopped state. Existing runtime rollback was already present; this milestone closes its missing test coverage. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Isolate reconciliation observer payloads from health state
+
+- Reconciliation health now stores a deep-copied result snapshot and status observers receive a separate deep copy. A callback can no longer mutate nested recovery summaries or issue lists retained in internal health state.
+- Added a regression where an observer deliberately mutates nested payload fields and verifies the stored health snapshot remains intact. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Whitelist reconciliation health summaries
+
+- Recovery and Helix callbacks now publish only a bounded allowlist of exact primitive summary fields. Unknown keys and arbitrary object values are discarded before health snapshots or status observers receive them; counts are exact non-negative integers with a hard upper bound, and partial-reason arrays are bounded plain strings.
+- Added a regression proving arbitrary objects in otherwise valid exact-dictionary results are not copied into health. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Require plain recovery reason strings
+
+- Redemption recovery classification now requires exact built-in strings before checking status reason allowlists. This prevents custom `str` subclasses from running attacker-controlled hashing or equality code during worker health accounting.
+- Added a regression using hostile string subclasses in both recovery summaries. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Treat malformed Helix reconciliation results as degraded
+
+- A non-exact-dictionary result from the authoritative redemption reconciliation callback is now explicitly classified as a Helix reconciliation issue. The worker no longer reports a healthy cycle merely because the two independent repair callbacks succeeded; the invalid result remains visible and triggers the existing bounded exponential retry backoff.
+- Strengthened the hostile-dictionary regression to assert degraded health and failure accounting. Test updated, not executed in this remote editing session.
+
+## 2026-12-28 — Validate redemption reconciliation result records exactly
+
+- Supervised redemption recovery and Helix reconciliation now accept only exact built-in dictionaries from result callbacks. Dict subclasses are normalized to invalid-result markers before any custom mapping methods can execute, avoiding untrusted `.get()`/iteration behavior in the worker's health and backoff path.
+- Added a regression using hostile dict subclasses for both recovery and Helix results. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Reject reconnect while the previous redemption worker is exiting
+
+- Reconciliation startup now distinguishes an active worker from a worker whose stop signal is already set. It remains idempotent for a healthy active worker, but fails startup while an older worker is still unwinding rather than silently treating that worker as the new connection's scheduler.
+- Added a regression test that holds a stopping worker alive and verifies restart fails closed without clearing its reference or stop signal. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Publish reconciliation stopped state only on worker exit
+
+- Self-initiated disconnect from a reconciliation status callback previously marked the worker stopped and cleared its thread reference before the current thread had actually exited. The worker now owns terminal-state publication in a `finally` block; self-stop leaves health at `stopping` until the thread exits, while external stop continues to join and publish completion.
+- Strengthened the reentrant-disconnect regression to assert the intermediate stopping state and final stopped state after join. Test updated, not executed in this remote editing session.
+
+## 2026-12-28 — Attempt both Twitch worker shutdowns on disconnect
+
+- Provider disconnect now attempts redemption reconciliation and EventSub shutdown independently. A timeout or exception from one worker no longer prevents the other worker from receiving its stop request. Lifecycle reporting remains attached until both shutdowns succeed, preserving registry retry behavior.
+- Added a regression test where reconciliation shutdown fails and verifies EventSub is still stopped and the lifecycle reporter is retained. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Roll back both Twitch workers after partial startup failure
+
+- Connection startup rollback now stops the redemption reconciliation worker as well as EventSub, collecting cleanup failures so one failed stop does not skip the other worker's cleanup. A partially launched reconciliation worker can no longer be left behind when startup raises.
+- Added a regression test that launches a real worker thread and then simulates a startup exception, verifying both workers are stopped and scheduler state is cleared. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Serialize Native Twitch adapter lifecycle transactions
+
+- Added a dedicated reentrant adapter lifecycle lock around complete `connect()` and `disconnect()` operations. Concurrent disconnect can no longer stop workers halfway through an in-flight connect, and reconnect cannot race a prior disconnect's worker cleanup. Internal locked implementations preserve the public API and allow same-thread lifecycle callbacks to re-enter safely.
+- Added a concurrency regression that blocks connect during OAuth status lookup, starts disconnect concurrently, then verifies connect completes before disconnect stops both workers. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Cover reentrant redemption shutdown callbacks
+
+- Added a concurrency regression for a reconciliation status observer that synchronously calls `disconnect()` from the worker thread. This exercises the reentrant callback-admission lock and the self-join avoidance path together, asserting the worker exits and health remains stopped without scheduling another run.
+- Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Serialize redemption status callbacks with shutdown
+
+- Redemption reconciliation status observers now share a reentrant admission lock with shutdown publication. A callback already admitted is allowed to finish before shutdown proceeds, while no new callback can begin after the stop signal is published. Reentrancy preserves observers that synchronously query health or disconnect the provider.
+- Added a concurrency regression test proving shutdown waits for an in-flight observer and completes cleanly. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Stop redemption reconciliation before the next Helix scan
+
+- The supervised redemption worker now checks its stop signal after pending-delivery recovery and before starting the separate authoritative Helix scan. A disconnect arriving during repair no longer allows another outbound API workflow to begin.
+- Updated lifecycle regressions to assert the Helix scan is skipped when pending recovery requests shutdown. Tests updated, not executed in this remote editing session.
+
+## 2026-12-28 — Fence required-chat shutdown exceptions by claim
+
+- Required-chat recovery now propagates a shutdown exception only while both the captured session generation and original opaque retry claim remain current. A late shutdown signal from a superseded provider attempt is discarded rather than escaping into the live socket worker; genuine owned shutdown still marks the retry stopped.
+- Added a regression test for replacement of the retry claim before a late shutdown exception. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Fence optional recovery shutdown exceptions by claim
+
+- Optional recovery now propagates a shutdown exception only while the current session still owns at least one original retry claim. A stale adapter exception after all claims have been superseded is discarded, so it cannot terminate the active worker or disturb replacement retry state. Owned claims are still marked stopped before a genuine shutdown exception propagates.
+- Added a regression test for claim replacement followed by a late shutdown exception. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Ignore superseded optional authorization failures
+
+- Optional recovery authentication handling now requires ownership of at least one original opaque retry claim as well as the current session. A late authorization failure from a superseded batch can no longer terminate the live worker or alter newer retry state.
+- Added a regression test replacing the event claim before raising an authorization failure. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Ignore superseded required-chat authorization failures
+
+- Required-chat recovery now treats a lost retry-claim token like a retired session when handling authentication failures. A provider response from a superseded attempt can no longer terminate the live socket worker even if the session itself remains current.
+- Updated the regression test to assert the replacement retry claim remains intact and the stale auth exception is ignored. Test added/updated, not executed in this remote editing session.
+
+## 2026-12-28 — Publish optional recovery outcomes only for owned claims
+
+- Optional recovery now filters provider outcomes against opaque claim tokens immediately before publication. If a manual retry replaces a claim while the provider request is in flight, that event's stale result is excluded from family health aggregation and retry history; if every claim was replaced, the old batch publishes nothing.
+- Added a regression test for a replaced claim during a normal provider return. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Fence stale optional transient failures before telemetry
+
+- Optional recovery now checks session generation and outstanding claim ownership as soon as a generic provider exception is caught. Retired batches return before the completion clock or retry publication, avoiding unnecessary host callbacks and stale bookkeeping.
+- Added a regression test that replaces the session during a transient provider failure and verifies only the initial scheduler clock runs. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Ignore retired required-chat authorization failures
+
+- Required-chat recovery now returns quietly when an authentication exception arrives after its session generation has been replaced. Previously, the stale exception could escape the recovery helper and terminate the replacement session's socket worker even though the old attempt no longer owned its retry claim.
+- Added a regression covering session replacement during an in-flight provider authorization failure. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Discard stale required-chat failures before telemetry
+
+- Required-chat recovery now fences session generation and claim ownership immediately on the generic provider-failure path, before invoking the injected completion clock. Late failures from retired sessions can no longer trigger host telemetry callbacks or influence retry publication.
+- Added a regression test asserting a stale provider failure skips the clock and recovery history. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Fence optional recovery after provider return
+
+- Optional subscription recovery now revalidates the captured session ID and generation immediately after the subscription adapter returns, before interpreting or publishing its result. A late normal return from a retired adapter is discarded just like a late exception.
+- Added a regression test for replacement-session handoff during a normal provider return. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Keep required-chat recovery clock outside status lock
+
+- Required-chat retry now snapshots session/spec/retry state under lock, samples the injected clock outside it, then revalidates the session and object identities before claiming the single-flight recovery slot. This avoids executing host callbacks inside the status critical section without weakening stale-claim fencing.
+- Added a lock-ownership regression test. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Fence EventSub reader after notification retry callbacks
+
+- The socket reader now rechecks its captured session generation immediately after pending-notification retry callbacks. If application admission synchronously replaces the session, the retired reader exits before socket I/O or later recovery scheduling.
+- Added a regression that replaces the session from the retry hook and asserts no subsequent socket read. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Keep EventSub status observers outside state locks
+
+- State/history publication remains atomic under the status lock, while optional status observers now run after releasing it. This prevents observer-triggered lifecycle calls from inverting EventSub admission and lifecycle lock ordering.
+- Added a regression asserting status observers run without status-lock ownership. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Keep EventSub frame clock callbacks outside admission locks
+
+- Notification and keepalive frame handling now samples the injected activity clock before acquiring notification/status locks, then applies the timestamp only after the existing stop and session-generation fence.
+- Added a regression checking the clock callback owns neither lock for notification nor keepalive handling. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Repair Native Action registry construction
+
+- Removed a stale registration referencing an undefined `argument_to_variable` executor. Core registry construction now retains the implemented `argument_copy_to_variable` handler and registers variable deletion once.
+- Added a focused regression that builds the complete Core executor registry and checks the expected argument/variable actions are available without duplicate types. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Remove duplicate Native Action registration
+
+- Removed the shadowed `core.json.object-values` registration so the single stricter implementation is consistently selected. The duplicate previously caused the earlier implementation to be silently overwritten during registry construction.
+
+## 2026-12-28 — Strict profile records at Twitch reward resolution
+
+- Reward profile lookup now accepts only plain dictionary records, avoiding execution of custom mapping overrides while resolving a provider redemption.
+- Added a dispatch regression confirming subclassed profile records are rejected before queue admission. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Sanitize Twitch reward titles
+
+- Reward titles now pass through the same URL, domain and email redaction as other untrusted Twitch text before entering command context, prompts, history or action handlers.
+- Added a dispatch-level regression for email-like reward titles. Test added, not executed in this remote editing session.
+
+## 2026-12-28 — Enforce strict reward status identity types
+
+- Twitch redemption status synchronization now rejects custom reward mappings, reward-ID string subclasses and broadcaster-ID string subclasses before storage access.
+- Added regression coverage asserting malformed types never call the status store. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Tighten Twitch reward domain-boundary types
+
+- Reward execution and status synchronization now require plain dictionaries and plain-string reward IDs, preventing custom mapping/string subclasses from crossing the native dispatch boundary.
+- Added regression coverage for reward mapping, ID and title subclasses. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Redact contact details in Twitch reward redeemer names
+
+- Native reward dispatch now redacts links, domains and email addresses in redeemer display names before those names reach templates, prompts, history or action handlers.
+- Added a normalized EventSub regression asserting both user-facing display-name fields are sanitized. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Redact contact details in Twitch chat display names
+
+- Native chat dispatch now applies the same link/domain/email redaction to the viewer display name that it already applies to command input, before the value reaches prompts, history or action handlers.
+- Added a normalized EventSub regression confirming email-like display names are redacted. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Reject raw control characters in native command events
+
+- Command event text validation now rejects control characters, DEL and unpaired Unicode surrogates before whitespace normalization, preventing malformed provider payloads from being silently rewritten into valid command labels or chat input.
+- Corrected regression inputs to instantiate actual DEL/surrogate characters rather than literal backslash escape text.
+
+## 2026-12-28 — Harden native command catalog text validation
+
+- GetCommands discovery now rejects control characters, DEL and invalid Unicode surrogate code points in command labels before normalization or profile-ID derivation. Command names and provider IDs must be plain strings, preventing hostile string subclasses from entering identity resolution.
+- Added focused catalog regressions for invalid Unicode/control text and string subclasses. Tests added; not executed in this remote editing session.
+
+## 2026-12-28 — Add automated profile backup integrity tests
+
+- Extracted canonical JSON serialization, SHA-256 digest generation and verification into a shared browser/CommonJS helper loaded before the Commands & Redeems editor.
+- Added Node built-in tests for recursive key-order stability, array/type sensitivity, successful digest verification, changed-profile rejection and malformed/unsupported integrity metadata.
+- Executed `node --test tests/test_profile_backup.js`: 4 tests passed.
+
+## 2026-12-28 — Canonicalize profile backup integrity checks
+
+- SHA-256 now covers a deterministic, recursively key-sorted JSON representation of the profile array, so harmless object-key reordering by editors or other JSON tools does not invalidate a backup.
+- Schema-v2 integrity metadata identifies the canonicalization scope; imports reject unsupported or missing scopes rather than silently verifying a different representation.
+- Schema-v1 imports remain compatible. Browser tests were not run in this remote editing session.
+
+## 2026-12-28 — Add integrity verification to profile backups
+
+- New dashboard exports use a SHA-256 digest over the exact serialized profile array and identify the backup as schema version 2.
+- Import verifies the digest before profile validation or any server write; damaged or altered v2 backups are rejected. Existing schema-version-1 backups remain importable for compatibility.
+- Verification uses the browser Web Crypto API. Focused manual/browser verification remains outstanding; tests were not run in this remote editing session.
+
+## 2026-12-28 — Connect profile backup to the dashboard
+
+- The Commands & Redeems export button now fetches a fresh, authoritative server-side profile snapshot before creating the downloadable backup, instead of exporting potentially stale browser state.
+- The UI validates the export envelope, disables the control while exporting, reports failures, and still marks all exported profiles as disabled drafts for safe import.
+
+## 2026-12-28 — Add command/redeem profile export API
+
+- Added a portable, read-only profile backup endpoint (`GET /api/v1/commands-redeems/profiles/export`) with schema version and profile count. Export omits the optimistic-concurrency revision; imports continue to force drafts disabled.
+- Added focused ProfileStore export coverage. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Add Native Action JSON object reconstruction
+
+- Added `core.json.object-from-entries` to rebuild an object from ordered `[key, value]` pairs. Invalid entries and duplicate keys fail before writing; source arrays remain unchanged and serialized output is capped at 16 KB.
+- Added runtime and definition regressions, dashboard editor and palette entry. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Add Native Action JSON object values
+
+- Added `core.json.object-values` to extract property values into an ordered array without mutating the source. It validates JSON-compatible values and enforces the existing 16 KB output bound.
+- Added runtime and definition regression coverage, dashboard editor and palette entry. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Add Native Action JSON object key rename\n\n- Added `core.json.object-rename` to rename an existing property in a copied object, preserving property order and values. Missing keys and collisions fail without mutating the source; output is capped at 16 KB.\n- Added runtime and definition regression coverage, dashboard editor, palette entry and contextual help. Tests have not yet been executed.\n\n## 2026-12-28 — Add JSON object defaults
+
+- Added `core.json.object-defaults` to fill only missing properties from a defaults object. Existing values win even when explicitly null, false, zero or empty string; inputs remain unchanged and output is capped at 16 KB.
+- Added runtime and definition regression coverage, dashboard editor, palette entry and contextual help. Tests added, not executed.
+
+## 2026-12-28 — Add JSON object property omission
+
+- Added `core.json.object-omit` to copy a JSON object while excluding a selected array of property names. Unknown keys are ignored, source order is preserved, cancellation is checked during traversal, and output is capped at 16 KB.
+- Added runtime and definition regression coverage, dashboard editor, palette entry and contextual help. Tests added, not executed.
+
+## 2026-12-28 — Add bounded nested JSON array flattening
+
+- Added `core.json.array-flatten` with configurable expansion depth (1–16), stable item ordering, cancellation checks, and 4,096-item/16 KB output limits. The operation copies into a destination variable without mutating its source.
+- Added runtime and definition regressions, dashboard editor, palette entry and contextual help. Tests added, not executed.
+
+## 2026-12-28 — Support escaped JSON property paths
+
+- Native JSON path operations now accept both existing dot-separated paths and RFC 6901-style slash paths. Slash paths support literal property names containing dots, slashes and tildes (`~1` and `~0` escapes) while preserving existing array-index and copy-on-write behavior.
+- Added runtime regressions covering escaped object keys across get/set/delete and malformed escape rejection. Tests added, not executed in this remote editing session.
+
+## 2026-12-28 — Validate Native Action loop conditions
+
+- While conditions now validate selector, input name, operator and ignore-case flag before lookup/comparison. Malformed or unhashable configuration values return a structured failure instead of raising during set membership or being interpreted as an implicit argument lookup.
+- Switch selector validation also requires a non-empty string name and safely rejects unhashable selector values.
+- Added focused malformed-condition regression coverage. Tests added, not executed.
+
+## 2026-12-28 — Bound Native Action While iteration limits
+
+- Runtime While execution now accepts only integer iteration limits from 1 through 100. Invalid values, including booleans and non-integers, return a structured failure before loop execution rather than raising from range() or silently running an unbounded/zero-iteration loop.
+- Added focused regressions for null, collection, boolean, fractional, zero and over-limit values. Tests added, not executed.
+
+## 2026-12-28 — Reject malformed Native Action step types safely
+
+- Runtime sequence execution now validates each step type as a bounded non-empty string before any set membership or executor lookup. Switch branch validation likewise checks the branch type before membership, so list/dict values produce a structured failed result instead of escaping as an unhandled type error.
+- Added focused regressions for unhashable root step and switch-branch types. Tests added, not executed in the remote-only workflow.
+
+## 2026-12-28 — Require canonical ASCII redemption timestamps
+
+## 2026-12-28 — Fail closed on malformed native action envelopes
+- The execution engine now validates the root action and its options mapping before reading enablement fields. Malformed caller data returns a structured failed result instead of leaking AttributeError or silently coercing an invalid action ID.
+- Added regressions for non-object definitions and null/list options. Tests added, not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Require parseable timestamps for Helix reconciliation batches
+- The durable redemption store now rejects Helix batch observations unless their timestamps parse as timezone-aware ISO timestamps. This prevents malformed observation metadata from being committed as authoritative reconciliation ordering data; validation remains atomic across the page.
+- Added a focused regression for malformed, timezone-naive and impossible dates. Test added, not executed.
+
+
+- Durable Twitch redemption status validation now rejects non-ASCII timestamps as well as control characters and oversized values. EventSub timestamps are protocol text; accepting Unicode lookalikes or multibyte suffixes created inconsistent representations across ordering, persistence and reconciliation.
+- Added validation regressions for full-width numerals, emoji suffixes and newline input. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Bound delivery identities by encoded UTF-8 size
+
+- Provider delivery identities are now limited to 256 encoded UTF-8 bytes rather than 256 Unicode code points. This aligns admission with durable JSON/storage boundaries and prevents multibyte identifiers from passing validation only to exceed downstream byte limits.
+- Added boundary coverage for a 256-byte multibyte identity and a 260-byte identity. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Enforce ASCII reward IDs at recovery checkpoint writes
+
+- The live EventSub recovery-progress setter now applies the same canonical ASCII decimal reward-ID validation as durable-history restoration. This prevents non-ASCII numerals from entering in-memory state and later being serialized as invalid checkpoints.
+- Added regression coverage confirming Unicode numerals are rejected without state mutation while an ASCII reward ID remains accepted. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Require ASCII reward IDs in persisted recovery checkpoints
+
+- EventSub connection-history restoration now validates redemption-recovery reward IDs as canonical ASCII decimal identifiers. Python's Unicode-aware `isdigit()` previously admitted non-ASCII numerals into persisted recovery state, despite Twitch IDs being ASCII provider identifiers.
+- Added a schema-v7 recovery-progress fixture using Arabic-Indic numerals and verified the existing corruption/degraded-state test rejects it without partially restoring diagnostics. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Validate Twitch redemption update timestamps before storage
+
+- The native dispatch boundary now validates the update timestamp's type, length and control/surrogate characters before calling the status adapter. This keeps permissive adapters from accepting malformed EventSub metadata and standardizes the rejection reason.
+- Added regression coverage for null, non-text, oversized, control-character and surrogate timestamps; all must be rejected before persistence. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Validate redemption status at the dispatch boundary
+
+- Native Twitch redemption-status synchronization now accepts only the terminal EventSub states `fulfilled` and `canceled` before invoking its persistence adapter. Malformed or non-terminal values are rejected consistently even when an alternate/mock store is permissive.
+- Added regression coverage proving list/dict/null and `unfulfilled` statuses never reach storage. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Bound broadcaster-scoped redemption dedupe identities
+
+- Native reward dispatch now accounts for the broadcaster-scoped prefix when validating opaque redemption IDs. An otherwise-valid maximum-length ID can no longer expand beyond the dispatch queue/durable dedupe identity limit and fail later with a misleading transport-delivery error.
+- Added a regression proving overlong composite identities are rejected before queue admission. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Validate normalized Twitch event type before routing
+
+- The native command/redeem service now rejects non-string normalized EventSub event types before dispatch-type set membership. Malformed list/dict values return `invalid_normalized_event` instead of raising `TypeError`.
+- Added a routing regression and moved the persistence-diagnostics regressions inside the unittest class so test discovery executes them. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Fail closed on malformed dispatch persistence diagnostics
+
+- Persistence readiness diagnostics now type-check the history status before set membership. Malformed list/dict values produce the stable unavailable warning rather than raising TypeError in dashboard/health reporting.
+- Added regressions for both unhashable value shapes. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Reject unsafe Twitch chat sender identity fields
+
+- Native Helix chat sender construction now rejects control characters and unpaired Unicode surrogates in the configured Twitch client ID and broadcaster ID before those values can reach HTTP headers or request payloads.
+- Added constructor regressions for newline, carriage-return, NUL and surrogate input. Focused tests not executed in this remote editing session.
+
+## 2026-12-28 — Fail closed on malformed held-chat moderation status
+
+- Native Twitch held-message mapping now checks moderation status type before membership validation. A list/dict status supplied through a malformed normalized event produces the documented `ValueError` instead of leaking a `TypeError` from set membership.
+- Added a regression for list-valued status. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Keep AutoMod revocation health isolated
+
+- Twitch EventSub revocations for `automod.message.hold` and `automod.message.update` now degrade the `automod_messages` family, matching the family used during subscription setup and retry scheduling. Previously they incorrectly degraded the general `moderation` family, leaving AutoMod health/retry state inconsistent.
+- Added a regression proving an AutoMod revocation marks only AutoMod message subscriptions unavailable while general moderation remains enabled. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Validate native global-variable trigger event metadata
+
+- Global-variable trigger matching now fails closed unless the incoming variable name is bounded and control-free, scope is exactly `global` or `user`, operation is `created`, `updated` or `deleted`, and persistence is an actual boolean. Type-specific triggers continue to enforce their exact scope/operation contract.
+- Added regression coverage for malformed values, including list-valued scope/operation fields that previously could raise during set membership. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Bound native custom-event trigger names
+
+- The trigger router now validates both saved and delivered custom-event names as non-empty, trimmed, control-free strings of at most 128 characters before matching. Malformed or oversized names fail closed instead of being eligible for routing.
+- Added focused regression coverage for empty, whitespace-only, control-character, oversized and non-string names. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Fence stale file-tail trigger admissions
+
+- The file-tail scheduler now re-reads saved definitions immediately before queue admission and confirms the action, trigger, enabled state and watched path still match the active snapshot. Disabling/removing a trigger or changing its path while the safety check runs can no longer enqueue a line from stale configuration.
+- Added regression coverage for concurrent disable and path-edit cases. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Fence stale native timer admissions after definition edits
+
+- Before queueing a due timer, the scheduler now re-reads the saved definitions and confirms the action, trigger, enabled state and interval still match the configuration that became due. Edits made while safety checks run can no longer cause a deleted, disabled or rescheduled timer to enqueue from a stale snapshot.
+- Added regression coverage for disabling a timer and changing its interval during the safety-check window. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Harden native custom-event dispatch
+
+- The `event.custom` executor now validates its runtime mapping, supported fields, bounded event name and boolean `use_args` option before dispatch. It normalizes surrounding whitespace before placeholder expansion and routing, returning a controlled outcome for malformed input rather than raising or dispatching.
+- Added regression coverage for malformed configuration, zero side effects on rejection and successful normalized event routing. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Harden local signal names and payload metadata
+
+- Native `signal.send` now enforces the broker's bounded/control-free signal-name contract before dispatch and rejects non-text payload keys before enqueue. This prevents a mixed-key payload from being accepted by JSON key coercion and then raising while constructing the success result after the signal was already queued.
+- Successful result metadata now reports the normalized signal name. Added regression coverage for pre-enqueue rejection and normalized success results. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Enforce native local signal executor contracts
+
+- `signal.send` now validates its name, boolean options, argument mapping and allowed fields before dispatch. `signal.wait` validates its name, bounded integer timeout (1–30,000 ms), overwrite flag and allowed fields before registering a waiter; it also exits immediately when already cancelled.
+- Malformed send requests cannot enqueue signals, and malformed wait requests cannot mutate timeout variables or block a worker. Added focused regression coverage. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Make local signal result delivery atomic
+
+- The native `signal.wait` action now stages incoming payload variables and its result markers together, then commits them through the execution variable scope's atomic `set_many` operation. A malformed payload can no longer leave some variables written while later assignments fail.
+- Preserved `overwrite_variables=false` behavior and added regression tests for atomic failure and overwrite protection. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Validate native global variable deletion and clear inputs
+
+- Native `global.delete` now validates the variable name, supported global/user scope, persistence flag and optional result-variable name before invoking the store. Native non-persisted global clear operations reject unexpected configuration fields before clearing anything.
+- Malformed non-string scopes are handled as controlled validation failures. Added regression coverage for unknown fields, missing names, invalid scope/persistence values and malformed clear payloads. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Validate native global variable read/write contracts
+
+- Native `global.get` and `global.set` now validate mapping shape, required identifiers/value fields and allowed options before touching the global store. Unknown fields and malformed payloads return controlled execution outcomes rather than reaching persistence logic.
+- Added focused regression coverage for unexpected fields and malformed writes. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Enforce strict native variable assignment inputs
+
+- Native `variable.set` now requires exactly the documented `name` and `value` fields and rejects non-mapping configuration before changing execution context. This brings it in line with the strict input contract already applied to `argument.set`.
+- Added regression coverage for unknown keys, null input and list input, confirming the target variable remains unchanged. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Enforce strict native argument and variable mutation inputs
+
+- Native `argument.set` now requires exactly its documented `name` and `value` fields. Native `variable.increment` accepts only `name` and optional `amount`; both reject non-mapping configuration and unknown keys with controlled execution outcomes before mutating context.
+- Added regression coverage proving unexpected fields and malformed configuration do not create or alter values. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Validate native Random Number provider output
+
+- The Random Number executor now validates injected source results before publishing them into action variables. Float mode accepts only finite numeric values in `[0, 1)`; integer mode accepts only non-boolean integers within the requested inclusive range. Provider exceptions and invalid outputs become controlled execution failures, without writing partial result variables.
+- Added regression coverage for NaN float output and out-of-range integer output. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Make native Random Number executor depend on the selected mode
+
+- The Random Number executor previously required `random`, `randint` and `sample` on every injected source, even though its modes use only `random()` or `randint()`. It now validates only the method needed by the selected mode and rejects non-mapping configuration with a normal execution outcome rather than raising.
+- Added regression coverage for float-only and integer-only random sources plus malformed configuration. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Enforce strict native action Delay configuration
+
+- The native Delay executor now rejects non-mapping configuration and unknown fields instead of silently ignoring misspelled or unsupported options. Existing millisecond bounds, random-range validation, cancellation and shared execution-deadline behavior remain intact.
+- Added focused regression coverage for unknown fields and malformed random flags. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Distinguish unverified Twitch moderator authorization
+
+- Native moderation capability reporting now uses tri-state authorization semantics. A missing grant/scope or incomplete client is unsupported; unreadable or malformed moderator-grant metadata is unknown; only a verified connected moderator grant plus callable timeout/ban/unban operations is supported.
+- This aligns moderation diagnostics with chat-send capability reporting and avoids presenting an OAuth storage failure as a confirmed permission denial. Added regression tests for unreadable and malformed grants. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Verify native Twitch moderation operation surface
+
+- `chat.moderation` now reports supported only when the configured moderation client exposes callable timeout, permanent-ban, and unban operations in addition to the verified moderator grant. A partially wired client can no longer advertise a complete moderation capability.
+- Added regression coverage for a correctly authorized but incomplete moderation client. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Verify native Twitch chat send capability against bot grant
+
+- `chat.send` and `chat.reply` now require a readable connected bot grant containing `user:write:chat` and an available native sender before reporting supported. Missing scope/disconnected grants report unsupported; unreadable or malformed grant metadata reports unknown without exposing provider exception details.
+- Added regression coverage for connected, missing-scope, disconnected and unreadable authorization states. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Report native Twitch chat capability from live subscription state
+
+- The provider previously advertised `chat.receive` as supported unconditionally, even when the required EventSub chat subscription was unavailable or had never been confirmed. Capability reporting now follows the required subscription state: enabled → supported, unavailable → unsupported, and unconfirmed/malformed → unknown.
+- Added regression coverage for all three states and malformed provider status. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Reject stale idempotency archive status snapshots
+
+- Archive verification now checks each live keyed record's status and update timestamp as well as immutable identity. A checksum-valid export captured before a pending→running/terminal transition can no longer be accepted as current or bootstrapped over a newer journal state.
+- Added regression coverage proving stale exports are incomplete while a fresh export verifies. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Make startup archive synchronization self-healing
+
+- Configured idempotency archives are now reconciled on every startup when the active journal contains keyed invocations, even if no pending/running records remain. This retries a previously failed archive write after the journal-side recovery commit, avoiding a permanently stale archive.
+- Added a failure-injection regression test: first synchronization fails after the journal is recovered, and a subsequent startup repairs the archive and restores keyed lookup. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Synchronize idempotency archive during startup recovery
+
+- Startup reconciliation now refreshes the configured external idempotency archive after marking pending/running invocations interrupted. Previously, a crash-recovery status change could leave the archive stale and cause subsequent keyed lookups to fail closed indefinitely.
+- Added regression coverage for archive bootstrap, startup reconciliation, and post-recovery keyed lookup. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Keep shutdown cancellation journal I/O outside scheduler lock
+
+- Shutdown now marks queued cancellations as finalizing under the condition, persists each cancellation outside the lock, and only then publishes the cancelled status and finish time. This keeps queue snapshots responsive during slow journal storage and aligns shutdown with the normal cancellation boundary.
+- Added a regression test that verifies the scheduler lock is available during journal I/O and terminal metadata is withheld until commit. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Serialize pending cancellation with durable journal state
+
+- Pending-job cancellation now claims a finalizing state under the scheduler lock, performs the journal write outside the lock, and only then publishes the cancelled terminal state and finish timestamp.
+- Duplicate cancellation is rejected during finalization; journal failures still mark durable scheduling degraded. Added a blocking-journal regression test. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Count finalizing invocations against action concurrency limits
+
+- Action-wide concurrency accounting now includes invocations in terminal journal finalization. Concurrent submissions can no longer start during the gap between execution completion and durable terminal publication.
+- Added a regression test that blocks the first terminal journal write and verifies a second concurrent invocation waits. The test fixture avoids a submit/worker scheduling race. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Serialize native action terminal journal transitions
+
+- Added an explicit finalizing boundary: terminal state and finish time are published only after the terminal journal write completes. Cancellation is rejected once this boundary begins, preventing memory/journal disagreement.
+- Queue snapshots and active-action checks include finalizing jobs. Added a blocking-journal regression test. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Make terminal queue snapshots internally consistent
+
+- Publish a job's terminal timestamp under the scheduler condition alongside removal from the running set. Readers can no longer observe a terminal status with incomplete finalization metadata.
+- Added a focused queue snapshot regression test. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Freeze queued native action context values
+
+- Queue admission now snapshots argument and variable values into independent scopes. Caller mutations made after submission can no longer alter the queued invocation's inputs.
+- Extended regression coverage to mutate nested arguments and variables while jobs are paused. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Tighten native action context validation
+
+- Reject invalid caller execution contexts with a stable validation error before queue preparation; also corrected a malformed lifecycle rollback comment.
+- Added focused regression coverage. Tests not executed in this remote editing session.
+
+## 2026-12-28 — Isolate native action invocation contexts
+
+- Queued actions now receive child argument/variable scopes and private metadata instead of mutating/reusing the caller's context; this prevents concurrent submissions from sharing invocation callbacks and state.
+- Added a focused regression test for two queued submissions using the same caller context. Tests not executed (remote GitHub-only editing session).
+
+## 2026-12-28 — Surface safe Commands & Redeems recovery in dashboard
+
+- Added a dedicated dashboard section for eligible pre-delivery failures, reusing the existing guarded safe-retry flow and explaining that the underlying issue should be repaired before retrying.
+- Tests not executed; remote GitHub editing only.
+
+## 2026-12-28 — Surface unsupported Twitch EventSub notifications
+
+- Unknown notification types remain safely ignored for forward compatibility, but the runtime now exposes a bounded count and last-seen type in diagnostics without retaining event payloads.
+- Added a focused regression confirming unsupported payload content is not retained. Tests not executed.
+
+## 2026-12-28 — Validate EventSub notification subscription metadata
+
+- The frame parser now rejects malformed subscription type/version metadata before dispatch, preventing unhashable or invalid values from escaping the protocol boundary and disrupting the WebSocket worker.
+- Added malformed-metadata regressions and updated the shared notification fixture to include Twitch's required subscription version. Tests not executed.
+
+## 2026-12-28 — Enforce Twitch Guest Star event-specific payloads
+
+- Guest update notifications now require a guest identity, slot and state; session begin/end notifications reject guest-slot fields.
+- Settings updates reject non-null session/guest lifecycle details instead of silently mixing configuration and live session state.
+- Added focused event-shape regressions; tests not executed.
+
+## 2026-12-28 — Enforce Twitch Shared Chat end payload shape
+
+- Shared Chat end notifications now reject active participant snapshots; begin/update remain the only lifecycle events carrying the participant list.
+- Added a focused mixed-lifecycle regression test. Tests not executed.
+
+## 2026-12-28 — Enforce Twitch shoutout event payload boundaries
+
+- Sent shoutouts now reject received-sender fields; received shoutouts reject sent-shoutout participant and cooldown fields.
+- Sent-shoutout cooldown timestamps must not precede the shoutout start.
+- Added focused regression tests; tests not executed.
+
+## 2026-12-28 — Enforce Twitch AutoMod hold/decision payload boundaries
+
+- AutoMod hold events now reject decision-only status, and decision events reject hold-only timestamp/severity/category fields.
+- Hold timestamps are checked against EventSub delivery time so a notification cannot predate the held message.
+- Added focused regression tests; tests not executed.
+
+## 2026-12-28 — Enforce Twitch Hype Train end-event shape
+
+- Hype Train end notifications now require ended_at; begin/progress notifications reject terminal end timestamps.
+- Added focused lifecycle regression coverage. Tests added, not executed.
+
+## 2026-12-28 — Enforce Twitch charity campaign lifecycle shape
+
+- Charity campaign start/progress events now reject terminal stop timestamps; only stop notifications may carry stopped_at.
+- Added focused lifecycle regression coverage. Tests added, not executed.
+
+## 2026-12-28 — Enforce Twitch poll lifecycle payload shape
+
+- Poll begin/progress events now reject end-only timestamps and winning-choice data rather than silently accepting contradictory terminal fields.
+- Added focused active-poll lifecycle regressions. Tests added, not executed.
+
+## 2026-12-28 — Enforce Twitch prediction lifecycle payload shape
+
+- Prediction begin/progress events now reject lock/end-only fields, and lock events reject end-only details. This prevents contradictory future-state data from reaching native dispatch while preserving lock/end event payloads.
+- Added focused lifecycle-shape regressions. Tests added, not executed.
+
+## 2026-12-28 — Enforce Twitch goal lifecycle timestamp shape
+
+- Goal begin/progress notifications now reject an end timestamp; only goal-end events may carry `ended_at`. This prevents contradictory lifecycle payloads from entering native dispatch. Added begin/progress regressions. Tests added, not executed.
+
+## 2026-12-28 — Validate Twitch stream marker URL authority
+
+- Stream marker URLs now reject embedded credentials, nonstandard ports, fragments and malformed authorities instead of accepting any string beginning with `https://`. Added hostile-URL regression cases and retained the normal Twitch video URL path. Tests added, not executed.
+
+## 2026-12-28 — Enforce Twitch stream lifecycle schema boundaries
+
+- Offline stream notifications now reject online-only started_at and stream type fields rather than silently accepting a mixed lifecycle payload.
+- Added regression coverage for both mismatched fields. Tests added, not executed.
+
+## 2026-12-28 — Unify Twitch chat timestamp validation
+
+- Chat-message notifications now use the shared strict RFC3339 validator when provider metadata includes a message timestamp. Invalid compact/extension formats are rejected instead of being forwarded to triggers.
+- Added a focused malformed metadata timestamp regression. Test added, not executed.
+
+## 2026-12-28 — Unify Twitch cheer timestamp validation
+
+- Routed native cheer notification timestamps through the shared strict RFC3339 validator, removing a permissive parsing path that accepted compact ISO timestamps.
+- Added a malformed timestamp regression. Test added, not executed.
+
+## 2026-12-28 — Enforce strict RFC3339 follow timestamps
+
+- Replaced permissive follow-event timestamp parsing with the shared strict EventSub timestamp validator. Compact dates, missing timezones, invalid calendar dates and space-separated timestamps are rejected before dispatch.
+- Added focused malformed-timestamp regressions. Tests added, not executed.
+
+## 2026-12-28 — Enforce Twitch ban event chronology
+
+- Ban notification timestamps must not precede the actual ban start timestamp. The check compares timezone-aware parsed values and applies to permanent and temporary bans.
+- Added a regression for a notification timestamp earlier than the ban start. Tests added, not executed.
+
+## 2026-12-28 — Reject invalid Twitch timeout windows
+
+- Temporary ban notifications now require the end timestamp to be strictly later than the ban start, comparing parsed timezone-aware timestamps rather than raw strings.
+- Added regression coverage for equal, earlier, and offset-equivalent end times. Tests added, not executed.
+
+## 2026-12-28 — Bind AutoMod notifications to the configured moderator identity
+
+- EventSub AutoMod notifications are now checked against both the configured broadcaster and the bot/moderator identity before normalization. This prevents a valid-looking event for another moderator in the same channel from entering the runtime dispatch path.
+- Added a regression for mismatched moderator identity; tests added, not executed.
+
+## 2026-12-28 — Keep opaque Streamer.bot identities out of text redaction
+
+- Command resource IDs and viewer IDs now bypass URL/email redaction after strict identity validation. Previously, a syntactically valid opaque ID resembling a URL or email address could be rewritten before profile correlation or cooldown accounting.
+- Added regressions for domain-, email- and URL-shaped root and viewer IDs. Tests added, not executed.
+
+## 2026-12-28 — Preserve opaque Streamer.bot command and viewer identities
+
+- Native command event validation now rejects whitespace in provider command resource IDs and viewer IDs instead of silently trimming/collapsing it. This prevents malformed identity values from being normalized into a different saved command profile or viewer cooldown bucket; ordinary display/message whitespace normalization is unchanged.
+- Added focused regressions for leading, trailing, embedded and tab whitespace in both identity fields. Tests added, not executed.
+
+## 2026-12-28 — Expire stale command/redeem rate entries after clock rollback
+
+- DispatchGate now prunes every expired rate-window entry rather than assuming deque timestamps are ordered. A backwards clock adjustment can no longer leave stale entries trapped behind a future-dated head and cause false rate-limit denials.
+- Added a regression covering a forward timestamp, rollback, and subsequent expiry. Test added; execution pending in the connector-only workflow.
+
+## 2026-12-28 — Commit redemption rotation only after durable checkpoint
+
+- Fixed a reconciliation reservation ordering gap: the in-memory per-reward cursor is now published only after the durable checkpoint write succeeds.
+- A storage failure while reserving a batch therefore leaves the in-memory cursor unchanged and cannot skip work on the next attempt.
+- Added a focused regression test for checkpoint-write failure. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Isolate Twitch reconciliation health snapshots
+
+- Changed the redemption reconciliation health accessor to return a deep copy of its nested result payload.
+- Dashboard/API consumers can no longer mutate worker-owned recovery issue lists or nested recovery counters through a shallow snapshot.
+- Added a regression test that mutates a returned snapshot and verifies internal health remains unchanged. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Preserve last successful redemption recovery timestamp
+
+- Redemption reconciliation health no longer advances `last_successful_run` when the Helix scan completes but EventSub overflow or pending-delivery recovery remains partial or failed.
+- The previous successful timestamp is preserved until the entire supervised recovery cycle completes without recovery issues.
+- Updated the partial-recovery regression to assert that a prior success timestamp is retained. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Keep EventSub diagnostics available during clock failure
+
+- Guarded the diagnostics time sample against exceptions, booleans and non-finite values.
+- Retry countdowns are now reported as unknown when the monotonic timebase is unavailable, rather than failing the entire diagnostics request or inventing a misleading countdown.
+- Added an explicit retry-scheduler `clock_available` signal and regression coverage. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Avoid redundant EventSub retry clock reads
+
+- Notification retry deadlines now reuse the already captured monotonic loop timestamp rather than calling the injected clock again after consumer callback work.
+- This prevents a redundant clock failure from terminating the WebSocket reader after retry processing and keeps the retry delay anchored to the scheduler's current turn.
+- Added a deterministic finite-clock regression test. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Keep EventSub delivery recovery independent of telemetry clock
+
+- Retry progress timestamps now tolerate invalid, non-finite or failing injected clocks; telemetry records a null timestamp rather than aborting delivery recovery.
+- Successful admission reuses the validated per-attempt timestamp, avoiding a second clock call after the consumer has accepted the event.
+- Added a regression test proving queued events still reach the consumer when telemetry timekeeping fails. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Correct terminal EventSub retry outcome telemetry
+
+- Fixed retry telemetry so callback exceptions are recorded as the explicit terminal `callback_error` outcome instead of leaving a stale `idle` or `backpressured` status.
+- Preserved the at-most-once policy for ambiguous callback exceptions: the pending item is removed and deduplicated rather than retried.
+- Added a regression test asserting the terminal outcome, queue removal and single callback invocation. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — EventSub pending-admission recovery telemetry
+
+- Added bounded counters and monotonic timestamps for local retry attempts and successful admissions, plus a small allowlisted last-outcome field (idle, backpressured, admitted or callback error).
+- Operators can now distinguish a queue that is merely pending from one whose retry loop is actively making progress, without exposing event payloads or delivery IDs.
+- Added a focused backpressure-to-recovery diagnostics test. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Surface pending EventSub notification admissions
+
+- Connected EventSub health now reports a degraded state while notification admissions remain queued, instead of appearing healthy when callback admission is still backpressured.
+- Operator guidance points to consumer backpressure and the supervised retry queue; the exact delivery identifiers and payloads remain private.
+- Added a focused health regression test. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Correct EventSub storage diagnostics snapshot
+
+- Corrected the earlier incomplete diagnostics repair: storage health is now read from the actual persistence fields while holding their owning status lock, rather than unpacking an undefined mapping.
+- Notification counters remain captured under the notification lock, avoiding cross-lock reads of persistence state.
+- The existing diagnostics regression now exercises the previously broken path and asserts storage health fields. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Fix EventSub notification diagnostics snapshot
+
+- Fixed a runtime NameError in notification diagnostics: storage fields were accidentally copied from an undefined local mapping.
+- Snapshot storage status, error, failure count and dirty state under their owning status lock, then merge that safe snapshot into notification metrics.
+- Extended the existing deduplication diagnostics test to exercise storage health fields. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — EventSub notification admission retry backoff
+
+- Replaced per-reader-turn retries of explicitly rejected notification callbacks with a bounded 1–30 second exponential retry cadence.
+- Successful progress resets the cadence; a still-pending queue with no admissions backs off to reduce pressure on an overloaded runtime while preserving keepalive and subscription scheduling.
+- Added deterministic reader-loop regression coverage. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Strict pending EventSub delivery recovery accounting
+
+- The supervised reconciliation worker now treats missing, boolean, negative or malformed pending/retried counters as a failed recovery result instead of silently reporting healthy.
+- A delivery batch is healthy only when it returns an allowlisted completion reason, valid non-negative integer counters and zero remaining pending admissions.
+- Added a focused regression test for malformed negative backlog accounting. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Final Twitch history flush on shutdown
+
+- Fixed a shutdown durability gap: the final persistence attempt now bypasses the normal five-second retry backoff, so a transient write failure shortly before shutdown does not suppress the last flush.
+- Normal runtime writes retain the bounded retry cadence; only the explicit final shutdown flush is forced.
+- Added a focused regression test covering a failed write followed by successful forced flush. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Twitch recovery-history retry visibility
+
+- Exposed whether durable history is dirty and awaiting its bounded automatic retry, plus a capped write-failure count.
+- Dashboard distinguishes synchronized storage from unsaved changes and shows when a retry is pending, allowing operators to verify recovery after a later successful write.
+- Kept filesystem paths and raw storage error details private; added adapter regression coverage and refreshed dashboard asset version. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Recovery-history storage health
+
+- Runtime health now surfaces whether durable EventSub recovery history is unconfigured, ready, healthy or degraded.
+- Dashboard exposes persistence health independently from subscription retry state; storage error strings and filesystem paths are deliberately excluded.
+- Added focused adapter regression coverage and refreshed the dashboard asset version. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Durable Twitch subscription recovery history
+
+- Extended the existing atomic EventSub history document to persist required-chat recovery attempts as well as optional per-event recovery history.
+- Rehydrates required-chat history on startup; optional recovery records now accept the blocked outcome already emitted by the scheduler instead of invalidating the entire history document.
+- Recovery records are persisted immediately after updates, within the existing bounded/atomic storage path. Added restart regression coverage. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Per-event Twitch recovery diagnostics
+
+- Runtime health now includes a bounded per-family/event-type recovery view with current retry status, attempt count and latest outcome/timing.
+- Dashboard renders each affected EventSub contract separately so recurring failures can be isolated instead of hidden in aggregate counters.
+- Added focused adapter regression coverage and refreshed dashboard asset version. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Twitch recovery attempt timing
+
+- Runtime health now includes the latest required-chat and optional-subscription recovery outcome with a validated wall-clock timestamp and attempt duration.
+- Dashboard renders local attempt time and duration, while treating malformed, non-finite, negative or overlong values as unknown. Raw error details remain excluded.
+- Added focused regression coverage for valid and malformed timing data; refreshed dashboard asset version. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Twitch recovery outcomes in dashboard health
+
+- Added bounded summaries of optional subscription retry states (running, blocked, exhausted, etc.), recent recovered/failed/blocked outcomes and the last required-chat recovery outcome.
+- Dashboard now exposes these operational results alongside unavailable and queued counts, making retry activity distinguishable from completion/failure without exposing provider error strings or raw event history.
+- Added adapter summary regression coverage and refreshed the dashboard asset version. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Twitch recovery action completion refresh
+
+- A successful manual EventSub subscription retry now forces a fresh runtime-health read so operators see updated unavailable/queued counts and subscription state without waiting for the normal dashboard polling cycle.
+- Forced refreshes requested during an in-flight health read are coalesced and run immediately after that read completes, preserving the existing single-request guard and polling throttle.
+- Updated the dashboard asset version. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Twitch recovery controls reflect actual subscription state
+
+- Runtime health now exposes a small, allowlisted subscription recovery summary: required chat state, count of unavailable optional subscriptions, queued optional retries and required-chat retry state. Raw provider error/reason strings are not forwarded.
+- Dashboard renders only the recovery actions that are currently applicable; it no longer offers manual retry buttons when no matching subscription is unavailable.
+- Added focused adapter health coverage and bumped the dashboard asset version. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Twitch dashboard subscription recovery controls
+
+- Fixed the dashboard health validator dropping the newly added recovery summary before rendering, so degraded-state details now actually reach the UI.
+- Added operator controls to schedule recovery for all unavailable optional subscriptions or the required chat subscription using the existing authenticated EventSub retry endpoint. Controls validate the bounded response, prevent duplicate clicks and report session/readiness conflicts without exposing provider payloads.
+- Bumped the dashboard asset version to refresh cached clients. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Twitch recovery dashboard detail
+
+- Extended the compact native Twitch health contract with a bounded recovery summary: worker state, allowlisted recovery issue categories, last successful Helix scan, next scheduled attempt and consecutive failures.
+- Dashboard now surfaces those details and an explicit degraded-state notice, rather than hiding partial recovery inside the generic last-result message. Added adapter contract coverage. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Twitch recovery health reflects partial work
+
+- Redemption reconciliation no longer reports a fully healthy cycle merely because the authoritative Helix scan succeeded. Partial/failed overflow recovery, unavailable recovery diagnostics, or a remaining EventSub admission backlog now mark the worker degraded, increment its consecutive failure counter and apply bounded exponential backoff.
+- Keeps Helix's successful timestamp distinct from overall recovery health, and emits a degraded status event with explicit recovery issue keys. Updated focused worker tests. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Dashboard safe-recovery workflow
+
+- Added an authenticated read-only endpoint exposing only currently eligible, unexpired pre-delivery recovery candidates (bounded to 100). Candidate metadata omits event context and profile payload.
+- Dashboard now lists eligible command/redeem deliveries with expiry and a one-click retry action. Requests submit only the provider event identity and rely on the server-held one-shot grant, normal validation and durable dedupe reacquisition.
+- Added focused service coverage for candidate exposure and bounds. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Authenticated safe-dispatch recovery endpoint
+
+- Added `POST /api/v1/commands-redeems/retry-safe-delivery`, protected by the existing authenticated, same-origin mutation pipeline. It accepts only a provider event identity; profile and normalized context are retained internally from the original validated queue envelope and are never supplied by the browser.
+- One-shot recovery continues through normal validation and durable dedupe reacquisition. The endpoint records a minimal audit event and returns conflict when no safe grant exists. Added focused retained-context regression coverage. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — One-shot operator recovery for safe dispatch failures
+
+- Added `retry_safe_delivery()` for an explicitly authorized re-admission after a delivery failed before the handler boundary. Grants are in-memory, one-shot, expire after ten minutes, are bounded to 512 entries, and are bound to the original profile identity.
+- Recovery always goes through normal profile/context validation and durable dedupe claim acquisition. No grant is issued if durable claim release fails; ambiguous handler failures remain ineligible.
+- Added focused tests for successful recovery, one-shot consumption and rejection of ambiguous failures. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Dispatch retry-safety classification
+
+- Per-profile dispatch diagnostics now classify outcomes as `safe_after_repair`, `manual_review` or `not_applicable`. Only known pre-delivery random-value storage failures qualify for retry after repair; uncertain provider-side effects remain manual-review-only to avoid duplicate messages or actions.
+- Dashboard profile cards display the classification and matching guidance. Added focused regression coverage. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Actionable per-profile Commands & Redeems diagnostics
+
+- Extended the dashboard's Commands & Redeems health panel to show the eight most recently active profiles with kind, profile ID, last outcome, failure count and the dispatch service's recovery guidance. Entries are validated and rendered exclusively through text nodes; raw event payloads remain unavailable to the UI.
+- Bumped the static module cache key. Frontend tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Dashboard Commands & Redeems worker health
+
+- Added a read-only dashboard panel for the command/redeem dispatch service using the existing runtime snapshot. It exposes worker state/count, queue depth/capacity/drop count, worker errors, tracked profile count and history/dedupe persistence health without displaying profile identifiers or event payloads.
+- Added throttled refresh and bounded schema validation with text-only DOM rendering. Frontend tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Dashboard native Twitch runtime health panel
+
+- Added a read-only dashboard panel backed by the unified runtime snapshot. It surfaces EventSub connection state, redemption worker state/failures, admission/rejection/callback counters, pending notifications, overflow and delivery-storage status. The panel validates its input and renders values through text nodes; it does not expose raw event payloads or internal recovery details.
+- Wired a throttled refresh into the dashboard and updated the static asset cache key. Frontend tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Publish unified Twitch health through runtime snapshots
+
+- Headless runtime snapshots now consume the native Twitch adapter's combined `runtime_health()` contract, exposing EventSub transport, notification admission and redemption reconciliation together for dashboard/diagnostics consumers. Older adapters retain a transport-only fallback; failures remain sanitized.
+- Updated focused runtime snapshot tests for the unified schema and fallback error behavior. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Unified Twitch runtime health snapshot
+
+- Added `runtime_health()` to combine EventSub transport diagnostics, supervised redemption reconciliation state, and bounded notification-admission counters in one operator-facing snapshot. Per-event overflow counters are bounded and malformed metric values are omitted; raw notification payloads and pagination cursors are never exposed.
+- Added focused coverage for combined health and metric sanitization. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Keep Twitch delivery recovery running during Helix outages
+
+- Reordered the supervised cycle so EventSub overflow repair and pending-notification retries run before the Helix redemption reconciliation. A temporary Helix API failure therefore no longer starves independent local EventSub recovery; failure health now retains the recovery results for diagnosis.
+- Added a regression test covering both recovery passes during a failed Helix reconciliation. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Isolate supervised Twitch recovery channels
+
+- Separated EventSub overflow-history repair and retained-notification retries from the authoritative Helix redemption reconciliation result. Each bounded recovery pass now runs even if the other fails; its error is recorded in health diagnostics without incorrectly marking a successful reconciliation as degraded.
+- Added regression coverage for recovery failure isolation and diagnostic reporting. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Supervise retained EventSub delivery recovery
+
+- The native Twitch redemption reconciliation worker now also drains one bounded batch of locally retained EventSub notification admissions per successful cycle. Retry remains on the supervised worker rather than the WebSocket callback thread, and the batch result is exposed in reconciliation health for visibility into retried and still-pending deliveries.
+- Added focused coverage that both overflow history recovery and pending-delivery recovery run in the supervised cycle. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Gate native command subscriptions against live command discovery
+
+- The live Streamer.bot adapter now adds Command.Triggered only when GetCommands is also available and an enabled command profile matches a currently discovered provider command identity. Deleted/stale drafts no longer keep an unnecessary command event subscription active; unavailable or malformed command catalogs fail closed while preserving configured subscriptions.
+- Added focused planner regressions for matching live identities, stale profiles, and unavailable/malformed command catalogs. Tests not executed in this remote-only workflow.
+
+## 2026-12-28 — Enforce complete Twitch AutoMod participant identity
+
+- AutoMod hold/update mapping now rejects empty or missing user, moderator and message IDs, empty held text, and malformed optional participant names/logins before runtime dispatch. Added focused identity-validation regressions; tests not executed in this remote-only workflow.
+
+## 2026-12-28 — Validate Twitch chat notification payloads
+
+- Native chat-notification mapping now validates broadcaster and non-anonymous chatter identities, anonymous-chatter semantics, badge/notice-data collection shapes, optional message shape, and shared-chat source broadcaster identity before dispatch. Added focused mapping regressions; tests not executed in this remote-only workflow.
+
+## 2026-12-28 — Validate held Twitch chat message identity and moderation decisions
+
+- The native event adapter now requires complete broadcaster/viewer/message identity and textual message content before exposing held-message events. Moderation-update events accept only Twitch's approved/denied decisions, preventing incomplete or invented states from reaching runtime triggers. Added focused mapping regressions; tests not executed in this remote-only workflow.
+
+## 2026-12-28 — Preserve structured command identities during link redaction
+
+- Restricted bare-domain/path redaction to free-text command messages and viewer display names. Structured command labels and resource/user identifiers are preserved, preventing dotted but valid labels or IDs from being rewritten and breaking profile resolution. Added a focused regression; tests not executed in this remote-only workflow.
+
+## 2026-12-28 — Redact bare-domain links in Streamer.bot command events
+
+- Aligned the strict `Command.Triggered` input adapter with the shared dispatch sanitizer: bare domains and domain paths are now redacted before entering command context, while email addresses remain classified as contact data rather than links. Added focused regression coverage; tests not executed in this remote-only workflow.
+
+## 2026-12-28 — Suppress duplicate EventSub deliveries after ambiguous callback failures
+
+- Centralized terminal delivery bookkeeping and now persist deduplication identity when a consumer callback raises, both on first delivery and during retry. Since an exception may occur after partial side effects, a later provider duplicate no longer re-invokes the consumer. Explicit `False` rejections remain retryable.
+- Extended the focused retry regression to assert both live delivery-ID and durable fingerprint deduplication. Test added, not executed in this remote-only workflow.
+
+## 2026-12-28 — Validate durable EventSub retry envelopes at startup
+
+- The history loader now validates every pending retry envelope before mutating live state. Malformed or unknown typed-event envelopes mark the persisted document degraded immediately instead of surviving startup and being silently dropped only when a retry callback runs; legacy mapping records remain compatible.
+- Added a restart-loader regression for incomplete normalized-event envelopes. Test added, not executed in this remote-only workflow.
+
+## 2026-12-28 — Synchronize EventSub persistence diagnostics
+
+- Fixed a lock-ownership race in notification diagnostics: connection-history storage health is now copied while holding the status lock that owns those fields, then combined with notification counters under their own lock.
+- Added a focused regression test covering degraded storage state, error code, failure count, and pending-write status.
+- Test execution remains pending in this remote-only workflow.
+
+## 2026-12-28 — Fix action palette parity regression matcher
+
+- Corrected the palette parity test's regular expression so it matches whitespace between the HTML option tag and its value attribute. The prior escaped pattern matched a literal backslash and would not discover real palette options. Test execution is pending.
+
+## 2026-12-28 — Correct EventSub recovery fixture fingerprint
+
+- Updated the pending-delivery restart fixture to use the SHA-256 digest of its delivery ID, matching the production history-loader integrity contract. This prevents a false degraded-state result in the recovery test. Focused test execution remains pending.
+
+## 2026-12-28 — Repair EventSub recovery test fixture
+
+- Fixed a malformed indentation block in the pending-delivery restart regression test and initialized the bounded overflow-diagnostic fields used by the current loader. This restores test-module parseability and keeps the fixture aligned with the runtime state shape. Focused test execution is pending.
+
+## 2026-12-28 — Expose membership group membership check in the editor
+
+- Added the already-implemented `membership.group.contains` action to the native action palette. The editor already loads application-owned groups and checks the verified invoking viewer identity; this closes the discoverability gap. Added focused regression coverage, including a palette-to-definition parity guard that excludes only structural Switch branch nodes; tests not executed.
+
+## 2026-12-28 — Share command/redeem profiles with the headless runtime\n\n- The dashboard and headless runtime previously constructed separate ProfileStore instances for the same JSON file. Runtime now accepts the dashboard-owned store and `get_runtime()` injects it, keeping profile edits and live dispatch reads on one in-process store. Added a focused identity regression test; tests not executed.\n\n## 2026-12-28 — Share application-owned action stores with the runtime\n\n- NativeActionService now accepts the runtime-owned membership-group and subscriber-counter stores. HeadlessRuntime injects the same instances used by the dashboard and trigger callbacks, preventing native actions and management APIs from reading/writing separate persistence files. Added an identity regression test; tests not executed.\n\n## 2026-12-28 — Correct While-loop iteration-limit comparison
+
+- Fixed the post-budget condition recheck to use the same strict type comparison and case-insensitive text normalization as normal loop iterations. A loop whose condition remains true after its final permitted iteration now reliably reports the iteration-limit failure instead of silently completing. Added focused regression tests; tests not executed.
+
+## 2026-12-28 — EventSub pending delivery overwrite protection
+
+- Pending queue insertion now refuses a delivery key that is already queued, preserving the original event/fingerprint pair instead of silently replacing unadmitted work. Rejected duplicate insertions increment overflow diagnostics. Added regression coverage; tests not executed.
+
+## 2026-12-28 — EventSub pending delivery identity validation
+
+- Pending queue insertion now validates the delivery key and verifies its SHA-256 fingerprint before accepting a retry record. Invalid identity pairs fail closed and increment overflow diagnostics rather than poisoning in-memory state or producing a history file that startup would reject. Updated fixtures and added regression coverage; tests not executed.
+
+## 2026-12-28 — Persisted EventSub fingerprint integrity
+
+- Startup history loading now verifies that every pending delivery fingerprint is the SHA-256 digest of its delivery key. A mismatched key/fingerprint pair invalidates the history document rather than allowing corrupted deduplication state to be restored. Added regression coverage; tests not executed.
+
+## 2026-12-28 — EventSub pending queue ownership
+
+- The pending-admission storage helper now deep-copies accepted event payloads itself, rather than relying on callers to supply an isolated object. Invalid or uncopyable payloads fail closed as queue overflow. Added direct nested-mutation regression coverage; tests not executed.
+
+## 2026-12-28 — EventSub retry snapshot isolation
+
+- Pending retry callbacks now receive a deep copy rather than the queued event object. Explicitly rejected retries therefore preserve the original payload for subsequent attempts even if consumer code mutates its argument. Added repeat-retry regression coverage; tests not executed.
+
+## 2026-12-28 — Immutable pending EventSub delivery snapshots
+
+- Capture a deep copy of each identified normalized notification before handing it to consumer code. If the callback explicitly rejects admission after mutating its input, the retry queue now retains the original event payload and fingerprint association. Added snapshot-isolation regression coverage; tests not executed.
+
+## 2026-12-28 — EventSub persistence clock resilience
+
+- History persistence no longer lets an injected monotonic-clock exception escape its backoff gate or error handler. Clock failure permits a recovery write; if storage also fails, the dirty state is retained with an immediate retry deadline. Added regression coverage; tests not executed.
+
+## 2026-12-28 — EventSub retry metric consistency
+
+- Callback exceptions while retrying queued EventSub admissions now increment both callback-error and rejected counters, matching the initial-delivery path. Added a focused regression test; tests not executed.
+
+## 2026-12-28 — Simplified serialized Twitch event admission
+
+- Removed a redundant nested acquisition of the adapter's reentrant delivery lock. The generic callback now relies on the single outer critical section, keeping all event admission serialized with a simpler lock boundary. Existing regression coverage verifies callback execution occurs while the delivery lock is held; tests not executed.
+
+## 2026-12-28 — Serialized Twitch event admission
+
+- All normalized Twitch events now pass through the adapter's delivery lock, including non-redemption lifecycle/chat events. This prevents those callbacks from interleaving with redemption admission and its durable journal commit. Added focused lock-ownership regression coverage; tests not executed.
+
+## 2026-12-28 — Twitch lifecycle broadcaster fencing
+
+- Native Twitch stream online/offline events now require matching numeric channel/account IDs and, when an adapter is active, a matching adapter account identity. Compatibility lifecycle events retain their existing path. Added regression tests; tests not executed.
+
+## 2026-12-28 — Atomic online/offline lifecycle updates
+
+- Stream online/offline handlers now acquire their timestamp before mutating runtime state. Clock failures leave stream flags, source, detail, timestamp, and revision untouched. Added regression coverage for both lifecycle routes; tests not executed.
+
+## 2026-12-28 — Strict Twitch reconnect generation validation
+
+- Stream reconciliation now accepts only non-negative exact integer connection generations (excluding booleans, floats, strings, and null) before touching credentials or network state. Added fail-closed regression coverage; tests not executed.
+
+## 2026-12-28 — Atomic stream-state reconciliation
+
+- Compute the reconciliation timestamp before acquiring the state lock or mutating stream state. Clock failures now fail closed and preserve the previous state, source, detail, timestamp, and revision. Added regression coverage; tests not executed.
+
+## 2026-12-28 — Validate reconciled Twitch stream snapshots
+
+- Runtime now independently validates the Helix snapshot shape, broadcaster identity, cardinality, and numeric stream ID before changing authoritative stream state. Malformed or cross-channel results fail closed and leave state unknown. Added regression coverage; tests not executed.
+
+## 2026-12-28 — Twitch stream reconciliation identity fence
+
+- Native Helix reconciliation now validates numeric broadcaster IDs before credential access and verifies the active adapter identity matches the requested broadcaster. The committed state is captured under lock before status reporting to avoid a concurrent-state read race. Added regression tests; tests not executed.
+
+## 2026-12-28 — Stream-state lookup transport safety
+
+- Twitch Helix stream-state reconciliation now disables HTTP redirects, preventing an authenticated lookup from silently following an unexpected redirect. Added a focused transport regression test; tests not executed.
+
+## 2026-12-28 — Consistent broadcaster-token policy
+
+- Normalized remaining channel mutation credential checks to printable ASCII, closing the same Unicode-token gap across language, tag, category, branded-content and related Helix mutations. Added regression coverage; tests not executed.
+
+## 2026-12-28 — Branded-content token enforcement
+
+- Corrected the branded-content mutation to consistently reject non-ASCII and control characters in broadcaster tokens before network access. Regression coverage retained/added; tests not executed.
+
+## 2026-12-28 — Branded-content mutation credentials
+
+- Branded-content disclosure updates now enforce the same printable ASCII broadcaster-token policy as other channel mutations. Added pre-request rejection tests for whitespace, controls, and non-ASCII tokens; tests not executed.
+
+## 2026-12-28 — Consistent channel mutation credentials
+
+- Channel language, tag, and category mutations now reject non-ASCII and control characters in broadcaster tokens before sending requests. Added regression tests across all three operations; tests not executed.
+
+## 2026-12-28 — Harden poll creation
+
+- Poll creation now requires printable ASCII broadcaster tokens, matches acknowledgement choices against normalized submitted values, and requires a safe poll ID plus an explicit ACTIVE status. Added regression tests; tests not executed.
+
+## 2026-12-28 — Harden prediction resolution
+
+- Prediction resolution/cancellation now requires safe prediction and outcome IDs and printable ASCII broadcaster tokens; request payloads use the validated IDs directly. Added malformed-input regression coverage; tests not executed.
+
+## 2026-12-28 — Harden prediction creation
+
+- Prediction titles/outcomes now reject control characters and unpaired surrogates, broadcaster tokens require printable ASCII, and returned prediction IDs must match the safe identity format. Added regression tests; tests not executed.
+
+## 2026-12-28 — Validate Twitch clip edit links
+
+- Clip creation now accepts only the exact HTTPS Twitch Clips host and the matching clip-specific `/edit` path, rejecting credentials, alternate hosts, ports, query strings, and fragments. Added regression coverage; tests not executed.
+
+## 2026-12-28 — Validate Twitch stream marker acknowledgements
+
+- Marker creation now validates safe marker IDs, timezone-aware creation timestamps, bounded integer positions, and returned descriptions before exposing an acknowledgement. Ambiguous accepted mutations remain explicitly non-retryable. Added focused regression tests; tests not executed.
+
+## 2026-12-28 — Enforce live stream response semantics
+
+- Twitch Get Streams records must now explicitly identify as `live`; empty or unexpected stream types are rejected instead of being normalized as live. Added focused regression tests; tests not executed.
+
+## 2026-12-28 — Harden Twitch live stream metadata
+
+- Stream lookup now rejects blank required names/category names, empty or duplicate tags, and timestamps with invalid or missing timezone offsets. Added focused regression tests; tests not executed.
+
+## 2026-12-28 — Validate Twitch channel tags and classifications
+
+- Channel metadata parsing now rejects empty/whitespace-only tags, duplicate tags, and blank content-classification IDs/names. Added focused regression tests; tests not executed.
+
+## 2026-12-28 — Tighten Twitch channel metadata identity
+
+- Channel metadata now rejects whitespace-only broadcaster names and category names even when the fields are technically non-empty. Added direct model and Helix response regression tests; tests not executed.
+
+## 2026-12-28 — Validate Twitch schedule chronology and pagination
+
+- Schedule parsing now rejects non-increasing segment and vacation windows, partial vacation windows, malformed response cursors, and broadcaster tokens containing whitespace/control characters. Timestamp parsing consistently requires timezone-aware values. Added focused regression coverage; tests not executed.
+
+## 2026-12-28 — Harden Twitch creator goals response validation
+
+- Creator goal records now require bounded integer progress values, safe text and IDs, and timezone-aware creation timestamps. Broadcaster tokens reject whitespace/control characters before network access. Added focused malformed-record and token tests; tests not executed.
+
+## 2026-12-28 — Validate optional Channel Points reward runtime fields
+
+- Helix reward reads now validate nullable current-stream redemption counts and timezone-aware cooldown expiry timestamps rather than passing untrusted API values through. Added focused malformed-field and valid-null/UTC coverage; tests not executed.
+
+## 2026-12-28 — Keep Helix token test doubles aligned with stale-token fencing
+
+- Updated the Helix fake token provider to accept and record the rejected token passed by production's conditional invalidation API. This preserves test fidelity for delayed 401 responses without weakening the stale-token protection contract. Tests not executed.
+
+## 2026-12-28 — Fail closed on invalid Twitch token cache clocks
+
+- Validate the monotonic cache clock before reusing or requesting an app token. Exceptions, booleans, non-numeric values and non-finite timestamps now produce a sanitized token error before network activity. Added focused clock regressions; tests not executed.
+
+## 2026-12-28 — Anchor Twitch app-token expiry to acquisition start
+
+- Reuse the already-sampled monotonic timestamp when caching a newly issued app token. This avoids a second injected-clock failure after a successful token response and conservatively accounts for request latency. Added a focused clock-call regression; tests not executed.
+
+## 2026-12-28 — Prevent transient required-chat retries from racing shutdown
+
+- Required-chat recovery now rechecks the stop signal under the status lock immediately before publishing a transient failure and retry deadline. If shutdown won the race, the claim is released as stopped, prior health is preserved, and no retry history is emitted. Added focused regression coverage; tests not executed.
+
+## 2026-12-28 — Preserve shutdown precedence in required-chat recovery
+
+- Required-chat recovery now treats a shutdown request as authoritative when an in-flight provider call returns an authentication error late. It releases the retry claim as stopped and avoids overwriting the existing subscription health with a stale authorization failure. Added a focused race regression test; tests not executed.
+
+## 2026-12-28 — Keep optional EventSub authorization recovery diagnosable when clocks fail
+
+- Optional-contract authorization failures now publish blocked retry state and recovery history using the scheduler's already-validated timestamp, without making additional injected-clock calls while holding the status lock. This prevents a secondary clock exception from masking the terminal auth error or leaving claimed contracts stuck as running. Added a focused regression test; tests not executed.
+
+## 2026-12-28 — Make authorization-revocation shutdown atomic
+
+- Held the session ownership lock across the successful authorization-revocation state publication and stop request, closing a race where replacement-session initialization could otherwise be stopped by the retiring generation. Added a focused lock-boundary regression test; tests not executed.
+
+## 2026-12-28 — Fence retiring EventSub revocations during reconnect handoff
+
+- Revocations received from the retiring WebSocket are now ignored once a replacement session owns the client, preventing stale authorization revocations from stopping the new worker or corrupting its subscription health. Added stale/current-session regression coverage; tests not executed.
+
+## 2026-12-28 — Match the Commands & Redeems history route exactly
+
+- Tightened the history GET route to match the parsed URL path exactly rather than accepting arbitrary suffixes such as `/history-extra`. Added a focused route contract regression; tests not executed.
+
+## 2026-12-28 — Make dispatch-history CSV exports complete and snapshot-consistent
+
+- History exports now page through retained records in bounded batches instead of relying on one maximum-size API response. The export aborts if the history revision or matching count changes between pages, or if pagination stops before all matching records are retrieved. Added focused UI contract coverage; tests not executed.
+
+## 2026-12-28 — Correct inspection clock failure contract
+
+- Fixed the command/redeem eligibility inspection path to return its documented two-item `(accepted, reason)` result when the injected clock fails. The prior defensive catch incorrectly returned a three-item reservation tuple, breaking API callers. Existing regression coverage already asserts the correct shape; tests not executed.
+
+## 2026-12-28 — Fail closed when the dispatch clock is unavailable
+
+- Native command/redeem reservation and inspection now convert clock-provider exceptions into the stable `invalid_policy` rejection. This prevents a broken injected clock from escaping provider callbacks or terminating worker dispatch. Added reserve/inspect/evaluate/dispatch regression coverage; tests not executed.
+
+## 2026-12-28 — Reject oversized dispatch timestamps safely
+
+- Centralized finite timestamp validation for the native command/redeem gate. Oversized integer timestamps now fail closed as `invalid_policy` rather than leaking `OverflowError` from numeric conversion. Added reserve/inspect/evaluate/dispatch regression coverage; tests not executed.
+
+## 2026-12-28 — Isolate command/redeem callback context
+
+- Permission resolvers and dispatch handlers now receive shallow context copies. Callback mutation can no longer rewrite the caller's top-level event fields or change which user identity is charged to per-user cooldown. Added resolver/handler mutation regression tests; tests not executed.
+
+## 2026-12-28 — Add transactional command/redeem handler dispatch
+
+- Added DispatchGate.dispatch() to reserve capacity, execute handlers outside the lock, commit cooldown/rate accounting only on success, and release reservations on handler exceptions. Provider exception details are not leaked. Added focused success, rollback, invalid-handler and rejection tests; tests not executed.
+
+## 2026-12-28 — Validate command/redeem dispatch gate capacity
+
+- DispatchGate now validates its clock callback and bounds profile/user state capacities at construction, preventing invalid or unbounded retention settings. Added constructor regression tests; tests not executed.
+
+## 2026-12-28 — Harden command/redeem profile API input types\n\n- ProfileStore get, enable/disable and delete operations now type-check profile kind and state before set membership. Malformed list/dict values return the documented ValueError instead of leaking TypeError through API handlers. Added focused regression coverage; tests not executed.\n\n## 2026-12-27 — Add Twitch cheer display-name filter
+
+- Native cheer triggers now support exact, case-insensitive cheerer display-name matching. Missing/malformed event names and invalid configured names fail closed. Added focused regression coverage; tests not executed.
+
+## 2026-12-27 — Add Twitch shoutout display-name filters
+
+- Native shoutout triggers now support exact, case-insensitive source-channel display-name matching on receive events and target-channel display-name matching on create events. Invalid configuration and missing/malformed event names fail closed. Added focused regression tests; tests not executed.
+
+## 2026-12-27 — Add Twitch raid channel display-name filters
+
+- Native raid triggers now support exact, case-insensitive source and target channel display-name matching alongside ID/login filters. Missing, malformed and invalid configured names fail closed. Added focused regression coverage; tests not executed.
+
+## 2026-12-27 — Add Twitch subscription display-name filtering
+
+- Native subscription triggers now support exact, case-insensitive subscriber display-name matching alongside ID/login filters. Missing or malformed event names and invalid configured names fail closed. Added focused regression tests; tests not executed.
+
+## 2026-12-27 — Add Twitch follow display-name filtering
+
+- Native follow triggers now support exact, case-insensitive follower display-name matching alongside user ID/login filters. Invalid, missing or malformed names fail closed. Added focused matching and rejection regressions; tests not executed.
+
+## 2026-12-27 — Add maximum Twitch charity amount filter
+
+- Native charity campaign/donation triggers now support inclusive `maximum_amount` alongside `minimum_amount`. Thresholds are validated and reversed ranges fail closed. Added donation and campaign regression coverage; tests not executed.
+
+## 2026-12-27 — Add maximum Twitch goal thresholds
+
+- Native goal triggers now support inclusive maximum amount and progress-percentage filters alongside minimum thresholds. Values and paired ranges are validated, and reversed or malformed ranges fail closed. Added boundary and invalid-config regression coverage; tests not executed.
+
+## 2026-12-27 — Add maximum Twitch prediction thresholds
+
+- Native prediction triggers now support inclusive maximum aggregate points/users and per-outcome points/users alongside minimums. Threshold values and paired ranges are validated; malformed or reversed ranges fail closed. Added focused boundary and invalid-config regressions; tests not executed.
+
+## 2026-12-27 — Add maximum Twitch poll vote filters
+
+- Native poll triggers now support inclusive maximum total-vote and per-choice vote thresholds alongside minimums. Bounds are validated, reversed ranges fail closed, and configured choice ranges require valid vote counts. Added focused boundary and invalid-config regressions; tests not executed.
+
+## 2026-12-27 — Correct Twitch moderation timestamp regexes
+
+- Fixed over-escaped raw regular expressions for unban-request ISO timestamps and AutoMod held-at timestamps; valid EventSub timestamps now pass their intended shape checks.
+- Existing AutoMod tests cover valid and malformed held-at values; added unban-request timestamp regressions. Tests not executed.
+
+## 2026-12-27 — Fix unban-request timestamp validation
+
+- Corrected an over-escaped ISO-8601 timestamp pattern that rejected valid Twitch unban-request timestamps.
+- Added regression coverage for accepted ISO timestamps and malformed values. Tests added, not executed.
+
+## 2026-12-27 — Bind Shield Mode actor to moderator identity
+
+- Native Twitch Shield Mode triggers now require the normalized event actor ID to equal the validated EventSub moderator ID, in addition to broadcaster scope and moderator filters.
+- Added regression coverage for mismatched and matching actor identities. Tests added, not executed.
+
+## 2026-12-27 — Add suspicious-user classification set filters
+
+- Native Twitch suspicious-user triggers now support any/all/none matching across the event's classification list, while retaining the existing exact single-classification filter.
+- Added bounded, unique classification-list validation and focused regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Complete Twitch suspicious-user message text filters
+
+- Native `channel.suspicious_user` message triggers now support case-insensitive contains, not-contains, exact, prefix and suffix filters. Configured message filters require a valid bounded message and remain limited to message events.
+- Added focused regression coverage for all filter modes, mismatches, malformed values and update-event rejection. Tests added, not executed.
+
+## 2026-12-27 — Expand Twitch unban request text filters
+
+- Native `channel.unban_request` triggers now support case-insensitive contains, not-contains, exact, prefix and suffix matching for request messages and resolution text. Filters apply only to their corresponding create/resolve event and fail closed for absent or invalid text.
+- Added focused regression coverage for all filter modes and mismatches. Tests added, not executed.
+
+## 2026-12-27 — Complete Twitch ban and unban reason text filters
+
+- Native `channel.ban` and `channel.unban` triggers now support case-insensitive reason contains, not-contains, exact, prefix and suffix filters. Configured filters require a valid bounded reason and compose with existing user, moderator and permanence filters.
+- Added focused regression coverage for all filter modes, mismatches and invalid values. Tests added, not executed.
+
+## 2026-12-27 — Complete Twitch warning message text filters
+
+- Native channel.warning triggers now support case-insensitive message contains, not-contains, exact, prefix and suffix filters, including nested Twitch message text. These filters compose with reason filters and fail closed when message text is absent.
+- Added focused regression coverage for all filter modes, invalid inputs and missing message text. Tests added, not executed.
+
+## 2026-12-27 — Complete Twitch warning reason text filters
+
+- Native `channel.warning` triggers now support case-insensitive reason contains, not-contains, exact, prefix and suffix filters. Configured reason filters fail closed when reason text is missing or invalid.
+- Added focused regression coverage for all filter modes, mismatches and invalid inputs. Tests added, not executed.
+
+## 2026-12-27 — Expand Twitch chat moderation trigger filters
+
+- Native `channel.chat.message_moderation` triggers now support exact, prefix, suffix and negative-contains matching alongside existing contains matching. All filters are case-insensitive, composable and require a valid message body.
+- Added focused regression coverage for matching and rejection cases. Tests added, not executed.
+
+## 2026-12-27 — Complete Twitch AutoMod message filtering
+
+- AutoMod hold/update triggers now enforce exact, prefix, suffix, contains and not-contains message filters consistently; any configured text filter requires a valid message body. Matching is case-insensitive and filter inputs remain bounded.
+- Expanded focused regressions for all five filter modes and negative matches. Tests added, not executed.
+
+## 2026-12-27 — Extend Twitch AutoMod message filters
+
+- Native AutoMod hold/decision triggers now support case-insensitive exact-message, prefix and suffix filters alongside contains matching. Text filters are bounded and fail closed for missing or malformed message text.
+- Added focused trigger-router regressions for positive matching, mismatches and invalid filter values. Tests added, not executed.
+
+- 2026-12-27 — Correct Twitch Guest Star beta contract and add settings events
+- Matched the current Twitch EventSub reference: the four documented Guest Star subscriptions use `beta`; the broadcaster OAuth grant requests `channel:read:guest_star` and is used with the broadcaster as `moderator_user_id`. Settings-update events are subscribed, validated and filterable. Added strict slot-count, boolean and layout validation.
+- Added focused regression coverage; tests not executed.
+
+- 2026-12-27 — Add native Twitch Guest Star EventSub support
+- Added broadcaster-authorized subscriptions for Guest Star session begin/end and guest updates, bounded identity/state normalization, runtime dispatch, trigger routing/filtering and a dashboard catalogue definition. Optional-family recovery and health reporting include Guest Star.
+- Added focused subscription, normalization, trigger-matching and catalogue regressions. Tests not executed.
+
+## 2026-12-27 — Add Core Text Pad
+
+- Added `core.text.pad` to pad an invocation-scoped text variable on the left or right to a requested character width using one Unicode pad character. Width, source and encoded output are bounded; cancellation and validation happen before destination mutation. Registered the native action type, exposed it in the dashboard palette with a structured editor, and added focused executor/UI contract tests. Tests have not been executed.
+
+## 2026-12-27 — Add Core Text Ends With
+
+- Added `core.text.ends-with` for literal suffix checks with optional case-sensitive matching, writing a boolean into an execution variable. Inputs are bounded and invalid requests preserve the existing destination.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
+## 2026-12-27 — Add Core Text Starts With
+
+- Added `core.text.starts-with` for literal prefix checks with optional case-sensitive matching, writing a boolean into an execution variable. Inputs are bounded and invalid requests preserve the existing destination.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
+## 2026-12-27 — Add Core Text Slice
+
+- Added `core.text.slice` to extract a character-indexed range from an invocation text variable. Start/end are validated as bounded non-negative integers, the end is exclusive, and invalid ranges preserve the destination.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
+## 2026-12-27 — Add Core Text Length
+
+- Added `core.text.length` to count Unicode code points or UTF-8 bytes from a text variable and store the numeric result in an invocation variable. Input is bounded to 16 KiB and invalid configuration leaves the destination unchanged.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
+## 2026-12-27 — Add Core Text Contains
+
+- Added `core.text.contains` to test literal text presence with optional case-sensitive matching, writing a boolean into an invocation variable. Source and search inputs are bounded and invalid requests preserve the prior destination.
+- Registered the action, added a dedicated dashboard editor and palette entry, and added focused engine/UI contract tests. Tests added, not executed.
+
+## 2026-12-27 — Add Core Text Join
+
+- Added `core.text.join` to combine a bounded array of text values with a literal delimiter, optionally skipping empty items. Source arrays are capped at 256 entries and joined output at 16 KiB; invalid inputs fail before destination mutation.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
+## 2026-12-27 — Add Core Text Split
+
+- Added `core.text.split` to split an invocation text variable into a bounded array, with a non-empty literal delimiter and configurable maximum of 1–256 parts. The final part preserves any unsplit remainder; serialized output is capped at 16 KiB.
+- Registered the action, added a dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
+## 2026-12-27 — Add Native Core Text Editors
+
+- Added structured dashboard editors for Core Text Transform and Text Replace, including variable names, operation selection, literal search/replacement, and case/replace-all controls. Existing generic JSON editing remains available for other action types.
+- Added dashboard contract coverage for the new controls. Tests added, not executed.
+
+## 2026-12-27 — Add Core Text Replace
+
+- Added `core.text.replace` for literal, optionally case-insensitive replacement with first-match or replace-all behavior. Source, search and replacement sizes are bounded; output overflow, invalid configuration and missing/non-text sources fail without mutating the destination.
+- Registered the action in the supported catalogue and dashboard palette; added focused engine and UI contract tests. Tests added, not executed.
+
+## 2026-12-27 — Add Core Text Transform Native Action
+- Added `core.text.transform` for trim, lowercase, uppercase, title case, capitalization and reverse operations. It reads/writes invocation-scoped variables, enforces a 16 KiB UTF-8 limit, checks cancellation before mutation and leaves destinations unchanged on invalid inputs.
+- Registered the action in the definition allowlist and added focused engine regressions for all operations, invalid source/operation and cancellation. Tests added, not executed.
+
+- 2026-12-27 — Deterministic Core lookup outputs
+- Core Get Argument and Get Variable now clear their destination variable when the requested source is absent, preventing stale values from earlier steps being mistaken for current lookup results. Added focused engine-level regressions for both lookup operations.
+- Tests added but not executed.
+
+- 2026-12-27 — Verify application-owned Core executor wiring
+- Clarified the execution-engine contract: the engine remains inert by default, while NativeActionService explicitly registers reviewed invocation-local Core primitives alongside guarded provider executors.
+- Added an integration regression proving a default service can execute a Core argument mutation through its actual engine and registry. Tests added but not executed.
+
+- 2026-12-27 — Harden Twitch stream and poll enum routing
+- Stream-online type and poll status fields now require strings before allowlist checks, preventing malformed payloads from escaping routing as `TypeError`. Added focused regressions for null, numeric, list and object values.
+- Tests added but not executed.
+
+- 2026-12-27 — Validate Twitch moderation event enum payload types
+- Unban-request status and suspicious-user trust-state routing now reject non-string values before allowlist membership. Malformed null, numeric, list and object payloads fail closed; focused regressions added.
+- Tests added but not executed.
+
+- 2026-12-27 — Harden AutoMod decision trigger status validation
+- Native Action routing now type-checks AutoMod decision status before enum membership. Malformed null, numeric, list and object states fail closed instead of raising `TypeError`; added focused routing regressions.
+- Tests added but not executed.
+
+- 2026-12-27 — Validate Native Action reward-role selector types
+- Twitch reward permission resolution now rejects non-string role selectors before allowlist membership, returning a safe denial for malformed list/object inputs instead of leaking `TypeError`. Added focused regression coverage.
+- Tests added but not executed.
+
+- 2026-12-27 — Sanitize malformed EventSub diagnostic enums
+- Adapter diagnostics now type-check worker state and shutdown-detail values before allowlist membership, converting malformed list/object snapshots to `unknown` rather than leaking `TypeError`. Added focused malformed-snapshot regressions.
+- Tests added but not executed.
+
+- 2026-12-27 — Fail closed on malformed AutoMod decision status types
+- Runtime-envelope mapping now rejects non-string and unhashable decision values with the documented validation error instead of leaking `TypeError`. Added regressions for null, numeric, list and object status values.
+- Tests added but not executed.
+
+- 2026-12-27 — Enforce AutoMod trigger identity and decision scope
+- Native AutoMod trigger matching now independently verifies the broadcaster/channel binding and viewer/actor identity, and rejects unknown decision states even when no optional filters are configured. Added regressions for cross-channel, mismatched-viewer and invalid-decision events.
+- Tests added but not executed.
+
+- 2026-12-27 — Route native AutoMod notifications into runtime Actions
+- Added runtime-envelope mappings for held AutoMod messages and moderator approval/denial decisions. Events expose the viewer, moderator, broadcaster, message metadata, moderation level/category or decision status, and delivery metadata for downstream triggers.
+- Added focused mapping tests for both event variants and malformed payload rejection; tests not executed.
+
+- 2026-12-27 — Activate moderator-scoped AutoMod EventSub subscriptions
+- Registered AutoMod held-message and moderation-update contracts as an optional broadcaster subscription family, scoped to the verified bot moderator identity. Both contracts now participate in normal session reconciliation, revocation health, and bounded retry scheduling.
+- Added focused tests for both moderator-scoped contracts and health-family registration; tests not executed.
+
+- 2026-12-27 — Harden Helix overflow-recovery pagination
+- Overflow recovery now rejects non-printable and non-ASCII pagination cursors before persisting resume state, matching the stricter Helix redemption-page boundary. Added a regression test confirming malformed cursors leave the recovery checkpoint untouched.
+- Tests added but not executed.
+
+- 2026-12-27 — Integrate atomic redemption commits into live EventSub persistence
+- Replaced the multi-write stage/apply/clear sequence with `commit_pending_delivery` for live redemption deliveries and process-restart recovery. Recovery now acknowledges each journal item through the same atomic, idempotent store operation; adapter regression fixtures now inject failures at that commit boundary.
+- Tests updated but not executed.
+
+- 2026-12-27 — Atomic redemption recovery durability coverage
+- Extended atomic pending-delivery recovery coverage across process/store restarts and reward-identity conflicts. A committed delivery remains deduplicated after reopening the store; conflicting pending events remain journaled and do not mutate redemption state, allowing investigation/retry rather than silently discarding the event.
+- Tests added but not executed.
+
+- 2026-12-27 — Atomic Twitch redemption pending-delivery recovery
+- Added `commit_pending_delivery`: a recovery-safe operation that applies a staged creation/update, records its deduplication delivery ID, and removes the pending journal entry in one durable write. It preserves out-of-order timestamp protections, validates reward identity, and is idempotent on retries. This closes the crash window between state application and pending-journal acknowledgement. Added focused creation, stale-update and missing-delivery tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Redemption update delivery-ID parity
+- Closed the last validation gap: terminal EventSub update validation now uses the canonical printable-ASCII delivery-ID validator, matching creation events, persistence, pending journals and lookups. Added direct update-validation regression coverage.
+- Tests added but not executed.
+
+- 2026-12-27 — Redemption delivery lookup parity
+- Fixed the remaining delivery-ledger lookup path to use the same canonical printable-ASCII delivery-ID validator as writes, pending-journal keys and persisted history. Added direct lookup/clear tests including empty IDs and malformed tokens.
+- Tests added but not executed.
+
+- 2026-12-27 — Redemption delivery identity validation
+- Added bounded printable-ASCII validation for EventSub delivery IDs, applying it to creation/update validation, persisted delivery-ledger reads, pending-journal keys, and delivery lookups. This keeps the idempotency ledger and pending journal aligned with canonical redemption identity constraints. Added regression tests for Unicode, whitespace, controls and oversized delivery IDs.
+- Tests added but not executed.
+
+- 2026-12-27 — Single-record reconciliation identity parity
+- Corrected the remaining single-record Helix reconciliation path to use the dedicated canonical redemption-ID validator rather than the generic provider identity validator. All direct and batch reconciliation paths now enforce the same printable-ASCII token rule. Added regression coverage for malformed IDs.
+- Tests added but not executed.
+
+- 2026-12-27 — Redemption identity validation parity
+- Extended the canonical printable-ASCII redemption-ID rule to all remaining persistence paths: reconciliation checkpoint writes, Helix batch reconciliation, confirmed-state writes, and direct state reads. This closes gaps where malformed IDs could bypass the stricter EventSub/persisted-state validation. Added focused path-parity regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch redemption identity consistency
+- Added a dedicated redemption-ID validator requiring bounded printable ASCII tokens. Applied it consistently to EventSub creation/update validation, persisted redemption keys, pending delivery journals, and reconciliation checkpoints so non-ASCII or whitespace-bearing IDs cannot enter durable state. Added creation/update regression cases.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch redemption mutation identity validation
+- Tightened both direct redemption updates and reconciliation: broadcaster IDs are bounded numeric Twitch IDs; reward and redemption IDs must be bounded printable ASCII tokens without whitespace or control characters. Invalid identifiers are rejected before any Helix mutation or exact-state lookup. Added regression coverage for malformed IDs and oversized broadcaster IDs.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch redemption reconciliation response integrity
+- Exact-ID reconciliation now requires a single terminal-state-valid redemption record and rejects any unexpected pagination cursor. Malformed or ambiguous lookup responses cannot trigger fulfilment/cancellation mutations. Added regression coverage for unknown statuses and unexpected extra-page cursors.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch redemption pagination hardening
+- Native redemption lookup now validates opaque Helix pagination cursors as bounded printable ASCII on both input and provider response. Invalid cursors fail before provider calls or before cursor data is exposed to subsequent workflow steps. Added regression coverage for empty, whitespace/control, non-ASCII and oversized cursors.
+- Tests added but not executed.
+
+- Dashboard regression cleanup — removed stale YouTube/Kick option assertions from the Twitch-only native chat editor test; explicitly asserts those unsupported options are absent.
+- Tests adjusted but not executed.
+
+- 2026-12-27 — Twitch chat sender fallback coverage
+- Added focused tests proving explicit fallback is used when the selected bot account lacks `user:write:chat`, and that fallback is still blocked when the alternate broadcaster account lacks the required scope. Both cases verify delivery/no-delivery and prevent accidental duplicate sends.
+- Tests added but not executed.
+
+- 2026-12-27 — Chat sender dashboard parity
+- Dashboard chat.send/chat.reply editor now applies Twitch's 500-character limit consistently. Added UI regression assertions for bot/broadcaster selection and explicit fallback controls, and aligned the stale platform assertion with the currently exposed Twitch-only sender UI.
+- Tests adjusted but not executed.
+
+- 2026-12-27 — Native chat sub-action schema parity
+- Strictly validate chat.send/chat.reply platform, Twitch message length, sender-account and explicit fallback booleans, and reject unsupported fields. Persist normalized defaults so runtime sender selection receives a complete validated configuration. Threaded reply sub-actions are restricted to Twitch.
+- Added/extended focused schema regression cases; tests not executed.
+
+- 2026-12-27 — Native Twitch sender reply-parent validation
+- Enforce bounded printable-ASCII reply parent IDs at the transport boundary as well as in Native Actions, preventing direct provider callers from sending malformed thread references. Added five invalid-ID cases that assert rejection before HTTP.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch reply identity hardening
+- Native chat.reply now requires a numeric Twitch broadcaster/channel ID and a bounded printable-ASCII parent message ID. This rejects malformed or control-character parent identifiers before provider delivery. Added malformed-channel and malformed-parent regressions.
+- Tests added but not executed.
+
+- Stream lifecycle test alignment — use numeric Twitch broadcaster IDs and assert that an offline event cannot satisfy an online-only stream ID filter.
+- Tests adjusted but not executed.
+
+- 2026-12-27 — Trigger matcher consolidation
+- Removed duplicate early subscription/redemption validation blocks that conflicted with the established provider-normalized lifecycle handlers. Kept canonical event-type filtering in the established subscription path and aligned new regression fixtures with supported anonymous-gift and actor semantics.
+- Tests adjusted but not executed.
+
+- 2026-12-27 — Stream Lifecycle payload scope validation
+- Require the event name to match the configured online/offline trigger and enforce broadcaster/channel identity. Online events require a stream ID; offline events reject online-only fields and validate optional end timestamps. Updated lifecycle fixtures and added two scope/event-routing regressions.
+- Tests added but not executed.
+
+- 2026-12-27 — Subscription and Redemption payload validation
+- Subscription triggers now enforce canonical lifecycle events, configured event-type selection, broadcaster/channel scope, tier, actor/anonymous-gift identity, optional gift flags, bounded month counters and message shape. Hardened redemption status type checking against malformed unhashable payloads. Added six subscription regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Reward Redemption payload validation
+- Enforce canonical add/update event names, broadcaster/channel scope, viewer identity, reward definition, redemption ID, bounded cost/input and supported status values. Added six regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Channel Update payload scope validation
+- Require the canonical Twitch channel-update event and matching broadcaster/channel identity; validate supplied broadcaster login and display name before channel metadata filters. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Cheer and Raid payload validation
+- Require canonical Twitch event names for cheers and raids. Validate exact anonymous flag type while preserving anonymous cheer payloads; require distinct valid source/target raid IDs and channel scope within the raid pair. Added six regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Stream Marker and Ad Break payload scope validation
+- Require the canonical Twitch stream-marker event and broadcaster/channel scope; ad-break events now require broadcaster scope and validate supplied automatic/requester fields. Added seven regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Poll, Prediction and Goal payload scope validation
+- Enforce exact Twitch lifecycle event names and broadcaster/channel identity consistency for poll, prediction and goal triggers before evaluating existing payload thresholds. Added nine regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Hype Train payload scope validation
+- Enforce known Twitch Hype Train lifecycle event names, broadcaster/channel identity consistency and valid lifecycle timestamps. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Shoutout and Charity payload validation
+- Require correct Twitch lifecycle event names and directional source/target identities for shoutouts. Charity events now enforce broadcaster/channel scope, donation-user identity and currency consistency across donation/campaign amounts. Added seven regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Shared Chat payload validation
+- Enforce known Shared Chat lifecycle event names and broadcaster/channel scope; validate host identity, display names and start timestamp before evaluating participant filters. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Chat Settings payload validation
+- Enforce the Twitch chat-settings update event and broadcaster/channel scope; validate supplied moderator identity, exact boolean mode flags and bounded integer durations before applying configured filters. Added five regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Moderator, VIP and Shield Mode payload validation
+- Enforce broadcaster/channel scope and required affected-user or moderator identity, validate optional logins/display names and lifecycle timestamps, and reject unknown event suffixes. Added seven regression tests.
+- Tests added but not executed.
+
+- Follow-up correction — AutoMod EventSub message identity
+- Use Twitch's top-level `message_id` alongside nested `message.text`; the nested message object does not carry the message ID. Updated AutoMod regression fixtures to match the EventSub payload shape.
+
+- 2026-12-27 — Unban Request payload validation
+- Enforce broadcaster/channel scope and required appeal-user identity; validate moderator identity, status taxonomy, bounded appeal/resolution text and lifecycle timestamps. Added five regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — AutoMod and Suspicious User payload validation
+- Enforce broadcaster/channel scope and required user/message identity for AutoMod; validate held timestamps and bounded message content. Validate suspicious-user status taxonomy, classification lists and shared-ban channel IDs. Added eight regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch Warning payload validation
+- Enforce broadcaster/channel scope and required target identity for warning events; validate optional moderator identity, display names, bounded message/reason text and timestamps. Added five regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Chat Delete/Clear payload validation
+- Enforce broadcaster/channel scope for message-delete and clear events; require valid target identity and message ID for message deletion, and target identity specifically for clear-user-messages events. Added five regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch Ban/Unban payload consistency
+- Enforce broadcaster/channel scope and required target identity for ban/unban events; validate optional moderator identity, display names, timestamps and exact boolean permanence values. Added five regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Ad Break payload validation
+- Require a bounded integer duration on every Twitch ad-break begin event; validate optional broadcaster/channel scope, requester/broadcaster identity strings and start timestamp. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Follow and Reward Redemption payload validation
+- Validate optional follow timestamps and enforce broadcaster/channel scope for reward redemption events. Validate supplied broadcaster/redeemer identities, display names and redemption timestamps. Added six regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Stream Marker identity payload validation
+- Validate supplied marker IDs, creation timestamps and marker-author Twitch identity fields independently of configured position/description filters. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Poll and Prediction payload consistency
+- Validate poll status values independently of filters and reconcile total vote counts with complete choice vote totals. Validate prediction winner IDs as end-event-only fields and require the winner to appear in the outcomes list when supplied. Added six regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch Cheer identity payload validation
+- Enforce broadcaster/channel scope and validate optional cheerer IDs/logins/display names even without identity filters, while retaining anonymous cheer support. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch Shoutout payload validation
+- Validate viewer counts and broadcaster/channel scope for every shoutout, validate supplied source/target/moderator identities and display names, and validate optional start timestamps regardless of filters. Added five regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Shared Chat identity payload validation
+- Validate supplied host and participant Twitch IDs/logins and bounded display names while retaining compatibility with older normalized participant objects that omit optional identity fields. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch Raid payload validation
+- Validate viewer counts on every raid event, not only when thresholds are configured, and validate source/target channel login values whenever supplied. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Charity amount payload validation
+- Require a valid amount object for donation and campaign events, validate currency and bounded integer values, and validate optional target/current amount objects. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Goal and Prediction payload validation
+- Validate supplied Goal current/target amounts and goal type even without filters; require bounded integer amounts and a positive target. Validate Prediction outcome IDs/titles independently of configured outcome filters. Added six regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Poll choice payload validation
+- Validate supplied poll choice IDs and titles even without configured choice filters; enforce nonempty bounded text and reject control characters. Added three regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Hype Train contribution payload validation
+- Validate every supplied top-contribution collection even without contribution filters: cap at 1,000 entries, constrain type and total, and accept absent/anonymous contributor IDs while validating supplied IDs. Added four regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch Stream Lifecycle payload validation
+- Validate stream-online IDs, stream types and timestamps even without filters, and reject online-only fields on stream-offline events. Added four focused regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch Channel Update payload validation
+- Validate supplied title, category ID/name, language and content-classification labels even without optional filters; enforce bounded fields, numeric category IDs and unique label collections. Added four focused regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch Subscription identity and counter validation
+- Enforced broadcaster/channel scope, validated supplied broadcaster/actor/gifter identities and bounded display names; capped all subscription counters at 10 billion. Added regression tests including anonymous gift payload handling.
+- Tests added but not executed.
+
+- 2026-12-27 — Twitch Follow identity payload validation
+- Require valid broadcaster and follower IDs, channel/broadcaster identity agreement, valid Twitch logins, and bounded display names before routing follow triggers. Added four identity regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Reward redemption cost validation correction
+- Corrected runtime redemption validation so incoming reward costs and configured minimum/maximum thresholds enforce the same 10-million ceiling even when no cost filter is present. Added upper-bound and rejection regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Ad break and reward redemption payload bounds
+- Validate supplied ad-break duration and automatic flag even without filters; enforce 0–86,400 seconds and exact booleans. Align reward redemption costs and configured thresholds with the 10-million schema ceiling. Added focused regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Cheer payload validation parity
+- Enforced the 10-million bits ceiling and bounded incoming cheer message text to 5,000 characters even when no optional filters are configured. Added positive/negative regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Stream Marker payload validation
+- Validate supplied description and position fields even when no optional filters are configured; reject descriptions over 500 characters and positions outside 0–86,400 seconds. Added positive/negative regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Shared Chat participant payload cap
+- Reject malformed participant collections and enforce Twitch Shared Chat's six-channel participant ceiling whenever the field is present. Added boundary regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Charity payload validation parity
+- Validate every supplied charity amount (not only when a minimum/currency filter is configured): require a bounded integer value and a three-letter uppercase currency code. Added positive and negative regression coverage.
+- Tests added but not executed.
+
+- 2026-12-27 — Goal amount bounds parity
+- Enforced the 10-billion ceiling for configured goal amount thresholds and incoming current/target amounts, including percentage-progress evaluation. Added regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Prediction numeric and collection bounds
+- Aligned runtime outcome counters and all outcome thresholds with the 10-billion schema ceiling, and bounded outcome arrays to 100 entries. Added focused regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Poll numeric and collection bounds
+- Aligned runtime vote counters with the 10-billion schema ceiling and bounded EventSub choice collections to 100 entries. Added focused regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Hype Train numeric bounds parity
+- Aligned runtime thresholds and incoming level/total/contribution values with the 10-billion schema ceiling, and bounded contribution arrays to 1,000 entries. Added focused regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Shared Chat participant bounds parity
+- Aligned runtime minimum-participant validation with the schema's 1–10-million range and require a bounded participant list when that filter is active. Added regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Shoutout viewer bounds parity
+- Enforced the persisted schema's 10-million viewer ceiling for both configured shoutout thresholds and incoming EventSub viewer counts; added runtime regression tests.
+- Tests added but not executed.
+
+- 2026-12-27 — Charity amount bounds and schema cleanup
+- Removed an obsolete malformed no-op loop from grouped Twitch trigger validation and aligned charity runtime amount/minimum checks with the 10-billion schema ceiling.
+- Added schema regression coverage. Tests added but not executed.
+
+- 2026-12-27 — Twitch raid viewer bounds parity
+- Aligned runtime raid threshold and incoming viewer-count validation with the persisted schema's 0–10,000,000 bound; malformed oversized values now fail closed.
+- Added router regression tests. Tests added but not executed.
+
+- 2026-12-27 — Stream-offline filter correctness
+- Stream-offline EventSub payloads do not carry a stream ID; reject stream-ID filters for offline triggers and fail closed in router matching.
+- Added schema and router regression coverage. Tests added but not executed.
+
+- 2026-12-27 — Twitch stream lifecycle trigger schema
+- Added stream ID and stream type filters to online/offline trigger validation, with bounded identifier syntax and supported EventSub stream types.
+- Added accepted/rejected schema regression tests; tests have not been executed.
+
+- 2026-12-27 — Twitch chat notification trigger schema
+- Added persisted validation for notice type, chatter-message/system-message contains filters, and anonymous-chatter matching; arbitrary bounded notice types remain supported rather than hard-coding Twitch notice taxonomy.
+- Added accepted/rejected schema regression tests. Tests have not been executed.
+
+- 2026-12-27 — Native Twitch follow, raid and cheer filters
+- Persisted trigger validation now supports follower and cheer user identity filters, plus raid source/target broadcaster IDs and logins alongside viewer thresholds.
+- Added accepted/rejected schema regression coverage; tests have not been executed in this remote-only session.
+
+- 2026-12-27 — Native Twitch ad, moderation and redemption schemas
+- Added persisted validation for ad-break duration/automation filters, ban/unban target and moderator identity/reason filters, and reward-redemption status, cost, identity and user-input filters.
+- Added accepted/rejected schema regression coverage. Tests have not been executed in this remote-only session.
+
+- 2026-12-27 — Native Twitch channel metadata trigger schemas
+- Added persisted validation for channel-update metadata filters and stream-marker description/position filters, including unique content-label lists and ordered bounded position ranges.
+- Added accepted/rejected configuration regressions. Tests have not been executed in this remote-only session.
+
+- 2026-12-27 — Native Twitch collaboration trigger schemas
+- Added persisted validation for shared-chat and shoutout filters: event kinds, Twitch broadcaster/participant/moderator identities, viewer/participant thresholds and bounded fields.
+- Added accepted/rejected schema regression coverage. Tests have not been executed in this remote-only session.
+
+- 2026-12-27 — Native Twitch event trigger schemas
+- Added persisted filter validation for Hype Train, polls, predictions, goals and charity events, including provider event-kind selection, numeric thresholds, user identity and bounded text fields.
+- Added accepted/rejected configuration regressions. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Validate Twitch chat-settings trigger filters
+- Added persisted schema validation for all six chat-mode flags and their corresponding bounded duration filters, matching the runtime trigger contract.
+- Added focused regression coverage for valid modes/durations and malformed values. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Align Twitch trigger schema with router contracts
+- Corrected suspicious-user event/status validation to match the runtime's canonical short event types and low-trust status values; classification remains bounded without assuming a fixed provider taxonomy.
+- Expanded unban-request runtime allowlisting so resolving-moderator filters already supported by matching logic are accepted instead of rejected before matching.
+- Added regression coverage for canonical suspicious-user status values. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Validate Twitch trust and moderation lifecycle trigger filters
+- Added persisted schema validation for suspicious-user classifications/statuses and identity/message filters, moderator/VIP lifecycle events, and Shield Mode event/moderator filters.
+- Added focused schema regression coverage. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Validate unban-request trigger filters
+- Added persisted schema validation for appeal creation/resolution event selection, appeal and resolution text, appellant identity, and resolving moderator identity. Moderator filters are restricted to resolution events.
+- Added focused schema regression coverage. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Unban-request event type selection
+- Added dashboard event-type choices for appeal creation and resolution, completing the filter UI alongside appeal text and moderator identity fields.
+- Added a source regression test. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Unban-request moderator filters in dashboard
+- Extended the native moderation trigger editor with unban-request appeal text, resolution text, and resolving moderator ID/login filters; all fields persist through the existing trigger config serializer.
+- Added a dashboard source regression test. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Unban-request moderator identity filters
+- Added optional moderator user ID/login matching for unban-request resolution events; filters are case-insensitive for login and fail closed on create events or mismatches.
+- Added focused router regression coverage. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Normalize suspicious-user message trigger matching
+- Suspicious-user `message_contains` now accepts nested EventSub message text, flat normalized message text, and legacy `message_text`/`text` fields, matching the warning-trigger normalization approach.
+- Added regression coverage for nested, flat, legacy, and missing message payloads. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Align warning trigger regression with distinct message/reason semantics
+- Updated the existing warning-send test to assert the moderator reason through `reason_contains`, keeping the new independent warned-message filter meaningful.
+- Focused router tests are present but have not been executed in this remote-only session.
+
+## 2026-12-27 — Separate Twitch warning message and reason filters
+- Fixed warning trigger matching so `message_contains` checks the warned message while `reason_contains` independently checks the moderator's reason; both filters can now be combined without cross-comparison.
+- Supports normalized nested message text and legacy message/text fields. Added focused regression coverage; tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Canonical Twitch moderation event matching
+- Fixed a mismatch where dashboard-saved full EventSub event names were rejected by runtime filters for message moderation, chat clearing and warnings; retained short aliases for older saved configurations.
+- Added focused router coverage for canonical dashboard values. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Twitch moderation trigger dashboard editors
+- Added dashboard controls for native message moderation, message deletion, chat clearing and warning event filters, including status, user identity, message ID and text matching.
+- Added a focused dashboard source regression. Tests have not been executed in this remote-only session.
+
+## 2026-12-27 — Validate Twitch chat moderation trigger filters
+- Added persisted, bounded filters for held/updated messages, message deletion, chat clearing and warning lifecycle events, including exact EventSub type selection and canonical Twitch user/message identifiers.
+- Added focused schema regressions for accepted filters and malformed/unsupported values. Tests were added but not executed in this remote-only session.
+
+## 2026-12-27 — Include viewer membership groups in application backups
+- Confirmed the existing application-data backup inventory automatically captures the membership store without exporting model data or local security controls.
+- Added a backup/restore regression proving group membership survives a full snapshot restore and can be reopened by the store. Test added; execution is pending.
+
+## 2026-12-27 — Viewer membership group dashboard workflow
+- Added an Actions workspace panel to create, inspect, rename, clear and delete viewer membership groups.
+- Added revision-aware dashboard API calls, stale-write feedback and regression checks for endpoint behavior and UI wiring.
+- Member identities are displayed using provider/account/user IDs and bounded member previews; membership changes remain driven by verified Native Action invocations.
+- Tests have not been executed in this session.
+
+## 2026-12-27 — Membership group dashboard API
+- Added a dashboard read endpoint exposing bounded group/member identity records and revision-checked create, rename, delete and clear operations.
+- Added WSGI regression coverage for listing, creation, rename and stale-revision conflicts. Tests have not been executed in this session.
+
+## 2026-12-27 — Complete membership group store/runtime contract
+- Implemented the group rename, delete and clear operations already consumed by Native Actions, plus mapping-compatible member add/remove/contains calls used by the action service and points integration.
+- Added focused lifecycle and compatibility regression coverage. Tests were not executed in this remote-only editing session.
+
+## 2026-12-27 — Start application-owned viewer membership groups (P2)
+- Added a versioned, bounded JSON membership store with provider/platform/account/user-qualified immutable identity keys; login and display name remain mutable labels.
+- Added group creation, membership add/remove/check, case-insensitive unique names, revision-checked writes, atomic private-file persistence and fail-closed state validation.
+- Added focused tests for identity isolation, idempotency, revision conflicts, restart persistence, permissions and symlink rejection. Tests added, not executed; runtime/action integration and import/export remain outstanding.
+
+## 2026-12-27 — Enforce terminal redemption update states
+- Native Twitch redemption update notifications now accept only terminal `fulfilled` or `canceled` states at the runtime mapping boundary, matching the status ledger's update contract. Creation events retain `unfulfilled` support. Added regression coverage for nonterminal and malformed update statuses. Tests added, not executed.
+
+## 2026-12-27 — Validate redemption lifecycle mapping boundary
+- Runtime event mapping now rejects malformed redemption IDs, unknown statuses, invalid user-input payloads and noncanonical reward IDs before producing Streamer.bot-compatible redemption events. Added focused update-mapping regression cases. Tests added, not executed.
+
+## 2026-12-27 — Harden redemption status update routing
+- Native Twitch redemption update events now require a non-empty bounded redemption ID before matching or action execution. Added coverage for missing, malformed, overlong and valid IDs alongside status-filter matching. Tests added, not executed.
+
+## 2026-12-27 — Match redemption editor identity limits
+- Dashboard redeemer identity inputs now cap Twitch user IDs at 32 characters and login/display names at 25, matching server-side validation. Added editor regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Enforce Twitch redemption redeemer identity
+- Reward redemption triggers now apply the same canonical decimal user-ID and Twitch-login validation used by other native triggers. Persisted login/display-name bounds now match Twitch's 25-character identity fields, with regression cases for malformed and mismatched identities. Tests added, not executed.
+
+## 2026-12-27 — Match redemption filter limits to Twitch contracts
+- Tightened persisted reward/redemption IDs to 64 characters and reward titles to Twitch's 45-character limit, matching the runtime event matcher. Added boundary rejection cases. Tests added, not executed.
+
+## 2026-12-27 — Complete exact redemption ID trigger configuration
+- Added bounded redemption_id support to persisted Native Action trigger definitions, exposed it in the dashboard editor, and fed the configured ID into synthetic match previews. Added definition and editor regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Enforce Twitch redemption identity filters
+- Native reward-redemption triggers now enforce configured redemption IDs and redeemer display names instead of silently ignoring those filters; malformed or empty identity filters fail closed. Added matching, mismatch and invalid-value regression cases. Tests added, not executed.
+
+## 2026-12-27 — Repair Native Action trigger preview event identity
+- Redemption previews now use Twitch provider identity so provider-gated matching works.
+- Trigger preview API now accepts an optional bounded account_id and passes it into NormalizedEvent, allowing account filters to be tested instead of sending a rejected payload.
+- Added dashboard/API regression assertions; tests not executed.
+
+## 2026-12-27 — Fix Twitch redemption trigger preview matching
+- Dashboard synthetic previews now identify redemption and redemption-update events as Twitch events, satisfying the native router's provider gate. Added a focused dashboard source regression test; tests not executed.
+
+## 2026-12-27 — Complete snake_case Twitch redemption template variables
+- Native Action redemption contexts now expose snake_case reward title, prompt, cost and broadcaster/redeemer identity fields alongside the existing Streamer.bot-compatible aliases. Added focused router assertions; tests added, not executed.
+
+## 2026-12-27 — Validate Native Action command tokens in the editor
+- The dashboard now validates the command-token grammar before saving, enforces 1–25 unique aliases, and reports actionable errors for malformed prefixes, names, and duplicates. Added a focused editor contract test; tests added, not executed.
+
+## 2026-12-27 — Align Native Action command validation with custom prefixes
+- Updated the action-definition schema validator to accept the same bounded punctuation-prefix grammar as runtime command matching, including aliases and the full 128-character editor limit. Added focused validation coverage for valid and invalid prefixes; tests added, not executed.
+
+## 2026-12-27 — Scope command variables to command triggers
+- Parsed bang-command template fields are now injected only when the action matched a chat.command trigger. A bang-prefixed message matching only chat.message no longer receives command-specific variables. Added regression coverage; tests added, not executed.
+
+## 2026-12-27 — Expose parsed command data to Native Action templates
+- Native Twitch chat-command triggers now receive the matched bang command, command name, remaining argument string and argument count in their execution context. Ordinary chat events do not gain synthetic command fields. Added focused router regression coverage; tests added, not executed.
+
+## 2026-12-27 — Align Native Action chat editor with active transport
+- The chat-send editor now advertises only Twitch, the platform the active native runtime can currently deliver to. It no longer offers YouTube/Kick choices that would fail at the runtime boundary. Existing saved definitions remain schema-compatible; no stored user configuration is rewritten. Added a dashboard editor contract test; not executed.
+
+## 2026-12-27 — Require verified broadcaster identity for Native Action chat replies
+- Tightened `chat.reply`: the normalized Twitch chat event must now carry a non-empty `broadcaster_user_id` that exactly matches the trigger envelope's `channel_id`. Missing identity no longer passes as a verified reply target. Updated the positive executor fixture to use the complete provider/channel/event contract; focused tests added/adjusted, not executed.
+
+## 2026-12-27 — Publish native EventSub recovery status to the API
+- Added a bounded adapter/runtime diagnostics path for durable redemption recovery checkpoints.
+- Exposed read-only `GET /api/v1/twitch/eventsub/diagnostics` with aggregate interrupted/resumed counts and per-reward time windows; opaque pagination cursors are never returned.
+- Runtime-inactive and diagnostics-unavailable states return explicit safe status.
+- API/UI integration tests still to be added and run.
+
+## 2026-12-27 — Make redemption recovery diagnostics lock-safe and actionable
+- Snapshot durable redemption recovery checkpoints under their owning status lock rather than the unrelated notification-admission lock.
+- Expose total checkpoint and resumed-checkpoint counts alongside interrupted count for API/dashboard consumers.
+- Extended focused restart/resume regression assertions; tests added but not executed.
+
+## 2026-12-27 — Surface interrupted Twitch redemption recovery checkpoints
+- Durable per-reward redemption cursors loaded during process startup are now marked as interrupted until the next successful checkpoint write. EventSub diagnostics expose a bounded interrupted-checkpoint count and per-reward marker without exposing cursor payloads. Added restart and checkpoint-advance regression tests. Tests added, not executed.
+
+## 2026-12-27 — Resume bounded Twitch redemption recovery across runs
+- EventSub durable state now stores up to 20 validated per-reward Helix cursors with the overflow-window timestamps. Recovery resumes from a saved cursor only when its loss window still matches, checkpoints each page, clears progress when a reward scan completes or reaches the older-window boundary, and reports when durable checkpointing is unavailable. Repeated cursors are detected including the initial resume cursor. Added tests for cursor validation/bounds and adapter resume/cleanup. Tests added, not executed.
+
+## 2026-12-27 — Report incomplete Twitch overflow-history scans
+- Provider recovery now distinguishes complete scans from partial scans. It reports when managed rewards exceed the configured reward limit, when a five-page redemption cursor remains, or when reward/cursor metadata is malformed. Results include reward/page coverage and structured partial reasons. The API returns HTTP 206 for partial recovery and audits scan coverage; the dashboard explains incomplete results instead of presenting them as complete. Added adapter and UI contract tests. Tests added, not executed.
+
+## 2026-12-27 — Preserve actual status in status-agnostic Twitch redemption history results
+- Helix redemption page normalization now returns each record's authoritative status instead of echoing the optional query filter (`None` when querying all statuses). Added a regression assertion for a fulfilled record returned by a status-agnostic query. Tests added, not executed.
+
+## 2026-12-27 — Bound Twitch redemption recovery to observed overflow interval
+- EventSub now persists both first- and latest-overflow timestamps per bounded subscription-type bucket. Redemption-history recovery only replays records within that observed interval (plus five minutes of clock-skew tolerance), rather than treating every future unresolved redemption as part of a historical overflow. Added upper-window regression coverage and timestamp-attribution assertions. Tests added, not executed. Recovery now follows opaque Helix cursors newest-first, stopping when records predate the observed loss window and limiting each run to five pages (up to 250 records) per managed reward. This prevents a single page from silently limiting recovery while keeping API work bounded. Tests added for cursor continuation.
+
+## 2026-12-27 — Recover reward redemptions from Twitch history after EventSub overflow
+- Added a targeted recovery path for overflow of `channel.channel_points_custom_reward_redemption.add`. When that exact subscription type has recorded overflow, the provider scans a bounded set of application-managed rewards and their current UNFULFILLED redemption history, then admits missing records through the existing normalized event and durable redemption ledger path. Recovery uses stable synthetic delivery IDs and skips already tracked redemption IDs. It does not claim replay support for other EventSub event types or redemptions already terminal in Twitch. Added an audited API endpoint and operator dashboard control, plus focused adapter tests. Tests added, not executed. Recovery now uses Twitch's NEWEST redemption ordering and a persisted first-overflow timestamp. Only unfulfilled redemptions within a five-minute tolerance of the first observed loss are replayed; older unresolved redemptions are counted and skipped to avoid firing stale actions. Helix redemption parsing was corrected to use Twitch's documented top-level `user_id`, `user_login`, and `user_name` fields. Added tests for the time window and documented response shape. Recovery now reads the redemption's own Helix reward snapshot (title, prompt and cost), not the reward's potentially changed current definition. The dashboard reports older unresolved records skipped by the recovery-window guard. First-overflow timestamps are persisted in the bounded per-type attribution map, and missing diagnostic state fails closed rather than triggering a broad history replay.
+
+## 2026-12-27 — Attribute EventSub retry overflow by subscription type
+- Connection-history schema v6 persists a bounded per-subscription overflow counter map (maximum 32 keys), validates it on load, and restores it across restarts. When a delivery cannot be retained, its EventSub subscription type is counted, with excess distinct types grouped under `__other__`. Dashboard diagnostics now identify which event families experienced unretained delivery pressure. Added focused bounded-map and attribution tests. Tests added, not executed.
+
+## 2026-12-27 — Operator-triggered retry for retained EventSub deliveries
+- Added a bounded manual recovery path for notifications already retained in the durable EventSub retry queue. The dashboard enables a dedicated control only when retained work exists; the endpoint accepts no caller-supplied event data, retries one batch of up to eight, and audits the result. Runtime and provider adapter enforce active-session ownership. Unretained overflow remains explicitly reported and requires Twitch/provider redelivery; this control does not claim to recover payloads that were never retained. Added dashboard contract coverage. Tests added, not executed.
+
+## 2026-12-27 — Surface EventSub retry overflow in dashboard
+- Native Twitch EventSub diagnostics now display the pending retry queue depth/capacity, callbacks processed per socket turn, and the count of notifications that could not be retained because the durable queue was full or the event exceeded storage bounds. This makes retry backlog pressure and potential delivery loss visible in the existing dashboard recovery panel. Added a UI contract regression test. Tests added, not executed.
+
+## 2026-12-27 — Durable bounded retry for rejected EventSub deliveries
+- EventSub connection-history schema v5 now stores explicitly rejected notification payloads with delivery IDs and fingerprints. Pending admissions are rehydrated after process restart and retried through the existing session-fenced path. The durable queue is bounded by item count and aggregate serialized bytes; malformed, duplicate-ID, oversized, and non-JSON records are rejected during load. Added restart-recovery and invalid-record tests. Retry work is capped at eight callbacks per socket turn, with tests for bounded batches and shutdown preservation. Tests added, not executed. Retry callbacks are limited to eight per socket turn, and diagnostics expose pending queue depth, capacity and batch size without event payloads. A full retry queue no longer evicts older pending deliveries to admit newer ones; unstoreable events increment a persisted overflow counter exposed through diagnostics. Queue count and aggregate byte limits are enforced before insertion. Added FIFO-preservation and byte-limit regression tests.
+
+## 2026-12-27 — Retry explicitly rejected Twitch EventSub deliveries
+- EventSub now retains bounded, identified notifications when the runtime callback explicitly returns False (queue not admitted), and retries them during the live session. Pending IDs suppress duplicate frames; successful retry promotes the delivery into the existing bounded dedupe history. Stale session generations cannot retry old work. Callback exceptions remain non-retryable because their side effects are ambiguous. Added focused retry, stale-session and exception-safety tests. Tests added, not executed.
+
+## 2026-12-27 — Persist round-robin fairness across Twitch rewards
+- Upgraded the redemption ledger to schema v5 with a durable last-selected reward ID. Reward selection now resumes after that reward across process restarts instead of repeatedly starting at the first reward, while per-reward redemption cursors continue rotating within each backlog. The selected reward marker is persisted atomically with the reserved batch checkpoint. Added v4 migration, marker persistence, and multi-reward restart fairness tests. Tests added, not executed.
+
+## 2026-12-27 — Durable rotation through large Twitch redemption backlogs
+- Upgraded the redemption ledger to schema v4 with validated per-reward reconciliation cursors. The adapter now advances the cursor in the same durable write that reserves a checkpoint batch, so failed requests resume that exact batch and successful passes continue at the next slice even after a process restart. Added v3 migration, checkpoint/cursor restart, and adapter batch-rotation-after-restart tests. Tests added, not executed.
+
+## 2026-12-27 — Twitch reconciliation outcome accounting
+- Reconciliation now reports requested IDs omitted from Helix's default status filter separately from records missing from the local ledger. This makes the existing not_in_status_filter and missing counters meaningful without incorrectly treating filtered-out redemptions as deleted or terminal. Added regression coverage for an empty Helix result page and a Helix record with no corresponding local ledger entry. Tests added, not executed.
+
+## 2026-12-27 — Transactional Twitch redemption reconciliation batches
+- Added reconcile_status_batch to validate and apply an entire bounded Helix page under one store lock and one atomic state-file write. A reward-identity conflict or invalid later record leaves every earlier redemption unchanged. The adapter now commits a validated page through this batch API and updates result counters from its outcomes. Added rollback/no-revision-change and single-revision commit tests. Tests added, not executed.
+
+## 2026-12-27 — Atomic validation of Twitch reconciliation pages
+- Reconciliation now validates every record in a Helix response before applying any local status changes. Malformed or mismatched later records therefore cannot leave earlier records partially applied while the batch remains checkpointed. Also fixed response-size validation to respect the persisted batch length rather than a later retry's batch-size argument. Added a malformed-second-record regression test. Tests added, not executed.
+
+## 2026-12-27 — Serialize concurrent Twitch redemption reconciliation
+- Added a dedicated run lock around the entire reconciliation pass, including checkpoint selection, Helix I/O, status application and checkpoint clearing. Concurrent scheduler/manual invocations can no longer process or clear the same durable work unit simultaneously. Added a threaded regression test asserting API calls never overlap. Tests added, not executed.
+
+## 2026-12-27 — Durable Twitch redemption reconciliation checkpoints
+- Added schema v3 migration and a validated persistent checkpoint for the exact reward/ID batch being reconciled. The adapter saves the selected batch before Helix I/O, retries that same batch after request/API/response failures and across process restarts, and clears the checkpoint only after the entire response has been validated and applied. Added store persistence/migration and adapter restart-after-timeout coverage. Tests added, not executed.
+
+- Retry handling preserves the full persisted batch even if a subsequent caller supplies a smaller batch-size preference; this prevents partial processing followed by accidental checkpoint deletion.
+## 2026-12-27 — Durable Twitch redemption delivery recovery
+- Upgraded the redemption ledger to schema v2 with a bounded pending-delivery journal and backward-compatible v1 reads. After runtime admission, the adapter journals the canonical lifecycle record before updating the status ledger; startup recovery completes interrupted writes without re-enqueueing. Duplicate EventSub retries also finish pending persistence without trusting altered payloads. Added store migration/journal and adapter restart-recovery tests. Tests added, not executed.
+
+- Hardened pending-journal decoding against non-string/unhashable lifecycle kinds and added corrupt-state regression coverage.
+## 2026-12-27 — Recover redemption ledger failures without duplicate dispatch
+- The adapter now retains a bounded in-memory copy of a redemption EventSub payload after runtime admission if the durable status-ledger write fails. A retry with the same delivery ID completes persistence from the original payload without re-enqueueing or trusting a changed retry body. Callback failures still clear the reservation so Twitch can safely retry admission. Added persistence-failure/retry regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Validate Twitch redemption lifecycle before dispatch
+- Added shared creation/update validators to the durable redemption ledger and invoked them in the provider adapter before runtime callback admission. Malformed lifecycle status, identity or timestamp now fails before a command/action can be queued; the delivery remains unclaimed for corrected retry. Added adapter regression coverage for invalid creation and update states. Tests added, not executed.
+
+## 2026-12-27 — Enforce Twitch redemption creation lifecycle
+- Tightened the durable redemption ledger so creation notifications can only establish the initial `unfulfilled` state. Terminal `fulfilled`/`canceled`, unknown and noncanonical statuses are rejected before the delivery ID is claimed, preserving terminal transitions for update notifications or authoritative Helix reconciliation. Added focused regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Native Twitch chat command throttle integration
+- Added service-level coverage through `submit_twitch_chat_command_event`: a delivered command consumes its actor-specific cooldown, another actor can still execute, and the rolling profile rate limit blocks further commands. The regression uses the custom `?` prefix and asserts only admitted deliveries reach the handler. Test added, not executed (no local checkout).
+
+## 2026-12-27 — Dispatch gate concurrency and rollback regression coverage
+- Added concurrent reservation stress coverage (16 simultaneous attempts; exactly one reservation per profile) and rollback coverage proving releasing a failed reservation restores prior committed cooldown/rate history without deleting it. Tests added, not executed (no local checkout).
+
+## 2026-12-27 — Native Twitch runtime delivery and permission checks
+- Extended runtime command coverage to replay the same EventSub delivery before consumption and verify only one queue entry remains. Added a handler-boundary permission test proving a chat command without moderator badge evidence is denied, while trusted moderator evidence is accepted only for the configured broadcaster. Tests added, not executed (no local checkout).
+
+## 2026-12-27 — Native Twitch chat-to-command runtime regression
+- Added an end-to-end runtime regression from a normalized Twitch `ChatMessage` event through configured-prefix matching, profile resolution, bounded native dispatch admission and handler delivery. It also checks that the default `!` prefix is not hard-coded when `?` is configured. Test added, not executed (no local checkout).
+
+## 2026-12-27 — Native command identity fixture alignment
+- Updated legacy command-admission test fixtures to use Twitch numeric user IDs, matching the production admission contract. This ensures tests reach profile resolution/mode validation instead of failing earlier at actor-identity validation. Tests adjusted, not executed.
+
+## 2026-12-27 — Native Twitch command delivery identity regression
+- Added durable-dispatch coverage proving repeated EventSub message IDs are suppressed while identical command text with distinct message IDs remains two independent user actions. This guards against both duplicate execution and over-broad text-based deduplication. Tests added, not executed (no local checkout).
+
+## 2026-12-27 — Twitch settings inventory completeness
+- Added explicit descriptions, labels and category metadata for native provider mode, broadcaster ID and chat-command prefix so the Advanced settings inventory presents these settings consistently with their dedicated Connections editor.
+
+## 2026-12-27 — Twitch prefix dashboard regression fix
+- Corrected escaped newline sequences introduced in the initial settings API/editor wiring, including Python settings validation and JavaScript connection-state serialization. Fixed uncertain-save read-back to compare all six connection fields, and added webapp validation/dashboard regression tests. Tests not executed (no local checkout).
+
+## 2026-12-27 — Expose native Twitch command prefix in dashboard
+- Added the saved Twitch command prefix to the Stream connection editor, including load/save, optimistic concurrency baseline and next-event apply guidance. The backend settings allowlist and impact metadata now expose the existing runtime setting. Tests not executed (no local checkout).
+
+## 2026-12-27 — Carry command resource identity through native dispatch
+- Extended command dispatch regression coverage to verify the documented Streamer.bot command resource ID survives catalog resolution and reaches the native handler context as `command_resource_id`, while the provider delivery ID remains separately tracked. Also covered events where the optional resource ID is absent. Tests added, not executed.
+
+## 2026-12-27 — Expose Streamer.bot command resource identity to handlers
+- Added `command_resource_id` to the typed Command.Triggered context using the documented event `id`. The name makes clear this identifies the configured command resource, not a delivery ID; dispatch deduplication remains independent. Added a focused context assertion. Test added, not executed.
+
+## 2026-12-27 — Verify redemption trigger ledger identity propagation
+- Strengthened the EventSub redemption routing regression to use a numeric broadcaster ID and assert the resulting action context carries Twitch provider, Twitch platform, and broadcaster `account_id` alongside redemption/reward aliases. This verifies the context contract required by idempotent `points.spend`. Test added but not executed.
+
+## 2026-12-27 — Preserve redemption idempotency with nullable aliases
+- Fixed `points.spend` identity selection so a null canonical `redemptionId` does not mask a valid `redemption_id` alias. Conflicting non-null aliases remain rejected; snake-case-only integrations now retain the same deterministic idempotency protection. Added a replay regression; tests not executed in this session.
+
+## 2026-12-27 — Bind Twitch redemption debits to the Twitch ledger
+- Hardened redemption-triggered `points.spend` so a Twitch redemption identity can only create an idempotency operation against the Twitch points platform. A mismatched platform now fails closed before touching any balance, preventing a configuration mismatch from splitting one redemption across platform ledgers. Added a focused regression; not executed in this session.
+
+## 2026-12-27 — Surface trigger templates in redemption lookup
+- The redemption lookup editor now documents and suggests `{{rewardId}}` and `{{redemptionId}}`, matching the executor's existing interpolation support. This lets a workflow inspect the redemption that fired its Twitch trigger without manually copying IDs. Tests not executed in this session.
+
+## 2026-12-27 — Document event-driven redemption identity templates
+- The reconciliation and direct redemption-update editors now show `{{rewardId}}` / `{{redemptionId}}` as usable values and explain that they target the redemption that fired the Twitch trigger. This surfaces the already-supported interpolation path in the dashboard. Focused executor regressions were added; not executed in this session.
+
+## 2026-12-27 — Exercise trigger-driven redemption mutations end to end
+- Added focused executor regressions proving the reconciliation and direct redemption-update actions interpolate the canonical `rewardId` and `redemptionId` values supplied by Twitch redemption trigger context. Reconciliation remains exact-ID and status-agnostic; update acknowledgements must still match both identities. Tests added but not executed (no local checkout in this session).
+
+## 2026-12-27 — Add exact redemption identity filters to Twitch triggers
+- Native Twitch reward-redemption and redemption-update triggers can now filter on the exact `redemption_id`, alongside existing reward, status, redeemer, cost and user-input filters. A configured exact ID fails closed when the EventSub event omits or mismatches that identity. Added the field to the trigger catalogue and focused router tests for match, mismatch and missing identity. Tests not executed (no local checkout in this session).
+
+## 2026-12-27 — Surface safe redemption reconciliation in the Native Actions editor
+- Registered `twitch.channel_points.redemption.reconcile` in the action-definition allowlist and added strict config validation for exact reward/redemption identities and terminal target states.
+- Extended the redemption lookup editor with optional exact-ID and Any-status controls; exact lookups retain status-agnostic defaults, including in validated saved definitions.
+- Added a dedicated reconciliation editor and action-picker entry with recovery guidance. Added focused action-definition tests for exact lookup defaults and invalid reconciliation configuration. Tests not executed (no local checkout in this session).
+
+## 2026-12-27 — Add idempotent Twitch redemption reconciliation action
+- Added `twitch.channel_points.redemption.reconcile`: it performs an exact-ID, status-agnostic lookup; verifies redemption and reward identity; treats an already-requested terminal state as a successful no-op; only mutates a verified UNFULFILLED redemption; and reports uncertain acknowledgements so a later run can re-check instead of blindly retrying. Opposite terminal states are left untouched. Added focused executor tests for no-op, verified update, and identity mismatch. Tests not executed (repository is accessed through GitHub API without a local checkout).
+
+## 2026-12-27 — Keep status-agnostic redemption validation strict
+- Exact-ID queries now accept any legitimate Twitch redemption state while still rejecting missing or unsupported status values in the API response. Added malformed-status regression coverage; tests not executed.
+
+## 2026-12-27 — Validate status-agnostic Helix redemption results
+- Fixed adapter response validation so exact-ID queries without a status filter accept the redemption's actual current status rather than rejecting every non-null status. Added a focused Helix request/response regression covering a fulfilled redemption returned without the optional status query parameter; tests not executed.
+
+## 2026-12-27 — Expose verified exact redemption reconciliation results
+- Exact-ID lookup now verifies the returned redemption and reward IDs, rejects duplicate or mismatched records, and exposes `found` plus a singular redemption object/variables. Workflows can branch on an authoritative exact lookup before repeating an idempotent points debit or deciding whether a redemption still needs fulfilment. Corrected the explicit-status regression expectation and added not-found/identity tests; tests not executed.
+
+## 2026-12-27 — Do not confirm stale redemption mutation state
+- Native Action redemption updates now treat an adapter result marked state_current=false as outcome-unknown instead of success. A newer EventSub state can supersede the immediate mutation acknowledgement, so workflows must reconcile the exact redemption before assuming the requested status is current. Added a focused stale-state regression; tests not executed.
+
+## 2026-12-27 — Make exact redemption reconciliation status-agnostic
+- Exact-ID Native Action lookups now omit Twitch's optional status filter by default, so acknowledgement-loss recovery finds a redemption whether it remains unfulfilled, was fulfilled, or was canceled. Explicit status filters remain supported; ordinary paginated lookups still default to unfulfilled. Added focused action/runtime/adapter regressions; tests not executed.
+
+## 2026-12-27 — Complete exact redemption lookup routing
+- Passed the Native Action exact-redemption filter through the headless runtime's broadcaster/session and OAuth-scope guarded read path into the adapter's existing Helix identity query. This closes a callback-signature gap that otherwise prevented the reconciliation action from reaching Twitch. Added focused runtime argument and identity-routing regressions; tests not executed.
+
+## 2026-12-27 — Exact redemption reconciliation from Native Actions
+- Extended the redemption lookup action with an optional exact redemption ID filter, backed by the adapter's existing Helix identity query. This gives workflows a direct reconciliation step after an update reports an uncertain acknowledgement, without issuing a second mutation. Added focused lookup and malformed-identity regressions; tests not executed.
+
+## 2026-12-27 — Preserve uncertain Twitch redemption update outcomes
+- Native Action redemption updates now catch adapter transport errors and classify connection/acknowledgement failures as outcome-unknown. This prevents a lost Helix response from escaping the executor or being presented as a definite rejection that could trigger an unsafe retry. Added focused regressions for uncertain transport failure and definite rejection; tests not executed.
+
+## 2026-12-27 — Match redemption idempotency to routed Twitch event arguments
+- Aligned Native Action spending with the trigger router's actual `redemptionId` argument, retaining the snake_case alias for direct integrations. Conflicting aliases are rejected before the points ledger is touched. Updated service regressions to use the routed camelCase identity and cover conflicting values; tests not executed.
+
+## 2026-12-27 — Deduplicate Twitch redemption point charges
+- Native Action `points.spend` now derives a stable, bounded transaction ID from the verified Twitch broadcaster account, redemption ID, platform and points definition. Redelivered/retried redemption workflows therefore reuse the same ledger operation instead of charging again. Redemption-triggered spending fails closed when the broadcaster identity is missing or malformed; non-redemption spends retain their existing behavior. Added service-level replay and identity-validation regressions; tests not executed.
+
+## 2026-12-27 — Protect points transfer idempotency
+- Points transfers now validate both ledger legs against the original definition, source/target identities, amount and transfer reason before accepting a retry. Reusing either transfer operation ID for a different recipient or amount is rejected; exact retries return the original pair of balances. Added focused regression coverage; tests not executed.
+
+## 2026-12-27 — Bind points spending retries to the original transaction
+- PointsStore idempotency keys for debits and other single-user mutations are now bound to the original definition, platform, user, delta and reason. Reusing a redemption operation ID for another viewer or a different debit is rejected instead of silently treating the unrelated transaction as a replay. Exact retries return the original ledger result without applying a second debit. Added focused regression tests; tests not executed.
+
+## 2026-12-27 — Use application membership groups for points multipliers
+- Native Action points awards now resolve group membership from the application-owned, broadcaster-scoped MembershipGroupStore instead of requiring a separately maintained points membership list. Individual awards resolve the viewer's groups; group awards resolve every recipient's complete group set before the atomic bulk mutation. The PointsStore retains its legacy membership fallback for direct callers. Added focused store tests for explicit authoritative group resolution; tests not executed.
+
+## 2026-12-27 — Apply points multipliers to Native Action awards
+- Individual `points.award` now uses an atomic PointsStore operation that combines the viewer multiplier with every matching platform-scoped points group multiplier before writing the ledger. Multipliers and balance mutation are read/committed under one lock; repeated operation IDs remain idempotent. Added tests for combined multipliers, platform isolation, idempotent retry and per-recipient bulk awards; tests not executed. Membership-group `points.award_group` inherits the same per-user multiplier calculation through its atomic bulk award.
+
+## 2026-12-27 — Verify account isolation for membership group awards
+- Added a regression proving that the default application-owned group inventory cannot award points when the invoking provider account differs from the group members' account; the points mutation is never called. Test added but not executed.
+
+## 2026-12-27 — Connect group points awards to the application membership store
+- Native Actions now supplies a default membership-group inventory resolver backed by its application-owned MembershipGroupStore, so points.award_group works without custom dependency injection while retaining explicit resolver overrides. Added an end-to-end executor regression for account-scoped group awards; tests not executed.
+
+## 2026-12-27 — Exercise membership conditions after Twitch trigger routing
+- Strengthened the dispatch integration regression: the captured Twitch follow context now executes a real Native Action membership condition with a child step against the persisted group, asserting successful engine completion. This verifies event identity propagation, resolver wiring and condition-engine evaluation as one path; tests not executed.
+
+## 2026-12-27 — Verify Twitch viewer identity through Native Action dispatch
+- Added a service-level integration regression that routes a normalized Twitch follow event, captures the submitted execution context, and confirms the default membership resolver receives the canonical account-scoped viewer identity. The test verifies the persisted group match after trigger routing and queue submission context construction; tests not executed.
+
+## 2026-12-27 — Enforce canonical viewer identity in membership conditions
+- The default Native Actions membership resolver now validates bounded, control-free identity dimensions and verifies the canonical JSON identity key matches provider, platform, account and actor IDs. This prevents a caller-supplied key from disagreeing with the dimensions used for membership lookup. Added tampered-key, mismatched-actor, control-character and oversized-ID regressions; tests not executed.
+
+## 2026-12-27 — Preserve process-control exceptions in membership lookups
+- Membership condition resolver failures still fail closed for ordinary operational exceptions, but `KeyboardInterrupt` and `SystemExit` are no longer swallowed by a broad `BaseException` handler. Added a KeyboardInterrupt propagation regression; tests not executed.
+
+## 2026-12-27 — Close membership condition operator fail-open path
+- Membership-group conditions now accept only `is_member` and `is_not_member` at execution time, regardless of editor/UI validation. This prevents `exists`/`not_exists` from converting a failed membership resolver lookup into a successful condition. Added regressions for resolver failure and unsupported operators; tests not executed.
+
+## 2026-12-27 — Connect membership conditions to persisted groups
+- Native Action membership conditions now receive an application-owned default resolver backed by `MembershipGroupStore`. It requires the complete verified `actor_identity` contract and scopes membership checks by provider, platform, broadcaster/account and immutable actor ID. Explicitly injected resolvers remain supported. Added identity-scope and fail-closed regressions; tests not executed.
+
+## 2026-12-27 — Complete membership mutation audit responses
+- Membership rename responses now include the same `audit_recorded` outcome as create, delete, member updates, clear and import. Added a rename endpoint regression for audit failure; tests not executed.
+
+## 2026-12-27 — Surface membership activity audit warnings
+- Membership workspace mutation, creation and backup-restore flows now preserve the explicit success state while displaying a warning when the secondary activity audit failed. Added a dashboard regression; tests not executed.
+
+## 2026-12-27 — Preserve membership mutations on activity audit failure
+- Membership group create/rename/delete, member add/remove/clear and backup import now treat activity audit as secondary metadata. A committed mutation returns success with `audit_recorded: false` if that audit write fails, avoiding misleading retry behavior. Added endpoint/helper regressions; tests not executed.
+
+## 2026-12-27 — Validate Unicode membership labels
+- Membership text validation now rejects C1 control characters and unpaired UTF-16 surrogate code points, in addition to C0/DEL controls. Invalid identity labels and group names fail at the input boundary rather than surfacing later as UTF-8 persistence errors. Added focused regressions; tests not executed.
+
+## 2026-12-27 — Guard membership group revision exhaustion
+- Membership mutations and full-document imports now fail closed before changing persisted state when the optimistic revision reaches its supported maximum. Added regressions verifying both paths leave the original bytes untouched; tests not executed.
+
+## 2026-12-27 — Reject unhashable journal lifecycle statuses
+- Queue admission now type-checks the durable lifecycle status before set membership validation. Array/object status values therefore degrade the journal cleanly instead of leaking `TypeError` while leaving admission enabled. Added focused malformed-status regressions; tests not executed.
+
+## 2026-12-27 — Validate idempotency record identity and lifecycle
+- Durable idempotency lookup validation now requires the returned key to match the requested key, bounds the retained job identifier, and accepts only known invocation lifecycle states. Invalid records degrade the journal and block admission. Added focused malformed-record cases; tests not executed.
+
+## 2026-12-27 — Validate durable idempotency lookup records
+- Keyed queue admission now validates the journal lookup response shape before using it. Malformed records degrade the journal and block further admission rather than raising an incidental attribute error or trusting invalid dedupe state. Added a scheduler regression; tests not executed.
+
+## 2026-12-27 — Require journal idempotency lookup for keyed admission
+- When a durable invocation journal is configured, keyed action submissions now require its lookup capability. An incomplete backend degrades the journal and blocks all subsequent admissions rather than silently bypassing duplicate detection. Added a focused scheduler regression; tests not executed.
+
+## 2026-12-27 — Guard invocation journal admission and recovery revisions
+- Invocation journal record transitions and interrupted-work recovery now fail closed at the maximum revision, before mutating durable state. Added focused regressions for both paths; tests not executed.
+
+## 2026-12-27 — Fence queue admission after idempotency lookup failures
+- Durable idempotency-key lookup failures now mark the invocation journal degraded before propagating the error. Subsequent action admissions are blocked, preventing work from being admitted while durable deduplication state is unavailable. Added a focused scheduler regression; tests not executed.
+
+## 2026-12-27 — Guard moderation audit revision exhaustion
+- Moderation audit append now fails closed before changing retained records when its monotonic revision reaches the supported maximum. Added a regression proving the persisted document remains unchanged; tests not executed.
+
+## 2026-12-27 — Guard action history revision exhaustion
+- Native action execution history append and clear now fail closed before mutation when the monotonic revision reaches its supported maximum. Added regressions verifying records and revision remain unchanged; tests not executed.
+
+## 2026-12-27 — Surface action history clear audit warnings
+- Dashboard now explicitly reports when history was cleared successfully but the secondary activity audit could not be written. Added a focused frontend-source regression; tests not executed.
+
+## 2026-12-27 — Preserve committed action history clears on audit failure
+- History clearing now returns the committed revision even when the secondary activity audit is unavailable, exposing `audit_recorded: false` rather than inviting a duplicate retry. Added endpoint regression; tests not executed.
+
+## 2026-12-27 — Preserve committed pending cancellations on audit failure
+- Pending-action cancellation now reports its committed result even if the secondary activity audit fails, with `audit_recorded` indicating audit status. Dashboard surfaces the warning instead of presenting a successful cancellation as failed. Added endpoint regressions; tests not executed.
+
+## 2026-12-27 — Surface invocation review audit warnings in dashboard
+- Dashboard now distinguishes a durable operator acknowledgement from a failed secondary activity-audit write, so operators are not told the acknowledgement failed after it committed. Added a focused frontend-source regression; tests not executed.
+
+## 2026-12-27 — Preserve committed invocation acknowledgements on audit failure
+- Review acknowledgement is durably committed before its secondary activity audit. If that audit fails, the API now reports the committed acknowledgement as successful with `audit_recorded: false`, avoiding misleading failures and duplicate client retries. Added endpoint regression; tests not executed.
+
+## 2026-12-27 — Handle unavailable invocation review journals
+- The interrupted-invocation review endpoint now returns a controlled HTTP 503 when acknowledgement is requested while the durable journal is disabled/unavailable, rather than leaking an unhandled runtime error. Added an endpoint regression; tests not executed.
+
+## 2026-12-27 — Surface stale invocation review cursors as conflicts
+- The interrupted-invocation review endpoint now returns HTTP 409 when a stable cursor is invalidated by journal changes, distinguishing refresh-required conflicts from malformed requests. Added a focused endpoint regression; tests not executed.
+
+## 2026-12-27 — Repair interrupted-review cursor pagination
+- Initial page cursors now include the journal revision required by cursor parsing, matching subsequent-page cursors. Added an assertion for the complete cursor format; tests not executed.
+
+## 2026-12-27 — Harden interrupted invocation acknowledgement
+- Job-ID acknowledgement now fails closed when the journal revision is exhausted and preserves timestamp ordering if the system clock moves backwards, matching opaque-reference acknowledgement semantics. Added focused regressions; tests not executed.
+
+## 2026-12-27 — Normalize deeply nested recovery audit records
+- Recovery audit-chain parsing now converts JSON recursion failures into the integrity error used for corrupt records. Added a focused regression; tests not executed.
+
+## 2026-12-27 — Normalize deeply nested recovery checkpoint JSON failures
+- Recovery anchor and checkpoint-history readers now translate parser recursion failures into the documented integrity error. Added focused regressions for both stores; tests not executed.
+
+## 2026-12-27 — Normalize malformed dispatch history recovery failures
+- Dispatch history reads now convert invalid UTF-8, malformed JSON, and excessive nesting into a controlled validation failure, matching durable dedupe recovery behavior. Added focused regressions; tests not executed.
+
+## 2026-12-27 — Normalize malformed durable dedupe recovery failures
+- Durable dispatch dedupe reads now convert invalid UTF-8, malformed JSON, and excessive nesting into one controlled validation failure, keeping claim/release callers fail-closed without leaking parser recursion errors. Added focused regressions; tests not executed.
+
+## 2026-12-27 — Bound native JSON path failures
+- Set/Delete Object Path now convert deeply nested JSON recursion failures into safe action failures rather than escaping the executor. Delete traversal now observes cancellation before continuing or publishing changes. Added focused regression coverage; tests not executed.
+
+## 2026-12-27 — Support nested array updates in native JSON paths\n- Core Set Object Path now traverses object/array paths, updates existing array indexes (including array-root values), checks cancellation during traversal, and rejects invalid/out-of-range indexes without publishing partial output. Added focused regression tests; execution pending.\n\n## 2026-12-27 — Validate native action queue idempotency keys
+- Queue admission now rejects leading/trailing whitespace, control characters, surrogate code points, invalid types, and overlong idempotency keys before indexing or durable journal access. Valid Unicode keys remain byte-for-byte unchanged. Added focused admission tests; execution pending.
+
+## 2026-12-27 — Verify redemption retry recovery
+- Added regression coverage for clearing the exponential retry penalty after a successful reconciliation, alongside the first-failure delay test. Tests not executed.
+
+## 2026-12-27 — Back off repeated redemption recovery failures
+- The background reconciliation worker now exponentially increases its retry delay after consecutive failures, capped at one hour, and resets to the configured interval after success. Added a focused scheduler regression test. Tests not executed.
+
+## 2026-12-27 — Avoid idle redemption reconciliation authorization
+- Reconciliation now checks the local unresolved-redemption ledger before requesting broadcaster authorization. Empty queues return a zero-count result and clear stale reward cursors without network activity; added a focused regression test. Tests not executed.
+
+## 2026-12-27 — Clarify status-agnostic redemption recovery
+- Removed obsolete status-filter assumptions and an unused authorization local from reconciliation. The compatibility counter's regression test now describes IDs absent from the unfiltered Helix response. Tests not executed.
+
+## 2026-12-27 — Remove status-filter starvation from redemption recovery
+- Helix reconciliation now queries known redemption IDs without a rotating status filter, allowing each bounded pass to recover fulfilled, canceled, or still-unfulfilled records instead of spending two of every three passes on empty filtered results. Added coverage for mixed terminal statuses and invalid statuses. Tests not executed.
+
+## 2026-12-27 — Harden redemption state-file reads
+- Redemption state reads now use a no-follow file descriptor, verify a regular single-link file, enforce owner-only POSIX permissions, and cap bytes before UTF-8 decoding. Added symlink and permission regression tests. Tests not executed.
+
+## 2026-12-27 — Reject malformed redemption status filters safely
+- The redemption status store now type-checks optional status filters before set membership, converting arrays/objects and other malformed values into the documented `ValueError` instead of leaking `TypeError` from the dashboard/runtime boundary. Added focused regression coverage. Tests not executed.
+
+## 2026-12-27 — Normalize reward redemption identities
+- Reward redemption user ID/login filters now use the shared Twitch identity matcher, while display-name matching remains exact. Added mixed-case and malformed-identity regression coverage. Tests not executed.
+
+## 2026-12-27 — Harden shared Twitch identity boundary
+- The shared identity matcher now explicitly rejects non-Twitch provider events. Removed redundant permissive raid identity pre-validation; strict checks are centralized in the matcher. Added a provider-boundary regression test. Tests not executed.
+
+## 2026-12-27 — Consolidate Twitch identity matching
+- Replaced duplicated cheer, follow and chat-moderation identity checks with the shared Twitch identity filter helper. Existing regression tests cover mixed-case logins and malformed IDs/logins. Tests not executed.
+
+## 2026-12-27 — Normalize Twitch raid identity filters
+- Raid source/target IDs and logins now use the shared Twitch identity validator and case-insensitive login comparison. Added focused regression coverage for mixed-case matches and malformed identities. Tests not executed.
+
+## 2026-12-27 — Normalize Twitch subscription and Hype Train identities
+- Subscription user filters now share strict Twitch ID validation and case-insensitive canonical login matching. Hype Train contribution user IDs now use strict Twitch ID validation. Added focused regression tests. Tests not executed.
+
+## 2026-12-27 — Normalize Twitch shared-chat identity filters
+- Shared-chat host and participant identity filters now enforce Twitch numeric IDs and canonical login syntax, with case-insensitive login comparisons including participant records. Added focused regression coverage. Tests not executed.
+
+## 2026-12-27 — Complete Twitch moderation identity normalization
+- Applied shared strict Twitch ID validation and case-insensitive canonical login matching to unban-request and suspicious-user triggers. Added focused regression tests for mixed-case matches and malformed/mismatched IDs and logins. Tests not executed.
+
+## 2026-12-27 — Normalize additional Twitch moderation identities
+- Applied strict Twitch ID validation and case-insensitive canonical login matching to warning, moderator/VIP, shield-mode and shoutout trigger filters. Added focused regression coverage for warning, moderator, VIP and shield-mode events. Tests not executed.
+
+## 2026-12-27 — Normalize Twitch cheer identity filters
+- Cheer triggers now validate numeric Twitch user IDs and canonical Twitch login syntax, and compare logins case-insensitively. Added focused regression coverage for mixed-case matches and malformed/mismatched identities. Tests not executed.
+
+## 2026-12-27 — Normalize Twitch chat moderation identity filters
+- Chat message moderation triggers now validate numeric Twitch user IDs and canonical Twitch login syntax, with case-insensitive login matching. Added focused regression coverage for mixed-case matches and malformed/mismatched identities. Tests not executed.
+
+## 2026-12-27 — Normalize Twitch follow identity filters
+- Follow action triggers now validate numeric Twitch user IDs and canonical login syntax, and compare login names case-insensitively. Added focused regression coverage for mixed-case matches, mismatches and malformed identities. Tests not executed.
+
+## 2026-12-27 — Normalize Twitch ban/unban login filters
+- Ban and unban action triggers now compare Twitch login names case-insensitively while retaining exact numeric user-ID matching. Login and ID filters are validated against Twitch identity formats at dispatch time; added regression coverage for mixed-case matches, mismatches and malformed identities. Tests not executed.
+
+## 2026-12-27 — Add Twitch ban/unban action trigger filters
+- Added first-class moderation actor/target identity filters for ban and unban triggers, plus reason and permanence filters for ban events. Unban events do not fabricate ban-only metadata.
+- Added focused router regression coverage. Tests not executed.
+
+## 2026-12-27 — Add Commands & Redeems profile status filters
+- Added dashboard filters for all, enabled, and disabled/draft profiles; filters compose with the existing command/redeem view and text search, without changing profile state.
+- Added focused markup/controller regression coverage. Tests not executed.
+
+## 2026-12-27 — Add an atomic disable-all safety control
+- Added a revision-checked store operation and authenticated API route to disable every active local Commands & Redeems profile in one write; no-op requests preserve the revision.
+- Added a dashboard control with explicit confirmation and provider-state isolation messaging, plus focused stale-revision and no-op regression tests. Tests not executed.
+
+## 2026-12-27 — Make profile backup imports atomic
+- Added a bounded, revision-checked bulk import operation that validates the full batch, merges matching identities, forces every imported profile disabled, and persists once. Dashboard imports now either apply the complete batch or make no changes. Added focused store regression tests; tests not executed.
+
+## 2026-12-27 — Add portable Commands & Redeems profile backups\n- Added JSON export for saved response profiles and bounded JSON import as disabled drafts, with schema/identity checks, explicit replacement confirmation and revision-aware saves. Import never changes native Twitch rewards or Streamer.bot commands. Added focused dashboard regression coverage; tests not executed.\n\n## 2026-12-27 — Export complete Twitch redemption queues
+- Added cursor-based CSV export for all redemptions in the selected status, with duplicate-ID suppression, cursor-loop detection, stale-selection protection, and a 100-page safety ceiling.
+- Added focused regression coverage. Tests not executed.
+
+## 2026-12-27 — Export filtered Commands & Redeems dispatch history
+- Added a one-click CSV export for all retained history matching the selected profile and outcome filter, with proper CSV quoting, UTF-8 BOM, and stale-selection protection.
+- Added a focused dashboard regression test. Tests not executed.
+
+## 2026-12-27 — Revalidate broadcaster grants for native Twitch reads
+- Extended the shared Helix read fence with a fail-closed final OAuth check and applied it to creator goals, custom rewards/redemptions, stream schedules, subscriber totals, and follower lookups.
+- Added runtime-boundary validation for creator-goal and stream-schedule reads plus poll create/terminate requests, preventing malformed IDs/cursors from reaching OAuth/session work. Focused regression tests added; not executed.
+- Public live-viewer lookup now validates the broadcaster ID at the runtime boundary before constructing the app-token client, keeping malformed input away from credential/token work. Added focused regression coverage; tests not executed.
+- Reads now reject revoked/disconnected grants, broadcaster identity changes, and missing operation scopes immediately before dispatch; redemption listing accepts its supported read or manage grant.
+- Tests not executed.
+
+## 2026-12-27 — Revalidate broadcaster OAuth grants at Helix dispatch
+- Added a fail-closed live broadcaster identity/scope check inside the shared Helix mutation fence. Polls, predictions, Channel Points, channel metadata, disclosure, markers and clip mutations now re-read the grant immediately before dispatch, rejecting revoked/disconnected grants and identity changes.
+- Added focused helper coverage for matching grants, wrong identity, missing scope, disconnected grants and status-store failures. Tests not executed.
+
+\n\n## 2026-12-27 — Revalidate moderator OAuth grants at mutation dispatch
+- Added a fail-closed live moderator-grant check and applied it at the final dispatch boundary for shoutouts, chat deletion, announcements, chat settings, blocked terms, AutoMod, shield mode, pinned chat, and chat color. This prevents a revoked scope or replaced moderator identity from being used after the earlier validation. Added focused grant-validation regression coverage; tests not executed.\n\n\n## 2026-12-27 — Enforce final safety checks across native Twitch moderation
+- Extended dispatch-boundary safety revalidation to shoutouts, raids, chat deletion/clearing, announcements, slow mode, blocked terms, AutoMod, chat modes, and chat-color changes. Failed or unavailable safety checks now prevent the adapter request. Added regression coverage for safety-check exceptions; tests not executed.\n\n\n## 2026-12-27 — Recheck pinned-chat safety at dispatch boundary
+- Extended the shared adapter mutation fence with an optional final safety callback and applied it to pin, update, and unpin operations. This closes the gap between the initial safety check and the actual Twitch request, including emergency-stop changes. Added a focused regression test; tests not executed.\n## 2026-12-27 — Cover stale Twitch read-result rejection
+- Added focused tests for successful Helix read fencing and discarding a result when the active broadcaster session changes during dispatch.
+- Tests added; execution pending.
+
+## 2026-12-27 — Reject stale native Twitch adapter read results
+- Subscriber, follower and latest-follower counts now use the shared pre/post adapter-session read fence.
+- Pinned-chat reads and generic provider viewer resolution now discard results when their provider session changes in flight.
+- Tests not executed.
+
+## 2026-12-27 — Fence broadcaster-scoped Twitch read results
+- Added a shared Helix read interlock and applied it to creator-goal, custom-reward and stream-schedule lookups. Results are discarded if the broadcaster adapter changes while a request is in flight.
+- Follow-age relationship lookup now performs the same post-request session check.
+- Tests not executed.
+
+## 2026-12-27 — Add direct regression coverage for Helix mutation fencing
+- Added focused tests for successful Helix dispatch, stale-session rejection before dispatch, and unknown outcomes when the broadcaster session is replaced during an in-flight request.
+- Tests added; execution pending.
+
+## 2026-12-27 — Consolidate Twitch poll, prediction and channel disclosure mutations
+- Routed poll creation/termination, prediction creation/resolution, branded-content changes and content-classification updates through the shared Helix pre/post session-fencing helper. OAuth token retrieval for disclosure mutations now occurs inside the fenced dispatch.
+- Tests not executed.
+
+## 2026-12-27 — Clear stale Channel Points mutation flags before execution
+- Reward create/update/delete and redemption update now reset their success and unknown-outcome variables at the start of every attempt. Cancelled or rejected later attempts can no longer inherit a prior success/uncertainty flag. Added a focused cancellation regression covering all four mutations; tests not executed.
+
+## 2026-12-27 — Cover Twitch reward mutation session replacement outcomes
+- Added regression coverage for reward create, update and delete acknowledgements arriving after the active broadcaster session changes. Each operation is asserted to report an unknown outcome and invoke Helix exactly once. Tests added, not executed.
+
+# 2026-12-27 — Detect Twitch session replacement after Channel Points mutations
+- Reward create/update/delete and redemption updates now revalidate the active adapter after Helix returns. If the session changed in flight, the runtime raises an explicitly unknown outcome rather than publishing stale-session confirmation; added a focused redemption-update regression. Tests added, not executed.
+
+# 2026-12-27 — Bound Channel Points redemption page responses
+- Redemption lookup now rejects provider pages containing more records than requested, non-object entries, or oversized pagination cursors before publishing action variables. Added focused malformed-page regressions; tests added, not executed.
+
+# 2026-12-27 — Harden paginated Channel Points redemption reads
+- Added runtime coverage for paginated redemption lookup, cursor forwarding, broadcaster matching, inactive-session rejection, and session replacement during an in-flight lookup.
+- Runtime now revalidates the active adapter after the Helix page returns, preventing results from a replaced Twitch session from reaching action execution. Tests added, not executed.
+
+# 2026-12-27 — Strengthen native Channel Points deletion coverage
+- Extended runtime regression coverage for reward deletion to verify matching broadcaster identity, management scope enforcement, and the exact Helix callback/token contract.
+- Added action-level coverage proving an ambiguous reward-deletion transport failure is exposed as unknown and is never retried. Tests added, not executed.
+
+# 2026-12-27 — Cover Channel Points management dashboard workflows
+- Added dashboard contract coverage ensuring reward listing, reward creation/update, redemption fulfilment/cancellation, redemption paging and reward deletion remain available in the action palette and expose their editor configuration/help contracts. Tests added, not executed.
+
+# 2026-12-27 — Fix reward deletion transport test harness
+- Added DELETE support to the shared Helix fake session so the new reward deletion transport tests can exercise the request path; expanded coverage for 401/403/429/404 response classification and response cleanup. Tests added, not executed.
+
+# 2026-12-27 — Add dashboard workflow for paginated Twitch redemptions
+- Added the native redemption-list Action to the dashboard palette and editor with status, page-size, cursor and output-prefix controls, plus contextual help and quick-add defaults. Added dashboard contract coverage for redemption lookup and reward deletion; tests not executed.
+
+# 2026-12-27 — Add dashboard editor and palette for Twitch reward deletion
+- Added the Channel Points reward-delete sub-action to the dashboard palette, configuration editor, default configuration and contextual help, including its required broadcaster scope and ambiguous-outcome guidance.
+
+# 2026-12-27 — Wire native Twitch custom reward deletion Action
+- Exposed the new one-shot Helix deletion through validated Action definitions, the safety-interlocked executor and the active broadcaster runtime grant. Added focused definition/executor regressions; tests not executed.
+
+# 2026-12-27 — Add safe native Twitch reward deletion transport
+- Added a one-shot Helix DELETE for broadcaster-owned Channel Points rewards with strict identity/token validation, explicit 204 acknowledgement, grant/rate-limit classification, response cleanup, and unknown-outcome handling. Added focused transport regressions; tests not executed.
+
+# 2026-12-27 — Add native Channel Points redemption discovery Action
+- Added a paginated native Action for reading a reward’s redemptions, with status/page-size/cursor configuration and output variables for records, count, and next cursor. Runtime delegates through the active broadcaster adapter, which enforces the redemption-read grant. Added focused definition and executor regressions; tests not executed.
+
+# 2026-12-27 — Normalize EventSub retry attempt counters
+- Centralized bounded retry-counter parsing and applied it across diagnostics, required recovery, optional recovery, and recovery-history records. Malformed, negative, non-finite, or oversized counters no longer break worker bookkeeping. Added focused regression coverage; tests added, not executed.
+
+# 2026-12-27 — Align required retry claim with scheduler deadline validation
+- Required-chat recovery now uses the same safe deadline check when claiming its single-flight slot as the scheduler uses when deciding work is due. Malformed persisted/in-memory deadlines can no longer pass the scheduler and then crash the socket worker during claim. Added focused regression coverage; tests added, not executed.
+
+# 2026-12-27 — Harden EventSub retry deadline scheduling
+- Optional and required retry-due checks now share safe deadline normalization. Invalid or non-finite scheduler timestamps are treated as due rather than crashing the WebSocket worker; valid future deadlines remain deferred. Added focused scheduler regressions. Tests added, not executed.
+
+# 2026-12-27 — Harden EventSub retry diagnostics against malformed metadata
+- Optional and required retry diagnostics now safely normalize invalid attempt counters and retry deadlines (including non-finite floats), so a malformed scheduler record cannot break the dashboard health snapshot. Added a focused regression. Tests added, not executed.
+
+# 2026-12-27 — Snapshot EventSub diagnostics registry atomically
+- Diagnostics now snapshots the optional subscription registry under the status lock and uses that immutable snapshot for both inventory and retry calculations. This avoids concurrent registry replacement/mutation during dashboard health reads. Added a lock-ownership regression. Tests added, not executed.
+
+# 2026-12-27 — Keep EventSub authorization-failure health in sync
+- Reused the canonical broadcaster family inventory in the terminal authorization-failure path; this prevents families such as chat clears and chat-message moderation from being omitted when a recovery attempt is blocked. Added a focused aggregate-health regression. Tests added, not executed.
+
+## 2026-12-27 — Unify EventSub aggregate-health family inventory
+- Centralized the broadcaster EventSub family inventory and reused it for initial health publication, revocation updates and in-session recovery. This closes inconsistent status calculations where some optional families were omitted depending on the lifecycle path. Added a focused health-publication regression. Tests added, not executed.
+
+## 2026-12-27 — Include warning-event revocations in aggregate health
+- Fixed a missed family trigger: warning-event revocations updated per-family status but skipped broadcaster aggregate recomputation. Added a focused warning revocation regression alongside the broader EventSub health coverage. Tests added, not executed.
+
+## 2026-12-27 — Include all optional EventSub families in broadcaster health
+- Revocation aggregation now accounts for polls, predictions, cheers, Hype Train, goals, charity, stream markers, shared chat and shoutouts. Previously a revoked subscription in these families could leave broadcaster health incorrectly reporting `enabled`. Added a focused poll-revocation regression; tests added, not executed.
+
+## 2026-12-27 — Align headless broadcaster OAuth with dashboard grants
+- Headless native Twitch now requests the shared complete broadcaster scope set, including optional poll, prediction, broadcast, ads and charity capabilities, rather than only core scopes and raid management. Preserved the additional chat-write grant used by the runtime. Added focused grant-set regression; tests added, not executed.
+
+## 2026-12-27 — Request the Twitch pinned-message read permission
+- Added `moderator:read:chat_messages` to the shared moderator OAuth scope set after auditing the Helix pinned-message read operation. Users can now authorize read-only pin inspection without relying on the write permission; focused scope regression updated. Tests added, not executed.
+
+## 2026-12-27 — Centralize native Twitch moderator OAuth grants
+- Defined one shared requested-scope set for dashboard and headless runtime OAuth clients, eliminating duplicated lists that could silently drift. Added a focused scope-set regression; tests added, not executed.
+
+## 2026-12-27 — Strengthen Twitch permanent-unban transport regressions
+- Added focused coverage for timeout and connection-loss ambiguity, strict target-ID rejection before network access, and rate-limit classification without internal retries. Tests added, not executed.
+
+## 2026-12-27 — Harden unban response cleanup
+- Unban now uses the same best-effort response-close helper as the other Twitch moderation transports. A cleanup exception can no longer mask a confirmed unban or turn an expected rejection into an escaped exception. Added focused success/rejection regressions; tests not executed.
+
+## 2026-12-27 — Require explicit command context for permanent moderation
+- Permanent ban and unban Actions now fail closed unless invoked by a matched Twitch chat-command event. This prevents unrelated triggers such as follows, timers or reward redemptions from causing irreversible or account-restoration side effects. Added focused executor regressions; tests not executed.
+
+## 2026-12-27 — Correct Twitch chat-color scope authorization
+- Chat-color updates now validate the connected moderator identity and the exact `user:manage:chat_color` grant in one scope-aware check, rather than accidentally requiring the unrelated banned-users permission as well. Existing focused tests cover a color-only grant; tests added earlier remain unexecuted.
+
+## 2026-12-27 — Add native Twitch chat-color transport
+- Added a guarded moderation-client operation for the connected Twitch user’s own chat color, requiring the dedicated `user:manage:chat_color` grant and an allowlisted Twitch color. Transport failures and server errors are reported as unknown rather than retried; focused transport tests added but not executed.
+
+## 2026-12-27 — Cover Twitch channel metadata editor round trips
+- Added focused dashboard regression checks for broadcast-language serialization, newline-delimited channel tags, and preservation of explicit disabled content-classification labels. Existing channel metadata editors now have regression coverage alongside the poll/prediction editor checks.
+
+## 2026-12-27 — Restore prediction textarea line breaks
+- Corrected the prediction editor's array-to-textarea join to use actual newline characters and extended the regression assertion. Multi-line outcomes now round-trip in both directions.
+
+## 2026-12-27 — Fix Twitch poll and prediction multiline editors
+- Corrected choice/outcome parsing to split on actual newline characters; the prior escaped regex matched literal backslash sequences, causing pasted multi-line choices to be treated as one entry. Added focused dashboard-source regression tests.
+
+## 2026-12-27 — Repair Twitch action dashboard editor routing
+- Separated stream-marker and raid editors from adjacent reward-redemption and poll editors. Each Action now persists only its own fields instead of overwriting the preceding Action's configuration.
+
+## 2026-12-27 — Harden native Twitch prediction execution regressions
+- Added runtime coverage for prediction creation, resolution and cancellation callback contracts, broadcaster identity validation, safety denial, result variables, and ambiguous mutation outcomes without retries. Tests added but not executed.
+
+## 2026-12-27 — Expose Twitch blocked-term and AutoMod moderation Actions
+- Added validated workflow support and dashboard editors for adding/removing blocked terms, updating AutoMod settings (overall or complete category levels), and allowing/denying held AutoMod messages. Existing native executors retain their broadcaster/moderator authorization and safety checks. Added focused persisted-definition tests; not executed.
+
+## 2026-12-27 — Expose Twitch emote, unique-chat and non-moderator delay Actions
+- Added dedicated editors and palette entries for emote-only mode, unique-chat mode and non-moderator delay. Persisted configuration validates boolean mode states and Twitch-supported delay durations (2/4/6 seconds), then routes through existing guarded native executors. Added focused validation tests; not executed.
+
+## 2026-12-27 — Expose Twitch follower, subscriber and Shield Mode Actions
+- Added validated workflow palette entries and dedicated editors for follower-only mode (including its duration), subscriber-only mode and Shield Mode. Registered the existing native executors in the persisted-definition allowlist, and corrected the earlier message-delete/slow-mode registrations so their existing validators can now be reached. Focused validation tests added; tests not executed.
+
+## 2026-12-27 — Expose native Twitch slow-mode Action
+- Added the dedicated dashboard editor and palette entry for enabling/disabling slow mode and setting its 3–120 second interval. Persisted configuration validates the boolean state, bounded integer wait time and exact field set; the existing runtime keeps its broadcaster/moderator identity and safety interlocks. Focused validation tests added; tests not executed.
+
+## 2026-12-27 — Expose native Twitch single-message deletion Action
+- Added a dedicated dashboard editor and palette entry for deleting one numeric Twitch chat message ID. Persisted definitions reject missing, non-ASCII-numeric, oversized IDs and unsupported fields; the existing native executor retains broadcaster/moderator identity and runtime safety checks. Added focused validation regressions; tests not executed.
+
+## 2026-12-27 — Expose full chat-message filters in the dashboard
+- Expanded the Action trigger editor with message text operators, viewer identity, bits/length/word limits, first-message selection and role filters. Serializer now persists each supported field with typed numeric/boolean values.
+
+## 2026-12-27 — Align persisted chat-message filters with runtime
+- Persisted chat-message Actions now accept and validate message text operators, bits/length/word bounds, first-message state, role inclusion/exclusion and viewer identity filters. Bounds, paired ranges and supported roles are validated before storage. Added focused validation regressions; tests not executed.
+
+## 2026-12-27 — Complete persisted chat-command filter validation
+- Persisted command triggers now support aliases, required/excluded Twitch roles, argument text matching, argument-count bounds and indexed argument equality, matching the runtime router contract. Added validation regressions for valid and invalid configurations; tests not executed.
+
+## 2026-12-27 — Add exact viewer identity filters to native Twitch chat-message triggers
+- Chat-message Actions can now require exact Twitch user ID, login and display name. Persisted configuration validates bounded non-empty values, and runtime matching fails closed for absent, malformed or mismatched identities. Added focused definition and routing regressions; tests not executed.
+
+## 2026-12-27 — Add native Twitch Channel Points reward creation
+- Added a bounded Helix reward-creation client operation with broadcaster identity validation, strict field/type checks, sanitized authorization failures, acknowledgement identity checks, and explicit unknown-outcome handling that prevents blind retries. Added focused client regressions; tests not executed.
+
+## 2026-12-27 — Native Twitch Channel Points reward discovery
+- Added a broadcaster-token Helix read path for custom reward discovery, including manageable-only filtering, broadcaster identity checks, bounded response parsing, strict reward/limit validation and sanitized error mapping. Added focused client regressions. Requires the matching broadcaster grant with `channel:read:redemptions` or `channel:manage:redemptions`; tests not executed.
+
+## 2026-12-27 — Acknowledge unordered Twitch redemption status updates
+- Native status synchronization now treats a safely ignored update with an unorderable timestamp as handled, while retaining the last timestamped status and recording the delivery for deduplication. Added a focused service regression; tests not executed.
+
+## 2026-12-27 — Add command aliases and viewer-role gates to dashboard
+- Chat-command editor now supports comma-separated aliases plus required/excluded broadcaster, moderator, VIP, subscriber and founder roles. Empty role selections are omitted, and alias/role arrays round-trip into the existing validated trigger contract. Added editor regression coverage; tests not executed.
+
+## 2026-12-27 — Expose native chat-command argument filters in dashboard
+- The command trigger editor now exposes argument substring/exact/prefix/suffix matching, minimum/maximum argument counts, and zero-based indexed argument matching. Numeric filters serialize as integers and empty fields are omitted, aligning with existing fail-closed router validation. Added editor regression coverage; tests not executed.
+
+## 2026-12-27 — Expose Twitch reward redeemer filters in dashboard
+- Reward redemption and status-update trigger editors now expose exact redeemer ID, login, and display-name filters. Trigger-match preview events include matching sample identity fields, so editor previews exercise the new router filters. Added dashboard editor regression coverage; tests not executed.
+
+## 2026-12-27 — Add redeemer identity filters to Twitch reward triggers
+- Native reward-redemption and redemption-status-update Actions can now match the redeemer by exact Twitch user ID, login, and display name. Filters are bounded, require non-empty strings, and fail closed for absent or mismatched identities; focused match/mismatch/malformed regressions added. Tests not executed.
+
+## 2026-12-27 — Expose Twitch chat sender policy in the action editor
+- The dashboard action editor now exposes bot/broadcaster identity selection and the opt-in safe-fallback switch for both chat.send and chat.reply. The fallback control is off by default and describes the limited pre-send conditions under which identity substitution is permitted. Added dashboard editor regression coverage; tests not executed.
+
+## 2026-12-27 — Add opt-in safe Twitch chat sender fallback
+- Native chat.send/chat.reply support `allow_sender_fallback` (default off); action-definition tests cover the opt-in flag and reject non-boolean values. When enabled, the sender may select the alternate connected identity only if the requested identity is definitively disconnected, absent, or missing `user:write:chat` before any send request. Identity mismatches, malformed authorization state, token-refresh failures, API rejections, and all ambiguous/transport outcomes do not trigger fallback; at most one Helix POST is made. Focused sender regressions added; tests not executed.
+
+## 2026-12-27 — Bind Twitch chat replies to verified native event envelopes
+- `chat.reply` now requires a native Twitch `channel.chat.message` envelope, a non-empty normalized channel identity, and a message broadcaster identity consistent with that channel when present. Cross-provider, cross-platform, mismatched-channel, non-chat, and missing-parent contexts fail closed before delivery. Added focused executor regression coverage; tests not executed.
+
+## 2026-12-27 — Add explicit Twitch chat sender identity selection
+- Native chat.send and chat.reply Actions now expose an explicit bot-versus-broadcaster account selector. The Helix sender uses the selected account's own OAuth token and sender ID, verifies the broadcaster identity for channel sends, and fails closed if that account or its user:write:chat permission is unavailable. No implicit account fallback is performed. Focused sender and definition regressions were added; tests not executed.
+
+## 2026-12-27 — Complete native Twitch chat moderation and pinned-message lifecycle wiring
+- Native Actions now expose dedicated chat clear, announcement, pinned-message read, pin, unpin and duration-update operations through the Twitch adapter/runtime. Authorization is bound to the connected moderator and chat-message scopes; mutating transport ambiguity is preserved to prevent blind retries. Focused transport, definition, executor and dashboard coverage has been added in the implementation series; tests have not been executed. Remaining chat parity work is explicit authorized sender-account selection and provider/channel-bound reply context.
+
+## 2026-12-27 — Add Twitch Stream Marker position range filters
+- Stream Marker Actions now support a maximum position alongside the existing minimum, enabling bounded position windows. Bounds are limited to valid stream offsets, cross-validated, and missing/malformed event positions fail closed when configured. Added focused regression coverage; tests not executed.
+
+## 2026-12-27 — Add Twitch Ad Break Action filters
+- Native Ad Break Actions now support minimum/maximum duration and automatic-versus-manual filtering. Duration bounds are validated and missing duration data fails closed when a duration filter is configured. Added focused routing regressions; tests not executed.
+
+## 2026-12-27 — Add target broadcaster filters to Twitch Raid Actions
+- Raid Actions now support exact target broadcaster ID and login filters alongside source identity and viewer-count filters. Missing, mismatched, or malformed target identity fails closed. Added focused regression coverage; tests not executed.
+
+## 2026-12-27 — Add multi-label Twitch channel update filters
+- Channel Update Actions now support `content_labels` as an all-of filter, allowing a trigger to require multiple content classification labels together. Selection is bounded, unique, validated, and fails closed when event label data is absent or malformed. Added focused match/mismatch/malformed regressions; tests not executed.
+
+## 2026-12-27 — Expand native Twitch Channel Update title matching
+- Added case-insensitive exact, prefix and suffix title filters alongside the existing contains filter. Missing event titles and malformed/empty filter values fail closed. Added focused routing regressions; tests not executed.
+
+## 2026-12-27 — Add exact cheerer identity filters to native Twitch Cheer Actions
+- Cheer triggers can now require the exact cheering user's Twitch ID and/or login; filters fail closed when identity is missing or malformed. Added focused identity match/mismatch regressions; tests not executed.
+
+## 2026-12-27 — Harden channel content-label Action matching
+- Channel-update content-label filters now require a well-formed list of strings in the event envelope, preventing malformed provider payloads from causing membership TypeErrors or accidental matches. Added focused regression coverage; tests not executed.
+
+## 2026-12-27 — Guard remaining Twitch Action enum filters against malformed JSON
+- Extended fail-closed option validation to update, shoutout, unban-request and suspicious-user filters, including non-string status values. Added malformed nested-value regression cases; tests not executed.
+
+## 2026-12-27 — Fail-closed validation for malformed Action lifecycle filters
+- Hardened native warning, Hype Train, unban-request, suspicious-user and Shield Mode event-type filters so nested JSON arrays/objects are rejected cleanly rather than raising TypeError during set membership. Added focused malformed-envelope regressions; tests not executed.
+
+## 2026-12-27 — Restore native subscription trigger routing
+- Fixed a misplaced indentation in the subscription-tier filter that prevented `action_trigger_router.py` from compiling. Added focused supported/invalid tier routing regressions. Tests added, not executed.
+
+## 2026-12-27 — Guard native Twitch lifecycle status types
+- Unban-request resolution, suspicious-user updates and AutoMod decisions now reject non-string status values as `ValueError` rather than leaking Python `TypeError` from set membership. Added focused malformed-type regressions. Tests added, not executed.
+
+## 2026-12-27 — Harden Twitch shared-chat raid channel identities
+- Source-channel identity tuples and optional target broadcaster login/display-name fields now use the same bounded control-character-safe validation as the raider. Added focused source/target field regressions. Tests added, not executed.
+
+## 2026-12-27 — Reject control characters in Twitch chat-embedded raid identities
+- Shared-chat raid notices now validate raider ID, login and display name with the common bounded control-character-safe text validator, closing a weaker path than standalone raid EventSub normalization. Added focused field-by-field regressions. Tests added, not executed.
+
+## 2026-12-27 — Preserve unknown Twitch chat-notice anonymity
+- The native runtime envelope now preserves a missing `chatter_is_anonymous` value as unknown instead of coercing it to `false`; explicit true/false values remain unchanged. Added focused adapter mapping regressions. Tests added, not executed.
+
+## 2026-12-27 — Unify remaining Twitch EventSub timestamp boundaries
+- Ad-break start and raid message timestamps now use the shared RFC3339 validator, including strict date-time separator, timezone and control-character checks. Added focused malformed timestamp regressions. Tests added, not executed.
+
+## 2026-12-27 — Enforce RFC3339 date-time separator across EventSub timestamps
+- The shared EventSub timestamp validator now rejects ISO-like timestamps with a space separator while retaining lowercase `t` support. This closes malformed-time acceptance across normalizers using the shared boundary. Added focused format and compatibility tests. Tests added, not executed.
+
+## 2026-12-27 — Enforce RFC3339 separator for Twitch follow timestamps
+- Follow EventSub timestamps now reject ISO-like values using a space instead of the required date-time separator; lowercase RFC3339 `t` remains accepted. Added a focused malformed timestamp regression. Tests added, not executed.
+
+## 2026-12-27 — Enforce Twitch subscription lifecycle field boundaries
+- Subscription, gift, end and message notifications now reject fields belonging exclusively to sibling lifecycle schemas, preventing mixed EventSub payloads from being misclassified. Added focused cross-schema regression cases; tests added, not executed.
+
+## 2026-12-27 — Require positive Twitch subscription streak values
+- A supplied `streak_months` must now be a positive integer; Twitch's absent/null streak representation remains supported. Added a zero-streak regression alongside the existing cumulative-month upper-bound case. Tests added, not executed.
+
+## 2026-12-27 — Harden Twitch Poll EventSub type handling
+- Poll normalization now checks that subscription_type is a string before set membership, converting malformed object/list event types into TwitchEventSubError. Added a focused malformed-envelope regression; tests added, not executed.
+
+## 2026-12-27 — Harden Hype Train EventSub malformed-type handling
+- Hype Train notification types and contribution kinds now validate string types before set membership, ensuring malformed list/dict payloads raise TwitchEventSubError rather than leaking TypeError. Added focused regressions; tests added, not executed.
+
+## 2026-12-27 — Tighten Twitch raid identity text validation
+- Raid source/target logins and display names now use the shared bounded, control-character-safe EventSub text validator. Added regression coverage for all four identity fields; tests added, not executed.
+
+## 2026-12-27 — Harden native Twitch raid EventSub scope
+- Raid normalization now rejects invalid configured/target broadcaster IDs and self-raids, in addition to the existing complete source/target identity checks. Added focused self-raid and invalid-scope regressions; tests added, not executed.
+
+## 2026-12-27 — Tighten Twitch Shared Chat participant identity consistency
+- EventSub normalization now requires broadcaster and host participant records to match their authoritative top-level login/display-name identities, preventing conflicting participant aliases. Added focused spoofed-login and spoofed-display-name regressions; tests added, not executed.
+
+## 2026-12-27 — Validate native Twitch Shared Chat runtime payloads
+- Runtime mapping now enforces complete broadcaster/host/session identity and validates participant snapshots for begin/update events, including uniqueness and broadcaster/host membership. Added focused valid, malformed and end-event regressions; tests added, not executed.
+
+## 2026-12-27 — Validate native Twitch warning event identities
+- Runtime mapping now requires complete broadcaster and target identity for warning events, moderator identity and warning details for sends, and adds focused positive/malformed payload regressions. Tests added, not executed.
+
+## 2026-12-27 — Validate native Twitch chat-clear identities
+- Runtime mapping now requires complete broadcaster identity for chat-clear events and complete target-user identity for per-user clears; added positive and malformed-payload regressions. Tests added, not executed.
+
+## 2026-12-27 — Validate native Twitch chat deletion identities
+- Tightened the runtime mapping boundary for message-delete events to require complete broadcaster, target-user and message identities; added focused positive and malformed-identity regressions. Tests added, not executed.
+
+## 2026-12-27 — Validate native Twitch channel update runtime metadata
+- Tightened the provider-to-runtime boundary to require broadcaster login/display name, complete channel metadata strings, and nonblank content-classification labels before emitting ChannelUpdate; added focused positive and malformed-payload regressions. Tests added, not executed.
+
+- 2026-12-27 — Hardened native Twitch Creator Goal event mapping: require a nonblank goal ID, nonnegative current amount and strictly positive target; reject boolean numeric fields. Added valid and malformed EventSub mapping regressions. Tests added, not executed.
+- 2026-12-27 — Completed native Twitch Shoutout identity validation: create events must include target broadcaster and moderator identities; receive events must include source broadcaster identity, alongside the local broadcaster and a nonnegative viewer count. Added malformed-identity regressions. Tests added, not executed.
+- 2026-12-27 — Tightened native Twitch Shoutout event validation to reject negative viewer counts as well as booleans/non-integers; added focused positive and malformed mapping regressions. Tests added, not executed.
+- 2026-12-27 — Hardened native Twitch Stream Marker mapping: reject blank marker IDs and negative positions (including boolean-as-integer confusion) before runtime dispatch. Added positive and malformed-event adapter regressions; tests added, not executed.
+- 2026-12-27 — Fixed native Twitch StreamOffline Action dispatch: the offline transition advances the runtime generation, and that new generation is now passed through the dispatch fence instead of raising a missing-argument error. Added regression assertion. Tests added, not executed.
+- 2026-12-27 — Native Twitch actor alias regression: added coverage for nested requestor_user, requester_user and actor identities on suspicious-user updates, asserting moderator actor and affected-user target remain distinct. Tests added, not executed.
+- 2026-12-27 — Completed native Twitch chat-event Action bridging for chat notifications and held/updated user messages. These adapter envelopes now bypass compatibility route filtering and dispatch to their typed native triggers; focused runtime cases added (not executed).
+- 2026-12-27 — Native Twitch EventSub Action routing parity: extended the runtime bridge to shared chat, moderator/VIP role changes, Shield Mode, suspicious-user events, unban requests, warnings, chat clear/delete and chat-settings updates. Added these families to the focused dispatch matrix; tests not executed.
+- 2026-12-27 — Native Twitch EventSub Action routing expansion: extended the runtime bridge beyond polls/predictions to Hype Train, Creator Goals, charity campaign/donation, shoutouts, stream markers and channel updates. Lifecycle subtypes map to the existing typed trigger contracts while preserving broadcaster scope and delivery IDs. Expanded focused dispatch tests; not executed.
+- 2026-12-27 — Native Twitch poll/prediction lifecycle trigger bridge: connected already-normalized EventSub Poll and Prediction events to the native Action trigger router, preserving provider/account/channel scope, lifecycle subtype and delivery identity; unsupported lifecycle subtypes remain ignored. Added focused HeadlessRuntime dispatch coverage; tests not executed.
+- 2026-12-27 — Twitch prediction Action definition hardening: added strict persisted-config validation for prediction creation, resolution and cancellation, including bounded printable IDs/text, outcome uniqueness/count, window range, defaults and rejection of unsupported fields. Focused definition tests added; not executed.
+- 2026-12-27 — Twitch prediction regression coverage: added Helix create/resolve/cancel payload and acknowledgement checks, malformed-input and ambiguous-outcome tests, guarded Action execution tests, and broadcaster OAuth identity/scope tests. Added tests are committed but not executed.
+- 2026-12-27 — Native Twitch channel language Action: added broadcaster-authorized Helix language updates with strict language-code validation, active broadcaster identity and channel:manage:broadcast checks, final Action safety interlocks, ambiguous-outcome reporting, and dashboard configuration. Focused Helix transport, Action execution/safety, definition validation and broadcaster identity regression tests added (not executed).
+- 2026-12-27 — Twitch stream schedule pagination: Helix now accepts a validated opaque `after` cursor; the Action exposes the cursor output for chaining subsequent page reads, dashboard editor supports an optional cursor, and focused cursor validation/transport tests were added (not executed).
+- 2026-12-27 — Native Twitch Stream Schedule Action: added bounded Helix schedule reads with broadcaster/vacation/segment/category/timestamp/pagination validation; optional channel:read:stream_schedule consent; active-session OAuth checks; guarded Action variables and dashboard editor. Twitch schedule edits remain in Creator Dashboard. Focused transport tests added, not executed.
+- 2026-12-27 — Native Twitch Creator Goals Action: added bounded Helix Get Creator Goals transport, strict goal identity/field validation (including Twitch's `follower` goal type), broadcaster OAuth channel:read:goals and active-session checks, execution-local goal list/count variables, dashboard editor, and focused transport regression tests. Twitch exposes this as read-only; goal creation remains a Twitch UI workflow.
+## 2026-12-27 — Native Twitch prediction Actions
+- Wired prediction creation, resolution and cancellation through broadcaster OAuth with channel:manage:predictions, active-session checks, final Action safety interlocks, strict validation and ambiguous-outcome reporting. Added dashboard editors and allowed Action types. Focused tests remain to be added/run.
+
+## 2026-12-27 — Twitch prediction Helix mutation primitives
+- Added bounded, identity-checked Helix transport for creating predictions and resolving/canceling active predictions. Validates title/outcome/window constraints, verifies returned prediction identity/status, and classifies ambiguous mutation outcomes to prevent blind retries. Broadcaster OAuth now requests channel:manage:predictions. Action/runtime/dashboard exposure remains the next implementation step.
+
+## 2026-12-27 — Native Twitch poll termination Action
+- Added twitch.poll.end using broadcaster channel:manage:polls authorization, strict poll/broadcaster acknowledgement verification and ambiguous-outcome suppression. Wired runtime, guarded Action executor and dashboard editor; focused transport, action, definition and runtime tests added (not executed).
+
+## 2026-12-27 — Native Twitch poll creation Action
+- Added twitch.poll.create with validated question/choices/duration, broadcaster OAuth channel:manage:polls authorization, Helix acknowledgement validation and ambiguous-outcome suppression. Wired runtime, guarded Action executor and dashboard editor; focused transport, action, definition and runtime tests added (not executed).
+
+## 2026-12-27 — Native Twitch pending raid cancellation
+- Added broadcaster-authorized Helix raid cancellation via DELETE /helix/raids, strict active-channel OAuth identity and channel:manage:raids scope checks, and handling for confirmed cancellation, missing pending raid, rate limits and ambiguous transport outcomes.
+- Exposed guarded twitch.raid.cancel through the native adapter, runtime safety/emergency-stop boundary, Action executor and dashboard editor. Focused transport, action and runtime regression tests added; not executed.
+
+## 2026-12-27 — Native Twitch outgoing raid Action
+- Added `twitch.raid.create` with the broadcaster's `channel:manage:raids` grant, explicit target validation, active broadcaster identity checks, final safety/emergency-stop interlocks, and ambiguous-outcome retry suppression. The Helix response means the raid request was queued; completion is confirmed separately through Channel Raid EventSub. Wired transport, provider, Action executor and dashboard editor.
+- Added executor coverage for explicit target dispatch, self-target rejection, cancellation and safety denial, plus runtime checks for broadcaster identity and final safety. Tests added, not executed.
+
+## 2026-12-27 — Membership group lookup in native Actions
+- Added read-only membership.group.contains for the verified invoking viewer identity, exposing a boolean result and action variable; added the group picker/editor and focused positive, negative and unverified-identity tests. Tests added, not executed.
+
+## 2026-12-27 — Native Twitch chat AutoMod hold/review events
+- Added chat-user-scoped EventSub subscriptions and strict normalization for channel.chat.user_message_hold and channel.chat.user_message_update, including approved/denied/invalid outcomes. Wired optional session reconciliation, revocation recovery and aggregate health, runtime ChatMessageHeld/ChatMessageModerationUpdated envelopes, native Action filters and catalogue exposure using existing user:read:chat consent. Focused EventSub and router tests added, not executed.
+
+## 2026-12-27 — Native Twitch chat notification Actions
+- Extended the existing channel.chat.notification EventSub path beyond raid notices to expose subscriptions, gifts, announcements, charity and other documented notice types as structured ChatNotification runtime events. Added bounded payload validation, anonymous-chatter identity handling, generic native Action filters and catalogue entry; dedicated Raid events remain unchanged. Focused EventSub and Action-routing tests added, not executed.
+
+## 2026-12-27 — Native Twitch chat message deletion EventSub
+- Added strict v1 normalization for individual deleted messages, chat-user-scoped WebSocket subscription construction, runtime `ChatMessageDeleted` envelope, native Action trigger filters, and catalogue exposure. Wired optional-session reconciliation, revocation recovery and aggregate health reporting using the existing `user:read:chat` identity. Added focused payload, cross-channel, subscription-condition and Action-routing tests; tests added, not executed.
+
+## 2026-12-27 — Native Twitch chat-clear EventSub
+- Added strict v1 normalization for full-chat clears and per-user message clears, using the existing `user:read:chat` authorization model and bot/chat user condition. Added the WebSocket subscription builder, runtime `ChatCleared` / `ChatMessagesCleared` envelopes, native Action trigger filters and catalogue entry. Wired optional-session reconciliation, revocation recovery and aggregate health reporting using the existing `user:read:chat` chat identity. Added focused normalization, cross-channel rejection, subscription-condition and Action-routing tests; tests added, not executed.
+
+## 2026-12-27 — Native Twitch Channel Warning EventSub
+- Added strict v1 normalization for warning sends and acknowledgements, moderator-scoped WebSocket subscription reconciliation/revocation recovery/health reporting, runtime warning envelopes, native Action trigger catalogue exposure, and optional moderator:read:warnings consent. Added focused normalization, subscription construction, Action routing, catalogue and optional OAuth scope tests; not executed.
+
+## 2026-12-27 — Native Twitch unban request EventSub
+- Added strict v1 normalization for unban-request creation and resolution, moderator-scoped WebSocket subscriptions with reconciliation/revocation recovery/health reporting, runtime UnbanRequestCreated / UnbanRequestResolved envelopes, native Action filters, and optional moderator:read:unban_requests consent. Focused tests are being added; not yet executed.
+
+## 2026-12-27 — Native Twitch suspicious-user EventSub
+- Added strict v1 normalization for suspicious-user messages and manual treatment updates, moderator-scoped WebSocket subscription reconciliation/revocation recovery/health reporting, runtime SuspiciousUserMessage / SuspiciousUserUpdate envelopes, native Action filters, and optional moderator:read:suspicious_users consent. Moderator-only message content remains in normalized event context. Focused EventSub, router, catalogue and OAuth tests added; not executed.
+
+## 2026-12-27 — Native Twitch Shield Mode EventSub
+- Added `channel.shield_mode.begin` / `.end` v1 normalization using the event-specific `started_at` / `ended_at` timestamps, broadcaster and moderator identity validation, optional `moderator:read:shield_mode` consent, and WebSocket subscription reconciliation/revocation recovery/health reporting. Runtime emits `ShieldModeBegin` / `ShieldModeEnd`; native Actions filter lifecycle and moderator identity. Focused EventSub, router, catalogue and OAuth tests added; not executed.
+
+## 2026-12-27 — Native Twitch moderator and VIP role EventSub
+- Added `channel.moderator.add` / `.remove` and `channel.vip.add` / `.remove` v1 normalization, broadcaster identity validation, optional moderator `moderation:read` consent for moderator-role events, subscription reconciliation/revocation recovery and aggregate health reporting. VIP events use the existing `channel:read:vips` grant. Runtime emits `ModeratorAdded` / `ModeratorRemoved` and `VIPAdded` / `VIPRemoved`; native Actions support lifecycle, user ID and login filters. Focused EventSub, router, catalogue and OAuth tests added; not executed.
+
+## 2026-12-27 — Native Twitch moderator role EventSub
+- Added `channel.moderator.add` / `.remove` v1 normalization, broadcaster identity validation, optional `moderation:read` consent, subscription reconciliation/revocation recovery and aggregate health reporting. Runtime emits `ModeratorAdded` / `ModeratorRemoved`; native `channel.moderator` Actions support lifecycle, user ID and login filters. Focused EventSub, router, catalogue and OAuth tests added; not executed.
+
+## 2026-12-27 — Native Twitch chat settings EventSub
+- Added `channel.chat_settings.update` v1 normalization with strict broadcaster identity, boolean mode and nullable duration validation; subscribes using the already-authorized chat user identity, reconciles/monitors the optional subscription, maps updates to runtime `ChatSettings`, and exposes native Actions filters for all five chat modes and their durations. This uses the existing `user:read:chat` consent. Focused EventSub/router/catalogue tests added; not executed.
+
+## 2026-12-27 — Native Twitch shared chat EventSub
+- Added `channel.shared_chat.begin`, `.update` and `.end` v1 normalization with strict broadcaster/host/participant validation, timestamping from EventSub metadata, optional subscription reconciliation and health reporting, and runtime `SharedChat` envelopes. Added native action filters for lifecycle, host and active participant count. These events require no additional OAuth scope. Focused EventSub/router/catalogue tests added, not executed.
+
+## 2026-12-27 — Native Twitch shoutout EventSub
+- Added strict `channel.shoutout.create` and `channel.shoutout.receive` v1 normalization, optional moderator-authorized subscription reconciliation and health reporting, runtime `Shoutout` envelopes, and a native action trigger with lifecycle, viewer-count and participant filters. Added optional `moderator:read:shoutouts` consent and focused tests (not executed). Twitch currently documents these two EventSub shoutout types; there is no separate `channel.shoutout.send` event.
+
+## 2026-12-27 — Twitch stream lifecycle schema correction and filters
+- Corrected `stream.offline` v1 normalization to match Twitch’s actual payload (stream ID and broadcaster identity; no online-only `type` or `started_at`). Offline event time now uses the EventSub message timestamp; `stream.online` retains validated stream type and start time. Added stream ID filters for both lifecycle triggers and stream-type filters for online actions, with catalogue fields and focused regression coverage.
+
+## 2026-12-27 — Native Twitch stream marker EventSub integration
+- Added strict `channel.stream_marker` v1 normalization and broadcaster identity validation, automatic optional-session subscription reconciliation and health reporting, plus runtime `StreamMarker` event envelopes. Subscription uses the broadcaster `user_id` condition and the existing `channel:manage:broadcast` authorization. Action trigger catalogue exposure and focused regression tests added.
+
+## 2026-12-27 — Native Twitch channel update EventSub integration
+- Added `channel.update` v2 normalization with broadcaster identity, timestamp, title, language, category and content-label validation; wired optional-session subscription reconciliation and health reporting, runtime `ChannelUpdate` envelopes, native metadata filters and catalogue exposure. Twitch documents this event as requiring no additional authorization scope. Added focused EventSub/router/catalogue tests (not executed).
+
+## 2026-12-27 — Native Twitch Charity Campaign EventSub integration
+- Added campaign start/progress/stop and donation normalization, currency-safe amount validation, optional broadcaster subscriptions and health reporting, runtime campaign/donation envelopes, native event/currency/minimum-amount action filters, and `channel:read:charity` OAuth consent. Added focused EventSub/router/catalogue tests (not executed).
+
+## 2026-12-27 — Native Twitch Goals EventSub integration
+- Added begin/progress/end EventSub normalization with validated goal identity, amounts and timestamps; wired optional broadcaster subscriptions, runtime `Goal` envelopes, native lifecycle/type/progress filters and `channel:read:goals` consent. Added focused EventSub/router/catalogue tests (not executed).
+
+## 2026-12-27 — Native Twitch Predictions EventSub integration
+- Added begin/progress/lock/end EventSub normalization with validated outcomes, point/user totals, timestamps and winning outcome; wired optional broadcaster subscriptions, runtime `Prediction` envelopes, native lifecycle/outcome filters and `channel:read:predictions` consent. Added focused EventSub/router/catalogue tests (not executed).
+
+## 2026-12-27 — Native Twitch Polls EventSub integration
+- Added begin/progress/end EventSub normalization with validated poll choices, vote counts, voting configuration and end-state winner metadata; wired optional broadcaster subscriptions, runtime `Poll` envelopes, native action filters and `channel:read:polls` consent. Added focused EventSub/router/catalogue tests (not executed).
+
+## 2026-12-27 — Native Twitch Hype Train events
+- Completed EventSub begin/progress/end normalization, optional subscription reconciliation and health reporting, runtime `HypeTrain` envelopes, native action trigger filters, optional `channel:read:hype_train` OAuth consent and catalogue exposure. Added focused EventSub, router and catalogue tests; tests not executed.
+
+## 2026-12-27 — Native Twitch cheer events
+- Added `channel.cheer` EventSub v1 subscription and notification normalization, including bounded bit counts, timestamp/broadcaster validation, and anonymous identity handling. Wired broadcaster subscription activation and aggregate health, mapped runtime `Cheer` events, and added native action filters for bit ranges/message text. Added normalization regression coverage; tests not executed. Requires optional Twitch `bits:read` consent.
+
+## 2026-12-27 — AutoMod EventSub runtime activation
+- Wired moderator-authorized hold/update subscriptions into broadcaster optional-subscription reconciliation using the connected bot/moderator identity; included the family in aggregate subscription health and revocation recovery.
+- Mapped normalized hold/decision notifications into native runtime envelopes and dispatched them through the guarded native action event path.
+- Added provider-adapter mapping tests; tests not executed.
+
+## 2026-12-27 — Native Twitch AutoMod message EventSub
+- Added moderator-scoped AutoMod held-message and decision subscriptions (v2), strict notification normalization for hold/approve/deny events, notification dispatch, and revocation classification. Added focused contract tests; not executed. Runtime subscription activation still needs wiring to the active moderator identity.
+
+## 2026-12-27 — Native Twitch AutoMod held-message decisions
+- Added `twitch.moderation.automod_message.manage` for ALLOW/DENY with the dedicated moderator scope, HTTP 204 confirmation, explicit ambiguous-outcome handling, active identity checks, and runtime safety/emergency-stop interlocks. Focused transport tests added, not executed.
+
+## 2026-12-27 — Native Twitch AutoMod settings
+- Added twitch.moderation.automod_settings.set with moderator-scoped Helix updates, preset/custom-level validation, strict response verification, active broadcaster/moderator checks, and runtime safety/emergency-stop interlocks. AutoMod scope is requested optionally; focused transport/action tests added, not executed.
+
+## 2026-12-27 — Native Twitch blocked terms
+- Added guarded add/remove blocked-term actions backed by moderator-authorized Helix operations, strict creation/removal acknowledgement handling, active broadcaster/moderator checks, runtime safety and emergency-stop interlocks. Focused tests added; not executed.
+
+## 2026-12-27 — Native Twitch Shield Mode
+- Added a guarded `twitch.shield_mode.set` action and moderator-authorized Helix Shield Mode activation/deactivation with strict response-state verification, active broadcaster/moderator checks, safety/emergency-stop interlocks and ambiguous-outcome retry suppression. Focused tests pending.
+
+- ## 2026-12-27 — Native Twitch non-moderator chat delay
+- Added moderator-scoped Helix non-moderator chat delay (2/4/6 seconds) with guarded native action registration, active-channel/moderator identity and safety checks through the existing runtime path. Added focused transport/action regression coverage (not executed).
+
+- ## 2026-12-27 — Native Twitch emote-only and unique-chat modes
+- Added moderator-scoped Helix emote-only and unique-chat settings using the existing chat-settings transport, generic guarded action executor and runtime identity/safety controls. Added focused transport and action regression coverage (not executed).
+
+## 2026-12-27 — Native Twitch follower/subscriber chat modes
+- Added moderator-scoped Helix follower-only and subscriber-only settings, including optional follower duration, adapter/action registration and runtime identity/safety/emergency-stop checks. Added focused transport, action and runtime regression tests (not executed).
+
+## 2026-12-27 — Native Twitch slow mode control
+- Added moderator-scoped Helix chat-settings updates for enabling/disabling slow mode, optional OAuth consent scope, native adapter/action registration and runtime identity/safety/emergency-stop guards. Added focused transport, action, runtime and OAuth regression tests (not executed).
+
+## 2026-12-27 — Twitch announcement action/runtime regression coverage
+- Added focused action tests for template interpolation, color validation, cancellation and safety rechecks, plus runtime tests for active broadcaster/moderator identity and final safety enforcement. Tests added, not executed.
+
+## 2026-12-27 — Native Twitch chat announcements
+- Added moderator-authorized Helix announcements with validated message/color, optional OAuth consent scope, native adapter exposure and guarded action registration. Runtime dispatch checks active channel/moderator identity and safety/emergency-stop interlocks; ambiguous outcomes suppress automatic retries. Focused transport tests added (not executed).
+
+## 2026-12-27 — Twitch chat deletion action/runtime regression coverage
+- Added focused action-executor tests for validated message IDs, cancellation, verified broadcaster/moderator context, safety rechecks and structured success results. Added runtime wiring tests for active channel, moderator identity and safety interlocks. Tests added, not executed.
+
+## 2026-12-27 — Guarded Twitch chat-message deletion action
+- Registered `twitch.chat.message.delete` with explicit message ID configuration, execution cancellation/deadline checks, active broadcaster and moderator identity verification, and the final runtime safety/emergency-stop interlock. Dispatches only through the native adapter's moderator-authorized Helix transport.
+
+## 2026-12-27 — Native Twitch chat-message deletion transport
+- Added moderator-token Helix deletion for explicit message IDs, requiring the optional moderator:manage:chat_messages scope and a confirmed HTTP 204 response. Ambiguous outcomes are marked unknown to suppress unsafe retries; exposed on the native provider adapter and requested during moderator OAuth consent without becoming mandatory for existing sessions. Added focused transport and OAuth coverage (not executed).
+
+## 2026-12-27 — Native Twitch shoutout OAuth consent
+- Added `moderator:manage:shoutouts` to the moderator OAuth authorization request without making it a mandatory scope for existing moderation sessions. Shoutout dispatch still independently verifies that the connected token actually has the scope; added a focused OAuth regression test (not executed).
+
+## 2026-12-27 — Native Twitch shoutout runtime wiring
+- Connected the guarded shoutout action to the application-owned action service. Runtime dispatch now verifies the active adapter, broadcaster identity, dedicated moderator identity, and final safety interlock before delegating to Helix; added focused wiring regression coverage.
+
+## 2026-12-27 — Twitch shoutout Helix transport
+- Added a dedicated moderator-token Helix shoutout operation requiring `moderator:manage:shoutouts`, explicit target validation and a confirmed HTTP 204 acknowledgement. Ambiguous transport/server outcomes are marked unknown to prevent duplicate automatic sends; exposed through the native Twitch provider adapter.
+
+## 2026-12-27 — Native Twitch shoutout action
+- Added a guarded `twitch.shoutout.create` action executor with explicit broadcaster/moderator/target identities, cancellation/deadline/authorization rechecks at the provider boundary, and ambiguous-outcome handling that prevents unsafe automatic retries. Provider transport remains injected by the application runtime.
+
+## 2026-12-27 — EventSub reconnect old-socket generation fence
+- Captured the old session owner when replacement welcome begins and pass that identity into best-effort old-socket frame handling. Retired old sockets can no longer admit notifications after replacement generation takes ownership. Added deterministic handoff regression; tests not executed.
+
+## 2026-12-27 — EventSub notification admission generation fence
+- Serialize the final notification admission boundary with session replacement so retired socket readers cannot mutate deduplication state, counters, callbacks or persisted history after handoff. Added a deterministic stale-generation regression; tests not executed.
+
+## 2026-12-27 — EventSub notification admission generation fence
+- Serialize the final notification admission boundary with session replacement so retired socket readers cannot mutate deduplication state, counters, callbacks or persisted history after handoff. Added a deterministic stale-generation regression; tests not executed.
+
+## 2026-12-27 — Native Twitch AutoMod action triggers
+- Exposed first-class AutoMod held-message and decision triggers in the saved-action schema and native trigger catalogue. The runtime router now matches hold/update events with typed category, level and decision filters plus optional held-message text matching; rejects cross-provider events. Focused router/catalogue tests added, not executed.
+
+
+## 2026-12-27 — AutoMod dashboard event guidance
+- Added explicit dashboard descriptions and safe reaction guidance for Twitch AutoMod hold and moderator decision events. Guidance treats held message text as untrusted and prevents public repetition; decision reactions remain neutral and use only the supplied outcome.
+
+## 2026-12-27 — AutoMod dashboard guidance regression coverage
+- Added executable Node.js tests for hold and moderator-decision descriptions/reaction guidance, asserting untrusted held-content handling, no public quoting, and neutral decision language. Tests added; execution pending.
+
+## 2026-12-27 — AutoMod event-to-action pipeline regression
+- Added a focused pipeline regression covering normalized EventSub hold/update envelopes through native action trigger routing, including decision filtering and held-message context preservation for action templates. Tests added; execution pending.
+
+
+## 2026-12-27 — Twitch schedule Action integration coverage
+- Added focused native Action executor tests proving cursor interpolation/forwarding, configured output variables and global cursor publication, plus fail-closed safety behavior. Tests added, not executed.
+
+
+## 2026-12-27 — Twitch schedule Action configuration validation
+- Added strict persisted-config validation for optional numeric broadcaster ID, opaque pagination cursor and output-variable prefix; rejects unsupported fields and malformed cursor values. Added focused definition validation coverage; tests added, not executed.
+
+
+## 2026-12-27 — Twitch schedule runtime pagination coverage
+- Added runtime regression coverage for active broadcaster OAuth identity, required schedule-read scope, access-token use and forwarding opaque page cursors to Helix. Tests added, not executed.
+
+## 2026-12-27 — Twitch channel tag mutation transport
+- Added broadcaster-authorized Helix channel tag replacement with strict list, uniqueness and per-tag bounds; confirmed 204 handling and explicit ambiguous-outcome classification to prevent blind retries. Focused transport validation and failure tests added; not executed. Native Action/runtime/dashboard exposure remains next.
+
+## 2026-12-27 — Native Twitch channel tag Action/runtime
+- Exposed tag replacement through the connected broadcaster runtime with exact identity and `channel:manage:broadcast` checks; added guarded Action execution, strict persisted-config validation, and a dashboard editor. Transport tests added; Action/runtime regression coverage and execution remain pending.
+
+## 2026-12-27 — Twitch channel tag regression coverage
+- Added persisted Action configuration tests, guarded Action executor tests (including denied safety and ambiguous mutation outcomes), and runtime identity/scope tests for tag replacement. Tests added but not executed.
+
+
+## 2026-12-27 — Twitch moderator, VIP and Shield Mode trigger parity
+- Corrected six native EventSub envelope mappings to emit the exact typed Action triggers (`.add`, `.remove`, `.begin`, `.end`) expected by the trigger catalogue. Existing runtime dispatch matrix covers all six cases; tests not executed.
+
+
+## 2026-12-27 — Native Twitch cheer Action dispatch
+- Connected the adapter's normalized `Cheer` envelope to the existing `channel.cheer` native trigger and added it to the runtime dispatch matrix. Tests not executed.
+
+
+## 2026-12-27 — Preserve actor identity in native Twitch lifecycle dispatch
+- Generic native EventSub-to-Action dispatch now extracts actor IDs from common flat and nested Twitch adapter envelopes, enabling the router's shared actor filter across moderator, VIP, suspicious-user and related events. Runtime matrix asserts actor identity for flat user-ID envelopes; tests not executed.
+
+## 2026-12-27 — Broaden native Twitch actor identity normalization
+- Extended generic EventSub Action dispatch to preserve moderator/requester IDs and identity objects used by moderation and shared-broadcast envelopes; expanded the runtime matrix assertion to cover moderator identity. Tests added, not executed.
+
+## 2026-12-27 — Correct Twitch chat-clear and message-delete trigger names
+- Fixed native EventSub suffix composition so cleared-user messages, full chat clear, and deleted-message envelopes emit the exact existing Action trigger identifiers instead of malformed doubled suffixes. Existing runtime dispatch matrix covers all three cases; tests not executed.
+
+## 2026-12-27 — Verify nested moderator identity from real EventSub envelope shape
+- Adjusted the native lifecycle dispatch matrix to model Shield Mode's nested moderator object rather than a synthetic flat ID, asserting the generic Action event carries the actual moderator actor. Test added, not executed.
+
+## 2026-12-27 — Broaden native Twitch actor identity aliases
+- Extended generic EventSub Action dispatch to recognize additional Twitch adapter identity aliases (target/banned user, requestor, and nested target/gifter/subscriber identities) while retaining the existing trusted envelope boundary. Tests not executed.
+
+## 2026-12-27 — Correct Twitch lifecycle actor regression fixtures
+- Fixed the native EventSub dispatch matrix to populate scalar actor-ID fields with realistic IDs instead of empty arrays, and model both Shield Mode edges with nested moderator identities. This makes actor assertions meaningful against adapter-shaped payloads. Tests not executed.
+
+## 2026-12-27 — Preserve moderator identity as actor on moderation decisions
+- Native Twitch warning and unban-request resolution dispatch now prefer the moderator identity over the affected user when deriving the shared Action actor_id. Expanded the runtime dispatch fixture to assert the warning actor/target distinction. Tests not executed.
+
+
+## 2026-12-27 — Preserve moderator actor on native ban/unban Actions
+- Corrected dedicated Twitch Ban/Unban dispatch to identify the moderator as the event actor while retaining the affected user in `user_id`. Added a focused runtime regression for both event types. Tests added, not executed.
+
+## 2026-12-27 — Cover moderator actor semantics across Twitch moderation decisions
+- Extended native lifecycle dispatch regression fixtures to distinguish the moderator from the affected user for warning send/acknowledgement and unban-request resolution. Tests added, not executed.
+
+## 2026-12-27 — Preserve moderator actor on suspicious-user status updates
+- Native `SuspiciousUserUpdate` Action dispatch now prefers `moderator_user_id` over the affected suspicious user's `user_id`, matching the moderator-initiated status-change semantics while keeping the target in event data. Expanded the runtime dispatch matrix regression. Tests added, not executed.
+
+
+## 2026-12-27 — Native Twitch ad-break Action dispatch regression
+- Added focused runtime coverage for the dedicated AdBreakStarting-to-channel.ad_break.begin path, including requester actor identity, broadcaster scope, delivery ID and metadata stripping. Test added; execution pending.
+
+
+## 2026-12-27 — Native Twitch chat-notification actor regression
+- Extended the adapter-shaped runtime dispatch matrix with a real nested `chatter` identity for `ChatNotification`, asserting the native Action receives that chatter as `actor_id`. Test added; execution pending.
+
+
+## 2026-12-27 — Assert native stream lifecycle Action dispatch
+- Strengthened the native StreamOnline/StreamOffline runtime regression to assert both normalized lifecycle Actions are dispatched with the broadcaster channel identity and online stream payload, in addition to checking authoritative live-state transitions. Test added; execution pending.
+
+
+## 2026-12-27 — Preserve nested moderator/requester identity aliases
+- Expanded native EventSub actor extraction to recognize nested moderator-user, requestor-user, requester-user and actor identity objects. Added a regression proving suspicious-user status updates retain the moderator as actor while preserving the affected user separately. Test added; execution pending.
+
+
+## 2026-12-27 — Validate complete Twitch role-event participant identity
+- Native VIP and moderator add/remove events now reject missing or blank participant login/display-name fields instead of dispatching partially identified actors; added positive and negative adapter mapping regressions. Tests added, not executed.
+
+- Follow-up: VIP/moderator role events now also require complete broadcaster login/display-name identity before producing runtime payloads; added missing-broadcaster regression coverage.
+
+- Follow-up: Shield Mode begin/end mapping now requires complete broadcaster and moderator identities, preventing partially populated native actor payloads; added four malformed-identity regressions.
+
+
+## 2026-12-27 — Validate native Twitch unban-request identities
+- Unban-request create events now require complete broadcaster and requester identity; resolution events additionally require complete moderator identity and an approved/denied status. Added positive and malformed-payload adapter regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Validate native Twitch suspicious-user payloads
+- Runtime mapping now enforces complete broadcaster/affected-user identity, moderator identity for status updates, allowed low-trust statuses, and message identity for suspicious-user messages. Added focused positive and malformed-payload regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Harden Twitch EventSub subscription type parsing
+- Charity campaign, Creator Goal and Prediction notification normalizers now reject non-string subscription types before set membership, returning the protocol error consistently instead of leaking Python `TypeError`. Added malformed-type charity regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Harden remaining Twitch EventSub type dispatch
+- Added string-type guards before set/dictionary membership across AutoMod, moderation, Shared Chat, role, warning, unban-request, suspicious-user, Shield Mode and Shoutout notification normalizers. Malformed subscription types now fail as `TwitchEventSubError` rather than leaking `TypeError`. Added Shared Chat malformed-type regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Harden Twitch moderation status parsing
+- Unban-request resolution and suspicious-user notifications now validate status values as strings before enum membership checks, preventing malformed JSON arrays/objects from leaking `TypeError`. Added focused malformed-status regression tests. Tests added, not executed.
+
+
+## 2026-12-27 — Harden Twitch EventSub subscription builders
+- AutoMod, Ban/Unban and chat-message moderation subscription builders now reject non-string event types with their documented `ValueError` rather than leaking `TypeError` from dictionary/set membership. Added a malformed-input builder regression test. Tests added, not executed.
+
+
+## 2026-12-27 — Harden Twitch Prediction outcome validation
+- Prediction outcome colors are now type-checked before enum membership, ensuring malformed array/object payloads produce `TwitchEventSubError` instead of leaking `TypeError`. Added a focused malformed-color regression test. Tests added, not executed.
+
+
+## 2026-12-27 — Harden Twitch AutoMod decision status
+- AutoMod decision status is now type-checked before enum membership, containing malformed JSON arrays/objects as `TwitchEventSubError`. Added a focused regression test. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch charity campaign URLs
+- Charity campaign logo and website fields now accept null or bounded HTTPS URLs only, rejecting malformed types, credentials, fragments and non-default ports before native events reach runtime consumers. Added focused malformed-URL regressions; tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch charity amount consistency
+- Charity campaign progress/stop events now reject current and target amounts that disagree on currency or decimal precision, preventing downstream totals from being compared or displayed using incompatible units. Added focused regression coverage; tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch subscription duration values
+- Native subscription EventSub normalization now rejects a zero-month duration while retaining valid positive durations; added focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce anonymous Twitch Cheer identity consistency
+- Anonymous Cheer EventSub notifications now reject any supplied user ID, login or display name rather than silently discarding partial identity data. Added focused malformed-envelope regressions; tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch Hype Train progress bounds
+- Hype Train progress notifications now reject progress values above the current level goal, with a boundary regression test. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch poll voting configuration consistency
+- Poll EventSub normalization now requires enabled voting methods to have a positive amount per vote and disabled methods to have zero. Added focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch poll vote count consistency
+- Poll choice paid-vote subtotals (Bits plus Channel Points) may no longer exceed total votes. Added an over-count and valid-boundary regression. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch prediction outcome totals
+- Prediction outcomes now reject channel-point totals below their bettor count, reflecting the minimum one-point wager per participant. Added malformed and boundary regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Repair prediction EventSub regression test structure
+- Restored the prediction test fixture and separated malformed-color and point-total tests into valid independent methods. This fixes a test-module syntax/indentation defect introduced during the preceding change. Tests not executed.
+
+
+## 2026-12-27 — Harden Twitch goal description text
+- Goal descriptions now use the shared bounded, control-character-safe text validator while retaining support for empty descriptions. Added control-character rejection and empty-value boundary coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch EventSub lifecycle timestamp ordering
+- Goal end times must not precede their start; prediction lock deadlines must follow start, lock notifications must not predate the deadline, and end times must follow locking. Added regression coverage for reversed lifecycle timestamps. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch poll lifecycle timestamp ordering
+- Poll end deadlines and end notifications must not predate poll start; added regression coverage including an early-but-valid poll closure. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch charity campaign lifecycle ordering
+- Charity campaign stop notifications now reject stop timestamps earlier than campaign start and retain normalized start/stop timestamps; added regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch Hype Train lifecycle timestamp ordering
+- Optional Hype Train expiry and end timestamps must not predate the train start; added regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce anonymous Twitch gifted-sub identity consistency
+- Anonymous gifted-sub notifications now require all gifter identity fields to be absent/null; named gifter IDs are validated as Twitch user IDs. Added partial-identity regression cases. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch reward redemption lifecycle ordering
+- Reward status-update timestamps may no longer predate the original redemption timestamp; added reversed-order and equal-boundary regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce complete Twitch subscription gifter identity
+- Optional gifter identity is now treated as an all-or-nothing tuple; supplied gifter IDs, logins and display names must all be valid. Added incomplete-tuple and malformed-ID regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Bind Twitch gifter tenure to gifter identity
+- A positive gifter subscription-tenure flag now requires the complete validated gifter identity tuple, preventing ambiguous tenure metadata. Added positive and incomplete-identity regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce positive Twitch custom reward cost
+- Reward redemption normalization now rejects zero-cost and negative-cost reward definitions while retaining the documented positive integer range. Added boundary and malformed numeric regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Tighten Twitch redemption update lifecycle
+- Redemption update notifications now require a terminal status (fulfilled or canceled); unfulfilled/unknown states remain valid only for creation notifications. Added regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch cumulative gifted-sub totals
+- Gifted-sub notifications now reject a cumulative gift total lower than the number of gifts in the current event, while preserving valid equal and higher totals. Added regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch subscription streak totals
+- Subscription message notifications now reject a streak-month count greater than the subscriber's cumulative months; absent streak values remain supported. Added valid-boundary and inconsistent-total regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce strict RFC3339 EventSub timestamp syntax
+- Tightened the shared timestamp boundary to reject ISO-8601 extensions accepted by Python but not valid EventSub RFC3339 forms (compact dates, omitted seconds, space separators, and offsets with seconds). Added accepted/rejected shape regression cases. Tests added, not executed.
+
+
+## 2026-12-27 — Add Twitch EventSub reconnect URL security regressions
+- Added focused coverage for the reconnect URL allowlist: only Twitch's secure EventSub WebSocket endpoint is accepted, with the expected reconnect query permitted and hostile hosts, credentials, ports, paths, fragments, malformed ports, backslash authorities, non-string and oversized values rejected. Existing validator retained. Tests added, not executed.
+
+ 
+## 2026-12-27 — Enforce Twitch provider isolation for native Action triggers
+- Twitch EventSub-specific Action trigger types now fail closed when presented with normalized events from another provider, while provider-neutral chat and custom triggers remain unchanged. Added focused cross-provider routing regressions. Tests added, not executed.
+
+ 
+## 2026-12-27 — Repair Shield Mode moderator trigger filters
+- Corrected the Shield Mode trigger's accepted configuration keys to match its existing moderator identity matching contract. The previously advertised moderator ID/login filters were rejected before matching; focused regression coverage now exercises matching and mismatch behavior. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce unique Twitch poll and charity trigger event filters
+- Poll and charity Action trigger filters now use the shared strict enum-list validator, rejecting duplicate and malformed event-type selections consistently with other native Twitch triggers. Added focused regression tests; tests not executed.
+
+
+## 2026-12-27 — Add follower identity filters to native Twitch Follow Actions
+- Native Follow trigger configuration now supports exact follower user ID and login filters, with fail-closed validation and matching against normalized EventSub identity. Added match, mismatch, and malformed-filter regressions; tests not executed.
+
+
+## 2026-12-27 — Add participant identity filters to native Twitch Subscription Actions
+- Subscription Actions now accept exact participant user ID and login filters. Matching requires Twitch provider identity and rejects malformed or absent identity data, including anonymous events. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-27 — Add source-login filtering to native Twitch Raid Actions
+- Raid Actions now support exact source broadcaster login matching alongside the existing source ID and viewer-count filters. Missing or malformed source-login values fail closed; focused regressions added, tests not executed.
+
+
+## 2026-12-27 — Add host and participant identity filters to Shared Chat Actions
+- Shared Chat Actions now filter by host broadcaster login and by the presence of a specific broadcaster participant ID/login. Identity filters validate strictly and fail closed when participant data is absent or mismatched. Focused regression tests added; tests not executed.
+
+
+## 2026-12-27 — Add broadcaster-login filters to native Twitch Shoutout Actions
+- Shoutout Actions now support exact source and target broadcaster login matching alongside existing broadcaster ID filters. Login values are bounded and control-character-safe; absent or mismatched event identities fail closed. Added create/receive and malformed-filter regressions; tests added, not executed.
+
+
+## 2026-12-27 — Add moderator identity filters to native Twitch Shoutout Actions
+- Shoutout create Actions can now match the initiating moderator by exact user ID and login. Filters are bounded, control-character-safe, and fail closed for absent or mismatched identities; receive events cannot satisfy moderator filters. Added focused regression coverage; tests added, not executed.
+
+
+## 2026-12-27 — Add donor identity filters to native Twitch Charity Actions
+- Charity donation Actions now support exact donor user ID and login filters. Identity filters only match donation events and fail closed for malformed, missing, or mismatched values. Added focused donor-match, mismatch, malformed-input, and non-donation regressions; tests added, not executed.
+
+
+## 2026-12-27 — Harden native Twitch Poll and Prediction event-type filters
+- Poll and Prediction Actions now use the shared strict unique-string option validator, rejecting malformed, duplicate, unsupported, oversized, and non-list event-type selections consistently with other Twitch lifecycle triggers. Added focused validation regressions; tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch Prediction winning-outcome Action filters
+- Prediction Actions now validate configured winning outcome IDs as non-empty, bounded, control-character-safe strings and require an authoritative string outcome ID on end events. Malformed filters and non-end events fail closed. Added focused regression tests; tests added, not executed.
+
+
+## 2026-12-27 — Add per-choice filters to native Twitch Poll Actions
+- Poll Actions can now match a specific choice ID, a case-insensitive title fragment, and a minimum vote count on the same choice. Filters validate bounded text and non-negative integer thresholds, and fail closed when choice data is absent or malformed. Added focused regression coverage; tests added, not executed.
+
+
+## 2026-12-27 — Add per-outcome filters to native Twitch Prediction Actions
+- Prediction Actions can now match outcome ID/title and require minimum points/users on that same outcome. Added bounded text and non-negative integer validation plus regression coverage for split-outcome mismatches and malformed filters. Tests added, not executed.
+
+
+## 2026-12-27 — Add contribution-aware Twitch Hype Train Actions
+- Hype Train Actions can now match a top contributor by user ID, contribution kind, and minimum contribution total. All configured conditions must match one contribution; malformed filters or absent contribution data fail closed. Added focused regression tests; tests added, not executed.
+
+## 2026-12-27 — Enable configured Twitch ad-break Action filters
+- Corrected the native Action trigger configuration allowlist so the already-implemented ad-break duration bounds and automatic/manual selector can reach their matching logic. Existing focused tests cover matching, mismatches and malformed ranges; tests remain unexecuted.
+
+## 2026-12-27 — Expose native Twitch chat announcements as a validated action
+- Registered the existing guarded announcement executor in the action-definition allowlist and added strict message/color schema validation. Added focused definition regressions; tests not executed.
+
+## 2026-12-27 — Add explicitly confirmed native Twitch Clear Chat action
+- Added a destructive `twitch.chat.clear` action requiring `confirm: true`, dedicated moderator OAuth with `moderator:manage:chat_messages`, active-channel identity matching, and final runtime/emergency-stop safety checks. Helix timeout/server ambiguity is reported as unknown and never automatically retried; rate limits are not automatically retried because a later clear could remove new messages. Added focused transport and definition tests; not executed.
+
+## 2026-12-27 — Implement Twitch pinned-message mutation transport
+- Added dedicated Helix pin, update-duration and unpin transport methods with the moderator chat-message management scope, strict 30–1800 second duration bounds, bounded message IDs, response cleanup, and unknown outcomes for ambiguous transport/server failures. Added focused transport tests; not executed.
+
+## 2026-12-27 — Wire native Twitch pinned-message mutation Actions
+- Exposed pin, duration-update and unpin as dedicated native actions with bounded message IDs/durations, active broadcaster and moderator checks, the dedicated management scope, final safety interlock and structured success results. Added definition regressions; tests not executed.
+
+## 2026-12-27 — Add native Twitch Get Pinned Chat Message
+- Added Helix GET /helix/chat/pins using moderator:read:chat_messages or moderator:manage:chat_messages, bounded response parsing, validated sender/pinner/message-fragment metadata and an explicit no-pin result. Exposed twitch.chat.pin.get through the native adapter/runtime and structured Action result. Added focused transport and definition tests; not executed.
+- Added configurable execution-variable prefixes for pinned-message reads and mutations, plus dashboard editors and palette entries for get/pin/update/unpin. Added editor contract coverage; not executed.
+
+
+## 2026-12-27 — Expose native Twitch custom reward discovery in runtime
+- Added a headless runtime boundary for custom reward discovery, requiring the active broadcaster session, matching broadcaster OAuth identity, and either redemption-read or redemption-management scope. Supports the manageable-only filter and rechecks session identity before the Helix call. Added focused scope, identity, filter and input regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Native Twitch reward and redemption mutations
+- Added Helix custom reward editing and single-redemption fulfil/cancel operations. Both validate identities, fields and statuses, require a single PATCH acknowledgement, map missing authorization/rate limits, and classify transport/5xx/unreadable acknowledgements as unknown outcomes to prevent blind retries. Added focused transport and validation tests. Not executed.
+
+
+## 2026-12-27 — Expose Twitch reward management in runtime
+- Added runtime operations for updating custom reward settings and fulfilling/canceling an individual redemption. Both require the currently active broadcaster identity and channel:manage:redemptions; session identity is rechecked immediately before the Helix mutation. Added focused runtime authorization tests. Combined Helix/runtime tests have not been executed.
+
+
+## 2026-12-27 — Expose Twitch Channel Points reward management as Native Actions
+- Registered native actions to list custom rewards (including manageable-only filtering), edit reward settings, and fulfil/cancel individual redemptions. Added strict action-definition configuration validation and runtime callback wiring; mutation outcomes preserve the no-blind-retry unknown state. Focused tests not yet added or executed.
+
+
+## 2026-12-27 — Native Channel Points reward creation Action
+- Wired Helix reward creation through broadcaster OAuth/session validation and the guarded Native Action executor. Added strict definition validation, output variables, ambiguous-outcome reporting, and dashboard editor/palette support. Focused tests not yet executed.
+
+## 2026-12-27 — Channel Points Actions in dashboard
+- Added the three native Channel Points actions to the workflow palette, contextual help and dedicated editors. Reward edits accept a JSON object and validate its shape before save; redemption status is constrained to Fulfilled/Canceled.
+
+
+## 2026-12-27 — Clear stale Channel Points reward-update outcome state
+- A confirmed reward update now explicitly clears a prior `twitchCustomRewardOutcomeUnknown` flag, preventing stale uncertainty from leaking into later Action steps after a successful retry/verification. Extended the focused executor regression; tests not executed.
+
+
+## 2026-12-27 — Clear stale Channel Points redemption-update outcome state
+- A confirmed fulfil/cancel now clears a prior `twitchRedemptionOutcomeUnknown` flag, matching reward updates and preventing stale uncertainty after a later confirmed result. Added a focused executor regression; tests not executed.
+
+
+## 2026-12-27 — Complete validated Twitch chat-command filter contract
+- Aligned persisted Action validation with the dashboard/router's existing alias, viewer-role and argument-filter features; definitions now accept and strictly validate those fields instead of rejecting them on save. Added exact Twitch viewer ID/login/display-name command filters in the router and dashboard, with focused validation and match/mismatch regressions. Tests not executed.
+
+
+## 2026-12-27 — Complete persisted Twitch redemption redeemer filters
+- Aligned Native Action definition validation with the existing redemption router and dashboard: exact redeemer Twitch user ID, login and display-name filters now survive save/load validation. Twitch user IDs are constrained to ASCII decimal IDs; login/display-name values remain bounded. Added focused valid/invalid definition regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Expand Twitch redemption text matching
+- Added case-insensitive equals, starts-with and ends-with filters for redemption user input alongside contains. Persisted definition validation, router allowlists/matching, and dashboard editor/serialization now share the expanded filter contract. Added focused matching and validation regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Repair Twitch chat-command dashboard serialization
+- Command triggers now persist either the alias list or the singular command token, never both (matching strict definition validation). Restored serialization of exact viewer ID/login/display-name command filters so dashboard saves retain the router-supported identity conditions. Tests not executed.
+
+
+## 2026-12-27 — Expose Twitch command viewer identity filters in editor
+- Added the exact Twitch user ID, login and display-name fields to the native chat-command trigger editor, completing the dashboard path from filter entry through serialization and router matching. Tests not executed.
+
+
+## 2026-12-27 — Fix Twitch redemption-update preview fixture
+- Redemption-update trigger previews now default to a valid terminal `fulfilled` status instead of the creation-only `unfulfilled` status. Explicitly configured statuses remain unchanged. Tests not executed.
+
+
+## 2026-12-27 — Make Twitch chat trigger previews filter-aware
+- Chat-message previews now include configured identity, role, first-message and bits conditions, and use configured text matchers. Chat-command previews select the configured alias/token and include identity, roles and a representative argument payload. Tests not executed.
+
+
+## 2026-12-27 — Align Twitch subscription, raid and redemption previews
+- Subscription previews preserve an explicitly configured gifted/non-gifted filter and use the configured actor ID and tier. Raid previews now choose a representative viewer count compatible with either configured bound. Redemption previews select sample cost and input values from configured filters so the preview exercises the intended conditions.
+- Tests not executed.
+
+
+## 2026-12-27 — Expand native Twitch trigger preview coverage
+- Added synthetic preview event mappings and representative payloads for cheers, Hype Train, polls, predictions, goals, charity campaigns, channel updates, stream markers, shoutouts, shared chat, bans and unbans. These previously surfaced as unsupported preview types despite being part of the native trigger catalog. Synthetic payloads remain editable before matching and never execute actions.
+- Tests not executed.
+
+
+## 2026-12-27 — Repair native Twitch trigger preview fixtures
+- Expanded synthetic Hype Train, poll, prediction, stream-marker, shoutout, shared-chat and moderation payloads so match previews include the normalized identity, lifecycle and participant fields expected by the native event contracts. Poll choices and prediction outcomes now contain representative per-option data; shared chat is no longer previewed with an invalid empty participant list. Tests not executed.
+
+
+## 2026-12-27 — Complete Twitch goal, charity and channel-update preview contracts
+- Added required goal identity/start timestamp, charity campaign identity and nested target-currency amount, plus the complete channel-update broadcaster/category/label shape. Synthetic match previews now reflect the normalized event payloads rather than abbreviated placeholders. Tests not executed.
+
+
+## 2026-12-27 — Cheer trigger preview filter parity
+- Cheer synthetic events now include a representative message and honor the configured `message_contains` filter, matching the normalized EventSub payload and allowing meaningful preview matches. Tests not executed.
+
+
+## 2026-12-27 — Add preview mappings for native Twitch chat and moderation triggers
+- Added synthetic EventSub preview mappings for chat notifications, message moderation, chat settings, moderator/VIP roles, Shield Mode, suspicious users, unban requests, warnings, chat clear/delete, and AutoMod hold/update events. Preview fixtures remain editable and match-only; they never execute Actions. Tests not executed.
+
+
+## 2026-12-27 — Align Twitch chat moderation preview identity contracts
+- Corrected the chat message moderation preview to represent the authenticated bot identity required by the EventSub normalizer, and supplied the required message fragments array. Removed unrelated actor/moderator identity fields from the chat notification fixture so its payload mirrors the normalized event shape. Tests not executed.
+
+
+## 2026-12-27 — Complete suspicious-user message preview payload
+- Added the required message identity/text and classification list to suspicious-user message previews, plus the optional ban-evasion evaluation field. The fixture now matches the normalizer's message-event contract rather than using an unrelated reason field. Tests not executed.
+
+
+## 2026-12-27 — Repair Twitch chat settings, deletion and AutoMod preview contracts
+- Corrected chat-settings duration field names and disabled-mode null values. Chat message deletion now uses the normalizer's target-user identity fields and no unsupported nested message. AutoMod hold previews now include the required moderation level and category. Tests not executed.
+
+## 2026-12-27 — Match Twitch role and appeal preview fixtures to normalized payloads
+- Moderator/VIP previews now contain only the broadcaster and affected-user identities required by their EventSub normalizers; Shield Mode previews use only broadcaster/moderator identities; unban-request creation previews use the exact request and participant fields. This removes misleading synthetic fields and makes fixture contracts easier to validate. Tests not executed.
+
+## 2026-12-27 — Expose native Twitch chat moderation actions in the dashboard
+- Added dedicated editor entries for clearing chat and sending colored chat announcements. Chat clearing requires an explicit confirmation checkbox and persists the exact `confirm` flag validated by the action-definition layer; announcements expose message and supported color options. Existing runtime safety checks and OAuth scopes remain authoritative. Tests not executed.
+
+
+## 2026-12-27 — Complete dashboard palette for native Twitch channel controls
+- Added the existing native channel-tag and broadcast-language setters, raid cancellation, and poll/prediction lifecycle Actions to the workflow palette. Their existing dedicated editors, persisted-definition validation and runtime executors are reused; no new permission or execution path was introduced. Tests not executed.
+
+
+## 2026-12-27 — Finish Twitch channel read-action palette
+- Exposed Twitch creator-goal and stream-schedule read Actions in the workflow palette. Both already have dedicated dashboard editors, persisted-definition allowlisting and native runtime executors. Tests not executed.
+
+
+## 2026-12-27 — Add Twitch shoutout Action workflow support
+- Added a dedicated shoutout target-ID editor and help text, exposed it in the Actions palette, and added strict persisted validation for a numeric Twitch user ID with no unsupported fields. The existing native shoutout executor and runtime authorization/cooldown protections are reused. Focused validation test added; tests not executed.
+
+
+## 2026-12-27 — Add runtime coverage for Twitch blocked-term and AutoMod Actions
+- Added focused service-level tests for moderator identity and safety gating, add/remove callback arguments, AutoMod settings and held-message dispatch, and ambiguous mutation outcomes without automatic retries. Tests added; execution pending.
+
+## 2026-12-27 — Harden Twitch moderation executor regression coverage
+- Added service tests proving malformed blocked-term/AutoMod payloads are rejected before transport callbacks and runtime safety is rechecked immediately before a blocked-term mutation. Tests added; execution pending.
+
+## 2026-12-27 — Expose Twitch chat username color as a guarded Native Action
+- Wired named-color Helix transport through the native adapter, moderator-identity/scope/safety-checked runtime, Action executor, strict persisted-definition validation, dashboard editor and workflow palette. Added definition and runtime authorization regressions; tests added, not executed.
+
+## 2026-12-27 — Complete Twitch chat-color OAuth and Action coverage
+- Corrected scope placement: `user:manage:chat_color` is requested by the dedicated moderator grant, remains optional, and is not mixed into broadcaster OAuth scopes. Added Action executor success, safety/identity rejection and ambiguous-outcome tests, plus OAuth scope assertions. Tests added, not executed.
+- Added a dashboard regression guard for the chat-color editor, named-color round trip and workflow palette entry.
+- Chat-color Actions now resolve the acting account from the connected, validated moderator OAuth session rather than requiring an event-supplied moderator ID; runtime checks reject malformed identities and missing scopes.
+- Added adapter-level tests proving chat-color calls use only the dedicated moderator client and fail closed when that authorization is absent.
+
+
+## 2026-12-27 — Fix independent Twitch moderator-scope authorization
+- Moderation Actions now validate their own required grant when resolving the dedicated moderator identity, instead of accidentally requiring the unrelated banned-users scope first. This unblocks shoutouts, chat deletion/clear, blocked terms, AutoMod, Shield Mode and chat-settings controls for least-privilege OAuth grants. Added focused regression tests for shoutout and chat-message scopes. Tests not executed.
+
+## 2026-12-27 — Make Twitch moderator OAuth grants least-privilege
+- Removed the global banned-users/read-moderators requirement from the dedicated moderator OAuth connection. The authorization flow still requests the supported moderator scopes, while each Native Action enforces its own permission at execution time. Channels can now connect only the moderation capabilities they intend to grant. Tests not executed.
+
+
+### Twitch least-privilege grant visibility
+- Moderator OAuth status now reports requested-but-ungranted scopes separately from mandatory scopes, so a partially authorized moderator connection remains usable while missing action capabilities are diagnosable.
+- Added focused regression coverage for partial moderator grants.
+
+### Moderator grant visibility
+- The Twitch settings dashboard now lists requested moderator OAuth permissions that were not granted, distinguishing them from mandatory connection requirements and explaining that affected actions remain unavailable.
+
+### Moderator OAuth dashboard/runtime alignment
+- Aligned the web application's dedicated moderator OAuth client with the runtime's least-privilege model: it requests the full supported action scope set but has no blanket mandatory moderator scopes. Partial grants now remain connectable from the dashboard, with missing action permissions reported separately.
+
+## 2026-12-27 — Guard Twitch OAuth grant boundaries
+- Added regression coverage ensuring every native broadcaster/moderator action permission is requested by the correct OAuth identity, mandatory broadcaster grants remain included, and the two grants do not leak scopes into one another. Tests added; execution pending.
+
+## 2026-12-27 — Harden Twitch chat-mode input validation
+- Chat-mode transport now rejects non-string mode values before dictionary membership checks, preventing malformed direct/provider calls from raising TypeError instead of returning a classified rejection. Added list/dict regression cases. Tests added; execution pending.
+
+
+## 2026-12-27 — Normalize optional retry attempt increments
+- Optional recovery now normalizes the stored attempt counter before incrementing it, preventing malformed persisted/in-memory retry metadata from raising during recovery bookkeeping. Existing safe bounds are preserved.
+
+
+## 2026-12-27 — Guard optional retry exhaustion checks
+- Optional recovery now normalizes attempt counters before checking exhaustion, avoiding type errors from malformed retry state before the scheduler can claim or defer work.
+
+
+## 2026-12-27 — Protect authoritative Twitch mutation results
+- Stream-marker and clip creation executors now treat transport response data as supplemental metadata only: it cannot overwrite confirmed status, validated broadcaster identity, or the known outcome state. Added a regression proving a contradictory transport payload cannot turn a confirmed marker creation into an unconfirmed/unknown result. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce confirmed status across Twitch mutation results
+- Extended authoritative result handling to channel language/tags/category/branded-content changes, poll/prediction lifecycle operations, and reward deletion. Transport response fields can no longer overwrite confirmed status, target broadcaster/reward identity, or the known outcome flag. Added a channel-language contradiction regression; tests added, not executed.
+
+
+## 2026-12-27 — Protect content-classification mutation confirmation
+- Content-classification label updates now preserve the executor's confirmed state, validated broadcaster identity and known outcome even if a transport callback returns contradictory metadata. Added a focused regression test; tests added, not executed.
+
+
+## 2026-12-27 — Revalidate native Twitch mutation sessions after Helix calls
+- Added a shared runtime interlock that checks the broadcaster adapter both before and after mutations. Prediction lifecycle, branded-content/classification, title/category/language/tags, clip and stream-marker operations now report an explicit unknown outcome if the active session is replaced while Helix is in flight. Added a focused channel-language regression; tests added, not executed.
+
+
+## 2026-12-27 — Revalidate poll mutation sessions after Helix calls
+- Poll creation and termination now re-check the active broadcaster adapter immediately before dispatch and after Helix returns. If the Twitch session is replaced during the request, the runtime marks the acknowledgement outcome unknown instead of reporting stale-session success. Tests not executed.
+
+
+## 2026-12-27 — Fence adapter-backed Twitch mutations against session replacement
+- Added a shared dispatch wrapper that validates the active native adapter immediately before and after adapter-backed mutations. Applied it to shoutouts, raids, chat deletion/clear, pinned-message operations, announcements, slow mode, blocked terms, AutoMod decisions/settings, and chat modes. In-flight replacement now raises an explicit unknown-outcome error. Tests not executed.
+
+
+## 2026-12-27 — Complete adapter-backed chat mutation session fencing
+- Added the same pre/post active-session validation to native Twitch chat-color changes, closing the remaining adapter-backed mutation path identified in the runtime audit. Tests not executed.
+
+
+## 2026-12-27 — Add direct regression coverage for Twitch mutation fencing
+- Added focused tests for successful adapter-backed mutation dispatch, rejection before dispatch when a session is stale, and explicit unknown-outcome handling when the session is replaced in flight. Tests added; execution pending.
+
+
+## 2026-12-27 — Unify Channel Points Helix mutation session fencing
+- Routed reward create/update/delete and redemption updates through the shared Helix mutation interlock. Pre-dispatch checks now also verify adapter identity, and in-flight session replacement consistently produces the explicit unknown-outcome error. Existing mutation regression tests cover the affected operations; execution pending.
+
+
+## 2026-12-27 — Standardize channel-category mutation fencing
+- Routed the channel-category Helix update through a shared pre/post-dispatch helper. The access token is now obtained within the fenced dispatch, and session replacement during the request is reported as an unknown outcome. Tests not executed.
+
+
+## 2026-12-27 — Consolidate broadcast metadata and capture mutation dispatch
+- Channel title, language, tags, clip creation and stream-marker creation now share the Helix pre/post session-fencing helper, reducing divergent mutation handling while preserving operation-specific results. Tests not executed.
+
+## 2026-12-27 — Complete follow-age OAuth read fencing
+- Follow-age relationship reads now use the shared Helix read interlock and revalidate the active broadcaster identity plus `moderator:read:followers` immediately before dispatch. Session replacement during the request discards the result. Added a regression proving missing scope blocks dispatch and a current grant permits it. Tests added; execution pending.
+
+## 2026-12-27 — Validate redemption pagination at runtime boundary
+- Custom reward redemption listing now validates broadcaster/reward identifiers, supported redemption statuses, page size and opaque cursor before invoking the adapter. Added boundary tests confirming malformed queries never dispatch. Tests not executed.
+
+
+## 2026-12-27 — Validate broadcaster IDs for Twitch subscriber and follower reads
+- Added numeric broadcaster-ID validation at the runtime boundary for subscriber count, follower count and latest-follower reads. Malformed IDs are rejected before adapter/session or OAuth-grant lookup; added focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Validate native Twitch profile lookup identities
+- Profile lookup now requires exactly one valid Twitch login or numeric user ID and rejects malformed values before Helix client/token access. Added focused boundary regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Tighten Twitch viewer and reward identity boundaries
+- Viewer-count requests now reject malformed broadcaster IDs before settings access. Custom reward discovery now accepts only bounded ASCII decimal Twitch IDs, rejecting Unicode digit lookalikes and unbounded values; regression fixtures and invalid-ID coverage updated. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch Helix user lookup selectors before token access
+- Both batch user identity and public-profile lookup now enforce Twitch login syntax (1–25 ASCII letters/digits/underscores) and numeric 1–32 digit user IDs before requesting an application token. Added direct-client regressions for malformed, Unicode-lookalike and oversized selectors. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce profile selector validation before token access
+- Closed a direct-client gap where public profile batch lookups accepted malformed login and user-ID selectors through generic iterable validation. Profile lookups now enforce the same Twitch ASCII login and numeric ID grammar as identity lookups before requesting an application token. Existing focused tests cover malformed, Unicode-lookalike and oversized selectors; tests not executed.
+
+
+## 2026-12-27 — Prevent stale Commands & Redeems dashboard refreshes
+- Added a monotonically increasing load token to the Commands & Redeems workspace. If refreshes overlap, only the newest response may replace profiles, discovery, dispatch diagnostics, or the page status; older failures are also suppressed. Added a focused dashboard source regression. Tests not executed.
+
+
+## 2026-12-27 — Normalize Twitch suspicious-user trigger identities
+- Suspicious-user EventSub filters now share the strict numeric user-ID and canonical, case-insensitive Twitch login matcher used by other native triggers. Added focused regression coverage for mixed-case login matching and malformed/mismatched identity rejection. Tests added; execution pending.
+
+
+## 2026-12-27 — Enforce Twitch chat deletion and clear target filters
+- Chat-message deletion now matches and validates target user ID/login filters and optional message ID. Chat-clear triggers now honor clear versus clear-user-messages event selection and validate/match target identities; full-channel clears cannot satisfy target-user filters. Added focused regression tests. Tests added; execution pending.
+
+
+## 2026-12-27 — Normalize Twitch chat-message identity filters
+- Generic chat-message triggers now apply strict Twitch numeric user-ID and canonical case-insensitive login matching when the event originates from Twitch, while preserving provider-neutral exact matching for other platforms. Display-name matching remains exact. Added focused regression coverage. Tests added; execution pending.
+
+
+## 2026-12-27 — Consolidate Twitch ban/unban identity matching
+- Ban and unban trigger user and moderator identity filters now use the shared Twitch identity matcher, removing duplicated validation and keeping numeric ID and case-insensitive canonical login rules consistent across EventSub triggers. Added focused coverage for both event types. Tests added; execution pending.
+
+
+## 2026-12-27 — Validate subscription subtype filters
+- Twitch subscription trigger event-type filters now validate as a non-empty, unique list of supported subscription subtypes before matching. Malformed strings, empty lists, duplicates, and unsupported values fail closed. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Harden Twitch moderation text filters
+- Unban-request message/resolution and suspicious-user message/classification filters now validate configured values and lengths before matching. Malformed configuration fails closed instead of raising attribute/type errors. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Enforce Twitch provider boundaries for channel triggers
+- Added explicit provider checks to raid, Hype Train, charity, poll, prediction, goal, shared-chat, and shoutout trigger matching. These Twitch EventSub routes now fail closed for non-Twitch envelopes even when no optional identity filter is configured. Added a focused provider-boundary regression test; execution pending.
+
+
+## 2026-12-27 — Close Twitch subscription and reward provider gaps
+- Subscription and Channel Points redemption trigger matching now enforce Twitch provider identity unconditionally, not only when optional user filters are present. Added regression tests for non-Twitch envelopes across subscription and redemption event types; execution pending.
+
+
+## 2026-12-27 — Close remaining cheer and ad-break provider gaps
+- Added unconditional Twitch provider checks for channel cheer and ad-break begin trigger matching. These routes no longer accept a non-Twitch envelope merely because no optional Twitch identity filter was configured. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Enforce Twitch provider for channel metadata events
+- Channel update, stream online/offline, and stream marker triggers now require Twitch provider identity even when no optional filters are set. Added focused cross-provider regression coverage; execution pending.
+
+
+## 2026-12-27 — Bound stream-marker description filters
+- Stream-marker description substring filters now reject empty and over-500-character values before case-insensitive matching, keeping the configuration bound consistent with other text filters. Added malformed-value and matching regression coverage; execution pending.
+
+
+## 2026-12-27 — Validate Twitch charity currency filters
+- Charity donation currency filters now require a canonical three-letter uppercase ASCII currency code before matching. Malformed, empty, Unicode-lookalike, and wrong-length values fail closed. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Bound Twitch goal-type filters
+- Twitch goal trigger type filters now reject empty, overlong, and control-character values before matching. Event values must also be strings. Added focused malformed and valid-value regression tests; execution pending.
+
+
+## 2026-12-27 — Reject invalid poll and prediction counters
+- Poll aggregate votes and per-choice vote counts, plus prediction aggregate/per-outcome point and user counts, now reject negative event values even when configured thresholds are zero. Added regression tests for negative counters; execution pending.
+
+
+## 2026-12-27 — Harden Hype Train contribution filters
+- Contribution type configuration now validates string type before set membership, avoiding malformed unhashable values raising exceptions. Contribution totals must be nonnegative even when the configured minimum is zero. Added malformed, negative-total, and valid-match regression tests; execution pending.
+
+
+## 2026-12-27 — Validate present Hype Train event counters
+- Hype Train level and total fields, when present, must be nonnegative integers; booleans, fractional values, strings, and negative counters now fail closed even without threshold filters. Missing optional fields remain valid for event variants that do not supply them. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Validate Hype Train contribution payload records
+- When contribution filters are used, each candidate record must now contain a valid numeric Twitch user ID, a supported contribution type, and a nonnegative integer total. Malformed or incomplete contribution records cannot satisfy identity-only filters. Added payload validation regression tests; execution pending.
+
+
+## 2026-12-27 — Guard malformed Hype Train contribution types
+- Corrected the event payload validator to type-check contribution types before set membership. Unhashable JSON values such as arrays and objects now fail closed instead of raising TypeError. Added a focused no-exception regression test; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch poll counters
+- Poll `total_votes` is now validated whenever supplied, even without a configured minimum-votes filter. Negative, boolean, fractional, string, array, and object values fail closed; zero and omitted values remain supported. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch prediction payload counters
+- Prediction outcomes are now validated whenever supplied, independent of configured thresholds: the collection must be a list of objects and any present point/user counters must be nonnegative integers (booleans excluded). Missing optional counters and zero remain valid. Added malformed-shape and counter regression tests; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch poll choice payloads
+- Poll choices are now structurally validated whenever supplied, independent of configured choice filters. The collection must be a list of objects and present vote counters must be nonnegative integers (booleans excluded); omitted choices and optional vote counts remain supported. Added focused malformed-payload regression tests; execution pending.
+
+
+## 2026-12-27 — Validate Twitch subscription event tiers
+- Subscription events now validate any supplied tier against Twitch's canonical string values (1000/2000/3000), even when no tier filter is configured. Malformed, numeric, boolean, null, and unhashable values fail closed; legacy envelopes that omit tier remain supported. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Validate Twitch reward redemption payloads
+- Reward redemption events now require a nonempty reward ID/title and a nonnegative integer cost, regardless of whether cost thresholds are configured. Booleans, fractional/numeric-string costs, missing fields, and empty identifiers fail closed. Added malformed/valid payload regression tests; execution pending.
+
+
+## 2026-12-27 — Validate Twitch reward redemption status and input
+- Redemption payloads now require a supported status (unfulfilled/fulfilled/canceled), compared case-insensitively with configured canonical status filters. Supplied user input must be a string no longer than 500 characters; empty input remains valid and omitted input remains optional. Added status/input regression tests; execution pending.
+
+
+## 2026-12-27 — Bound Twitch reward redemption identifiers and titles
+- Reward redemption payload validation now bounds reward IDs to 64 characters and titles to Twitch's 45-character title limit, in addition to the existing required/nonempty checks. Added over-limit rejection and exact-boundary acceptance regression tests; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch subscription actor identities
+- Subscription payload user IDs and logins are now validated whenever present, even when no identity filter is configured. IDs must be canonical ASCII decimal Twitch IDs and logins must follow Twitch's ASCII login syntax; omitted legacy identity fields remain supported. Added malformed and valid payload regression tests; execution pending.
+
+
+## 2026-12-27 — Reject negative Twitch cheer payload amounts
+- Cheer event bits are now required to be a nonnegative integer regardless of configured thresholds. Previously a negative integer could pass when no minimum-bits filter was present. Added negative and zero-value regression tests; execution pending.
+
+
+## 2026-12-27 — Validate optional Twitch subscription counters
+- Subscription payload counters (cumulative/streak/duration months and gift totals) are now checked whenever present, independent of configured filters. Booleans, fractional values, strings, negative values, arrays and objects fail closed; zero and omitted optional values remain supported. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Treat malformed Twitch reward-create acknowledgements as ambiguous
+- The Native Action executor now marks malformed post-dispatch reward IDs as an unknown outcome and exposes an explicit verification warning instead of reporting a definitive failure that could prompt duplicate reward creation. Added regressions for empty, non-ASCII, nonnumeric and overlong IDs. Tests added, not executed.
+
+
+## 2026-12-27 — Validate native Twitch reward mutation acknowledgements
+- Reward edits now require the returned reward ID to match the requested resource; deletion requires an explicit boolean confirmation; redemption updates require a confirmed acknowledgement matching both redemption and reward IDs (while respecting newer EventSub state). Malformed or mismatched post-dispatch acknowledgements are exposed as unknown outcomes to prevent unsafe retries. Added focused regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Verify Twitch poll and prediction mutation acknowledgements
+- Native poll and prediction create/end actions now require resource identity, broadcaster identity and expected lifecycle state from the post-dispatch acknowledgement. Invalid or mismatched acknowledgements are marked outcome-unknown and never published as confirmed success. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Require explicit Helix acknowledgement for channel-title updates
+- Channel-title mutation now requires the adapter's explicit `True` acknowledgement (matching Helix HTTP 204). Missing, false, or malformed post-dispatch results are reported as outcome-unknown and are not marked successful. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-27 — Require explicit Helix acknowledgement for channel metadata mutations
+- Channel language, tags, category and branded-content actions now require the native transport's explicit `True` acknowledgement (Helix HTTP 204 contract). Missing, false or malformed post-dispatch results are reported as outcome-unknown and never marked successful.
+- Added regression coverage for all four actions and updated successful callback fixtures. Tests added, not executed.
+
+
+## 2026-12-27 — Require explicit Helix acknowledgement for content-classification updates
+- Content-classification label mutations now require the transport's explicit `True` acknowledgement, matching the Helix HTTP 204 contract. Missing or malformed post-dispatch results are reported as outcome-unknown; arbitrary callback dictionaries can no longer manufacture success.
+- Added regression coverage for malformed acknowledgements and aligned success fixtures. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch clip and stream-marker creation identities
+- Clip creation now requires a valid clip ID and a broadcaster ID matching the requested channel; stream-marker creation requires a usable marker ID and matching returned user ID. Malformed or mismatched post-dispatch acknowledgements are marked outcome-unknown to prevent unsafe duplicate retries.
+- Added regression coverage for missing, malformed and mismatched identities; successful fixtures now reflect Helix response contracts. Tests added, not executed.
+
+
+## 2026-12-27 — Reject unsafe Twitch poll and prediction resource IDs
+- Poll and prediction creation acknowledgements now require bounded ASCII resource identifiers containing only letters, digits, underscores or hyphens. Control characters, whitespace and path-like values are treated as ambiguous post-dispatch outcomes rather than confirmed success.
+- Added focused regression coverage for newline-containing poll IDs and slash-containing prediction IDs. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch poll and prediction termination inputs
+- Poll IDs, prediction IDs and winning outcome IDs now use the same bounded safe identifier format enforced on creation acknowledgements. Invalid values are rejected before dispatch, avoiding malformed or ambiguous mutation requests.
+- Added regression coverage proving unsafe IDs never reach the provider callbacks. Tests added, not executed.
+
+- Twitch shoutout action now explicitly loads and validates the runtime moderator ID (alongside broadcaster and target IDs) before dispatch; malformed/missing identities are rejected before the Helix adapter is called.
+
+- Native pinned-chat actions now enforce bounded decimal broadcaster/moderator identities and reject non-ASCII, whitespace/control-containing message IDs before invoking the Twitch adapter; this aligns action-layer validation with the Helix adapter contract.
+
+## 2026-12-27 — Harden native Twitch chat and moderation identities
+- Twitch announcement, slow-mode, blocked-term, AutoMod message/settings and chat-mode actions now require bounded ASCII decimal broadcaster and moderator IDs (1–32 digits) before dispatch, rejecting Unicode numerals and malformed identities consistently with other native Helix actions.
+- Runtime change committed; focused tests not run because no local repository checkout is available.
+- AutoMod held-message decisions also reject non-ASCII, whitespace and control-character message IDs before dispatch, preventing malformed provider identifiers from reaching moderation operations.
+
+- Blocked-term deletion now requires a bounded ASCII decimal term ID (1–64 digits); term creation rejects ASCII control characters while retaining valid multi-word terms. Invalid inputs are rejected before provider dispatch.
+
+- The Twitch moderation transport now independently validates held AutoMod message IDs as bounded ASCII values and rejects whitespace/control characters before any network request; added adapter-level regression tests for invalid and valid IDs. Tests added but not executed.
+\n\n## 2026-12-27 — Enforce integer Twitch non-moderator chat-delay durations
+- Native chat-mode transport now rejects fractional numeric values and other non-integer duration types; only integer 2, 4, or 6 seconds are accepted for enabled non-moderator delay. Added focused transport regressions for accepted and rejected inputs. Tests added, not executed.
+
+
+## 2026-12-27 — Validate native blocked-term deletion identifiers
+- The native moderation adapter now requires blocked-term deletion IDs to be bounded ASCII decimal identifiers, while preserving multi-word text validation for term creation. Added focused regression coverage. Tests added, not executed.
+\n- Hardened native pinned-chat read response validation for bounded printable ASCII message IDs; added regression coverage.\n\n- Tightened native timeout reason validation to reject ASCII control characters and DEL before transport; added focused acceptance/rejection regression tests.\n\n- Hardened native raid creation acknowledgements: HTTP 200 is considered accepted only with one bounded, correctly typed raid record; malformed or interrupted acknowledgements remain unknown to prevent unsafe retries. Added focused regression tests.\n\n- Tightened native raid cancellation confirmation: a 204 is accepted only with an empty bounded response body; unexpected, oversized, or interrupted bodies remain unknown to avoid unsafe retries. Added focused regression tests.\n
+- Hardened shoutout and announcement HTTP 204 handling: only empty bounded acknowledgements are treated as confirmed; unexpected or interrupted bodies remain `unknown` to prevent unsafe retries.
+- Hardened chat deletion and full-chat clearing acknowledgements: HTTP 204 is accepted only with an empty bounded body; unexpected or interrupted responses return `unknown` to avoid treating ambiguous destructive mutations as confirmed.
+- Hardened pin, update-pin and unpin HTTP 204 acknowledgements: only empty bounded responses confirm the mutation; unexpected or interrupted response streams remain `unknown` to prevent unsafe retries.
+- Hardened blocked-term removal HTTP 204 handling: only an empty bounded acknowledgement confirms deletion; unexpected or interrupted response bodies return `unknown` to prevent unsafe retries.
+- Hardened AutoMod approve/deny HTTP 204 acknowledgements: only an empty bounded response confirms the decision; unexpected or interrupted response streams remain `unknown` to avoid unsafe repeated moderation actions.
+
+
+- Hardened slow-mode, chat-color and chat-mode HTTP 204 acknowledgements: only empty bounded response streams confirm settings mutations; unexpected or interrupted response bodies remain outcome-unknown to prevent false success and unsafe retries. Added focused transport regression coverage. Tests added, not executed.
+
+- Hardened native Twitch unban HTTP 204 handling: only an empty bounded response confirms the unban; unexpected or interrupted response streams remain outcome-unknown. Added a focused regression test. Tests added, not executed.
+
+- Tightened the legacy HTTP 200 blocked-term removal path: success now requires an empty bounded acknowledgement, matching the stricter 204 path; non-empty or interrupted response streams remain outcome-unknown. Added focused regression coverage. Tests added, not executed.
+
+- Hardened blocked-term creation acknowledgements by validating returned term IDs as bounded printable ASCII resource identifiers; malformed, whitespace/control-containing or oversized IDs now remain outcome-unknown. Added focused regression coverage. Tests added, not executed.
+
+- Hardened native pinned-chat reads against interrupted HTTP response streams: truncated transport reads now return a retryable result instead of escaping the adapter; added a focused regression test. Tests added, not executed.
+
+- Hardened native pinned-chat JSON parsing against excessive nesting: recursion failures now become a bounded permanent read failure rather than escaping the adapter; added a focused regression test. Tests added, not executed.
+
+## 2026-12-27 — Reject unsafe native Twitch chat command text
+- Native chat-command admission now rejects control characters, DEL and unpaired surrogates before parsing or queueing, preventing multiline/control payloads from entering command templates and AI context. Added focused regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Bound recursive command/redeem context serialization
+- The dispatch admission boundary now catches excessive JSON nesting as `invalid_context` rather than leaking `RecursionError` to provider callbacks. Added a deep-context regression test and confirmed the event is not queued. Test added, not executed.
+
+
+## 2026-12-27 — Publish canonical Twitch redemption workflow context
+- Redemption triggers now expose stable snake_case and Twitch-prefixed aliases for reward ID, redemption ID/status/cost and user input alongside existing Streamer.bot-compatible fields, allowing templates and Native Actions to consume the same verified EventSub identity consistently.
+- Added focused context-projection assertions. Tests added; execution pending.
+
+
+## 2026-12-27 — Dynamic exact redemption lookup
+- Exact redemption lookup now interpolates its configured redemption ID against the current Native Action arguments and variables, enabling direct use of `{{redemptionId}}` from a redemption trigger without manual remapping. Existing exact identity and status-agnostic safeguards remain in place.
+- Added a focused regression test covering trigger-context interpolation and exact lookup result variables. Tests added; execution pending.
+
+
+## 2026-12-27 — Configurable native Twitch command prefix
+- Native Twitch chat-command admission now accepts a caller-configured, bounded printable punctuation prefix (default `!`) and resolves command identity using that exact prefix. Invalid prefix configuration is rejected before queue admission; default behavior remains unchanged.
+- Added focused coverage for a custom `?` prefix and invalid configuration. Tests added, not executed.
+
+
+## 2026-12-27 — Align Native Action command editor with custom prefixes
+- Updated the command-token editor to accept the full 128-character limit supported by trigger validation (up to 8 punctuation prefix characters plus a 120-character command name), and clarified that custom prefixes such as `?` are supported. Added focused editor regression coverage and corrected the stale parser comment. Tests added, not executed.
+
+## 2026-12-27 — Align Native Action command triggers with configurable prefixes
+- Native Action `chat.command` definitions now accept bounded punctuation prefixes (including `?`) rather than hard-coding `!`; matching, argument extraction and template command variables use the configured command token. The default bang prefix remains compatible. Added focused regression coverage for matching, mismatched and malformed prefixes. Tests added, not executed.
+
+## 2026-12-27 — User-configurable Twitch command prefix
+- Added persisted `twitch_command_prefix` setting (default `!`) with strict punctuation-only validation and wired it into headless native Twitch chat-command admission. Existing installations retain the default; custom prefixes now survive settings save/load and are used by live intake.
+- Added settings persistence/validation coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Surface Twitch redemption recovery in dashboard
+- Added a dedicated dashboard card backed by the read-only EventSub diagnostics endpoint. It displays bounded checkpoint/interrupted/resumed totals and per-reward recovery windows, uses text-only DOM rendering, and reports unavailable diagnostics without disrupting the rest of the dashboard. Opaque pagination cursors remain excluded.
+- Added focused API regression coverage for authentication, active recovery summaries and inactive runtime responses. Tests added, not executed; browser rendering coverage remains pending.
+
+
+## 2026-12-27 — Validate EventSub recovery diagnostics end-to-end
+- Added focused runtime tests for inactive sessions, successful adapter snapshots and adapter failures, plus adapter projection tests for bounded recovery summaries and cursor exclusion. Corrected dashboard timestamp handling to match the persisted EventSub checkpoint contract (Unix epoch seconds), rendering timestamps as local dates rather than rejecting valid diagnostics.
+- Tests added, not executed.
+
+## 2026-12-27 — Preserve overflow recovery progress on admission failure
+- Added a regression test proving a failed runtime admission aborts the recovery page before its pagination cursor advances or the recovered redemption is committed. This protects replayability when the runtime queue is unavailable. Test added, not executed.
+
+## 2026-12-27 — Sanitize Twitch overflow recovery failures
+- Headless runtime now converts provider exceptions during manual overflow recovery into a stable `recovery_failed` result without exposing transport or credential details. The API maps this result to a service-unavailable response, and a focused runtime regression test covers the failure path. Test added, not executed.
+- Added an HTTP-level regression proving a sanitized provider recovery failure is returned as HTTP 503 with no internal exception details. Test added, not executed.
+
+
+## 2026-12-27 — Add paginated native Twitch recent-follower reads
+- Added a bounded, broadcaster-authorized recent-follower page API (1–100 records) with opaque cursor validation, minimized identity output, strict record/total validation, duplicate rejection and response cleanup.
+- Exposed the read through the headless runtime behind the viewer-lookup setting and a pre-dispatch broadcaster-scope/session check. Added adapter and runtime authorization/input regressions; tests not executed.
+
+
+## 2026-12-27 — Expose recent followers to Native Actions
+- Registered `twitch.channel.recent_followers` with bounded page-size/cursor inputs, strict result checks, and workflow variables for follower records, count, total and next cursor.
+- Wired the runtime-authorized read callback and added focused executor success/input regressions. Tests not executed.
+
+
+## 2026-12-27 — Configure paginated followers in the Actions editor
+- Added the recent-follower sub-action to the editor catalogue and a dedicated configuration panel for broadcaster ID, bounded page size, pagination cursor and output prefix.
+- Added save-time page-size/cursor validation and guidance for the required viewer-lookup setting and broadcaster scope. Added a focused dashboard wiring regression; test not executed.
+
+- Added the sub-action Help and requirements entry describing output variables, pagination handoff and broadcaster OAuth prerequisites.
+
+## 2026-12-27 — Native Twitch paginated subscriber identity reads
+- Added a bounded, cursor-based recent-subscriber Helix read using the matching broadcaster's channel:read:subscriptions grant. Records are minimized to user ID, login, display name, tier and gift status; pagination and identities are validated.
+- Added a runtime wrapper with viewer-lookup setting, active-session and final OAuth-scope checks, plus adapter/runtime regression coverage. Tests added, not executed.
+
+- Added the `twitch.channel.recent_subscribers` Native Action and dashboard editor configuration, including bounded pagination, tier/gift outputs, help text and a focused registration regression. Tests added, not executed.
+
+- Follow-up coverage exercises successful Native Action variable publication (including tier/gift metadata), invalid page-size rejection, and the dashboard editor contract. Tests added; execution remains pending.
+
+
+## 2026-12-27 — Target subscription workflows by viewer identity
+- Subscription Native Action triggers now support exact Twitch user ID and login filters in addition to tier, gift status and event subtype. The definition schema validates numeric IDs and Twitch login syntax; the dashboard editor exposes both fields for subscriber/gifter targeting.
+- Added focused schema and editor regression tests. Tests added, not executed.
+
+
+## 2026-12-27 — Subscription and gift action variables
+- Expanded the subscription trigger execution context with normalized subtype, gift status, numeric subscription tier, and validated separate gifter identity when supplied by Twitch. Gift-batch events retain gifter-as-actor semantics and expose gift counts/anonymous status without inventing a recipient.
+- Added focused router regressions for gifted subscribe and gift-batch variable publication. Tests added, not executed.
+
+
+## 2026-12-27 — Enrich Twitch resubscription and end-event variables
+- Resubscription-message triggers now expose bounded, validated Twitch emote ranges (ID, inclusive offsets and matched text) without passing through malformed entries. Subscription-end triggers explicitly expose `subscriptionEnded=True` alongside `isSubscribed=False`.
+- Added focused router regressions for valid/invalid emote ranges and end-state variables. Tests added, not executed.
+
+
+## 2026-12-27 — Publish Twitch chat-notification action context
+- Native Action contexts for Twitch chat notifications now expose validated broadcaster/chatter identity, notice type, system message, message text and explicit anonymity state. Anonymous notices never receive fabricated chatter identity.
+- Added focused regressions for populated and anonymous notification payloads. Tests added, not executed.
+
+
+## 2026-12-27 — Enrich Twitch chat notification action context
+- Native notification actions now expose validated nested subscription tier, gift batch totals, gifter/recipient identity, resub month counts and message text, plus charity amount metadata when present.
+- Invalid IDs, tiers, counts and currency values are omitted; anonymous or unavailable identities are not fabricated.
+- Added focused regression coverage for valid community gift details and malformed/anonymous metadata. Tests added, not executed.
+
+
+## 2026-12-27 — Complete Twitch shoutout action context
+- Native shoutout create/receive actions now publish broadcaster, target, moderator, viewer-count and stream-start fields where the corresponding EventSub payload supplies them.
+- Identity fields are scoped to the normalized broadcaster channel; create and receive retain their distinct direction semantics.
+- Added focused action-context regressions for create, receive and mismatched-channel payloads. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch raid action context
+- Raid source/destination identity labels now require valid Twitch login/name shapes and matching destination channel scope; viewer counts are bounded exact integers.
+- Added regression coverage for valid raid context and malformed viewer counts. Tests added, not executed.
+
+
+## 2026-12-27 — Add Twitch moderation action context
+- Native ban/unban, chat-delete/clear and warning actions now expose broadcaster, target and moderator identity plus available reason, timing, permanence, deleted-message and cited-rule fields.
+- Identity fields require a matching broadcaster channel and validated Twitch IDs/logins; malformed optional fields are omitted.
+- Added focused regression tests for ban, deleted-message and mismatched-channel payloads. Tests added, not executed.
+
+
+## 2026-12-27 — Add AutoMod and trust-safety action context
+- AutoMod hold/decision actions now expose validated category, level, decision, message ID and channel-scoped user identity.
+- Suspicious-user message/update actions expose safe message text, low-trust status, validated shared-ban channel IDs and classification types.
+- Unban-request actions expose request ID, status, appeal text and moderator identity when supplied.
+- Added focused regression coverage for context projection and broadcaster mismatch. Tests added, not executed.
+
+
+## 2026-12-27 — Add Twitch moderator/VIP membership lifecycle context
+- Moderator and VIP add/remove events now publish normalized membership type/action, broadcaster and user identity, and current membership flags.
+- Identity variables are emitted only when the broadcaster matches the normalized channel and both Twitch IDs are valid.
+- Added regression coverage for all four lifecycle events and channel-scope mismatch. Tests added, not executed.
+
+
+## 2026-12-27 — Add Twitch Shield Mode and membership lifecycle context
+- Moderator/VIP add/remove and Shield Mode begin/end events now expose normalized lifecycle state and validated identities.
+- Shield Mode includes moderator identity and available lifecycle timestamps; all identity projection is channel-scoped.
+- Added focused regression tests for lifecycle states and mismatched channels. Tests added, not executed.
+
+
+## 2026-12-27 — Publish native Twitch chat-settings update context
+- Chat-settings update actions now expose validated broadcaster/moderator identity, mode flags and bounded follower/slow-mode/non-moderator-delay durations.
+- Malformed values and identities from a mismatched broadcaster channel are omitted rather than projected into action variables.
+- Added focused context-projection regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Extend Twitch chat-settings trigger filters
+- Added exact-match filters for non-moderator chat-delay state and duration, alongside existing chat mode/duration filters.
+- Added regression coverage for matching and mismatched delay settings. Tests added, not executed.
+
+
+## 2026-12-27 — Add typed dashboard filters for Twitch chat settings
+- The action editor now exposes tri-state filters for chat modes and bounded exact-duration filters, including non-moderator chat delay.
+- Added a dashboard regression checking the typed editor controls. Tests added, not executed.
+
+
+## 2026-12-27 — Enrich native Twitch AutoMod decision context
+- AutoMod hold/update actions now expose validated message IDs, held timestamps, message text and explicit decision aliases in addition to category, level and status.
+- Malformed identifiers, timestamps, NUL-containing message text and unknown statuses are omitted.
+- Added focused mapping and malformed-payload regression tests. Tests added, not executed.
+
+
+## 2026-12-27 — Complete Twitch moderation lifecycle action flags
+- Chat message deletion, channel/user chat clear, warning send and warning acknowledgement now expose explicit lifecycle variables and the normalized moderation event type.
+- Warning reason and acknowledgement state are projected only when correctly typed; added lifecycle regression coverage. Tests added, not executed.
+
+- Twitch raid execution now revalidates the broadcaster's live `channel:manage:raids` grant at the final pre-dispatch boundary, preventing queued raids from using a revoked authorization; added a regression test for revocation between admission and dispatch.
+
+- Extended the final-boundary OAuth revalidation to raid cancellation; a broadcaster grant revoked or narrowed while queued now blocks cancellation dispatch as well.
+- Native Twitch chat clearing and pinned-message pin/update/unpin now revalidate the active moderator identity, required live OAuth scope and provider session at the final dispatch boundary; added focused regression coverage. Tests added, not executed.
+- Bound native Twitch moderation mutation dispatches to the same active provider instance at the final pre-dispatch check, across shoutouts, chat deletion/clearing, pinned messages, announcements, chat settings, blocked terms, AutoMod and chat color; added focused regression coverage. Tests added, not executed.
+\n\n## 2026-12-27 — Clear missing Core JSON path outputs\n- Core Get Object Path now always writes its destination, clearing it to an empty string when the source or nested path is absent so prior values cannot leak into later action steps.\n- Added engine-level regressions for missing source and missing nested path. Tests added, not executed.\n\n\n## 2026-12-27 — Align Core JSON array equality with JSON number semantics\n- Array Contains, Index Of, Count, Filter and Unique now compare JSON structures recursively, treating integer and decimal representations of the same number as equal while keeping booleans distinct from numbers.\n- Added an engine-level regression covering scalar and nested numeric equality plus boolean distinction. Tests added, not executed.\n
+
+## 2026-12-27 — Preserve JSON null during nested path updates
+- Core Set Object Path now distinguishes a missing object key from an existing key whose value is JSON null. Missing parents may still be created, while attempting to descend through null fails without overwriting source data.
+- Added an engine-level regression for the null-parent case. Test added, not executed.
+
+
+## 2026-12-27 — Require ASCII array indexes in Core JSON paths
+- Core JSON Get, Set and Delete Path now accept only canonical ASCII decimal array indexes. Unicode decimal lookalikes no longer resolve as array positions, keeping path syntax predictable across dashboard input and serialized workflows.
+- Added an engine regression covering read, update and delete behavior for a non-ASCII numeral. Test added, not executed.
+
+
+## 2026-12-27 — Clear missing Core copy destinations
+- Core Copy Argument and Copy Variable now clear their destination to an empty string when the source is missing, preventing stale values from surviving a reported unsuccessful copy.
+- Added engine-level regressions for both copy operations. Tests added, not executed.
+
+
+## 2026-12-27 — Bound deep JSON array comparisons
+- Core Array Contains, Index Of, Count and Unique now convert excessive JSON nesting into their normal bounded action failure instead of allowing Python recursion errors to escape execution. Added an engine regression for deeply nested array contents. Test added, not executed.
+
+
+## 2026-12-27 — Complete deep-nesting handling for array actions
+- Extended recursion-error handling across the JSON array operation family, including filter, sorting, slicing, concatenation and item mutation. Added engine coverage for deeply nested filter/contains inputs. Tests added, not executed.
+
+## 2026-12-27 — Keep Core JSON path cancellation checks concise
+- Removed a duplicated cancellation branch in Core Set Object Path; the existing pre-mutation cancellation boundary remains in place.
+
+## 2026-12-27 — Bound Core Array Append output
+- Core Array Append now enforces the same 16 KiB serialized JSON output limit as the other array transformation actions and fails before writing the destination.
+- Added a regression test confirming oversized append output leaves an existing destination unchanged.
+
+## 2026-12-27 — Isolate values returned by execution lookups
+- Argument and variable lookups now return validated copies of compound JSON values. Executors can inspect or transform returned objects without mutating argument frames, local variables, or inherited parent scopes by reference.
+- Added regression coverage for nested mutation of local and inherited values. Tests added, not executed.
+
+## 2026-12-27 — Bound execution variable inheritance depth
+- Execution variable scopes now reject invalid parent objects and cap parent-chain depth at 12, preventing unbounded recursive lookup/snapshot traversal from manually constructed nested scopes.
+- Added regression coverage for the depth boundary and invalid parent type. Tests added, not executed.
+
+## 2026-12-27 — Validate command/redeem queue wait timeouts
+- Both queue consumer APIs now reject negative, boolean, non-numeric and non-finite timeout values consistently, and clamp oversized finite waits to the platform-supported maximum rather than leaking threading overflow errors.
+- Added focused regression coverage for invalid, zero and oversized timeout values. Tests added, not executed.
+
+## 2026-12-27 — Report undrained command/redeem work on shutdown
+- `stop_workers()` no longer reports success when the service has queued events but no consumers have been started. It returns `False` until those admitted events are processed, while preserving clean success for an empty queue.
+- Added a regression proving pre-start queued work is reported as undrained, can subsequently be consumed, and then shuts down cleanly. Test added, not executed.
+
+## 2026-12-27 — Restore Commands & Redeems dashboard initialization
+- Fixed literal escaped newline sequences in the profile import/export and state-filter initialization block. They were emitted as JavaScript source characters instead of line breaks, which could prevent the dashboard script from parsing and stop the page workflow from initializing.
+
+## 2026-12-27 — Fix Commands & Redeems CSV exports
+- Corrected double-escaped BOM and CRLF sequences in redemption page export, full redemption export, and profile history export. Downloads now receive a real UTF-8 BOM and actual CSV row separators instead of literal backslash text.
+
+## 2026-12-27 — Validate profile backup identities before import
+- Commands & Redeems backup import now rejects malformed profile objects, blank or whitespace-padded identities/names, and duplicate case-insensitive identities within a backup before making the API request. This prevents ambiguous replacement order and gives immediate actionable feedback.
+
+## 2026-12-27 — Make command/redeem profile imports idempotent
+- Bulk disabled-profile import now increments the profile revision and writes the store only when the normalized imported profiles actually change the document. Repeating an identical backup import no longer creates needless revisions or disk writes; imports that disable or replace changed profiles still commit atomically.
+- Added a regression checking stable revision, profile state and persisted bytes for an identical repeat import. Test added, not executed.
+
+## 2026-12-27 — Fail closed on malformed command subscription profiles
+- Native command subscription planning now type-checks profile mode values before set membership. Malformed JSON values such as arrays and objects are ignored safely instead of raising `TypeError` during runtime subscription reconciliation.
+- Added regression coverage for non-string, null, boolean, array and object mode values. Tests added, not executed.
+
+## 2026-12-27 — Bound command profile resolution work
+- Catalog-based command event resolution now requires a concrete profile list capped at 2,000 entries before scanning for canonical identities. Malformed or oversized inputs fail closed rather than triggering unbounded matching work on the event-delivery path.
+- Added regression coverage for non-list inputs and the maximum profile count. Test added, not executed.
+
+## 2026-12-27 — Bound native Twitch command/reward profile scans
+- Native Twitch chat-command and reward-redemption admission now reject profile collections above 2,000 entries before scanning for canonical identities, matching the Streamer.bot command resolver's bound and keeping event admission work predictable.
+- Added regression coverage for oversized chat-command catalogs; reward admission shares the same bound. Test added, not executed.
+
+## 2026-12-27 — Reject malformed native Twitch profile modes safely
+- Native chat-command and reward admission now verify profile mode values are strings before checking supported modes. Malformed JSON arrays/objects previously raised `TypeError` on the EventSub dispatch path; they now fail closed with `unsupported_mode`.
+- Added regression coverage for unhashable array/object modes on both command and reward paths. Tests added, not executed.
+
+## 2026-12-27 — Surface stalled command/redeem dispatch backlogs
+- Worker readiness diagnostics now report `dispatch_workers_stopped_with_pending_events` when the service has queued work but no active consumers. A stopping worker is not flagged while it is draining; empty stopped queues remain healthy.
+- Added regression coverage for stopped, stopping and empty-queue lifecycle states. Tests added, not executed.
+
+## 2026-12-27 — Surface stalled dispatch queues in Commands & Redeems
+- The dashboard dispatch-health panel now distinguishes a stopped worker pool with pending events from ordinary worker downtime and gives a direct restart instruction. During graceful shutdown, queued events are described as waiting for workers to finish draining rather than being misreported as abandoned.
+
+## 2026-12-27 — Harden worker readiness diagnostics
+- Worker readiness validation now checks health and lifecycle status are strings before set membership. Malformed JSON arrays/objects now return the standard metrics-unavailable warning instead of raising `TypeError` while rendering service health.
+- Added regression coverage for malformed health and worker-status values. Tests added, not executed.
+
+## 2026-12-27 — Support worker-initiated graceful shutdown
+- `stop_workers()` now skips joining the calling consumer thread when invoked from a dispatch handler. It signals the normal drain, returns `False` while that consumer is still active, and allows a later external call to finalize lifecycle cleanup instead of raising Python's self-join `RuntimeError`.
+- Added a regression test that requests shutdown from inside a handler and verifies the worker exits and shutdown can subsequently be finalized. Test added, not executed.
+
+## 2026-12-27 — Preserve large integer support in JSON array sorting
+- Core Array Sort now applies finite-number validation only to floating-point values. Python integers are arbitrary precision and JSON-serializable within the action size limit; they no longer pass through `math.isfinite()`'s float conversion, which could overflow for valid large integers.
+- Added an engine regression test sorting positive and negative 401-digit integers. Test added, not executed.
+
+## 2026-12-27 — Add native Core Variable Decrement
+- Added `core.variables.decrement` as a first-class Core Native Action using the same scoped, bounded numeric variable semantics as Increment. It supports a default decrement of one and explicit numeric amounts while rejecting booleans and preserving the value on invalid input.
+- Registered the action in the supported sub-action catalogue and added engine regressions for integer/fractional decrements and boolean rejection. Tests added, not executed.
+
+## 2026-12-27 — Add dashboard support for Core Variable Decrement
+- Added Variable Decrement to the action palette and reused the numeric variable editor with decrement-specific labels, preserving amount configuration on edit. Added discoverable help text and a default quick-add configuration.
+- Added dashboard source regression coverage. Test added, not executed.
+
+## 2026-12-27 — Add Core Variable Multiply and dashboard editor
+- Added `core.variables.multiply` with an optional numeric factor (default 1), scoped variable lookup, atomic value replacement and rejection of booleans/non-numeric values. Overflow and invalid JSON results fail without mutating the prior value.
+- Registered the action in the supported catalogue, exposed it in the dashboard palette/editor with multiply-specific labels and help, and added engine/UI regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Divide and dashboard editor
+- Added `core.variables.divide` with a numeric divisor defaulting to 1, scoped variable lookup, and guarded division. Zero (including negative zero), boolean operands, non-numeric existing values, and arithmetic failures return a failed action without replacing the prior variable value.
+- Registered the action in the supported catalogue, exposed it in the dashboard palette/editor with division-specific labels and help, and added engine/UI regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Modulo and dashboard editor
+- Added `core.variables.modulo` with a numeric divisor defaulting to 1, scoped variable lookup, finite-float validation, and explicit zero-divisor protection. It supports arbitrary-precision integer operands and preserves the prior value on invalid operands or arithmetic failures.
+- Registered the action in the supported catalogue, exposed it in the dashboard palette/editor with modulo-specific labels and help, and added engine/UI regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Absolute Value
+- Added `core.variables.absolute`, which updates an existing finite numeric variable in place while preserving arbitrary-precision integers. Missing variables, booleans, non-numeric values and non-finite floats fail without mutation.
+- Registered the action in the supported catalogue and added dashboard palette, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Power
+- Added `core.variables.power` with a default exponent of 2, finite numeric validation, complex-result rejection, exponent bounds and integer size limits to prevent unbounded arithmetic. Failed operations preserve the source variable.
+- Registered the action in the supported catalogue and added dashboard palette, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Round and precision editor
+- Added `core.variables.round` with precision from -15 through 15 decimal places, Python round-to-even semantics, finite numeric validation, and bounded integer inputs. Missing variables, booleans and invalid precision fail without mutation.
+- Registered the action in the supported catalogue and added dashboard palette, dedicated precision editor, validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Clamp
+- Added `core.variables.clamp` to constrain an existing finite numeric variable between inclusive finite minimum/maximum bounds. Invalid or reversed bounds, missing variables, booleans and non-finite values fail without mutation.
+- Registered the action in the supported catalogue and added dashboard palette, dedicated min/max editor, client validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Minimum and Maximum
+- Added `core.variables.minimum` and `core.variables.maximum` to update an existing finite numeric variable against a finite comparison operand. Missing variables, booleans and non-finite operands fail without mutation.
+- Registered both actions in the supported catalogue and added dashboard palette entries, shared numeric comparison editor, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Random
+- Added `core.variables.random` with finite ordered bounds, inclusive integer mode and fractional mode. Integer mode requires integer bounds and bounds integer size; fractional output must remain finite. Invalid settings fail without replacing an existing variable.
+- Registered the action in the supported catalogue and added dashboard palette, range/mode editor, client validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Percentage Actions
+- Added `core.variables.increase-percentage` and `core.variables.decrease-percentage` to update existing finite numeric variables by a percentage of their current value. Percentages are bounded from 0 to 1,000,000; values above 100% decrease are supported and may cross zero. Missing variables, booleans, invalid amounts and non-finite results fail without mutation.
+- Registered both actions in the supported catalogue and added dashboard palette entries, shared percentage editor, client validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Percentage Of
+- Added `core.variables.percentage-of` to calculate a bounded percentage of either a configured finite numeric reference or a finite numeric execution variable, storing the result in a destination variable. Exactly one reference source is required; missing variables, booleans, invalid percentages and non-finite results fail without mutation.
+- Registered the action in the supported catalogue and added dashboard palette, reference-source selector, numeric/variable editors, validation, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Absolute and Negate
+- Added `core.variables.absolute` and `core.variables.negate` to transform existing finite numeric variables in place. Missing variables, booleans, non-numeric values and non-finite values fail without mutation.
+- Registered both actions in the supported catalogue and added dashboard palette entries, variable-name editors, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Power and Square Root
+- Added `core.variables.power` and `core.variables.square-root` to transform existing finite numeric variables in place. Power supports finite exponents from -10,000 to 10,000, rejects complex/non-finite results and caps large integer results. Square root rejects negative values. Invalid operations preserve the original variable.
+- Registered both actions in the supported catalogue and added dashboard palette entries, variable/exponent editors, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Floor and Ceiling
+- Added `core.variables.floor` and `core.variables.ceiling` to round existing finite numeric variables toward negative and positive infinity respectively. Missing variables, booleans, non-numeric values and non-finite values fail without mutation; bounded integer input avoids unbounded conversion work.
+- Registered both actions in the supported catalogue and added dashboard palette entries, variable-name editors, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Truncate
+- Added `core.variables.truncate` to remove fractional digits toward zero, keeping behavior distinct from floor and ceiling for negative values. Missing variables, booleans, non-numeric values and non-finite values fail without mutation; bounded integer input avoids unbounded conversion work.
+- Registered the action in the supported catalogue and added dashboard palette entry, variable-name editor, quick-add default and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Fix Core Executor Registration Collision
+- Removed duplicate registrations for the absolute and power variable actions. The registry deliberately rejects duplicate keys, so these duplicate calls prevented the Core executor set from registering successfully.
+- Removed duplicate catalogue identifiers and added a regression test asserting the complete Core registry initializes with unique supported action types. Tests added, not executed.
+
+
+## 2026-12-27 — Expose native Twitch Guest Star events to runtime workflows
+- Added a provider-boundary mapping for Guest Star session begin/end, guest updates and settings updates. Runtime event envelopes now preserve the validated Guest Star payload, delivery identity and normalized event metadata, including settings events that legitimately have no session ID.
+- Added focused mapping regressions for guest lifecycle data, settings payloads and missing-session rejection. Tests added, not executed.
+
+
+## 2026-12-27 — Route documented Guest Star settings events into native actions
+- Corrected the central Twitch event-to-trigger registry: documented Guest Star settings updates now activate the native Guest Star trigger, while the unsupported session-update event is no longer advertised as routable.
+- Added end-to-end router-context regressions for settings payload delivery and rejection of the unsupported event. Tests added, not executed.
+
+
+## 2026-12-27 — Complete Guest Star EventSub revocation handling
+- Added Guest Star event types to the supported revocation allowlist and map revocations to their own optional subscription family. Guest Star authorization loss now updates only Guest Star health instead of being silently ignored.
+- Added a regression for settings-event revocation isolation. Test added, not executed.
+
+
+## 2026-12-27 — Expose Twitch Shared Chat lifecycle events to runtime workflows
+- Added provider-adapter mappings for Shared Chat begin, participant updates and end. Runtime payloads preserve validated session/host/participant data and attach canonical Twitch event metadata; end events correctly do not require a participant list.
+- Added focused mapping regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Expose Twitch channel lifecycle events to runtime workflows
+- Added runtime mappings for Hype Train, polls, predictions, goals and charity campaign lifecycle/donation notifications. The complete normalized event payload is preserved with canonical event metadata and delivery identity; broadcaster identity is checked at the adapter boundary.
+- Added focused mapping regressions for all five families and identity mismatch. Tests added, not executed.
+
+
+## 2026-12-27 — Standardize Twitch runtime event metadata
+- Added a single public adapter boundary that enriches every normalized Twitch runtime event with consistent provider/platform, EventSub type, delivery ID, channel ID and account ID metadata while preserving event-specific metadata.
+- Added regression coverage for legacy chat payloads and existing channel-update metadata. Tests added, not executed.
+
+
+## 2026-12-27 — Standardize event metadata in native action execution contexts
+- The trigger router now adds canonical provider/platform, event type, delivery ID, channel ID and account ID metadata to both `event.meta` and the top-level `event_meta` action argument. Existing non-conflicting metadata is retained and canonical fields take precedence, so dashboard-configured actions receive the same metadata contract without depending on provider-specific legacy envelope conversion.
+- Added Twitch Guest Star and provider-neutral custom-event context regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Enable nested event-field interpolation in action templates
+- Execution value lookup now supports case-sensitive dotted object paths and bounded numeric list indexes after exact-name lookup. Variable roots retain precedence over argument roots, exact dotted names remain compatible, and explicit nested null values remain distinguishable from missing paths.
+- Added regressions for nested Twitch event payloads, participant arrays, precedence, null handling and template interpolation. Tests added, not executed.
+
+
+## 2026-12-27 — Add nested event-field picker to action templates
+- Added an in-editor event-field helper to chat send/reply, log and file-write templates. It documents dotted paths and numeric array indexes, offers one-click insertion for common chat, Guest Star, Shared Chat and metadata fields, and retains cursor selection when inserting.
+- Added a dashboard contract regression for the picker and its insertion behavior. Test added, not executed.
+
+
+## 2026-12-27 — Make action template suggestions trigger-aware
+- Replaced the generic example list with suggestions derived from the action's enabled trigger types. Chat, Guest Star, Shared Chat, polls, predictions, Hype Train, goals, charity, channel updates and shoutouts now expose relevant nested paths, while canonical event metadata remains available for every trigger.
+- Disabled triggers do not contribute fields; actions without an enabled event trigger receive a clear empty-state explanation. Added a focused dashboard contract test. Test added, not executed.
+
+
+## 2026-12-27 — Source template suggestions from the native trigger catalogue
+- Added `template_fields` metadata to supported chat and Twitch channel trigger definitions. The dashboard now derives its nested event-field insertion suggestions from the same API catalogue used to configure triggers, removing the duplicated hard-coded trigger schema from the editor.
+- Added a UI contract regression covering the published schemas and catalogue-driven lookup. Test added, not executed.
+
+
+## 2026-12-27 — Expand catalogue-backed template fields across runtime triggers
+- Corrected the template schema placement so `template_fields` is a top-level trigger property (the dashboard's catalogue lookup contract), rather than accidentally nesting it inside the Platform filter field. Existing chat and Twitch channel schemas now become discoverable.
+- Added field suggestions for moderation, stream markers, cheers, raids, chat notices/moderation, reward redemptions, ad breaks, stream lifecycle, quotes, variables, OBS, timers, file watchers and custom events.
+- Added catalogue structure and coverage regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Align template suggestions with the actual action event context
+- Corrected Twitch template paths to resolve from `event.*`, matching the trigger router's execution argument shape (the normalized EventSub `data` object is already the event root). Catalogue snapshots now deep-copy template-field pairs so callers cannot mutate shared schema constants.
+- Added regressions for path roots, detached schema snapshots and the catalogue API response. Tests added, not executed.
+
+
+## 2026-12-27 — Add searchable event-field preview to action templates
+- Replaced the long insert-button list with a searchable live field preview showing each field's group, human-readable description and exact nested path. Filtering matches path, description and trigger group; insertion retains the existing selection-aware template behavior and accessible button labels.
+- Added a dashboard contract regression. Test added, not executed.
+
+
+## 2026-12-27 — Show sample values in event template field preview
+- Added concise illustrative values beside catalogue-backed event paths, including chat, Guest Star, Shared Chat, polls, stream lifecycle, moderation, rewards and runtime events. Unknown fields receive readable fallback examples; examples are explicitly marked as illustrative, never presented as live event data.
+- Added dashboard contract coverage for sample generation and its explanatory label. Test added, not executed.
+
+
+## 2026-12-27 — Add complete sample event payload previews
+- Added an expandable JSON preview for each enabled catalogue-backed trigger. The selected trigger's `template_fields` are assembled into nested objects and numeric array indexes, with representative typed values and prototype-pollution path guards. Switching the trigger refreshes the sample.
+- Clearly labels generated payloads as illustrative, not live captured events. Added dashboard contract coverage. Test added, not executed.
+
+
+## 2026-12-27 — Add interactive sample event template tester
+- Added a tester beside the sample payload preview for chat/log/file templates. It resolves bounded dotted paths and numeric array indexes against the selected illustrative event payload and event metadata, formats scalar values like the runtime, and reports unknown or unsupported paths without silently substituting empty values.
+- Test output distinguishes complete sample results from incomplete previews and labels results as illustrative. Added dashboard contract regression. Test added, not executed.
+
+
+## 2026-12-27 — Validate event template paths before saving action definitions
+- Added client-side validation for `${event.*}` and `${event_meta.*}` references in action sub-actions against the union of template fields from that action's enabled trigger catalogue entries. Parent paths remain valid when they contain known nested fields; disabled or unrelated triggers cannot authorize a field.
+- Single-action Save and Save All now stop before issuing write requests when a referenced event path is unknown, with actionable errors identifying the invalid paths. Other runtime variable namespaces remain unaffected.
+- Added dashboard contract regressions for trigger-aware validation and Save All preflight. Tests added, not executed.
+
+
+## 2026-12-27 — Add maximum viewer filters to Twitch shoutouts
+- Extended native shoutout triggers with an inclusive `maximum_viewers` bound alongside `minimum_viewers`. Both bounds are range-validated, and reversed ranges fail closed.
+- Added regression coverage for inclusive boundaries, out-of-range events, invalid values and reversed bounds. Tests added, not executed.
+
+
+## 2026-12-27 — Add maximum Hype Train thresholds
+- Native Twitch Hype Train triggers now support inclusive `maximum_level` and `maximum_total` filters alongside their minimum thresholds.
+- Added validation for numeric bounds and reversed ranges, plus regression tests for boundary matches and rejected events/configurations. Tests added, not executed.
+- Native chat-message moderation triggers now support exact Twitch target display-name matching alongside user ID/login filters. Matching is case-insensitive; missing, malformed, empty and mismatched names fail closed. Added focused regression coverage. Tests added, not executed.
+- Native Twitch moderator, VIP and Shield Mode triggers now accept exact display-name filters for the affected user/moderator identity. Comparisons are case-insensitive and missing or malformed names fail closed. Added focused regression coverage; tests not executed.
+- Added display-name filters for Twitch Guest Star guest identity and Shared Chat host/participant identities. Matching is case-insensitive; configured names must be valid and present in the event payload. Added focused regression tests; not executed.
+- Completed moderator display-name filter parity for Twitch ban/unban and shoutout triggers, complementing the existing target/source identity filters. Exact case-insensitive comparisons use the shared fail-closed identity validator. Added focused regression tests; not executed.
+- Added native Twitch charity donor display-name filtering. Donor ID, login and display name now share the same exact case-insensitive identity validation and remain scoped to donation events. Added regression coverage; not executed.
+- Added native Twitch Hype Train contribution display-name filtering. Contributor names are validated in payloads and matched case-insensitively on the same contribution as any configured user/type/total constraints. Added focused regression coverage; not executed.
+- Added broadcaster identity filters to native Twitch channel-update triggers: broadcaster user ID, login and display name. All three use the shared fail-closed identity matcher; display-name matching is case-insensitive. Added focused regression tests; not executed.
+- Added broadcaster ID, login and display-name filters to native Twitch stream online/offline triggers using the shared identity matcher. Added regression tests for matches, mismatches and missing display names; not executed.
+- Added broadcaster and requester identity filters to native Twitch ad-break triggers (ID, login and display name). Both identity sets use shared fail-closed matching; automatic ad breaks cannot satisfy configured requester filters without requester identity data. Added focused regression tests; not executed.
+- Added broadcaster and marker-creator identity filters to native Twitch stream-marker triggers (ID, login and display name), with shared fail-closed identity matching. Added focused regression tests; not executed.
+- Added broadcaster identity filters to native Twitch poll and prediction lifecycle triggers (user ID, login and display name). Both use the shared fail-closed matcher with case-insensitive login/display-name comparisons. Added focused regression tests; not executed.
+- Added broadcaster ID, login and display-name filters across native Twitch charity campaign lifecycle and donation triggers. Filters use shared fail-closed identity matching; added campaign regression tests. Not executed.
+- Completed broadcaster identity filter parity for native Twitch Hype Train and goal triggers (ID, login, display name). Extended trigger allowlists and used the shared fail-closed matcher; updated the goal fixture to include its required broadcaster identity. Added focused regression tests; not executed.
+- Added broadcaster ID, login and display-name filters to native Twitch follow and subscription triggers, alongside their existing follower/subscriber identity filters. Updated focused fixtures to include required broadcaster identity and added matching/mismatch regression coverage; tests not executed.
+- Fixed native Twitch cheer trigger configuration parity: broadcaster ID, login and display-name filters are now accepted by the strict allowlist (the runtime matcher already enforced them). Updated an existing identity fixture with the required broadcaster payload and added explicit broadcaster matching/mismatch tests. Tests not executed.
+- Added target-user display-name filters to native Twitch chat message-delete and clear-user-messages triggers. Strict allowlists, payload validation and shared case-insensitive identity matching now include target_user_name; added focused matching/mismatch regression tests. Not executed.
+- Completed Twitch unban-request moderator identity parity: moderator_user_name is now accepted by the strict trigger allowlist and participates in the resolve-only moderator ID/login/display-name matcher. Added case-insensitive match, mismatch and create-event fail-closed regression tests. Not executed.
+- Added broadcaster ID/login/display-name and suspicious-user ID/login/display-name filters to native Twitch suspicious-user triggers. Strict allowlist and shared fail-closed matcher now cover both identities, including case-insensitive login/display-name matching. Added focused regression tests; not executed.
+- Added broadcaster and affected-viewer identity filters to native Twitch AutoMod hold/update triggers (ID, login, display name). Extended strict allowlist and reused the fail-closed matcher; added focused regression coverage for hold event matching and rejection. Tests not executed.
+- Added native Twitch warning broadcaster, warned-user and acknowledging-moderator identity filters (ID/login/display name). Moderator filters are scoped to acknowledgement events; strict allowlist and shared fail-closed matcher enforce the filters. Added match/mismatch and send-event scope tests; not executed.
+
+## 2026-12-28 — Route normalized Twitch events into native dispatch
+- Added a normalized-event handoff for Twitch chat commands, reward redemptions and redemption status transitions. It revalidates broadcaster/account identity, preserves EventSub delivery identity for chat/status, and retains redemption-ID deduplication for reward execution. Unsupported and malformed events fail closed; status transitions update storage without entering the action queue.
+- Added focused router coverage for chat dispatch, redemption deduplication, status-only synchronization, broadcaster mismatch and malformed/unsupported events. Tests added, not executed.
+- Connected the normalized-event handoff to the live headless Twitch EventSub consumer. Chat commands and reward creations now enter native dispatch through the shared router under the runtime-generation fence; redemption status updates synchronize through the same router without action execution. Existing action-event routing remains intact.
+- Added headless runtime regression coverage for normalized chat command, reward redemption, and status-only redemption-update routing, including generation propagation and status-store handoff.
+
+
+
+## 2026-12-28 — Atomic native-action Save All
+- Replaced sequential per-action Save All writes with one revision-checked bulk endpoint. The store validates every draft and duplicate ID before a single atomic persistence operation; stale revisions and invalid drafts leave the entire saved collection untouched.
+- Dashboard Save All now submits one request, advances one store revision, reconciles edits made while the request is in flight, and reports revision conflicts separately from uncertain storage failures (prompting a refresh before retry). Added store and API/dashboard contract regressions. Tests added, not executed.
+
+## 2026-12-28 — Safe Commands & Redeems history export
+- Hardened dispatch-history CSV export against spreadsheet formula injection. Provider-derived and persisted text fields are now neutralized before CSV quoting, matching the Twitch redemption export safety boundary.
+- Added a focused dashboard contract test for formula neutralization and CSV quoting.
+\n## 2026-12-28 — Honor native Twitch runtime admission results\n- The Twitch provider adapter now treats an explicit `False` callback result as rejected admission instead of acknowledging the EventSub delivery. Redemption events release their pending reservation and remain retryable; other normalized events also propagate rejection. Legacy callbacks returning `None` remain compatible. Added focused retry and non-redemption regressions. Tests added, not executed.\n\n## 2026-12-28 — Cover rejected Twitch redemption status updates\n- Extended native Twitch admission regressions to verify that an explicitly rejected redemption status update is not persisted or marked delivered, preserving EventSub retry semantics for both creation and update notifications. Test added, not executed.\n
+## 2026-12-28 — Preserve Twitch lifecycle reporting across failed shutdown
+
+- The adapter now retains its ProviderRegistry lifecycle reporter when EventSub refuses to stop, allowing a later disconnect retry to report the final registered state instead of silently losing lifecycle updates. Added a focused retry regression. Test added, not executed.
+
+## 2026-12-28 — Preserve Twitch lifecycle reporting when EventSub startup fails
+
+- Keep the operation-bound ProviderRegistry reporter attached until EventSub successfully starts. A synchronous transport startup failure no longer drops the reporter before the registry can retry or surface the failed lifecycle operation. Added a focused regression test; not executed.
+
+
+## 2026-12-28 — Harden Twitch EventSub reconnect URL parsing
+
+- Restrict Twitch-provided reconnect URLs to printable ASCII before URL parsing and socket creation. This rejects Unicode whitespace and confusable path/host characters that can be interpreted inconsistently by URL and WebSocket libraries while retaining valid opaque Twitch query tokens.
+- Added focused regressions for Unicode whitespace and full-width path characters. Tests added, not executed.
+
+
+## 2026-12-28 — Complete Twitch subscription revocation coverage
+
+- Added chat-clear, chat-message-delete and warning contracts to the EventSub revocation allowlist. These event types were already mapped to optional health families, but were silently discarded before classification, leaving dashboard subscription health stale after Twitch revoked them.
+- Added regression coverage asserting each revocation updates its optional family and does not degrade required chat status. Tests added, not executed.
+
+## 2026-12-28 — Fence reconnect signals to the candidate EventSub socket
+
+- Reconnect URLs received from the retiring WebSocket are now ignored during best-effort handoff reads; only the candidate socket can redirect the worker to another reconnect endpoint. Added stale/current socket regression coverage; tests not executed.
+
+## 2026-12-28 — Make manual EventSub recovery resilient to clock failures
+
+- Manual required-chat and optional-subscription retry scheduling now validates one finite monotonic timestamp and returns a bounded `clock_unavailable` result instead of leaking injected clock exceptions or poisoning retry deadlines. Added focused regression tests; tests not executed.
+
+## 2026-12-28 — Harden background EventSub subscription recovery clock handling
+
+- Optional-subscription recovery now fails closed when its scheduler clock raises or returns a non-finite/invalid value, before claiming any retry work. It reuses the validated scheduler timestamp for recovery start and falls back to that timestamp if the completion clock fails, ensuring claimed retries can still be published and released.
+- Required-chat background recovery now applies the same finite-clock guard before claiming its single-flight slot and uses the last validated timestamp if completion-time clock reads fail. Added focused tests for raising and non-finite clocks across both recovery paths. Tests added, not executed.
+
+
+## 2026-12-28 — Unify dashboard and runtime Native Action stores
+
+- Injected the dashboard-owned action definition, file-watcher, execution-history, and moderation-audit stores into the headless runtime. Dashboard edits and runtime dispatch/history/audit operations now share the same in-memory instances instead of independently caching the same JSON files.
+- Added a focused runtime identity regression, including the stores passed into NativeActionService. Test added, not executed.
+
+
+## 2026-12-28 — Share command/redeem event-roll state
+
+- Wired the dashboard-owned event-roll store into the headless dispatch service so dashboard roll inspection and live command/redeem dispatch use the same in-memory state.
+- Added a focused store-identity regression. Test added, not executed.
+
+
+## 2026-12-28 — Register missing Core numeric executors
+
+- Registered the existing Negate and Square Root implementations in the Core executor allowlist. Both operations were already accepted by action validation and had regression tests, but were absent from the runtime registry, causing valid workflows to fail as unsupported.
+- Existing focused execution and registry tests cover successful and invalid inputs. Tests not executed.
+
+
+## 2026-12-28 — Restore typed Twitch events from rejected-delivery queue
+
+- Fixed a critical retry-path contract mismatch: EventSub callbacks receive `NormalizedEvent` objects, but the durable queue accepted only dictionaries and replayed dictionaries. Rejected Twitch notifications were therefore silently dropped instead of retained. The queue now stores a bounded JSON record and reconstructs the original `NormalizedEvent` before retry callbacks.
+- Added a focused regression covering event type, payload and provider-scoped delivery identity across retry. Test added, not executed.
+
+
+## 2026-12-28 — Harden EventSub retry record envelopes
+
+- Namespaced durable retry records with explicit mapping/normalized-event kinds. This prevents ordinary application dictionaries containing reserved-looking keys from being misinterpreted as typed events during retry, while preserving compatibility with pre-envelope persisted mapping records.
+- Added regression coverage for reserved-key collisions and legacy records. Tests added, not executed.
+
+
+## 2026-12-28 — Clarify terminal EventSub deduplication policy
+
+- Updated the client initialization comment to match the implemented delivery contract: successful admissions and ambiguous callback exceptions are terminal/deduplicated, while explicit `False` rejections remain locally retryable. No runtime behavior changed; focused retry regressions were added in the preceding milestone and tests remain unexecuted.
+
+
+## 2026-12-28 — Initial EventSub callback failure regression
+
+- Added a focused regression that exercises the real notification frame handler: an initial callback exception is recorded as rejected/ambiguous, its delivery identity and fingerprint are remembered, and a duplicate notification is suppressed without invoking the callback again.
+- Expanded the focused test fixture with the rejection and duplicate counters required by the handler. Tests were added but not executed in this connector-only environment.
+
+- Extended the restart-recovery regression fixture to verify persisted terminal delivery fingerprints are restored into the deduplication cache after process startup.
+
+## 2026-12-28 — Verify terminal EventSub fingerprints across a real persistence cycle
+
+- Added an integration-style regression that writes a terminal delivery fingerprint through the production atomic history writer, constructs a fresh client from that file, and verifies the fingerprint is restored. This closes the gap between isolated cache and loader tests.
+- Test added, not executed in the connector-only environment.
+
+## 2026-12-28 — Enforce Twitch chat message length at the provider boundary
+
+- Native Twitch event mapping now rejects normalized chat payloads exceeding Twitch's 500-character message limit before they enter runtime command/action dispatch. Exactly 500 characters remain valid; Unicode regression cases ensure the boundary is character-based rather than an accidental UTF-8 byte limit.
+- Added focused boundary tests. Tests added, not executed in the connector-only workflow.
+
+## 2026-12-28 — Redact viewer-supplied URLs and email addresses in native Twitch dispatch
+
+- Native Twitch command arguments and reward redemption input now normalize whitespace and replace URLs/email addresses before they enter templates, AI prompts, dispatch history or action handlers. Provider identity and non-text metadata remain unchanged.
+- Added a focused command-dispatch regression. Tests added, not executed in the connector-only workflow.
+
+## 2026-12-28 — Correct Twitch viewer-input redaction patterns
+
+- Fixed over-escaped URL and email regular expressions in the shared command/redeem input normalizer. The sanitizer now matches actual whitespace boundaries and email delimiters, so the existing chat-command and reward-redemption redaction paths replace viewer links and email addresses as intended.
+- Existing focused regressions cover both native Twitch command arguments and reward redemption input. Tests not executed in this connector-only workflow.
+
+## 2026-12-28 — Redact bare-domain links in Twitch viewer input
+
+- Extended the shared command/redeem input normalizer to redact common bare domains and optional paths (for example, example.org/path) in addition to scheme-prefixed and www links. Email redaction remains a separate pass so email domains are not misclassified as links.
+- Expanded the native Twitch reward regression to cover bare-domain URLs. Test added, not executed.
+
+## 2026-12-28 — Recover bulk redemption controls after unexpected client failures
+
+- Wrapped the bulk fulfil/cancel workflow in a guaranteed cleanup path. Unexpected errors now restore the busy state and re-enable visible-row selection controls instead of leaving the redemption panel permanently locked; the UI also warns operators to inspect remote state before retrying.
+- JavaScript verification was not run in this remote-only workflow.
+
+## 2026-12-28 — Separate command/redeem chat output from Native Action enablement
+
+- Native command and reward responses now use the shared Twitch output boundary without requiring the separate Native Action execution switch. Chat-output, offline, emergency-stop, provider, and runtime-generation interlocks remain enforced. Native Actions retain their existing execution-switch requirement. Focused runtime tests not executed in this remote-only workflow.
+
+## 2026-12-28 — Command output authorization regression coverage
+
+- Added a runtime-boundary regression proving native command/redeem chat can be delivered when Native Action execution is disabled, while chat output remains enabled. Updated two command-dispatch test doubles for the explicit authorization mode argument. Tests added but not executed in this remote-only workflow.
+- Commands/Redeems preview: expose Twitch Founder badge as a selectable viewer role; runtime permission policy treats founders as subscribers, so offline eligibility previews can model that real role accurately.
+
+## 2026-12-28 — Enforce the exact Twitch OAuth transaction expiry boundary
+
+- OAuth PKCE transactions now expire when the clock reaches `expires_at`, not one second later. Updated both callback consumption and pending-transaction pruning so equality is consistently expired.
+- Added a regression proving a transaction cannot be consumed at its exact 600-second expiry instant. Test added, not executed in the remote-only workflow.
+
+## 2026-12-28 — Keep partial Twitch moderator grants reauthorizable
+
+- Fixed the moderation OAuth dashboard button: because moderator permissions are intentionally optional per Native Action, its previous check of the empty mandatory-scope list disabled reauthorization even when requested moderator permissions were missing. The button now remains available until all requested moderator scopes are granted.
+- Added a focused dashboard regression test. Not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Require a singular Twitch EventSub subscription acknowledgement
+
+- EventSub subscription creation now rejects empty or multi-record success payloads and malformed record containers before interpreting an acknowledgement. This prevents a malformed Helix response from being mistaken for a confirmed single-subscription create.
+- Added focused regressions for zero and multiple acknowledgement records, including response cleanup. Tests added but not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Restore command/redeem dispatch module importability
+
+- Corrected an indentation regression in the bare-domain redaction branch so `command_redeem_dispatch.py` parses and its dispatch/context validation functions can be imported. The additional bare-domain redaction remains limited to free-text message and display fields.
+- Static syntax verification was not run in this remote-only workflow.
+
+
+## 2026-12-28 — Resolve Streamer.bot commands by canonical resource identity
+
+- Updated the shared command-profile resolver to use the documented `Command.Triggered` resource ID against canonical `streamerbot:command:<id>` profile IDs whenever the event supplies an ID. A supplied but unmatched ID now fails closed instead of falling back to a potentially misleading command label; label matching remains available for ID-less legacy events.
+- Added regressions for ID precedence and mismatch rejection. Tests not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Validate native command discovery identity at the protocol boundary
+
+- Streamer.bot GetCommands discovery now requires a bounded nonempty command name, validates provider IDs against the canonical profile identity alphabet, and rejects case-insensitive duplicate provider IDs. Invalid catalogs are marked unavailable during capability discovery rather than being treated as usable and failing later during event correlation.
+- Added focused discovery validation regressions for valid ID-less legacy entries, missing names, malformed IDs and duplicate IDs. Tests added, not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Validate saved profiles in native command observation
+
+- Native Streamer.bot command observation now validates the uniquely matched saved profile against the dispatch schema before reporting it as correlated. Invalid drafts are surfaced as `invalid_profile` rather than a false-ready match; profile snapshots are bounded to the same 2,000-entry runtime limit.
+- Added focused regressions for invalid matching drafts and oversized profile collections. Tests added, not executed in the connector-only workflow.
+
+
+## 2026-12-28 — Gate native subscriptions on dispatch-ready profiles
+
+- Live Streamer.bot subscription planning now validates enabled command profiles with the same profile schema used by dispatch before adding `Command.Triggered`. Invalid drafts cannot trigger unnecessary native subscriptions. Canonical provider IDs remain authoritative; legacy name fallback is restricted to genuinely legacy-scoped profiles.
+- Added focused regressions for invalid matching drafts and prevention of name-based fallback overriding a mismatched canonical identity. Tests added, not executed in the connector-only workflow.
+
+
+## 2026-12-28 — Keep profile saves successful when subscription refresh scheduling fails
+
+- Command/redeem profile mutations already request native subscription reconciliation after durable writes. Hardened the scheduling boundary so a thread/discovery scheduling failure is logged and reported as not scheduled, without converting an already-committed profile save into an HTTP error that could prompt unsafe stale-revision retries.
+- Added focused tests for disconnected, connected, and scheduling-failure paths. Tests not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Recover transient native command subscription failures
+
+- Added an automatic retry for failed native command subscription reconciliation after successful capability discovery. Retries use capped exponential backoff (5–60 seconds), are tied to the exact active provider adapter, and stop scheduling when the runtime stops or the provider changes.
+- A successful reconciliation resets the backoff. Capability discovery failures remain non-retrying to avoid tight loops against unsupported APIs.
+- Added focused runtime tests for retry scheduling, backoff cap, and stale-provider rejection. Tests not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Cancel native command retries during runtime shutdown
+
+- Runtime shutdown now clears the bounded command-subscription retry backoff and cancels its pending timer as soon as the stop fence is published. A delayed retry from the previous provider session can no longer linger into a subsequent Start; the callback's existing provider/stop checks remain a second fence.
+- Added focused timer-reset regression coverage. Tests not executed in the connector-only workflow.
+
+
+## 2026-12-28 — Supervise Twitch redemption overflow recovery
+
+- Wired the existing bounded Helix overflow-recovery scan into each successful native Twitch redemption reconciliation cycle. The scan is a no-op unless EventSub diagnostics report redemption-add admission overflow, and its result is exposed alongside the reconciliation health result. This makes the previously implemented recovery path operational without manual invocation.
+- Added focused coverage that the supervised loop invokes the recovery scan and records its result. Tests not executed in this connector-only workflow.
+
+
+## 2026-12-28 — Verify idempotent replay after checkpoint-clear failure
+
+- Added a focused regression proving that if the local reconciliation checkpoint cannot be cleared after Helix results are durably applied, the next run safely replays the same batch, records it as unchanged, and clears the checkpoint without applying a duplicate transition.
+- Test added; execution remains pending in the remote-only workflow.
+
+
+## 2026-12-28 — Respect shutdown between Twitch recovery stages
+
+- The redemption recovery worker now checks its stop fence before each independent recovery operation. If disconnect begins during overflow-history recovery, it does not launch pending-delivery retries or a Helix reconciliation pass afterward.
+- Added a focused regression for shutdown during overflow recovery. Tests added, not executed.
+
+
+## 2026-12-28 — Restore suspicious-user subscription reconciliation
+
+- Fixed the native EventSub client method declaration so the existing moderator-scoped suspicious-user reconciliation call and regression test resolve the intended `subscribe_suspicious_users` API. This restores runtime subscription setup for the feature; tests not executed in the connector-only workflow.
+\n\n## 2026-12-28 — Validate Native Action condition configuration\n\n- Condition execution now rejects non-string/empty operators and non-boolean auto-type settings before operator dispatch. This prevents unhashable malformed operators from escaping set-membership checks and ensures invalid drafts fail closed rather than silently switching comparison modes. Added focused regression cases. Tests added, not executed.\n\n\n## 2026-12-28 — Validate Native Action group branch flags\n\n- Sequential and random groups now validate every child branch's mapping shape and exact boolean enabled flag before execution/filtering. Malformed flags can no longer silently disable branches or evade random-group validation. Added focused regressions for both group modes. Tests added, not executed.\n
+
+## 2026-12-28 — Bound skipped Native Action branch traversal
+
+- Flow-stop and loop-control skip recording now traverses nested branches iteratively and caps emitted skipped-step history to the remaining action step budget. Malformed non-string identifiers/types are normalized safely rather than stringifying arbitrary objects. Added a 1,500-level nested-branch regression with a bounded history assertion. Test added, not executed.
+
+
+## 2026-12-28 — Validate Native Action progress labels
+
+- Progress events now accept step IDs, names, and action IDs only when they are strings, avoiding arbitrary object stringification in the execution worker. Added a regression using labels whose string conversion raises. Test added, not executed.
+
+
+## 2026-12-28 — Validate Native Action executor outcomes
+
+- Executor result envelopes now require an exact boolean result-publication flag and a string-or-null error field before outcome dispatch. Malformed extension results fail with a structured error instead of invoking arbitrary truthiness behavior. Added focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Reject cyclic Native Action result payloads cleanly
+
+- Result publication now treats recursion exhaustion during JSON validation as an invalid result payload, preserving the existing invocation scope instead of reporting an executor crash. Added a cyclic-list regression asserting the prior `last_result` remains unchanged. Test added, not executed.
+
+
+## 2026-12-28 — Isolate nested Native Action control flow
+
+- Child execution contexts now share the root execution budget and inherited authorization/telemetry hooks while receiving independent loop-frame and stop-flow state. Nested flow-stop and loop-control signals can no longer leak into or mutate the caller's active workflow.
+- Added focused context-isolation coverage for shared budget/hooks and independent control-flow state. Test added, not executed.
+
+
+## 2026-12-28 — Validate shared nested execution budgets
+
+- Added fail-closed validation for inherited Native Action execution budgets, including deadline, step/depth limits, counter integrity, and action-stack identities. Corrupt or wrong-type metadata is rejected before execution rather than crashing nested dispatch or weakening resource limits.
+- Added focused regression tests for corrupted budget fields. Tests added, not executed.
+
+## 2026-12-28 — Restore Native Action invocation stack integrity
+
+- Each action invocation now snapshots its caller stack and restores the original stack frame in `finally`, even if an executor mutates shared budget metadata. The post-execution budget is revalidated and corrupted state produces a structured failure. Added a focused regression for executor-driven stack corruption. Test added, not executed.
+
+## 2026-12-28 — Guarantee Native Action root-scope cleanup
+
+- Root-owned execution-budget and stop-flow metadata are now released from a `finally` block. Unexpected failures escaping sequence processing become a bounded failed result instead of leaving stale invocation state attached to a reusable context. Added a focused cleanup regression. Test added, not executed.
+
+
+## 2026-12-28 — Reset root Native Action loop-control scope
+
+- Root action invocations now begin with fresh loop-control frames and clear that root-owned state on every exit. Reusing an execution context cannot inherit stale `break`/`continue` signals from a previous or aborted run.
+- Added focused tests for stale-frame isolation and cleanup after unexpected sequence failure. Tests added, not executed.
+
+
+## 2026-12-28 — Add Native Action variable-existence lookup
+
+- Added `core.variables.exists`, a side-effect-free invocation-scope operation that writes an exact boolean to a named execution variable and publishes a structured `{name, exists}` result. Missing variables deterministically write `false`; zero/false/empty values still count as existing.
+- Exposed the operation in the definition allowlist and dashboard editor palette with dedicated help text. Added runtime and editor regression tests. Tests added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Add Native Action variable type inspection
+
+- Added `core.variables.get-type` with deterministic labels for missing, null, boolean, number, string, array, object, and other values. Python booleans are explicitly distinguished from numbers. The type label is written to a destination execution variable and included in a structured result.
+- Added the operation to the definition allowlist and dashboard palette/editor, with regression tests for boolean-vs-number and missing-value behavior. Tests added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Add Native Action variable deletion
+
+- Added `core.variables.delete` to remove a value from the current invocation scope without mutating inherited parent scopes. The step publishes whether a local value was removed, so deleting an inherited-only name is a safe no-op.
+- Registered the operation in the definition allowlist and added focused runtime and definition regressions. Tests added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Expose Native Action variable deletion in the dashboard
+
+- Added a dedicated editor for `core.variables.delete`, including the variable-name field and explicit current-scope/inherited-scope behavior. Added discoverable palette entry and contextual help.
+- Added dashboard source regression coverage. Test added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Complete the execution-variable clear editor
+
+- Added a no-configuration dashboard editor for `core.variables.clear`, with explicit scope behavior so users understand that only variables created in the current invocation are removed and inherited values remain available.
+- Added dashboard source regression coverage. Test added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Complete the invocation-argument clear editor
+
+- Added a no-configuration dashboard editor for `core.arguments.clear-arguments`, documenting that only the current invocation frame is cleared and inherited arguments remain accessible.
+- Added dashboard source regression coverage. Test added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Add Native Action invocation-argument existence check
+
+- Added `core.arguments.exists`, which checks the current/inherited invocation argument frames, stores a boolean in an execution variable and publishes `{name, exists}`.
+- Registered the action in the definition allowlist and exposed its editor/palette entry with focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add Native Action invocation-argument type lookup
+
+- Added `core.arguments.get-type`, distinguishing missing, null, boolean, number, string, array, object and other values without confusing booleans with numbers.
+- Registered the action, added its dashboard editor/palette/help and regression coverage for runtime, definition and dashboard. Tests added, not executed.
+
+
+## 2026-12-28 — Add argument-to-variable transfer
+
+- Added `core.arguments.to-variable` to copy a current/inherited invocation argument into an execution variable. Missing sources deterministically clear the destination to an empty string; structured results report source presence.
+- Added definition registration, a dedicated dashboard editor/palette/help and focused regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add Native Action argument fallback lookup
+
+- Added `core.arguments.get-or-default`, preserving any present argument (including null, false, zero and empty string) and using a JSON fallback only when absent.
+- Added definition registration, a dedicated dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add variable-to-argument transfer
+
+- Added `core.variables.to-argument`, copying current/inherited execution variables into the current invocation argument frame. Missing sources deterministically write an empty string and the result reports source presence.
+- Added definition registration, dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add argument-to-variable transfer
+
+- Added `core.arguments.to-variable`, copying current/inherited invocation arguments into the current execution variable scope. Missing arguments deterministically write an empty string and the result reports source presence.
+- Added definition registration, dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add argument get-or-empty operation
+
+- Added `core.arguments.get-or-empty`, a compact lookup operation that preserves present invocation argument values and writes an empty string only when the argument is absent.
+- Added definition registration, dashboard editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add argument copy with JSON fallback
+
+- Added `core.arguments.copy-or-default`, copying an invocation argument into an execution variable while applying a configured JSON fallback only when the argument is absent. Existing null, false, zero and empty-string values remain intact.
+- Added definition registration, dashboard JSON editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Add variable get-or-default operation
+
+- Added `core.variables.get-or-default`, copying a current/inherited execution variable into a destination and applying a JSON fallback only when the source is absent. Existing null, false, zero and empty-string values remain intact.
+- Added definition registration, dashboard JSON editor/palette/help and focused runtime, definition and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-28 — Require plain profile records for Twitch chat command resolution
+
+- Native Twitch chat command matching now ignores custom dictionary subclasses before inspecting profile fields, matching the strict record boundary already applied to reward resolution. Added a regression proving custom mapping methods are never invoked and no event is queued. Test added; not executed in the remote-only workflow.
+
+## 2026-12-28 — Enforce exact profile identity strings at Twitch resolution
+
+- Native Twitch command and reward profile matching now requires plain strings for profile kind and canonical ID; command display names also require plain strings. String subclasses cannot influence identity comparisons or matching. Added focused command/reward regression coverage. Tests added, not executed in the remote-only workflow.
+
+## 2026-12-28 — Enforce enabled profiles at dispatch admission
+
+- Native dispatch now rejects disabled command/redeem profiles at the final admission boundary, including direct submissions and native Twitch event paths. This prevents a disabled profile from executing even if an upstream resolver or caller supplies it.
+- Added regression coverage for disabled Twitch chat-command and reward profiles; tests added, not executed in the remote-only workflow.
+
+## 2026-12-28 — Require plain records at native dispatch admission
+
+- The final dispatch boundary now accepts only exact built-in dictionaries for profiles and event contexts. Custom mapping subclasses are rejected before their overridden methods can execute, covering direct callers as well as provider paths.
+- Added regression coverage for hostile profile/context mapping subclasses; tests added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Harden Twitch chat role badge records
+
+- Twitch chat role normalization now accepts only exact built-in badge lists, dictionaries and string identity fields. Custom container/string subclasses are rejected before badge methods or values can influence permission roles.
+- Added regression coverage for hostile badge containers and identity subclasses. Tests added, not executed in the remote-only workflow.
+
+
+## 2026-12-28 — Clean Native Action definition catalog
+
+- Removed repeated `core.json.object-values`, `core.arguments.to-variable`, and `core.variables.delete` entries from the allowed sub-action type catalog. The catalog now has one declaration per supported operation; runtime behavior is unchanged.
+
+
+## 2026-12-28 — Guard Core executor catalog alignment
+
+- Extended the Core executor registry regression to assert every registered executor type is accepted by the persisted action-definition allowlist. Future runtime additions can no longer become silently unusable when definitions are validated.
+- Regression added; not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Native JSON object action editors
+
+- Added dedicated dashboard configuration controls for Object Keys, Object Values, Object Size, and Object Has Key. These common JSON operations no longer require users to edit raw sub-action configuration JSON; editor field names match the runtime contracts.
+- Dashboard JavaScript syntax/runtime checks were not available in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Expanded Native JSON action editors
+
+- Added dedicated dashboard editors for object entries/from-entries, merge/defaults, pick/omit keys, rename-key, and JSON path get/set/delete. The forms serialize the exact runtime configuration keys and parse JSON values before applying draft changes.
+- Browser-level validation was not run in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Complete dedicated Core text action editors
+
+- Added dashboard controls for Text Transform, Split, Join, Contains, Starts With, Ends With, Length, Slice, and Pad. These forms now emit the runtime's exact configuration keys and typed numeric/boolean options rather than falling back to raw JSON.
+- Isolated JavaScript syntax check of the newly added text-editor branch passed. Full browser integration and project tests remain outstanding.
+
+
+## 2026-12-28 — Guard Native Action dashboard editor coverage
+
+- Added a Node built-in test that compares Core executor registrations with action-editor coverage and asserts dedicated JSON/text editor operations and their configuration keys remain represented.
+- The test source passed a JavaScript syntax check; the remote source scan found all 79 registered Core executor types represented in the editor. The Node test runner itself was not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Validate permission policy at dispatch admission
+
+- `DispatchGate` now independently validates permission policies against the supported exact-string set before calling the permission resolver. Malformed values (including list/dict/bool subclasses or unsupported role names) fail with `invalid_policy` and never reach authorization code, even when callers bypass profile normalization.
+- Added regressions for malformed policy values and all supported policies. Tests added; not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Enforce exact dispatch authorization records
+
+- `DispatchGate` now rejects custom `dict` subclasses for profiles and contexts before invoking mapping accessors. Profile identity validation applies the same exact-record requirement, preventing hostile mapping overrides from influencing permission checks or cooldown identity.
+- Added regression coverage for hostile profile/context mappings and confirmed normal built-in dictionary dispatch remains covered. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate reaction mode at dispatch admission
+
+- The final dispatch gate now validates reaction mode against the supported `ai_prompt`, `fixed_template`, `built_in`, and `observe_only` values using exact built-in strings. Unsupported values and hostile objects fail closed before authorization or cooldown reservation.
+- Added regression coverage for unsupported modes, non-string/hostile values, and all dispatchable modes. Tests added but not executed remotely.
+
+
+## 2026-12-28 — Bound exact numeric dispatch policies
+
+- Final reservation and read-only inspection now require built-in integer cooldowns in the documented 0–86400 second range and built-in integer rate limits in the 1–120 range. Integer subclasses, booleans, floats, strings, negatives and oversized values fail closed.
+- Timestamp validation now accepts only built-in integers/floats and rejects numeric subclasses before coercion. Inspection now applies the same exact profile/context, reaction-mode and permission-policy checks as reservation, preventing eligibility previews from disagreeing with admission on malformed policies.
+- Added regression coverage for hostile numeric subclasses and documented boundaries. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate opaque dispatch reservation tokens
+
+- `DispatchGate.commit()` and `release()` now accept only the exact opaque token objects created by `reserve()`. Invalid, unhashable, subclassed, or hostile objects return `False` before dictionary lookup, so caller-supplied hash/equality hooks cannot run inside the reservation lock or disturb throttle state.
+- Added regression coverage confirming invalid tokens cannot commit/release a live reservation and the genuine token remains usable exactly once. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate per-user cooldown before identity access
+
+- Fixed a dispatch-boundary ordering flaw: per-user cooldown values are now validated as exact bounded integers before any truthiness/comparison operation or provider user-ID handling. Hostile objects can no longer execute custom `__bool__`/comparison methods through policy evaluation.
+- Both reservation and read-only inspection now use the same validated positive-cooldown condition before resolving the provider identity. Added regressions for hostile policy objects and malformed/missing provider IDs.
+- Static source-order checks passed; Python tests were added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate policy before authorization callbacks
+
+- Reordered both dispatch reservation and read-only eligibility inspection so bounded numeric cooldown/rate policies and canonical profile identity are validated before invoking the permission resolver. Malformed profile data can no longer trigger external authorization work or callback side effects.
+- Added regression tests asserting invalid numeric policies and invalid profile identities short-circuit before the resolver for both code paths. Static ordering checks passed; Python tests were not executed in this remote GitHub editing workflow.
+
+
+## 2026-12-28 — Short-circuit invalid throttle policy before callbacks
+
+- Both reservation and read-only inspection now validate exact bounded cooldown/rate values before calling the injected clock as well as before permission resolution. Invalid configuration cannot trigger clock or authorization callback side effects.
+- Added regression coverage asserting malformed cooldown configuration short-circuits both callbacks across both code paths. Static ordering checks passed; Python tests were not executed remotely.
+
+- Hardened AutoMod EventSub normalization: reject custom mapping/string/integer subclasses in participant details, message bodies, decision statuses and hold levels before event dispatch.
+
+- Hardened optional EventSub reconciliation contracts: exact built-in list/dict structures and string identities are required before copying or merging provider subscription specifications.
+
+- Hardened optional EventSub reconciliation results: provider response containers, outcome records, identity fields and statuses are validated before a subscription family can be marked healthy.
+
+- Optional EventSub subscription health now requires the confirmed matched/created record to carry the same subscription ID and exact requested type, version and condition; mismatched records fail closed.
+
+- EventSub reconciliation now rejects duplicate desired-outcome signatures, reused subscription IDs, unsupported outcome statuses and malformed record collections before health is reported.
+
+- Optional EventSub status publication now fails closed when reconciliation omits explicit per-subscription outcomes or returns an invalid family status map; no malformed result can fall through to an enabled status.
+
+- Optional retry scheduler now validates its session registry snapshot and rechecks session ownership after the injected clock callback, preventing a session transition during clock evaluation from claiming stale retry work.
+
+- Optional EventSub retry attempts now carry opaque per-claim tokens; completion publishes recovery state only while the original claim still owns that event, preventing late attempts from clearing or overwriting replacement retry work.
+
+- Authentication and shutdown retry exception paths now verify per-attempt claim ownership before changing retry state; stale failures cannot block or stop a newer same-session retry. Successful reconciliation also leaves running scheduler claims for the owning completion path to clear.
+
+- Optional EventSub retry diagnostics now omit opaque internal claim tokens while retaining public retry status, attempt counts, and deadlines; scheduler ownership metadata stays private to runtime state.
+
+
+## 2026-12-28 — Fence required Twitch chat retry claims
+
+- Required-chat recovery now tags each running attempt with an opaque ownership token and verifies that token before publishing success, authentication failures, shutdown state, or transient retry outcomes. A late attempt can no longer clear or overwrite a replacement retry claim in the same session.
+- Required-chat diagnostics omit the internal token, matching the optional-subscription retry boundary.
+- Added regression coverage for stale authentication failure and stale successful completion. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Validate required Twitch chat recovery confirmations
+
+- Required-chat recovery now accepts only plain reconciliation result/record containers and requires exactly one enabled confirmation whose desired type, version and condition match the requested contract and whose subscription ID is present. Missing, duplicate, malformed or mismatched confirmations remain unavailable and follow the normal retry path.
+- Added regression coverage for mismatched confirmation identity and hostile mapping subclasses; updated the stale-claim success fixture to use the confirmed record contract. Tests added but not executed in the remote GitHub editing workflow.
+
+
+## 2026-12-28 — Fence required-chat retry scheduling callbacks
+
+- Required-chat retry scheduling now snapshots exact retry/spec records and rechecks their identity after the injected clock callback, before claiming the recovery slot. A re-entrant clock/operator callback can no longer let a stale scheduler overwrite a replacement retry request.
+- Required-chat contract snapshots are copied only from plain dictionaries with validated type/version/condition/transport fields.
+- Added a regression test that replaces the retry claim from inside the clock callback. Test added but not executed.
+
+
+## 2026-12-28 — Require explicit required-chat reconciliation outcomes
+
+- Required-chat recovery now requires exactly one explicit reconciliation outcome and verifies its type, version, condition, status and subscription ID against the independently confirmed enabled record.
+- Missing, contradictory or mismatched outcomes fail closed and remain retryable; fixtures now cover mismatched outcomes and stale-claim success.
+- Regression tests added; not executed.
+
+
+## 2026-12-28 — Keep required-chat recovery fixtures contract-valid
+
+- Updated required-chat retry tests to use complete type/version/condition/transport specifications, ensuring the retry scheduler and confirmation paths are actually exercised rather than returning early on incomplete fixtures.
+- Test fixtures updated; suite not executed.
+
+
+## 2026-12-28 — Strict retry metadata parsing
+
+- EventSub retry counters now accept only plain integer values; booleans, floats, strings and custom mappings cannot be coerced into retry counts.
+- Retry deadlines now require plain finite numeric values and plain dictionary state. Malformed metadata remains safely due rather than executing custom mapping hooks or silently coercing types.
+- Added focused regression tests for hostile mappings, booleans, strings, non-finite values and deadline boundaries. Tests not executed.
+
+
+## 2026-12-28 — Fail-closed retry due checks
+
+- Optional and required EventSub retry-due checks now accept only plain internal dictionaries, tuples, lists and event records before reading scheduler metadata. Malformed state is skipped safely instead of invoking custom mapping hooks or crashing the socket worker.
+- Added regression coverage for hostile status/registration mappings and retained normal due-boundary coverage. Tests not executed.
+
+
+## 2026-12-28 — Validate operator-triggered EventSub retries
+
+- Manual retry API now requires canonical selector types and plain internal retry/status/registration records before reading or mutating scheduler state.
+- Malformed registry and status records are skipped or rejected with bounded reasons; hostile mapping subclasses are not invoked.
+- Added regression coverage for selector subclasses, invalid boolean selectors and hostile state mappings. Tests not executed.
+
+
+## 2026-12-28 — Guard manual EventSub family selection
+
+- Moved exact registry/status/retry-state validation ahead of family membership checks in the operator retry API, preventing malformed registry objects from receiving selector operations.
+- Added a hostile-membership regression case alongside the existing retry-state validation coverage. Tests not executed.
+
+
+## 2026-12-28 — Bound optional EventSub recovery batches
+
+- The optional recovery scheduler now accepts only exact integer batch limits from 1 through 16 and returns before reading scheduler state or invoking the clock for invalid limits.
+- Removed late integer coercion from the scheduler's completion boundary.
+- Added regression coverage for bool, out-of-range, float, string and integer-subclass limits. Tests not executed.
+
+
+## 2026-12-28 — Fail-closed optional recovery outcome publication
+
+- Added a bounded outcome normalizer for optional EventSub recovery. Only exact records with explicit `enabled` or `unavailable` status can influence health publication.
+- Missing, hostile, malformed or unsupported provider outcome records become `unavailable` with a safe diagnostic reason; provider-supplied reason text is capped.
+- Added regression coverage for unsupported status, hostile mapping records and oversized reason text. Tests not executed.
+
+- EventSub recovery now skips optional subscription families containing duplicate event-type identities, preventing collapsed single-flight claims and duplicate retry accounting; regression coverage added.
+
+- Manual EventSub retry selection now applies the same unique event-type contract rule as background recovery, so duplicate identities are never reported as successfully scheduled; regression test added.
+
+- Manual EventSub retry scheduling now invokes the injected clock outside the status lock, then rechecks session generation/readiness before mutating retry state; regression test covers callback lock ownership and session replacement.
+
+- EventSub socket serving now rechecks session ownership immediately after its injected clock callback and before connection-history, notification, or retry work, preventing callback-triggered session replacement from allowing stale-loop activity; regression test added.
+
+- EventSub durable-history retry backoff now uses the process monotonic clock instead of the injected host clock, eliminating host callback execution while status and persistence locks are held; regression coverage verifies backoff timing and that the injected clock is not called.
+
+- EventSub pending-notification retry now obtains its injected telemetry timestamp before acquiring the admission lock, preventing host clock callbacks from blocking shutdown/admission lock users; regression test asserts the callback runs outside the lock.
+
+
+## 2026-12-28 — Harden EventSub directory durability descriptor
+
+- Directory fsync now opens the containing directory with close-on-exec and no-follow flags where the platform supports them, in addition to directory-only access. This prevents the durability descriptor from leaking across exec and rejects a symlink substituted at the final directory component.
+- Added a focused regression asserting supported safety flags are passed and the atomic history file is still produced. Test added, not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Validate native Twitch raid broadcaster identities
+
+- Raid mapping now requires complete source and target broadcaster identity, and rejects partially populated optional source-broadcaster metadata instead of silently dropping it.
+- Added regression coverage for valid target mapping, missing target login/name, and partial optional source identity. Tests not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Add validated searchable Core action reference catalogue
+
+- Added a bounded, strict loader and title/key/category search for the 82-entry Core documentation index. Entries are explicitly marked `reference_only`; catalogue presence does not enable execution or bypass the executor registry and policy gates.
+- Added focused tests for search, category filtering, duplicate keys, malformed schemas, exact scalar types and bounds. Tests added, not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Expose searchable Core reference catalogue API
+
+- Replaced the dashboard's ad-hoc JSON shape check with the strict catalogue loader and bounded search helper. The authenticated endpoint now supports query, category and limit filters, rejects malformed/unknown query parameters, and returns records marked reference-only.
+- Added a focused source-contract regression for the endpoint integration. Tests added, not executed in this remote GitHub editing session.
+
+## 2026-12-28 — Add searchable Core documentation browser to action editor
+
+- Added a collapsible, searchable Core reference browser beside the executable sub-action palette. It loads the authenticated catalogue API on demand, debounces searches, ignores stale responses, validates the reference-only response contract, and presents results without any add/execute affordance.
+- Corrected API result totals to report the filtered match count and enforce a 1–200 response limit.
+- Added dashboard source-contract regression coverage. Tests added, not executed in this remote GitHub editing session.
+
+
+## 2026-12-28 — Batch large offline runtime replay fixtures
+
+- Offline runtime replay now admits fixture events in bounded batches and waits for semantic event consumption between batches, allowing valid fixtures up to the parser's 500-event limit without spuriously overflowing the runtime's 320-slot intake.
+- Added a 400-event slow-consumer regression asserting complete admission/handling and zero drops. Tests added, not executed in this remote GitHub editing session.
+
+
+- Follow-up fixture audit found the shared runtime chat-event helper still omitted the verified fake account ID; corrected the helper so existing native replay cases exercise account-scoped admission rather than failing before dispatch.
+
+
+## 2026-12-28 — Preserve Twitch subscription lifecycle variants
+
+- Native runtime dispatch now retains the exact EventSub type for new subscriptions, gift subscriptions, resubscription messages and subscription ends instead of collapsing all four into `channel.subscription`.
+- The trigger router continues to map these distinct event types into the shared subscription trigger family, preserving compatibility while allowing action conditions and variables to distinguish lifecycle semantics.
+- Added runtime regression coverage for all four variants. Tests added, not executed in this remote GitHub editing session.
+
+
+## 2026-12-28 — Twitch subscription gift and upgrade notice classification
+
+- Native Twitch chat notifications now promote recognized subscription notice types (`sub`, `resub`, `sub_gift`, `community_sub_gift`, `gift_paid_upgrade`, `prime_paid_upgrade`) into explicit subscription lifecycle event types.
+- Gift and upgrade events route through the existing `channel.subscription` action family, while preserving the original `notice_type` in the action event payload; existing `channel.chat.notification` actions also continue to match these notice variants.
+- Added runtime classification coverage and trigger-router coverage for all subscription variants. Tests added, not executed in this remote GitHub editing session.
+
+
+## 2026-12-28 — Verified actor identity on Twitch chat notices
+
+- Chat-notification mapping now attaches the account-scoped actor identity to a non-anonymous chatter only when the normalized event actor ID agrees with the chatter ID.
+- Anonymous notices remain identity-free; added adapter regression coverage for both cases.
+- Tests added, not executed in this remote GitHub editing session.
+
+
+## 2026-12-28 — Twitch subscription notice participant identities
+
+- Subscription chat notices now expose structured, account-scoped recipient and gifter identities in the runtime notice payload when provider IDs are present.
+- Anonymous gifter metadata is suppressed from the runtime copy, while the original normalized event remains unchanged.
+- Added adapter coverage for recipient/gifter identity scope, source immutability, and anonymous-gifter suppression. Tests added, not executed.
+
+
+## 2026-12-28 — Structured Twitch subscription notice metadata
+
+- Native subscription chat notices now expose a stable `notice_data.subscription` summary for tier, cumulative/streak months, gift months, mass-gift counts, sender counts, totals, and Prime status when supplied by Twitch.
+- Provider-native `notice_data` fields remain available at their original locations; non-subscription notices are not decorated with subscription metadata.
+- Added adapter regression tests for field preservation and notice-type gating. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch raid and cheer event semantics
+
+- Raid normalization now validates the optional `shared_chat` flag as a real boolean and rejects malformed optional `raid_notice_type` values instead of silently coercing them.
+- Valid raid notice type and shared-chat state are preserved exactly in runtime payloads.
+- Added cheer regression coverage for bits/message mapping, verified actor identity, actor mismatch, anonymity, and malformed bit counts; added raid semantic validation coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch community gift aggregation validation
+
+- Subscription notice summaries now validate tier labels, month values, community gift counts, totals, and anonymity/Prime flags before exposing structured metadata.
+- Integer counts must be non-negative integers (booleans are rejected); provider boolean fields must be actual booleans. Zero counts remain valid.
+- Corrected the aggregation regression fixture to use the actual `community_sub_gift` notice type and added malformed-field coverage. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch raid source identity consistency
+
+- Raid normalization now rejects a source broadcaster equal to the receiving channel, preventing an impossible self-targeted raid from entering native Actions.
+- Added regression coverage proving source broadcaster identity is attached only when the normalized actor ID matches the source broadcaster, with account scope preserved.
+- Added rejection coverage for actor mismatch and self-targeted raids. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch subscription lifecycle replay deduplication
+
+- Added an action-service regression proving a repeated provider delivery identity is claimed once even if a replay is presented under a different normalized subscription lifecycle alias.
+- The assertion covers the durable queue boundary: the first event is admitted and the replay alias creates no second job. Delivery identity remains scoped to provider, platform, account, and provider-issued delivery ID rather than event label or timestamp.
+- Test added, not executed.
+
+
+## 2026-12-28 — Subscription trigger filter parity
+
+- Fixed the native subscription trigger's `event_types` allowlist so community gifts and paid/Prime gift upgrades can be selected explicitly, matching the lifecycle aliases already routed by the runtime.
+- Added regression coverage for all seven supported subscription lifecycle variants and rejection of unknown variants.
+- Also added action-service coverage proving provider delivery identity suppresses a replay across subscription event-type aliases. Tests added, not executed.
+
+
+## 2026-12-28 — Subscription gift and recipient filters
+
+- Subscription trigger matching now recognizes all supported lifecycle aliases consistently, including community gifts and paid/Prime upgrade aliases.
+- Gift-status matching classifies gift and upgrade variants as gift-related events while preserving explicit provider `is_gift` consistency checks.
+- Added recipient ID/login/display-name filters against the structured subscription recipient payload, with strict configuration validation and fail-closed behavior.
+- Added regression coverage for gift-status/tier combinations, recipient identity matching/mismatches, and malformed recipient filters. Tests added, not executed.
+
+
+## 2026-12-28 — Subscriber/gifter separation and upgrade notice classification
+
+- Twitch chat subscription notices now expose the recipient under an explicit `subscriber` key while preserving `recipient` and `gifter` as separate participants; the original gifter is never substituted for the subscriber.
+- Structured subscription metadata now classifies `gift_paid_upgrade` and `prime_paid_upgrade` with explicit `is_upgrade` and `upgrade_type` values. Gift notices receive an explicit `is_gift` flag.
+- Added regression coverage for distinct subscriber/gifter identities and paid versus Prime upgrade notice semantics. Tests added, not executed.
+
+
+## 2026-12-28 — Structured subscription chat-notification triggers
+
+- Twitch `channel.chat.notification` triggers can now filter structured subscription notice metadata, including subscriber and gifter identities, tier, gift status, and paid/Prime upgrade classification.
+- Subscriber matching prefers the explicit `subscriber` participant and retains compatibility with the recipient alias. Gifter matching remains separate.
+- Filters fail closed when requested participant or subscription metadata is missing, malformed, or mismatched.
+- Added regression coverage for full structured metadata matching, mismatched identities/tiers/upgrades, and missing or malformed metadata. Tests added, not executed.
+
+
+## 2026-12-28 — Unified Twitch subscription lifecycle semantics
+
+- EventSub subscription events now expose a consistent semantic envelope with the original event type, chat-notification-compatible notice classification, explicit gift status, and explicit non-upgrade status.
+- EventSub gift deliveries identify the actor as the gifter; subscribe, resubscribe, and end deliveries identify the actor as the subscriber. The adapter does not invent a gift recipient when EventSub omits one.
+- Chat subscription notice summaries now expose the same explicit `is_gift` and `is_upgrade` booleans alongside notice and source event classification.
+- Native subscription trigger filters now distinguish subscriber and gifter identities across EventSub variants, failing closed when the requested participant role is not present.
+- Added regression coverage for EventSub lifecycle semantics, invalid gift flags, and subscriber/gifter role matching. Tests added, not executed.
+
+- Tightened gift-event normalization to reject a contradictory provider payload that marks `channel.subscription.gift` as `is_gift: false`; regression test added.
+
+
+## 2026-12-28 — Subscription actor identity consistency
+
+- Twitch EventSub subscription normalization now rejects a payload whose `user_id` conflicts with the normalized event's authoritative `actor_id`.
+- Matching identities continue to produce the account-scoped actor identity in the runtime subscription envelope; missing actor identity remains supported.
+- Added regression coverage for matching and conflicting actor/payload identities. Tests added, not executed.
+
+
+## 2026-12-28 — Required subscription participant and tier validation
+
+- Twitch EventSub subscription normalization now requires a non-empty participant `user_id` and a canonical tier value (`1000`, `2000`, or `3000`) before constructing a runtime event.
+- This prevents incomplete or malformed subscription payloads from entering action dispatch with ambiguous subscriber/gifter attribution.
+- Added regression coverage for missing/blank participant IDs and unsupported or incorrectly typed tiers. Tests added, not executed.
+
+
+## 2026-12-28 — Canonical chat subscription tier validation
+
+- Twitch chat subscription notices now accept only canonical tier identifiers (`1000`, `2000`, `3000`) when `sub_tier` is supplied, matching EventSub normalization.
+- Empty, unknown, and incorrectly typed tier values are rejected before notice metadata reaches native action triggers.
+- Expanded malformed aggregation regression cases for unsupported and numeric tiers. Tests added, not executed.
+
+
+## 2026-12-28 — Chat notification chatter identity consistency
+
+- Twitch chat-notification normalization now rejects a normalized `actor_id` that conflicts with the explicit non-anonymous chatter user ID.
+- Non-anonymous chatter IDs, logins, and display names reject control characters and unreasonable lengths before identity construction.
+- Anonymous chatter remains supported without manufacturing an identity.
+- Added regression coverage for actor mismatch and malformed chatter identity fields. Tests added, not executed.
+
+
+## 2026-12-28 — Chat-notification participant identity validation
+
+- Recipient and gifter identities now require a complete, bounded user ID whenever any participant identity field is supplied; malformed partial identities no longer silently disappear.
+- Optional participant logins and display names reject invalid types, blank values, control characters, and excessive lengths.
+- Anonymous flags must be booleans. Explicitly anonymous gifters remain suppressed, including their supplied identity fields.
+- Added regression coverage for partial identities, malformed fields, invalid anonymous flags, and anonymous-gifter suppression. Tests added, not executed.
+
+
+## 2026-12-28 — Subscription recipient/subscriber identity reconciliation
+
+- Chat subscription notifications now normalize explicit `subscriber_*` aliases alongside recipient and gifter participants.
+- Recipient and subscriber aliases are reconciled as the same person: matching IDs and case-insensitive login/display-name aliases are accepted, while conflicting identities fail closed.
+- When only one subscriber representation is present, both runtime `subscriber` and `recipient` references are populated consistently. Gifter identity remains separate.
+- Added regression coverage for matching aliases, conflicts, and subscriber-only payloads. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch subscription upgrade subscriber attribution
+
+- Paid and Prime upgrade chat notices now fall back to the validated chatter identity when explicit subscriber/recipient aliases are absent.
+- The subscriber and recipient references remain aligned, while original gifter attribution remains independent.
+- Upgrade notices without a usable non-anonymous subscriber identity are rejected instead of dispatching ambiguous upgrade events.
+- Added regression coverage for both upgrade types and missing subscriber identity. Tests added, not executed.
+
+
+## 2026-12-28 — Explicit Twitch subscription lifecycle state
+
+- Native EventSub subscription normalization now exposes `is_renewal`, `is_ended`, and `is_active` flags derived from the exact lifecycle event type.
+- Optional duration, cumulative, and streak month counters are type-checked and reject booleans, negative values, and non-integers.
+- The end event remains a subscriber event (including gift-state metadata) rather than being misattributed to the original gifter.
+- Added regression assertions for all lifecycle variants and malformed month counters. Tests added, not executed.
+
+
+## 2026-12-28 — Anonymous Twitch gifted-subscription normalization
+
+- Native `channel.subscription.gift` events now accept the provider's anonymous-gifter shape (`is_anonymous=true`, no user ID/login/name) without inventing a participant identity.
+- Anonymous gift events reject any exposed normalized gifter actor, suppress all gifter identity fields in the runtime action payload, and retain gift count/tier/lifecycle metadata.
+- Named gifts still require a usable gifter identity; non-gift subscription event identity requirements remain unchanged.
+- Added regression coverage for anonymous gift delivery and contradictory actor identity. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch gifted-subscription total validation
+
+- Runtime normalization now validates gift batch `total` as a positive bounded integer and optional `cumulative_total` as a bounded integer no smaller than the current batch.
+- Subscription tier validation now checks the value type before set membership, converting malformed list/object tiers into a controlled contract error instead of leaking `TypeError`.
+- Updated lifecycle fixtures to model the required gift batch metadata and added regression cases for malformed tiers, booleans, fractional/zero totals, and cumulative-total inconsistencies.
+- Tests added, not executed.
+
+
+## 2026-12-28 — Aggregate gift recipient attribution boundary
+
+- Aggregate `channel.subscription.gift` notifications now reject recipient/subscriber identity aliases because Twitch's batch event reports gift counts and gifter metadata, not individual recipients.
+- This prevents aggregate gift batches from fabricating subscriber attribution; individual recipient attribution remains available only through event types that actually identify the recipient.
+- Added regression coverage for all supported recipient/subscriber alias fields. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch gift participant identity validation
+
+- Runtime normalization now bounds named gift gifter IDs and rejects whitespace/control characters that could corrupt participant identity.
+- Optional gifter login/display-name values are validated when supplied while remaining optional for compatibility with existing normalized event producers.
+- Added malformed ID, login, display-name, and wrong-type regression cases. Tests added, not executed.
+
+
+## 2026-12-28 — Subscription lifecycle participant identity consistency
+
+- New-subscription, renewal, and subscription-end events now require the normalized actor ID to exactly match the provider payload subscriber ID.
+- Optional subscriber login/display-name values are validated consistently across lifecycle variants, rejecting malformed types, blank values, control characters, and oversized values.
+- Anonymous aggregate gifts retain their explicit no-gifter-identity path.
+- Added regression coverage for missing/mismatched lifecycle actors and malformed optional subscriber fields. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch resubscription notice month contract
+
+- EventSub `channel.subscription.message` notifications now require positive `cumulative_months` and `duration_months`; the optional streak remains nullable but cannot exceed cumulative months.
+- Runtime normalization enforces the same required counters and bounds, so direct normalized-event producers cannot bypass the EventSub contract.
+- Added explicit `is_resubscription_notice`; `is_renewal` is no longer asserted for this event because Twitch documents it as a chat resubscription notice, not a signal for every automatic recurring renewal.
+- Added regression coverage for missing counters, streak inconsistencies, and the corrected lifecycle semantics. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch subscription upgrade metadata parity
+
+- Runtime chat-notification normalization now reads the actual nested `gift_paid_upgrade` and `prime_paid_upgrade` EventSub objects, including their shared-chat counterparts.
+- Paid upgrades expose nested gifter identity through the standard participant mapping; anonymous gift upgrades suppress gifter identity. Prime upgrades expose their nested subscription tier.
+- Original nested provider objects remain intact in `notice_data`, while normalized subscription details consistently classify paid versus Prime upgrades.
+- Added regression coverage for regular/shared-chat nested upgrades, anonymous gift upgrades, and malformed Prime tiers. Tests added, not executed.
+
+
+## 2026-12-28 — Add native Sub Counter Rollover trigger
+
+- The durable per-channel counter now reports threshold crossings atomically alongside the updated row, preserving the existing increment API for callers that only need the row.
+- `sub_counter.increment` emits an application-owned `sub_counter.rollover` normalized event only when the configured threshold is crossed; multi-threshold increments report the exact crossing count.
+- Added a native Actions trigger with channel scope, minimum/maximum crossings and minimum cumulative rollover filters. The event is explicitly local and is not represented as a Twitch EventSub subscription.
+- Added focused store, router and trigger-definition regression tests. Tests added, not executed.
+
+## 2026-12-28 — Twitch upgrade payload integrity
+
+- Paid gift upgrades now require explicit boolean gifter-anonymity metadata; named gifters must provide ID, login, and display name, while anonymous upgrades must not expose any of those identities.
+- Prime upgrades now require a valid subscription tier inside the nested provider object. Missing, malformed, or conflicting nested metadata is rejected instead of silently classifying an incomplete upgrade.
+- Shared-chat paid/Prime upgrades now receive the same chatter-based subscriber/recipient fallback as regular upgrade notices when explicit subscriber aliases are absent.
+- Added regression coverage for incomplete and contradictory nested payloads and shared-chat fallback. Tests added, not executed.
+
+
+## 2026-12-28 — Shared-chat subscription participant attribution
+
+- Shared-chat subscription notices now validate and flatten their nested provider metadata into the stable subscription details namespace while preserving the original nested EventSub object.
+- Nested gifter identity is now exposed to the common participant mapper for shared-chat gift and community-gift notices; anonymous gifter identity remains suppressed.
+- Conflicting top-level and nested participant fields are rejected instead of silently choosing one source.
+- Added regression coverage for shared-chat subscribe, resubscribe, sub-gift, community-gift, anonymous gifter privacy, and conflicting identity metadata. Tests added, not executed.
+
+
+## 2026-12-28 — Add Twitch resubscription month filters
+
+- Native `channel.subscription` triggers can now filter `channel.subscription.message` resubscription notices by cumulative months, current resubscription duration and shared streak months.
+- Month filters require positive bounded integer values, enforce cumulative-month ranges, and fail closed for non-resubscription events or missing/malformed provider counters.
+- Added editor fields and focused configuration/router regressions. Tests added, not executed.
+
+## 2026-12-28 — Expand Twitch resubscription and Pay It Forward triggers
+
+- Added validated cumulative-month, resubscription-duration and shared-streak filters to the native Subscription trigger. These filters apply only to `channel.subscription.message` notices and require valid positive provider counters.
+- Added a dedicated Pay It Forward trigger for Twitch `channel.chat.notification` notice types `pay_it_forward` and `shared_chat_pay_it_forward`; it does not invent a separate EventSub subscription type.
+- Added editor fields and focused trigger-router/definition regressions. Tests added, not executed.
+
+## 2026-12-28 — Native Twitch follow timestamp contract
+
+- Native `channel.follow` runtime mapping now requires the EventSub v2 `followed_at` timestamp, bounds its length, parses ISO-8601 values, and rejects timestamps without an explicit timezone.
+- This prevents incomplete or ambiguous follow events from reaching native action triggers while preserving the original provider timestamp string.
+- Added regression coverage for missing, blank, malformed, oversized, and timezone-naive timestamps. Tests added, not executed.
+
+
+## 2026-12-28 — Native Twitch raid viewer-count parity
+
+- Runtime raid mapping now enforces the same maximum viewer count as the EventSub normalizer (10,000,000), in addition to rejecting booleans, non-integers, and negative counts.
+- This keeps directly supplied normalized events from bypassing the provider boundary's numeric constraints.
+- Added regression coverage for values above the EventSub limit and very large integers. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch channel-update runtime validation parity
+
+- Runtime normalization now mirrors EventSub channel-update field bounds: broadcaster login/name, title, language, category ID/name, and content-classification labels.
+- Rejects control characters, surrogate code points, oversized text, and more than 100 labels; legitimate empty title/category/language values remain accepted where Twitch permits them.
+- Added regression coverage for text limits, malformed Unicode/control characters, and label-count bounds. Tests added, not executed.
