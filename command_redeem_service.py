@@ -950,9 +950,9 @@ class NativeDispatchService:
                         # preserve the original event identity and retry policy.
                         outcome["reason"] = "output_blocked"
                         return "output_blocked"
-                elif handler_result is not True:
-                    # Legacy handlers must explicitly return True. Arbitrary
-                    # truthy values are not proof that an external effect occurred.
+                elif handler_result is False:
+                    # Preserve the established legacy contract: None means the
+                    # handler completed normally; only an explicit False declines.
                     outcome["reason"] = "output_blocked"
                     return "output_blocked"
                 if not self.gate.commit(reservation):

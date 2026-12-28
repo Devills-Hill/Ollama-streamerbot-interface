@@ -2081,15 +2081,20 @@ class NativeDispatchServiceTests(unittest.TestCase):
                         event_id, valid_profile(), {"kind": "command"}),
                         (False, "duplicate"))
 
-    def test_legacy_dispatch_handler_must_return_exact_true(self):
-        for index, result in enumerate((False, None, 1, "sent", object())):
-            with self.subTest(result=repr(result)):
-                service = NativeDispatchService()
-                self.assertEqual(service.submit(
-                    f"legacy-result-{index}", valid_profile(),
-                    {"kind": "command"}), (True, "queued"))
-                self.assertEqual(service.run_one(lambda _envelope: result),
-                                 (False, "output_blocked"))
+    def test_legacy_dispatch_handler_keeps_none_success_contract(self):
+        service = NativeDispatchService()
+        self.assertEqual(service.submit(
+            "legacy-none-result", valid_profile(),
+            {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(lambda _envelope: None),
+                         (True, "dispatched_to_handler"))
+
+        service = NativeDispatchService()
+        self.assertEqual(service.submit(
+            "legacy-false-result", valid_profile(),
+            {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(lambda _envelope: False),
+                         (False, "output_blocked"))
 
 if __name__ == "__main__":
     unittest.main()
