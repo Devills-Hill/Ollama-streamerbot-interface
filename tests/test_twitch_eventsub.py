@@ -5244,6 +5244,36 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             "invalid_retry_state",
         )
 
+    def test_manual_optional_retry_rejects_duplicate_contract_identities(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 789.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 1
+        client._thread = object()
+        client._session_ready = True
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [
+                {"type": "channel.follow", "version": "2"},
+                {"type": "channel.follow", "version": "2"},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+
+        result = client.retry_optional_subscriptions(family="channel_follows")
+
+        self.assertEqual(result, {
+            "scheduled": 0, "event_types": [], "reason": "no_unavailable_matching_subscriptions",
+        })
+        self.assertEqual(client._optional_retry_state, {})
+        self.assertFalse(client._optional_retry_wakeup.is_set())
+
     def test_manual_retry_cannot_replace_an_in_flight_required_chat_recovery(self):
         entered = threading.Event()
         release = threading.Event()
