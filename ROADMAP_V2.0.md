@@ -1,3 +1,9 @@
+## 2026-12-28 — Add Twitch reward-redemption lifecycle Action variables
+
+- Reward redemption contexts now expose mutually exclusive fulfilled, unfulfilled and canceled flags from the validated status.
+- Status matching for these booleans is case-insensitive; redemption update events additionally expose `redemptionStatusUpdated`.
+- Added regression coverage for all three statuses and update-event semantics. Tests added; not executed.
+
 ## 2026-12-28 — Add explicit Shield Mode lifecycle Action flags
 
 - Twitch Shield Mode begin/end events now expose `shieldModeStarted` and `shieldModeEnded` alongside the existing active state and action name.
