@@ -5247,6 +5247,28 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         ), 0)
         self.assertEqual(lock_states, [False])
 
+    def test_serve_stops_after_notification_retry_replaces_session(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 1.0,
+        )
+        with client._status_lock:
+            client._session_id = "session-live"
+            client._session_generation = 8
+        client._keepalive_timeout = 60
+        reads = []
+        def retry(**_kwargs):
+            with client._status_lock:
+                client._session_id = "replacement-session"
+                client._session_generation = 9
+            return 0
+        client._retry_pending_notification_admissions = retry
+        client._notification_pending_admissions["delivery-1"] = ({}, "fingerprint")
+        client._read_json = lambda _sock: reads.append(True)
+        client._serve(object())
+        self.assertEqual(reads, [])
+
     def test_serve_stops_before_retry_work_when_clock_replaces_session(self):
         calls = []
         client = None
