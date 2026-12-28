@@ -1,3 +1,9 @@
+## 2026-12-28 — Add normalized Twitch redemption status helpers
+
+- Reward redemption Actions now expose normalized status text, explicit `redemptionIsUnfulfilled`/`redemptionIsFulfilled`/`redemptionIsCanceled` booleans and `redemptionStatusIsTerminal`.
+- Terminal status is true for fulfilled or canceled redemptions; unfulfilled remains non-terminal.
+- Added regression coverage across all three EventSub statuses. Tests added; not executed.
+
 ## 2026-12-28 — Add Twitch redemption input metadata
 
 - Reward redemption Actions now expose `redemptionHasUserInput`, `redemptionInputIsEmpty` and `redemptionUserInputLength` for validated user input.
