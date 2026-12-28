@@ -3668,6 +3668,31 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(details["subscriber_user_id"], "subscriber-1")
         self.assertEqual(details["actor_identity"]["actor_id"], "subscriber-1")
 
+    def test_subscription_event_rejects_missing_participant_or_unknown_tier(self):
+        from provider_contracts import NormalizedEvent
+        base = {
+            "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+            "tier": "1000", "is_gift": False,
+        }
+        for label, changes in (
+            ("missing-user", {"user_id": None}),
+            ("empty-user", {"user_id": " "}),
+            ("unknown-tier", {"tier": "4000"}),
+            ("numeric-tier", {"tier": 1000}),
+        ):
+            with self.subTest(label=label):
+                data = dict(base)
+                data.update(changes)
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.subscription.message",
+                    channel_id="channel-1", account_id="channel-1",
+                    actor_id="viewer-1", occurred_at="2026-12-28T12:10:00Z",
+                    delivery_id=f"sub-invalid-{label}", data=data,
+                )
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)
+
     def test_subscription_event_rejects_non_boolean_gift_flag(self):
         from provider_contracts import NormalizedEvent
         event = NormalizedEvent(
