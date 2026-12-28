@@ -18,6 +18,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.chat.message": {"chat.message", "chat.command"},
     "channel.follow": {"channel.follow"},
     "channel.subscribe": {"channel.subscription"},
+    "channel.chat.notification": {"channel.chat.notification", "channel.subscription.pay_it_forward"},
     "channel.subscription.gift": {"channel.subscription", "channel.chat.notification"},
     "channel.subscription.message": {"channel.subscription"},
     "channel.subscription.end": {"channel.subscription"},
@@ -298,6 +299,8 @@ class NativeActionTriggerRouter:
             allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
         elif trigger.get("type") in {"twitch.automod.message.hold", "twitch.automod.message.update"}:
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "user_id", "user_login", "user_name", "category", "level", "status", "message_contains", "message_equals", "message_starts_with", "message_ends_with", "message_not_contains"}
+        elif trigger.get("type") == "channel.subscription.pay_it_forward":
+            allowed = common_keys
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {
                 "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name",
@@ -674,6 +677,10 @@ class NativeActionTriggerRouter:
                         or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
                         or expected_name.casefold() != actual_name.casefold()):
                     return False
+        if trigger.get("type") == "channel.subscription.pay_it_forward":
+            if (event.provider != "twitch" or event.event_type != "channel.chat.notification"
+                    or event.data.get("notice_type") not in {"pay_it_forward", "shared_chat_pay_it_forward"}):
+                return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
             return False
