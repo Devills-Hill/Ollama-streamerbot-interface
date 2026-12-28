@@ -1829,6 +1829,14 @@ class NativeTwitchProviderAdapter:
                     "type": item.get("type", "")[:160],
                     "status": item.get("status", "")[:40],
                     "family": item.get("family", "")[:80],
+                    "recovery_action": (
+                        item.get("recovery_action")
+                        if item.get("recovery_action") in {
+                            "reauthorize_account", "restore_subscription_access",
+                            "restore_moderator_access", "update_subscription_version",
+                            "automatic_retry", "manual_review",
+                        } else "manual_review"
+                    ),
                 }
                 for item in snapshot.get("subscription_revocations", [])[-32:]
                 if isinstance(item, dict)
