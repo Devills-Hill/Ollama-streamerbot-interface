@@ -598,6 +598,8 @@ class NativeDispatchService:
             context = {
                 "channel": channel_id, "user_id": data.get("user_id"),
                 "user": data.get("user_name", data.get("user", "")),
+                "user_name": data.get("user_name", data.get("user", "")),
+                "user_login": data.get("user_login", ""),
                 "roles": data.get("roles", []),
                 "runtime_generation": runtime_generation,
             }
@@ -682,6 +684,10 @@ class NativeDispatchService:
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in display_name)):
             return False, "invalid_actor_name"
+        user_login = context.get("user_login", "")
+        if (type(user_login) is not str or len(user_login) > 25
+                or (user_login and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", user_login))):
+            return False, "invalid_actor_login"
         runtime_generation = context.get("runtime_generation")
         if (runtime_generation is not None
                 and (type(runtime_generation) is not int or not 0 <= runtime_generation <= 2_147_483_647)):
@@ -703,11 +709,20 @@ class NativeDispatchService:
         if (type(matches[0].get("mode")) is not str
                 or matches[0]["mode"] not in {"fixed_template", "ai_prompt", "built_in"}):
             return False, "unsupported_mode"
+        normalized_roles = list(dict.fromkeys(roles))
         event_context = {
             "channel": channel_id,
             "user_id": actor_id,
             "user": _normalize_untrusted_input(display_name),
-            "roles": list(dict.fromkeys(roles)),
+            "user_name": _normalize_untrusted_input(display_name),
+            "user_login": user_login.casefold(),
+            "user_role": next((role for role in (
+                "broadcaster", "moderator", "vip", "subscriber", "founder"
+            ) if role in normalized_roles), "viewer"),
+            "user_subscribed": "subscriber" in normalized_roles or "founder" in normalized_roles,
+            "event_type": "channel.chat.message",
+            "command_resource_id": canonical_id,
+            "roles": normalized_roles,
         }
         if runtime_generation is not None:
             event_context["runtime_generation"] = runtime_generation

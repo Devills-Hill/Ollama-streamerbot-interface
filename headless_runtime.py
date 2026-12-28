@@ -2027,7 +2027,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 key: preview_context.get(key)
                 for key in (
                     "kind", "event_type", "channel", "command", "command_resource_id",
-                    "input", "reward", "reward_cost", "user", "user_name", "user_type",
+                    "input", "reward", "reward_cost", "user", "user_name", "user_login", "user_type",
                     "user_id", "user_role", "user_subscribed", "roles", "counter",
                     "user_counter", "first_message", "returning_chatter",
                     "first_message_timestamp", "random_values", "redeemer_user_id",
@@ -2140,7 +2140,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 key: context.get(key)
                 for key in (
                     "kind", "event_type", "channel", "command", "command_resource_id",
-                    "input", "reward", "reward_cost", "user", "user_name", "user_type",
+                    "input", "reward", "reward_cost", "user", "user_name", "user_login", "user_type",
                     "user_id", "user_role", "user_subscribed", "roles", "counter",
                     "user_counter", "first_message", "returning_chatter",
                     "first_message_timestamp", "random_values", "redeemer_user_id",
@@ -4965,6 +4965,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "user_id": user.get("userId"),
                                 "user_login": user.get("userLogin"),
                                 "user_name": user.get("userName"),
+                                "user_login": user.get("userLogin"),
                                 "roles": user.get("roles", []),
                             },
                         )

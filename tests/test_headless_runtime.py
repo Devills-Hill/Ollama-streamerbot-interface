@@ -43,6 +43,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.event_type, "channel.chat.message")
         self.assertEqual(normalized.delivery_id, "delivery-chat-1")
         self.assertEqual(normalized.data["message"], "!hello")
+        self.assertEqual(normalized.data["user_login"], "viewer")
+        self.assertEqual(normalized.data["user_name"], "Viewer")
         self.assertEqual(call.kwargs["runtime_generation"], 3)
         runtime.native_action_service.shutdown()
 

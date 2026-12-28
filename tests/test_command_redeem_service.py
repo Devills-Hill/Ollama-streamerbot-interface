@@ -76,6 +76,26 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-chat-1")
         self.assertEqual(received[0].context["input"], "world")
+        self.assertEqual(received[0].context["user_login"], "viewer")
+        self.assertEqual(received[0].context["user_name"], "Viewer")
+        self.assertEqual(received[0].context["user_role"], "viewer")
+        self.assertFalse(received[0].context["user_subscribed"])
+        self.assertEqual(received[0].context["event_type"], "channel.chat.message")
+        self.assertEqual(received[0].context["command_resource_id"], "twitch:12345:command:hello")
+
+    def test_normalized_twitch_chat_context_rejects_malformed_login(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello")
+        event = SimpleNamespace(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="12345", account_id="12345", delivery_id="eventsub-invalid-login",
+            data={"broadcaster_user_id": "12345", "message": "!hello",
+                  "user_id": "23456", "user_name": "Viewer",
+                  "user_login": "bad login", "roles": ["subscriber"]},
+        )
+        self.assertEqual(service.submit_normalized_twitch_event(event, [profile]),
+                         (False, "invalid_actor_login"))
+        self.assertEqual(service.queue.size, 0)
 
     def test_normalized_twitch_chat_redacts_contact_details_from_display_name(self):
         service = NativeDispatchService()

@@ -5954,3 +5954,8 @@
 ### Native command AI event context enrichment
 - Expanded the strict JSON-data allowlist used by live AI command/redeem execution and preview to include normalized event type/resource identity, Twitch login/type/role/subscription metadata, counters, and first/returning-chatter metadata. Provider values remain untrusted JSON data, separate from creator instructions.
 - Extended live-dispatch and preview regression assertions for the additional fields. Tests added; not executed in this remote GitHub editing session.
+
+
+### Native chat command identity context
+- Preserved the Twitch chatter login through normalized EventSub command admission and exposed validated user_login, display name, primary role, subscription flag, event type and canonical command resource identity to command templates/AI JSON context. Login values are strictly validated at the dispatch boundary; malformed logins fail closed.
+- Added service and runtime regression coverage for context propagation and malformed-login rejection. Tests added; not executed in this remote GitHub editing session.
