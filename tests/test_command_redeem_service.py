@@ -74,6 +74,25 @@ class NativeDispatchServiceTests(unittest.TestCase):
                          (False, "duplicate"))
         self.assertEqual(service.queue.size, 1)
 
+    def test_normalized_twitch_reward_redacts_redeemer_display_name(self):
+        service = NativeDispatchService()
+        profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",
+                                display_name="Hydrate", template="Hydrate!")
+        event = SimpleNamespace(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="12345", account_id="12345", delivery_id="delivery-private-redeemer",
+            data={"broadcaster_user_id": "12345", "redemption_id": "redemption-private",
+                  "user_id": "23456", "user_login": "viewer",
+                  "user_name": "Viewer@example.com", "user_input": "blue",
+                  "redeemed_at": "2026-12-28T10:00:00Z",
+                  "reward": {"id": "42000", "title": "Hydrate", "cost": 100}},
+        )
+        self.assertEqual(service.submit_normalized_twitch_event(event, [profile]), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["user"], "[email]")
+        self.assertEqual(received[0].context["redeemer_display_name"], "[email]")
+
     def test_normalized_twitch_reward_status_event_updates_store_only(self):
         class StatusStore:
             def __init__(self):
