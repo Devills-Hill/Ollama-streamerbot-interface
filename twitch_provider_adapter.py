@@ -118,7 +118,8 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 or not isinstance(message.get("text"), str)):
             raise ValueError("Normalized Twitch held-message event has incomplete message or participant identity.")
         is_update = event.event_type == "channel.chat.user_message_update"
-        if is_update and data.get("status") not in {"approved", "denied"}:
+        if is_update and (not isinstance(data.get("status"), str)
+                or data["status"] not in {"approved", "denied"}):
             raise ValueError("Normalized Twitch held-message moderation status is invalid.")
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChatMessageHeld" if not is_update else "ChatMessageModerationUpdated",
