@@ -5505,3 +5505,5 @@
 - Follow-up dashboard startup repair: normalized raw line breaks inside JavaScript single- and double-quoted literals to escaped newline sequences throughout `web/assets/js/app.js`; the prior narrow repair left multiline concatenation strings intact.
 
 - Fixed Twitch connection cards being hidden by workspace navigation: nested Twitch credential/OAuth sections inside Connection settings no longer register as top-level workspace panels. (Commit `4db2884c1a168c00e64eb89eb9fff10210339aad`; focused browser verification still pending.)
+
+- Restored the top-level workspace-panel marker on Connection settings after removing nested Twitch card markers, so the Stream submenu can activate its target again. (Commit `d74119bd7ab7657c21699038ff968ed3824bae5e`; browser verification pending.)
