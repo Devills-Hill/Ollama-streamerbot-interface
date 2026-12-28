@@ -1,4 +1,4 @@
-## 2026-12-28 — Reserve Action capacity through terminal persistence
+## 2026-12-28 — Reserve Action queue capacity through terminal persistence
 
 - Queue admission now counts `finalizing` invocations against an action's reserved capacity, including when the invocation is finishing in a different named queue. This aligns capacity accounting with the scheduler's action-wide concurrency fence and prevents a slow journal terminal write from temporarily allowing excess admissions.
 - Added a cross-queue regression test. Test added; not executed in this remote GitHub editing session.

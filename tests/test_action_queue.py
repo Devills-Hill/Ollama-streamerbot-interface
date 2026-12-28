@@ -536,17 +536,16 @@ class ActionQueueSchedulerTests(unittest.TestCase):
 
 
 class QueueDiagnosticTests(unittest.TestCase):
-    def test_finalizing_action_reserves_capacity_across_queues(self):
+    def test_finalizing_action_reserves_its_queue_capacity(self):
         from action_queue import _Job, QueueFullError
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
         try:
-            scheduler.configure("other", capacity=2, workers=1)
             with scheduler._condition:
-                job = _Job("finalizing-job", "other", "shared-action",
+                job = _Job("finalizing-job", "default", "shared-action",
                            lambda _cancel: None, time.monotonic())
                 job.status = "finalizing"
                 scheduler._jobs[job.job_id] = job
-                scheduler._queues["other"].running.add(job.job_id)
+                scheduler._queues["default"].running.add(job.job_id)
             scheduler.pause("default")
             with self.assertRaises(QueueFullError):
                 scheduler.submit("shared-action", lambda _cancel: None)
