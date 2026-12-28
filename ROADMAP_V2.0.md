@@ -1,3 +1,8 @@
+## 2026-12-28 — Expose active Twitch chat cooldown to operators
+
+- TwitchChatSender now exposes an identity-free cooldown snapshot containing only active state and bounded remaining seconds. The Twitch provider adapter includes a sanitized `chat_delivery_cooldown` object in runtime health, and the dashboard displays whether chat delivery is cooling down and the approximate remaining time.
+- Added focused sender and adapter tests, including malformed-duration sanitization. Tests were added but not executed in this remote editing session. The provider-side cooldown remains the safety gate; no generic action runner is automatically replayed.
+
 - Twitch bot OAuth start now relies on the local-only Host boundary rather than requiring a Referer header, avoiding browser/privacy-policy blocks on the native login navigation.
 
 ## 2026-12-28 — Enforce Twitch chat provider cooldown locally
