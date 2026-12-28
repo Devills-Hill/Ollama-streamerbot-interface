@@ -3594,13 +3594,11 @@ class TwitchEventSubWebSocketClient:
             if path is None:
                 return
             if self._connection_history_storage_dirty and not force:
-                try:
-                    retry_clock = self._clock()
-                except Exception:
-                    # A broken injected clock must not prevent a recovery write.
-                    retry_clock = None
-                if (retry_clock is not None
-                        and retry_clock < self._next_history_storage_retry):
+                # Persistence backoff is an internal I/O concern. Use the
+                # process monotonic clock rather than invoking the injected
+                # host clock while status/persistence locks are held.
+                retry_clock = time.monotonic()
+                if retry_clock < self._next_history_storage_retry:
                     return
             temporary = None
             try:
@@ -3661,12 +3659,7 @@ class TwitchEventSubWebSocketClient:
             except (OSError, ValueError, TypeError) as exc:
                 self._connection_history_storage_status = "degraded"
                 self._connection_history_storage_dirty = True
-                try:
-                    retry_clock = self._clock()
-                except Exception:
-                    retry_clock = None
-                self._next_history_storage_retry = (
-                    retry_clock + 5.0 if retry_clock is not None else 0.0)
+                self._next_history_storage_retry = time.monotonic() + 5.0
                 self._connection_history_storage_failures = min(
                     self._connection_history_storage_failures + 1, 2**31 - 1)
                 self._connection_history_storage_error = (
