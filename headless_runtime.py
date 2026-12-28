@@ -1086,19 +1086,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._start_obs_event_transport()
             native_adapter = NativeTwitchProviderAdapter(
                 data_dir=self.data_dir,
-            broadcaster_user_id=broadcaster_id.strip(),
-            broadcaster_oauth_client=TwitchUserOAuthClient(
-                self.data_dir, token_file="twitch-broadcaster-user-token.json",
-                required_scopes=REQUIRED_BROADCASTER_SCOPES,
-                authorization_scopes=REQUESTED_BROADCASTER_SCOPES | frozenset({"user:write:chat"}),
-            ),
-            moderation_oauth_client=TwitchUserOAuthClient(
-                self.data_dir, token_file="twitch-moderation-user-token.json",
-                # Each Native Action checks its own scope; do not make unrelated grants mandatory.
-                required_scopes=frozenset(),
-                authorization_scopes=REQUESTED_MODERATOR_SCOPES,
-            ),
-            on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
+                broadcaster_user_id=broadcaster_id.strip(),
+                broadcaster_oauth_client=TwitchUserOAuthClient(
+                    self.data_dir, token_file="twitch-broadcaster-user-token.json",
+                    required_scopes=REQUIRED_BROADCASTER_SCOPES,
+                    authorization_scopes=REQUESTED_BROADCASTER_SCOPES | frozenset({"user:write:chat"}),
+                ),
+                moderation_oauth_client=TwitchUserOAuthClient(
+                    self.data_dir, token_file="twitch-moderation-user-token.json",
+                    # Each Native Action checks its own scope; do not make unrelated grants mandatory.
+                    required_scopes=frozenset(),
+                    authorization_scopes=REQUESTED_MODERATOR_SCOPES,
+                ),
+                on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
                 on_status=lambda state, detail="": self._native_twitch_status(
                     state, detail, generation,
                 ),
