@@ -6602,3 +6602,5 @@
 ### Native Actions bulk selection feedback
 - Bulk controls now count live trigger/sub-action rows (including nested sub-actions), display available/selected counts, disable Select all when there are no rows or all rows are selected, and disable Clear selection when the selection is empty. This keeps the toolbar's enabled state aligned with the actual editor contents.
 - Added a focused source-contract regression test. Test added; not executed in this remote GitHub editing session.
+
+- Added `tests/run_twitch_connection_checks.py`, a single focused runner covering EventSub subscription/reconnect behavior, adapter lifecycle, runtime callback generation fencing, and dashboard diagnostics; it reports one concise pass/fail summary for backend-container execution.
