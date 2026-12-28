@@ -2634,6 +2634,23 @@ al(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertTrue(context.lookup("keep").found)
 
+    def test_core_argument_get_type_distinguishes_json_values_and_missing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"flag": False, "items": [], "nothing": None, "count": 3})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("bool", "core.arguments.get-type", {"name": "flag", "variable_name": "boolType"}),
+            step("array", "core.arguments.get-type", {"name": "items", "variable_name": "arrayType"}),
+            step("null", "core.arguments.get-type", {"name": "nothing", "variable_name": "nullType"}),
+            step("missing", "core.arguments.get-type", {"name": "absent", "variable_name": "missingType"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual([context.variables.lookup(name).value for name in
+                          ("boolType", "arrayType", "nullType", "missingType")],
+                         ["boolean", "array", "null", "missing"])
+        self.assertEqual(context.lookup("last_result").value,
+                         {"name": "absent", "found": False, "type": "missing"})
+
     def test_core_argument_exists_stores_boolean_for_present_and_missing_names(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
