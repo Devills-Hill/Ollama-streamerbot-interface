@@ -2880,7 +2880,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 return {"retried": 2, "pending": 0}
             adapter.recover_overflowed_reward_redemptions = Mock(side_effect=overflow)
             adapter.retry_pending_eventsub_deliveries = Mock(side_effect=pending)
-            adapter.reconcile_reward_redemptions.assert_not_called()
+            adapter.reconcile_reward_redemptions = Mock(
                 side_effect=RuntimeError("Helix unavailable"))
 
             adapter._redemption_reconciliation_loop()
