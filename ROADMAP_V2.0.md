@@ -1,3 +1,7 @@
+## 2026-12-28 — Persisted EventSub fingerprint integrity
+
+- Startup history loading now verifies that every pending delivery fingerprint is the SHA-256 digest of its delivery key. A mismatched key/fingerprint pair invalidates the history document rather than allowing corrupted deduplication state to be restored. Added regression coverage; tests not executed.
+
 ## 2026-12-28 — EventSub pending queue ownership
 
 - The pending-admission storage helper now deep-copies accepted event payloads itself, rather than relying on callers to supply an isolated object. Invalid or uncopyable payloads fail closed as queue overflow. Added direct nested-mutation regression coverage; tests not executed.
