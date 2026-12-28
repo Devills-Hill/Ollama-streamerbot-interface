@@ -1452,6 +1452,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # Invalidate execution interlocks before signalling scheduler shutdown
             # so a worker racing with Stop cannot pass its final pre-execution check.
             self.stop_event.set()
+            # A pending retry belongs to the provider session being stopped.
+            # Cancel it before shutdown can be followed by a fresh Start.
+            self._reset_command_subscription_retry()
             self.connected.clear()
             self.stream_live.clear()
             self.stream_state = "unknown"

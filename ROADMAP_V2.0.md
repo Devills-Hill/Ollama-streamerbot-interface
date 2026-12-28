@@ -3106,3 +3106,9 @@
 - Added an automatic retry for failed native command subscription reconciliation after successful capability discovery. Retries use capped exponential backoff (5–60 seconds), are tied to the exact active provider adapter, and stop scheduling when the runtime stops or the provider changes.
 - A successful reconciliation resets the backoff. Capability discovery failures remain non-retrying to avoid tight loops against unsupported APIs.
 - Added focused runtime tests for retry scheduling, backoff cap, and stale-provider rejection. Tests not executed in this remote-only workflow.
+
+
+## 2026-12-28 — Cancel native command retries during runtime shutdown
+
+- Runtime shutdown now clears the bounded command-subscription retry backoff and cancels its pending timer as soon as the stop fence is published. A delayed retry from the previous provider session can no longer linger into a subsequent Start; the callback's existing provider/stop checks remain a second fence.
+- Added focused timer-reset regression coverage. Tests not executed in the connector-only workflow.

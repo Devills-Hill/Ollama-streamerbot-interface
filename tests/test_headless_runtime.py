@@ -3604,6 +3604,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
             timer_factory.assert_not_called()
         runtime.stop_event.set()
 
+    def test_command_subscription_retry_reset_cancels_pending_timer(self):
+        runtime = self.make_runtime()
+        timer = Mock()
+        runtime._command_subscription_retry_timer = timer
+        runtime._command_subscription_retry_attempt = 4
+
+        runtime._reset_command_subscription_retry()
+
+        timer.cancel.assert_called_once_with()
+        self.assertIsNone(runtime._command_subscription_retry_timer)
+        self.assertEqual(runtime._command_subscription_retry_attempt, 0)
+        runtime.native_action_service.shutdown()
+
     def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
         runtime = self.make_runtime()
         runtime.connection = Mock()
