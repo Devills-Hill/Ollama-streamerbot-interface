@@ -1,3 +1,7 @@
+## 2026-12-28 — EventSub pending delivery overwrite protection
+
+- Pending queue insertion now refuses a delivery key that is already queued, preserving the original event/fingerprint pair instead of silently replacing unadmitted work. Rejected duplicate insertions increment overflow diagnostics. Added regression coverage; tests not executed.
+
 ## 2026-12-28 — EventSub pending delivery identity validation
 
 - Pending queue insertion now validates the delivery key and verifies its SHA-256 fingerprint before accepting a retry record. Invalid identity pairs fail closed and increment overflow diagnostics rather than poisoning in-memory state or producing a history file that startup would reject. Updated fixtures and added regression coverage; tests not executed.
