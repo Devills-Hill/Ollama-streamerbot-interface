@@ -2981,14 +2981,21 @@ class NativeActionService:
                     if (not isinstance(user_id, str) or re.fullmatch(r"[0-9]{1,32}", user_id) is None
                             or not isinstance(login, str) or re.fullmatch(r"[A-Za-z0-9_]{1,25}", login) is None
                             or not isinstance(name, str) or not 1 <= len(name) <= 100
-                            or not isinstance(followed_at, str) or len(followed_at) > 64):
+                            or not isinstance(followed_at, str) or not 1 <= len(followed_at) <= 64):
                         raise ValueError("Twitch follower record is invalid.")
+                    try:
+                        parsed_followed_at = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+                    except ValueError as exc:
+                        raise ValueError("Twitch follower timestamp is invalid.") from exc
+                    if parsed_followed_at.tzinfo is None or parsed_followed_at.utcoffset() is None:
+                        raise ValueError("Twitch follower timestamp must include a timezone.")
                     followers.append({
                         "userId": user_id, "login": login, "name": name, "followedAt": followed_at,
                     })
                 next_cursor = page.get("next_cursor")
                 if next_cursor is not None and (
                     not isinstance(next_cursor, str) or not 1 <= len(next_cursor) <= 512
+                    or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)
                 ):
                     raise ValueError("Twitch pagination cursor is invalid.")
                 values = {"followers": followers, "count": len(followers),
@@ -3066,6 +3073,7 @@ class NativeActionService:
                 next_cursor = page.get("next_cursor")
                 if next_cursor is not None and (
                     not isinstance(next_cursor, str) or not 1 <= len(next_cursor) <= 512
+                    or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)
                 ):
                     raise ValueError("Twitch pagination cursor is invalid.")
                 values = {"subscribers": subscribers, "count": len(subscribers),
