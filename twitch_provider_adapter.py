@@ -1389,6 +1389,15 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         "delivery_id": event.delivery_id,
         "data": {
             "message": {"text": text, "message_id": data.get("message_id")},
+            "reply": ({
+                "parentMessageId": data["reply"]["parent_message_id"],
+                "parentUserId": data["reply"]["parent_user_id"],
+                "parentUserLogin": data["reply"]["parent_user_login"],
+                "parentUserName": data["reply"]["parent_user_name"],
+                "parentMessageBody": data["reply"]["parent_message_body"],
+                "threadMessageId": data["reply"]["thread_message_id"],
+                "threadUserId": data["reply"]["thread_user_id"],
+            } if isinstance(data.get("reply"), dict) else {}),
             "user": user,
             "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                      "channel_id": event.channel_id, "account_id": event.account_id},
