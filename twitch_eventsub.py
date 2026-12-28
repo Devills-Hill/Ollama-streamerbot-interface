@@ -934,7 +934,7 @@ def normalize_stream_marker_notification(frame: dict[str, Any], *, broadcaster_u
 
 
 def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
-    """Normalize Guest Star session/guest lifecycle events with strict identity bounds."""
+    """Normalize Guest Star session/guest lifecycle events against Twitch's beta schema."""
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     event_type = metadata.get("subscription_type")
@@ -949,11 +949,12 @@ def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user
     if (not _safe_twitch_user_id(broadcaster_user_id)
             or event.get("broadcaster_user_id") != broadcaster_user_id):
         raise TwitchEventSubError("EventSub Guest Star notification is for a different broadcaster.")
+
     settings_update = event_type == "channel.guest_star_settings.update"
     guest_update = event_type == "channel.guest_star_guest.update"
-    session_lifecycle = event_type in {
-        "channel.guest_star_session.begin", "channel.guest_star_session.end",
-    }
+    session_begin = event_type == "channel.guest_star_session.begin"
+    session_end = event_type == "channel.guest_star_session.end"
+    session_lifecycle = session_begin or session_end
     session_id = event.get("session_id")
     if settings_update:
         if any(event.get(key) is not None for key in ("session_id", "guest_user_id", "slot_id", "state")):
@@ -963,12 +964,14 @@ def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user
         if not _safe_eventsub_text(session_id, maximum=256):
             raise TwitchEventSubError("EventSub Guest Star session identity is invalid.")
         data = {"broadcaster_user_id": broadcaster_user_id, "session_id": session_id}
+
     for key in ("broadcaster_user_login", "broadcaster_user_name"):
         value = event.get(key)
         if value is not None:
             if not _safe_eventsub_text(value, maximum=256):
                 raise TwitchEventSubError("EventSub Guest Star broadcaster details are invalid.")
             data[key] = value
+
     if settings_update:
         for key in ("is_moderator_send_live_enabled", "is_browser_source_audio_enabled"):
             value = event.get(key)
@@ -985,36 +988,115 @@ def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user
                 "vertical_left", "vertical_right"}:
             raise TwitchEventSubError("EventSub Guest Star layout is invalid.")
         data["group_layout"] = layout
-    guest_id = event.get("guest_user_id")
-    if guest_update and not _safe_twitch_user_id(guest_id):
-        raise TwitchEventSubError("A Guest Star guest update requires a valid guest identity.")
-    if session_lifecycle and any(event.get(key) is not None for key in ("guest_user_id", "slot_id", "state")):
-        raise TwitchEventSubError("A Guest Star session lifecycle event cannot contain guest slot state.")
-    if guest_id is not None:
-        if not _safe_twitch_user_id(guest_id):
-            raise TwitchEventSubError("EventSub Guest Star guest identity is invalid.")
-        data["guest_user_id"] = guest_id
-        for key in ("guest_user_login", "guest_user_name"):
-            value = event.get(key)
-            if value is not None:
-                if not _safe_eventsub_text(value, maximum=256):
-                    raise TwitchEventSubError("EventSub Guest Star guest details are invalid.")
-                data[key] = value
-    for key in ("slot_id", "state"):
-        value = event.get(key)
-        if guest_update and not _safe_eventsub_text(value, maximum=256):
-            raise TwitchEventSubError("A Guest Star guest update requires valid slot and state details.")
-        if value is not None:
-            if not _safe_eventsub_text(value, maximum=256):
-                raise TwitchEventSubError("EventSub Guest Star state metadata is invalid.")
+
+    if guest_update:
+        # Twitch explicitly sends null guest/slot/state values when a slot is
+        # empty, or when an invite has no assigned slot. Require the fields,
+        # but preserve their nullable semantics.
+        for key in ("guest_user_id", "guest_user_login", "guest_user_name", "slot_id", "state",
+                    "moderator_user_id", "moderator_user_login", "moderator_user_name",
+                    "host_user_id", "host_user_login", "host_user_name",
+                    "host_video_enabled", "host_audio_enabled", "host_volume"):
+            if key not in event:
+                raise TwitchEventSubError(f"Guest Star guest update is missing {key}.")
+
+        guest_id = event["guest_user_id"]
+        guest_login, guest_name = event["guest_user_login"], event["guest_user_name"]
+        if guest_id is None:
+            if guest_login is not None or guest_name is not None:
+                raise TwitchEventSubError("An empty Guest Star slot cannot contain guest names.")
+        else:
+            if (not _safe_twitch_user_id(guest_id)
+                    or not _safe_eventsub_text(guest_login, maximum=256)
+                    or not _safe_eventsub_text(guest_name, maximum=256)):
+                raise TwitchEventSubError("EventSub Guest Star guest identity is invalid.")
+            data.update({"guest_user_id": guest_id, "guest_user_login": guest_login,
+                         "guest_user_name": guest_name})
+
+        slot_id = event["slot_id"]
+        if slot_id is not None and not _safe_eventsub_text(slot_id, maximum=64):
+            raise TwitchEventSubError("EventSub Guest Star slot identity is invalid.")
+        if slot_id is not None:
+            data["slot_id"] = slot_id
+
+        state = event["state"]
+        if state is not None and state not in {"invited", "accepted", "backstage", "live", "removed"}:
+            raise TwitchEventSubError("EventSub Guest Star guest state is invalid.")
+        if state is not None:
+            data["state"] = state
+
+        moderator_id = event["moderator_user_id"]
+        moderator_login, moderator_name = event["moderator_user_login"], event["moderator_user_name"]
+        if moderator_id is None:
+            if moderator_login is not None or moderator_name is not None:
+                raise TwitchEventSubError("A Guest Star update without a moderator cannot contain moderator names.")
+        else:
+            if (not _safe_twitch_user_id(moderator_id)
+                    or not _safe_eventsub_text(moderator_login, maximum=256)
+                    or not _safe_eventsub_text(moderator_name, maximum=256)):
+                raise TwitchEventSubError("EventSub Guest Star moderator identity is invalid.")
+            data.update({"moderator_user_id": moderator_id, "moderator_user_login": moderator_login,
+                         "moderator_user_name": moderator_name})
+
+        host_id = event["host_user_id"]
+        host_login, host_name = event["host_user_login"], event["host_user_name"]
+        if (not _safe_twitch_user_id(host_id)
+                or not _safe_eventsub_text(host_login, maximum=256)
+                or not _safe_eventsub_text(host_name, maximum=256)):
+            raise TwitchEventSubError("EventSub Guest Star host identity is invalid.")
+        data.update({"host_user_id": host_id, "host_user_login": host_login, "host_user_name": host_name})
+
+        for key in ("host_video_enabled", "host_audio_enabled"):
+            value = event[key]
+            if value is not None and type(value) is not bool:
+                raise TwitchEventSubError("EventSub Guest Star host media setting is invalid.")
             data[key] = value
-    occurred_at = _validated_eventsub_timestamp(
-        metadata.get("message_timestamp"), "Guest Star event",
-    )
+        host_volume = event["host_volume"]
+        if host_volume is not None and (
+                isinstance(host_volume, bool) or not isinstance(host_volume, int)
+                or not 0 <= host_volume <= 200):
+            raise TwitchEventSubError("EventSub Guest Star host volume is invalid.")
+        data["host_volume"] = host_volume
+        actor_id = guest_id
+    else:
+        guest_id = None
+        actor_id = None
+        if session_lifecycle:
+            if any(event.get(key) is not None for key in ("guest_user_id", "slot_id", "state")):
+                raise TwitchEventSubError("A Guest Star session lifecycle event cannot contain guest slot state.")
+            if session_begin:
+                occurred_at = _validated_eventsub_timestamp(event.get("started_at"), "Guest Star session start")
+                data["started_at"] = occurred_at
+            else:
+                started_at = _validated_eventsub_timestamp(event.get("started_at"), "Guest Star session start")
+                ended_at = _validated_eventsub_timestamp(event.get("ended_at"), "Guest Star session end")
+                if _eventsub_timestamp_datetime(ended_at) < _eventsub_timestamp_datetime(started_at):
+                    raise TwitchEventSubError("A Guest Star session cannot end before it starts.")
+                data.update({"started_at": started_at, "ended_at": ended_at})
+                host_id = event.get("host_user_id")
+                if not _safe_twitch_user_id(host_id):
+                    raise TwitchEventSubError("EventSub Guest Star session host identity is invalid.")
+                data["host_user_id"] = host_id
+                for key in ("host_user_login", "host_user_name"):
+                    if not _safe_eventsub_text(event.get(key), maximum=256):
+                        raise TwitchEventSubError("EventSub Guest Star session host details are invalid.")
+                    data[key] = event[key]
+                actor_id = host_id
+        else:
+            occurred_at = None
+
+    if settings_update:
+        occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "Guest Star event")
+    elif guest_update:
+        occurred_at = _validated_eventsub_timestamp(metadata.get("message_timestamp"), "Guest Star event")
+    elif session_begin:
+        occurred_at = data["started_at"]
+    elif session_end:
+        occurred_at = data["ended_at"]
+
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
-        actor_id=guest_id, occurred_at=occurred_at, delivery_id=delivery_id, data=data)
-
+        actor_id=actor_id, occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 def normalize_shared_chat_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
     frame = _object(frame, "frame")
