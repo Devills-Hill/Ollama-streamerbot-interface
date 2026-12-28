@@ -1,3 +1,9 @@
+## 2026-12-28 — Synchronize EventSub persistence diagnostics
+
+- Fixed a lock-ownership race in notification diagnostics: connection-history storage health is now copied while holding the status lock that owns those fields, then combined with notification counters under their own lock.
+- Added a focused regression test covering degraded storage state, error code, failure count, and pending-write status.
+- Test execution remains pending in this remote-only workflow.
+
 ## 2026-12-28 — Fix action palette parity regression matcher
 
 - Corrected the palette parity test's regular expression so it matches whitespace between the HTML option tag and its value attribute. The prior escaped pattern matched a literal backslash and would not discover real palette options. Test execution is pending.
