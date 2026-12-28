@@ -185,7 +185,10 @@ class TwitchChatSender:
                           + str(max(1, int(retry_delay + 0.999))) + " seconds."
                           if retry_delay is not None
                           else "Twitch chat rate limit was reached; retry after the provider cooldown.")
-                return DeliveryResult("twitch", "twitch", "retryable_failure", detail=detail)
+                return DeliveryResult(
+                    "twitch", "twitch", "retryable_failure", detail=detail,
+                    retry_after_seconds=retry_delay,
+                )
             if status_code >= 500:
                 # A server error does not prove that the send was not committed.
                 # Keep the result ambiguous to prevent automatic duplicate posts.
