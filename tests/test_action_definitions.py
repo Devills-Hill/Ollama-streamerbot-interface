@@ -89,6 +89,21 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+    def test_chat_notification_accepts_all_native_notice_subtypes(self):
+        supported = [
+            "unraid", "announcement", "bits_badge_tier", "charity_donation",
+            "watch_streak", "modiversary", "gifted_drops_summary", "raid",
+            "shared_chat_announcement", "shared_chat_modiversary",
+            "shared_chat_gifted_drops_summary",
+        ]
+        item = sample_action()
+        item["triggers"] = [{
+            "id": "notice", "type": "channel.chat.notification", "enabled": True,
+            "config": {"notice_types": supported},
+        }]
+        config = validate_action_definition(item)["triggers"][0]["config"]
+        self.assertEqual(config["notice_types"], supported)
+
     def test_dedicated_gift_subscription_and_gift_bomb_trigger_contracts(self):
         item = sample_action()
         item["triggers"] = [
