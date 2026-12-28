@@ -1,3 +1,8 @@
+## 2026-12-28 — Enforce Twitch charity campaign lifecycle shape
+
+- Charity campaign start/progress events now reject terminal stop timestamps; only stop notifications may carry stopped_at.
+- Added focused lifecycle regression coverage. Tests added, not executed.
+
 ## 2026-12-28 — Enforce Twitch poll lifecycle payload shape
 
 - Poll begin/progress events now reject end-only timestamps and winning-choice data rather than silently accepting contradictory terminal fields.
