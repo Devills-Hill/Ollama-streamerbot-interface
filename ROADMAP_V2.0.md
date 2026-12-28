@@ -1,3 +1,7 @@
+### Validate AutoMod held timestamps
+- AutoMod action context now exposes `automodHeldAt` only for valid timezone-aware RFC3339 timestamps; malformed dates and timezone-free values are omitted.
+- Added valid UTC/offset/fractional and invalid-date/timezone regression cases. Tests added but not executed in this remote editing session.
+
 ### Harden AutoMod action-context status handling
 - AutoMod action-context construction now type-checks incoming status before supported-value membership, preventing malformed list/object EventSub values from raising `TypeError`.
 - Added regression coverage confirming the event still routes while invalid optional status fields are omitted. Tests added but not executed in this remote editing session.
