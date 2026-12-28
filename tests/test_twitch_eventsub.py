@@ -6746,6 +6746,14 @@ class TwitchAutoModMessageEventSubTests(unittest.TestCase):
 
 
 class HypeTrainEventSubTests(unittest.TestCase):
+    def test_hype_train_lifecycle_compares_instants_across_timezone_offsets(self):
+        from twitch_eventsub import normalize_hype_train_notification
+        frame = self.hype_train_frame("channel.hype_train.progress")
+        frame["payload"]["event"]["started_at"] = "2026-12-27T01:00:00+02:00"
+        frame["payload"]["event"]["expires_at"] = "2026-12-27T00:30:00Z"
+        self.assertEqual(normalize_hype_train_notification(frame, broadcaster_user_id="123").data["expires_at"],
+                         "2026-12-27T00:30:00Z")
+
     def test_hype_train_lifecycle_timestamps_cannot_precede_start(self):
         from twitch_eventsub import normalize_hype_train_notification, TwitchEventSubError
         frame = self.hype_train_frame("channel.hype_train.progress")
@@ -6857,6 +6865,17 @@ class TwitchPollEventSubTests(unittest.TestCase):
             normalize_poll_notification(frame, broadcaster_user_id="123").data["choices"][0]["votes"],
             3,
         )
+
+    def test_poll_lifecycle_compares_instants_across_timezone_offsets(self):
+        from twitch_eventsub import normalize_poll_notification
+        frame = self.poll_frame()
+        frame["payload"]["event"]["started_at"] = "2026-12-27T01:00:00+02:00"
+        frame["payload"]["event"]["ends_at"] = "2026-12-27T00:30:00Z"
+        self.assertEqual(normalize_poll_notification(frame, broadcaster_user_id="123").data["ends_at"],
+                         "2026-12-27T00:30:00Z")
+        frame["payload"]["event"]["ends_at"] = "2026-12-26T23:30:00Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_poll_notification(frame, broadcaster_user_id="123")
 
     def test_poll_rejects_inconsistent_lifecycle_timestamps(self):
         from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
@@ -7038,6 +7057,14 @@ class TwitchCharityEventSubTests(unittest.TestCase):
             event["stopped_at"]="2026-12-27T01:00:00Z"
         return {"metadata":{"message_id":"charity-delivery","message_type":"notification",
                 "subscription_type":event_type,"subscription_version":"1"},"payload":{"event":event}}
+
+    def test_campaign_stop_compares_instants_across_timezone_offsets(self):
+        from twitch_eventsub import normalize_charity_notification
+        frame = self.campaign_frame("channel.charity_campaign.stop")
+        frame["payload"]["event"]["started_at"] = "2026-12-27T01:00:00+02:00"
+        frame["payload"]["event"]["stopped_at"] = "2026-12-27T00:30:00Z"
+        self.assertEqual(normalize_charity_notification(frame, broadcaster_user_id="123").data["stopped_at"],
+                         "2026-12-27T00:30:00Z")
 
     def test_campaign_stop_cannot_precede_start(self):
         from twitch_eventsub import normalize_charity_notification, TwitchEventSubError
