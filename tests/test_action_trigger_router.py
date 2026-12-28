@@ -1631,12 +1631,14 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "chatter_is_anonymous": False, "notice_type": "sub_gift",
                 "system_message": "Gifted a subscription",
                 "notice_data": {
-                    "sub_gift": {"duration_months": 1, "gifter_is_anonymous": False},
-                    "subscription": {"sub_tier": "2000", "is_gift": True},
-                    "subscriber": {"userId": "recipient-42", "userLogin": "recipient",
-                                   "userName": "Recipient"},
-                    "gifter": {"userId": "gifter-7", "userLogin": "gifter",
-                               "userName": "Gift Sender"},
+                    "sub_gift": {
+                        "duration_months": 1, "gifter_is_anonymous": False,
+                        "sub_tier": "2000", "recipient_user_id": "recipient-42",
+                        "recipient_user_login": "recipient",
+                        "recipient_user_name": "Recipient",
+                        "gifter_user_id": "gifter-7", "gifter_user_login": "gifter",
+                        "gifter_user_name": "Gift Sender",
+                    },
                 },
             },
         )
