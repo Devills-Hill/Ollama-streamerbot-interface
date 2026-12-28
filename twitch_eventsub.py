@@ -938,8 +938,14 @@ def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user
             or event.get("broadcaster_user_id") != broadcaster_user_id):
         raise TwitchEventSubError("EventSub Guest Star notification is for a different broadcaster.")
     settings_update = event_type == "channel.guest_star_settings.update"
+    guest_update = event_type == "channel.guest_star_guest.update"
+    session_lifecycle = event_type in {
+        "channel.guest_star_session.begin", "channel.guest_star_session.end",
+    }
     session_id = event.get("session_id")
     if settings_update:
+        if any(event.get(key) is not None for key in ("session_id", "guest_user_id", "slot_id", "state")):
+            raise TwitchEventSubError("A Guest Star settings update cannot contain session or guest state.")
         data = {"broadcaster_user_id": broadcaster_user_id}
     else:
         if not _safe_eventsub_text(session_id, maximum=256):
@@ -968,6 +974,10 @@ def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user
             raise TwitchEventSubError("EventSub Guest Star layout is invalid.")
         data["group_layout"] = layout
     guest_id = event.get("guest_user_id")
+    if guest_update and not _safe_twitch_user_id(guest_id):
+        raise TwitchEventSubError("A Guest Star guest update requires a valid guest identity.")
+    if session_lifecycle and any(event.get(key) is not None for key in ("guest_user_id", "slot_id", "state")):
+        raise TwitchEventSubError("A Guest Star session lifecycle event cannot contain guest slot state.")
     if guest_id is not None:
         if not _safe_twitch_user_id(guest_id):
             raise TwitchEventSubError("EventSub Guest Star guest identity is invalid.")
@@ -980,6 +990,8 @@ def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user
                 data[key] = value
     for key in ("slot_id", "state"):
         value = event.get(key)
+        if guest_update and not _safe_eventsub_text(value, maximum=256):
+            raise TwitchEventSubError("A Guest Star guest update requires valid slot and state details.")
         if value is not None:
             if not _safe_eventsub_text(value, maximum=256):
                 raise TwitchEventSubError("EventSub Guest Star state metadata is invalid.")
