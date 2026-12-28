@@ -5027,7 +5027,7 @@ class TwitchEventSubWebSocketClient:
                                     raise TwitchEventSubError(
                                         "Optional EventSub subscription identity is malformed."
                                     )
-                                if outcome_status == "matched":
+                                if outcome_status in {"matched", "matched_after_conflict"}:
                                     if len(matched_records) != 1 or created_records:
                                         raise TwitchEventSubError(
                                             "Optional EventSub matched record is inconsistent."
