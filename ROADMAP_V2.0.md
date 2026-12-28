@@ -1,3 +1,7 @@
+## 2026-12-28 — Anchor Twitch app-token expiry to acquisition start
+
+- Reuse the already-sampled monotonic timestamp when caching a newly issued app token. This avoids a second injected-clock failure after a successful token response and conservatively accounts for request latency. Added a focused clock-call regression; tests not executed.
+
 ## 2026-12-28 — Prevent transient required-chat retries from racing shutdown
 
 - Required-chat recovery now rechecks the stop signal under the status lock immediately before publishing a transient failure and retry deadline. If shutdown won the race, the claim is released as stopped, prior health is preserved, and no retry history is emitted. Added focused regression coverage; tests not executed.
