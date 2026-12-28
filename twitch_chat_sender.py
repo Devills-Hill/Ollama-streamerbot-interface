@@ -321,7 +321,12 @@ class TwitchChatSender:
         result = records[0]
         if result.get("is_sent") is True:
             delivery_id = result.get("message_id")
-            if not isinstance(delivery_id, str) or not delivery_id or len(delivery_id) > 256:
+            if (not isinstance(delivery_id, str) or not delivery_id or len(delivery_id) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in delivery_id)
+                    or any(0xD800 <= ord(char) <= 0xDFFF for char in delivery_id)):
+                # Twitch has already confirmed the public send. Treat a
+                # malformed optional ID as unavailable rather than allowing
+                # result-contract validation to raise after successful delivery.
                 delivery_id = None
             return DeliveryResult("twitch", "twitch", "sent", delivery_id=delivery_id)
         if result.get("is_sent") is False:
