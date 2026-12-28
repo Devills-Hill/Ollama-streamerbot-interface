@@ -170,9 +170,10 @@ def _valid_obs_event_value(value: Any) -> bool:
 MAX_SEEN_DELIVERIES = 2048
 
 _SENSITIVE_EVENT_KEY_MARKERS = (
-    "token", "secret", "password", "authorization", "auth",
-    "bearer", "apikey", "privatekey", "signingkey", "signature",
-    "cookie", "credential", "rawpayload", "providerdebug", "debug", "headers",
+    "token", "secret", "password", "authorization", "authentication",
+    "authcontext", "authheader", "authtoken", "bearer", "apikey",
+    "privatekey", "signingkey", "signature", "cookie", "credential",
+    "rawpayload", "providerdebug", "debug", "headers",
 )
 
 
