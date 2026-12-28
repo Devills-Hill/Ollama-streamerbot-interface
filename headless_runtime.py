@@ -5131,7 +5131,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "channel.subscription.message", "channel.subscription.end",
             }
             normalized_subscription_type = (
-                native_event_type if native_event_type in supported_subscription_types
+                native_event_type
+                if isinstance(native_event_type, str) and native_event_type in supported_subscription_types
                 else "channel.subscription"
             )
             try:
