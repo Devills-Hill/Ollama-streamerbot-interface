@@ -140,6 +140,22 @@ class DispatchGateTests(unittest.TestCase):
             self.assertTrue(result[0], (permission, result))
             self.assertEqual(calls, [] if permission == "everyone" else [permission])
 
+    def test_dispatch_rejects_custom_profile_and_context_mappings_before_access(self):
+        class HostileDict(dict):
+            def get(self, *_args, **_kwargs):
+                raise AssertionError("custom mapping must not be accessed")
+
+        gate = DispatchGate()
+        self.assertEqual(
+            gate.evaluate(HostileDict(profile()), {}, now=1),
+            (False, "invalid_profile"),
+        )
+        self.assertEqual(
+            gate.evaluate(profile(), HostileDict(user_id="viewer"), now=1),
+            (False, "invalid_context"),
+        )
+        self.assertEqual(gate.evaluate(profile(), {}, now=1), (True, "accepted"))
+
     def test_permission_policy_fails_closed_without_resolver(self):
         gate = DispatchGate()
         p = profile(permission="moderator")
