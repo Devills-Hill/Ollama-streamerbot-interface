@@ -431,6 +431,13 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(result["jobs"], [])
         self.assertEqual(result["fake_outputs"], [])
 
+    def test_runtime_replay_rejects_events_outside_fake_adapter_account_scope(self):
+        mismatched = runtime_chat_event()
+        mismatched["account_id"] = "another-account"
+        with self.assertRaisesRegex(ValueError, "rejected by the runtime event queue"):
+            execute_runtime_event_fixture(fixture([mismatched]), [])
+
+
     def test_runtime_replay_emergency_stop_blocks_chat_delivery(self):
         definition = executable_action()
         definition["triggers"] = [{
