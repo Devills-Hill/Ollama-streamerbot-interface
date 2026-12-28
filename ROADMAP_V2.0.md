@@ -1,3 +1,10 @@
+## 2026-12-28 — Add searchable dispatch history pages
+
+- Added current-page search across dispatch-history timestamps, outcome labels and event fingerprints.
+- Added live visible/total match counts and a one-click Clear search control.
+- Search safely handles missing timestamps and fingerprints; the existing server-side outcome filter and pagination remain authoritative.
+- Updated dashboard script cache key. No browser tests executed.
+
 ## 2026-12-28 — Make full redemption exports all-or-nothing
 
 - Full queue CSV export now captures broadcaster, reward, status and load generation and checks them around every page request.
