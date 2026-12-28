@@ -5735,3 +5735,8 @@
 ### Native Twitch bot reconnect availability
 - The bot-account status refresh no longer disables its Connect button when an existing grant is reported. The native action stays available so operators can explicitly reauthorize/repair a grant; status text still reports the current connection.
 - Browser verification was not run in this remote GitHub editing session.
+
+
+### Native Twitch bot consent reauthorization
+- The bot-account browser OAuth start now includes Twitch's `force_verify=true` parameter so reconnecting does not silently reuse a previously approved grant; broadcaster and moderator authorization flows retain their existing prompt behavior.
+- Added focused coverage for the authorization URL option. Tests and live Twitch consent verification were not run in this remote GitHub editing session.
