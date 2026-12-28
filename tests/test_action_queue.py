@@ -10,6 +10,39 @@ from action_queue import (
 from action_invocation_journal import UnavailableActionInvocationJournal
 
 
+    def test_completion_outcome_is_fenced_before_cancel_can_be_accepted(self):
+        class BlockingJournal:
+            def __init__(self):
+                self.terminal_entered = threading.Event()
+                self.release_terminal = threading.Event()
+            def record(self, job_id, action_id, queue_id, status):
+                if status == "completed":
+                    self.terminal_entered.set()
+                    if not self.release_terminal.wait(2):
+                        raise TimeoutError("test did not release terminal journal")
+
+        journal = BlockingJournal()
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1,
+                                         invocation_journal=journal)
+        try:
+            job_id = scheduler.submit("terminal-fence", lambda _cancel: "done")
+            self.assertTrue(journal.terminal_entered.wait(1))
+            self.assertFalse(scheduler.cancel(job_id))
+            visible = next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)
+            self.assertEqual(visible["status"], "finalizing")
+            journal.release_terminal.set()
+            deadline = time.monotonic() + 1
+            while time.monotonic() < deadline:
+                visible = next(item for item in scheduler.snapshot(include_completed=True)["jobs"]
+                               if item["id"] == job_id)
+                if visible["status"] == "completed":
+                    break
+                time.sleep(0.01)
+            self.assertEqual(visible["status"], "completed")
+        finally:
+            journal.release_terminal.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
 class ActionQueueSchedulerTests(unittest.TestCase):
     def setUp(self):
         self.scheduler = ActionQueueScheduler(default_capacity=4, default_workers=1)

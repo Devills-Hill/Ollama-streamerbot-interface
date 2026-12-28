@@ -1,3 +1,6 @@
+### Atomic Action terminal-outcome fencing
+- Worker terminal-outcome selection now occurs in the same scheduler critical section that marks the job `finalizing`. This closes the interval where a completed result could be selected, then a late cancellation accepted before the finalization fence. Added a journal-blocking regression verifying cancellation is rejected after the terminal outcome is fenced; test not executed.
+
 ### Durable idempotency key canonicalization
 - The invocation journal now enforces the queue's canonical bounded UTF-8 idempotency-key contract when writing, loading and looking up records, including external archive validation. Added focused rejection and Unicode round-trip regressions; tests not executed.
 

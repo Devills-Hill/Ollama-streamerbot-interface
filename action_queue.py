@@ -408,6 +408,7 @@ class ActionQueueScheduler:
                     if selected is None:
                         self._condition.wait()
             queue, job = selected
+            execution_status = None
             try:
                 if self._invocation_journal is not None:
                     # A failed durable start transition must prevent all side effects.
@@ -424,30 +425,24 @@ class ActionQueueScheduler:
                     job.result = job.runner(job.cancellation)
                     result_status = getattr(job.result, "status", None)
                     execution_status = getattr(result_status, "value", result_status)
-                    with self._condition:
-                        if job.cancellation.is_set():
-                            terminal_status = "cancelled"
-                        elif execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
-                            terminal_status = execution_status
-                        else:
-                            terminal_status = "completed"
-                else:
-                    terminal_status = "cancelled"
             except BaseException:
                 # Isolate failures raised by trusted runners, including process-control
                 # exceptions, so one invocation cannot strand later queue work.
-                with self._condition:
-                    terminal_status = "cancelled" if job.cancellation.is_set() else "failed"
-            if terminal_status != "completed" and terminal_status != "cancelled":
-                terminal_error = "Action execution did not complete successfully."
-            elif terminal_status == "completed":
-                terminal_error = None
-            else:
-                terminal_error = None
-            # Reserve the terminal boundary before journal I/O. A concurrent cancel
-            # must not race a durable "completed" record and then rewrite memory to
-            # "cancelled" after that record has already been persisted.
+                execution_status = "failed"
+            # Select the terminal outcome and reserve the finalizing state in one
+            # critical section. Otherwise cancel() can acknowledge cancellation in
+            # the gap after a completed outcome was selected but before it is fenced.
             with self._condition:
+                if job.cancellation.is_set():
+                    terminal_status = "cancelled"
+                elif execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
+                    terminal_status = execution_status
+                else:
+                    terminal_status = "completed"
+                terminal_error = (
+                    "Action execution did not complete successfully."
+                    if terminal_status not in {"completed", "cancelled"} else None
+                )
                 job.status = "finalizing"
                 job.error = terminal_error
             if self._invocation_journal is not None:
