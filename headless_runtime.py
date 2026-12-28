@@ -175,6 +175,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         file_watcher_registry: FileWatcherRegistry | None = None,
         action_execution_history: ActionExecutionHistoryStore | None = None,
         moderation_audit: ModerationAuditStore | None = None,
+        command_redeem_roll_store: EventRollStore | None = None,
     ) -> None:
         self.settings_provider = settings_provider
         self.obs_config_provider = obs_config_provider
@@ -191,9 +192,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("Command/redeem profile store must be a ProfileStore.")
         self.command_redeem_profile_store = command_redeem_profile_store or ProfileStore(
             self.data_dir / "command_redeem_profiles.json")
+        if command_redeem_roll_store is not None and not isinstance(command_redeem_roll_store, EventRollStore):
+            raise ValueError("Command/redeem roll store must be an EventRollStore.")
+        self.command_redeem_roll_store = command_redeem_roll_store or EventRollStore(
+            self.data_dir / "command_redeem_event_rolls.json")
         self.command_redeem_history = CommandRedeemHistoryStore(self.data_dir / "command_redeem_history.json")
         self.command_redeem_dispatch = NativeDispatchService(
-            roll_store=EventRollStore(self.data_dir / "command_redeem_event_rolls.json"),
+            roll_store=self.command_redeem_roll_store,
             history_store=self.command_redeem_history,
             dedupe_store=DurableDispatchDedupeStore(self.data_dir / "command_redeem_dedupe.json"),
         )
