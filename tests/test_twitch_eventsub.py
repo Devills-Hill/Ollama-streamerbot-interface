@@ -4552,7 +4552,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             path = Path(directory) / "eventsub-history.json"
             path.write_bytes(b"x" * 70000)
             client = self.make_client(history_path=path)
-            original_open = Path.open
+            original_fdopen = os.fdopen
             observed = []
             class LimitedReader:
                 def __init__(self, stream):
@@ -4564,13 +4564,27 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 def read(self, size=-1):
                     observed.append(size)
                     return self.stream.read(size)
-            def tracked_open(target, *args, **kwargs):
-                stream = original_open(target, *args, **kwargs)
-                return LimitedReader(stream) if target == path else stream
-            with patch.object(Path, "open", tracked_open):
+            def tracked_fdopen(descriptor, *args, **kwargs):
+                stream = original_fdopen(descriptor, *args, **kwargs)
+                return LimitedReader(stream)
+            with patch("twitch_eventsub.os.fdopen", tracked_fdopen):
                 client._load_connection_history()
             self.assertEqual(observed, [65537])
             self.assertEqual(client._connection_history_storage_error, "file_too_large")
+
+    def test_durable_history_rejects_non_regular_file(self):
+        import tempfile
+        from pathlib import Path
+        import os
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("named pipes are not supported")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            os.mkfifo(path)
+            client = self.make_client(history_path=path)
+            client._load_connection_history()
+            self.assertEqual(client._connection_history_storage_status, "degraded")
+            self.assertEqual(client._connection_history_storage_error, "unsafe_file")
 
     def test_durable_history_rejects_excessively_nested_json(self):
         import tempfile
