@@ -50,6 +50,34 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertEqual(snapshot["storage_failures"], 2)
         self.assertTrue(snapshot["storage_pending"])
 
+    def test_terminal_callback_fingerprint_is_written_and_restored(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+
+        delivery_key = "twitch:channel.follow:delivery-durable-terminal"
+        fingerprint = hashlib.sha256(delivery_key.encode("utf-8")).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="123", bot_user_id="456",
+                subscription_client=None, on_event=lambda event: True,
+                history_path=path,
+            )
+            client._remember_notification_delivery(delivery_key, fingerprint)
+            client._notification_rejected = 1
+            client._notification_callback_errors = 1
+            client._persist_connection_history()
+
+            self.assertEqual(client._connection_history_storage_status, "healthy")
+            restarted = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="123", bot_user_id="456",
+                subscription_client=None, on_event=lambda event: True,
+                history_path=path,
+            )
+            self.assertIn(fingerprint, restarted._notification_persisted_fingerprints)
+            self.assertEqual(restarted._connection_history_storage_status, "healthy")
+
     def test_pending_rejections_survive_process_restart(self):
         import hashlib
         import json
