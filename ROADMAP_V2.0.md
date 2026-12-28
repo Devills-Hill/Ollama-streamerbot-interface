@@ -5218,3 +5218,9 @@
 
 - Added the existing `twitch.charity.campaign.get` native subaction to the Actions editor's subaction selector. The provider client, service executor, validation allowlist and execution-local result mapping were already implemented; the UI omission made the capability inaccessible to users creating or editing workflows.
 - No backend behavior or OAuth handling changed. UI/browser tests were not run in this remote GitHub editing session.
+
+
+## 2026-12-28 — Persist recent Twitch channel lookups
+
+- Added `twitch.channel.recent_followers` and `twitch.channel.recent_subscribers` to the native Action-definition allowlist. Both lookups were already present in the Actions editor and registered by the execution service, but validation rejected saved workflows using them.
+- Added focused definition-persistence regression coverage for both subactions. Tests added; not executed in this remote GitHub editing session.
