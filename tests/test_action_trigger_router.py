@@ -9016,6 +9016,35 @@ class NativeAutoModActionContextValidationTests(unittest.TestCase):
                 self.assertNotIn("automodStatus", arguments)
 
 
+class NativeAutoModHeldTimestampTests(unittest.TestCase):
+    def test_only_valid_timezone_aware_rfc3339_held_at_is_exposed(self):
+        router = NativeActionTriggerRouter()
+        for held_at, expected in (
+            ("2026-12-28T12:00:00Z", True),
+            ("2026-12-28T12:00:00.123+01:00", True),
+            ("2026-99-28T12:00:00Z", False),
+            ("2026-12-28T12:00:00", False),
+            ("not-a-timestamp", False),
+        ):
+            with self.subTest(held_at=held_at):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="automod.message.hold", channel_id="100",
+                    actor_id="200", occurred_at="2026-12-28T12:00:00Z",
+                    delivery_id="automod-held-time",
+                    data={
+                        "broadcaster_user_id": "100", "user_id": "200",
+                        "held_at": held_at,
+                    },
+                )
+                matches = router.route(event, [
+                    action("automod-hold", "twitch.automod.message.hold"),
+                ])
+                self.assertEqual(len(matches), 1)
+                arguments = matches[0][1].arguments.snapshot()
+                self.assertEqual("automodHeldAt" in arguments, expected)
+
+
 class CanonicalEventMetadataContextTests(unittest.TestCase):
     def test_native_twitch_trigger_context_exposes_canonical_metadata(self):
         router = NativeActionTriggerRouter()
