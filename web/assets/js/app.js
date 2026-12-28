@@ -7084,11 +7084,11 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   const renderSteps=(items,depth=0)=>{
    let draggedIndex=null;
    items.forEach((step,index)=>{
-    const row=make("div");row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
+    const row=make("div");row.className="native-subaction-row";row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
     if(step.type==="comment"&&typeof step.config.color==="string"&&/^#[0-9a-f]{6}$/i.test(step.config.color))row.style.borderLeft="4px solid "+step.config.color;
     const selectStep=make("input");selectStep.type="checkbox";selectStep.checked=state.selectedSubactionIds.has(step.id);selectStep.setAttribute("aria-label","Select sub-action "+(step.name||step.id));selectStep.addEventListener("change",()=>toggleBulkSelection("subaction",step.id,selectStep.checked));const selectStepLabel=make("label","Select for bulk actions ");selectStepLabel.prepend(selectStep);row.append(selectStepLabel);
-    const dragHandle=make("strong","↕ "+(index+1)+". "+step.type+" — "+(step.name||step.id));
-    dragHandle.draggable=true;dragHandle.tabIndex=0;dragHandle.setAttribute("role","button");dragHandle.setAttribute("aria-label","Drag to reorder "+(step.name||step.type));dragHandle.title="Drag this handle to reorder within this group. Keyboard users can use the move buttons.";
+    const dragHandle=make("strong","↕ "+(index+1)+". "+step.type+" — "+(step.name||step.id));dragHandle.className="native-subaction-heading";
+    dragHandle.draggable=true;dragHandle.tabIndex=0;dragHandle.setAttribute("role","button");dragHandle.setAttribute("aria-label","Drag to reorder "+(step.name||step.type));dragHandle.title="Drag this handle to reorder within this group. Keyboard users can use the move buttons.";dragHandle.setAttribute("aria-roledescription","Reorderable sub-action");
     dragHandle.addEventListener("dragstart",event=>{draggedIndex=index;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",String(index));});
     dragHandle.addEventListener("dragend",()=>{draggedIndex=null});
     row.addEventListener("dragover",event=>{if(draggedIndex!==null){event.preventDefault();event.dataTransfer.dropEffect="move"}});
