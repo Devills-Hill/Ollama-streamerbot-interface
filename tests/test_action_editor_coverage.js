@@ -160,3 +160,18 @@ test("adding a sub-action moves keyboard focus to the newly rendered step", () =
   assert.ok(handler.includes('node.dataset.stepId===added.id'), "focus must target the newly added step, not an existing row");
   assert.ok(handler.includes("heading?.focus()"), "the new step heading must receive focus");
 });
+
+test("duplicating a trigger moves keyboard focus to the new trigger", () => {
+  const triggerStart = dashboard.indexOf("a.triggers.forEach((trigger,index)=>");
+  const triggerEnd = dashboard.indexOf("const renderSteps=", triggerStart);
+  const triggerEditor = triggerStart >= 0 && triggerEnd > triggerStart
+    ? dashboard.slice(triggerStart, triggerEnd)
+    : "";
+  assert.notEqual(triggerEditor, "", "trigger editor block must be discoverable");
+  assert.ok(triggerEditor.includes("heading.dataset.triggerId=trigger.id"),
+    "trigger headings must expose their stable identity for focus restoration");
+  assert.ok(triggerEditor.includes("target?.focus()"),
+    "duplicating a trigger must focus the newly inserted trigger heading");
+  assert.ok(triggerEditor.includes("copy.id"),
+    "focus restoration must target the duplicated trigger, not the original");
+});
