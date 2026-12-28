@@ -2662,7 +2662,7 @@ class NativeTwitchEventTriggerSchemaTests(unittest.TestCase):
             ("channel.goal", {"event_types": ["begin", "progress"], "goal_type": "follower",
              "minimum_amount": 10, "minimum_progress_percent": 50}),
             ("channel.charity", {"event_types": ["start", "donate"], "currency": "USD",
-             "minimum_amount": 100, "user_id": "123", "user_login": "viewer_1"}),
+             "minimum_amount": 100, "maximum_amount": 500, "user_id": "123", "user_login": "viewer_1"}),
         ]
         for trigger_type, config in cases:
             with self.subTest(trigger_type=trigger_type):
@@ -2680,6 +2680,8 @@ class NativeTwitchEventTriggerSchemaTests(unittest.TestCase):
             ("channel.goal", {"minimum_progress_percent": 101}),
             ("channel.charity", {"currency": "USDX"}),
             ("channel.charity", {"user_login": "not valid"}),
+            ("channel.charity", {"minimum_amount": 500, "maximum_amount": 100}),
+            ("channel.charity", {"maximum_amount": True}),
             ("channel.charity", {"unexpected": True}),
         ]
         for trigger_type, config in cases:
