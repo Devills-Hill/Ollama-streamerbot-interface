@@ -1,3 +1,6 @@
+### Serialize Twitch authorization exchanges with token lifecycle
+- Authorization-code exchange now shares the refresh/revocation lock. A callback can no longer race a refresh-token rotation or recreate a token pair after a concurrent revoke-and-clear has begun. Added a threaded lock regression; test not executed.
+
 ### Validate Twitch OAuth PKCE transactions at consumption
 - OAuth callback transaction consumption now requires the exact persisted schema and a bounded RFC 7636-compatible verifier, and rejects/removes malformed transactions before token exchange. Cross-session callbacks still leave the rightful session's transaction untouched. Added corruption regressions; tests not executed.
 

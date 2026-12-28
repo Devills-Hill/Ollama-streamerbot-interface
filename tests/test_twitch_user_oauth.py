@@ -485,6 +485,45 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             self.client.get_valid_access_token()
         self.assertIsNone(self.client.store.read())
 
+    def test_authorization_exchange_waits_for_revocation_lock(self):
+        import threading
+
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "new-access", "refresh_token": "new-refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=self.validated)
+        started = threading.Event()
+        finished = threading.Event()
+        errors = []
+
+        def exchange():
+            started.set()
+            try:
+                self.client.exchange_code(
+                    code="authorization-code",
+                    redirect_uri="http://localhost/callback",
+                    verifier="v" * 64,
+                )
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                finished.set()
+
+        self.client._refresh_lock.acquire()
+        worker = threading.Thread(target=exchange)
+        try:
+            worker.start()
+            self.assertTrue(started.wait(timeout=1))
+            self.assertFalse(finished.wait(timeout=0.05))
+            self.assertFalse(self.session.post.called)
+        finally:
+            self.client._refresh_lock.release()
+        worker.join(timeout=2)
+        self.assertTrue(finished.is_set())
+        self.assertEqual(errors, [])
+        self.assertEqual(self.client.store.read()["access_token"], "new-access")
+
     def test_revoke_waits_for_refresh_and_uses_rotated_access_token(self):
         import threading
 

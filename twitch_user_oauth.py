@@ -345,6 +345,16 @@ class TwitchUserOAuthClient:
         return AUTHORIZE_URL + "?" + query
 
     def exchange_code(self, *, code: str, redirect_uri: str, verifier: str) -> dict[str, Any]:
+        # Authorization callbacks also replace the shared rotating token pair.
+        # Serialize them with refresh/revocation so an in-flight exchange cannot
+        # resurrect credentials after a user has explicitly disconnected.
+        with self._refresh_lock:
+            return self._exchange_code_locked(
+                code=code, redirect_uri=redirect_uri, verifier=verifier,
+            )
+
+    def _exchange_code_locked(self, *, code: str, redirect_uri: str,
+                              verifier: str) -> dict[str, Any]:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise TwitchUserOAuthError("Twitch application credentials are not configured.")
