@@ -1,3 +1,8 @@
+## 2026-12-28 — Validate normalized Twitch event type before routing
+
+- The native command/redeem service now rejects non-string normalized EventSub event types before dispatch-type set membership. Malformed list/dict values return `invalid_normalized_event` instead of raising `TypeError`.
+- Added a routing regression and moved the persistence-diagnostics regressions inside the unittest class so test discovery executes them. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Fail closed on malformed dispatch persistence diagnostics
 
 - Persistence readiness diagnostics now type-check the history status before set membership. Malformed list/dict values produce the stable unavailable warning rather than raising TypeError in dashboard/health reporting.
