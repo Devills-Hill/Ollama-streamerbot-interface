@@ -1488,6 +1488,8 @@ class NativeActionTriggerRouter:
             if "first_message" in config:
                 expected_first_message = config["first_message"]
                 actual_first_message = event.data.get("first_message")
+                if actual_first_message is None:
+                    actual_first_message = event.data.get("chatter_is_first_time")
                 if (not isinstance(expected_first_message, bool)
                         or not isinstance(actual_first_message, bool)
                         or actual_first_message is not expected_first_message):
@@ -3491,7 +3493,9 @@ class NativeActionTriggerRouter:
                         "rawInput": event.data.get("message"),
                         "role": role,
                         "color": event.data.get("color"),
-                        "firstMessage": event.data.get("first_message"),
+                        "firstMessage": event.data.get(
+                            "first_message", event.data.get("chatter_is_first_time")
+                        ),
                         "bits": event.data.get("bits"),
                     }
                     action_arguments.update({
