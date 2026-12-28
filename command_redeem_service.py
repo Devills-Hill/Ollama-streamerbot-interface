@@ -11,6 +11,7 @@ import math
 import re
 import threading
 import time
+from datetime import datetime
 from typing import Any, Callable
 
 from command_redeem_profiles import EventRollStore, validate_profile
@@ -757,6 +758,17 @@ class NativeDispatchService:
                     or any(ord(char) < 32 or ord(char) == 127
                            or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
                 return False, error
+        if redeemed_at:
+            try:
+                parsed_redeemed_at = datetime.fromisoformat(
+                    redeemed_at[:-1] + "+00:00"
+                    if redeemed_at.endswith(("Z", "z")) else redeemed_at
+                )
+            except ValueError:
+                return False, "invalid_redemption_timestamp"
+            if (parsed_redeemed_at.tzinfo is None
+                    or parsed_redeemed_at.utcoffset() is None):
+                return False, "invalid_redemption_timestamp"
 
         # Construct a fresh allowlisted context instead of copying provider
         # metadata. Tokens, raw payloads and adapter diagnostics must never
