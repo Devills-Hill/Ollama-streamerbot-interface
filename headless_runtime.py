@@ -168,6 +168,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         on_log: Callable[[str], None] | None = None,
         obs_config_provider: Callable[[], dict[str, Any]] | None = None,
         invocation_journal: Any | None = None,
+        membership_group_store: MembershipGroupStore | None = None,
+        sub_counter_store: SubCounterStore | None = None,
     ) -> None:
         self.settings_provider = settings_provider
         self.obs_config_provider = obs_config_provider
@@ -193,8 +195,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.action_files_root = self.data_dir / "action-files"
         self.action_files_root.mkdir(parents=True, exist_ok=True)
         self.moderation_audit = ModerationAuditStore(self.data_dir / "moderation_audit.json")
-        self.membership_group_store = MembershipGroupStore(self.data_dir / "membership_groups.json")
-        self.sub_counter_store = SubCounterStore(self.data_dir / "sub_counters.json")
+        self.membership_group_store = membership_group_store or MembershipGroupStore(self.data_dir / "membership_groups.json")
+        self.sub_counter_store = sub_counter_store or SubCounterStore(self.data_dir / "sub_counters.json")
         self.action_global_variable_store = GlobalVariableStore(self.data_dir / "action-global-variables" / "globals.json")
         self.native_action_service = NativeActionService(
             self.action_definition_store, self.action_execution_history,
