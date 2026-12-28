@@ -7015,6 +7015,17 @@ class TwitchGoalEventSubTests(unittest.TestCase):
         self.assertEqual(event.event_type,"channel.goal.progress")
         self.assertEqual(event.data["current_amount"],75)
 
+    def test_active_goal_rejects_end_timestamp(self):
+        from twitch_eventsub import normalize_goal_notification, TwitchEventSubError
+        frame = self.goal_frame("channel.goal.begin")
+        frame["payload"]["event"]["ended_at"] = "2026-12-27T00:10:00Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_goal_notification(frame, broadcaster_user_id="123")
+        frame = self.goal_frame("channel.goal.progress")
+        frame["payload"]["event"]["ended_at"] = "2026-12-27T00:10:00Z"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_goal_notification(frame, broadcaster_user_id="123")
+
     def test_goal_end_requires_end_timestamp(self):
         from twitch_eventsub import normalize_goal_notification, TwitchEventSubError
         frame=self.goal_frame("channel.goal.end")
