@@ -4385,18 +4385,26 @@ class TwitchEventSubWebSocketClient:
         if event_type is not None and type(event_type) is not str:
             return {"scheduled": 0, "reason": "invalid_event_type"}
         wake_worker = False
+        # The injected clock is host code. Snapshot session ownership first,
+        # call it without holding the status lock, then revalidate before any
+        # retry state is changed.
         with self._status_lock:
             session_id = self._session_id
             session_generation = self._session_generation
             if self._stop.is_set() or not session_id or not self._thread or not self._session_ready:
                 return {"scheduled": 0, "reason": "session_not_ready"}
-            try:
-                now = self._clock()
-                if (isinstance(now, bool) or not isinstance(now, (int, float))
-                        or not math.isfinite(now)):
-                    raise ValueError("invalid monotonic clock value")
-            except Exception:
-                return {"scheduled": 0, "reason": "clock_unavailable"}
+        try:
+            now = self._clock()
+            if (isinstance(now, bool) or not isinstance(now, (int, float))
+                    or not math.isfinite(now)):
+                raise ValueError("invalid monotonic clock value")
+        except Exception:
+            return {"scheduled": 0, "reason": "clock_unavailable"}
+        with self._status_lock:
+            if (self._stop.is_set() or session_id != self._session_id
+                    or session_generation != self._session_generation
+                    or not self._thread or not self._session_ready):
+                return {"scheduled": 0, "reason": "session_changed"}
             if required_chat:
                 if family is not None or event_type is not None:
                     return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
