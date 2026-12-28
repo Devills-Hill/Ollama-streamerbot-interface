@@ -17,7 +17,7 @@ MAX_VARIABLE_SCOPE_DEPTH = 12
 MAX_CONTEXT_BYTES = 32_768
 MAX_VARIABLE_NAME = 64
 MAX_INTERPOLATION_LENGTH = 16_384
-_TOKEN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_.-]{0,63})\}")
+_TOKEN = re.compile(r"\$\{([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})\}")
 
 
 @dataclass(frozen=True)
