@@ -4626,3 +4626,9 @@
 - Added a collapsible, searchable Core reference browser beside the executable sub-action palette. It loads the authenticated catalogue API on demand, debounces searches, ignores stale responses, validates the reference-only response contract, and presents results without any add/execute affordance.
 - Corrected API result totals to report the filtered match count and enforce a 1–200 response limit.
 - Added dashboard source-contract regression coverage. Tests added, not executed in this remote GitHub editing session.
+
+
+## 2026-12-28 — Batch large offline runtime replay fixtures
+
+- Offline runtime replay now admits fixture events in bounded batches and waits for semantic event consumption between batches, allowing valid fixtures up to the parser's 500-event limit without spuriously overflowing the runtime's 320-slot intake.
+- Added a 400-event slow-consumer regression asserting complete admission/handling and zero drops. Tests added, not executed in this remote GitHub editing session.
