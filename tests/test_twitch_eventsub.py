@@ -6911,6 +6911,17 @@ class TwitchPollEventSubTests(unittest.TestCase):
             "2026-12-27T00:01:00Z",
         )
 
+    def test_active_poll_rejects_end_details(self):
+        from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
+        for event_type in ("channel.poll.begin", "channel.poll.progress"):
+            for field, value in (("ended_at", "2026-12-27T00:05:00Z"),
+                                 ("winning_vote_id", "a")):
+                frame = self.poll_frame(event_type)
+                frame["payload"]["event"][field] = value
+                with self.subTest(event_type=event_type, field=field):
+                    with self.assertRaises(TwitchEventSubError):
+                        normalize_poll_notification(frame, broadcaster_user_id="123")
+
     def test_poll_end_requires_valid_winner_and_end_timestamp(self):
         from twitch_eventsub import normalize_poll_notification, TwitchEventSubError
         frame=self.poll_frame("channel.poll.end")
