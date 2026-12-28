@@ -2634,6 +2634,21 @@ al(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertTrue(context.lookup("keep").found)
 
+    def test_core_argument_to_variable_copies_values_and_clears_missing_target(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"payload": {"nested": [1, 2]}})
+        context.variables.set("destination", "stale")
+        result = ActionExecutionEngine(registry).execute(action([
+            step("copy", "core.arguments.to-variable", {"name": "payload", "variable_name": "destination"}),
+            step("missing", "core.arguments.to-variable", {"name": "absent", "variable_name": "destination"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("destination").value, "")
+        self.assertEqual(context.lookup("last_result").value, {
+            "name": "absent", "variable_name": "destination", "found": False, "value": None,
+        })
+
     def test_core_argument_get_type_distinguishes_json_values_and_missing(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
