@@ -3944,3 +3944,8 @@
 
 - Native dispatch now rejects disabled command/redeem profiles at the final admission boundary, including direct submissions and native Twitch event paths. This prevents a disabled profile from executing even if an upstream resolver or caller supplies it.
 - Added regression coverage for disabled Twitch chat-command and reward profiles; tests added, not executed in the remote-only workflow.
+
+## 2026-12-28 — Require plain records at native dispatch admission
+
+- The final dispatch boundary now accepts only exact built-in dictionaries for profiles and event contexts. Custom mapping subclasses are rejected before their overridden methods can execute, covering direct callers as well as provider paths.
+- Added regression coverage for hostile profile/context mapping subclasses; tests added, not executed in the remote-only workflow.
