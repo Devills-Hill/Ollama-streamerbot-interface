@@ -1,3 +1,9 @@
+## 2026-12-28 — Verify full Twitch reward settings after uncertain writes
+
+- Reward create/update acknowledgement recovery now compares the complete requested Twitch reward configuration, including per-stream/per-user limits, global cooldown, enabled/input/queue settings, background color and pause state.
+- A title/cost/prompt match alone can no longer be treated as confirmation of an update that may have omitted other requested settings. Ambiguous results remain explicitly unconfirmed.
+- Updated the dashboard script cache key. Focused browser tests not available in this repository context; syntax/runtime verification not executed.
+
 ## 2026-12-28 — Add normalized Twitch redemption status helpers
 
 - Reward redemption Actions now expose normalized status text, explicit `redemptionIsUnfulfilled`/`redemptionIsFulfilled`/`redemptionIsCanceled` booleans and `redemptionStatusIsTerminal`.
