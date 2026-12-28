@@ -99,6 +99,28 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["command_resource_id"], "twitch:12345:command:hello")
         self.assertEqual(received[0].context["message_id"], "chat-message-1")
 
+    def test_normalized_twitch_chat_rejects_malformed_message_id_before_queueing(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello")
+        base = {
+            "broadcaster_user_id": "12345", "message": "!hello",
+            "user_id": "23456", "user_name": "Viewer",
+            "user_login": "viewer", "roles": [],
+        }
+        for invalid_id in ("bad\nidentity", "x" * 257, 12345):
+            with self.subTest(message_id=repr(invalid_id)):
+                event = SimpleNamespace(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.chat.message", channel_id="12345",
+                    account_id="12345", delivery_id="delivery-" + str(len(service.queue._items)),
+                    data={**base, "message_id": invalid_id},
+                )
+                self.assertEqual(
+                    service.submit_normalized_twitch_event(event, [profile]),
+                    (False, "invalid_message_identity"),
+                )
+                self.assertEqual(service.queue.size, 0)
+
     def test_normalized_chat_and_reward_events_require_explicit_account_identity(self):
         profile = valid_profile(id="twitch:12345:command:hello")
         for event_type in ("channel.chat.message", "channel.reward_redemption",
