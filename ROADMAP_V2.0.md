@@ -2920,3 +2920,9 @@
 
 - Wired the dashboard-owned event-roll store into the headless dispatch service so dashboard roll inspection and live command/redeem dispatch use the same in-memory state.
 - Added a focused store-identity regression. Test added, not executed.
+
+
+## 2026-12-28 — Register missing Core numeric executors
+
+- Registered the existing Negate and Square Root implementations in the Core executor allowlist. Both operations were already accepted by action validation and had regression tests, but were absent from the runtime registry, causing valid workflows to fail as unsupported.
+- Existing focused execution and registry tests cover successful and invalid inputs. Tests not executed.
