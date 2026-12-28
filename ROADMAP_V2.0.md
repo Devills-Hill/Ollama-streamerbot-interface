@@ -5165,3 +5165,5 @@
 - Runtime startup repair: implemented the missing `core.variables.get-or-default` executor referenced by the native action registry; host rebuild verification is pending.
 
 - Bits badge-tier notices now expose the validated threshold as `bitsBadgeTier`, with regression coverage for valid and invalid values.
+
+- Runtime startup follow-up: moved the variable get-or-default executor definition ahead of its registration so the nested function is bound before use; awaiting host rebuild confirmation.
