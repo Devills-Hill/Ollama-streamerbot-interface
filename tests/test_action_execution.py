@@ -3254,3 +3254,34 @@ class FatalProgressObserverIsolationTests(unittest.TestCase):
         )
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(calls, ["executed"])
+
+
+class WhileIterationLimitComparisonRegressionTests(unittest.TestCase):
+    def test_iteration_limit_recheck_honors_ignore_case(self):
+        definition = action([{
+            "id": "loop", "type": "logic.while", "enabled": True,
+            "config": {"source": "variable", "name": "mode", "operator": "equals",
+                       "value": "a", "ignore_case": True, "max_iterations": 1},
+            "children": [step("noop", "noop")],
+        }])
+        registry = SubActionExecutorRegistry()
+        registry.register("noop", lambda config, context, cancel: None)
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"mode": "A"})
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(result.error, "While iteration limit exceeded.")
+
+    def test_iteration_limit_recheck_does_not_ignore_strict_value_types(self):
+        definition = action([{
+            "id": "loop", "type": "logic.while", "enabled": True,
+            "config": {"source": "variable", "name": "value", "operator": "equals",
+                       "value": True, "max_iterations": 1},
+            "children": [step("noop", "noop")],
+        }])
+        registry = SubActionExecutorRegistry()
+        registry.register("noop", lambda config, context, cancel: None)
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"value": 1})
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
