@@ -2745,6 +2745,30 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
         self.assertFalse(runtime.snapshot()["stream_live"])
 
+    def test_native_twitch_stream_lifecycle_rejects_mismatched_broadcaster_metadata(self):
+        runtime = self.make_runtime()
+        event = {
+            "source": "Twitch", "type": "StreamOnline",
+            "data": {"meta": {"provider": "twitch", "channel_id": "123", "account_id": "999"}},
+        }
+        runtime._handle_event(event, runtime.session_generation)
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+        runtime.native_action_service.shutdown()
+
+    def test_native_twitch_stream_lifecycle_rejects_adapter_for_other_channel(self):
+        runtime = self.make_runtime()
+        runtime.native_twitch_adapter = Mock()
+        runtime.native_twitch_adapter.identity.account_id = "999"
+        event = {
+            "source": "Twitch", "type": "StreamOnline",
+            "data": {"meta": {"provider": "twitch", "channel_id": "123", "account_id": "123"}},
+        }
+        runtime._handle_event(event, runtime.session_generation)
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+        runtime.native_action_service.shutdown()
+
     def test_stream_state_transitions_only_on_stream_lifecycle_events(self):
         runtime = self.make_runtime()
         runtime._handle_event({"source": "Twitch", "type": "StreamOnline", "data": {}}, 0)
