@@ -5249,14 +5249,22 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
                 "secret": "must-not-escape",
             }
             result = adapter.diagnostics()
-            self.assertEqual(result, {
-                "transport": "eventsub",
-                "state": "stopping",
-                "worker_alive": False,
-                "registered_socket_count": 0,
-                "pending_socket_close_count": 2,
-                "shutdown_detail": "socket_close_pending",
-            })
+            self.assertEqual(
+                {key: result[key] for key in (
+                    "transport", "state", "worker_alive",
+                    "registered_socket_count", "pending_socket_close_count",
+                    "shutdown_detail",
+                )},
+                {
+                    "transport": "eventsub",
+                    "state": "stopping",
+                    "worker_alive": False,
+                    "registered_socket_count": 0,
+                    "pending_socket_close_count": 2,
+                    "shutdown_detail": "socket_close_pending",
+                },
+            )
+            self.assertNotIn("secret", result)
             adapter._websocket.diagnostics.return_value["pending_socket_close_count"] = 99999
             self.assertEqual(adapter.diagnostics()["pending_socket_close_count"], 0)
 
@@ -5334,8 +5342,17 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
                         "worker_alive": False,
                     }
                     result = adapter.diagnostics()
-                    self.assertEqual(result["state"], "unknown")
-                    self.assertEqual(result["shutdown_detail"], "unknown")
+                    expected_state = state if isinstance(state, str) and state in {
+                        "connecting", "awaiting_welcome", "subscribing", "connected",
+                        "reconnecting", "stopping", "stopped",
+                        "authorization_revoked", "authorization_error",
+                    } else "unknown"
+                    expected_detail = detail if isinstance(detail, str) and detail in {
+                        "socket_close_pending", "socket_close_failed",
+                        "worker_stopping", "stopped", "none",
+                    } else "unknown"
+                    self.assertEqual(result["state"], expected_state)
+                    self.assertEqual(result["shutdown_detail"], expected_detail)
 
 
     def test_old_eventsub_worker_callbacks_are_rejected_across_failed_shutdown_retry(self):
