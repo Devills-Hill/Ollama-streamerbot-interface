@@ -819,6 +819,17 @@ class NativeDispatchService:
                 or any(ord(char) < 32 or ord(char) == 127
                        or 0xD800 <= ord(char) <= 0xDFFF for char in updated_at)):
             return False, "invalid_redemption_update"
+        if updated_at:
+            try:
+                parsed_updated_at = datetime.fromisoformat(
+                    updated_at[:-1] + "+00:00"
+                    if updated_at.endswith(("Z", "z")) else updated_at
+                )
+            except ValueError:
+                return False, "invalid_redemption_update"
+            if (parsed_updated_at.tzinfo is None
+                    or parsed_updated_at.utcoffset() is None):
+                return False, "invalid_redemption_update"
         if type(status) is not str or status not in {"fulfilled", "canceled"}:
             return False, "invalid_redemption_update"
         runtime_generation = context.get("runtime_generation")
