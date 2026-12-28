@@ -4855,3 +4855,10 @@
 - Aggregate `channel.subscription.gift` notifications now reject recipient/subscriber identity aliases because Twitch's batch event reports gift counts and gifter metadata, not individual recipients.
 - This prevents aggregate gift batches from fabricating subscriber attribution; individual recipient attribution remains available only through event types that actually identify the recipient.
 - Added regression coverage for all supported recipient/subscriber alias fields. Tests added, not executed.
+
+
+## 2026-12-28 — Twitch gift participant identity validation
+
+- Runtime normalization now bounds named gift gifter IDs and rejects whitespace/control characters that could corrupt participant identity.
+- Optional gifter login/display-name values are validated when supplied while remaining optional for compatibility with existing normalized event producers.
+- Added malformed ID, login, display-name, and wrong-type regression cases. Tests added, not executed.
