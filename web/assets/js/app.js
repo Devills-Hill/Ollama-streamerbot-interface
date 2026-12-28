@@ -8252,6 +8252,11 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"filteredObject";targetName.setAttribute("aria-label","Destination object variable");
       row.append(make("label","Source object variable"),sourceName,make("label","Property names to exclude array"),keysName,make("label","Store filtered object in"),targetName);
       readStepConfig=()=>({source_name:sourceName.value,keys_name:keysName.value,target_name:targetName.value});
+     }else if(step.type==="core.json.object-values"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON object variable");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"objectValues";targetName.setAttribute("aria-label","Destination values array variable");
+      row.append(make("label","Source object variable"),sourceName,make("label","Store property values in array variable"),targetName);
+      readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
      }else if(step.type==="core.json.object-entries"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON object variable");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"objectEntries";targetName.setAttribute("aria-label","Destination key value pairs array variable");
