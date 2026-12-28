@@ -2515,14 +2515,32 @@ class ActionExecutionEngine:
                         if signal == "continue":
                             continue
                     else:
+                        # The loop exhausted its configured iteration budget.
+                        # Re-evaluate with the exact same comparison semantics as
+                        # the loop body (including ignore_case and strict equality)
+                        # before deciding whether the limit was actually reached.
                         lookup = context.variables.lookup(name) if source == "variable" else context.arguments.lookup(name)
                         if lookup.found:
                             try:
-                                still_true = (lookup.value == expected) if operator == "equals" else (lookup.value != expected) if operator == "not_equals" else (lookup.value < expected) if operator == "less_than" else (lookup.value > expected)
+                                left, right = lookup.value, expected
+                                if ignore_case:
+                                    if not isinstance(left, str) or not isinstance(right, str):
+                                        raise TypeError("Ignore-case comparison requires text.")
+                                    left, right = left.casefold(), right.casefold()
+                                if operator in {"less_than", "greater_than"}:
+                                    if not ((isinstance(left, (int, float)) and not isinstance(left, bool)
+                                             and isinstance(right, (int, float)) and not isinstance(right, bool))
+                                            or (isinstance(left, str) and isinstance(right, str))):
+                                        raise TypeError("While values are not comparable.")
+                                    still_true = left < right if operator == "less_than" else left > right
+                                else:
+                                    equal = type(left) is type(right) and left == right
+                                    still_true = equal if operator == "equals" else not equal
                             except (TypeError, ValueError):
-                                still_true = False
-                            if still_true:
-                                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While iteration limit exceeded."
+                                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While comparison is invalid."
+                            else:
+                                if still_true:
+                                    outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While iteration limit exceeded."
                     if isinstance(frames, list) and frames and frames[-1] is frame:
                         frames.pop()
                 elif step_type == "condition":
