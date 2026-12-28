@@ -7079,7 +7079,10 @@ class TwitchEventSubWebSocketClient:
                 with self._status_lock:
                     self._retry_scheduler_metrics[key] += 1
                     self._retry_scheduler_metrics["last_queue"] = selected_queue
-            next_retry_check = self._clock() + 1.0
+            # Reuse the loop's validated monotonic sample. Recovery callbacks
+            # are host/provider code; another clock call here could trigger
+            # lifecycle changes or strand the worker on a clock exception.
+            next_retry_check = now + 1.0
 
     def _run(self, on_status=None):
         self._worker_context.on_status = on_status or self.on_status
