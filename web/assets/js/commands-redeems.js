@@ -63,7 +63,11 @@ function renderRedemptionReconciliationHealth(snapshot){
    ?" · "+count(item.recovered)+" recovered / "+count(item.checked)+" checked"
    :" · "+count(item.retried)+" retried / "+count(item.pending)+" pending";
   const partial=item.partial===true?" · partial": "";
-  recovery.push(label+" "+reason+progress+partial);
+  const partialLabels={history_window_limited:"history window limited",reward_scan_limited:"reward scan limited",page_limit_reached:"page limit reached",time_budget_exhausted:"time budget exhausted",api_unavailable:"API unavailable"};
+  const partialReasons=Array.isArray(item.partial_reasons)
+   ?item.partial_reasons.filter(code=>Object.prototype.hasOwnProperty.call(partialLabels,code)).map(code=>partialLabels[code]):[];
+  const partialDetail=partialReasons.length?" ("+partialReasons.join(", ")+")":"";
+  recovery.push(label+" "+reason+progress+partial+partialDetail);
  });
  const warning=issues.length?" · attention: "+issues.join(", "):"";
  const recoveryDetail=recovery.length?" · repair: "+recovery.join("; "):"";
