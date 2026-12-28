@@ -50,9 +50,14 @@ class MembershipGroupTests(unittest.TestCase):
 
  def test_temp_descriptor_closes_when_permission_setup_fails(self):
   descriptors=[]
+  calls=[]
   def fail_fchmod(fd,mode):
+   calls.append(fd)
+   if len(calls)==1:
+    return original_fchmod(fd,mode)
    descriptors.append(fd)
    raise OSError("permission setup failed")
+  original_fchmod=os.fchmod
   with patch("membership_groups.os.fchmod",side_effect=fail_fchmod):
    with self.assertRaisesRegex(OSError,"permission setup failed"):
     self.store.add_member("regulars",**self.ident())
