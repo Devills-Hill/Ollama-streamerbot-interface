@@ -491,6 +491,34 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(health["state"], "stopped")
             self.assertIsNone(health["next_run_at"])
 
+    def test_reconciliation_worker_rejects_dict_subclass_results(self):
+        class HostileDict(dict):
+            def get(self, *_args, **_kwargs):
+                raise AssertionError("untrusted dict subclass method invoked")
+
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_reconcile_interval = 60
+            adapter.recover_overflowed_reward_redemptions = lambda: HostileDict(
+                reason="completed", recovered=0,
+            )
+            adapter.retry_pending_eventsub_deliveries = lambda: {
+                "reason": "completed", "pending": 0, "retried": 0,
+            }
+            adapter.reconcile_reward_redemptions = lambda: HostileDict(checked=1)
+            adapter._start_redemption_reconciliation()
+            deadline = time.monotonic() + 2
+            health = adapter.redemption_reconciliation_health()
+            while health["runs_completed"] < 1 and time.monotonic() < deadline:
+                time.sleep(0.01)
+                health = adapter.redemption_reconciliation_health()
+            adapter._stop_redemption_reconciliation()
+            self.assertEqual(health["last_result"]["overflow_recovery"], {
+                "reason": "invalid_recovery_result",
+            })
+            self.assertEqual(health["last_result"]["checked"], "invalid_reconciliation_result")
+            self.assertIn("overflow_recovery", health["last_result"]["recovery_issues"])
+
     def test_reconciliation_worker_exponentially_backs_off_after_failures(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
