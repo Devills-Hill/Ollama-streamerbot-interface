@@ -1720,9 +1720,10 @@ class NativeTwitchProviderAdapter:
                 if type(value) is not dict:
                     return {"reason": "invalid_recovery_result"}
                 reason = value.get("reason")
+                reason_valid = type(reason) is str and len(reason) <= 64
                 normalized = {
-                    "reason": reason if type(reason) is str and len(reason) <= 64
-                    else "invalid_recovery_reason",
+                    "reason": reason if reason_valid else "invalid_recovery_reason",
+                    "invalid_summary": not reason_valid,
                 }
                 count_fields = (
                     ("checked", "recovered", "outside_recovery_window",
@@ -1731,17 +1732,27 @@ class NativeTwitchProviderAdapter:
                     if kind == "overflow_recovery" else ("pending", "retried")
                 )
                 for field in count_fields:
+                    if field not in value:
+                        continue
                     count = plain_count(value.get(field))
-                    if count is not None:
+                    if count is None:
+                        normalized["invalid_summary"] = True
+                    else:
                         normalized[field] = count
                 if kind == "overflow_recovery":
-                    partial = value.get("partial")
-                    if type(partial) is bool:
-                        normalized["partial"] = partial
-                    reasons = value.get("partial_reasons")
-                    if (type(reasons) is list and len(reasons) <= 32
-                            and all(type(item) is str and len(item) <= 64 for item in reasons)):
-                        normalized["partial_reasons"] = list(reasons)
+                    if "partial" in value:
+                        partial = value.get("partial")
+                        if type(partial) is bool:
+                            normalized["partial"] = partial
+                        else:
+                            normalized["invalid_summary"] = True
+                    if "partial_reasons" in value:
+                        reasons = value.get("partial_reasons")
+                        if (type(reasons) is list and len(reasons) <= 32
+                                and all(type(item) is str and len(item) <= 64 for item in reasons)):
+                            normalized["partial_reasons"] = list(reasons)
+                        else:
+                            normalized["invalid_summary"] = True
                 return normalized
 
             try:
@@ -1798,6 +1809,7 @@ class NativeTwitchProviderAdapter:
                     overflow_result.get("reason") if type(overflow_result) is dict else None
                 )
                 if (type(overflow_result) is not dict
+                        or overflow_result.get("invalid_summary") is True
                         or overflow_result.get("partial") is True
                         or type(overflow_reason) is not str
                         or overflow_reason not in {
