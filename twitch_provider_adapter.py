@@ -2048,6 +2048,27 @@ class NativeTwitchProviderAdapter:
                 "pending_admission_limit": count("pending_admission_limit", 64),
                 "pending_admission_overflow": count("pending_admission_overflow"),
                 "pending_admission_overflow_by_type": overflow_by_type,
+                "retry_attempts": count("retry_attempts"),
+                "retry_admitted": count("retry_admitted"),
+                "retry_last_outcome": (
+                    notifications.get("retry_last_outcome")
+                    if notifications.get("retry_last_outcome") in {
+                        "idle", "admitted", "backpressured", "callback_error",
+                    } else "unknown"
+                ),
+                "retry_last_attempt_at": (
+                    round(notifications["retry_last_attempt_at"], 3)
+                    if type(notifications.get("retry_last_attempt_at")) in {int, float}
+                    and math.isfinite(notifications["retry_last_attempt_at"])
+                    and notifications["retry_last_attempt_at"] >= 0 else None
+                ),
+                "retry_last_success_at": (
+                    round(notifications["retry_last_success_at"], 3)
+                    if type(notifications.get("retry_last_success_at")) in {int, float}
+                    and math.isfinite(notifications["retry_last_success_at"])
+                    and notifications["retry_last_success_at"] >= 0 else None
+                ),
+                "pending_admission_batch_size": count("pending_admission_batch_size", 64),
                 "storage_status": (
                     notifications.get("storage_status")
                     if notifications.get("storage_status") in {"ready", "disabled", "degraded"}
