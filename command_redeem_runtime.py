@@ -88,7 +88,10 @@ class DispatchGate:
             return False, "invalid_context", None
         if profile.get("enabled") is not True:
             return False, "disabled", None
-        if profile.get("mode") == "observe_only":
+        mode = profile.get("mode", "observe_only")
+        if type(mode) is not str or mode not in {"ai_prompt", "fixed_template", "built_in", "observe_only"}:
+            return False, "invalid_policy", None
+        if mode == "observe_only":
             return False, "observe_only", None
         permission = profile.get("permission", "everyone")
         if (type(permission) is not str
