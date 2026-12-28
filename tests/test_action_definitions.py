@@ -297,8 +297,16 @@ class ActionDefinitionTests(unittest.TestCase):
         self.assertEqual(normalized["subactions"][0]["config"], {
             "broadcaster_id": "123", "labels": labels,
         })
-        for config in (
+        clear_labels = sample_action()
+        clear_labels["subactions"] = [{
+            "id": "clear-labels", "type": "twitch.channel.set_content_classification_labels",
+            "enabled": True, "config": {"labels": {}},
+        }]
+        self.assertEqual(
+            validate_action_definition(clear_labels)["subactions"][0]["config"],
             {"labels": {}},
+        )
+        for config in (
             {"labels": {"Unknown": True}},
             {"labels": {"Profanity": 1}},
             {"labels": {"Profanity": True}, "extra": 1},
