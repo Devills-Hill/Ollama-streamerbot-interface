@@ -4994,3 +4994,6 @@
 - Native shoutout runtime mapping now bounds participant identity text and viewer counts, rejects unsafe/control characters, and requires a timezone-aware event timestamp.
 - Optional sent-shoutout cooldown timestamps are parsed and must not precede the shoutout start; received-shoutout events continue to reject sent-only metadata.
 - Added regression coverage for malformed/naive timestamps, excessive viewer counts, invalid participant text, and cooldown ordering. Tests added, not executed.
+
+### Runtime bring-up follow-up
+- Removed a duplicated, incomplete Twitch subscription event-filter block in `action_trigger_router.py` that prevented the backend module from importing. Backend rebuild and health confirmation remain pending.
