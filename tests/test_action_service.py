@@ -1454,6 +1454,49 @@ class NativeActionServiceTests(unittest.TestCase):
                 service.scheduler.shutdown()
 
 
+    def test_random_number_rejects_invalid_values_from_injected_sources(self):
+        from action_execution import ExecutionContext
+        class InvalidFloatRandom:
+            def random(self):
+                return float("nan")
+        class InvalidIntegerRandom:
+            def randint(self, low, high):
+                return high + 1
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                float_context = ExecutionContext(
+                    metadata={"_native_action_random": InvalidFloatRandom()},
+                )
+                float_result = service.executors.get("random.number")(
+                    {"mode": "float", "variable": "must_not_be_set"},
+                    float_context, threading.Event(),
+                )
+                self.assertEqual(
+                    float_result.error,
+                    "Random number source returned an invalid float.",
+                )
+                self.assertIsNone(float_context.lookup("must_not_be_set"))
+
+                integer_context = ExecutionContext(
+                    metadata={"_native_action_random": InvalidIntegerRandom()},
+                )
+                integer_result = service.executors.get("random.number")(
+                    {"minimum": 2, "maximum": 5},
+                    integer_context, threading.Event(),
+                )
+                self.assertEqual(
+                    integer_result.error,
+                    "Random number source returned an invalid integer.",
+                )
+                self.assertIsNone(integer_context.lookup("randomNumber"))
+            finally:
+                service.scheduler.shutdown()
+
+
     def test_random_number_publishes_structured_integer_and_float_results(self):
         import random
         from action_execution import ExecutionContext
