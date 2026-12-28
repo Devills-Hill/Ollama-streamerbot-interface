@@ -385,6 +385,22 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                 "updated_at": "2026-12-26T13:05:00+01:00",
             })
 
+    def test_lowercase_utc_suffix_preserves_eventsub_timestamp_ordering(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            common = dict(broadcaster_id="123", redemption_id="r-lower-z",
+                          reward_id="456")
+            self.assertEqual(store.apply_update(
+                **common, status="canceled", delivery_id="lower-z-newer",
+                updated_at="2026-12-26T12:05:00z"), "applied")
+            self.assertEqual(store.apply_update(
+                **common, status="fulfilled", delivery_id="lower-z-older",
+                updated_at="2026-12-26T12:04:00Z"), "stale")
+            self.assertEqual(store.get("123", "r-lower-z"), {
+                "reward_id": "456", "status": "canceled",
+                "updated_at": "2026-12-26T12:05:00z",
+            })
+
     def test_same_status_reconciliation_advances_timestamp_watermark(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
