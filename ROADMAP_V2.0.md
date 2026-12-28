@@ -1,3 +1,7 @@
+### Reject malformed Guest Star event layouts
+- Guest Star settings routing now validates the delivered `group_layout` type before supported-value membership checks, so malformed EventSub payloads fail closed rather than raising `TypeError`.
+- Added regression coverage for list/object payload values. Tests added but not executed in this remote editing session.
+
 ### Validate Guest Star layout filter types
 - Guest Star settings trigger matching now validates `group_layout` is a string before checking its supported values. Malformed list/object filters fail closed instead of raising `TypeError`.
 - Added regression coverage for both malformed shapes. Tests added but not executed in this remote editing session.
