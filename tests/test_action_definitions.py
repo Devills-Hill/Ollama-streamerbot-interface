@@ -242,6 +242,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "payload", "key": "active", "target_name": "hasActive"}},
             {"id": "object-merge", "type": "core.json.object-merge", "enabled": True,
              "config": {"source_name": "base", "overlay_name": "overlay", "target_name": "merged"}},
+            {"id": "object-omit", "type": "core.json.object-omit", "enabled": True,
+             "config": {"source_name": "payload", "keys_name": "excludedKeys", "target_name": "filtered"}},
             {"id": "object-pick", "type": "core.json.object-pick", "enabled": True,
              "config": {"source_name": "payload", "keys_name": "selectedKeys", "target_name": "picked"}},
             {"id": "object-entries", "type": "core.json.object-entries", "enabled": True,
