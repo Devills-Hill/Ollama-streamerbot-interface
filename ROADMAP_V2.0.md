@@ -1,3 +1,8 @@
+## 2026-12-28 — Verify automatic Twitch redemption journal recovery
+
+- Added focused adapter regression coverage proving the periodic reconciliation cycle invokes durable journal retry and reports a degraded state while records remain pending; successful draining remains healthy.
+- Tests were added but not executed in this remote editing session.
+
 ## 2026-12-28 — Automatically retry durable Twitch redemption journal
 
 - Integrated the bounded durable redemption-delivery journal retry into the existing periodic reconciliation worker. Pending records are retried alongside EventSub queue and overflow recovery, without requiring an operator to open the dashboard; unresolved journal entries keep reconciliation health degraded for visibility.
