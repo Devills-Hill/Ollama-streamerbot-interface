@@ -1,3 +1,8 @@
+### Harden Twitch notice metadata handling
+- Dedicated Pay It Forward trigger matching now type-checks incoming `notice_type` before supported-value membership checks.
+- Raid action context now safely normalizes malformed `raid_notice_type` values instead of risking an unhashable-value exception.
+- Added malformed Pay It Forward notice regression cases. Tests added but not executed in this remote editing session.
+
 ### Reject malformed Guest Star event layouts
 - Guest Star settings routing now validates the delivered `group_layout` type before supported-value membership checks, so malformed EventSub payloads fail closed rather than raising `TypeError`.
 - Added regression coverage for list/object payload values. Tests added but not executed in this remote editing session.
