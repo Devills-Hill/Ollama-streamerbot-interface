@@ -1,3 +1,8 @@
+## 2026-12-28 — Support escaped JSON property paths
+
+- Native JSON path operations now accept both existing dot-separated paths and RFC 6901-style slash paths. Slash paths support literal property names containing dots, slashes and tildes (`~1` and `~0` escapes) while preserving existing array-index and copy-on-write behavior.
+- Added runtime regressions covering escaped object keys across get/set/delete and malformed escape rejection. Tests added, not executed in this remote editing session.
+
 ## 2026-12-28 — Validate Native Action loop conditions
 
 - While conditions now validate selector, input name, operator and ignore-case flag before lookup/comparison. Malformed or unhashable configuration values return a structured failure instead of raising during set membership or being interpreted as an implicit argument lookup.
