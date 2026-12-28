@@ -6179,6 +6179,49 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             },
         )
 
+    def test_chat_notification_maps_badges_and_color_to_chatter(self):
+        event = self.make_event(False)
+        event.data.update({
+            "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel",
+            "system_message": "Announcement",
+            "badges": [
+                {"set_id": "subscriber", "id": "12", "info": "12"},
+                {"set_id": "vip", "id": "1", "info": ""},
+            ],
+            "color": "#12aBcF",
+        })
+
+        mapped = normalized_twitch_event_to_runtime(event)
+
+        chatter = mapped["data"]["chatter"]
+        self.assertEqual(chatter["badges"], [
+            {"set_id": "subscriber", "id": "12", "info": "12"},
+            {"set_id": "vip", "id": "1", "info": ""},
+        ])
+        self.assertEqual(chatter["color"], "#12aBcF")
+
+    def test_chat_notification_rejects_malformed_badges_and_color(self):
+        event = self.make_event(False)
+        event.data.update({
+            "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel",
+            "system_message": "Announcement",
+            "badges": [{"set_id": "subscriber", "id": "12", "info": "x" * 257}],
+        })
+        with self.assertRaisesRegex(ValueError, "badge metadata"):
+            normalized_twitch_event_to_runtime(event)
+
+        event = self.make_event(False)
+        event.data.update({
+            "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel",
+            "system_message": "Announcement",
+            "color": "not-a-color",
+        })
+        with self.assertRaisesRegex(ValueError, "chatter color"):
+            normalized_twitch_event_to_runtime(event)
+
     def test_subscription_recipient_and_subscriber_aliases_are_reconciled(self):
         event = self.make_event(
             False,
