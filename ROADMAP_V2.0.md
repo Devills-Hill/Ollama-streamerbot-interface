@@ -1,3 +1,7 @@
+### Allow read-only grants for redemption reconciliation
+- Native redemption reconciliation performs a Helix GET only, so it now requires `channel:read:redemptions` rather than incorrectly requiring both read and manage scopes. Mutation operations continue to enforce their own manage-scope requirements.
+- Added an adapter regression using a broadcaster grant with only the read scope and a successful Helix reconciliation response. Test added; not executed in this remote GitHub editing session.
+
 ### Align redemption recovery ordering regression with privacy-safe results
 - Updated the older recovery-order test to assert the ordered outcome list and verify the raw EventSub delivery ID is absent, matching the already-implemented diagnostics contract.
 - Confirmed the runtime file has no direct recovery-result consumer; the status-store API is consumed through its own recovery workflow. Test updated; not executed in this remote GitHub editing session.
