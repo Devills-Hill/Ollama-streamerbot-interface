@@ -56,17 +56,31 @@ def _runtime_notice_participant(
     event: NormalizedEvent, notice_data: dict, role: str,
 ) -> dict | None:
     """Map a notice recipient/gifter without treating display names as identity."""
-    if role == "gifter" and notice_data.get("gifter_is_anonymous") is True:
+    anonymous_key = f"{role}_is_anonymous"
+    anonymous = notice_data.get(anonymous_key, False)
+    if not isinstance(anonymous, bool):
+        raise ValueError(f"Normalized Twitch {role} identity has an invalid anonymous flag.")
+    if role == "gifter" and anonymous:
         return None
-    user_id = notice_data.get(f"{role}_user_id")
-    if not isinstance(user_id, str) or not user_id.strip():
+    id_key, login_key, name_key = (
+        f"{role}_user_id", f"{role}_user_login", f"{role}_user_name"
+    )
+    user_id = notice_data.get(id_key)
+    login = notice_data.get(login_key)
+    display_name = notice_data.get(name_key)
+    supplied = any(key in notice_data for key in (id_key, login_key, name_key))
+    if user_id is None:
+        if supplied:
+            raise ValueError(f"Normalized Twitch {role} identity is missing its user ID.")
         return None
-    login = notice_data.get(f"{role}_user_login")
-    display_name = notice_data.get(f"{role}_user_name")
-    if login is not None and (not isinstance(login, str) or not login.strip()):
-        login = None
-    if display_name is not None and (not isinstance(display_name, str) or not display_name.strip()):
-        display_name = None
+    if (not isinstance(user_id, str) or not user_id.strip() or len(user_id) > 32
+            or any(ord(char) < 33 or ord(char) == 127 for char in user_id)):
+        raise ValueError(f"Normalized Twitch {role} identity has an invalid user ID.")
+    for key, value in ((login_key, login), (name_key, display_name)):
+        if value is not None and (
+                not isinstance(value, str) or not value.strip() or len(value) > 100
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+            raise ValueError(f"Normalized Twitch {role} identity has an invalid {key}.")
     identity = ViewerIdentity(
         provider="twitch", platform="twitch", account_id=event.account_id or event.channel_id,
         user_id=user_id, login=login, display_name=display_name,
