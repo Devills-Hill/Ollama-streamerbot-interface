@@ -2814,9 +2814,20 @@ class ActionExecutionEngine:
                                 else:
                                     outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                 elif config.get("random", False) is True:
-                    eligible = [child for child in children
-                                if isinstance(child, Mapping) and child.get("enabled", True) is True]
-                    if not eligible:
+                    # Validate every branch before filtering. A malformed enabled
+                    # flag must not silently turn a branch off or hide bad weights.
+                    if any(not isinstance(child, Mapping)
+                           or type(child.get("enabled", True)) is not bool
+                           for child in children):
+                        outcome_status, outcome_error = (
+                            ActionExecutionStatus.FAILED,
+                            "Random group contains an invalid branch definition.",
+                        )
+                    else:
+                        eligible = [child for child in children if child.get("enabled", True)]
+                    if outcome_status is not ActionExecutionStatus.COMPLETED:
+                        pass
+                    elif not eligible:
                         outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
                     else:
                         weights = [child.get("weight", 1) for child in eligible]
@@ -2854,7 +2865,15 @@ class ActionExecutionEngine:
                                         counter, records, depth=depth + 1,
                                     )
                 elif config.get("random", False) is False:
-                    outcome_status, outcome_error = self._run_sequence(
+                    if any(not isinstance(child, Mapping)
+                           or type(child.get("enabled", True)) is not bool
+                           for child in children):
+                        outcome_status, outcome_error = (
+                            ActionExecutionStatus.FAILED,
+                            "Group contains an invalid branch definition.",
+                        )
+                    else:
+                        outcome_status, outcome_error = self._run_sequence(
                         children, context, cancellation, deadline,
                         counter, records, depth=depth + 1,
                     )
