@@ -423,6 +423,30 @@ class TwitchRedemptionStatusStore:
             self._write(data)
             return outcome
 
+    def recover_pending_deliveries(self, *, limit: int = 100) -> dict[str, Any]:
+        """Replay a bounded, insertion-ordered batch of crash-interrupted deliveries.
+
+        Each item is committed independently so one conflicting legacy record
+        cannot block later recoverable deliveries. Failed records remain in the
+        journal for inspection or a later retry.
+        """
+        if type(limit) is not int or not 1 <= limit <= 1024:
+            raise ValueError("Recovery batch limit must be between 1 and 1024.")
+        pending = list(self.pending_deliveries().items())[:limit]
+        results: dict[str, str] = {}
+        for delivery_id, _record in pending:
+            try:
+                results[delivery_id] = self.commit_pending_delivery(delivery_id)
+            except Exception:
+                # Preserve the durable record; do not expose storage paths or
+                # provider data in this aggregate recovery result.
+                results[delivery_id] = "error"
+        return {
+            "processed": len(results),
+            "remaining": len(self.pending_deliveries()),
+            "results": results,
+        }
+
     def clear_pending_delivery(self, delivery_id: str) -> bool:
         if not self._redemption_delivery_identity(delivery_id):
             raise ValueError("A canonical delivery identity is required.")
