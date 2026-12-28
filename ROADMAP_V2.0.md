@@ -1,3 +1,8 @@
+## 2026-12-28 — Bound Native Action While iteration limits
+
+- Runtime While execution now accepts only integer iteration limits from 1 through 100. Invalid values, including booleans and non-integers, return a structured failure before loop execution rather than raising from range() or silently running an unbounded/zero-iteration loop.
+- Added focused regressions for null, collection, boolean, fractional, zero and over-limit values. Tests added, not executed.
+
 ## 2026-12-28 — Reject malformed Native Action step types safely
 
 - Runtime sequence execution now validates each step type as a bounded non-empty string before any set membership or executor lookup. Switch branch validation likewise checks the branch type before membership, so list/dict values produce a structured failed result instead of escaping as an unhandled type error.
