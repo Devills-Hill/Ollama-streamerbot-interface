@@ -699,7 +699,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             def join(self, timeout=None):
                 return None
 
-        service = self.make_service()
+        service = NativeDispatchService()
         service._workers = [FinishedWorker()]
         service._worker_draining = True
         self.assertTrue(service.worker_shutdown_pending)
@@ -707,8 +707,10 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertFalse(service.worker_shutdown_pending)
 
     def test_worker_shutdown_pending_tracks_admitted_backlog_without_consumers(self):
-        service = self.make_service()
-        service.queue.submit("pending-without-worker", self.profile(), {"kind": "command"})
+        service = NativeDispatchService()
+        self.assertEqual(service.submit(
+            "pending-without-worker", valid_profile(), {"kind": "command"}
+        ), (True, "queued"))
         self.assertTrue(service.worker_shutdown_pending)
         self.assertFalse(service.stop_workers(timeout=0.0))
         self.assertTrue(service.worker_shutdown_pending)
