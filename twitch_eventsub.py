@@ -1689,6 +1689,8 @@ def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user
         locked = _eventsub_timestamp_datetime(data["locked_at"])
         if locked < started or locked < locks:
             raise TwitchEventSubError("EventSub prediction lock timestamp is inconsistent.")
+    elif event.get("locked_at") is not None:
+        raise TwitchEventSubError("An unlocked EventSub prediction cannot include a lock timestamp.")
     if event_type == "channel.prediction.end":
         data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "prediction ended_at")
         ended = _eventsub_timestamp_datetime(data["ended_at"])
@@ -1714,6 +1716,8 @@ def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user
             clean_top.append({"user_id": user_id, "user_login": login, "user_name": name,
                               "channel_points_used": used, "channel_points_won": won})
         data["top_predictors"] = clean_top
+    elif any(event.get(field) is not None for field in ("ended_at", "winning_outcome_id", "top_predictors")):
+        raise TwitchEventSubError("A non-ended EventSub prediction cannot include end details.")
     occurred_at = data.get("ended_at", data.get("locked_at", data["started_at"]))
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
