@@ -7212,6 +7212,18 @@ class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["data"]["broadcaster"], {"userId": "100"})
 
+    def test_adapter_boundary_rejects_invalid_broadcaster_display_identity(self):
+        for identity in ({"userLogin": " "}, {"userName": "x" * 257}, {"userLogin": 123}):
+            with self.subTest(identity=identity):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="channel.update",
+                    channel_id="100", account_id="100", actor_id=None,
+                    occurred_at="2026-12-27T12:00:00Z", delivery_id="channel-meta-invalid",
+                    data={"broadcaster": {"userId": "100", **identity}, "title": "Title"},
+                )
+                with self.assertRaisesRegex(ValueError, "display identity is invalid"):
+                    normalized_twitch_event_to_runtime(event)
+
     def test_adapter_boundary_rejects_mismatched_existing_broadcaster_identity(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.update",
