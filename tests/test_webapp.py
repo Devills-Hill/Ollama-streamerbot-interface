@@ -3162,9 +3162,19 @@ class NativeActionManualExecutionApiTests(unittest.TestCase):
 class NativeActionQueueApiTests(unittest.TestCase):
     def test_queue_snapshot_is_authenticated(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
-        self.assertIn('self.path == "/api/v1/actions/queues"', source)
-        self.assertIn("runtime.native_action_service.snapshot()", source)
-        self.assertLess(source.index("if not self.authorized()"), source.index('self.path == "/api/v1/actions/queues"'))
+        self.assertIn('urlsplit(self.path).path == "/api/v1/actions/queues"', source)
+        self.assertIn('snapshot(include_completed=include_completed)', source)
+        self.assertIn('include_completed_values[0] not in {"true", "false"}', source)
+        self.assertLess(source.index("if not self.authorized()"), source.index('urlsplit(self.path).path == "/api/v1/actions/queues"'))
+
+    def test_completed_execution_outcomes_are_opt_in_and_dashboard_consumes_them(self):
+        root = Path(__file__).resolve().parents[1]
+        service = (root / "action_service.py").read_text(encoding="utf-8")
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("scheduler.snapshot(include_completed=include_completed)", service)
+        self.assertIn('api("/api/v1/actions/queues?include_completed=true")', script)
+        self.assertIn('textContent="Recent outcomes"', script)
+        self.assertIn('"completed","failed","cancelled","timed_out","unsupported","not_enabled"', script)
 
     def test_queue_mutations_require_authentication_and_same_origin(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
