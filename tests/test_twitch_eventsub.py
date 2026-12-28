@@ -448,6 +448,24 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 1)
 
+    def test_pending_storage_never_overwrites_existing_delivery(self):
+        import hashlib
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: False,
+        )
+        key = "twitch:immutable-pending"
+        fingerprint = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        self.assertTrue(client._store_pending_notification_admission(
+            key, {"data": {"message": "first"}}, fingerprint))
+        self.assertFalse(client._store_pending_notification_admission(
+            key, {"data": {"message": "replacement"}}, fingerprint))
+        self.assertEqual(
+            client._notification_pending_admissions[key][0]["data"]["message"],
+            "first",
+        )
+        self.assertEqual(client._notification_pending_admission_overflow, 1)
+
     def test_pending_storage_rejects_mismatched_delivery_fingerprint(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
