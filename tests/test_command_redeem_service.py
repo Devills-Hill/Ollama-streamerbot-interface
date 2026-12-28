@@ -708,6 +708,19 @@ class NativeDispatchServiceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             service.stop_workers(timeout=-1)
 
+    def test_twitch_chat_command_resolution_rejects_profile_dict_subclasses(self):
+        class ProfileDict(dict):
+            def get(self, key, default=None):
+                raise AssertionError("custom profile mapping must not be inspected")
+
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "delivery-profile-subclass", "!hello",
+            {"user_id": "123456", "user": "Viewer", "channel": "12345"},
+            [ProfileDict(profile)]), (False, "unmatched_or_ambiguous"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_native_twitch_chat_command_uses_eventsub_delivery_identity(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
