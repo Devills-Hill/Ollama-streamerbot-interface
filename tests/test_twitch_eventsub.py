@@ -3636,6 +3636,34 @@ class TwitchEventSubShutdownDiagnosticsTests(unittest.TestCase):
 
 
 class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
+    def test_subscription_recovery_histories_survive_client_recreation(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            first = self.make_client(history_path=path)
+            first._optional_recovery_history_archive = [{
+                "session_generation": 1, "family": "moderation",
+                "event_type": "channel.moderate", "result": "blocked",
+                "attempt": 2, "reason": "AuthenticationError", "at": 10.0,
+                "recorded_at": 11.0, "duration_ms": 125.0,
+            }]
+            first._optional_recovery_history = [dict(first._optional_recovery_history_archive[0])]
+            first._required_chat_recovery_history = [{
+                "result": "recovered", "recorded_at": 12.0,
+                "duration_ms": 250.0, "attempt": 1,
+            }]
+            first._persist_connection_history()
+            second = self.make_client(history_path=path)
+            diagnostic = second.diagnostics()
+            self.assertEqual(diagnostic["optional_recovery_history_archive"][0]["result"], "blocked")
+            self.assertEqual(diagnostic["required_chat_recovery_history"], [{
+                "result": "recovered", "recorded_at": 12.0,
+                "duration_ms": 250.0, "attempt": 1,
+            }])
+            self.assertEqual(json.loads(path.read_text())["schema_version"], 8)
+
     def test_connection_history_survives_client_recreation(self):
         import json
         import tempfile

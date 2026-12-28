@@ -3271,7 +3271,7 @@ class TwitchEventSubWebSocketClient:
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
             if (isinstance(schema_version, bool) or not isinstance(schema_version, int)
-                    or schema_version not in {1, 2, 3, 4, 5, 6, 7}
+                    or schema_version not in {1, 2, 3, 4, 5, 6, 7, 8}
                     or not isinstance(records, list) or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
@@ -3417,7 +3417,7 @@ class TwitchEventSubWebSocketClient:
                         or not family.isascii() or not all(char.isalnum() or char in "_.-" for char in family)
                         or not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
                         or not event_type.isascii() or not all(char.isalnum() or char in "_.-" for char in event_type)
-                        or result not in {"recovered", "failed"}
+                        or result not in {"recovered", "failed", "blocked"}
                         or not isinstance(reason, str) or len(reason) > 80
                         or not reason.isascii() or not all(char.isalnum() or char in "_.-" for char in reason)
                         or isinstance(generation, bool) or not isinstance(generation, int) or generation < 0
@@ -3448,7 +3448,30 @@ class TwitchEventSubWebSocketClient:
                 for delivery_id, event, fingerprint in validated_pending_admissions
             )
             self._redemption_recovery_progress = validated_recovery_progress
+            required_history = document.get("required_chat_recovery_history", []) if schema_version >= 8 else []
+            if not isinstance(required_history, list) or len(required_history) > 32:
+                raise ValueError("invalid_document")
+            validated_required_history = []
+            for item in required_history:
+                if not isinstance(item, dict):
+                    raise ValueError("invalid_record")
+                outcome = item.get("result")
+                recorded_at = item.get("recorded_at", item.get("at"))
+                duration = item.get("duration_ms", 0.0)
+                attempt = item.get("attempt", 0)
+                if (outcome not in {"recovered", "failed", "blocked"}
+                        or isinstance(recorded_at, bool) or not isinstance(recorded_at, (int, float))
+                        or not math.isfinite(recorded_at) or recorded_at < 0
+                        or isinstance(duration, bool) or not isinstance(duration, (int, float))
+                        or not math.isfinite(duration) or duration < 0 or duration > 3_600_000
+                        or isinstance(attempt, bool) or not isinstance(attempt, int) or not 0 <= attempt <= 5):
+                    raise ValueError("invalid_record")
+                validated_required_history.append({
+                    "result": outcome, "recorded_at": float(recorded_at),
+                    "duration_ms": float(duration), "attempt": attempt,
+                })
             self._optional_recovery_history_archive = validated_recovery_history
+            self._required_chat_recovery_history = validated_required_history
             # Rehydrate the session-facing window from durable records too.
             # The archive is the canonical cross-restart history; the smaller
             # list remains the dashboard's recent-history view.
@@ -3500,7 +3523,7 @@ class TwitchEventSubWebSocketClient:
                 if path.is_symlink():
                     raise ValueError("unsafe_file")
                 document = {
-                    "schema_version": 7,
+                    "schema_version": 8,
                     "transition_count": self._connection_transition_count,
                     "records": self._connection_history[-64:],
                     "notification_metrics": {
@@ -3523,6 +3546,7 @@ class TwitchEventSubWebSocketClient:
                         for delivery_id, (event, fingerprint) in self._notification_pending_admissions.items()
                     ],
                     "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
+                    "required_chat_recovery_history": self._required_chat_recovery_history[-32:],
                 }
                 encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
                 if len(encoded) > 65536:
@@ -5464,6 +5488,7 @@ class TwitchEventSubWebSocketClient:
                 self._required_chat_recovery_history.append(recovery_record)
                 if len(self._required_chat_recovery_history) > 32:
                     del self._required_chat_recovery_history[:-32]
+                self._persist_connection_history()
         except TwitchEventSubAuthenticationError as exc:
             # Shutdown takes precedence over a late provider auth response.
             # Do not publish a terminal authorization state after the owner
@@ -5717,6 +5742,7 @@ class TwitchEventSubWebSocketClient:
                                 del self._optional_recovery_history[:-32]
                             if len(self._optional_recovery_history_archive) > 128:
                                 del self._optional_recovery_history_archive[:-128]
+                            self._persist_connection_history()
                         event_states = [
                             item.get("status") for item in events.values()
                             if isinstance(item, dict)

@@ -1,3 +1,9 @@
+## 2026-12-28 — Durable Twitch subscription recovery history
+
+- Extended the existing atomic EventSub history document to persist required-chat recovery attempts as well as optional per-event recovery history.
+- Rehydrates required-chat history on startup; optional recovery records now accept the blocked outcome already emitted by the scheduler instead of invalidating the entire history document.
+- Recovery records are persisted immediately after updates, within the existing bounded/atomic storage path. Added restart regression coverage. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Per-event Twitch recovery diagnostics
 
 - Runtime health now includes a bounded per-family/event-type recovery view with current retry status, attempt count and latest outcome/timing.
