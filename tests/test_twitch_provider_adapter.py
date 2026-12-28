@@ -5373,6 +5373,31 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
         self.assertNotIn("recipient", notice_data)
         self.assertNotIn("gifter", notice_data)
 
+    def test_subscription_notice_exposes_tier_months_and_gift_counts(self):
+        notice_data = {
+            "sub_tier": "1000",
+            "cumulative_months": 14,
+            "streak_months": 6,
+            "gift_months": 3,
+            "mass_gift_count": 5,
+            "sender_count": 2,
+            "total": 9,
+            "is_prime": True,
+        }
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(False, notice_data)
+        )
+        details = mapped["data"]["notice_data"]["subscription"]
+        self.assertEqual(details, notice_data)
+        self.assertEqual(mapped["data"]["notice_data"]["sub_tier"], "1000")
+        self.assertEqual(notice_data["cumulative_months"], 14)
+
+    def test_non_subscription_notice_does_not_get_subscription_summary(self):
+        mapped = normalized_twitch_event_to_runtime(
+            self.make_event(False, {"sub_tier": "1000", "total": 4})
+        )
+        self.assertNotIn("subscription", mapped["data"]["notice_data"])
+
     def test_anonymous_gifter_is_not_exposed_as_a_known_participant(self):
         notice_data = {
             "gifter_is_anonymous": True,
