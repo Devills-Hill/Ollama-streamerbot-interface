@@ -44,6 +44,15 @@ class TwitchChatSender:
         self._cooldown_lock = threading.Lock()
         self._cooldown_until = 0.0
 
+    def cooldown_health(self) -> dict[str, object]:
+        """Return bounded, identity-free diagnostics for the sender-wide cooldown."""
+        with self._cooldown_lock:
+            remaining = max(0.0, self._cooldown_until - time.monotonic())
+        return {
+            "active": remaining > 0,
+            "remaining_seconds": round(remaining, 1) if remaining > 0 else 0.0,
+        }
+
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
         if not isinstance(message, OutboundMessage):
             raise TypeError("message must be an OutboundMessage.")
