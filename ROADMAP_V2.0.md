@@ -1,3 +1,7 @@
+### Native Actions keyboard clipboard workflow
+- Added Ctrl/Cmd+C, Ctrl/Cmd+X and Ctrl/Cmd+V for the focused trigger or sub-action row. Nested true/else branch steps resolve to their own sibling collection; paste inserts after the focused row, regenerates IDs through the existing clipboard model, and focuses the new row. Text inputs and editable controls retain their normal browser shortcuts.
+- Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
+
 ### Preserve focus after deleting Native Actions triggers
 - Removing a trigger now focuses the next trigger, previous trigger, or trigger list when the final trigger is removed.
 - Added a focused frontend source-contract regression. Test not executed in this remote GitHub editing session.
