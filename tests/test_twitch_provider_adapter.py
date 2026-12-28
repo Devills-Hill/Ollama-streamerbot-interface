@@ -518,6 +518,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             })
             self.assertEqual(health["last_result"]["checked"], "invalid_reconciliation_result")
             self.assertIn("overflow_recovery", health["last_result"]["recovery_issues"])
+            self.assertIn("helix_reconciliation", health["last_result"]["recovery_issues"])
+            self.assertEqual(health["state"], "degraded")
+            self.assertEqual(health["consecutive_failures"], 1)
 
     def test_reconciliation_worker_exponentially_backs_off_after_failures(self):
         with tempfile.TemporaryDirectory() as root:
