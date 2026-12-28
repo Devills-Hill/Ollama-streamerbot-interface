@@ -3787,6 +3787,28 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(recovered["storage_status"], "healthy")
             self.assertEqual(len(delivered), 1)
 
+    def test_connection_history_rejects_pending_delivery_fingerprint_mismatch(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            path.write_text(json.dumps({
+                "schema_version": 7,
+                "transition_count": 0,
+                "records": [],
+                "pending_notification_admissions": [{
+                    "delivery_id": "twitch:delivery-1",
+                    "fingerprint": "a" * 64,
+                    "event": {"data": {"message": "pending"}},
+                }],
+            }), encoding="utf-8")
+            client = self.make_client(history_path=path)
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+            self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_document")
+            self.assertEqual(diagnostic["notifications"]["pending_admissions"], 0)
+
     def test_connection_history_corrupt_file_degrades_without_crashing(self):
         import tempfile
         from pathlib import Path
