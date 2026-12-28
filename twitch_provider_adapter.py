@@ -2074,8 +2074,11 @@ class NativeTwitchProviderAdapter:
     def retry_pending_eventsub_deliveries(self) -> dict[str, object]:
         """Retry one bounded batch of locally retained EventSub notifications."""
         websocket = self._websocket
-        if websocket is None or websocket.state != "connected":
+        if websocket is None:
             return {"retried": 0, "pending": 0, "reason": "session_not_active"}
+        # Delegate session readiness to the transport. Its retry API reports
+        # the actual retained queue length even while reconnecting; gating on
+        # the public connected state here used to hide queued deliveries as 0.
         retry = getattr(websocket, "retry_pending_notification_admissions", None)
         if not callable(retry):
             return {"retried": 0, "pending": 0, "reason": "recovery_unavailable"}
