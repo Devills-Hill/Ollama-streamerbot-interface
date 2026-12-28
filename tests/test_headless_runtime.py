@@ -1860,6 +1860,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_stream_reconciliation_rejects_mismatched_adapter_identity(self):
+        from unittest.mock import patch
+        runtime = self.make_runtime()
+        runtime._connection_generation = 11
+        runtime.connected.set()
+        adapter = type("Adapter", (), {
+            "identity": type("Identity", (), {"account_id": "999"})()
+        })()
+        runtime.native_twitch_adapter = adapter
+        with patch("headless_runtime.read_twitch_credentials") as credentials:
+            runtime._reconcile_native_twitch_stream_state(11, "123", adapter)
+        credentials.assert_not_called()
+        self.assertEqual(runtime.stream_state, "unknown")
+        runtime.native_action_service.shutdown()
+
+    def test_native_twitch_stream_reconciliation_rejects_invalid_broadcaster_id(self):
+        from unittest.mock import patch
+        runtime = self.make_runtime()
+        runtime._connection_generation = 11
+        runtime.connected.set()
+        with patch("headless_runtime.read_twitch_credentials") as credentials:
+            for broadcaster_id in ("", "123/456", "１２３", "x" * 33):
+                runtime._reconcile_native_twitch_stream_state(11, broadcaster_id)
+        credentials.assert_not_called()
+        self.assertEqual(runtime.stream_state, "unknown")
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_stream_reconciliation_rejects_replaced_adapter(self):
         from unittest.mock import patch
         runtime = self.make_runtime()
