@@ -4122,3 +4122,9 @@
 - Manual retry API now requires canonical selector types and plain internal retry/status/registration records before reading or mutating scheduler state.
 - Malformed registry and status records are skipped or rejected with bounded reasons; hostile mapping subclasses are not invoked.
 - Added regression coverage for selector subclasses, invalid boolean selectors and hostile state mappings. Tests not executed.
+
+
+## 2026-12-28 — Guard manual EventSub family selection
+
+- Moved exact registry/status/retry-state validation ahead of family membership checks in the operator retry API, preventing malformed registry objects from receiving selector operations.
+- Added a hostile-membership regression case alongside the existing retry-state validation coverage. Tests not executed.
