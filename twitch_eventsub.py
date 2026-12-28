@@ -5040,6 +5040,10 @@ class TwitchEventSubWebSocketClient:
                         and (self._session_id != expected_session_id
                              or self._session_generation != expected_session_generation)):
                     return
+                normalized_status = status if status in {
+                    "authorization_revoked", "user_removed", "moderator_removed",
+                    "version_removed", "beta_maintenance",
+                } else "unknown"
                 recovery_action = {
                     "authorization_revoked": "reauthorize_account",
                     "user_removed": "restore_subscription_access",
@@ -5047,9 +5051,9 @@ class TwitchEventSubWebSocketClient:
                     "version_removed": "update_subscription_version",
                     "beta_maintenance": "automatic_retry",
                     "unknown": "manual_review",
-                }.get(status, "manual_review")
+                }[normalized_status]
                 self._subscription_revocations.append({
-                    "type": revoked_type, "status": status, "family": family or "required",
+                    "type": revoked_type, "status": normalized_status, "family": family or "required",
                     "recovery_action": recovery_action,
                     "received_at": round(time.time(), 3),
                 })
