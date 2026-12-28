@@ -43,8 +43,8 @@ def _valid_delivery_identity(value: Any) -> bool:
 def _normalize_untrusted_input(value: str) -> str:
     """Bound and redact links/contact details before text reaches prompts/history."""
     value = " ".join(value.strip().split())
-    value = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", value, flags=re.IGNORECASE)
-    return re.sub(r"\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", "[email]", value)
+    value = re.sub(r"https?://\S+|www\.\S+", "[link]", value, flags=re.IGNORECASE)
+    return re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[email]", value)
 
 
 def dispatch_persistence_warnings(diagnostics: Any) -> list[str]:
