@@ -2446,6 +2446,46 @@ class OfflineSafeConditionTests(unittest.TestCase):
 
 
 class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
+    def test_submissions_from_one_context_receive_isolated_invocation_scopes(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            store.save(item, 0)
+            scheduler = ActionQueueScheduler()
+            scheduler.pause()
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                scheduler=scheduler,
+            )
+            caller_context = ExecutionContext(arguments={"viewer": "original"})
+            caller_context.metadata["caller_tag"] = "preserved"
+            captured = []
+            original_execute = service.engine.execute
+
+            def capture(action, *, context, cancellation):
+                captured.append(context)
+                return original_execute(action, context=context, cancellation=cancellation)
+
+            service.engine.execute = capture
+            try:
+                first = service.submit("native-test", safety_check=lambda: True, context=caller_context)
+                second = service.submit("native-test", safety_check=lambda: True, context=caller_context)
+                self.assertNotIn("_native_action_safety_check", caller_context.metadata)
+                self.assertNotIn("_native_action_progress", caller_context.metadata)
+                scheduler.resume()
+                self._wait_for_terminal(service, first)
+                self._wait_for_terminal(service, second)
+                self.assertEqual(len(captured), 2)
+                self.assertIsNot(captured[0], captured[1])
+                self.assertIsNot(captured[0].arguments, captured[1].arguments)
+                self.assertIsNot(captured[0].variables, captured[1].variables)
+                self.assertEqual(caller_context.arguments.lookup("viewer").value, "original")
+                self.assertEqual(caller_context.metadata, {"caller_tag": "preserved"})
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
+
     def _wait_for_terminal(self, service, job_id):
         deadline = time.monotonic() + 2
         while time.monotonic() < deadline:
