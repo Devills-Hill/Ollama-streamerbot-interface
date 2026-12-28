@@ -5228,6 +5228,19 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["attempt"], 2)
         self.assertEqual(client.required_subscription_status["status"], "enabled")
 
+    def test_manual_notification_retry_reports_pending_without_ready_session(self):
+        client = self.make_client()
+        client._notification_pending_admissions["queued"] = (
+            {"data": {"message": "queued"}}, "a" * 64,
+        )
+        with client._status_lock:
+            client._session_id = None
+            client._session_ready = False
+        result = client.retry_pending_notification_admissions()
+        self.assertEqual(result, {
+            "retried": 0, "pending": 1, "reason": "session_not_ready",
+        })
+
     def test_manual_notification_retry_reports_backpressure(self):
         client = self.make_client()
         key = "delivery-backpressured"
