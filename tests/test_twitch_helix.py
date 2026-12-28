@@ -1010,6 +1010,50 @@ class TwitchHelixTests(unittest.TestCase):
                 with self.assertRaises(TwitchHelixRequestError):
                     self.client.get_custom_rewards("123", "broadcaster-token")
 
+    def test_get_custom_rewards_rejects_invalid_optional_runtime_fields(self):
+        valid = {
+            "id": "reward-1", "broadcaster_id": "123", "title": "Hydrate",
+            "prompt": "", "cost": 1, "background_color": "#9147FF",
+            "is_enabled": True, "is_paused": False, "is_in_stock": True,
+            "is_user_input_required": False, "should_redemptions_skip_request_queue": False,
+            "is_max_per_stream_enabled": False, "max_per_stream": 0,
+            "is_max_per_user_per_stream_enabled": False, "max_per_user_per_stream": 0,
+            "is_global_cooldown_enabled": False, "global_cooldown_seconds": 0,
+            "redemptions_redeemed_current_stream": 0, "cooldown_expires_at": None,
+        }
+        invalid = (
+            {"redemptions_redeemed_current_stream": True},
+            {"redemptions_redeemed_current_stream": -1},
+            {"redemptions_redeemed_current_stream": 100_000_001},
+            {"cooldown_expires_at": "not-a-date"},
+            {"cooldown_expires_at": "2026-12-28T12:00:00"},
+            {"cooldown_expires_at": "x" * 81},
+            {"cooldown_expires_at": 123},
+        )
+        for change in invalid:
+            with self.subTest(change=change):
+                self.response.payload = {"data": [{**valid, **change}]}
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_custom_rewards("123", "broadcaster-token")
+                self.assertTrue(self.response.closed)
+
+    def test_get_custom_rewards_accepts_timezone_aware_cooldown_and_null_count(self):
+        reward = {
+            "id": "reward-1", "broadcaster_id": "123", "title": "Hydrate",
+            "prompt": "", "cost": 1, "background_color": "#9147FF",
+            "is_enabled": True, "is_paused": False, "is_in_stock": True,
+            "is_user_input_required": False, "should_redemptions_skip_request_queue": False,
+            "is_max_per_stream_enabled": False, "max_per_stream": 0,
+            "is_max_per_user_per_stream_enabled": False, "max_per_user_per_stream": 0,
+            "is_global_cooldown_enabled": False, "global_cooldown_seconds": 0,
+            "redemptions_redeemed_current_stream": None,
+            "cooldown_expires_at": "2026-12-28T12:00:00Z",
+        }
+        self.response.payload = {"data": [reward]}
+        result = self.client.get_custom_rewards("123", "broadcaster-token")
+        self.assertIsNone(result[0]["redemptions_redeemed_current_stream"])
+        self.assertEqual(result[0]["cooldown_expires_at"], "2026-12-28T12:00:00Z")
+
     def test_get_custom_rewards_maps_broadcaster_authorization_errors(self):
         for status, error in (
             (401, TwitchHelixAuthenticationError),
