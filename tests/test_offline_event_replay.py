@@ -14,6 +14,7 @@ def event(delivery_id="delivery-1"):
     return {
         "provider": "twitch",
         "platform": "twitch",
+        "account_id": "channel-1",
         "event_type": "channel.chat.message",
         "channel_id": "channel-1",
         "actor_id": "viewer-1",
@@ -44,7 +45,7 @@ def runtime_native_event_fixtures():
     return [
         runtime_chat_event(),
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "channel.ad_break.begin",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "channel.ad_break.begin",
             "channel_id": "channel-1", "actor_id": "channel-1", "delivery_id": "ad-break-1",
             "data": {
                 "broadcaster_user_id": "channel-1",
@@ -59,7 +60,7 @@ def runtime_native_event_fixtures():
             },
         },
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "channel.follow",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "channel.follow",
             "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "follow-1",
             "data": {
                 "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
@@ -68,7 +69,7 @@ def runtime_native_event_fixtures():
             },
         },
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "channel.raid",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "channel.raid",
             "channel_id": "channel-1", "actor_id": "source-1", "delivery_id": "raid-1",
             "data": {
                 "from_broadcaster_user_id": "source-1",
@@ -81,7 +82,7 @@ def runtime_native_event_fixtures():
             },
         },
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "channel.subscribe",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "channel.subscribe",
             "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "sub-1",
             "data": {
                 "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
@@ -90,7 +91,7 @@ def runtime_native_event_fixtures():
             },
         },
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "channel.subscription.gift",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "channel.subscription.gift",
             "channel_id": "channel-1", "actor_id": "gifter-1", "delivery_id": "sub-gift-1",
             "data": {
                 "broadcaster_user_id": "channel-1", "user_id": "gifter-1",
@@ -99,7 +100,7 @@ def runtime_native_event_fixtures():
             },
         },
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "channel.subscription.message",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "channel.subscription.message",
             "channel_id": "channel-1", "actor_id": "viewer-2", "delivery_id": "sub-message-1",
             "data": {
                 "broadcaster_user_id": "channel-1", "user_id": "viewer-2",
@@ -108,7 +109,7 @@ def runtime_native_event_fixtures():
             },
         },
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "channel.subscription.end",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "channel.subscription.end",
             "channel_id": "channel-1", "actor_id": "viewer-3", "delivery_id": "sub-end-1",
             "data": {
                 "broadcaster_user_id": "channel-1", "user_id": "viewer-3",
@@ -117,7 +118,7 @@ def runtime_native_event_fixtures():
             },
         },
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "channel.reward_redemption",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "channel.reward_redemption",
             "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "reward-1",
             "data": {
                 "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
@@ -127,7 +128,7 @@ def runtime_native_event_fixtures():
             },
         },
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "channel.reward_redemption_update",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "channel.reward_redemption_update",
             "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "reward-update-1",
             "data": {
                 "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
@@ -137,7 +138,7 @@ def runtime_native_event_fixtures():
             },
         },
         {
-            "provider": "twitch", "platform": "twitch", "event_type": "stream.online",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "stream.online",
             "channel_id": "channel-1", "delivery_id": "online-1",
             "data": {
                 "broadcaster_user_id": "channel-1", "id": "stream-1",
@@ -317,7 +318,7 @@ class OfflineEventReplayTests(unittest.TestCase):
 
     def test_runtime_replay_handles_stream_offline_and_rejects_unknown_events(self):
         offline_event = {
-            "provider": "twitch", "platform": "twitch", "event_type": "stream.offline",
+            "provider": "twitch", "platform": "twitch", "account_id": "channel-1", "event_type": "stream.offline",
             "channel_id": "channel-1", "delivery_id": "offline-1",
             "data": {"broadcaster_user_id": "channel-1"},
         }
