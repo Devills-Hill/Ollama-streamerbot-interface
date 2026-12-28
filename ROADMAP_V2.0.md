@@ -1,3 +1,6 @@
+### Suppress native Twitch bot chat echoes before dispatch
+- Headless runtime now compares incoming native Twitch chat actor IDs with the dedicated bot OAuth identity and ignores the bot's own echoed messages before Native Actions and command/redeem admission. Identity lookup failures remain non-blocking for viewer chat. Added a focused regression; tests not executed.
+
 ### Fail closed instead of evicting durable delivery claims at capacity
 - Durable dedupe no longer evicts the oldest provider delivery fingerprint when its bounded store is full. New claims receive an explicit capacity-exhausted rejection while existing replay-protection claims remain intact; the service reports backpressure without falsely marking the store corrupt/degraded. Updated the former eviction test and added service-level coverage; tests not executed.
 
