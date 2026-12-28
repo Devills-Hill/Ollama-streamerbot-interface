@@ -5009,3 +5009,6 @@
 - Validates the documented guest-state enum, nullable moderator identity, host identity, host media booleans, and host volume range (0–200).
 - Session begin/end events now retain their lifecycle timestamps; end events validate that the end is not earlier than the start and preserve host attribution.
 - Added regression coverage for nullable slot transitions, missing schema fields, invalid state/control values, lifecycle timestamps, and chronological consistency. Tests added, not executed.
+
+### Runtime bring-up follow-up
+- Moved invocation-journal recovery diagnostics from `_guard()` into `ActionInvocationJournal.__init__()`. The misplaced code accessed `_recovery` while startup reconciliation was still constructing it and also ran after every journal transaction. Rebuild and runtime health confirmation remain pending.
