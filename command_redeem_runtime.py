@@ -93,21 +93,6 @@ class DispatchGate:
             return False, "invalid_policy", None
         if mode == "observe_only":
             return False, "observe_only", None
-        permission = profile.get("permission", "everyone")
-        if (type(permission) is not str
-                or permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}):
-            return False, "invalid_policy", None
-        if permission != "everyone":
-            if permission_resolver is None:
-                return False, "permission_unverified", None
-            try:
-                allowed = permission_resolver(permission, dict(context))
-            except BaseException:
-                # Permission lookup is an authorization boundary: even fatal
-                # resolver failures must deny dispatch rather than escape.
-                return False, "permission_unverified", None
-            if allowed is not True:
-                return False, "permission_denied", None
         profile_key = self._key(profile)
         if profile_key is None:
             return False, "invalid_profile_identity", None
@@ -123,6 +108,21 @@ class DispatchGate:
                 or type(per_user) is not int or not 0 <= per_user <= 86400
                 or type(limit) is not int or not 1 <= limit <= 120):
             return False, "invalid_policy", None
+        permission = profile.get("permission", "everyone")
+        if (type(permission) is not str
+                or permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}):
+            return False, "invalid_policy", None
+        if permission != "everyone":
+            if permission_resolver is None:
+                return False, "permission_unverified", None
+            try:
+                allowed = permission_resolver(permission, dict(context))
+            except BaseException:
+                # Permission lookup is an authorization boundary: even fatal
+                # resolver failures must deny dispatch rather than escape.
+                return False, "permission_unverified", None
+            if allowed is not True:
+                return False, "permission_denied", None
         user_id = context.get("user_id")
         user_key = self._user_key(profile_key, user_id) if per_user > 0 else None
         if per_user > 0 and user_key is None:
@@ -210,20 +210,6 @@ class DispatchGate:
             return False, "invalid_policy"
         if mode == "observe_only":
             return False, "observe_only"
-        permission = profile.get("permission", "everyone")
-        if (type(permission) is not str
-                or permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}):
-            return False, "invalid_policy"
-        if permission != "everyone":
-            if permission_resolver is None:
-                return False, "permission_unverified"
-            try:
-                if permission_resolver(permission, dict(context)) is not True:
-                    return False, "permission_denied"
-            except BaseException:
-                # Inspection is also fail-closed; do not let resolver control
-                # flow escape into callers or accidentally authorize a profile.
-                return False, "permission_unverified"
         try:
             timestamp = self._clock() if now is None else now
         except Exception:
@@ -239,6 +225,20 @@ class DispatchGate:
         profile_key = self._key(profile)
         if profile_key is None:
             return False, "invalid_profile_identity"
+        permission = profile.get("permission", "everyone")
+        if (type(permission) is not str
+                or permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}):
+            return False, "invalid_policy"
+        if permission != "everyone":
+            if permission_resolver is None:
+                return False, "permission_unverified"
+            try:
+                if permission_resolver(permission, dict(context)) is not True:
+                    return False, "permission_denied"
+            except BaseException:
+                # Inspection is also fail-closed; do not let resolver control
+                # flow escape into callers or accidentally authorize a profile.
+                return False, "permission_unverified"
         user_id = context.get("user_id")
         user_key = self._user_key(profile_key, user_id) if per_user > 0 else None
         if per_user > 0 and user_key is None:
