@@ -1157,6 +1157,37 @@ class TwitchHelixTests(unittest.TestCase):
                 self.response.status_code = 200
 
 
+class TwitchStreamMetadataValidationTests(TwitchHelixTests):
+    def _stream(self, **overrides):
+        item = {
+            "user_id": "123", "id": "456", "started_at": "2026-12-28T12:00:00Z",
+            "viewer_count": 10, "user_login": "someuser", "user_name": "Some User",
+            "game_id": "", "game_name": "", "title": "Live", "language": "en",
+            "type": "live", "tags": ["English"], "is_mature": False,
+        }
+        item.update(overrides)
+        self.response.payload = {"data": [item]}
+        return self.client.get_streams(user_ids=["123"])
+
+    def test_stream_lookup_rejects_blank_names_and_category(self):
+        for overrides in ({"user_name": "   "}, {"game_id": "509658", "game_name": "  "}):
+            with self.subTest(overrides=overrides), self.assertRaises(TwitchHelixRequestError):
+                self._stream(**overrides)
+            self.assertTrue(self.response.closed)
+
+    def test_stream_lookup_rejects_empty_and_duplicate_tags(self):
+        for tags in ([""], ["  "], ["English", "English"]):
+            with self.subTest(tags=tags), self.assertRaises(TwitchHelixRequestError):
+                self._stream(tags=tags)
+            self.assertTrue(self.response.closed)
+
+    def test_stream_lookup_rejects_invalid_timezone_offsets(self):
+        for timestamp in ("2026-12-28T12:00:00+99:99", "2026-12-28T12:00:00"):
+            with self.subTest(timestamp=timestamp), self.assertRaises(TwitchHelixRequestError):
+                self._stream(started_at=timestamp)
+            self.assertTrue(self.response.closed)
+
+
 class TwitchStreamScheduleTests(TwitchHelixTests):
     def test_schedule_returns_sanitized_segments_and_cursor(self):
         self.response.payload={"data":{"broadcaster_id":"123","broadcaster_name":"SomeUser","vacation":{"is_vacation":False},"segments":[{"id":"s1","start_time":"2026-12-28T12:00:00Z","end_time":"2026-12-28T13:00:00Z","title":"Live","is_recurring":False,"category":{"id":"509658","name":"Just Chatting"},"private":"discard"}]},"pagination":{"cursor":"next"}}
