@@ -1,3 +1,8 @@
+## 2026-12-28 — Suppress duplicate EventSub deliveries after ambiguous callback failures
+
+- Centralized terminal delivery bookkeeping and now persist deduplication identity when a consumer callback raises, both on first delivery and during retry. Since an exception may occur after partial side effects, a later provider duplicate no longer re-invokes the consumer. Explicit `False` rejections remain retryable.
+- Extended the focused retry regression to assert both live delivery-ID and durable fingerprint deduplication. Test added, not executed in this remote-only workflow.
+
 ## 2026-12-28 — Validate durable EventSub retry envelopes at startup
 
 - The history loader now validates every pending retry envelope before mutating live state. Malformed or unknown typed-event envelopes mark the persisted document degraded immediately instead of surviving startup and being silently dropped only when a retry callback runs; legacy mapping records remain compatible.
