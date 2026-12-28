@@ -1,3 +1,7 @@
+## 2026-12-28 — Preserve shutdown precedence in required-chat recovery
+
+- Required-chat recovery now treats a shutdown request as authoritative when an in-flight provider call returns an authentication error late. It releases the retry claim as stopped and avoids overwriting the existing subscription health with a stale authorization failure. Added a focused race regression test; tests not executed.
+
 ## 2026-12-28 — Keep optional EventSub authorization recovery diagnosable when clocks fail
 
 - Optional-contract authorization failures now publish blocked retry state and recovery history using the scheduler's already-validated timestamp, without making additional injected-clock calls while holding the status lock. This prevents a secondary clock exception from masking the terminal auth error or leaving claimed contracts stuck as running. Added a focused regression test; tests not executed.
