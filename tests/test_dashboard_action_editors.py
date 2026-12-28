@@ -52,6 +52,13 @@ class TwitchDashboardEditorRegressionTests(unittest.TestCase):
         self.assertIn('"core.variables.exists"', source)
         self.assertIn('Core · Check execution variable exists', palette)
 
+    def test_core_argument_get_type_editor_and_palette_are_available(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        palette = (root / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('"core.arguments.get-type"', source)
+        self.assertIn('Core · Get invocation argument type', palette)
+
     def test_core_argument_exists_editor_and_palette_are_available(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
