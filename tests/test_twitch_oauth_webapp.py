@@ -237,6 +237,56 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
         self.assertTrue(payload["disconnected"])
         oauth.revoke_and_clear.assert_called_once_with()
 
+
+    def test_bot_oauth_start_is_a_real_browser_redirect_and_forces_consent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            credentials = data_dir / "twitch-app-credentials.json"
+            credentials.write_text(
+                json.dumps({"client_id": "client-id", "client_secret": "client-secret"}),
+                encoding="utf-8",
+            )
+            credentials.chmod(0o600)
+            transactions = TwitchOAuthTransactionStore(data_dir)
+            with patch.object(webapp, "DATA_DIR", data_dir), \\
+                 patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", ""), \\
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", transactions), \\
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \\
+                 patch.object(webapp, "append_audit_event"):
+                oauth.authorization_url.return_value = (
+                    "https://id.twitch.tv/oauth2/authorize?client_id=client-id"
+                )
+                opener = urllib.request.build_opener(
+                    urllib.request.HTTPHandler(),
+                    urllib.request.HTTPSHandler(),
+                    type("NoRedirect", (urllib.request.HTTPRedirectHandler,), {
+                        "redirect_request": lambda self, req, fp, code, msg, headers, newurl: None,
+                    })(),
+                )
+                request = urllib.request.Request(
+                    self.base + "/api/v1/twitch/oauth/start", method="GET"
+                )
+                try:
+                    response = opener.open(request, timeout=3)
+                except urllib.error.HTTPError as error:
+                    response = error
+                with response:
+                    self.assertEqual(response.status, 303)
+                    self.assertEqual(
+                        response.headers.get("Location"),
+                        oauth.authorization_url.return_value,
+                    )
+                    cookie = response.headers.get("Set-Cookie", "")
+                    self.assertIn("HttpOnly", cookie)
+                    self.assertIn("SameSite=Lax", cookie)
+                    self.assertIn("Max-Age=900", cookie)
+                oauth.authorization_url.assert_called_once()
+                kwargs = oauth.authorization_url.call_args.kwargs
+                self.assertEqual(kwargs["redirect_uri"], self.redirect_uri)
+                self.assertTrue(kwargs["force_verify"])
+                self.assertEqual(len(kwargs["state"]), 43)
+                self.assertEqual(len(kwargs["code_challenge"]), 43)
+
     def test_callback_consumes_browser_bound_state_and_exchanges_fixed_redirect(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchOAuthTransactionStore(Path(directory))

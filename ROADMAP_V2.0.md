@@ -1,3 +1,8 @@
+## 2026-12-28 — Cover native Twitch bot browser OAuth start
+
+- Added an HTTP-level regression test for the unauthenticated browser navigation entry point: it must issue a 303 to Twitch, set the browser-bound HttpOnly/Lax session cookie, create PKCE state, use the local callback URI and request consent verification.
+- This specifically guards against a connect control that merely returns to the dashboard instead of entering Twitch authorization. Test added; not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Require explicit provider delivery confirmation in Commands & Redeems
 
 - Native dispatch now understands the provider-neutral DeliveryResult contract: only status "sent" commits cooldown/rate accounting. Rejected/retryable/permanent failures are blocked, and "unknown" is classified as an ambiguous handler failure so the delivery claim remains held and cannot be replayed.
