@@ -212,8 +212,15 @@ class ActionQueueScheduler:
         idempotency_key: str | None = None,
     ) -> str:
         queue_id = self._validate_queue_id(queue_id)
-        if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
-            raise ValueError("Action id must contain 1-128 characters.")
+        if (type(action_id) is not str or not 1 <= len(action_id) <= 128
+                or action_id != action_id.strip()
+                or any(unicodedata.category(char) == "Cc"
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in action_id)):
+            raise ValueError("Action id must be canonical, bounded text without control characters.")
+        try:
+            action_id.encode("utf-8", errors="strict")
+        except UnicodeEncodeError:
+            raise ValueError("Action id must be valid UTF-8 text.") from None
         if not callable(runner):
             raise ValueError("A trusted execution runner is required.")
         if not isinstance(block, bool) or not isinstance(allow_concurrent, bool):

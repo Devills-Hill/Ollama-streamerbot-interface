@@ -50,6 +50,14 @@ class ActionQueueSchedulerTests(unittest.TestCase):
     def tearDown(self):
         self.scheduler.shutdown(wait=True)
 
+    def test_submit_rejects_noncanonical_action_ids_before_admission(self):
+        invalid = (" leading", "trailing ", "bad\u0085id", "bad\u009fid", "bad\ud800id")
+        for action_id in invalid:
+            with self.subTest(action_id=repr(action_id)):
+                with self.assertRaises(ValueError):
+                    self.scheduler.submit(action_id, lambda _cancel: None)
+
+
     def test_idempotency_keys_reject_noncanonical_or_unencodable_text(self):
         for key in ("", " leading", "trailing ", "line" + chr(10) + "break",
                     "nul" + chr(0), "bad" + chr(0xD800), "bad" + chr(0x85), "bad" + chr(0x9f), "x" * 257, 123, ["key"]):

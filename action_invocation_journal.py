@@ -58,6 +58,7 @@ def _now() -> str:
 def _validate_identifier(value: Any, limit: int, label: str) -> str:
     """Validate persisted identifiers as bounded, encodable text without controls."""
     if (type(value) is not str or not 1 <= len(value) <= limit
+            or value != value.strip()
             or any(unicodedata.category(char) == "Cc"
                    or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
         raise ValueError(f"Invocation journal {label} is invalid.")

@@ -1,3 +1,6 @@
+### Canonical Action identifiers at admission
+- Action queue submission now rejects padded identifiers, Unicode controls and unencodable surrogate code points before creating a job. Journal metadata validation applies the same canonical whitespace rule during writes and recovery. Added admission and recovery regressions; tests not executed.
+
 ### Durable journal identifier validation
 - Journal writes and document recovery now reject control characters and unencodable surrogate code points in job, action, and queue identifiers. Added focused persistence regressions; tests not executed.
 

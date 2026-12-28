@@ -18,6 +18,24 @@ from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt
 
 
 class JournalIdentifierValidationTests(unittest.TestCase):
+    def test_recovery_rejects_padded_action_and_queue_identifiers(self):
+        for field in ("action_id", "queue_id"):
+            doc = {
+                "schema_version": journal_module.SCHEMA_VERSION,
+                "revision": 1,
+                "records": [{
+                    "job_id": "job-1", "action_id": "action", "queue_id": "default",
+                    "status": "pending", "created_at": "2026-01-01T00:00:00Z",
+                    "updated_at": "2026-01-01T00:00:00Z",
+                }],
+            }
+            doc["records"][0][field] = " padded "
+            with self.subTest(field=field):
+                with self.assertRaises(ValueError):
+                    journal_module._validate_document(doc)
+
+
+
     def test_record_rejects_control_and_unencodable_identifier_text(self):
         invalid = ("bad\u0085id", "bad\u009fid", "bad\ud800id")
         with tempfile.TemporaryDirectory() as directory:
