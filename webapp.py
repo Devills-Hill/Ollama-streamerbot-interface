@@ -7861,7 +7861,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(409, {
                             "error": "Settings changed after this editor loaded them: "
                                      + ", ".join(sorted(stale))
-                                     + ". Refresh saved settings and review your draft before saving again."
+                                     + ". Refresh saved settings and review your draft before saving again.",
+                            "conflict_keys": sorted(stale),
                         })
                         return
                 settings = validate_settings(changes, current_settings=current)

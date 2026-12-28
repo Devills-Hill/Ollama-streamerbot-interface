@@ -1,3 +1,9 @@
+## 2026-12-28 — Repair connection-settings conflict handling
+
+- Corrected literal escaped newline sequences in the provider connection save handler that made the JavaScript invalid around its stale-save/read-back branch.
+- The generic settings compare-and-set endpoint now returns structured `conflict_keys` alongside its existing human-readable 409 error, allowing the connection editor to identify exactly which provider fields changed.
+- Focused verification not executed in this remote GitHub editing session.
+
 ## 2026-12-28 — Recheck EventSub keepalive immediately before socket reads
 
 - The EventSub worker previously checked the keepalive deadline before running pending-history and notification-admission callbacks. Slow host callbacks could consume the remaining deadline and still allow another WebSocket read. The worker now rechecks session ownership and samples monotonic time immediately before socket I/O, expiring at the exact boundary.
