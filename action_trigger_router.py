@@ -4234,13 +4234,19 @@ class NativeActionTriggerRouter:
                         if isinstance(shared, list) and len(shared) <= 100 and all(
                             _is_twitch_user_id(item) for item in shared
                         ):
-                            moderation_context["sharedBanChannelIds"] = list(dict.fromkeys(shared))
+                            shared_channel_ids = list(dict.fromkeys(shared))
+                            moderation_context["sharedBanChannelIds"] = shared_channel_ids
+                            moderation_context["sharedBanChannelCount"] = len(shared_channel_ids)
+                            moderation_context["hasSharedBanChannels"] = bool(shared_channel_ids)
                         types = event.data.get("types")
                         if isinstance(types, list) and len(types) <= 32 and all(
                             isinstance(item, str) and re.fullmatch(r"[a-z_]{1,64}", item, flags=re.ASCII)
                             for item in types
                         ):
-                            moderation_context["suspiciousUserTypes"] = list(dict.fromkeys(types))
+                            suspicious_types = list(dict.fromkeys(types))
+                            moderation_context["suspiciousUserTypes"] = suspicious_types
+                            moderation_context["suspiciousUserTypeCount"] = len(suspicious_types)
+                            moderation_context["hasSuspiciousUserTypes"] = bool(suspicious_types)
                     if event.event_type == "channel.suspicious_user.message":
                         moderation_context["suspiciousUserMessage"] = True
                         message = event.data.get("message")
