@@ -5593,3 +5593,7 @@
 - Added retry attempt/admission totals, latest outcome, attempt/success timestamps and bounded batch size to the native Twitch runtime health panel.
 - Dashboard validation now requires the sanitized retry telemetry contract and rejects unknown outcomes, unsafe counters or invalid timestamps before rendering.
 - Browser tests and syntax checks were not run in this remote GitHub editing session.
+
+### Twitch OAuth audit allowlist repair
+- Added the bot, broadcaster and moderator OAuth lifecycle events (initiate, connect, denial, disconnect), callback failures and credential updates to the existing strict audit-event allowlist.
+- Added a focused integration regression test that writes every supported OAuth audit event through the real audit writer. Tests not executed in this remote editing session.
