@@ -48,6 +48,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(call.kwargs["runtime_generation"], 3)
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_bot_echo_is_ignored_before_actions_and_commands(self):
+        runtime = self.make_runtime()
+        runtime.session_generation = 3
+        runtime.native_twitch_adapter = Mock()
+        runtime.native_twitch_adapter.oauth.store.status.return_value = {
+            "connected": True, "user_id": "bot-123",
+        }
+        runtime._dispatch_native_action_event = Mock()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event = Mock()
+        event = {
+            "source": "Twitch", "type": "ChatMessage",
+            "timestamp": "2026-12-28T12:00:00Z", "delivery_id": "bot-echo-1",
+            "data": {
+                "message": {"text": "!hello"},
+                "user": {"userId": "bot-123", "userLogin": "localcastbot", "userName": "LocalCastBot"},
+                "meta": {"provider": "twitch", "platform": "twitch",
+                         "account_id": "broadcaster-456", "channel_id": "broadcaster-456"},
+            },
+        }
+        runtime._handle_event(event, 3)
+        runtime._dispatch_native_action_event.assert_not_called()
+        runtime.command_redeem_dispatch.submit_normalized_twitch_event.assert_not_called()
+        runtime.native_action_service.shutdown()
     def test_native_twitch_redemption_update_uses_status_only_router(self):
         from provider_contracts import NormalizedEvent
 
