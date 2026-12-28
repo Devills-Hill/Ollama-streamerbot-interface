@@ -1,3 +1,7 @@
+### Harden AutoMod action-context status handling
+- AutoMod action-context construction now type-checks incoming status before supported-value membership, preventing malformed list/object EventSub values from raising `TypeError`.
+- Added regression coverage confirming the event still routes while invalid optional status fields are omitted. Tests added but not executed in this remote editing session.
+
 ### Validate Twitch announcement color metadata
 - Chat notification action-context construction now checks announcement color is a string before supported-value membership, safely ignoring malformed list/object payload values.
 - Added regression coverage asserting the notification still routes and omits the invalid optional color. Tests added but not executed in this remote editing session.
