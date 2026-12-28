@@ -1972,9 +1972,14 @@ function renderDashboardActivity(data){
  const obsDetail=typeof runtime.stream_state_detail==="string"?runtime.stream_state_detail:"";const obsChecked=runtime.stream_state_checked_at?" · Last check "+runtime.stream_state_checked_at:"";$("dashboard-obs-detail").textContent=obsVerified?(obsDetail||"OBS supplied the current stream state.")+obsChecked:(runtime.stream_state_source==="streamerbot_event"?"Stream state is currently sourced from Streamer.bot events. Configure and test OBS WebSocket in Stream → Connections to verify OBS directly."+(obsChecked):(obsDetail||"No successful OBS WebSocket stream-state check has been reported. Configure and test it in Stream → Connections.")+obsChecked);
  const streamLive=runtime.stream_live===true;const streamState=runtime.stream_state||"unknown";dashboardStatus("dashboard-stream-status",streamLive,streamLive?"Live":streamState==="offline"?"Offline":running?(runtime.stream_state_detail||"Waiting for stream status"):"Not running");const streamSource=runtime.stream_state_source==="obs_websocket"?"OBS WebSocket":runtime.stream_state_source==="streamerbot_event"?"Streamer.bot event":"";$("dashboard-stream-detail").textContent=[streamSource,runtime.stream_state_checked_at?"Checked "+runtime.stream_state_checked_at:""].filter(Boolean).join(" · ")||"Stream state is not yet confirmed.";
  renderDashboardGpuTelemetry(data.gpu_telemetry,data.inference_gpu_uuids||[]);
- void window.LocalCastTwitchRecovery.refresh(api);
- void window.LocalCastTwitchHealth.refresh(api);
- void window.LocalCastCommandRedeemHealth.refresh(api);
+ // Optional dashboard panels must never invalidate the authoritative live snapshot.
+ // A stale browser cache or an individual script-load failure can leave one module absent.
+ for(const moduleName of ["LocalCastTwitchRecovery","LocalCastTwitchHealth","LocalCastCommandRedeemHealth"]){
+  const panel=window[moduleName];
+  if(!panel||typeof panel.refresh!=="function"){console.warn("Dashboard panel module unavailable:",moduleName);continue}
+  try{const pending=panel.refresh(api);if(pending&&typeof pending.catch==="function")pending.catch(error=>console.warn("Dashboard panel refresh failed:",moduleName,error))}
+  catch(error){console.warn("Dashboard panel refresh failed:",moduleName,error)}
+ }
  renderDashboardAttention(runtime,llama,data.gpu_telemetry,data.inference_gpu_uuids||[]);
  const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("\n")||"No runtime activity recorded yet.";
  const activityRoot=$("dashboard-bot-activity");activityRoot.replaceChildren();const activity=Array.isArray(runtime.recent_activity)?runtime.recent_activity:[];
