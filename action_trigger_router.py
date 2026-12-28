@@ -1075,9 +1075,22 @@ class NativeActionTriggerRouter:
                 "global.variable.deleted": "deleted",
                 "user.global.variable.updated": "updated",
             }.get(trigger.get("type"))
-            if expected_scope is not None and event.data.get("scope") != expected_scope:
+            variable_name = event.data.get("name")
+            variable_scope = event.data.get("scope")
+            variable_operation = event.data.get("operation")
+            variable_persisted = event.data.get("persisted")
+            if (
+                    not isinstance(variable_name, str)
+                    or not variable_name.strip()
+                    or len(variable_name) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in variable_name)
+                    or variable_scope not in {"global", "user"}
+                    or variable_operation not in {"created", "updated", "deleted"}
+                    or not isinstance(variable_persisted, bool)):
                 return False
-            if expected_operation is not None and event.data.get("operation") != expected_operation:
+            if expected_scope is not None and variable_scope != expected_scope:
+                return False
+            if expected_operation is not None and variable_operation != expected_operation:
                 return False
             if "persisted" in config and not isinstance(config["persisted"], bool):
                 return False
