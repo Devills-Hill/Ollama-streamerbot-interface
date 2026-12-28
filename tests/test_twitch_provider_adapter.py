@@ -5577,7 +5577,12 @@ class NativeTwitchChatNotificationMappingTests(unittest.TestCase):
             self.make_event(False, notice_data, notice_type="community_sub_gift")
         )
         details = mapped["data"]["notice_data"]["subscription"]
-        self.assertEqual(details, notice_data)
+        for key, value in notice_data.items():
+            self.assertEqual(details[key], value)
+        self.assertEqual(details["notice_type"], "community_sub_gift")
+        self.assertEqual(details["event_type"], "channel.chat.notification")
+        self.assertIs(details["is_gift"], True)
+        self.assertIs(details["is_upgrade"], False)
         self.assertEqual(mapped["data"]["notice_data"]["sub_tier"], "1000")
         self.assertEqual(notice_data["cumulative_months"], 14)
 
