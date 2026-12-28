@@ -1,3 +1,9 @@
+## 2026-12-28 — Commit redemption rotation only after durable checkpoint
+
+- Fixed a reconciliation reservation ordering gap: the in-memory per-reward cursor is now published only after the durable checkpoint write succeeds.
+- A storage failure while reserving a batch therefore leaves the in-memory cursor unchanged and cannot skip work on the next attempt.
+- Added a focused regression test for checkpoint-write failure. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Isolate Twitch reconciliation health snapshots
 
 - Changed the redemption reconciliation health accessor to return a deep copy of its nested result payload.
