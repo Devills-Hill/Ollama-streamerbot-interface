@@ -6607,3 +6607,5 @@
 ### Native Actions bulk toolbar keyboard focus
 - After Select all rerenders the editor, keyboard focus moves to the now-enabled Clear selection control; after clearing, focus returns to Select all. This prevents bulk toolbar actions from dropping keyboard users back to the document body.
 - Added a focused editor regression assertion. Test added; not executed in this remote GitHub editing session.
+
+- Fixed the focused Native Twitch test runner to import test modules using the same top-level module layout as `unittest discover -s tests`, avoiding false failures caused by treating the tests directory as an importable package.
