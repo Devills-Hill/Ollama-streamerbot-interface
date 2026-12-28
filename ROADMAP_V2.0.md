@@ -6333,3 +6333,7 @@
 ### Native Twitch malformed retry-record recovery
 - Optional retry scheduling now replaces a malformed non-dictionary retry record with a clean scheduled record before inspecting or mutating it. Corrupt internal retry state can no longer raise an attribute error and terminate the EventSub worker.
 - Added a focused scheduler regression for a list-valued retry record. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch optional retry deadline safety
+- Optional retry claims now use the shared finite-number deadline validator instead of comparing an untrusted deadline directly. Corrupt deadline values are treated as due, consistent with scheduler diagnostics, rather than raising TypeError and killing the recovery worker.
+- Added a scheduler-level regression proving an optional contract with a malformed deadline is still claimed safely. Test added; not executed in this remote GitHub editing session.
