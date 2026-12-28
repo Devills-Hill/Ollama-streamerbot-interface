@@ -1318,7 +1318,9 @@ class ConfirmedFailureRetryTests(unittest.TestCase):
                 calls.append(len(calls) + 1)
                 if len(calls) == 1:
                     raise RuntimeError("first attempt failed")
-            original_id = scheduler.submit("retryable-action", runner)
+            original_id = scheduler.submit(
+                "retryable-action", runner, source_event_type="channel.chat.message",
+            )
             deadline = time.monotonic() + 2
             while time.monotonic() < deadline:
                 jobs = {job["id"]: job for job in scheduler.snapshot(include_completed=True)["jobs"]}
@@ -1338,6 +1340,7 @@ class ConfirmedFailureRetryTests(unittest.TestCase):
                 time.sleep(0.01)
             self.assertEqual(jobs[original_id]["status"], "failed")
             self.assertEqual(jobs[retry_id]["status"], "completed")
+            self.assertEqual(jobs[retry_id]["source_event_type"], "channel.chat.message")
             self.assertEqual(calls, [1, 2])
         finally:
             scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
