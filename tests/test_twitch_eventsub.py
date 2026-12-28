@@ -6007,6 +6007,48 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
             "TwitchEventSubAuthenticationError",
         )
 
+    def test_stale_auth_failure_cannot_block_replacement_retry_claim(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{
+                "type": "channel.follow", "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+            }]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "temporary",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "temporary"}},
+            },
+        }
+        key = ("channel_follows", "channel.follow")
+        client._optional_retry_state = {
+            key: {"attempts": 0, "next_retry_at": 0.0, "status": "manual_pending"},
+        }
+        replacement = {"attempts": 7, "next_retry_at": 999.0, "status": "scheduled",
+                       "_claim_token": object()}
+
+        def replace_then_fail(*args, **kwargs):
+            client._optional_retry_state[key] = dict(replacement)
+            raise TwitchEventSubAuthenticationError("late authorization failure")
+
+        client._subscribe_optional = replace_then_fail
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(client._optional_retry_state[key]["attempts"], 7)
+        self.assertEqual(client._optional_retry_state[key]["status"], "scheduled")
+        self.assertIs(client._optional_retry_state[key]["_claim_token"],
+                      replacement["_claim_token"])
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["events"]["channel.follow"]["reason"],
+            "temporary",
+        )
+
     def test_optional_recovery_registry_snapshot_is_taken_under_status_lock(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
