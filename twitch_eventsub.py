@@ -3501,23 +3501,26 @@ class TwitchEventSubWebSocketClient:
                 raise ValueError("invalid_document")
             validated_recovery_history = []
             for item in recovery_history:
-                if not isinstance(item, dict):
+                if type(item) is not dict:
                     raise ValueError("invalid_record")
                 family, event_type = item.get("family"), item.get("event_type")
                 result, reason = item.get("result"), item.get("reason", "")
                 generation, attempt = item.get("session_generation"), item.get("attempt")
                 at, recorded_at, duration = item.get("at"), item.get("recorded_at"), item.get("duration_ms")
-                if (not isinstance(family, str) or not 1 <= len(family) <= 64
+                if (type(family) is not str or not 1 <= len(family) <= 64
                         or not family.isascii() or not all(char.isalnum() or char in "_.-" for char in family)
-                        or not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                        or type(event_type) is not str or not 1 <= len(event_type) <= 128
                         or not event_type.isascii() or not all(char.isalnum() or char in "_.-" for char in event_type)
-                        or result not in {"recovered", "failed", "blocked"}
-                        or not isinstance(reason, str) or len(reason) > 80
+                        or type(result) is not str or result not in {"recovered", "failed", "blocked"}
+                        or type(reason) is not str or len(reason) > 80
                         or not reason.isascii() or not all(char.isalnum() or char in "_.-" for char in reason)
-                        or isinstance(generation, bool) or not isinstance(generation, int) or generation < 0
-                        or isinstance(attempt, bool) or not isinstance(attempt, int) or not 0 <= attempt <= 5
-                        or any(isinstance(value, bool) or not isinstance(value, (int, float))
-                               or not math.isfinite(value) or value < 0 for value in (at, recorded_at, duration))):
+                        or type(generation) is not int or not 0 <= generation <= 2**53
+                        or type(attempt) is not int or not 0 <= attempt <= 5
+                        or any(type(value) not in (int, float) or value < 0 or value > 2**53
+                               or (type(value) is float and not math.isfinite(value))
+                               for value in (at, recorded_at))
+                        or type(duration) not in (int, float) or duration < 0 or duration > 3_600_000
+                        or (type(duration) is float and not math.isfinite(duration))):
                     raise ValueError("invalid_record")
                 validated_recovery_history.append({
                     "session_generation": generation, "family": family, "event_type": event_type,
