@@ -96,6 +96,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "client_secret": "client-secret",
                 "api_key": "api-key-secret",
                 "auth_context": {"bearer": "bearer-secret"},
+                "auth": "legacy-auth-secret",
                 "signature": "signature-secret",
                 "safe_metadata": {
                     "badge": "subscriber",
@@ -118,13 +119,14 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         rendered = repr(payload)
         for secret in ("top-secret", "refresh-secret", "internal trace",
                        "Bearer hidden", "client-secret", "api-key-secret",
-                       "bearer-secret", "signature-secret"):
+                       "bearer-secret", "signature-secret", "legacy-auth-secret"):
             self.assertNotIn(secret, rendered)
         self.assertNotIn("access_token", rendered)
         self.assertNotIn("provider_debug", rendered)
         self.assertNotIn("client_secret", rendered)
         self.assertNotIn("api_key", rendered)
         self.assertNotIn("auth_context", rendered)
+        self.assertNotIn('"auth"', rendered)
         self.assertNotIn("signature", rendered)
 
     def test_chat_message_cheer_bit_range_filters(self):
