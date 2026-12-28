@@ -3500,6 +3500,8 @@ class NativeActionTriggerRouter:
                                     # quoting, so this is a defensive guard.
                                     argument_tokens = []
                                 named_arguments = {}
+                                named_argument_values = {}
+                                named_argument_original_keys = {}
                                 positional_arguments = []
                                 for token in argument_tokens:
                                     key, separator, value = token.partition("=")
@@ -3507,7 +3509,10 @@ class NativeActionTriggerRouter:
                                         r"[A-Za-z_][A-Za-z0-9_-]{0,63}", key,
                                         flags=re.ASCII,
                                     )):
-                                        named_arguments[key] = value
+                                        normalized_key = key.casefold()
+                                        named_arguments[normalized_key] = value
+                                        named_argument_values.setdefault(normalized_key, []).append(value)
+                                        named_argument_original_keys.setdefault(normalized_key, key)
                                     else:
                                         positional_arguments.append(token)
                                 action_arguments.update({
@@ -3520,6 +3525,12 @@ class NativeActionTriggerRouter:
                                     "firstArgument": argument_tokens[0] if argument_tokens else "",
                                     "lastArgument": argument_tokens[-1] if argument_tokens else "",
                                     "namedArguments": named_arguments,
+                                    "namedArgumentValues": named_argument_values,
+                                    "namedArgumentOriginalKeys": named_argument_original_keys,
+                                    "namedArgumentDuplicateKeys": [
+                                        key for key, values in named_argument_values.items()
+                                        if len(values) > 1
+                                    ],
                                     "namedArgumentCount": len(named_arguments),
                                     "namedArgumentKeys": list(named_arguments),
                                     "positionalArguments": positional_arguments,
