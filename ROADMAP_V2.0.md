@@ -1,3 +1,8 @@
+## 2026-12-28 — Distinguish Twitch chat authorization from message rejection
+
+- Native Helix chat HTTP 403 responses now classify as permanent authorization/configuration failures with actionable guidance to verify the selected account and chat permissions. HTTP 400/422 remain message/content rejections; 429 remains retryable; transport timeouts and server errors after POST remain ambiguous to prevent duplicate public messages.
+- Updated focused sender tests for the revised classification. Tests were added/updated but not executed in this remote editing session.
+
 ## 2026-12-28 — Surface safe-retry grant lifecycle health
 
 - Dispatch diagnostics now prune expired retry grants and expose bounded aggregate counts for active grants, grants expiring within 60 seconds, next expiry, total expirations, and capacity evictions. No event identities or payloads are added to health output.
