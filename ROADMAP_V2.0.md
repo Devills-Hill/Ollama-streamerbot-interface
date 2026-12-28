@@ -6349,3 +6349,7 @@
 ### Consistent fresh-consent behavior across Twitch OAuth grants
 - Every dashboard OAuth connect route (bot, broadcaster, and moderation) now requests Twitch `force_verify=true`, matching the browser redirect flow. Reconnecting after disconnect therefore consistently requests a fresh consent screen rather than silently reusing an existing authorization session.
 - Added HTTP integration coverage for all three grant routes. Test added; not executed in this remote GitHub editing session.
+
+### Native Twitch chat context for Actions
+- The native `channel.chat.message` Action envelope now preserves reply/thread metadata, user badges, roles, and chat color from EventSub. Native Action triggers and subactions can use the same context already present in the provider event instead of receiving only flattened message text and user identity.
+- Added a runtime regression covering reply parent/thread identifiers, badge and role arrays, and color. Test added; not executed in this remote GitHub editing session.
