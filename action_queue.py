@@ -457,8 +457,10 @@ class ActionQueueScheduler:
                         # backend exception must not bypass worker bookkeeping cleanup.
                         # Runtime outcome is retained in memory and admission fails closed.
                         self._mark_journal_degraded()
-                job.finished_at = time.monotonic()
                 with self._condition:
+                    # Publish the terminal timestamp with queue bookkeeping so
+                    # snapshots cannot observe a terminal job without its finish time.
+                    job.finished_at = time.monotonic()
                     queue.running.discard(job.job_id)
                     if not job.allow_concurrent:
                         self._active_serial_actions.discard(job.action_id)
