@@ -1,3 +1,8 @@
+## 2026-12-28 — Publish unified Twitch health through runtime snapshots
+
+- Headless runtime snapshots now consume the native Twitch adapter's combined `runtime_health()` contract, exposing EventSub transport, notification admission and redemption reconciliation together for dashboard/diagnostics consumers. Older adapters retain a transport-only fallback; failures remain sanitized.
+- Updated focused runtime snapshot tests for the unified schema and fallback error behavior. Tests not executed in this connector-only workflow.
+
 ## 2026-12-28 — Unified Twitch runtime health snapshot
 
 - Added `runtime_health()` to combine EventSub transport diagnostics, supervised redemption reconciliation state, and bounded notification-admission counters in one operator-facing snapshot. Per-event overflow counters are bounded and malformed metric values are omitted; raw notification payloads and pagination cursors are never exposed.

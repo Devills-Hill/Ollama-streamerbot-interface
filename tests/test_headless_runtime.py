@@ -2110,17 +2110,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_native_eventsub_notification_diagnostics_are_in_runtime_snapshot(self):
         class DiagnosticAdapter:
-            def diagnostics(self):
+            def runtime_health(self):
                 return {
-                    "transport": "eventsub",
-                    "state": "connected",
-                    "notifications": {
-                        "admitted": 7,
-                        "rejected": 2,
-                        "callback_errors": 1,
+                    "transport": {"transport": "eventsub", "state": "connected"},
+                    "redemption_reconciliation": {"state": "waiting"},
+                    "notification_admission": {
+                        "admitted": 7, "rejected": 2, "callback_errors": 1,
                         "duplicates_suppressed": 3,
-                        "deduplication_cache_size": 7,
-                        "deduplication_cache_limit": 4096,
                     },
                 }
 
@@ -2128,25 +2124,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.native_twitch_adapter = DiagnosticAdapter()
         snapshot = runtime.snapshot()
         self.assertEqual(
-            snapshot["native_twitch_eventsub"]["notifications"]["duplicates_suppressed"],
+            snapshot["native_twitch"]["notification_admission"]["duplicates_suppressed"],
             3,
         )
         self.assertEqual(
-            snapshot["native_twitch_eventsub"]["notifications"]["deduplication_cache_limit"],
+            snapshot["native_twitch"]["notification_admission"]["deduplication_cache_limit"],
             4096,
         )
         runtime.native_action_service.shutdown()
 
     def test_native_eventsub_diagnostics_failure_is_sanitized_in_runtime_snapshot(self):
         class BrokenDiagnosticAdapter:
-            def diagnostics(self):
+            def runtime_health(self):
                 raise RuntimeError("private delivery id and viewer payload")
 
         runtime = self.make_runtime()
         runtime.native_twitch_adapter = BrokenDiagnosticAdapter()
         snapshot = runtime.snapshot()
-        diagnostic = snapshot["native_twitch_eventsub"]
-        self.assertEqual(diagnostic["state"], "unavailable")
+        diagnostic = snapshot["native_twitch"]
+        self.assertEqual(diagnostic["transport"]["state"], "unavailable")
         self.assertEqual(diagnostic["diagnostics_error"], "RuntimeError")
         self.assertNotIn("private delivery id", repr(diagnostic))
         runtime.native_action_service.shutdown()

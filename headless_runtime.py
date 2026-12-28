@@ -677,15 +677,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             native_adapter = self.native_twitch_adapter
         if native_adapter is not None:
+            # Prefer the provider's combined health contract so the dashboard
+            # sees transport, notification admission and redemption worker
+            # health together. Keep the older transport-only fallback for
+            # adapters supplied by integrations during rolling upgrades.
+            health_reader = getattr(native_adapter, "runtime_health", None)
             diagnostic_reader = getattr(native_adapter, "diagnostics", None)
-            if callable(diagnostic_reader):
-                try:
-                    snapshot["native_twitch_eventsub"] = diagnostic_reader()
-                except BaseException as exc:
-                    snapshot["native_twitch_eventsub"] = {
-                        "transport": "eventsub", "state": "unavailable",
-                        "diagnostics_error": type(exc).__name__[:80],
+            try:
+                if callable(health_reader):
+                    snapshot["native_twitch"] = health_reader()
+                elif callable(diagnostic_reader):
+                    snapshot["native_twitch"] = {"transport": diagnostic_reader()}
+                else:
+                    snapshot["native_twitch"] = {
+                        "transport": {"transport": "eventsub", "state": "unavailable"},
                     }
+            except BaseException as exc:
+                snapshot["native_twitch"] = {
+                    "transport": {"transport": "eventsub", "state": "unavailable"},
+                    "diagnostics_error": type(exc).__name__[:80],
+                }
         dispatch_service = getattr(self, "command_redeem_dispatch", None)
         if dispatch_service is not None:
             try:
