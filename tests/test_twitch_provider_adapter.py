@@ -5856,6 +5856,26 @@ class NativeTwitchAutoModMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["broadcaster"]["userId"], "channel-1")
         self.assertEqual(mapped["data"]["automod"]["status"], "denied")
 
+    def test_automod_hold_rejects_invalid_or_timezone_naive_held_at(self):
+        base = {
+            "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+            "user_id": "300", "user_login": "viewer", "user_name": "Viewer",
+            "message_id": "held-1", "message": {"text": "held content"},
+            "level": 3, "category": "aggressive",
+        }
+        for held_at in ("not-a-date", "2026-12-27T02:00:00", " "):
+            with self.subTest(held_at=held_at):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type="automod.message.hold",
+                    channel_id="100", account_id="100", actor_id="300",
+                    occurred_at="2026-12-27T02:00:00Z", delivery_id="delivery-invalid-time",
+                    data={**base, "held_at": held_at},
+                )
+                with self.assertRaises(ValueError):
+                    normalized_twitch_event_to_runtime(event)
+
     def test_automod_hold_rejects_levels_outside_twitch_range(self):
         for level in (-1, 5, 100, True, 3.5):
             with self.subTest(level=level), self.assertRaises(ValueError):
