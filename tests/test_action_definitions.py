@@ -216,7 +216,7 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {}},
             {"id": "copy-argument", "type": "core.arguments.copy-argument", "enabled": True,
              "config": {"source_name": "source", "target_name": "destination"}},
-            {"id": "set-variable", "type": "core.variables.set", "enabled": True,
+            {"id": "set-variable", "type": "core.variables.set", "core.variables.to-argument", "enabled": True,
              "config": {"name": "greeting", "value": "hello"}},
             {"id": "increment-variable", "type": "core.variables.increment", "enabled": True,
              "config": {"name": "count", "amount": 1}},
