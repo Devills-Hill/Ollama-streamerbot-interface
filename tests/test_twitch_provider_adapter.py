@@ -61,6 +61,33 @@ class NativeTwitchHeldMessageMappingTests(unittest.TestCase):
             normalized_twitch_event_to_runtime(event)
 
 
+class NativeTwitchFollowTimestampTests(unittest.TestCase):
+    def make_event(self, followed_at):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-1", account_id="channel-1",
+            occurred_at="2026-12-29T10:00:00Z", delivery_id="follow-1",
+            data={
+                "broadcaster_user_id": "channel-1",
+                "user_id": "viewer-1", "user_login": "viewer",
+                "user_name": "Viewer", "followed_at": followed_at,
+            },
+        )
+
+    def test_follow_accepts_rfc3339_timestamp_variants(self):
+        for value in ("2026-12-29T10:00:00Z", "2026-12-29T10:00:00.123Z",
+                      "2026-12-29T11:00:00+01:00"):
+            with self.subTest(value=value):
+                mapped = normalized_twitch_event_to_runtime(self.make_event(value))
+                self.assertEqual(mapped["data"]["followed_at"], value)
+
+    def test_follow_rejects_non_rfc3339_or_impossible_timestamps(self):
+        for value in ("2026-12-29 10:00:00Z", "2026-02-30T10:00:00Z",
+                      "2026-12-29T10:00:00", "2026-12-29T10:00:00+2500"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(value))
+
+
 class NativeTwitchAdBreakMappingTests(unittest.TestCase):
     def test_ad_break_event_maps_to_existing_event_reaction_contract(self):
         event = NormalizedEvent(
