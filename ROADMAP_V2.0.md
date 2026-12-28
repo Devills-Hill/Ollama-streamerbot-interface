@@ -1,3 +1,9 @@
+## 2026-12-28 — Enrich suspicious-user Action collection context
+
+- Validated shared-ban channel IDs and suspicious-user type lists now expose deduplicated counts and presence booleans alongside the original arrays.
+- Empty valid collections produce zero counts and false presence flags; malformed collections remain omitted.
+- Added regression coverage for deduplication and empty collections. Tests added; not executed.
+
 ## 2026-12-28 — Add Twitch suspicious-user state Action variables
 
 - Suspicious-user status updates now expose explicit low-trust, restricted and no-low-trust booleans, derived from the validated status enum.
