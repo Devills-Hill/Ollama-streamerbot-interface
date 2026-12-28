@@ -5,6 +5,13 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_twitch_reconciliation_dashboard_marks_missing_health_as_degraded(self):
+        source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('Array.isArray(snapshot)){node.textContent="Twitch redemption reconciliation health unavailable."', source)
+        self.assertIn('node.dataset.health="degraded"', source)
+        self.assertIn('node.setAttribute("aria-label",node.textContent)', source)
+        self.assertIn('state==="unknown"?"degraded"', source)
+
     def test_twitch_reconciliation_dashboard_formats_run_timestamps_safely(self):
         source = (Path(__file__).resolve().parents[1] / "web/assets/js/commands-redeems.js").read_text(encoding="utf-8")
         self.assertIn('new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"})', source)
