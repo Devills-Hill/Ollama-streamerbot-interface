@@ -1,3 +1,8 @@
+## 2026-12-28 — Fail closed on malformed dispatch persistence diagnostics
+
+- Persistence readiness diagnostics now type-check the history status before set membership. Malformed list/dict values produce the stable unavailable warning rather than raising TypeError in dashboard/health reporting.
+- Added regressions for both unhashable value shapes. Tests not executed in this remote editing session.
+
 ## 2026-12-28 — Reject unsafe Twitch chat sender identity fields
 
 - Native Helix chat sender construction now rejects control characters and unpaired Unicode surrogates in the configured Twitch client ID and broadcaster ID before those values can reach HTTP headers or request payloads.
