@@ -2434,7 +2434,7 @@ class NativeActionService:
                     return StepExecutionOutcome("Sub-counter increment or rollover threshold is invalid.")
                 if not execution_safety_check(context, cancellation, safety_check)():
                     return StepExecutionOutcome("Sub-counter increment was blocked by runtime safety policy.")
-                row = self.sub_counter_store.increment(channel_id.strip(), amount, rollover_at=rollover_at)
+                row, rollover_crossings = self.sub_counter_store.increment_with_transition(channel_id.strip(), amount, rollover_at=rollover_at)
             except (KeyError, TypeError, ValueError, OSError, OverflowError):
                 return StepExecutionOutcome("Sub-counter increment could not be applied.")
             if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
@@ -2444,6 +2444,21 @@ class NativeActionService:
             context.variables.set("subCounter.count", row["count"])
             context.variables.set("subCounter.rollover", row["rollover"])
             context.variables.set("subCounter.rolloverCount", row["rollover_count"])
+            if rollover_crossings:
+                rollover_event = NormalizedEvent(
+                    provider="local", platform="twitch", event_type="sub_counter.rollover",
+                    channel_id=channel_id.strip(), actor_id=None,
+                    occurred_at=datetime.now(timezone.utc).isoformat(), delivery_id=str(uuid.uuid4()),
+                    data={
+                        "channel_id": channel_id.strip(), "count": row["count"],
+                        "rollover": row["rollover"], "rollover_count": row["rollover_count"],
+                        "rollover_threshold": rollover_at, "crossings": rollover_crossings,
+                    },
+                )
+                try:
+                    self.dispatch_event(rollover_event, safety_check=execution_safety_check(context, cancellation, safety_check))
+                except (PermissionError, ValueError, RuntimeError):
+                    return StepExecutionOutcome("Sub-counter incremented, but rollover trigger dispatch was blocked or unavailable.")
             return StepExecutionOutcome(result=dict(row), has_result=True)
         def points_leaderboard(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
