@@ -710,7 +710,7 @@ class NativeDispatchService:
         canonical_id = f"twitch:{channel_id}:redeem:{reward_id}"
         matches = [
             item for item in profiles
-            if isinstance(item, dict) and item.get("kind") == "redeem"
+            if type(item) is dict and item.get("kind") == "redeem"
             and item.get("id") == canonical_id
         ]
         if len(matches) != 1:
