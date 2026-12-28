@@ -6390,3 +6390,7 @@
 ### Guest Star and Shared Chat participant context
 - Guest Star events now expose a structured `broadcaster` identity and, when present, a structured `guest` identity while retaining flat provider fields. Shared Chat events now expose both `broadcaster` and `host_broadcaster` identity objects for consistent native Action filters across multi-channel sessions.
 - Extended focused adapter assertions for Guest Star and Shared Chat. Tests added; not executed in this remote GitHub editing session.
+
+### Twitch lifecycle and stream broadcaster context
+- Hype Train, Poll, Prediction, Goal, and Charity Campaign events now expose a common structured `broadcaster` identity alongside their original event fields. Stream online/offline events expose the same identity at the runtime data root while retaining the complete original stream payload under `stream`.
+- Extended lifecycle and stream adapter assertions. Tests added; not executed in this remote GitHub editing session.
