@@ -6605,7 +6605,15 @@ class TwitchEventSubWebSocketClient:
         )
         with self._notification_lock:
             pending = len(self._notification_pending_admissions)
-        return {"retried": retried, "pending": pending, "reason": "completed"}
+        with self._status_lock:
+            interrupted = (
+                self._stop.is_set() or self._session_id != session_id
+                or self._session_generation != session_generation
+            )
+        return {
+            "retried": retried, "pending": pending,
+            "reason": "shutdown_requested" if interrupted else "completed",
+        }
 
     def _retry_pending_notification_admissions(self, *, session_id, session_generation):
         """Retry explicitly rejected deliveries while preserving provider order."""
@@ -6632,6 +6640,13 @@ class TwitchEventSubWebSocketClient:
             pending_batch = list(self._notification_pending_admissions.items())[
                 :self._notification_pending_admission_batch_size]
             for delivery_key, (event, fingerprint) in pending_batch:
+                # A callback may synchronously request provider shutdown or
+                # replace the active session. Finish accounting for the
+                # callback already in flight, but do not begin another one.
+                with self._status_lock:
+                    if (self._stop.is_set() or self._session_id != session_id
+                            or self._session_generation != session_generation):
+                        break
                 self._notification_retry_attempts += 1
                 self._notification_retry_last_attempt_at = retry_timestamp
                 try:
