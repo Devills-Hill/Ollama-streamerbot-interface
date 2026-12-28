@@ -6527,3 +6527,7 @@
 ### Native Actions nested sub-action categories
 - Expanded the right-click picker to support collapsible nested categories. Twitch operations are split into Chat, Channel, Channel Points, Moderation, Stream, Clips, Raids, and Community; Core helpers are grouped into Variables, JSON, Text, and Arguments; points and membership operations receive dedicated subgroups. Trigger catalogue categories remain authoritative and unchanged.
 - Added editor contract coverage for nested category rendering and representative Twitch/Core groupings. Test added; not executed in this remote GitHub editing session.
+
+### Native Actions keyboard-accessible context picker
+- Added keyboard navigation to trigger/sub-action right-click menus: Arrow Up/Down cycles available actions, Home/End jump to boundaries, Arrow Right expands a focused nested category and focuses its first action, Arrow Left collapses the active nested category, and Escape closes the picker. Mouse selection and search behavior remain unchanged.
+- Added editor contract coverage for navigation keys and nested expansion/collapse. Test added; not executed in this remote GitHub editing session.
