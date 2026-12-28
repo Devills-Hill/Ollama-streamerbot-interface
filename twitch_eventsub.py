@@ -6096,6 +6096,13 @@ class TwitchEventSubWebSocketClient:
                     reconciliation_client=client, session_id=session_id,
                     expected_session_generation=session_generation,
                 )
+                # Subscription adapters and their callbacks are host code. A
+                # normal return does not preserve authority if they replaced
+                # the active session while reconciliation was in flight.
+                with self._status_lock:
+                    if (session_id != self._session_id
+                            or session_generation != self._session_generation):
+                        return
                 # Shutdown may race with a provider adapter that returns
                 # normally after observing its stop callback. Do not publish
                 # that partial result as a retryable provider failure.
