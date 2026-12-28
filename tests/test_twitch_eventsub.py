@@ -2742,7 +2742,8 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         diagnostics = client.diagnostics()
         self.assertEqual(diagnostics["subscription_revocations"][-1], {
             "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance",
-            "family": "follows", "received_at": 1700000000.0,
+            "family": "follows", "recovery_action": "automatic_retry",
+            "received_at": 1700000000.0,
         })
         retry = diagnostics["optional_subscription_retry_state"]["('follows', 'channel.follow')"]
         self.assertEqual(retry["status"], "scheduled")
