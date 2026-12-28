@@ -1316,6 +1316,20 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "rejected event admission"):
                 adapter._receive_normalized_event(event)
 
+    def test_runtime_health_reports_sanitized_chat_delivery_cooldown(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
+            adapter._chat_sender.cooldown_health = lambda: {
+                "active": True, "remaining_seconds": 17.4, "account_id": "must-not-leak",
+            }
+            health = adapter.runtime_health()["chat_delivery_cooldown"]
+            self.assertEqual(health, {"active": True, "remaining_seconds": 17.4})
+            adapter._chat_sender.cooldown_health = lambda: {
+                "active": True, "remaining_seconds": float("inf"),
+            }
+            health = adapter.runtime_health()["chat_delivery_cooldown"]
+            self.assertEqual(health, {"active": True, "remaining_seconds": None})
+
     def test_runtime_health_includes_redemption_delivery_recovery(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, callback=lambda _event: None, broadcaster_user_id="123")
