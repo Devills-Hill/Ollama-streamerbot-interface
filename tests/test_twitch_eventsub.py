@@ -7278,6 +7278,38 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
             "attempts": 0, "next_retry_at": 130.0, "status": "scheduled",
         })
 
+    def test_optional_retry_scheduler_claims_malformed_deadline_without_crashing(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 100.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 1
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{
+                "type": "channel.follow", "version": "2",
+            }]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "unavailable"},
+            }},
+        }
+        key = ("channel_follows", "channel.follow")
+        client._optional_retry_state[key] = {
+            "status": "scheduled", "attempts": 0, "next_retry_at": "corrupt",
+        }
+        calls = []
+        client._subscribe_optional = lambda *args, **kwargs: calls.append(kwargs)
+
+        client._retry_unavailable_optional_subscriptions()
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(
+            client._optional_retry_state[key]["status"], "running",
+        )
+
     def test_optional_retry_scheduler_rejects_invalid_batch_limits_before_work(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
