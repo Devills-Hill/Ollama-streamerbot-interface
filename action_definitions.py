@@ -1753,7 +1753,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             "channel.poll": ("minimum_votes", "minimum_choice_votes"),
             "channel.prediction": ("minimum_points", "minimum_users", "minimum_outcome_points", "minimum_outcome_users"),
             "channel.goal": ("minimum_amount", "minimum_progress_percent"),
-            "channel.charity": ("minimum_amount",),
+            "channel.charity": ("minimum_amount", "maximum_amount"),
         }[trigger_type]
         allowed = common | {"event_types"} | set(field_limits) | set(numeric_fields)
         if set(config) - allowed:
