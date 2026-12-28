@@ -6354,28 +6354,48 @@ void initialiseDashboardAccess();
   const groups=new Map();
   const categoryFor=option=>{
    const declared=option.dataset?.category;
-   if(typeof declared==="string"&&declared.trim())return declared.trim();
-   const value=option.value;
-   const prefix=value.split(/[._-]/)[0];
-   const known={channel:"Twitch",chat:"Twitch",stream:"Twitch",twitch:"Twitch",automod:"Twitch",moderation:"Twitch",obs:"OBS",file:"Files",folder:"Files",timer:"Timers",quote:"Quotes",global:"Variables",user:"Variables",logic:"Logic",queue:"Queues",condition:"Logic",core:"Core",custom:"Custom",manual:"General"};
-   return known[prefix]||"General";
+   if(typeof declared==="string"&&declared.trim())return {category:declared.trim(),subcategory:""};
+   const parts=option.value.split(/[._-]/),prefix=parts[0],area=parts[1]||"";
+   const known={chat:"Twitch",channel:"Twitch",stream:"Twitch",twitch:"Twitch",automod:"Twitch",moderation:"Twitch",obs:"OBS",file:"Files",folder:"Files",timer:"Timers",quote:"Quotes",global:"Variables",user:"Variables",logic:"Logic",queue:"Queues",condition:"Logic",core:"Core",custom:"Custom",manual:"General"};
+   const subcategories={
+    twitch:{chat:"Chat",channel:"Channel",channel_points:"Channel Points",moderation:"Moderation",stream:"Stream",clip:"Clips",raid:"Raids",shoutout:"Community",poll:"Community",prediction:"Community",user:"Users"},
+    core:{variables:"Variables",json:"JSON",text:"Text",arguments:"Arguments"},
+    points:{definition:"Configuration",user:"Users",group:"Groups",leaderboard:"Leaderboard"},
+    membership:{group:"Groups"},
+    global:{get:"Global variables",set:"Global variables",delete:"Global variables"}
+   };
+   const category=known[prefix]||"General";
+   const subcategory=(subcategories[prefix]||{})[area]||"";
+   return {category,subcategory};
   };
-  options.forEach(option=>{const category=categoryFor(option);if(!groups.has(category))groups.set(category,[]);groups.get(category).push(option)});
+  options.forEach(option=>{
+   const {category,subcategory}=categoryFor(option);
+   if(!groups.has(category))groups.set(category,new Map());
+   const subgroups=groups.get(category),key=subcategory||"";
+   if(!subgroups.has(key))subgroups.set(key,[]);
+   subgroups.get(key).push(option);
+  });
   const list=make("div");list.className="native-action-context-menu__categories";menu.append(list);
   const renderMenu=()=>{
    list.replaceChildren();const query=search.value.trim().toLocaleLowerCase();let count=0;
-   [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([category,items])=>{
-    const matches=items.filter(option=>(option.textContent+" "+option.value+" "+category).toLocaleLowerCase().includes(query));
+   [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([category,subgroups])=>{
+    const matches=[...subgroups.values()].flat().filter(option=>(option.textContent+" "+option.value+" "+category).toLocaleLowerCase().includes(query));
     if(!matches.length)return;
     const section=make("details");section.open=Boolean(query)||count===0;section.className="native-action-context-menu__category";
     const summary=make("summary",category+" ("+matches.length+")");section.append(summary);
-    matches.forEach(option=>{
-     const button=make("button",option.textContent.trim());button.type="button";button.className="native-action-context-menu__item";button.setAttribute("role","menuitem");
-     button.addEventListener("click",()=>{
-      picker.value=option.value;picker.dispatchEvent(new Event("change",{bubbles:true}));
-      add.click();closeActionContextMenu();
+    [...subgroups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([subcategory,items])=>{
+     const filtered=items.filter(option=>(option.textContent+" "+option.value+" "+category+" "+subcategory).toLocaleLowerCase().includes(query));
+     if(!filtered.length)return;
+     const target=subcategory?make("details"):section;
+     if(subcategory){target.className="native-action-context-menu__subcategory";target.open=Boolean(query);target.append(make("summary",subcategory+" ("+filtered.length+")"));section.append(target)}
+     filtered.forEach(option=>{
+      const button=make("button",option.textContent.trim());button.type="button";button.className="native-action-context-menu__item";button.setAttribute("role","menuitem");
+      button.addEventListener("click",()=>{
+       picker.value=option.value;picker.dispatchEvent(new Event("change",{bubbles:true}));
+       add.click();closeActionContextMenu();
+      });
+      target.append(button);count++;
      });
-     section.append(button);count++;
     });
     list.append(section);
    });
