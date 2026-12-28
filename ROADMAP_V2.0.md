@@ -1,3 +1,8 @@
+## 2026-12-28 — Prevent reentrant EventSub delivery retries
+
+- Added an admission-lock-protected retry-active guard. If consumer callback code synchronously invokes manual retry while the current batch is still processing that same queued delivery, the nested attempt returns `retry_in_progress` instead of recursively invoking the callback or duplicating delivery.
+- The active flag is cleared before releasing the queue lock, and the manual API reports the explicit reason. Added a reentrant-callback regression. Test added, not executed in this remote editing session.
+
 ## 2026-12-28 — Snapshot EventSub retry queue results atomically
 
 - Manual retry now receives its remaining-queue count together with its outcome from the same `_notification_lock` critical section. A concurrent socket/manual retry can no longer make the returned `pending` count describe a later queue state than the batch whose `retried` and `reason` values are reported. Legacy internal callers still receive an integer.
