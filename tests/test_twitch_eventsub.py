@@ -844,6 +844,29 @@ class TwitchEventSubTests(unittest.TestCase):
         )
         self.assertEqual(client._last_activity, 250.0)
 
+    def test_keepalive_clock_failure_does_not_break_transport(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._last_activity = 100.0
+        client._clock = lambda: (_ for _ in ()).throw(RuntimeError("clock unavailable"))
+        client._handle_frame({"metadata": {"message_type": "session_keepalive"}})
+        self.assertEqual(client._last_activity, 100.0)
+
+    def test_notification_is_admitted_when_activity_clock_fails(self):
+        received = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: received.append(event) or True,
+        )
+        client._last_activity = 100.0
+        client._clock = lambda: (_ for _ in ()).throw(RuntimeError("clock unavailable"))
+        client._handle_frame(self.frame())
+        self.assertEqual(len(received), 1)
+        self.assertEqual(client._notification_admitted, 1)
+        self.assertEqual(client._last_activity, 100.0)
+
     def test_frame_activity_clock_runs_outside_admission_and_status_locks(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
