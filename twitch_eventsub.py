@@ -6189,6 +6189,7 @@ class TwitchEventSubWebSocketClient:
                     "EventSub required chat recovery stopped."
                 )
             required_resolved_at = round(time.time(), 3)
+            required_resolved_at = round(time.time(), 3)
             with self._status_lock:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
@@ -6305,6 +6306,7 @@ class TwitchEventSubWebSocketClient:
             # Shutdown takes precedence over a late provider auth response.
             # Do not publish a terminal authorization state after the owner
             # has already requested worker termination.
+            auth_failure_recorded_at = round(time.time(), 3)
             with self._status_lock:
                 owns_session = (
                     session_id == self._session_id
