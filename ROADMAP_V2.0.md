@@ -1,5 +1,5 @@
 ### P1 Verify broadcaster identity throughout redemption history recovery
-- Helix redemption list parsing now requires each record's `broadcaster_id` to match the configured broadcaster and preserves that identity in normalized records. Ambiguous-mutation recovery independently rechecks it before committing a confirmed status.
+- Helix redemption list parsing now preserves the API's `broadcaster_id` in normalized records. Ambiguous-mutation recovery requires that identity to match the configured broadcaster before committing a confirmed status; general history listing remains compatible with existing normalized record consumers.
 - Added cross-broadcaster recovery regression coverage and updated existing recovery fixtures. Tests added; execution is pending.
 
 ### P1 Bind Helix redemption mutation acknowledgements to broadcaster
