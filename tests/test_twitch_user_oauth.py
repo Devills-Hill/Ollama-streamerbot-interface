@@ -116,6 +116,29 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
                     store.create(session_binding="c" * 48)
                 self.assertEqual(list(self.root.glob("twitch-oauth-pending-*.json")), [])
 
+    def test_transaction_pruning_removes_out_of_range_expiry_records(self):
+        store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        transaction = store.create(session_binding="e" * 48)
+        path = store._path_for_state(transaction["state"])
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["expires_at"] = 253402300800
+        path.write_text(json.dumps(record), encoding="utf-8")
+        with store._lock:
+            active = store._prune_expired_locked(1000)
+        self.assertEqual(active, [])
+        self.assertFalse(path.exists())
+
+    def test_transaction_consume_rejects_out_of_range_expiry_record(self):
+        store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
+        transaction = store.create(session_binding="f" * 48)
+        path = store._path_for_state(transaction["state"])
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["expires_at"] = 253402300800
+        path.write_text(json.dumps(record), encoding="utf-8")
+        with self.assertRaises(TwitchUserOAuthError):
+            store.consume(state=transaction["state"], session_binding="f" * 48)
+        self.assertFalse(path.exists())
+
     def test_transaction_creation_rejects_clock_that_would_overflow_expiry_range(self):
         store = TwitchOAuthTransactionStore(
             self.root, clock=Mock(return_value=253402300799),
