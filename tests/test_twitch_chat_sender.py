@@ -339,6 +339,14 @@ class TwitchChatSenderTests(unittest.TestCase):
                 self.assertEqual(result.status, "rejected")
                 self.assertEqual(session.calls, [])
 
+    def test_rejects_unbound_reply_channel_before_network(self):
+        sender, session, _ = self.make_sender()
+        result = sender.send_chat(OutboundMessage(
+            "twitch", "reply text", reply_parent_message_id="parent-message-7",
+        ))
+        self.assertEqual(result.status, "rejected")
+        self.assertEqual(session.calls, [])
+
     def test_rejects_reply_channel_mismatch_before_network(self):
         sender, session, _ = self.make_sender()
         result = sender.send_chat(OutboundMessage(
