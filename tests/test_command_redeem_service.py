@@ -260,6 +260,25 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
         self.assertEqual(received[0].context["user"], "[email]")
 
+    def test_twitch_reward_status_sync_accepts_real_uuid_reward_ids(self):
+        class StatusStore:
+            def __init__(self):
+                self.update = None
+            def apply_update(self, **kwargs):
+                self.update = kwargs
+                return "applied"
+
+        store = StatusStore()
+        reward_id = "7f8a1b2c-3d4e-4f50-8a9b-0c1d2e3f4a5b"
+        self.assertEqual(NativeDispatchService().sync_twitch_reward_status(
+            "uuid-status-delivery",
+            {"id": reward_id},
+            {"channel": "12345", "provider_redemption_id": "opaque-redemption-uuid",
+             "status": "fulfilled", "updated_at": "2026-12-29T10:00:00Z"},
+            store,
+        ), (True, "status_synchronized"))
+        self.assertEqual(store.update["reward_id"], reward_id)
+
     def test_twitch_reward_resolution_accepts_real_uuid_reward_ids(self):
         service = NativeDispatchService()
         reward_id = "7f8a1b2c-3d4e-4f50-8a9b-0c1d2e3f4a5b"
