@@ -204,6 +204,18 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
                         store.release(event_id)
             self.assertEqual(store.snapshot()["revision"], 0)
 
+    def test_release_is_idempotent_when_claim_is_already_absent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+            self.assertTrue(store.release("already-absent"))
+            self.assertEqual(store.snapshot()["revision"], 0)
+            self.assertTrue(store.claim("already-absent"))
+            self.assertTrue(store.release("already-absent"))
+            revision = store.snapshot()["revision"]
+            self.assertTrue(store.release("already-absent"))
+            self.assertEqual(store.snapshot()["revision"], revision)
+            self.assertTrue(store.claim("already-absent"))
+
     def test_release_allows_retry_before_handler_admission(self):
         with tempfile.TemporaryDirectory() as directory:
             store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
