@@ -1183,7 +1183,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
 
     def test_malformed_or_missing_chat_badges_do_not_grant_viewer_role(self):
         for roles in (None, "moderator", ["unknown"], ["vip", "vip"],
-                      ["moderator", 1], ["moderator"] * 17):
+                      ["moderator", 1], [{"role": "moderator"}], ["moderator"] * 17):
             with self.subTest(roles=roles):
                 data = {
                     "message": "hello", "user_id": "200",
@@ -1206,7 +1206,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
     def test_role_filter_rejects_malformed_or_oversized_badge_lists(self):
         router = NativeActionTriggerRouter()
         for roles in ("moderator", ["moderator", "moderator"],
-                      ["moderator"] * 17, ["moderator", 1]):
+                      ["moderator"] * 17, ["moderator", 1], [{"role": "moderator"}]):
             with self.subTest(roles=roles):
                 event = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.chat.message",
