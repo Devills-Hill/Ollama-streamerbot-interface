@@ -118,6 +118,17 @@ class TwitchChatSenderTests(unittest.TestCase):
             self.assertEqual(result.status, "sent")
             self.assertEqual(sender.delivery_health()["sent"], 1)
 
+    def test_unexpected_metrics_persistence_error_cannot_override_confirmed_send(self):
+        sender, session, _ = self.make_sender()
+        def fail_metrics():
+            raise RuntimeError("metrics adapter failed")
+        sender._persist_delivery_metrics = fail_metrics
+        result = sender.send_chat(OutboundMessage("twitch", "confirmed delivery"))
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(sender.delivery_health()["sent"], 1)
+        self.assertEqual(len(session.calls), 1)
+
+
     def test_invalid_or_inconsistent_persisted_metrics_fail_closed(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "twitch-chat-delivery-metrics.json"
