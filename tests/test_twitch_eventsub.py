@@ -8699,6 +8699,73 @@ class TwitchEventSubServeOwnershipTests(unittest.TestCase):
                 client.optional_subscription_status.get("follows", {}).get("status"),
                 "unavailable")
 
+    def test_optional_reconciliation_samples_clock_and_persists_outside_status_lock(self):
+        desired = {"type": "channel.follow", "version": "2",
+                   "condition": {"broadcaster_user_id": "100", "moderator_user_id": "200"},
+                   "transport": {"method": "websocket", "session_id": "session"}}
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="100", bot_user_id="200",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: 50.0,
+        )
+        client._session_generation = 1
+        client._subscription_revocations = [{
+            "type": "channel.follow", "family": "follows",
+            "status": "authorization_revoked", "resolved": False,
+        }]
+        lock_observations = []
+        def observe_clock():
+            lock_observations.append(client._status_lock._is_owned())
+            return 50.0
+        client._clock = observe_clock
+        adapter = type("Adapter", (), {
+            "reconcile_subscriptions": staticmethod(lambda specs, **kwargs: {
+                "outcomes": [{"type": "channel.follow", "version": "2",
+                              "condition": desired["condition"], "status": "matched",
+                              "subscription_id": "sub-1"}],
+                "matched": [{"desired": desired, "subscription_id": "sub-1",
+                             "status": "enabled"}],
+                "created": [], "missing": [],
+            })
+        })()
+        with patch.object(client, "_persist_connection_history") as persist:
+            client._subscribe_optional(
+                "follows", None, {}, desired_specs=[desired],
+                reconciliation_client=adapter,
+                expected_session_generation=1, session_id="session",
+            )
+        self.assertEqual(lock_observations, [False])
+        self.assertTrue(client._subscription_revocations[0]["resolved"])
+        self.assertEqual(client.optional_subscription_status["follows"]["status"], "enabled")
+        persist.assert_called_once()
+
+    def test_optional_reconciliation_clock_failure_does_not_drop_confirmed_result(self):
+        desired = {"type": "channel.follow", "version": "2",
+                   "condition": {"broadcaster_user_id": "100", "moderator_user_id": "200"},
+                   "transport": {"method": "websocket", "session_id": "session"}}
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="100", bot_user_id="200",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: (_ for _ in ()).throw(RuntimeError("clock unavailable")),
+        )
+        client._session_generation = 1
+        adapter = type("Adapter", (), {
+            "reconcile_subscriptions": staticmethod(lambda specs, **kwargs: {
+                "outcomes": [{"type": "channel.follow", "version": "2",
+                              "condition": desired["condition"], "status": "matched",
+                              "subscription_id": "sub-1"}],
+                "matched": [{"desired": desired, "subscription_id": "sub-1",
+                             "status": "enabled"}],
+                "created": [], "missing": [],
+            })
+        })()
+        client._subscribe_optional(
+            "follows", None, {}, desired_specs=[desired],
+            reconciliation_client=adapter,
+            expected_session_generation=1, session_id="session",
+        )
+        self.assertEqual(client.optional_subscription_status["follows"]["status"], "enabled")
+
     def test_optional_reconciliation_requires_matching_confirmed_subscription_record(self):
         desired = {"type": "channel.follow", "version": "2",
                    "condition": {"broadcaster_user_id": "100", "moderator_user_id": "200"},
