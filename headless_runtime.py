@@ -5471,10 +5471,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # incoming message ID in the provider's message object. Bind that
         # object locally for both trigger parsing and threaded reply metadata.
         message_data = data.get("message") if isinstance(data.get("message"), dict) else {}
-        # The command/redeem admission boundary has already refreshed and
-        # validated this snapshot. Reuse it for chat routing rather than making
-        # another unguarded settings read after admission has succeeded.
-        settings = admission_settings
+        # Native Twitch chat has already refreshed settings at command/redeem
+        # admission. Other chat providers reuse the initial validated routing
+        # snapshot; neither path needs an unguarded third settings lookup.
+        settings = (
+            admission_settings
+            if isinstance(meta, dict) and meta.get("provider") == "twitch"
+            else runtime_settings
+        )
         with self._lock:
             if generation != self.session_generation:
                 return
