@@ -4446,7 +4446,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             ])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "healthy")
             stored = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(stored["schema_version"], 3)
+            self.assertEqual(stored["schema_version"], 9)
             self.assertNotIn("private", path.read_text(encoding="utf-8"))
 
     def test_notification_metrics_persist_across_client_recreation(self):
@@ -4490,6 +4490,71 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             stored = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(stored["notification_metrics"]["duplicates_suppressed"], 1)
             self.assertNotIn("delivery-private", path.read_text(encoding="utf-8"))
+
+    def test_pending_notification_admission_survives_restart_and_retries_in_fifo_order(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            delivered = []
+            frame = {
+                "metadata": {
+                    "message_type": "notification",
+                    "subscription_type": "channel.ad_break.begin",
+                    "message_id": "pending-delivery-1",
+                },
+                "payload": {"event": {
+                    "duration_seconds": 60,
+                    "started_at": "2026-12-24T12:00:00Z",
+                    "is_automatic": True,
+                    "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "streamer",
+                    "broadcaster_user_name": "Streamer",
+                    "requester_user_id": "channel-1",
+                    "requester_user_login": "streamer",
+                    "requester_user_name": "Streamer",
+                }},
+            }
+            first = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(),
+                on_event=lambda event: False, history_path=path,
+            )
+            first._handle_frame(frame)
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(len(stored["pending_notification_admissions"]), 1)
+            self.assertEqual(stored["pending_notification_admissions"][0]["delivery_id"],
+                             "pending-delivery-1")
+            second = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(),
+                on_event=delivered.append, history_path=path,
+            )
+            self.assertEqual(
+                list(second._notification_pending_admissions),
+                ["pending-delivery-1"],
+            )
+            second._session_id = "session-restored"
+            second._session_generation = 1
+            second._session_ready = True
+            result = second.retry_pending_notification_admissions()
+            self.assertEqual(result["retried"], 1)
+            self.assertEqual(result["pending"], 0)
+            self.assertEqual(len(delivered), 1)
+            self.assertEqual(second.diagnostics()["notifications"]["persisted_fingerprints"], 1)
+            third = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(),
+                on_event=delivered.append, history_path=path,
+            )
+            third._session_id = "session-restored-2"
+            third._session_generation = 2
+            third._session_ready = True
+            duplicate_frame = dict(frame)
+            duplicate_frame["metadata"] = dict(frame["metadata"])
+            third._handle_frame(duplicate_frame)
+            self.assertEqual(len(delivered), 1)
 
     def test_notification_duplicate_is_suppressed_after_client_restart(self):
         import json
@@ -4824,7 +4889,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 twitch_eventsub.os.replace = original_replace
             self.assertEqual(maximum_active, 1)
             stored = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(stored["schema_version"], 8)
+            self.assertEqual(stored["schema_version"], 9)
 
     def test_history_persistence_lock_order_is_safe_for_status_callbacks(self):
         import tempfile
@@ -5997,7 +6062,7 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
 
             self.assertFalse(client._connection_history_storage_dirty)
             self.assertEqual(client._connection_history_storage_status, "healthy")
-            self.assertEqual(json.loads(client._connection_history_path.read_text())["schema_version"], 8)
+            self.assertEqual(json.loads(client._connection_history_path.read_text())["schema_version"], 9)
 
 class TwitchEventSubCallbackProcessControlTests(unittest.TestCase):
     def test_keyboard_interrupt_from_callback_is_not_swallowed_as_delivery_failure(self):
