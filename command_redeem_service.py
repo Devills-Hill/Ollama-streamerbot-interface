@@ -604,14 +604,20 @@ class NativeDispatchService:
             return True
         with self._dedupe_status_lock:
             released = False
+            operation_failed = False
             for _attempt in range(2):
                 try:
                     released = self.dedupe_store.release(provider_event_id) is True
                 except Exception:
                     released = False
+                if not released:
+                    operation_failed = True
                 if released:
                     break
-            if not released:
+            # A successful retry restores delivery safety, but it does not
+            # erase evidence that durable storage briefly failed. Keep the
+            # health latch set until diagnostics verifies the store snapshot.
+            if operation_failed:
                 self._dedupe_error = True
             return released
 
