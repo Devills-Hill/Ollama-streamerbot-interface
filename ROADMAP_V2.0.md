@@ -372,3 +372,8 @@
 - Corrected the recent-follower cursor validation case to pass an actual newline character. The prior fixture passed the two printable characters backslash and n, which are valid in Twitch's opaque printable-ASCII pagination cursor and therefore did not exercise the rejection branch.
 - Removed a test patch against the retired StreamerBotConnection module symbol. The native runtime no longer imports that compatibility transport; the regression now verifies the observable contract directly: legacy URL settings do not prevent native adapter startup and runtime.connection remains unset.
 - These are test-only contract corrections; no production validation or transport behavior was relaxed. Host verification pending, and no live Twitch API or chat delivery is claimed.
+
+
+### Regression fixture correction — native adapter dependency injection (2026-12-29)
+- Updated the legacy-configuration runtime test double to accept the broadcaster and moderation OAuth client dependencies injected by the current native adapter constructor. The test remains focused on confirming legacy Streamer.bot URL settings are ignored; it does not pretend to exercise OAuth behavior.
+- Host execution pending; no live Twitch connection or chat delivery is claimed.
