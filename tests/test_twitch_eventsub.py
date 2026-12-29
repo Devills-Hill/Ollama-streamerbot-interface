@@ -1938,6 +1938,20 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual([item["type"] for item in session.calls],
                          ["stream.online", "stream.offline"])
 
+    def test_list_subscriptions_timeout_and_too_early_are_retryable(self):
+        for status in (408, 425):
+            with self.subTest(status=status):
+                response = FakeResponse(status=status)
+                class InventorySession:
+                    def get(self, url, **kwargs):
+                        return response
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=InventorySession(),
+                )
+                with self.assertRaises(TwitchEventSubTransientError):
+                    client.list_subscriptions()
+                self.assertTrue(response.closed)
+
     def test_list_subscriptions_returns_validated_metadata_and_paginates(self):
         class InventorySession:
             def __init__(self): self.calls, self.responses = [], []
