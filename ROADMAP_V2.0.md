@@ -1,3 +1,8 @@
+### Finish provider-registry cooldown presentation wiring
+- Corrected the dashboard source to consume the nested, allowlisted adapter diagnostic rather than an unavailable top-level field; provider registry is the actual source for this panel.
+- Ensured cooldown text uses a real line break in the provider health card, and hardened both adapter and registry numeric bounds against arbitrarily large integer values before floating-point checks.
+- Added oversized-integer regression cases and an assertion for the rendered line break. Tests added but not executed in this remote editing session.
+
 ### Complete Twitch chat cooldown health propagation
 - Wired the cooldown from the actual Twitch chat sender through `NativeTwitchProviderAdapter.diagnostics()` and the provider registry's closed diagnostic schema. The provider registry health endpoint is the data source used by the dashboard panel; runtime-only health data alone was insufficient.
 - Dashboard now reads the validated nested `adapter_diagnostics.chat_delivery_cooldown` value, showing either ready or a bounded remaining rate-limit delay.
