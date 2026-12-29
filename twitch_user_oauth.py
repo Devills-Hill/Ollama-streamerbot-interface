@@ -361,6 +361,8 @@ class TwitchUserTokenStore:
                     or not _valid_twitch_identity(record.get("user_id"), record.get("login"))
                     or not isinstance(record.get("expires_at"), int)
                     or isinstance(record.get("expires_at"), bool)
+                    or record["expires_at"] <= 0
+                    or record["expires_at"] > 253402300799
                     or not isinstance(record.get("scopes"), list)
                     or len(record["scopes"]) > 64
                     or _validated_scope_set(record["scopes"]) is None
@@ -398,6 +400,7 @@ class TwitchUserTokenStore:
         if any(ord(ch) < 33 for key in ("access_token", "refresh_token", "user_id", "login") for ch in snapshot[key]):
             raise ValueError("Twitch user token fields are invalid.")
         if (not isinstance(snapshot.get("expires_at"), int) or isinstance(snapshot["expires_at"], bool)
+                or snapshot["expires_at"] <= 0 or snapshot["expires_at"] > 253402300799
                 or not isinstance(snapshot.get("scopes"), list)
                 or len(snapshot["scopes"]) > 64
                 or _validated_scope_set(snapshot["scopes"]) is None
