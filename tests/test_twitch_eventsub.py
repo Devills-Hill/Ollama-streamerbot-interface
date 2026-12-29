@@ -9457,6 +9457,32 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertIsNone(client._optional_recovery_thread)
         self.assertEqual(client._retry_scheduler_metrics["optional_runs"], 0)
 
+    def test_thread_start_interrupt_rolls_back_and_propagates(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        with client._status_lock:
+            client._session_id = "session-1"
+            client._session_generation = 3
+
+        class InterruptedWorker:
+            def __init__(self, **_kwargs):
+                pass
+            def start(self):
+                raise KeyboardInterrupt()
+            def is_alive(self):
+                return False
+
+        with patch("twitch_eventsub.threading.Thread", InterruptedWorker):
+            with self.assertRaises(KeyboardInterrupt):
+                client._schedule_optional_subscription_recovery(
+                    session_id="session-1", session_generation=3,
+                )
+
+        self.assertIsNone(client._optional_recovery_thread)
+        self.assertEqual(client._retry_scheduler_metrics["optional_runs"], 0)
+
     def test_failed_thread_start_rolls_back_optional_worker_publication(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
