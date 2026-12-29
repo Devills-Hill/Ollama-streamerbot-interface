@@ -1049,7 +1049,7 @@ class TwitchHelixClient:
             if status==401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status==403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks clips:edit.")
             if status==429: raise TwitchHelixRateLimitError("Twitch clip creation is rate limited; no automatic retry was made.")
-            if status>=500: raise TwitchHelixMutationUnknownError("Twitch may have accepted the clip request; check your Clips dashboard before trying again.")
+            if status in (408, 425) or status>=500: raise TwitchHelixMutationUnknownError("Twitch may have accepted the clip request; check your Clips dashboard before trying again.")
             if status!=202: raise TwitchHelixRequestError("Twitch rejected the clip creation request.")
             try: payload=read_bounded_json(response,max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError,TypeError): raise TwitchHelixMutationUnknownError("Twitch accepted a clip request but its acknowledgement was unreadable; check your Clips dashboard.") from None
@@ -1095,7 +1095,7 @@ class TwitchHelixClient:
             if status==401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status==403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
             if status==429: raise TwitchHelixRateLimitError("Twitch marker creation is rate limited; no automatic retry was made.")
-            if status>=500: raise TwitchHelixMutationUnknownError("Twitch may have created the stream marker; inspect VOD markers before retrying.")
+            if status in (408, 425) or status>=500: raise TwitchHelixMutationUnknownError("Twitch may have created the stream marker; inspect VOD markers before retrying.")
             if status!=200: raise TwitchHelixRequestError("Twitch rejected stream marker creation.")
             try: data=read_bounded_json(response,max_bytes=_MAX_RESPONSE_BYTES)
             except (ValueError,TypeError): raise TwitchHelixMutationUnknownError("Twitch may have created the marker but its acknowledgement was unreadable; inspect VOD markers before retrying.") from None
@@ -1415,7 +1415,7 @@ class TwitchHelixClient:
             if status==401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
             if status==403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
             if status==429: raise TwitchHelixRateLimitError("Twitch category update is rate limited; no automatic retry was made.")
-            if status>=500: raise TwitchHelixMutationUnknownError("Twitch may have applied the category change; verify before retrying.")
+            if status in (408, 425) or status>=500: raise TwitchHelixMutationUnknownError("Twitch may have applied the category change; verify before retrying.")
             raise TwitchHelixRequestError("Twitch rejected the category update.")
         finally: response.close()
 
@@ -1436,7 +1436,7 @@ class TwitchHelixClient:
             if status==403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
             if status==409: raise TwitchHelixRequestError("Twitch cannot change branded-content disclosure at this time.")
             if status==429: raise TwitchHelixRateLimitError("Twitch branded-content state was changed too frequently; no automatic retry was made.")
-            if status>=500: raise TwitchHelixMutationUnknownError("Twitch may have changed branded-content disclosure; verify the channel state before retrying.")
+            if status in (408, 425) or status>=500: raise TwitchHelixMutationUnknownError("Twitch may have changed branded-content disclosure; verify the channel state before retrying.")
             raise TwitchHelixRequestError("Twitch rejected the branded-content disclosure update.")
         finally: response.close()
 
