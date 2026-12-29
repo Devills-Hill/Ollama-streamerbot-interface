@@ -6932,8 +6932,8 @@ class CommandRedeemSafeRetryProfileRefreshApiTests(unittest.TestCase):
         start = source.index('if self.path == "/api/v1/commands-redeems/retry-safe-delivery":')
         end = source.index('if self.path == "/api/v1/commands-redeems/profile/state":', start)
         route = source[start:end]
-        self.assertIn("dispatch.safe_retry_candidates(limit=100)", route)
-        self.assertIn('item.get("provider_event_id") == event_id', route)
+        self.assertIn("dispatch.safe_retry_candidate(event_id)", route)
+        self.assertNotIn("dispatch.safe_retry_candidates(limit=100)", route)
         self.assertIn("COMMAND_REDEEM_PROFILE_STORE.get(", route)
         self.assertIn("raw_profile=current_profile", route)
         self.assertIn("profile no longer exists", route)
