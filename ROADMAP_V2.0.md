@@ -1,3 +1,7 @@
+### P1 EventSub frame metadata text validation
+- The WebSocket frame parser now rejects control characters and unpaired surrogates in message type, delivery ID, subscription type, and subscription version metadata before routing or exposing unsupported-type telemetry.
+- Added focused parser regressions for unsafe metadata and valid notification compatibility. Tests have not yet been executed.
+
 ### P1 Twitch OAuth persisted transaction expiry bounds
 - Pending OAuth transactions now reject zero, negative, and out-of-range persisted expiry timestamps both during capacity pruning and callback consumption. Corrupt future-dated records can no longer occupy pending capacity indefinitely or be consumed outside the supported timestamp range.
 - Added pruning and callback regressions for an expiry beyond the supported maximum. Tests have not yet been executed.
