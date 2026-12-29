@@ -5255,8 +5255,34 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # The native provider adapter exposes normalized AutoMod fields at
             # the event data root; retain compatibility with the older nested
             # automod envelope when it is supplied by another ingress path.
-            automod = data.get("automod") if isinstance(data.get("automod"), dict) else data
+            automod = data.get("automod") if isinstance(data.get("automod"), dict) else None
             user = data.get("user") if isinstance(data.get("user"), dict) else {}
+            moderator = data.get("moderator") if isinstance(data.get("moderator"), dict) else {}
+            broadcaster = data.get("broadcaster") if isinstance(data.get("broadcaster"), dict) else {}
+            if automod is None:
+                # Streamer.bot's flat event envelope uses provider camelCase
+                # identifiers. Convert it to the canonical Native Actions
+                # payload instead of forwarding an unvalidated raw envelope.
+                message = data.get("message") if isinstance(data.get("message"), dict) else {}
+                automod = {
+                    "broadcaster_user_id": data["meta"].get("channel_id"),
+                    "broadcaster_user_login": broadcaster.get("userLogin"),
+                    "broadcaster_user_name": broadcaster.get("userName"),
+                    "user_id": user.get("userId"),
+                    "user_login": user.get("userLogin"),
+                    "user_name": user.get("userName"),
+                    "moderator_user_id": moderator.get("userId"),
+                    "moderator_user_login": moderator.get("userLogin"),
+                    "moderator_user_name": moderator.get("userName"),
+                    "message_id": data.get("messageId"),
+                    "message": message,
+                    "level": data.get("level"),
+                    "category": data.get("category"),
+                    "held_at": data.get("heldAt"),
+                    "status": data.get("status"),
+                    "decision": data.get("decision"),
+                }
+                automod = {key: value for key, value in automod.items() if value is not None}
             try:
                 self._dispatch_native_action_event(NormalizedEvent(
                     provider="twitch", platform="twitch",
@@ -5265,7 +5291,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     } else "automod.message.update"),
                     channel_id=data["meta"].get("channel_id"),
                     account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
-                    actor_id=user.get("userId") if isinstance(user.get("userId"), str) else None,
+                    actor_id=user.get("userId") if isinstance(user.get("userId"), str) else (
+                        automod.get("user_id") if isinstance(automod.get("user_id"), str) else None
+                    ),
                     occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                     delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                     data=automod,
