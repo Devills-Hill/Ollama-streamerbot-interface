@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import unittest
 
-from action_trigger_router import NativeActionTriggerRouter
+from action_trigger_router import EVENT_TRIGGER_TYPES, NativeActionTriggerRouter
+import twitch_eventsub
 from provider_contracts import NormalizedEvent
 
 
@@ -16,6 +17,18 @@ def action(action_id, trigger_type, *, enabled=True, config=None, trigger_enable
 
 
 class NativeActionTriggerRouterTests(unittest.TestCase):
+    def test_every_native_eventsub_type_has_a_native_action_trigger_route(self):
+        event_types = set()
+        for name, value in vars(twitch_eventsub).items():
+            if name.endswith("_EVENT_TYPES") and isinstance(value, (set, frozenset, tuple, list)):
+                event_types.update(item for item in value if isinstance(item, str))
+            elif name.endswith("_TYPE") and isinstance(value, str):
+                event_types.add(value)
+        self.assertTrue(event_types)
+        missing = sorted(event_type for event_type in event_types
+                         if event_type not in EVENT_TRIGGER_TYPES)
+        self.assertEqual(missing, [], f"EventSub types without Native Action routes: {missing}")
+
     def event(self, *, event_type="channel.chat.message", delivery_id="delivery-1",
               text="hello there", channel_id="100", actor_id="actor-1"):
         return NormalizedEvent(
