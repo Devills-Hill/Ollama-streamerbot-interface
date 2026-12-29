@@ -559,3 +559,12 @@
 - Status: IMPLEMENTED — NOT VERIFIED. Requires the focused headless-runtime regression and then the full `tests/test_headless_runtime.py` batch.
 
 - Native chat action context now explicitly carries the provider `first_message` boolean alongside badges, roles, and color; a regression test covers preservation.
+
+
+### P1 Native Twitch chat ingress avoids analytics settings re-read
+
+- The settings-snapshot regression still observed a third provider read after command admission. The remaining read was in best-effort usage analytics: `_record_usage(record_chat_received)` independently queried the settings provider even though chat ingress already held a validated snapshot.
+- `_record_usage` now accepts an optional validated settings snapshot, and native chat ingress supplies its existing snapshot. Other analytics call sites retain their independent lookup behavior.
+- The existing `test_native_chat_reuses_validated_settings_snapshot_through_routing` now exercises the complete ingress path, including analytics, and expects exactly the two intentional reads (routing and command admission).
+- Status: IMPLEMENTED — NOT VERIFIED. Requires the focused test and then the fail-fast headless runtime suite on the development host. No live Twitch delivery is claimed.
+- Commit: 48b650a (runtime).
