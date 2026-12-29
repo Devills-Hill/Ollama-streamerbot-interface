@@ -6970,3 +6970,9 @@
 - Documentation and regression cleanup: rewrote the installation, workspace, Twitch setup, safety and troubleshooting guidance in `README.md` for native Twitch-only operation; marked older Streamer.bot entries in `docs/V2.0_FEATURE_STATUS.md` as historical and corrected its current integration-removal status. Removed the final test dependency on the deleted `streamerbot-command.py` bridge and updated old command labels/health expectations. Remaining Streamer.bot-named paths are limited to a historical reference audit and a retired desktop-entrypoint notice; neither is imported by the active runtime.
 
 **P0 implementation status (2026-12-29):** the six implementation/removal items above are complete on `develop`. The final search/regression/build/clean-install acceptance item remains open until the focused tests and deployment checks are actually run. Historical reference material and the retired `streamerbot_ai.py` notice are non-executable; no active Streamer.bot transport, client, API or setup path remains.
+
+
+### Retry transient Twitch OAuth and EventSub timeouts
+- Corrected the native Twitch bot-token refresh path to classify HTTP 408 (Request Timeout) and 425 (Too Early) as transient, retryable failures, matching the existing authorization-code exchange and revocation behavior. Previously these responses were surfaced as permanent authorization errors even though the saved rotating refresh grant remained valid.
+- Applied the same classification to EventSub subscription creation and subscription inventory reads. This lets lifecycle/reconciliation retry transient upstream responses rather than treating them as permanent failures.
+- Added focused regression cases for both status codes across OAuth refresh, EventSub subscription creation, and EventSub inventory reads. Tests were added but not executed in this remote GitHub editing session.
