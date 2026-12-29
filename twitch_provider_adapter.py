@@ -2053,6 +2053,19 @@ class NativeTwitchProviderAdapter:
                     connection_history.append({
                         "at": at, "from": previous, "to": current, "category": category,
                     })
+        raw_connection_duration = snapshot.get("connection_duration")
+        connection_duration = {}
+        if isinstance(raw_connection_duration, dict):
+            current_state = raw_connection_duration.get("state")
+            if current_state in connection_states:
+                connection_duration["state"] = current_state
+                state_since = raw_connection_duration.get("state_since")
+                if isinstance(state_since, str) and 0 < len(state_since) <= 40 and not any(ord(char) < 32 for char in state_since):
+                    connection_duration["state_since"] = state_since
+                for field in ("state_duration_seconds", "session_uptime_seconds", "outage_duration_seconds"):
+                    value = raw_connection_duration.get(field)
+                    if value is None or (type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 315360000):
+                        connection_duration[field] = round(float(value), 1) if value is not None else None
         connection_storage = snapshot.get("connection_history_storage")
         if not isinstance(connection_storage, dict):
             connection_storage = {}
@@ -2064,6 +2077,7 @@ class NativeTwitchProviderAdapter:
             connection_storage_failures = 0
         return {
             "connection_history": connection_history,
+            "connection_duration": connection_duration,
             "connection_transition_count": (
                 snapshot.get("connection_transition_count")
                 if type(snapshot.get("connection_transition_count")) is int
