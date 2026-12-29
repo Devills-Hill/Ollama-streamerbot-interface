@@ -1,3 +1,7 @@
+### P1 Enforce Raid EventSub envelope identity
+- Raid actions now require the event channel and account to be the raid destination broadcaster, and the actor to be the source broadcaster. Source-channel and unrelated-channel envelopes are rejected.
+- Added regression coverage for the valid EventSub envelope and mismatched channel/account/actor identities. Tests have not yet been executed.
+
 ### P1 Enforce Cheer envelope identity consistency
 - Cheer routing now verifies the normalized account ID matches the broadcaster, and the event actor ID matches the identified cheerer (or is null for anonymous cheers).
 - Added regression coverage for account/actor mismatches. Tests have not yet been executed.
