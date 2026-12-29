@@ -5330,6 +5330,11 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
                     "state_duration_seconds": 18.5, "session_uptime_seconds": 18.5,
                     "outage_duration_seconds": None,
                 },
+                "connection_reliability": {
+                    "sample_sessions": 2, "sample_outages": 2, "history_window": 6,
+                    "average_session_uptime_seconds": 10.0,
+                    "average_outage_seconds": 15.0, "longest_outage_seconds": 20.0,
+                },
                 "connection_history_storage": {
                     "status": "healthy", "failures": 0, "dirty": False,
                 },
@@ -5339,6 +5344,8 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["connection_transition_count"], 8)
             self.assertEqual(result["connection_duration"]["session_uptime_seconds"], 18.5)
             self.assertIsNone(result["connection_duration"]["outage_duration_seconds"])
+            self.assertEqual(result["connection_reliability"]["average_outage_seconds"], 15.0)
+            self.assertEqual(result["connection_reliability"]["sample_sessions"], 2)
             self.assertEqual(result["connection_history_storage"]["status"], "healthy")
             adapter._websocket.diagnostics.return_value = {
                 "connection_duration": {"state": [], "session_uptime_seconds": 1},
