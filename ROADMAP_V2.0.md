@@ -7028,3 +7028,8 @@
 ### Required chat revocation recovery-state resolution
 - Fixed a stale EventSub health/audit state: successful required chat subscription reconciliation now marks the matching durable `family=required` revocation record resolved, with a resolution timestamp. Previously optional subscription recovery cleared its matching revocation but required chat recovery left the revocation permanently active in diagnostics after the required contract had been positively restored.
 - Resolution is published only after the reconciler confirms the exact required contract and the active session/claim still owns the recovery. Added a regression test covering durable diagnostic state. Test added, not executed.
+
+### EventSub reconnect revocation audit recovery
+- Fixed fresh-session reconciliation discarding the entire subscription-revocation history. Revocations are durable audit records, not session-scoped retry state, so reconnect now retains them.
+- When the new session positively confirms required chat or an optional event contract, the matching prior revocation is marked resolved with a timestamp. Unrestored contracts remain active; unrelated revocations remain untouched. Existing in-session recovery behavior is preserved.
+- Added a reconnect regression test that reconciles both required chat and a revoked optional follow contract, then verifies both audit records survive and are resolved. Test added, not executed.
