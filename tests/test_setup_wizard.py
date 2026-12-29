@@ -19,6 +19,22 @@ class SetupWizardTests(unittest.TestCase):
             self.assertTrue(overview["required_ready"])
             self.assertEqual(settings.read_text(), '{"temperature":0.7}')
 
+    def test_external_streamerbot_is_not_a_setup_requirement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            overview = build_setup_overview(
+                Path(directory),
+                {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
+                {"connected": True},
+                {"connected": False, "status": "inactive", "integration": "streamerbot"},
+                {"connected": False},
+                {"status": "ready", "capabilities": {}},
+            )
+            self.assertTrue(overview["required_ready"])
+            self.assertNotIn("streamerbot", {step["id"] for step in overview["steps"]})
+            native_twitch = next(step for step in overview["steps"] if step["id"] == "native_twitch")
+            self.assertFalse(native_twitch["required"])
+            self.assertEqual(native_twitch["state"], "optional")
+
     def test_setup_completion_can_be_reopened(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
