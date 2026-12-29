@@ -2344,8 +2344,8 @@ class NativeActionService:
             try:
                 snapshot = self.membership_group_store.snapshot()
                 groups = [
-                    {"groupId": group["id"], "name": group["name"], "memberCount": group["member_count"]}
-                    for group in snapshot["groups"]
+                    {"groupId": group_id, "name": group["name"], "memberCount": len(group["members"])}
+                    for group_id, group in snapshot["groups"].items()
                 ]
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Membership groups could not be listed.")
