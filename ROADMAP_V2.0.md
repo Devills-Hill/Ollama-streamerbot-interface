@@ -7696,3 +7696,7 @@
  
 ### Native Actions raw-value condition semantics
 - Corrected truthy, falsy, is_empty, null_or_empty and is_not_empty so auto_type=False does not stringify native values before evaluating them. Added regression coverage for null and empty values and native truthiness. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions existence condition semantics
+- Preserved the boolean lookup result for exists and not_exists when auto_type is disabled. Added regression coverage for present and missing variables under both operators. Tests have not been executed in this remote GitHub editing session.
