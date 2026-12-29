@@ -7683,3 +7683,6 @@
 ### Enforce Moderator and VIP EventSub envelope identity
 - Moderator and VIP membership Action routing now requires the EventSub account identity to match the broadcaster and rejects unexpected actor identities, in addition to the existing channel and user checks.
 - Added regression coverage across moderator/VIP add and remove events for mismatched accounts and unexpected actors. Tests have not been executed in this remote editing session.
+
+### Native Actions regex runtime coverage
+- Added runtime regression coverage for Native Actions Regex Match safety guards, .NET named-capture normalization, capture exports, and input/capture limits. Tests added; not executed in this remote GitHub editing session.
