@@ -8322,3 +8322,11 @@
 - Addressed-chat and command/redeem response paths now bind the parent message to the active native adapter's broadcaster channel. Regression coverage asserts both the incoming parent ID and broadcaster channel ID.
 - Commits: `25fbf37` (addressed chat), `ce5c7e1` (commands/redeems), `b531c68` (focused regression assertion).
 - Tests have not been executed in this remote editing session.
+
+
+### P0 headless runtime test import aligned with native Twitch adapter — December 29, 2026
+
+- The next host pytest collection attempt exposed a stale test dependency: `tests/test_headless_runtime.py` imported `streamerbot_provider_adapter.StreamerBotProviderAdapter`, but that module is not present on `develop`. The current runtime uses `NativeTwitchProviderAdapter` from `twitch_provider_adapter.py` and no longer implements the legacy `_queue_compatibility_normalized_event` path.
+- Removed the obsolete compatibility-admission test class (three tests for the removed Streamer.bot compatibility path), removed its stale module-level import, and removed the unused legacy adapter fixture from the event-reaction test. The event-reaction test still exercises the runtime's actual outbound connection seam.
+- Change committed on `develop` as `b9bb0428d66937a4caf8e86a6927c9072a1b5b4c`. This is a test-suite alignment, not a production runtime change.
+- Validation is pending. Re-run the focused admission regression test, then the full headless runtime test module. If collection succeeds, review any failures individually rather than treating them as import-path noise.
