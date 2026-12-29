@@ -8529,3 +8529,9 @@
 - Corrected test fixtures to provide required normalized-event timestamps and delivery IDs, the required model endpoint, and the current `recent_activity` snapshot field.
 - Reworked the emergency-stop serialization test to block at the real provider `send_chat` boundary and return a confirmed Twitch `DeliveryResult`; this preserves the side-effect serialization assertion against the current transport.
 - Verification: test updates committed on `develop`; host pytest execution remains pending.
+
+### P1 Native action typed lookup regression assertions — December 29, 2026
+
+- Corrected regression assertions for the current `VariableLookup` contract: absent arguments/variables are represented by `found=False`, not by a `None` return value.
+- Updated the action-service tests only; execution-variable behavior remains unchanged.
+- Verification: test updates committed on `develop`; host pytest execution remains pending.
