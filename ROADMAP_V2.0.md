@@ -1,3 +1,9 @@
+### P1 Twitch subscription normalized-payload parity
+- Native Action subscription routing now binds broadcaster identity to the envelope account and requires complete broadcaster login/display-name fields.
+- Subscriber lifecycle events require a complete user identity matching the envelope actor; anonymous gift events must have no actor, while named gifts require a complete gifter identity.
+- Enforces normalized tier values, subscribe/end gift flags, gift count/cumulative bounds, and resubscription message/month fields.
+- Added regression coverage for missing identities, actor mismatch, anonymous gift identity and gift-count boundaries. Tests have not yet been executed.
+
 ### P1 AutoMod normalized payload completeness
 - Native Action routing now requires the common broadcaster, moderator, and user identities plus message ID/body for both AutoMod hold and decision events.
 - Hold events require `held_at`, category and level, and reject decision status; decision events require `approved`/`denied` and reject hold-only fields.
