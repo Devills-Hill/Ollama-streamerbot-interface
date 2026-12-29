@@ -8112,3 +8112,10 @@
 - Excludes transport metadata and arbitrary top-level fields while retaining existing field shapes expected by action conditions and templates.
 - Existing focused regression test: `test_native_chat_action_event_preserves_reply_badges_and_roles`; not executed in this remote editing session.
 - Fix commit: `ee2b0bceafacd7fc866585ab48dd179af6239261`.
+
+
+### Native Twitch action-context bounds (2026-12-29)
+- Reply/thread context is now projected through explicit field allowlists with per-field length and control-character bounds; arbitrary nested reply metadata is dropped.
+- Badge entries retain only Twitch badge identifiers/info, and roles are bounded canonical strings. This prevents unbounded or unexpected provider payloads from entering Native Actions while preserving the fields used by existing conditions.
+- Extended `test_native_chat_action_event_preserves_reply_badges_and_roles` with unexpected nested/credential-like fields to assert exclusion. Tests have not been executed in this remote editing session.
+- Commits: `d138fde8601df34507a0511989bc0fbf78d18b79` (runtime), `7aae8ab21057d9a881ff4bc48fdbf9819f343c4d` and `37e9709044183eb54030b8adf47ff7d9d52b61a8` (regression coverage).
