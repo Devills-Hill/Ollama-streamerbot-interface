@@ -865,6 +865,21 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         with self.assertRaises(TwitchUserOAuthError):
             self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
         self.assertTrue(self.session.post.return_value.closed)
+    def test_revoke_lock_contention_is_bounded_and_keeps_credentials(self):
+        self.client.store.save({
+            "access_token": "access", "refresh_token": "refresh",
+            "expires_at": 2000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.client._refresh_lock.acquire()
+        try:
+            with self.assertRaises(TwitchUserOAuthTransientError):
+                self.client.revoke_and_clear()
+        finally:
+            self.client._refresh_lock.release()
+        self.session.post.assert_not_called()
+        self.assertEqual(self.client.store.read()["access_token"], "access")
+
     def test_revoke_rate_limit_is_retryable_and_retains_local_token(self):
         self.client.store.save({
             "access_token": "access", "refresh_token": "refresh",
