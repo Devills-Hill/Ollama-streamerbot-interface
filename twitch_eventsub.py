@@ -6906,6 +6906,23 @@ class TwitchEventSubWebSocketClient:
             with self._status_lock:
                 if self._optional_recovery_thread is threading.current_thread():
                     self._optional_recovery_thread = None
+            # stop() may be called re-entrantly by an integration running on
+            # this worker. In that case stop() cannot join the current thread;
+            # complete the final state transition after this worker exits.
+            if self._stop.is_set():
+                with self._status_lock:
+                    main_worker = self._thread
+                    terminal_state = self.state in {
+                        "authorization_revoked", "authorization_error",
+                    }
+                with self._socket_lock:
+                    cleanup_pending = bool(self._sockets) or any(
+                        worker.is_alive() for worker in self._pending_socket_closes
+                    )
+                if (not terminal_state
+                        and (main_worker is None or not main_worker.is_alive())
+                        and not cleanup_pending):
+                    self._set_state("stopped")
 
     def _schedule_optional_subscription_recovery(self, *, session_id,
                                                  session_generation):
@@ -8175,6 +8192,14 @@ class TwitchEventSubWebSocketClient:
                 cleanup_pending = bool(self._sockets) or any(
                     worker.is_alive() for worker in self._pending_socket_closes
                 )
+            with self._status_lock:
+                optional_worker = self._optional_recovery_thread
+                optional_recovery_pending = (
+                    optional_worker is not None
+                    and optional_worker is not threading.current_thread()
+                    and optional_worker.is_alive()
+                )
+            cleanup_pending = cleanup_pending or optional_recovery_pending
             if self._stop.is_set() and cleanup_pending:
                 self._set_state(
                     "stopping",
