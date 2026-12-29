@@ -107,7 +107,7 @@ def _event_count(value: object) -> int:
 
 
 def build_capability_manifest(
-    settings: dict, llama: dict, streamerbot: dict, runtime: dict,
+    settings: dict, llama: dict, runtime: dict,
     discovery: dict, emergency_stop: bool,
 ) -> dict:
     inference_ready = llama.get("connected") is True
