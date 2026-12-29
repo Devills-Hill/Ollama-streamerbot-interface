@@ -216,18 +216,26 @@ class TwitchChatSender:
             result = self._send_chat_serialized(message)
             if isinstance(result, DeliveryResult):
                 with self._delivery_metrics_lock:
-                    # Keep the aggregate within the bounded health schema.
-                    if self._delivery_metrics["attempts"] < 2147483647:
-                        self._delivery_metrics["attempts"] += 1
-                        if result.status in self._delivery_metrics:
-                            self._delivery_metrics[result.status] += 1
-                        try:
+                    try:
+                        if self._delivery_metrics_path is None:
+                            # Without durable storage this instance is the
+                            # entire metrics authority, so retain local counts.
+                            if self._delivery_metrics["attempts"] < 2147483647:
+                                self._delivery_metrics["attempts"] += 1
+                                if result.status in self._delivery_metrics:
+                                    self._delivery_metrics[result.status] += 1
+                        else:
+                            # Durable mode applies the delta only after taking
+                            # the cross-worker file lock and merging the latest
+                            # committed snapshot. Never advance the local cache
+                            # before persistence: a failed write would make
+                            # later dashboard reads ignore newer sibling data.
                             self._persist_delivery_metrics(result.status)
-                        except BaseException:
-                            # The provider result is authoritative. A metrics
-                            # adapter replaced in tests/hosts must not turn a
-                            # confirmed public send into an apparent failure.
-                            pass
+                    except BaseException:
+                        # The provider result is authoritative. A metrics
+                        # adapter replaced in tests/hosts must not turn a
+                        # confirmed public send into an apparent failure.
+                        pass
             return result
 
     def _send_chat_serialized(self, message: OutboundMessage) -> DeliveryResult:
