@@ -1,3 +1,8 @@
+### Surface Twitch chat rate-limit cooldown in provider health
+- The Native Twitch provider-health panel now displays an explicit chat-delivery state: ready or rate limited with the remaining cooldown in seconds.
+- Dashboard rendering accepts only a boolean active flag and finite, bounded cooldown duration (0–24 hours); malformed diagnostics are omitted rather than breaking the wider health panel.
+- Added dashboard source-contract coverage for the cooldown display and validation. Tests added but not executed in this remote editing session.
+
 ### Improve recovery from repeated Twitch chat rate limits
 - When Twitch returns an explicit 429 without a usable `Retry-After` or `Ratelimit-Reset` header, the sender now applies bounded progressive local backoff (1, 2, 4 … up to 60 seconds) instead of repeatedly retrying at a fixed one-second interval.
 - A confirmed successful chat acknowledgement resets the fallback backoff, allowing normal recovery after the rate-limit window clears. Provider-supplied valid delays remain authoritative; ambiguous transport outcomes are still never retried automatically.
