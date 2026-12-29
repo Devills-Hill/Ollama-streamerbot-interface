@@ -1929,11 +1929,27 @@ class NativeTwitchProviderAdapter:
         return self._websocket.state if self._websocket is not None else "stopped"
 
     def diagnostics(self) -> dict[str, object]:
-        """Expose only the EventSub client's bounded operational counters."""
+        """Expose only bounded EventSub and chat-delivery operational counters."""
+        def chat_delivery_cooldown() -> dict[str, object]:
+            reader = getattr(self._chat_sender, "cooldown_health", None)
+            try:
+                raw = reader() if callable(reader) else {}
+            except BaseException:
+                raw = {}
+            remaining = raw.get("remaining_seconds") if isinstance(raw, dict) else None
+            if (isinstance(remaining, bool) or not isinstance(remaining, (int, float))
+                    or not math.isfinite(remaining) or not 0 <= remaining <= 86400):
+                return {"active": False, "remaining_seconds": 0.0}
+            return {
+                "active": raw.get("active") is True and remaining > 0,
+                "remaining_seconds": round(float(remaining), 1),
+            }
+
         websocket = self._websocket
         diagnostic_reader = getattr(websocket, "diagnostics", None)
         if not callable(diagnostic_reader):
             return {
+                "chat_delivery_cooldown": chat_delivery_cooldown(),
                 "transport": "eventsub",
                 "state": "unavailable",
                 "worker_alive": False,
@@ -1948,6 +1964,7 @@ class NativeTwitchProviderAdapter:
             snapshot = diagnostic_reader()
         except BaseException:
             return {
+                "chat_delivery_cooldown": chat_delivery_cooldown(),
                 "transport": "eventsub",
                 "state": "unavailable",
                 "worker_alive": False,
@@ -1997,6 +2014,7 @@ class NativeTwitchProviderAdapter:
         elif legacy_error not in close_error_types:
             legacy_error = close_error_types[0]
         return {
+            "chat_delivery_cooldown": chat_delivery_cooldown(),
             "transport": "eventsub",
             "state": state,
             "worker_alive": snapshot.get("worker_alive") is True,
