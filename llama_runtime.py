@@ -109,5 +109,11 @@ def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, st
         compatible_payload.pop("reasoning_effort", None)
         compatible_payload.pop("chat_template_kwargs", None)
         response = requests.post(endpoint, json=compatible_payload, timeout=timeout)
-    response.raise_for_status()
-    return response.json()
+    try:
+        response.raise_for_status()
+        return response.json()
+    finally:
+        # Always release the final response, including HTTP and JSON decode
+        # failures. Successful json() calls normally consume the body, but
+        # explicit closure also covers error paths and mocked/custom responses.
+        response.close()
