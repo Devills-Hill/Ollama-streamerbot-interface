@@ -7865,3 +7865,8 @@
 ### Native Actions store schema-version type safety
 - Persisted action stores and exported backup validation now require schema_version to be an actual integer, rejecting Python JSON values such as true and 1.0 that compare equal to integer 1.
 - Added regression coverage for backup and persisted-store loading. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions persisted JSON ambiguity protection
+- Persisted action-store loading now rejects duplicate keys in any JSON object instead of silently accepting the last occurrence, preventing ambiguous or shadowed configuration fields.
+- Added top-level and nested duplicate-key regression cases. Tests have not been executed in this remote GitHub editing session.
