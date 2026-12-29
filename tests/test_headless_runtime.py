@@ -5126,6 +5126,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
              ("unknown", "provider_invalid_delivery_result")),
             (DeliveryResult("twitch", "youtube", "sent"),
              ("unknown", "provider_invalid_delivery_result")),
+            (DeliveryResult("youtube", "twitch", "sent"),
+             ("unknown", "provider_invalid_delivery_result")),
         ):
             with self.subTest(expected=expected):
                 runtime = self.make_runtime()
