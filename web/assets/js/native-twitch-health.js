@@ -451,7 +451,7 @@ window.LocalCastTwitchHealth = (() => {
       count(historyStorage.failures) === null)) return null;
   const recovery = health.recovery_summary;
   if (recovery !== undefined && (!recovery || typeof recovery !== "object" ||
-      !["healthy", "degraded", "stopping", "stopped", "unavailable"].includes(recovery.state) ||
+      !["healthy", "degraded", "waiting", "syncing", "stopping", "stopped", "unavailable"].includes(recovery.state) ||
       !Array.isArray(recovery.issues) || recovery.issues.length > 8 ||
       !recovery.issues.every(item => ["overflow_recovery", "pending_delivery_recovery"].includes(item)))) return null;
   if (!transport || typeof transport !== "object" || typeof transport.state !== "string" ||
