@@ -717,6 +717,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "generation_active": self._generation_active,
                     "current_viewer": self._current_viewer,
                     "capability_status": self.capability_status,
+                    "capabilities": {name: dict(details) for name, details in self.capabilities.items()},
                     "native_twitch_state": self.native_twitch_state,
                     "native_twitch_detail": self.native_twitch_detail,
                     "conversation_context_messages": len(self.conversation_history),
