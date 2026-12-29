@@ -9473,6 +9473,10 @@ class NativeAutoModHeldTimestampTests(unittest.TestCase):
             ("2026-99-28T12:00:00Z", False),
             ("2026-12-28T12:00:00", False),
             ("not-a-timestamp", False),
+            (None, False),
+            (123, False),
+            ([], False),
+            ({}, False),
         ):
             with self.subTest(held_at=held_at):
                 event = NormalizedEvent(
