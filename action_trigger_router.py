@@ -4431,6 +4431,12 @@ class NativeActionTriggerRouter:
                         if notice_flag is not None:
                             notice_fields[notice_flag] = True
                         if notice_type in {
+                            "sub", "resub", "shared_chat_sub", "shared_chat_resub",
+                            "gift_paid_upgrade", "prime_paid_upgrade",
+                            "shared_chat_gift_paid_upgrade", "shared_chat_prime_paid_upgrade",
+                        }:
+                            notice_fields["isSubscribed"] = True
+                        if notice_type in {
                                 "pay_it_forward", "community_pay_it_forward",
                                 "shared_chat_pay_it_forward"}:
                             notice_fields["isPayItForward"] = True
