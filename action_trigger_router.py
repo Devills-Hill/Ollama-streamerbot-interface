@@ -2905,7 +2905,8 @@ class NativeActionTriggerRouter:
                                             predictor.get("user_name"))
                     used, won = predictor.get("channel_points_used"), predictor.get("channel_points_won")
                     if (not _is_twitch_user_id(user_id)
-                            or not isinstance(login, str) or not login or len(login) > 64
+                            or not isinstance(login, str)
+                            or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", login, flags=re.ASCII)
                             or not isinstance(name, str) or not name or len(name) > 128
                             or isinstance(used, bool) or not isinstance(used, int)
                             or not 0 <= used <= 1_000_000_000_000
