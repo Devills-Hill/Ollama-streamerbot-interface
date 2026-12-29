@@ -3527,18 +3527,31 @@ class ActionExecutionEngine:
                             outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison is invalid."
                         else:
                             def record_skipped(items: list[Any]) -> None:
-                                for child in items:
+                                # Keep skipped-branch telemetry iterative and bounded;
+                                # deeply nested abandoned branches must not recurse.
+                                pending = list(reversed(items))
+                                recorded = 0
+                                remaining = max(0, self.max_steps - counter[0] - len(records))
+                                while pending and recorded < remaining:
+                                    child = pending.pop()
                                     if not isinstance(child, Mapping):
                                         continue
-                                    skipped_at = time.monotonic()
-                                    records.append(StepExecutionRecord(
-                                        str(child.get("id", "")), str(child.get("type", "")),
-                                        StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
-                                    ))
+                                    if child.get("type") != "comment":
+                                        skipped_at = time.monotonic()
+                                        child_id = child.get("id", "")
+                                        child_type = child.get("type", "")
+                                        records.append(StepExecutionRecord(
+                                            child_id if isinstance(child_id, str) else "",
+                                            child_type if isinstance(child_type, str) else "",
+                                            StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
+                                        ))
+                                        recorded += 1
+                                    nested_items = []
                                     for branch_name in ("children", "else_children"):
                                         nested = child.get(branch_name)
                                         if isinstance(nested, list):
-                                            record_skipped(nested)
+                                            nested_items.extend(nested)
+                                    pending.extend(reversed(nested_items))
                             else_children = step.get("else_children", [])
                             if matched:
                                 if isinstance(else_children, list):
