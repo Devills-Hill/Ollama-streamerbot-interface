@@ -5410,10 +5410,13 @@ class TwitchEventSubWebSocketClient:
             reconcile = reconciliation_client.reconcile_subscriptions
             for index, desired in enumerate(desired_specs):
                 event_type = desired["type"]
-                if expected_session_generation is not None:
-                    with self._status_lock:
-                        if expected_session_generation != self._session_generation:
-                            return
+                with self._status_lock:
+                    if (self._stop.is_set()
+                            or (expected_session_generation is not None
+                                and expected_session_generation != self._session_generation)
+                            or (expected_session_id is not None
+                                and expected_session_id != self._session_id)):
+                        return
                 if self._stop.is_set():
                     for pending in desired_specs[index:]:
                         value[pending["type"]] = {
@@ -5579,6 +5582,8 @@ class TwitchEventSubWebSocketClient:
                     raise
                 except Exception as exc:
                     value[event_type] = {"status": "unavailable", "reason": type(exc).__name__}
+            if not session_owned():
+                return
             result[name] = value
         else:
             if not callable(callback):
