@@ -3620,11 +3620,9 @@ class ActionExecutionEngine:
                                         "Random group selection failed safely.",
                                     )
                                 else:
-                                    for child in children:
-                                        if child is selected:
-                                            continue
-                                        if isinstance(child, Mapping):
-                                            record_skipped([child])
+                                    record_skipped(
+                                        child for child in children if child is not selected
+                                    )
                                     outcome_status, outcome_error = self._run_sequence(
                                         [selected], context, cancellation, deadline,
                                         counter, records, depth=depth + 1,
