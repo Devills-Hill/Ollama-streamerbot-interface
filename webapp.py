@@ -7706,7 +7706,36 @@ class Handler(BaseHTTPRequestHandler):
                 if dispatch is None:
                     self.send_json(409, {"error": "Native command/redeem dispatch is not active."})
                     return
-                accepted, reason = dispatch.retry_safe_delivery(event_id)
+                # A safe retry replays the original provider event, but must use
+                # the latest saved profile so an operator can repair configuration
+                # (for example, the output destination) before retrying. The service
+                # verifies that the replacement profile retains the original identity.
+                candidate = next((
+                    item for item in dispatch.safe_retry_candidates(limit=100)
+                    if item.get("provider_event_id") == event_id
+                ), None)
+                if candidate is None:
+                    self.send_json(409, {
+                        "accepted": False, "outcome": "safe_retry_not_authorized",
+                        "error": "The delivery is not currently eligible for safe recovery.",
+                    })
+                    return
+                try:
+                    current_profile = COMMAND_REDEEM_PROFILE_STORE.get(
+                        candidate.get("kind"), candidate.get("profile_id"))
+                except (OSError, ValueError, TypeError):
+                    self.send_json(503, {
+                        "error": "The saved command/redeem profile could not be loaded for safe recovery."
+                    })
+                    return
+                if current_profile is None:
+                    self.send_json(409, {
+                        "accepted": False, "outcome": "profile_not_found",
+                        "error": "The saved profile no longer exists; the delivery was not retried.",
+                    })
+                    return
+                accepted, reason = dispatch.retry_safe_delivery(
+                    event_id, raw_profile=current_profile)
                 if accepted:
                     append_audit_event("command_redeem_safe_retry_queued", {"outcome": reason})
                     self.send_json(202, {"accepted": True, "outcome": reason})
