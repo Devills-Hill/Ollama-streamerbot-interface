@@ -50,7 +50,7 @@ def _valid_rfc3339_timestamp(value: Any) -> bool:
     """Accept only the RFC3339 timestamp shape emitted by Twitch EventSub."""
     if type(value) is not str or len(value) > 64 or not re.fullmatch(
         r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
-        r"(?:\\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+        r"(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
         value,
     ):
         return False
