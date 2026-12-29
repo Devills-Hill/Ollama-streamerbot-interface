@@ -1528,6 +1528,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     adapter._receive_normalized_event(event)
                 self.assertEqual(received, [event])
                 self.assertIn(event.delivery_id, adapter._pending_redemption_deliveries)
+                # The operator-facing health snapshot must include retained
+                # in-memory admissions even before a durable journal entry exists.
+                self.assertEqual(adapter.redemption_delivery_recovery_health()["pending"], 1)
 
                 # EventSub checkpoints callback exceptions as ambiguous terminal
                 # outcomes; local reconciliation must finish persistence without
