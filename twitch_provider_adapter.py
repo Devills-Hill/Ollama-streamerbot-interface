@@ -2154,7 +2154,9 @@ class NativeTwitchProviderAdapter:
                 )
                 if (isinstance(at, str) and 0 < len(at) <= 40
                         and not any(ord(char) < 32 for char in at)
-                        and previous in connection_states and current in connection_states
+                        and isinstance(previous, str) and previous in connection_states
+                        and isinstance(current, str) and current in connection_states
+                        and isinstance(category, str)
                         and category in {"authorization", "connection", "recovered",
                                          "lifecycle", "transport", "state_change"}):
                     connection_history.append({
@@ -2198,7 +2200,8 @@ class NativeTwitchProviderAdapter:
         if not isinstance(connection_storage, dict):
             connection_storage = {}
         connection_storage_status = connection_storage.get("status")
-        if connection_storage_status not in {"ready", "healthy", "degraded"}:
+        if (not isinstance(connection_storage_status, str)
+                or connection_storage_status not in {"ready", "healthy", "degraded"}):
             connection_storage_status = "unknown"
         connection_storage_failures = connection_storage.get("failures")
         if type(connection_storage_failures) is not int or not 0 <= connection_storage_failures <= 2147483647:
@@ -2245,7 +2248,8 @@ class NativeTwitchProviderAdapter:
             ),
             "broadcaster_subscriptions_status": (
                 snapshot.get("broadcaster_subscriptions_status")
-                if snapshot.get("broadcaster_subscriptions_status") in {
+                if isinstance(snapshot.get("broadcaster_subscriptions_status"), str)
+                and snapshot.get("broadcaster_subscriptions_status") in {
                     "enabled", "partial", "unavailable", "not_configured"
                 } else "unknown"
             ),
