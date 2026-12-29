@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
-from action_service import NativeActionService
+from action_service import NativeActionService, _twitch_delivery_confirmed
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 
 
@@ -28,6 +28,15 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_native_twitch_action_delivery_requires_twitch_provider_and_platform(self):
+        from provider_contracts import DeliveryResult
+
+        self.assertTrue(_twitch_delivery_confirmed(DeliveryResult("twitch", "twitch", "sent")))
+        self.assertFalse(_twitch_delivery_confirmed(DeliveryResult("youtube", "twitch", "sent")))
+        self.assertFalse(_twitch_delivery_confirmed(DeliveryResult("twitch", "youtube", "sent")))
+        self.assertFalse(_twitch_delivery_confirmed(DeliveryResult("twitch", "twitch", "unknown")))
+        self.assertFalse(_twitch_delivery_confirmed({"provider": "twitch", "platform": "twitch", "status": "sent"}))
+
     def test_executor_capabilities_distinguish_advertised_and_executable_types(self):
         with tempfile.TemporaryDirectory() as directory:
             service = NativeActionService(
