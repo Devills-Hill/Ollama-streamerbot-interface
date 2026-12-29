@@ -7008,3 +7008,7 @@
 ### Complete remaining Helix mutation timeout classification
 - Closed four remaining HTTP classification gaps in clip creation, stream-marker creation, channel category updates and branded-content updates. HTTP 408 and 425 now report ambiguous mutation outcomes, matching existing 429/5xx safety handling. These operations are never automatically repeated after dispatch because Twitch may have applied the change.
 - Added a focused matrix regression test covering both statuses across all four mutations, asserting one request and response cleanup. Test added, not executed.
+
+### Complete remaining provider-adapter Helix read timeout handling
+- Native adapter subscriber, follower and Channel Points redemption read paths now classify HTTP 408/425 alongside 5xx as temporary upstream unavailability. This closes the remaining bare-5xx branches found in the Twitch modules; mutations continue to use their separate ambiguous-outcome handling.
+- Added regression coverage for paginated follower and subscriber reads, verifying temporary classification and response cleanup. Tests added, not executed.
