@@ -2840,6 +2840,11 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
             clock=lambda: 1234.5,
         )
+        clock_lock_observations = []
+        def observe_clock():
+            clock_lock_observations.append(client._status_lock._is_owned())
+            return 1234.5
+        client._clock = observe_clock
         client._optional_subscription_specs = {
             "follows": (object(), [{"type": FOLLOW_EVENT_TYPE, "version": "2", "condition": {}}]),
         }
@@ -2860,6 +2865,26 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         retry = diagnostics["optional_subscription_retry_state"]["('follows', 'channel.follow')"]
         self.assertEqual(retry["status"], "scheduled")
         self.assertEqual(retry["next_retry_at"], 1264.5)
+        self.assertEqual(clock_lock_observations, [False])
+
+    def test_beta_maintenance_revocation_is_recorded_when_retry_clock_fails(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: (_ for _ in ()).throw(RuntimeError("clock unavailable")),
+        )
+        client._optional_subscription_specs = {
+            "follows": (object(), [{"type": FOLLOW_EVENT_TYPE, "version": "2", "condition": {}}]),
+        }
+        client._handle_frame({
+            "metadata": {"message_id": "revoke-beta-clock-fail", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance",
+            }},
+        })
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["subscription_revocations"][-1]["status"], "beta_maintenance")
+        self.assertNotIn("('follows', 'channel.follow')", diagnostic["optional_subscription_retry_state"])
 
     def test_revocation_history_is_bounded(self):
         client = TwitchEventSubWebSocketClient(
