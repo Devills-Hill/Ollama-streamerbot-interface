@@ -101,6 +101,10 @@ def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, st
     # retry once using the portable chat-completions fields before surfacing the
     # server's actual validation error to the runtime.
     if response.status_code == 400 and ("reasoning_effort" in payload or "chat_template_kwargs" in payload):
+        # The rejected response body is not consumed before retrying. Release its
+        # connection explicitly so repeated compatibility fallbacks cannot leak
+        # pooled HTTP connections under sustained chat traffic.
+        response.close()
         compatible_payload = dict(payload)
         compatible_payload.pop("reasoning_effort", None)
         compatible_payload.pop("chat_template_kwargs", None)
