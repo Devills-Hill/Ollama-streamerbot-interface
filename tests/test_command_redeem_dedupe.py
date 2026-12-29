@@ -177,6 +177,18 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.claim("event")
 
+    def test_store_rejects_unknown_top_level_schema_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": 0, "fingerprints": [],
+                "unexpected_metadata": "must not be retained",
+            }), encoding="utf-8")
+            store = DurableDispatchDedupeStore(path)
+            with self.assertRaises(ValueError):
+                store.claim("event")
+            self.assertNotIn("unexpected_metadata", path.read_text(encoding="utf-8"))
+
     def test_claim_and_release_reject_noncanonical_or_non_utf8_identities(self):
         with tempfile.TemporaryDirectory() as directory:
             store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
