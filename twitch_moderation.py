@@ -6,7 +6,6 @@ import json
 import requests
 from provider_contracts import DeliveryResult
 from twitch_credentials import read_twitch_credentials
-from twitch_user_oauth import TwitchUserOAuthTransientError
 
 BANS_URL = "https://api.twitch.tv/helix/moderation/bans"
 MODERATION_SCOPE = "moderator:manage:banned_users"
