@@ -2713,6 +2713,23 @@ class NativeDispatchServiceTests(unittest.TestCase):
                         event_id, valid_profile(), {"kind": "command"}),
                         (False, "duplicate"))
 
+    def test_retry_after_diagnostics_reject_invalid_values_and_bound_large_values(self):
+        cases = [
+            ("12", None), (True, None), (-1, None), (float("nan"), None),
+            (float("inf"), None), (10**10000, None), (7200, 3600.0),
+        ]
+        for index, (retry_after, expected) in enumerate(cases):
+            with self.subTest(retry_after=type(retry_after).__name__):
+                service = NativeDispatchService()
+                profile = valid_profile()
+                service._record_diagnostic(
+                    profile, "output_blocked", retry_after_seconds=retry_after,
+                )
+                actual = service.diagnostics_snapshot()["profiles"][0][
+                    "last_provider_retry_after_seconds"
+                ]
+                self.assertEqual(actual, expected)
+
     def test_legacy_dispatch_handler_keeps_none_success_contract(self):
         service = NativeDispatchService()
         self.assertEqual(service.submit(
