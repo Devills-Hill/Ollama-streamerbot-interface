@@ -8091,3 +8091,10 @@
 ### P0 Diagnostics endpoint hardware snapshot name collision (2026-12-29)
 - Fixed a local-variable shadowing bug in the GET handler: the model-parameters cache now uses a distinct variable name, so the diagnostics endpoint can call the imported hardware_snapshot() function instead of raising UnboundLocalError.
 - Focused compilation and deployed endpoint verification are pending.
+
+
+### P0 Native Twitch chat delivery diagnostics (2026-12-29)
+- Fixed rejected Helix chat sends being recorded twice: first as the provider's explicit rejection and then incorrectly as an unknown exception outcome.
+- The runtime now records the provider's rejection once, counts the failed delivery, logs a bounded status, and stops without retrying an ambiguous send.
+- Added a focused regression test asserting one rejected diagnostic is retained. Tests have not been executed in this remote GitHub editing session.
+- Commits: `052947bcdac9f0efb14b2a77e0e43191110116ba` (runtime), `a475cb823d217c4867ac8f7f3d64597c49cbc157` (test).
