@@ -7090,3 +7090,8 @@
 - Hardened the shared atomic JSON writer used for OAuth state/PKCE transactions and rotating bot/broadcaster token records. It already flushed the temporary file before atomic replacement; it now also flushes the containing directory so the rename itself is durable across host crashes on filesystems that support directory `fsync`.
 - The temporary inode is created with `0600` permissions and retains those permissions through rename. Removed the unnecessary path-based chmod after replacement, avoiding a second lookup that could follow a swapped directory entry. Filesystems that reject directory `fsync` retain atomic replacement behavior without turning a successful token rotation into a false failure.
 - Added regression coverage asserting both file and directory flushes and final private permissions. Test added, not executed.
+
+### EventSub revocation audit persistence outside lifecycle lock
+- Moved revocation-history persistence out of `_status_lock` in the active EventSub frame handler. Previously, a filesystem write could hold the lifecycle lock during authorization loss or optional subscription revocation, delaying keepalive processing, session handoff, and shutdown. The handler now publishes the bounded audit record and subscription health atomically under the lock, then persists once after releasing it.
+- Samples the audit timestamp before acquiring the lifecycle lock. Existing session-generation fencing and the atomic authorization-revoked stop transition are preserved.
+- Added regression coverage asserting the persistence callback runs exactly once and observes the lifecycle lock as unowned. Test added, not executed.
