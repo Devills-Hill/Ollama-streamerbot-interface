@@ -948,8 +948,7 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
             captured, body = self._request("/api/health")
         self.assertTrue(captured["status"].startswith("200 "), body.decode())
         payload = json.loads(body)
-        self.assertEqual(payload["streamerbot"]["status"], "inactive")
-        self.assertFalse(payload["streamerbot"]["connected"])
+        self.assertNotIn("streamerbot", payload)
 
     def test_api_authentication_is_preserved_in_wsgi_adapter(self):
         with patch.object(webapp, "WEB_AUTH_MODE", "token"):
