@@ -6111,6 +6111,22 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
         })])
         self.assertEqual(sock.read_timeout, 0.25)
 
+    def test_connect_closes_socket_when_read_timeout_setup_fails(self):
+        class BrokenTimedSocket(FakeSocket):
+            def settimeout(self, value):
+                raise OSError("timeout setup failed")
+        sock = BrokenTimedSocket()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": None,
+            websocket_factory=lambda url, **kwargs: sock,
+        )
+        with self.assertRaisesRegex(OSError, "timeout setup failed"):
+            client._connect("wss://eventsub.wss.twitch.tv/ws")
+        self.assertTrue(sock.closed)
+
 
 class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
     def test_optional_bot_families_reconcile_independently_for_current_session(self):
