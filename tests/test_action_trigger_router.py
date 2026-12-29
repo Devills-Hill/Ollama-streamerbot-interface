@@ -78,6 +78,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             ("channel.cheer", "channel.cheer"),
             ("channel.poll", "channel.poll.begin"),
             ("channel.chat.notification", "channel.chat.notification"),
+            ("channel.subscription.pay_it_forward", "channel.chat.notification"),
             ("channel.chat_settings", "channel.chat_settings.update"),
             ("channel.shared_chat", "channel.shared_chat.begin"),
             ("stream.online", "stream.online"),
