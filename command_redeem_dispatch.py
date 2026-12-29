@@ -128,6 +128,10 @@ def resolve_command_profile(data: dict[str, Any], profiles: list[dict[str, Any]]
             raw for raw in profiles
             if type(raw) is dict and raw.get("kind") == "command"
             and type(raw.get("id")) is str
+            and 1 <= len(raw["id"]) <= 256
+            and raw["id"] == raw["id"].strip()
+            and not any(ord(char) < 32 or ord(char) == 127
+                        or 0xD800 <= ord(char) <= 0xDFFF for char in raw["id"])
             and raw["id"].casefold() == canonical_id
         ]
     else:
@@ -139,7 +143,11 @@ def resolve_command_profile(data: dict[str, Any], profiles: list[dict[str, Any]]
             raw for raw in profiles
             if type(raw) is dict and raw.get("kind") == "command"
             and type(raw.get("display_name")) is str
-            and raw["display_name"].strip().casefold() == label
+            and 1 <= len(raw["display_name"]) <= 160
+            and raw["display_name"] == raw["display_name"].strip()
+            and not any(ord(char) < 32 or ord(char) == 127
+                        or 0xD800 <= ord(char) <= 0xDFFF for char in raw["display_name"])
+            and raw["display_name"].casefold() == label
         ]
     return matches[0] if len(matches) == 1 else None
 
