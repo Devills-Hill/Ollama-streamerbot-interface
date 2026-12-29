@@ -116,6 +116,14 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
                     store.create(session_binding="c" * 48)
                 self.assertEqual(list(self.root.glob("twitch-oauth-pending-*.json")), [])
 
+    def test_transaction_creation_rejects_clock_that_would_overflow_expiry_range(self):
+        store = TwitchOAuthTransactionStore(
+            self.root, clock=Mock(return_value=253402300799),
+        )
+        with self.assertRaises(TwitchUserOAuthTransientError):
+            store.create(session_binding="d" * 48)
+        self.assertEqual(list(self.root.glob("twitch-oauth-pending-*.json")), [])
+
     def test_transaction_consume_clock_failure_is_retryable_and_preserves_state(self):
         store = TwitchOAuthTransactionStore(self.root, clock=self.clock)
         transaction = store.create(session_binding="c" * 48)
