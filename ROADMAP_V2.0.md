@@ -7826,3 +7826,8 @@
 ### Native Actions Switch branch metadata validation parity
 - Runtime now validates branch IDs, names and weights against the action-definition contract before selecting or executing a branch.
 - Added regression coverage for malformed IDs, blank/overlong names, boolean/zero/oversized weights. Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Actions Switch required-branch validation parity
+- Runtime now rejects empty Switch branch lists and non-canonical padded input names, matching normalized schema requirements.
+- Added regression coverage for both malformed configurations. Tests have not been executed in this remote GitHub editing session.
