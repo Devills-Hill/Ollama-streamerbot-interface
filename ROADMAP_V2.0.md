@@ -1,3 +1,11 @@
+### P1 Command/redeem safe retry uses the repaired saved profile — December 29, 2026
+
+- Traced the dashboard safe-retry control through the authenticated API into `NativeDispatchService.retry_safe_delivery()`.
+- The service already supports a replacement profile with the same stable identity while retaining the original provider event payload. The API omitted that argument, so retries always reused the stale profile snapshot captured when the event first failed. An operator could repair the saved profile, but the recovery button would still replay the old broken configuration.
+- The API now resolves the authorized retry candidate, loads its current saved profile, and passes that profile to the service. It refuses to replay if the candidate is no longer authorized, the saved profile was deleted, or profile storage is unavailable. The service remains responsible for validating identity continuity and replaying the immutable original event context.
+- Added API contract regressions for using the current profile and refusing retries after profile deletion.
+- State: IMPLEMENTED — NOT VERIFIED. Tests were not executable in this session; run the focused API tests and command/redeem dispatch suites on the development host before marking VERIFIED COMPLETE.
+
 ### P1 Native Twitch chat uses one validated settings snapshot per routing phase — December 29, 2026
 
 - Found redundant settings-provider reads inside the event handler: deduplication reloaded settings after the initial validated routing read, and chat parsing reloaded them again after command/redeem admission had already refreshed and validated them.
