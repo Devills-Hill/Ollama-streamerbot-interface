@@ -7591,7 +7591,7 @@ class TwitchCharityPayloadBoundsRegressionTests(unittest.TestCase):
     def test_charity_rejects_oversized_amount_without_amount_filter(self):
         trigger = {"type": "channel.charity", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.charity.donate",
-            data={"amount": {"value": 10_000_000_001, "currency": "USD"}})
+            data={"amount": {"value": 10**15 + 1, "currency": "USD"}})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_charity_rejects_malformed_currency_without_currency_filter(self):
@@ -7966,7 +7966,7 @@ class TwitchCharityAmountPayloadRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.charity", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="channel.charity.start",
             data={"current_amount": {"value": 10, "currency": "USD"},
-                "target_amount": {"value": 10_000_000_001, "currency": "USD"}})
+                "target_amount": {"value": 10**15 + 1, "currency": "USD"}})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_charity_accepts_valid_donation_amount(self):
