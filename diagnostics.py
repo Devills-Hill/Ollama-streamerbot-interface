@@ -813,7 +813,7 @@ def build_diagnostics(
                       "Review provider credentials, account selection and the provider's safe lifecycle diagnostic; reconnect only after correcting the cause.")
     if runtime_running and not (runtime_connected or native_provider_connected):
         add_issue("Chatbot runtime", "warning", "Runtime has no connected event provider",
-                  "The chatbot runtime is running but neither a native provider nor Streamer.bot compatibility is connected.",
+                  "The chatbot runtime is running but the native Twitch provider is not connected.",
                   "Review native provider lifecycle and compatibility connection status.",
                   possible_cause="Provider startup, authentication, subscription negotiation or network connectivity may be failing.")
     if not runtime_running:
