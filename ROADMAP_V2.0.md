@@ -1,3 +1,7 @@
+### P1 Stream Marker Unicode text parity
+- Aligned Native Action URL and description validation with EventSub's Unicode policy: C0 controls and unpaired UTF-16 surrogates are rejected, while DEL is treated consistently.
+- Added regression coverage for DEL and unpaired surrogates. Tests have not yet been executed.
+
 ### P1 Stream Marker URL validation parity
 - Native Action routing now validates optional Stream Marker URLs using the same HTTPS-only, bounded-length, credential-free, fragment-free, standard-port contract as EventSub normalization.
 - Added valid URL and unsafe URL regression cases. Tests have not yet been executed.
