@@ -1247,6 +1247,14 @@ class ActionDefinitionTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+    def test_schema_version_must_be_an_integer_not_boolean(self):
+        for version in (True, False, 1.0, "1"):
+            with self.subTest(version=version):
+                definition = sample_action()
+                definition["schema_version"] = version
+                with self.assertRaisesRegex(ValueError, "schema version"):
+                    validate_action_definition(definition)
+
     def test_subaction_ids_are_unique_case_insensitively(self):
         definition = sample_action()
         definition["subactions"] = [
