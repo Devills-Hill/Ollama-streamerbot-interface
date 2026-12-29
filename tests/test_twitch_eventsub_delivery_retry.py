@@ -358,6 +358,27 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
 
 
 
+    def test_fatal_retry_callback_exception_is_terminal_and_persisted(self):
+        callback = Mock(side_effect=SystemExit("fatal consumer failure"))
+        client = self.make_client(callback)
+        client._notification_pending_admissions["delivery-fatal"] = (
+            {"event": {"user_id": "42"}}, "d" * 64,
+        )
+
+        with self.assertRaises(SystemExit):
+            client._retry_pending_notification_admissions(
+                session_id="session-1", session_generation=3,
+            )
+
+        self.assertNotIn("delivery-fatal", client._notification_pending_admissions)
+        self.assertIn("delivery-fatal", client._notification_delivery_ids)
+        self.assertIn("d" * 64, client._notification_persisted_fingerprints)
+        self.assertEqual(client._notification_callback_errors, 1)
+        self.assertEqual(client._notification_rejected, 1)
+        client._persist_connection_history.assert_called_once()
+        self.assertFalse(client._notification_retry_active)
+        callback.assert_called_once()
+
     def test_initial_callback_exception_is_terminal_and_duplicate_is_suppressed(self):
         import hashlib
         from unittest.mock import patch
