@@ -2030,7 +2030,50 @@ class NativeTwitchProviderAdapter:
             legacy_error = ""
         elif legacy_error not in close_error_types:
             legacy_error = close_error_types[0]
+        raw_connection_history = snapshot.get("connection_history")
+        connection_states = {
+            "connecting", "awaiting_welcome", "subscribing", "connected",
+            "reconnecting", "stopping", "stopped", "authorization_revoked",
+            "authorization_error", "unavailable", "unknown", "error",
+            "failed", "connection_error",
+        }
+        connection_history = []
+        if isinstance(raw_connection_history, list):
+            for item in raw_connection_history[-64:]:
+                if not isinstance(item, dict):
+                    continue
+                at, previous, current, category = (
+                    item.get("at"), item.get("from"), item.get("to"), item.get("category"),
+                )
+                if (isinstance(at, str) and 0 < len(at) <= 40
+                        and not any(ord(char) < 32 for char in at)
+                        and previous in connection_states and current in connection_states
+                        and category in {"authorization", "connection", "recovered",
+                                         "lifecycle", "transport", "state_change"}):
+                    connection_history.append({
+                        "at": at, "from": previous, "to": current, "category": category,
+                    })
+        connection_storage = snapshot.get("connection_history_storage")
+        if not isinstance(connection_storage, dict):
+            connection_storage = {}
+        connection_storage_status = connection_storage.get("status")
+        if connection_storage_status not in {"ready", "healthy", "degraded"}:
+            connection_storage_status = "unknown"
+        connection_storage_failures = connection_storage.get("failures")
+        if type(connection_storage_failures) is not int or not 0 <= connection_storage_failures <= 2147483647:
+            connection_storage_failures = 0
         return {
+            "connection_history": connection_history,
+            "connection_transition_count": (
+                snapshot.get("connection_transition_count")
+                if type(snapshot.get("connection_transition_count")) is int
+                and 0 <= snapshot.get("connection_transition_count") <= 2147483647 else 0
+            ),
+            "connection_history_storage": {
+                "status": connection_storage_status,
+                "failures": connection_storage_failures,
+                "dirty": connection_storage.get("dirty") is True,
+            },
             "chat_delivery_cooldown": chat_delivery_cooldown(),
                 "chat_delivery_metrics": chat_delivery_metrics(),
             "transport": "eventsub",
