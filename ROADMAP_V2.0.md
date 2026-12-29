@@ -1,6 +1,6 @@
 ### P1 Native EventSub-to-Action route parity guard
-- Added a regression contract that derives every declared EventSub event type from the native EventSub catalogue and requires an explicit entry in the Native Action trigger routing table. New subscription families can no longer be normalized and dispatched by EventSub while silently lacking an Action route.
-- Commit: `3ee250b`. Test added; execution is pending.
+- Added a regression contract that derives every declared EventSub event type from the native EventSub catalogue and requires an explicit entry in the Native Action trigger routing table. New subscription families can no longer be normalized and dispatched by EventSub while silently lacking an Action route. The contract accounts for Twitch reward redemption wire names being normalized to the application's stable internal event names before routing.
+- Commits: `3ee250b`, `850960f`. Test added; execution is pending.
 
 
 ### P0 user-facing documentation cleanup
