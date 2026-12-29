@@ -1,3 +1,7 @@
+### P1 Native Action loop-control skipped-step offset
+- Fixed skipped-step traversal after loop break/continue to begin at the current sequence offset without allocating a sliced copy. This prevents already-executed steps from being incorrectly reported as skipped.
+- Added a regression asserting that only the remaining top-level steps are marked skipped after loop control. Tests have not yet been executed.
+
 ### P1 Native Action skipped traversal work bounds
 - Skipped-branch traversal now avoids copying the remaining top-level step slice and enforces a visit budget as well as a record budget. This bounds comment-only nested branches that otherwise produce no telemetry records.
 - Added a deeply nested comment-only regression. Tests have not yet been executed.
