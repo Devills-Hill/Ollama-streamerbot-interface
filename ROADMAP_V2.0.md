@@ -6853,3 +6853,5 @@
 - Repaired the syntax blockers found by the interrupted 2026-12-28 report: Native Twitch dashboard validation, malformed Core action-definition fixtures, the action execution cancellation test boundary, and the quoted Commands/Redeems UI contract assertion. Removed a stray top-level test fragment that would fail while importing the action execution test module.
 - The uploaded run ended before unittest's traceback/final summary section. Its 790 reported FAIL/ERROR markers therefore do not include actionable exception details for the remaining runtime regressions. Re-run the suite against the updated `develop` branch to produce a complete diagnostic before changing unrelated behavior.
 - Verification: source edits only; tests not executed in this remote GitHub editing session.
+
+- Corrected focused Native Twitch tests to account for optional subscription reconciliation after required chat, establish a ready restarted EventSub session, and use numeric broadcaster IDs plus an active adapter at the runtime callback trust boundary. Tests not yet executed in remote editing session.
