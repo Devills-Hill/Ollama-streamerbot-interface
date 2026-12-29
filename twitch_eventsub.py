@@ -6800,6 +6800,14 @@ class TwitchEventSubWebSocketClient:
                                 (reason for reason in failures if reason), ""
                             )
                 self._persist_connection_history()
+                # Persistence is outside the lifecycle lock and may overlap a
+                # reconnect. A late authorization failure from this retired
+                # recovery batch must not escape into the replacement socket's
+                # worker loop.
+                with self._status_lock:
+                    if (session_id != self._session_id
+                            or session_generation != self._session_generation):
+                        return
                 raise
             except TwitchEventSubShutdownError:
                 # Shutdown is terminal only while this session and at least
