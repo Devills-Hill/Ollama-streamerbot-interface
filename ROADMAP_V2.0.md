@@ -1,3 +1,7 @@
+### P1 Validate Prediction top-predictor Twitch login identities
+- Prediction end notifications now require each top predictor login to satisfy Twitch's 1–25 character ASCII alphanumeric/underscore login format at both the EventSub normalization and Native Action routing boundaries. This prevents malformed identity data from entering the normalized event stream or matching actions.
+- Added focused normalizer and router regressions for invalid logins; execution remains pending.
+
 ### P1 Align Charity Action amount ceilings with EventSub normalization
 - Native Charity Action routing now accepts the full normalized EventSub amount range (0–10^15) for donation, current and target amounts, rather than imposing a lower 10-billion ceiling that silently discarded otherwise valid notifications. Configured threshold filters retain their narrower intentional bounds.
 - Added acceptance at the EventSub maximum and rejection immediately above it. Tests added; execution remains pending.
