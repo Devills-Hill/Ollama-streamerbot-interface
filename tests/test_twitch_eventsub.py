@@ -2126,7 +2126,7 @@ class TwitchEventSubTests(unittest.TestCase):
     def test_chat_notification_preserves_documented_twitch_message_types(self):
         for message_type in (
             "text", "channel_points_highlighted", "channel_points_sub_only",
-            "power_ups_message_effect",
+            "power_ups_message_effect", "power_ups_gigantified_emote",
         ):
             with self.subTest(message_type=message_type):
                 frame = self.frame()
@@ -2138,7 +2138,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 self.assertEqual(event.data["message_type"], "chat")
 
     def test_chat_notification_rejects_missing_or_unsupported_twitch_message_type(self):
-        for value in (None, "", "whisper", "power_ups_gigantified_emote", 1):
+        for value in (None, "", "whisper", "unknown_message_type", 1):
             with self.subTest(value=value):
                 frame = self.frame()
                 if value is None:
