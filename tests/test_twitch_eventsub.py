@@ -5715,6 +5715,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         def persist():
             observations.append(client._status_lock._is_owned())
             client._connection_history_storage_dirty = False
+            return True
         client._persist_connection_history = persist
         self.assertTrue(client._retry_pending_connection_history())
         self.assertEqual(observations, [False])
@@ -5903,6 +5904,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             def persist():
                 calls.append(True)
                 client._next_history_storage_retry = 15.0
+                return True
             def retry():
                 barrier.wait(timeout=1)
                 outcomes.append(client._retry_pending_connection_history(10.0))
@@ -5927,6 +5929,21 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertFalse(client._connection_history_storage_dirty)
             self.assertEqual(client._next_history_storage_retry, 0.0)
 
+    def test_failed_history_retry_reports_persistence_failure(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            client._connection_history_storage_dirty = True
+            def fail():
+                client._connection_history_storage_dirty = True
+                return False
+            with patch.object(client, "_persist_connection_history", side_effect=fail):
+                self.assertFalse(client._retry_pending_connection_history())
+            self.assertTrue(client._connection_history_storage_dirty)
+            self.assertFalse(client._connection_history_retry_in_progress)
+
     def test_successful_history_retry_resets_retry_deadline(self):
         import tempfile
         from pathlib import Path
@@ -5936,6 +5953,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             client._connection_history_storage_dirty = True
             def persist():
                 client._connection_history_storage_dirty = False
+                return True
             with patch("twitch_eventsub.time.monotonic", return_value=10.0):
                 with patch.object(client, "_persist_connection_history", side_effect=persist):
                     self.assertTrue(client._retry_pending_connection_history(-999999.0))
@@ -6000,6 +6018,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             def fail_persist():
                 client._connection_history_storage_dirty = True
                 client._next_history_storage_retry = clock["now"] + 5.0
+                return False
             with patch("twitch_eventsub.time.monotonic", side_effect=lambda: clock["now"]):
                 with patch.object(client, "_persist_connection_history", side_effect=fail_persist):
                     self.assertTrue(client._retry_pending_connection_history(-10**12))
@@ -6886,6 +6905,7 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
         def failed_write():
             client._connection_history_storage_dirty = True
             client._next_history_storage_retry = clock["now"] + 5.0
+            return False
         with patch.object(client, "_persist_connection_history", side_effect=failed_write) as persist:
             self.assertTrue(client._retry_pending_connection_history(10.0))
             self.assertFalse(client._retry_pending_connection_history(10.1))
@@ -6904,6 +6924,7 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
         client._connection_history_storage_dirty = True
         def recover():
             client._connection_history_storage_dirty = False
+            return True
         with patch.object(client, "_persist_connection_history", side_effect=recover) as persist:
             self.assertTrue(client._retry_pending_connection_history(25.0))
             self.assertFalse(client._retry_pending_connection_history(30.0))
