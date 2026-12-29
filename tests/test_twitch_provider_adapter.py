@@ -1384,7 +1384,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             health = adapter.runtime_health()["chat_delivery_cooldown"]
             self.assertEqual(health, {"active": True, "remaining_seconds": 17.4})
             adapter._chat_sender.cooldown_health = lambda: {
-                "active": True, "remaining_seconds": float("inf"),
+                "active": True, "remaining_seconds": 10 ** 1000,
             }
             health = adapter.runtime_health()["chat_delivery_cooldown"]
             self.assertEqual(health, {"active": False, "remaining_seconds": 0.0})
