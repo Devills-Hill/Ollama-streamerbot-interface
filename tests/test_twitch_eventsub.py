@@ -705,7 +705,8 @@ class TwitchEventSubTests(unittest.TestCase):
                 "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
                 "chatter_user_id": "viewer-1", "chatter_user_login": "viewer",
                 "chatter_user_name": "Viewer",
-                "message_id": "chat-message-1", "message": {"text": "hello", "fragments": []},
+                "message_id": "chat-message-1", "message_type": "text",
+                "message": {"text": "hello", "fragments": []},
             }},
         }
 
@@ -2121,6 +2122,33 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["message"], "hello")
         self.assertEqual(event.data["message_id"], "chat-message-1")
         self.assertEqual(event.data["user"], "viewer")
+
+    def test_chat_notification_preserves_documented_twitch_message_types(self):
+        for message_type in (
+            "text", "channel_points_highlighted", "channel_points_sub_only",
+            "power_ups_message_effect",
+        ):
+            with self.subTest(message_type=message_type):
+                frame = self.frame()
+                frame["payload"]["event"]["message_type"] = message_type
+                event = normalize_chat_notification(
+                    frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                )
+                self.assertEqual(event.data["twitch_message_type"], message_type)
+                self.assertEqual(event.data["message_type"], "chat")
+
+    def test_chat_notification_rejects_missing_or_unsupported_twitch_message_type(self):
+        for value in (None, "", "whisper", "power_ups_gigantified_emote", 1):
+            with self.subTest(value=value):
+                frame = self.frame()
+                if value is None:
+                    frame["payload"]["event"].pop("message_type", None)
+                else:
+                    frame["payload"]["event"]["message_type"] = value
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
 
     def test_chat_notification_maps_documented_chatter_first_time_flag(self):
         for value in (True, False):
