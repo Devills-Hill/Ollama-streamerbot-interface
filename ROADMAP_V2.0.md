@@ -7877,6 +7877,10 @@
 - Added focused regression coverage for NaN, positive Infinity and negative Infinity at document and nested levels. Tests have not yet been executed in this remote editing session.
 
 
+### P1 Native Commands RFC3339 lowercase timestamp compatibility
+- The Command.Triggered FirstMessageTimestamp adapter now accepts RFC3339's permitted lowercase `t` and `z` separators as well as uppercase forms, normalizing lowercase UTC designators for Python datetime parsing.
+- Added lowercase UTC and fractional-second regression cases. Tests have not yet been executed in this remote editing session.
+
 ### P1 Native Commands reject empty supplied identities
 - Command.Triggered root command IDs and nested viewer IDs remain optional/null, but an explicitly supplied empty string is now rejected. This prevents a malformed empty resource ID from silently triggering label-based command fallback and avoids representing an empty viewer identity as a real identity.
 - Added regression coverage for empty, null and omitted identity handling. Tests have not yet been executed in this remote editing session.
