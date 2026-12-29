@@ -11347,6 +11347,46 @@ class NativeTwitchChatFragmentActionContextTests(unittest.TestCase):
                 self.assertEqual(arguments["messageType"], "chat")
                 self.assertEqual(arguments["twitchMessageType"], subtype)
 
+    def test_twitch_reply_context_is_projected_to_native_action_arguments(self):
+        reply = {
+            "parentMessageId": "parent-message-1",
+            "parentUserId": "300",
+            "parentUserLogin": "parent",
+            "parentUserName": "Parent",
+            "parentMessageBody": "original message",
+            "threadMessageId": "thread-message-1",
+            "threadUserId": "300",
+        }
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="chat-reply-context",
+            data={"message": "replying", "user_id": "200", "reply": reply},
+        )
+        arguments = NativeActionTriggerRouter().route(event, [
+            action("reply-context", "chat.message"),
+        ])[0][1].arguments.snapshot()
+        self.assertEqual(arguments["replyParentMessageId"], "parent-message-1")
+        self.assertEqual(arguments["replyParentUserId"], "300")
+        self.assertEqual(arguments["replyParentUserLogin"], "parent")
+        self.assertEqual(arguments["replyParentUserName"], "Parent")
+        self.assertEqual(arguments["replyParentMessageBody"], "original message")
+        self.assertEqual(arguments["replyThreadMessageId"], "thread-message-1")
+        self.assertEqual(arguments["replyThreadUserId"], "300")
+
+    def test_incomplete_twitch_reply_context_is_not_partially_projected(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-28T12:00:00Z", delivery_id="chat-reply-incomplete",
+            data={"message": "replying", "user_id": "200",
+                  "reply": {"parent_message_id": "parent-message-1"}},
+        )
+        arguments = NativeActionTriggerRouter().route(event, [
+            action("reply-context-incomplete", "chat.message"),
+        ])[0][1].arguments.snapshot()
+        self.assertFalse(any(key.startswith("reply") for key in arguments))
+
     def test_unknown_twitch_message_subtype_is_not_exposed_to_native_actions(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
