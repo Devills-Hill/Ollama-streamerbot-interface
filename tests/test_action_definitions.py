@@ -1195,6 +1195,19 @@ class ActionDefinitionTests(unittest.TestCase):
                 ActionDefinitionStore(path).snapshot()
 
 
+    def test_action_config_normalizes_excessive_json_nesting(self):
+        nested = []
+        current = nested
+        for _ in range(10_000):
+            child = []
+            current.append(child)
+            current = child
+        definition = sample_action()
+        definition["subactions"][0]["config"] = {"unexpected": nested}
+        with self.assertRaisesRegex(ValueError, "JSON-compatible values"):
+            validate_action_definition(definition)
+
+
     def test_chat_message_trigger_accepts_bounded_viewer_identity_filters(self):
         from action_definitions import _validate_trigger_config
         config = _validate_trigger_config("chat.message", {
