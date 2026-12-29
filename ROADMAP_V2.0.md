@@ -8178,3 +8178,9 @@
 - Removed the hard-coded exclamation-mark assumption from chat inference suppression. Messages using the configured Twitch command prefix are now excluded from conversational replies even when the command is unknown or has no matching profile.
 - Added a regression to the custom-prefix dispatch test for an unknown prefixed message that also mentions the bot.
 - Tests have not been executed in this remote GitHub editing session.
+
+
+### Native Twitch reply delivery-result integrity (2026-12-29)
+- The LLM chat-reply path now validates the provider's concrete DeliveryResult type and destination platform before treating a send as confirmed.
+- Diagnostics now preserve the provider's actual rejected, retryable, permanent, or unknown outcome instead of labelling every non-success as a rejection; malformed and mismatched results are recorded as unknown and never counted as sent.
+- Added focused regression coverage for retryable, unknown, malformed, and wrong-platform results. Tests have not been executed in this remote GitHub editing session.
