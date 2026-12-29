@@ -3118,6 +3118,50 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 adapter._redemption_status_store.overflow_recovery_last_reward_id()
             )
 
+    def test_overflow_recovery_accepts_uuid_reward_ids_end_to_end(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            now = int(datetime.now().timestamp())
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {
+                    "pending_admission_overflow_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": 1,
+                    },
+                    "pending_admission_overflow_first_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": now,
+                    },
+                    "pending_admission_overflow_last_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": now,
+                    },
+                }
+            }
+            adapter.list_custom_rewards = Mock(return_value=[{
+                "id": "550e8400-e29b-41d4-a716-446655440000", "title": "Bonus", "cost": 100, "prompt": "",
+            }])
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [{
+                    "id": "redemption-uuid-recovery", "user_id": "12345",
+                    "reward_title": "Bonus", "reward_prompt": "", "reward_cost": 100,
+                    "user_login": "viewer", "user_name": "Viewer", "user_input": "",
+                    "redeemed_at": datetime.now().astimezone().isoformat(),
+                }],
+                "next_cursor": None,
+            })
+
+            result = adapter.recover_overflowed_reward_redemptions()
+
+            self.assertEqual(result["reason"], "completed")
+            self.assertEqual(result["recovered"], 1)
+            self.assertEqual(received[0].data["reward"]["id"], "550e8400-e29b-41d4-a716-446655440000")
+            self.assertEqual(
+                adapter.list_custom_reward_redemptions_page.call_args.args[0], "550e8400-e29b-41d4-a716-446655440000"
+            )
+            adapter._websocket.set_redemption_recovery_progress.assert_called_once_with(
+                "550e8400-e29b-41d4-a716-446655440000", None,
+            )
+
     def test_overflow_recovery_follows_bounded_helix_cursor_pages(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
