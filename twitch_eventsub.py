@@ -722,7 +722,7 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
     user_input = event.get("user_input", "")
     if (not _safe_eventsub_text(redemption_id, maximum=256)
             or not isinstance(status, str) or status not in {"unfulfilled", "fulfilled", "canceled"}
-            or not _safe_eventsub_text(user_input, maximum=5000, allow_empty=True)):
+            or not _safe_eventsub_text(user_input, maximum=500, allow_empty=True)):
         raise TwitchEventSubError("EventSub reward redemption metadata is invalid.")
     # Creation notifications must start unfulfilled. The update normalizer
     # opts into terminal statuses so those transitions can be synchronized
@@ -734,7 +734,9 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
     reward_id, title, prompt, cost = (
         reward.get("id"), reward.get("title"), reward.get("prompt"), reward.get("cost")
     )
-    if (not _safe_eventsub_text(reward_id, maximum=256)
+    if (not _safe_eventsub_text(reward_id, maximum=64)
+            or not reward_id.isascii() or not reward_id.isdigit()
+            or not _safe_eventsub_text(redemption_id, maximum=64)
             or not _safe_eventsub_text(title, maximum=256)
             or not _safe_eventsub_text(prompt, maximum=1000, allow_empty=True)
             or isinstance(cost, bool) or not isinstance(cost, int) or not 1 <= cost <= 10000000):
