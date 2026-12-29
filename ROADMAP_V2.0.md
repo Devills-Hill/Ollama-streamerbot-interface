@@ -8620,3 +8620,10 @@
 - Corrected the claim-finalization test fixture to bind account_id to channel_id; production delivery binding remains fail-closed.
 - Made queue regressions deterministic: pause before admission when testing pending-job cancellation, and configure full action capacity when isolating worker-slot accounting.
 - Commits: e9e56ca (service), cc89b01 (service tests), 5524c2a (queue tests). Host pytest rerun pending.
+
+
+### P1 Dispatch worker process-control exception boundary — December 29, 2026
+
+- Continued the shutdown audit and found `_worker_loop` also caught `BaseException`, unlike the corrected history persistence boundary. A `SystemExit` raised while processing an event was recorded as an ordinary worker error and the worker continued indefinitely. The worker now catches `Exception` for recoverable dispatch failures while allowing process-control exceptions to terminate that worker.
+- Added a focused worker-thread regression asserting `SystemExit` terminates the worker and is not counted as an ordinary dispatch error.
+- Commits: `192518f` (service), `511c98d` (test). Tests not executed.
