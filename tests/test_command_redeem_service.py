@@ -2142,6 +2142,23 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit("queue-rejected", profile,
                                         {"kind": "command"}), (True, "queued"))
 
+    def test_safe_retry_survives_queue_duplicate_cache_eviction(self):
+        service = NativeDispatchService(queue_size=2, dedupe_entries=1)
+        retry_profile = valid_profile(random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ])
+        other_profile = valid_profile()
+        other_profile["id"] = "different-command"
+        self.assertEqual(service.submit("retry-cache-eviction", retry_profile,
+                                        {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.submit("keep-cache-full", other_profile,
+                                        {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: self.fail("RNG unavailable pre-handler")),
+                         (False, "rng_unavailable"))
+        self.assertNotIn("retry-cache-eviction", service.queue._seen)
+        self.assertEqual(service.safe_retry_candidates()[0]["provider_event_id"],
+                         "retry-cache-eviction")
+
     def test_transient_durable_release_failure_is_retried_before_blocking_safe_retry(self):
         class FlakyDedupeStore:
             def __init__(self):
