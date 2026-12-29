@@ -607,3 +607,7 @@
 
 ### Native lifecycle actor-versus-target assertions
 - The broad native prediction/poll/lifecycle test treated every `user_id` payload field as the event actor. That is incorrect for moderator-issued events: `ChannelWarningSent`, `ChannelWarningAcknowledged`, `UnbanRequestResolved`, and `SuspiciousUserUpdate` identify the moderator as actor while retaining the affected/requesting user separately. Narrowed the generic assertion to events where the subject user is actually the actor; retained explicit moderator-actor assertions and the suspicious-user target assertion. No production normalization changed.
+
+
+### Native provider startup validation message
+- The broadcaster-identity startup guard already fails closed with actionable guidance to connect the broadcaster account or configure its numeric Twitch user ID. Updated the regression's stale regex, which expected the older wording `broadcaster user ID`. Runtime behavior is unchanged.
