@@ -108,7 +108,7 @@ def _serialize_pending_event(event: Any) -> dict[str, Any]:
             "occurred_at": event.occurred_at,
             "delivery_id": event.delivery_id,
             "version": event.version,
-            "data": event.data,
+            "data": copy.deepcopy(event.data),
         }
         kind = "normalized_event"
     elif isinstance(event, dict):
