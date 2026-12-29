@@ -8542,3 +8542,11 @@
 - Fixed a provider-data trust-boundary issue in `NativeDispatchService._record_diagnostic`: retryable delivery results could supply malformed, non-finite, negative, or extremely large `retry_after_seconds` values. Direct float conversion could raise during post-handler bookkeeping and escape the dispatch outcome path. Diagnostics now accept only finite non-negative numeric values and cap the displayed delay at one hour; malformed values are ignored.
 - Added regression coverage for strings, booleans, negative values, NaN, infinity, huge integers, and upper-bound clamping.
 - Commits: `c9cbdf6` (service), `2f014c0` (test). Tests not executed.
+
+### P0 Native Action runtime and scheduler regression corrections — December 29, 2026
+
+- Restored the strict `action_execution_enabled` requirement in `_native_action_safety_check()`. The prior chat-output fix is scoped only to `_native_action_final_effect_interlocks_allow()`, where the explicit `require_action_execution=False` command/redeem path is honored.
+- Fixed queue terminal selection so a cancellation accepted while a job is still running wins over a later runner return, exception, or result-status extraction. The terminal outcome is fenced under the scheduler condition lock before journal commit, so cancellation cannot be accepted after finalization begins.
+- Fixed moderation-timeout reason interpolation to pass the typed argument and variable scopes expected by `interpolate_template()`; previously a non-empty reason raised a caught `TypeError` and produced an unsuccessful step.
+- Strengthened the timeout executor regression to assert the target, duration, and rendered reason delivered to the moderation callback.
+- Verification: fixes and regression assertions committed on `develop`; host pytest execution pending.
