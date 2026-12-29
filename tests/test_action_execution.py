@@ -3536,6 +3536,11 @@ class ConditionalAutoTypeListParityTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         return observed
 
+    def test_auto_type_is_applied_to_list_contains_items(self):
+        self.assertEqual(self._run_condition(["7"], "contains", 7), ["matched"])
+        self.assertEqual(self._run_condition(["true"], "contains", True), ["matched"])
+        self.assertEqual(self._run_condition(["8"], "contains", 7), ["not-matched"])
+
     def test_auto_type_is_applied_to_each_membership_candidate(self):
         self.assertEqual(self._run_condition("7", "one_of", ["7"]), ["matched"])
         self.assertEqual(self._run_condition("true", "one_of", ["true"]), ["matched"])
