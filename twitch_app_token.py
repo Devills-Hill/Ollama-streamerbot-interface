@@ -28,6 +28,10 @@ class TwitchTokenError(RuntimeError):
     """Sanitized token acquisition failure."""
 
 
+class TwitchTokenTransientError(TwitchTokenError):
+    """Token acquisition failed temporarily and may succeed on a later request."""
+
+
 class TwitchAppTokenProvider:
     def __init__(
         self,
@@ -93,6 +97,8 @@ class TwitchAppTokenProvider:
                     stream=True,
                 )
                 try:
+                    if response.status_code in (408, 425, 429) or response.status_code >= 500:
+                        raise TwitchTokenTransientError("Twitch token service is temporarily unavailable.")
                     if response.status_code != 200:
                         raise TwitchTokenError("Twitch token endpoint rejected the application credentials.")
                     payload: Any = read_bounded_json(response, 32 * 1024)
@@ -100,7 +106,9 @@ class TwitchAppTokenProvider:
                     response.close()
             except TwitchTokenError:
                 raise
-            except (requests.RequestException, ValueError, TypeError) as exc:
+            except requests.RequestException:
+                raise TwitchTokenTransientError("Twitch token service could not be reached.") from None
+            except (ValueError, TypeError):
                 raise TwitchTokenError("Twitch token acquisition failed.") from None
 
             if not isinstance(payload, dict):
