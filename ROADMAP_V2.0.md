@@ -6898,3 +6898,10 @@
 - Removed the remaining five Streamer.bot TCP probes from webapp setup/preflight call sites; legacy status payloads are explicitly inactive. Native Actions, triggers, commands and redeems remain in scope and untouched.
 - Tests not executed in this remote GitHub editing session.
 - Updated six Native Twitch follow-event fixtures to include the full validated follower and broadcaster profile plus RFC3339 follow timestamp; runtime validation remains strict. Focused runner must be rerun locally; tests not executed in this remote editing session.
+
+
+### Replace legacy integration capability contracts with first-party capabilities
+- Replaced the external `streamerbot-connection` capability with `native-twitch-connection`, backed by the application's runtime state rather than external discovery. Twitch chat, event reactions and proactive messages now depend on the native Twitch capability.
+- Replaced `streamerbot-actions` with `native-actions`, describing the first-party Actions/Triggers/Sub-Actions engine. OBS event capability is now described as a direct optional OBS WebSocket integration.
+- Updated capability evidence and regression tests to assert that built-in capability IDs contain no external Streamer.bot capability. Native Actions remain represented as a first-party capability.
+- Tests added/updated but not executed in this remote GitHub editing session.
