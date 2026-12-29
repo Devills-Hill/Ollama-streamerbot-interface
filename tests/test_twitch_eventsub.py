@@ -12033,6 +12033,23 @@ class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
             self.assertTrue(status["dirty"])
             self.assertEqual(status["error"], "SystemExit")
 
+    def test_fatal_pending_event_copy_is_accounted_as_admission_overflow(self):
+        from twitch_eventsub import TwitchEventSubWebSocketClient
+        class FatalCopy(dict):
+            def __deepcopy__(self, _memo):
+                raise SystemExit("fatal event snapshot")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="100", bot_user_id="200",
+            subscription_client=None, on_event=lambda _event: False,
+        )
+        fingerprint = __import__("hashlib").sha256(b"delivery-1").hexdigest()
+        self.assertFalse(client._store_pending_notification_admission(
+            "delivery-1", FatalCopy({"kind": "command"}), fingerprint,
+            subscription_type="channel.chat.message"))
+        self.assertEqual(client._notification_pending_admission_overflow, 1)
+        self.assertEqual(len(client._notification_pending_admissions), 0)
+
     def test_persisted_cursor_is_marked_interrupted_after_restart(self):
         import tempfile
         from pathlib import Path
