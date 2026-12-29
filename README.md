@@ -71,7 +71,7 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
 
    This records GPU names, UUIDs and VRAM metadata for the dashboard when NVIDIA tooling is available. Without `nvidia-smi`, it records an empty inventory and CPU-only setup can continue. It does not assign devices or change host configuration. GPU selection is made later in **System → Hardware and inference settings**; `.env` does not pin a GPU.
 
-4. No external automation server or Streamer.bot WebSocket configuration is required. Native Twitch credentials and account authorization are configured from the dashboard after the application starts.
+4. No external automation server or bridge configuration is required. Native Twitch credentials and account authorization are configured from the dashboard after the application starts.
 
     To recover the current live/offline state when LocalCast AI connects after a stream is already underway, configure OBS WebSocket v5 in **Stream → Connections**. Enter the OBS host/IP reachable from the backend container (for example, `host.docker.internal` when OBS runs on the Docker host), the OBS WebSocket port (default `4455`), and optionally the password. The password is stored in a separate owner-only file (`0600`) and is never returned by the API, included in configuration exports/backups, or written to audit logs. Use **Test connection** to verify authentication and read the current stream state without changing OBS. The `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT` and `OBS_WEBSOCKET_PASSWORD` environment variables remain optional deployment-level fallbacks for existing installations. Enable OBS WebSocket in OBS and allow connections from the backend container's network. If OBS is not configured or unavailable, stream state remains explicitly unknown until a native Twitch or OBS lifecycle update arrives.
 
@@ -99,7 +99,7 @@ The selected model and application settings are stored in persistent Docker volu
 
 ### Migrating an older desktop installation
 
-The former Tkinter desktop interface and guided installer have been removed. `streamerbot_ai.py` is a retired-entrypoint notice; the supported runtime is `webapp.py` plus `headless_runtime.py`. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the one-time migration helper.
+The former Tkinter desktop interface and guided installer have been removed. The old desktop launcher is retained only as a retired-entrypoint notice; the supported runtime is `webapp.py` plus `headless_runtime.py`. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the one-time migration helper.
 
 1. Check out the stable `main` deployment branch and create/configure `.env` as described above.
 2. Run the helper with the old settings file and, optionally, the existing model file:
