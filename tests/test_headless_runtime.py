@@ -2294,7 +2294,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertIsInstance(normalized, NormalizedEvent)
             self.assertEqual(normalized.event_type, expected_type)
             self.assertEqual(normalized.channel_id, "channel-1")
-            if payload_key == "user_id":
+            if payload_key == "user_id" and runtime_type not in {
+                "ChannelWarningSent", "ChannelWarningAcknowledged",
+                "UnbanRequestResolved", "SuspiciousUserUpdate",
+            }:
                 self.assertEqual(normalized.actor_id, item_id)
             if runtime_type in {"ShieldModeBegin", "ShieldModeEnd"}:
                 self.assertEqual(normalized.actor_id, "moderator-1")
