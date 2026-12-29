@@ -7692,3 +7692,7 @@
 
 ### Native Actions Not Equals runtime parity
 - Implemented the `not_equals` condition operator as the strict typed inverse of `equals`, including the existing `auto_type` conversion path. Added regression coverage for true/false branch selection and type-sensitive comparison. Tests have not been executed in this remote GitHub editing session.
+
+ 
+### Native Actions raw-value condition semantics
+- Corrected truthy, falsy, is_empty, null_or_empty and is_not_empty so auto_type=False does not stringify native values before evaluating them. Added regression coverage for null and empty values and native truthiness. Tests have not been executed in this remote GitHub editing session.
