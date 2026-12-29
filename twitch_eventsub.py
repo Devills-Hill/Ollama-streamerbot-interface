@@ -5846,7 +5846,15 @@ class TwitchEventSubWebSocketClient:
                         TwitchEventSubShutdownError):
                     raise
                 except Exception as exc:
-                    value[event_type] = {"status": "unavailable", "reason": type(exc).__name__}
+                    diagnostic = getattr(exc, "safe_diagnostic", "")
+                    if (not isinstance(diagnostic, str)
+                            or len(diagnostic) > 32
+                            or not diagnostic.replace("_", "").isalnum()):
+                        diagnostic = ""
+                    value[event_type] = {
+                        "status": "unavailable",
+                        "reason": diagnostic or type(exc).__name__,
+                    }
             if not session_owned():
                 return
             result[name] = value
@@ -5861,7 +5869,12 @@ class TwitchEventSubWebSocketClient:
             except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
                 raise
             except Exception as exc:
-                reason = type(exc).__name__
+                diagnostic = getattr(exc, "safe_diagnostic", "")
+                if (not isinstance(diagnostic, str)
+                        or len(diagnostic) > 32
+                        or not diagnostic.replace("_", "").isalnum()):
+                    diagnostic = ""
+                reason = diagnostic or type(exc).__name__
                 result[name] = {"status": "unavailable", "reason": reason}
                 with self._status_lock:
                     if (not self._stop.is_set()
