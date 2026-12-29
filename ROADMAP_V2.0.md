@@ -7221,3 +7221,7 @@
 ### Token-store writes persist the exact payload that was validated
 - The token store validated a caller-owned dictionary and then serialized that same mutable object. The scope list and token fields could be changed by another thread after validation but before JSON serialization, allowing persisted credentials to differ from the validated record.
 - `TwitchUserTokenStore.save()` now snapshots every field and copies the scopes list before validation. Only that private snapshot is passed to the atomic writer, so caller mutation cannot change the committed token pair or metadata. Added a regression test that mutates the original access token and scopes from the writer hook after validation and verifies the stored record remains the validated snapshot. Test added, not executed.
+
+### OAuth token reads enforce the same credential bounds as writes
+- `TwitchUserTokenStore.save()` rejected access/refresh tokens longer than 8192 characters, control characters, and scope lists above 64 entries, but `read()` did not enforce those same limits on existing persisted records. A malformed or manually modified token file could therefore be accepted at runtime even though the same data could never be saved through the store API.
+- Read-time validation now matches the write contract for token length, control characters and scope-list cardinality, in addition to the existing identity, expiry and scope-format checks. Added regression coverage for oversized access/refresh tokens, newline/tab injection and 65 persisted scopes. Tests added, not executed.
