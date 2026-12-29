@@ -5235,3 +5235,10 @@ class NativeActionService:
 - Updated the remaining native Twitch authorization fixtures in `CompatibilityDeduplicationScopeTests` to use numeric broadcaster IDs, matching Twitch's user-ID contract and the runtime's identity validation.
 - Added the exact `moderator:manage:announcements` scope to the announcement test grant. Production authorization checks remain strict and unchanged.
 - These are test-maintenance changes only. They do not establish live EventSub delivery, Ollama inference, or bot-account chat delivery. Focused tests still need to be rerun on the development host.
+
+
+### P1 Reward redemption lookup authorization fixture (2026-12-29)
+
+- The focused runtime batch exposed one remaining fixture omission: the redemption lookup adapter had no broadcaster OAuth grant, while the production read path correctly requires a current, connected broadcaster grant with either `channel:read:redemptions` or `channel:manage:redemptions`.
+- Added a connected broadcaster grant carrying `channel:read:redemptions` to that test fixture. The runtime's scope and active-session checks were not weakened.
+- The focused batch then needs to be rerun on the development host; no live Twitch API request was made by this fixture correction.
