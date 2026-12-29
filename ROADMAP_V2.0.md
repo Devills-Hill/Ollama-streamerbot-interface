@@ -1,3 +1,9 @@
+### P1 Native Actions and Commands & Redeems audit — December 29, 2026
+- Reviewed the normalized Twitch command/reward admission boundary: commands require matching broadcaster/account identity, canonical channel-scoped command identity, verified actor ID/login and bounded role/context data. Reward dispatch uses the stable broadcaster-scoped redemption ID rather than the EventSub delivery ID, preventing duplicate execution on transport redelivery. Reward updates persist status without invoking the reward handler.
+- Reviewed Native Action trigger coverage tests: every EventSub event type exported by the Twitch provider is required to map into the normalized trigger vocabulary, and provider-specific triggers reject foreign-provider events.
+- Removed a duplicate test import and corrected historical Twitch contract notes that contradicted the current provider/queue/safety-interlock integration.
+- Verification: source inspection only. No tests or live side-effect workflows were executed.
+
 ### P0 Native Twitch chat authorization decoupling — December 29, 2026
 - Split the bot's mandatory chat scopes (user:read:chat, user:write:chat) from the additionally requested follow-event scope (moderator:read:followers). The follow scope remains requested for feature coverage but no longer blocks core chat startup if it is absent.
 - Added focused OAuth authorization-scope and provider-startup regression cases. Tests have not been executed in this environment.
