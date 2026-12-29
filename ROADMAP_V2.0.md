@@ -7879,4 +7879,4 @@
 
 ### P1 Native Action state input validation
 - All Native Action state mutation and sub-action state validation now checks that state is a string before set membership. Malformed list/dict values return the documented ValueError instead of leaking TypeError.
-- Added focused regression coverage for malformed timer and file-tail trigger state inputs. Tests have not yet been executed in this remote editing session.
+- Expanded regression coverage across all six public action, group, sub-action, trigger, timer and file-tail state mutation methods, including non-string and unhashable inputs. Tests have not yet been executed in this remote editing session.
