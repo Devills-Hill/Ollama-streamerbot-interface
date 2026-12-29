@@ -42,6 +42,32 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             f"EventSub types without normalized Native Action routes: {missing}",
         )
 
+    def test_eventsub_routes_are_twitch_native_except_shared_chat_triggers(self):
+        event_types = set()
+        for name, value in vars(twitch_eventsub).items():
+            if name.endswith("_EVENT_TYPES") and isinstance(value, (set, frozenset, tuple, list)):
+                event_types.update(item for item in value if isinstance(item, str))
+            elif name.endswith("_TYPE") and isinstance(value, str):
+                event_types.add(value)
+        normalized_aliases = {
+            twitch_eventsub.REWARD_REDEMPTION_TYPE: "channel.reward_redemption",
+            twitch_eventsub.REWARD_REDEMPTION_UPDATE_TYPE: "channel.reward_redemption_update",
+        }
+        shared_provider_triggers = {"chat.message", "chat.command"}
+        missing = sorted({
+            trigger_type
+            for event_type in event_types
+            for trigger_type in EVENT_TRIGGER_TYPES.get(
+                normalized_aliases.get(event_type, event_type), set()
+            )
+            if trigger_type not in TWITCH_NATIVE_TRIGGER_TYPES
+            and trigger_type not in shared_provider_triggers
+        })
+        self.assertEqual(
+            missing, [],
+            f"EventSub routes missing Twitch-native provider guards: {missing}",
+        )
+
     def event(self, *, event_type="channel.chat.message", delivery_id="delivery-1",
               text="hello there", channel_id="100", actor_id="actor-1"):
         return NormalizedEvent(
