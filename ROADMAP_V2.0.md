@@ -8279,3 +8279,4 @@
 - Added focused coverage proving empty model output is reported separately as `empty_model_response`.
 - Verified the runtime snapshot exposes both the bounded output diagnostics and recent activity consumed by the dashboard API.
 - Tests were added but not executed; repository changes were made through the remote GitHub connector without a local checkout.
+- Dashboard follow-through: the outbound diagnostics panel now translates the new inference and empty-response reason codes, plus common provider/permission failures, into readable operator-facing explanations while retaining the existing timestamp, operation, platform and status.
