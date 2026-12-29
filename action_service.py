@@ -4993,8 +4993,9 @@ class NativeActionService:
                     }
                     if interrupted:
                         degraded_reasons.append("interrupted_invocations_pending_review")
-            except Exception:
-                # Diagnostics must not expose journal contents or block queue health.
+            except BaseException:
+                # Diagnostics must not expose journal contents or block queue health,
+                # even if a storage adapter fails outside the Exception hierarchy.
                 invocation_recovery["status"] = "unavailable"
                 degraded_reasons.append("invocation_journal_diagnostics_unavailable")
         if pending_ages and max(pending_ages) >= 120: degraded_reasons.append("pending_jobs_over_120_seconds")
