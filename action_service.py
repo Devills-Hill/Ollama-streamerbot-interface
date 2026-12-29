@@ -2239,6 +2239,7 @@ class NativeActionService:
                             account_id=arguments.get("account_id") or None,
                             actor_id=author_id or None,
                             occurred_at=quote["timestamp"],
+                            delivery_id=None,
                             data={"quote": quote},
                         )
                         self.dispatch_event(shown_event, safety_check=safety_check)
