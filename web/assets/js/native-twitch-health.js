@@ -377,28 +377,41 @@ window.LocalCastTwitchHealth = (() => {
         ["none", "recovered", "failed", "blocked"].includes(item.retry.last.outcome)))) return null;
   const recoveryDetail = health.subscription_recovery_detail;
   const retryStatuses = ["scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped"];
-  if (recoveryDetail !== undefined && (!recoveryDetail ||
-      typeof recoveryDetail !== "object" ||
-      !recoveryDetail.retry_status_counts || !recoveryDetail.recent_outcomes ||
-      !retryStatuses.every(key => count(recoveryDetail.retry_status_counts[key]) !== null) ||
-      !["recovered", "failed", "blocked"].every(key => count(recoveryDetail.recent_outcomes[key]) !== null) ||
-      !["required_last", "optional_last"].every(key => {
-       const item = recoveryDetail[key];
-       return item && typeof item === "object" &&
-        ["none", "recovered", "failed", "blocked"].includes(item.outcome) &&
-        (item.at === null || (typeof item.at === "number" && Number.isFinite(item.at) && item.at >= 0)) &&
-        (item.duration_ms === null || (typeof item.duration_ms === "number" &&
-         Number.isFinite(item.duration_ms) && item.duration_ms >= 0 && item.duration_ms <= 3600000));
-      }) ||
-      (recoveryDetail.by_event_type !== undefined &&
-       (!Array.isArray(recoveryDetail.by_event_type) || recoveryDetail.by_event_type.length > 64 ||
-        !recoveryDetail.by_event_type.every(item => item && typeof item.family === "string" &&
-         item.family.length <= 80 && typeof item.event_type === "string" && item.event_type.length <= 160 &&
-         ["scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped", "unknown"].includes(item.status) &&
-         count(item.attempts) !== null &&
-         (item.last === undefined || (item.last && ["none", "recovered", "failed", "blocked"].includes(item.last.outcome) &&
-          (item.last.at === null || (typeof item.last.at === "number" && Number.isFinite(item.last.at) && item.last.at >= 0)) &&
-          (item.last.duration_ms === null || (typeof item.last.duration_ms === "number" && Number.isFinite(item.last.duration_ms) && item.last.duration_ms >= 0 && item.last.duration_ms <= 3600000))))))) return null;
+  if (recoveryDetail !== undefined) {
+   if (!recoveryDetail || typeof recoveryDetail !== "object" || Array.isArray(recoveryDetail) ||
+       !recoveryDetail.retry_status_counts || typeof recoveryDetail.retry_status_counts !== "object" ||
+       !recoveryDetail.recent_outcomes || typeof recoveryDetail.recent_outcomes !== "object" ||
+       !retryStatuses.every(key => count(recoveryDetail.retry_status_counts[key]) !== null) ||
+       !["recovered", "failed", "blocked"].every(key => count(recoveryDetail.recent_outcomes[key]) !== null)) return null;
+   for (const key of ["required_last", "optional_last"]) {
+    const item = recoveryDetail[key];
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        !["none", "recovered", "failed", "blocked"].includes(item.outcome) ||
+        !(item.at === null || (typeof item.at === "number" && Number.isFinite(item.at) && item.at >= 0)) ||
+        !(item.duration_ms === null || (typeof item.duration_ms === "number" &&
+          Number.isFinite(item.duration_ms) && item.duration_ms >= 0 && item.duration_ms <= 3600000))) return null;
+   }
+   if (recoveryDetail.by_event_type !== undefined) {
+    const validStatuses = ["scheduled", "manual_pending", "running", "blocked", "exhausted", "stopped", "unknown"];
+    const validOutcomes = ["none", "recovered", "failed", "blocked"];
+    const validEvents = Array.isArray(recoveryDetail.by_event_type) &&
+     recoveryDetail.by_event_type.length <= 64 &&
+     recoveryDetail.by_event_type.every(item => {
+      if (!item || typeof item !== "object" || Array.isArray(item) ||
+          typeof item.family !== "string" || item.family.length > 80 ||
+          typeof item.event_type !== "string" || item.event_type.length > 160 ||
+          !validStatuses.includes(item.status) || count(item.attempts) === null) return false;
+      if (item.last === undefined) return true;
+      const last = item.last;
+      return !!last && typeof last === "object" && !Array.isArray(last) &&
+       validOutcomes.includes(last.outcome) &&
+       (last.at === null || (typeof last.at === "number" && Number.isFinite(last.at) && last.at >= 0)) &&
+       (last.duration_ms === null || (typeof last.duration_ms === "number" &&
+        Number.isFinite(last.duration_ms) && last.duration_ms >= 0 && last.duration_ms <= 3600000));
+     });
+    if (!validEvents) return null;
+   }
+  }
   const chatCooldown = health.chat_delivery_cooldown;
   if (chatCooldown !== undefined && (!chatCooldown ||
       typeof chatCooldown !== "object" || Array.isArray(chatCooldown) ||
