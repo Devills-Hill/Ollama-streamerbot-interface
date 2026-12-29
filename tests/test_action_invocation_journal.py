@@ -1099,6 +1099,26 @@ class JournalCandidateAtomicPublicationTests(unittest.TestCase):
                     create_journal_restore_candidate(root, evidence["filename"])
             self.assertEqual([p.name for p in recovery.iterdir()], [evidence["filename"]])
 
+    def test_fatal_partial_candidate_write_closes_and_removes_hidden_temporary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence, recovery = self._fixture(root)
+            real_write = os.write
+            calls = {"count": 0}
+
+            def fail_after_partial(fd, data):
+                calls["count"] += 1
+                if calls["count"] == 1:
+                    return real_write(fd, data[:4])
+                raise SystemExit("injected fatal candidate write")
+
+            with patch.object(journal_module.os, "write", side_effect=fail_after_partial):
+                with self.assertRaisesRegex(SystemExit, "fatal candidate write"):
+                    create_journal_restore_candidate(root, evidence["filename"])
+            self.assertEqual([p.name for p in recovery.iterdir()], [evidence["filename"]])
+            self.assertEqual(list(recovery.glob(".*.tmp")), [])
+            self.assertEqual(list(recovery.glob("*.candidate")), [])
+
     def test_candidate_file_fsync_failure_cleans_hidden_temporary(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
