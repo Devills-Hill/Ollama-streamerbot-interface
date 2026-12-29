@@ -7017,3 +7017,8 @@
 - The native provider adapter no longer converts a transient broadcaster OAuth refresh outage into a permanent `PermissionError`. `_broadcaster_access_token` now exposes a sanitized connection-level transient failure while keeping invalid/disconnected grants as permission failures.
 - This shared token path protects subscriber/follower reads, reward discovery and management, redemption lookup/reconciliation and redemption updates. Token acquisition happens before the Helix request, so retrying the transient failure cannot duplicate a mutation.
 - Added regression coverage confirming a temporary OAuth refresh failure sends no Helix request and is not misclassified as missing permission. Test added, not executed.
+
+### Bounded Twitch OAuth token-lock contention
+- All user-token operations now bound refresh-lock acquisition by the same HTTP timeout budget, including the default `get_valid_access_token()` path and explicit timeout calls. Previously only timeout-provider callers had bounded lock waits, so a stalled concurrent refresh/revoke could leave other runtime workers waiting indefinitely.
+- Lock contention now raises the existing sanitized `TwitchUserOAuthTransientError`, preserving safe retry semantics before any Helix request is sent.
+- Added regression coverage for explicit-timeout lock contention. Test added, not executed.
