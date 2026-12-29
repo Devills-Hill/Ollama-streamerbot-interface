@@ -810,7 +810,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                            "provider_changed_before_delivery", "provider_retryable_failure",
                            "provider_permanent_failure", "provider_unknown_outcome",
                            "authorization_blocked", "provider_disconnected",
-                           "provider_unsupported"}
+                           "provider_unsupported", "ollama_inference_failed",
+                           "empty_model_response"}
         safe_reason = reason if reason in allowed_reasons else "provider_rejected"
         entry = {"timestamp": datetime.now(timezone.utc).isoformat(), "kind": safe_kind,
                  "platform": safe_platform, "status": safe_status, "reason": safe_reason}
