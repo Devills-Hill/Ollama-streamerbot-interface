@@ -6590,6 +6590,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 reply_parent_message_id=(
                                     reply_parent_message_id if index == 0 else None
                                 ),
+                                reply_channel_id=(
+                                    getattr(adapter, "broadcaster_user_id", None)
+                                    if index == 0 and reply_parent_message_id else None
+                                ),
                             ))
                             if (not isinstance(delivery, DeliveryResult)
                                     or delivery.provider.casefold() != "twitch"
