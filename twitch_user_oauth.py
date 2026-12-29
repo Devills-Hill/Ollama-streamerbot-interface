@@ -554,7 +554,10 @@ class TwitchUserOAuthClient:
                 os.fchmod(lock_fd, 0o600)
             except OSError:
                 if lock_fd is not None:
-                    os.close(lock_fd)
+                    try:
+                        os.close(lock_fd)
+                    except OSError:
+                        pass
                     lock_fd = None
                 raise TwitchUserOAuthTransientError(
                     "Twitch user token storage is busy or unavailable; retry shortly."
@@ -581,7 +584,12 @@ class TwitchUserOAuthClient:
                     fcntl.flock(lock_fd, fcntl.LOCK_UN)
                 except OSError:
                     pass
-                os.close(lock_fd)
+                try:
+                    os.close(lock_fd)
+                except OSError:
+                    # File-descriptor cleanup must never mask a completed
+                    # token rotation, revocation, or the primary operation error.
+                    pass
             self._refresh_lock.release()
 
     def _get_valid_access_token(self, *, timeout=_TIMEOUT, timeout_provider=None) -> str:
