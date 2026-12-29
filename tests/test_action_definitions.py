@@ -1720,7 +1720,7 @@ class ConditionalRegexSchemaTests(unittest.TestCase):
         self.assertEqual(validated["subactions"][0]["config"]["value"], r"(?P<word>[a-z]+)")
 
     def test_regex_schema_rejects_unsafe_or_invalid_patterns(self):
-        patterns = (r"(a)\\1", r"(?=a)", r"(a)+", r"(", r"(?<word>a)(?'other'b)")
+        patterns = (r"(a)\1", r"(?=a)", r"(a)+", r"(", r"(?<word>a)(?'other'b)")
         for pattern in patterns:
             with self.subTest(pattern=pattern):
                 with self.assertRaises(ValueError):
