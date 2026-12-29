@@ -54,6 +54,28 @@ class GlobalVariableStoreTests(unittest.TestCase):
         self.assertEqual(restarted.get("temporary", persisted=False), (False, None))
         self.assertEqual(restarted.get("temporary", scope="user", persisted=False, user_identity=self.user_a), (False, None))
 
+    def test_get_create_default_enforces_user_scope_capacity_before_allocation(self):
+        from unittest.mock import patch
+        import action_global_variables
+
+        with patch.object(action_global_variables, "MAX_USER_SCOPES", 2):
+            self.store.set("score", 10, scope="user", user_identity=self.user_a)
+            self.store.set("score", 20, scope="user", user_identity=self.user_b)
+            third_user = {
+                "provider": "twitch", "platform": "twitch",
+                "account_id": "broadcaster-c", "actor_id": "viewer-1",
+            }
+            with self.assertRaisesRegex(ValueError, "capacity"):
+                self.store.get(
+                    "score", scope="user", user_identity=third_user,
+                    create_if_missing=True, default_value=0,
+                )
+            self.assertEqual(self.store.snapshot()["user_scope_count"], 2)
+            self.assertEqual(
+                self.store.get("score", scope="user", user_identity=third_user),
+                (False, None),
+            )
+
     def test_get_can_atomically_create_default(self):
         self.assertEqual(self.store.get("created", create_if_missing=True, default_value={"count": 0}), (True, {"count": 0}))
         self.assertEqual(GlobalVariableStore(self.path).get("created"), (True, {"count": 0}))
