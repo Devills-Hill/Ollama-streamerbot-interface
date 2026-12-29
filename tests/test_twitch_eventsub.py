@@ -12457,6 +12457,33 @@ class TwitchEventSubManualRetryClockTests(unittest.TestCase):
         client._retry_required_chat_subscription()
         self.assertEqual(observed, [False])
 
+    def test_fatal_required_chat_adapter_error_releases_retry_claim(self):
+        client = self._client(lambda: 100.0)
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_spec = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {}, "transport": {},
+        }
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        def fatal_reconcile(*_args, **_kwargs):
+            raise SystemExit("fatal adapter failure")
+
+        client.subscription_client = type(
+            "SubscriptionClient", (),
+            {"reconcile_subscriptions": staticmethod(fatal_reconcile)},
+        )()
+        with self.assertRaises(SystemExit):
+            client._retry_required_chat_subscription()
+
+        retry = client._required_chat_retry_state
+        self.assertEqual(retry["status"], "scheduled")
+        self.assertEqual(retry["attempts"], 2)
+        self.assertEqual(retry["next_retry_at"], 220.0)
+        self.assertNotIn("_claim_token", retry)
+
     def test_required_chat_retry_shutdown_takes_precedence_over_late_transient_failure(self):
         client = self._client(lambda: 100.0)
         client.required_subscription_status = {
