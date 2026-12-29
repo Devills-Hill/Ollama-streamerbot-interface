@@ -2735,8 +2735,9 @@ class NativeActionTriggerRouter:
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             if (not _is_twitch_user_id(broadcaster_id)
-                    or not isinstance(event.channel_id, str)
-                    or event.channel_id != broadcaster_id):
+                    or event.channel_id != broadcaster_id
+                    or event.account_id != broadcaster_id
+                    or event.actor_id is not None):
                 return False
             for timestamp_field in ("started_at", "ended_at"):
                 timestamp_value = event.data.get(timestamp_field)
@@ -2836,8 +2837,9 @@ class NativeActionTriggerRouter:
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             if (not _is_twitch_user_id(broadcaster_id)
-                    or not isinstance(event.channel_id, str)
-                    or event.channel_id != broadcaster_id):
+                    or event.channel_id != broadcaster_id
+                    or event.account_id != broadcaster_id
+                    or event.actor_id is not None):
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             prediction_id, prediction_title = event.data.get("id"), event.data.get("title")
@@ -3032,8 +3034,9 @@ class NativeActionTriggerRouter:
                 return False
             broadcaster_id = event.data.get("broadcaster_user_id")
             if (not _is_twitch_user_id(broadcaster_id)
-                    or not isinstance(event.channel_id, str)
-                    or event.channel_id != broadcaster_id):
+                    or event.channel_id != broadcaster_id
+                    or event.account_id != broadcaster_id
+                    or event.actor_id is not None):
                 return False
             poll_id, poll_title = event.data.get("id"), event.data.get("title")
             if (not isinstance(poll_id, str) or not poll_id or len(poll_id) > 256
