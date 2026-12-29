@@ -3121,6 +3121,7 @@ class ActionExecutionEngine:
                                     or not isinstance(branch.get("name", branch.get("type")), str)
                                     or len(branch.get("name", branch.get("type"))) > 160
                                     or not branch.get("name", branch.get("type")).strip()
+                                    or branch.get("name", branch.get("type")) != branch.get("name", branch.get("type")).strip()
                                     or type(branch.get("weight", 1)) is not int
                                     or not 1 <= branch.get("weight", 1) <= 1_000_000):
                                 valid_branches = False
