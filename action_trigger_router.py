@@ -2518,6 +2518,9 @@ class NativeActionTriggerRouter:
             if not _matches_twitch_identity_filter(
                     config, event, "user_id", "user_login", "user_name"):
                 return False
+            required_marker_fields = {"id", "description", "position_seconds", "created_at"}
+            if not required_marker_fields.issubset(event.data):
+                return False
             description = event.data.get("description")
             position = event.data.get("position_seconds")
             if "id" in event.data and (
