@@ -7056,3 +7056,8 @@
 ### Required chat authorization-block recovery durability
 - Closed the remaining required-chat recovery audit gap: a terminal broadcaster/bot authorization failure previously changed the retry state to `blocked` and raised the worker-level auth error, but did not append or persist a `blocked` recovery-history record. This made operator attention state disappear from recovery history after restart.
 - Owned, non-shutdown authorization failures now append a bounded blocked record and persist it before propagating the auth error. Stale claims and shutdown races remain non-publishing. Added regression coverage for the blocked record and persistence call. Test added, not executed.
+
+### EventSub revocation clock callback isolation
+- Removed the last injected-clock callback from the EventSub lifecycle critical section. Beta-maintenance revocations now sample and validate the retry clock before acquiring `_status_lock`, then recheck active-session ownership before publishing the revocation and retry deadline.
+- If the injected clock fails or returns an invalid value, the revocation is still recorded and persisted; only automatic retry scheduling is skipped, leaving the operator-visible degraded state intact. This prevents a host clock callback from blocking/re-entering the lifecycle lock or causing a valid Twitch revocation notification to be dropped.
+- Extended regression coverage to assert the callback runs outside the lock and that clock failure does not suppress the revocation record. Tests added/updated, not executed.
