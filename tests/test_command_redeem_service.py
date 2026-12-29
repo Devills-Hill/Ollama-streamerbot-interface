@@ -803,6 +803,14 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_dedupe_diagnostics_propagate_process_control_exceptions(self):
+        class FatalDedupe:
+            def snapshot(self):
+                raise SystemExit("stop diagnostics")
+        service = NativeDispatchService(dedupe_store=FatalDedupe())
+        with self.assertRaises(SystemExit):
+            service.diagnostics_snapshot()
+
     def test_worker_does_not_swallow_process_control_exceptions(self):
         service = NativeDispatchService()
         service._worker_handler = lambda *_: None
