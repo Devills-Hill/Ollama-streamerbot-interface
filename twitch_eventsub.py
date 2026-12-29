@@ -7158,50 +7158,57 @@ class TwitchEventSubWebSocketClient:
         try:
             for delivery_key, (event, fingerprint) in pending_batch:
                 persist_outcome = False
-                with self._notification_lock:
-                    # A callback may synchronously request provider shutdown or
-                    # replace the active session. Do not start another callback
-                    # after that ownership transition.
-                    with self._status_lock:
-                        if (self._stop.is_set() or self._session_id != session_id
-                                or self._session_generation != session_generation):
-                            batch_outcome = "shutdown_requested"
-                            break
-                    # A prior operation may have removed this item while the
-                    # retry lock was released for durable checkpointing.
-                    if delivery_key not in self._notification_pending_admissions:
-                        continue
-                    self._notification_retry_attempts += 1
-                    self._notification_retry_last_attempt_at = retry_timestamp
-                    try:
-                        # Consumer code receives a disposable copy. The queued
-                        # payload remains immutable across explicit rejections.
-                        callback_event = _deserialize_pending_event(event)
-                        admitted = self.on_event(callback_event)
-                    except Exception:
-                        # Exceptions have ambiguous side effects; never retry them.
-                        self._notification_pending_admissions.pop(delivery_key, None)
-                        self._notification_callback_errors += 1
-                        self._notification_rejected += 1
-                        self._notification_retry_last_outcome = "callback_error"
-                        callback_error_seen = True
-                        self._remember_notification_delivery(delivery_key, fingerprint)
-                        persist_outcome = True
-                        batch_outcome = "callback_error"
-                    else:
-                        if admitted is False:
-                            self._notification_retry_last_outcome = "backpressured"
-                            batch_outcome = "backpressured"
-                            break
-                        self._notification_pending_admissions.pop(delivery_key, None)
-                        self._notification_admitted += 1
-                        self._notification_retry_admitted += 1
-                        self._notification_retry_last_success_at = retry_timestamp
-                        self._notification_retry_last_outcome = "admitted"
-                        self._remember_notification_delivery(delivery_key, fingerprint)
-                        retried += 1
-                        persist_outcome = True
-                        batch_outcome = "admitted"
+                try:
+                    with self._notification_lock:
+                        # A callback may synchronously request provider shutdown or
+                        # replace the active session. Do not start another callback
+                        # after that ownership transition.
+                        with self._status_lock:
+                            if (self._stop.is_set() or self._session_id != session_id
+                                    or self._session_generation != session_generation):
+                                batch_outcome = "shutdown_requested"
+                                break
+                        # A prior operation may have removed this item while the
+                        # retry lock was released for durable checkpointing.
+                        if delivery_key not in self._notification_pending_admissions:
+                            continue
+                        self._notification_retry_attempts += 1
+                        self._notification_retry_last_attempt_at = retry_timestamp
+                        try:
+                            # Consumer code receives a disposable copy. The queued
+                            # payload remains immutable across explicit rejections.
+                            callback_event = _deserialize_pending_event(event)
+                            admitted = self.on_event(callback_event)
+                        except Exception:
+                            # Exceptions have ambiguous side effects; never retry them.
+                            persist_outcome = True
+                            self._notification_pending_admissions.pop(delivery_key, None)
+                            self._notification_callback_errors += 1
+                            self._notification_rejected += 1
+                            self._notification_retry_last_outcome = "callback_error"
+                            callback_error_seen = True
+                            self._remember_notification_delivery(delivery_key, fingerprint)
+                            batch_outcome = "callback_error"
+                        else:
+                            if admitted is False:
+                                self._notification_retry_last_outcome = "backpressured"
+                                batch_outcome = "backpressured"
+                                break
+                            persist_outcome = True
+                            self._notification_pending_admissions.pop(delivery_key, None)
+                            self._notification_admitted += 1
+                            self._notification_retry_admitted += 1
+                            self._notification_retry_last_success_at = retry_timestamp
+                            self._notification_retry_last_outcome = "admitted"
+                            self._remember_notification_delivery(delivery_key, fingerprint)
+                            retried += 1
+                            batch_outcome = "admitted"
+                except BaseException:
+                    # Even an internal bookkeeping failure after removal must
+                    # persist the partial terminal transition before propagating.
+                    if persist_outcome:
+                        self._persist_connection_history()
+                    raise
 
                 # Commit each terminal callback outcome before invoking the next
                 # consumer. A process crash during a later callback therefore
