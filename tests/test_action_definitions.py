@@ -1732,6 +1732,20 @@ class ConditionalRegexSchemaTests(unittest.TestCase):
             validate_action_definition(self._definition(pattern))
 
 
+    def test_regex_schema_rejects_backreferences_and_lookarounds(self):
+        patterns = (r"(a)\\1", r"(?=a)", r"(?!a)", r"(?<=a)", r"(?>a)")
+        for pattern in patterns:
+            with self.subTest(pattern=pattern):
+                with self.assertRaises(ValueError):
+                    validate_action_definition(self._definition(pattern))
+
+    def test_regex_schema_accepts_dotnet_named_capture_syntax(self):
+        for pattern in (r"(?<word>[a-z]+)", r"(?'word'[a-z]+)"):
+            with self.subTest(pattern=pattern):
+                validated = validate_action_definition(self._definition(pattern))
+                self.assertEqual(validated["subactions"][0]["config"]["value"], pattern)
+
+
 class ConditionalStringOperatorSchemaTests(unittest.TestCase):
     def test_starts_with_and_ends_with_are_valid_condition_operators(self):
         for operator in ("starts_with", "ends_with"):
