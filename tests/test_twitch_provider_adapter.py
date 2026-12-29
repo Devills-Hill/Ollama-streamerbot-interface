@@ -3970,7 +3970,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                   "user_id": "viewer-1",
                   "user_login": "viewer", "user_name": "Viewer",
                   "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
-                  "message_type": "chat", "roles": ["subscriber", "moderator"]},
+                  "message_type": "chat", "chatter_is_first_time": True,
+                  "roles": ["subscriber", "moderator"]},
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["source"], "Twitch")
@@ -3984,10 +3985,23 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["reply"]["parentMessageId"], "parent-1")
         self.assertEqual(mapped["data"]["user"]["actor_id"], "viewer-1")
         self.assertEqual(mapped["data"]["user"]["roles"], ["subscriber", "moderator"])
+        self.assertIs(mapped["data"]["first_message"], True)
         self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
         self.assertEqual(mapped["data"]["meta"]["account_id"], "channel-1")
+
+    def test_normalized_chat_event_rejects_non_boolean_first_message_flag(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1",
+            data={"message": "hello", "user_id": "viewer-1",
+                  "chatter_is_first_time": "false", "roles": []},
+        )
+        with self.assertRaisesRegex(ValueError, "first-message flag"):
+            normalized_twitch_event_to_runtime(event)
 
     def test_normalized_chat_event_rejects_mismatched_actor_identity(self):
         from provider_contracts import NormalizedEvent
