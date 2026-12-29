@@ -5174,3 +5174,10 @@ class NativeActionService:
 - Updated the sub-counter assertion to the store's documented rollover remainder semantics.
 - Strengthened points-award fixtures with provider, platform, account, and actor identity; strengthened redemption-update acknowledgement fixtures to match the verified provider contract; and changed the reward-create fixture to use a canonical Twitch numeric reward ID.
 - These are test-contract corrections only. The affected tests still need to be run on the development host before they can be considered verified.
+
+
+### P1 Subscription lifecycle replay fixture identity — December 29, 2026
+
+- Corrected the cross-event-type subscription replay regression fixture to use a real Twitch broadcaster/account ID, a numeric actor ID, and the broadcaster identity required by the Native Action subscription trigger contract.
+- Added the Twitch subscription subtype fields used by the gift and resubscription payload variants. The test continues to assert one admission for the shared delivery identity; production validation and deduplication are unchanged.
+- Focused verification pending on the development host.
