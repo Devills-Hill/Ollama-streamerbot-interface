@@ -312,7 +312,7 @@ class TwitchModerationClient:
                             or len(records[0]["created_at"]) > 64
                             or not isinstance(records[0].get("is_mature"), bool)):
                         raise ValueError("malformed raid acknowledgement")
-                except (ValueError, TypeError):
+                except (ValueError, TypeError, RecursionError):
                     return DeliveryResult("twitch", "twitch", "unknown",
                                           detail="Raid acceptance could not be verified; automatic retry is unsafe.")
                 except requests.RequestException:
@@ -833,7 +833,7 @@ class TwitchModerationClient:
                             and records[0]["id"].isascii()
                             and all(ch.isalnum() or ch in "_-" for ch in records[0]["id"])):
                         raise ValueError("ack")
-                except (ValueError, TypeError, json.JSONDecodeError, requests.RequestException):
+                except (ValueError, TypeError, RecursionError, requests.RequestException):
                     return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term creation acknowledgement could not be verified.")
                 return DeliveryResult("twitch", "twitch", "sent", detail="Blocked term added and confirmed by Twitch.")
             if response.status_code in (401, 403):
@@ -964,7 +964,7 @@ class TwitchModerationClient:
                             and records[0].get("moderator_id") == moderator_id
                             and all(records[0].get(key) == value for key, value in settings.items())):
                         raise ValueError("ack")
-                except (ValueError, TypeError, json.JSONDecodeError):
+                except (ValueError, TypeError, RecursionError):
                     return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod settings acknowledgement could not be verified.")
                 except requests.RequestException:
                     return DeliveryResult("twitch", "twitch", "unknown", detail="AutoMod settings acknowledgement stream was interrupted.")
@@ -1025,7 +1025,7 @@ class TwitchModerationClient:
                             and isinstance(records[0], dict)
                             and records[0].get("is_active") is enabled):
                         raise ValueError("ack")
-                except (ValueError, TypeError, json.JSONDecodeError):
+                except (ValueError, TypeError, RecursionError):
                     return DeliveryResult("twitch", "twitch", "unknown", detail="Shield Mode acknowledgement could not be verified.")
                 except requests.RequestException:
                     return DeliveryResult("twitch", "twitch", "unknown", detail="Shield Mode acknowledgement stream was interrupted.")
@@ -1283,7 +1283,7 @@ class TwitchModerationClient:
                 try:
                     if not _verified_acknowledgement(response, self.broadcaster_user_id, moderator_id, user_id.strip()):
                         raise ValueError("ack")
-                except (ValueError, TypeError):
+                except (ValueError, TypeError, RecursionError):
                     return DeliveryResult("twitch", "twitch", "unknown", detail="Ban acknowledgement could not be verified.")
                 except requests.RequestException:
                     return DeliveryResult("twitch", "twitch", "unknown", detail="Ban acknowledgement stream was interrupted.")
