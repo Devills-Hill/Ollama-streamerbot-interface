@@ -5348,3 +5348,10 @@ class NativeActionService:
 - The stream-history test relied on the retired `runtime.connection` mock to imply a working outbound transport. The runtime now requires its native Twitch adapter and a confirmed delivery result before treating a reply as publicly sent.
 - The test's subject is history continuity, not transport delivery, so it now enables Offline Test Mode and verifies generated assistant turns remain in transient in-memory context without attempting a public send. Outbound authorization behavior is unchanged.
 - Host verification pending; no live Twitch delivery is claimed.
+
+
+### Regression-test correction: event reaction identity guidance
+
+- Replaced obsolete fixed thank-you wording assertions with checks for schema-specific actor fields and separation of broadcaster/channel context from the actual participant.
+- The event guidance is intentionally contract-oriented and does not prescribe canned social wording. Production event guidance and validation were not changed.
+- Host verification pending; no live provider event reaction is claimed.
