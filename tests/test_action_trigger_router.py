@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 from action_trigger_router import (EVENT_TRIGGER_TYPES, TWITCH_NATIVE_TRIGGER_TYPES,
                                     NativeActionTriggerRouter)
@@ -4261,11 +4262,15 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
 class TwitchPollPredictionBroadcasterIdentityTests(unittest.TestCase):
     def test_poll_broadcaster_identity_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.poll.begin", channel_id="123", actor_id=None,
+            event_type="channel.poll.begin", channel_id="123", account_id="123", actor_id=None,
             occurred_at="2026-12-27T00:00:00Z", delivery_id="poll-broadcaster",
             data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display", "total_votes": 0})
         router = NativeActionTriggerRouter()
+        self.assertFalse(router._matches({"type": "channel.poll", "config": {}},
+            replace(event, account_id="999")))
+        self.assertFalse(router._matches({"type": "channel.poll", "config": {}},
+            replace(event, actor_id="456")))
         for config in ({"broadcaster_user_id": "123"},
                        {"broadcaster_user_login": "STREAMER"},
                        {"broadcaster_user_name": "streamer display"}):
@@ -4281,11 +4286,15 @@ class TwitchPollPredictionBroadcasterIdentityTests(unittest.TestCase):
 
     def test_prediction_broadcaster_identity_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
-            event_type="channel.prediction.begin", channel_id="123", actor_id=None,
+            event_type="channel.prediction.begin", channel_id="123", account_id="123", actor_id=None,
             occurred_at="2026-12-27T00:00:00Z", delivery_id="prediction-broadcaster",
             data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
                   "broadcaster_user_name": "Streamer Display", "outcomes": []})
         router = NativeActionTriggerRouter()
+        self.assertFalse(router._matches({"type": "channel.prediction", "config": {}},
+            replace(event, account_id="999")))
+        self.assertFalse(router._matches({"type": "channel.prediction", "config": {}},
+            replace(event, actor_id="456")))
         for config in ({"broadcaster_user_id": "123"},
                        {"broadcaster_user_login": "STREAMER"},
                        {"broadcaster_user_name": "streamer display"}):
