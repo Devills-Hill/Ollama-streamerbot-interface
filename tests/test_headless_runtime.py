@@ -2053,6 +2053,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ("community_sub_gift", "channel.subscription.community_gift"),
             ("gift_paid_upgrade", "channel.subscription.gift_upgrade"),
             ("prime_paid_upgrade", "channel.subscription.prime_upgrade"),
+            ("shared_chat_sub", "channel.subscribe"),
+            ("shared_chat_resub", "channel.subscription.message"),
+            ("shared_chat_sub_gift", "channel.subscription.gift"),
+            ("shared_chat_community_sub_gift", "channel.subscription.community_gift"),
+            ("shared_chat_gift_paid_upgrade", "channel.subscription.gift_upgrade"),
+            ("shared_chat_prime_paid_upgrade", "channel.subscription.prime_upgrade"),
         )
         for index, (notice_type, expected_type) in enumerate(cases):
             runtime.native_action_service.dispatch_event.reset_mock()
@@ -2062,10 +2068,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "delivery_id": f"notice-{index}",
                 "data": {
                     "notice_type": notice_type,
-                    "chatter": {
-                        "userId": "viewer-1", "userLogin": "viewer",
-                        "userName": "Viewer",
-                    },
+                    "chatter_user_id": "viewer-1",
+                    "chatter_user_login": "viewer",
+                    "chatter_user_name": "Viewer",
                     "meta": {
                         "provider": "twitch", "channel_id": "channel-1",
                         "account_id": "channel-1",
