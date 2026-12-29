@@ -382,6 +382,12 @@ class TwitchChatSender:
                     "twitch", "twitch", "retryable_failure", detail=detail,
                     retry_after_seconds=retry_delay,
                 )
+            if status_code in (408, 425):
+                # A timeout or early-response status after POST began is not a
+                # delivery acknowledgement. Do not retry automatically: Twitch
+                # may have accepted the message before the response was emitted.
+                return DeliveryResult("twitch", "twitch", "unknown",
+                                      detail="Twitch did not confirm the chat send; delivery outcome is unknown.")
             if status_code >= 500:
                 # A server error does not prove that the send was not committed.
                 # Keep the result ambiguous to prevent automatic duplicate posts.
