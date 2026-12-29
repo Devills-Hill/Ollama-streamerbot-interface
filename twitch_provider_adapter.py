@@ -156,6 +156,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "type": "AutoModMessageHeld" if held else "AutoModMessageModerationUpdated",
             "delivery_id": event.delivery_id,
             "data": {
+                "actor_id": event.actor_id,
                 "user": {"userId": data["user_id"], "userLogin": data.get("user_login"),
                          "userName": data.get("user_name")},
                 "moderator": {"userId": data["moderator_user_id"],
@@ -189,6 +190,7 @@ def _normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         return {"timestamp": event.occurred_at, "source": "Twitch",
             "type": "ChatMessageHeld" if not is_update else "ChatMessageModerationUpdated",
             "delivery_id": event.delivery_id, "data": {
+                "actor_id": event.actor_id,
                 "user": {"userId": data["user_id"], "userLogin": data["user_login"], "userName": data["user_name"]},
                 "messageId": data["message_id"], "message": message,
                 "status": data.get("status"),
