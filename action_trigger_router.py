@@ -4404,10 +4404,21 @@ class NativeActionTriggerRouter:
                     notice = event.data.get("notice_data", event.data.get("notice"))
                     if isinstance(notice, Mapping):
                         notice_fields = {}
-                        if notice_type == "raid":
-                            notice_fields["isRaid"] = True
-                        elif notice_type == "unraid":
-                            notice_fields["isUnraid"] = True
+                        notice_flag_names = {
+                            "raid": "isRaid",
+                            "unraid": "isUnraid",
+                            "announcement": "isAnnouncement",
+                            "charity_donation": "isCharityDonation",
+                            "watch_streak": "isWatchStreak",
+                            "modiversary": "isModiversary",
+                            "shared_chat_modiversary": "isModiversary",
+                            "gifted_drops_summary": "isGiftedDropsSummary",
+                            "shared_chat_gifted_drops_summary": "isGiftedDropsSummary",
+                            "bits_badge_tier": "isBitsBadgeTier",
+                        }
+                        notice_flag = notice_flag_names.get(notice_type)
+                        if notice_flag is not None:
+                            notice_fields[notice_flag] = True
                         if notice_type in {
                                 "pay_it_forward", "community_pay_it_forward",
                                 "shared_chat_pay_it_forward"}:
