@@ -8284,8 +8284,8 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         delete = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1",
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
                 "connected": True, "user_id": "moderator-1",
                 "scopes": ["moderator:manage:chat_messages"],
@@ -8296,25 +8296,25 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime.provider_registry.get = lambda identity: adapter
 
         denied = runtime._delete_native_twitch_chat_message(
-            "channel-1", "spoofed-moderator", "message-1", lambda: True,
+            "123456789", "spoofed-moderator", "message-1", lambda: True,
         )
         self.assertEqual(denied.status, "permanent_failure")
         delete.assert_not_called()
 
         denied = runtime._delete_native_twitch_chat_message(
-            "wrong-channel", "moderator-1", "message-1", lambda: True,
+            "987654321", "moderator-1", "message-1", lambda: True,
         )
         self.assertEqual(denied.status, "permanent_failure")
         delete.assert_not_called()
 
         denied = runtime._delete_native_twitch_chat_message(
-            "channel-1", "moderator-1", "message-1", lambda: False,
+            "123456789", "moderator-1", "message-1", lambda: False,
         )
         self.assertEqual(denied.status, "permanent_failure")
         delete.assert_not_called()
 
         sent = runtime._delete_native_twitch_chat_message(
-            "channel-1", "moderator-1", "message-1", lambda: True,
+            "123456789", "moderator-1", "message-1", lambda: True,
         )
         self.assertEqual(sent.status, "sent")
         delete.assert_called_once_with("message-1")
@@ -8326,8 +8326,8 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         update = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1",
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
                 "connected": True, "user_id": "moderator-1",
                 "scopes": ["moderator:manage:chat_settings"],
@@ -8336,13 +8336,13 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         )
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
-        denied = runtime._set_native_twitch_slow_mode("channel-1", "wrong", True, 10, lambda: True)
+        denied = runtime._set_native_twitch_slow_mode("123456789", "wrong", True, 10, lambda: True)
         self.assertEqual(denied.status, "permanent_failure")
         update.assert_not_called()
-        denied = runtime._set_native_twitch_slow_mode("channel-1", "moderator-1", True, 10, lambda: False)
+        denied = runtime._set_native_twitch_slow_mode("123456789", "moderator-1", True, 10, lambda: False)
         self.assertEqual(denied.status, "permanent_failure")
         update.assert_not_called()
-        sent = runtime._set_native_twitch_slow_mode("channel-1", "moderator-1", True, 10, lambda: True)
+        sent = runtime._set_native_twitch_slow_mode("123456789", "moderator-1", True, 10, lambda: True)
         self.assertEqual(sent.status, "sent")
         update.assert_called_once_with(True, 10)
         runtime.native_action_service.shutdown()
@@ -8353,8 +8353,8 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         from provider_contracts import DeliveryResult, ProviderIdentity
         runtime = self.make_runtime()
         update = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
-        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1",
+        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
                 "connected": True, "user_id": "moderator-1",
                 "scopes": ["moderator:manage:chat_settings"],
@@ -8362,10 +8362,10 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             set_chat_mode=update)
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
-        denied = runtime._set_native_twitch_chat_mode("channel-1", "spoofed", "follower", True, 10, lambda: True)
+        denied = runtime._set_native_twitch_chat_mode("123456789", "spoofed", "follower", True, 10, lambda: True)
         self.assertEqual(denied.status, "permanent_failure")
         update.assert_not_called()
-        sent = runtime._set_native_twitch_chat_mode("channel-1", "moderator-1", "subscriber", True, 0, lambda: True)
+        sent = runtime._set_native_twitch_chat_mode("123456789", "moderator-1", "subscriber", True, 0, lambda: True)
         self.assertEqual(sent.status, "sent")
         update.assert_called_once_with("subscriber", True, 0)
         runtime.native_action_service.shutdown()
@@ -8378,8 +8378,8 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         update = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
         scopes = ["user:manage:chat_color"]
         status = {"connected": True, "user_id": "not-numeric", "scopes": scopes}
-        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1",
+        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: status)),
             set_chat_color=update)
         runtime.native_twitch_adapter = adapter
@@ -8400,18 +8400,18 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         from provider_contracts import ProviderIdentity
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
-            store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "channel-1",
+            store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "123456789",
                 "scopes": ["channel:manage:polls"]}),
             get_valid_access_token=lambda: "broadcaster-token")
-        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth)
+        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth)
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
         helix = SimpleNamespace(end_poll=Mock(return_value={"poll_id": "poll-123", "status": "TERMINATED"}))
         runtime._get_native_twitch_helix_client = lambda: helix
-        result = runtime.end_twitch_poll("channel-1", "poll-123")
+        result = runtime.end_twitch_poll("123456789", "poll-123")
         self.assertEqual(result["status"], "TERMINATED")
-        helix.end_poll.assert_called_once_with("channel-1", "poll-123", "broadcaster-token")
+        helix.end_poll.assert_called_once_with("123456789", "poll-123", "broadcaster-token")
         runtime.native_action_service.shutdown()
 
 
@@ -8420,20 +8420,20 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         from provider_contracts import ProviderIdentity
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
-            store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "channel-1",
+            store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "123456789",
                 "scopes": ["channel:manage:polls"]}),
             get_valid_access_token=lambda: "broadcaster-token")
-        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"), broadcaster_user_id="channel-1", broadcaster_oauth=oauth)
+        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "123456789"), broadcaster_user_id="123456789", broadcaster_oauth=oauth)
         runtime.native_twitch_adapter = adapter
         runtime.provider_registry.get = lambda identity: adapter
         helix = SimpleNamespace(create_poll=Mock(return_value={"poll_id": "poll-123"}))
         runtime._get_native_twitch_helix_client = lambda: helix
-        result = runtime.create_twitch_poll("channel-1", "Choose", ["A", "B"], 60)
+        result = runtime.create_twitch_poll("123456789", "Choose", ["A", "B"], 60)
         self.assertEqual(result["poll_id"], "poll-123")
-        helix.create_poll.assert_called_once_with("channel-1", "Choose", ["A", "B"], 60, "broadcaster-token")
+        helix.create_poll.assert_called_once_with("123456789", "Choose", ["A", "B"], 60, "broadcaster-token")
         oauth.store.status = lambda: {"connected": True, "user_id": "other", "scopes": ["channel:manage:polls"]}
         with self.assertRaises(PermissionError):
-            runtime.create_twitch_poll("channel-1", "Choose", ["A", "B"], 60)
+            runtime.create_twitch_poll("123456789", "Choose", ["A", "B"], 60)
         runtime.native_action_service.shutdown()
 
 
@@ -8444,10 +8444,11 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         send = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1",
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789",
             _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
                 "connected": True, "user_id": "moderator-1",
+                "scopes": ["moderator:manage:announcements"],
             })),
             send_announcement=send,
         )
@@ -8455,19 +8456,19 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime.provider_registry.get = lambda identity: adapter
 
         denied = runtime._send_native_twitch_chat_announcement(
-            "channel-1", "spoofed", "Hello", "primary", lambda: True,
+            "123456789", "spoofed", "Hello", "primary", lambda: True,
         )
         self.assertEqual(denied.status, "permanent_failure")
         send.assert_not_called()
 
         denied = runtime._send_native_twitch_chat_announcement(
-            "channel-1", "moderator-1", "Hello", "primary", lambda: False,
+            "123456789", "moderator-1", "Hello", "primary", lambda: False,
         )
         self.assertEqual(denied.status, "permanent_failure")
         send.assert_not_called()
 
         sent = runtime._send_native_twitch_chat_announcement(
-            "channel-1", "moderator-1", "Hello", "primary", lambda: True,
+            "123456789", "moderator-1", "Hello", "primary", lambda: True,
         )
         self.assertEqual(sent.status, "sent")
         send.assert_called_once_with("Hello", "primary")
@@ -8481,14 +8482,14 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
             store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "channel-1",
+                "connected": True, "user_id": "123456789",
                 "scopes": ["channel:read:stream_schedule"],
             }),
             get_valid_access_token=lambda: "broadcaster-token",
         )
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth,
         )
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
@@ -8497,17 +8498,17 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         }))
         runtime._get_native_twitch_helix_client = lambda: helix
 
-        result = runtime.get_twitch_stream_schedule("channel-1", "opaque-cursor")
+        result = runtime.get_twitch_stream_schedule("123456789", "opaque-cursor")
         self.assertEqual(result["cursor"], "next")
         helix.get_stream_schedule.assert_called_once_with(
-            "channel-1", "broadcaster-token", "opaque-cursor",
+            "123456789", "broadcaster-token", "opaque-cursor",
         )
 
         oauth.store.status = lambda: {
-            "connected": True, "user_id": "channel-1", "scopes": [],
+            "connected": True, "user_id": "123456789", "scopes": [],
         }
         with self.assertRaises(PermissionError):
-            runtime.get_twitch_stream_schedule("channel-1", "opaque-cursor")
+            runtime.get_twitch_stream_schedule("123456789", "opaque-cursor")
         self.assertEqual(helix.get_stream_schedule.call_count, 1)
         runtime.native_action_service.shutdown()
 
@@ -8518,27 +8519,27 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
             store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "channel-1",
+                "connected": True, "user_id": "123456789",
                 "scopes": ["channel:manage:broadcast"],
             }),
             get_valid_access_token=lambda: "broadcaster-token",
         )
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth,
         )
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
         helix = SimpleNamespace(update_channel_language=Mock(return_value=True))
         runtime._get_native_twitch_helix_client = lambda: helix
-        self.assertTrue(runtime.set_twitch_channel_language("channel-1", "en"))
-        helix.update_channel_language.assert_called_once_with("channel-1", "en", "broadcaster-token")
+        self.assertTrue(runtime.set_twitch_channel_language("123456789", "en"))
+        helix.update_channel_language.assert_called_once_with("123456789", "en", "broadcaster-token")
         oauth.store.status = lambda: {
             "connected": True, "user_id": "other-channel",
             "scopes": ["channel:manage:broadcast"],
         }
         with self.assertRaises(PermissionError):
-            runtime.set_twitch_channel_language("channel-1", "en")
+            runtime.set_twitch_channel_language("123456789", "en")
         self.assertEqual(helix.update_channel_language.call_count, 1)
         runtime.native_action_service.shutdown()
 
@@ -8549,14 +8550,14 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
             store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "channel-1",
+                "connected": True, "user_id": "123456789",
                 "scopes": ["channel:manage:broadcast"],
             }),
             get_valid_access_token=lambda: "broadcaster-token",
         )
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth,
         )
         runtime.native_twitch_adapter = adapter
         checks = iter([True, False])
@@ -8564,9 +8565,9 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         helix = SimpleNamespace(update_channel_language=Mock(return_value=True))
         runtime._get_native_twitch_helix_client = lambda: helix
         with self.assertRaises(RuntimeError) as raised:
-            runtime.set_twitch_channel_language("channel-1", "en")
+            runtime.set_twitch_channel_language("123456789", "en")
         self.assertTrue(raised.exception.outcome_unknown)
-        helix.update_channel_language.assert_called_once_with("channel-1", "en", "broadcaster-token")
+        helix.update_channel_language.assert_called_once_with("123456789", "en", "broadcaster-token")
         runtime.native_action_service.shutdown()
 
 
@@ -8576,14 +8577,14 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
             store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "channel-1",
+                "connected": True, "user_id": "123456789",
                 "scopes": ["channel:manage:predictions"],
             }),
             get_valid_access_token=lambda: "broadcaster-token",
         )
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth,
         )
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
@@ -8592,22 +8593,22 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             resolve_prediction=Mock(return_value={"status": "RESOLVED"}),
         )
         runtime._get_native_twitch_helix_client = lambda: helix
-        self.assertEqual(runtime.create_twitch_prediction("channel-1", "Question?", ["Yes", "No"], 300),
+        self.assertEqual(runtime.create_twitch_prediction("123456789", "Question?", ["Yes", "No"], 300),
                          {"prediction_id": "prediction-1"})
-        self.assertEqual(runtime.end_twitch_prediction("channel-1", "prediction-1", "outcome-1"),
+        self.assertEqual(runtime.end_twitch_prediction("123456789", "prediction-1", "outcome-1"),
                          {"status": "RESOLVED"})
         helix.create_prediction.assert_called_once_with(
-            "channel-1", "Question?", ["Yes", "No"], 300, "broadcaster-token")
+            "123456789", "Question?", ["Yes", "No"], 300, "broadcaster-token")
         helix.resolve_prediction.assert_called_once_with(
-            "channel-1", "prediction-1", "outcome-1", "broadcaster-token", cancel=False)
+            "123456789", "prediction-1", "outcome-1", "broadcaster-token", cancel=False)
         oauth.store.status = lambda: {
             "connected": True, "user_id": "other-channel",
             "scopes": ["channel:manage:predictions"],
         }
         with self.assertRaises(PermissionError):
-            runtime.create_twitch_prediction("channel-1", "Question?", ["Yes", "No"], 300)
+            runtime.create_twitch_prediction("123456789", "Question?", ["Yes", "No"], 300)
         with self.assertRaises(PermissionError):
-            runtime.end_twitch_prediction("channel-1", "prediction-1", "outcome-1")
+            runtime.end_twitch_prediction("123456789", "prediction-1", "outcome-1")
         self.assertEqual(helix.create_prediction.call_count, 1)
         self.assertEqual(helix.resolve_prediction.call_count, 1)
         runtime.native_action_service.shutdown()
@@ -8620,30 +8621,30 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
             store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "channel-1",
+                "connected": True, "user_id": "123456789",
                 "scopes": ["channel:manage:broadcast"],
             }),
             get_valid_access_token=lambda: "broadcaster-token",
         )
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth,
         )
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
         helix = SimpleNamespace(update_channel_tags=Mock(return_value=True))
         runtime._get_native_twitch_helix_client = lambda: helix
 
-        self.assertTrue(runtime.set_twitch_channel_tags("channel-1", ["English", "Cozy"]))
+        self.assertTrue(runtime.set_twitch_channel_tags("123456789", ["English", "Cozy"]))
         helix.update_channel_tags.assert_called_once_with(
-            "channel-1", ["English", "Cozy"], "broadcaster-token",
+            "123456789", ["English", "Cozy"], "broadcaster-token",
         )
         oauth.store.status = lambda: {
             "connected": True, "user_id": "different-channel",
             "scopes": ["channel:manage:broadcast"],
         }
         with self.assertRaises(PermissionError):
-            runtime.set_twitch_channel_tags("channel-1", ["English"])
+            runtime.set_twitch_channel_tags("123456789", ["English"])
         self.assertEqual(helix.update_channel_tags.call_count, 1)
         runtime.native_action_service.shutdown()
  
@@ -8700,14 +8701,14 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
             store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "channel-1",
+                "connected": True, "user_id": "123456789",
                 "scopes": ["channel:manage:redemptions"],
             }),
             get_valid_access_token=lambda: "broadcaster-token",
         )
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth,
         )
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
@@ -8719,35 +8720,35 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime._get_native_twitch_helix_client = lambda: helix
 
         self.assertEqual(runtime.delete_twitch_custom_reward(
-            "channel-1", "reward-1"), {"id": "reward-1", "deleted": "true"})
+            "123456789", "reward-1"), {"id": "reward-1", "deleted": "true"})
         helix.delete_custom_reward.assert_called_once_with(
-            "channel-1", "reward-1", "broadcaster-token")
+            "123456789", "reward-1", "broadcaster-token")
         self.assertEqual(runtime.update_twitch_custom_reward(
-            "channel-1", "reward-1", {"title": "Updated"}), {"id": "reward-1"})
+            "123456789", "reward-1", {"title": "Updated"}), {"id": "reward-1"})
         self.assertEqual(runtime.update_twitch_custom_reward_redemption(
-            "channel-1", "reward-1", "redemption-1", "FULFILLED"), {"status": "FULFILLED"})
+            "123456789", "reward-1", "redemption-1", "FULFILLED"), {"status": "FULFILLED"})
         helix.update_custom_reward.assert_called_once_with(
-            "channel-1", "reward-1", "broadcaster-token", {"title": "Updated"})
+            "123456789", "reward-1", "broadcaster-token", {"title": "Updated"})
         helix.update_custom_reward_redemption.assert_called_once_with(
-            "channel-1", "reward-1", "redemption-1", "FULFILLED", "broadcaster-token")
+            "123456789", "reward-1", "redemption-1", "FULFILLED", "broadcaster-token")
 
         oauth.store.status = lambda: {
-            "connected": True, "user_id": "channel-1", "scopes": ["channel:read:redemptions"],
+            "connected": True, "user_id": "123456789", "scopes": ["channel:read:redemptions"],
         }
         with self.assertRaises(PermissionError):
-            runtime.update_twitch_custom_reward("channel-1", "reward-1", {"title": "Updated"})
+            runtime.update_twitch_custom_reward("123456789", "reward-1", {"title": "Updated"})
         with self.assertRaises(PermissionError):
-            runtime.delete_twitch_custom_reward("channel-1", "reward-1")
+            runtime.delete_twitch_custom_reward("123456789", "reward-1")
         with self.assertRaises(PermissionError):
             runtime.update_twitch_custom_reward_redemption(
-                "channel-1", "reward-1", "redemption-1", "CANCELED")
+                "123456789", "reward-1", "redemption-1", "CANCELED")
         oauth.store.status = lambda: {
             "connected": True, "user_id": "wrong", "scopes": ["channel:manage:redemptions"],
         }
         with self.assertRaises(PermissionError):
-            runtime.update_twitch_custom_reward("channel-1", "reward-1", {"title": "Updated"})
+            runtime.update_twitch_custom_reward("123456789", "reward-1", {"title": "Updated"})
         with self.assertRaises(PermissionError):
-            runtime.delete_twitch_custom_reward("channel-1", "reward-1")
+            runtime.delete_twitch_custom_reward("123456789", "reward-1")
         self.assertEqual(helix.delete_custom_reward.call_count, 1)
         self.assertEqual(helix.update_custom_reward.call_count, 1)
         self.assertEqual(helix.update_custom_reward_redemption.call_count, 1)
@@ -8761,14 +8762,14 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
             store=SimpleNamespace(status=lambda: {
-                "connected": True, "user_id": "channel-1",
+                "connected": True, "user_id": "123456789",
                 "scopes": ["channel:manage:redemptions"],
             }),
             get_valid_access_token=lambda: "broadcaster-token",
         )
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth,
         )
         runtime.native_twitch_adapter = adapter
         state = {"active": True}
@@ -8782,11 +8783,11 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime._get_native_twitch_helix_client = lambda: helix
         with self.assertRaises(RuntimeError) as raised:
             runtime.update_twitch_custom_reward_redemption(
-                "channel-1", "reward-1", "redemption-1", "FULFILLED",
+                "123456789", "reward-1", "redemption-1", "FULFILLED",
             )
         self.assertIs(raised.exception.outcome_unknown, True)
         helix.update_custom_reward_redemption.assert_called_once_with(
-            "channel-1", "reward-1", "redemption-1", "FULFILLED", "broadcaster-token",
+            "123456789", "reward-1", "redemption-1", "FULFILLED", "broadcaster-token",
         )
         runtime.native_action_service.shutdown()
 
@@ -8800,15 +8801,15 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         page = {"redemptions": [{"id": "redemption-1"}], "next_cursor": "cursor-next"}
         lookup = Mock(return_value=page)
         adapter = SimpleNamespace(
-            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1",
+            identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789",
             list_custom_reward_redemptions_page=lookup,
         )
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
 
         self.assertEqual(runtime.list_twitch_custom_reward_redemptions(
-            "channel-1", "reward-1", status=None, first=25, after="cursor-prev",
+            "123456789", "reward-1", status=None, first=25, after="cursor-prev",
             redemption_id="redemption-42",
         ), page)
         lookup.assert_called_once_with(
@@ -8825,7 +8826,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime._active_provider_adapter_is_current = lambda candidate: False
         with self.assertRaises(PermissionError):
             runtime.list_twitch_custom_reward_redemptions(
-                "channel-1", "reward-1", status="UNFULFILLED", first=25,
+                "123456789", "reward-1", status="UNFULFILLED", first=25,
             )
         self.assertEqual(lookup.call_count, 1)
 
@@ -8837,7 +8838,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime._active_provider_adapter_is_current = lambda candidate: current["active"]
         with self.assertRaises(PermissionError):
             runtime.list_twitch_custom_reward_redemptions(
-                "channel-1", "reward-1", status="UNFULFILLED", first=25,
+                "123456789", "reward-1", status="UNFULFILLED", first=25,
             )
         runtime.native_action_service.shutdown()
 
@@ -8847,24 +8848,24 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         from provider_contracts import ProviderIdentity
         runtime = self.make_runtime()
         oauth = SimpleNamespace(
-            store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "channel-1",
+            store=SimpleNamespace(status=lambda: {"connected": True, "user_id": "123456789",
                 "scopes": ["channel:manage:redemptions"]}),
             get_valid_access_token=lambda: "broadcaster-token",
         )
-        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-            broadcaster_user_id="channel-1", broadcaster_oauth=oauth)
+        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "123456789"),
+            broadcaster_user_id="123456789", broadcaster_oauth=oauth)
         runtime.native_twitch_adapter = adapter
         runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
         helix = SimpleNamespace(create_custom_reward=Mock(return_value={"id": "reward-new"}))
         runtime._get_native_twitch_helix_client = lambda: helix
-        self.assertEqual(runtime.create_twitch_custom_reward("channel-1",
+        self.assertEqual(runtime.create_twitch_custom_reward("123456789",
             {"title": "Bonus", "cost": 100}), {"id": "reward-new"})
-        helix.create_custom_reward.assert_called_once_with("channel-1", "broadcaster-token",
+        helix.create_custom_reward.assert_called_once_with("123456789", "broadcaster-token",
             {"title": "Bonus", "cost": 100})
-        oauth.store.status = lambda: {"connected": True, "user_id": "channel-1",
+        oauth.store.status = lambda: {"connected": True, "user_id": "123456789",
             "scopes": ["channel:read:redemptions"]}
         with self.assertRaises(PermissionError):
-            runtime.create_twitch_custom_reward("channel-1", {"title": "Bonus", "cost": 100})
+            runtime.create_twitch_custom_reward("123456789", {"title": "Bonus", "cost": 100})
         self.assertEqual(helix.create_custom_reward.call_count, 1)
         runtime.native_action_service.shutdown()
 
@@ -8875,28 +8876,28 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
 
         operations = (
             ("create_twitch_custom_reward", "create_custom_reward",
-             ("channel-1", {"title": "Bonus", "cost": 100}),
-             ("channel-1", "broadcaster-token", {"title": "Bonus", "cost": 100})),
+             ("123456789", {"title": "Bonus", "cost": 100}),
+             ("123456789", "broadcaster-token", {"title": "Bonus", "cost": 100})),
             ("update_twitch_custom_reward", "update_custom_reward",
-             ("channel-1", "reward-1", {"title": "Updated"}),
-             ("channel-1", "reward-1", "broadcaster-token", {"title": "Updated"})),
+             ("123456789", "reward-1", {"title": "Updated"}),
+             ("123456789", "reward-1", "broadcaster-token", {"title": "Updated"})),
             ("delete_twitch_custom_reward", "delete_custom_reward",
-             ("channel-1", "reward-1"),
-             ("channel-1", "reward-1", "broadcaster-token")),
+             ("123456789", "reward-1"),
+             ("123456789", "reward-1", "broadcaster-token")),
         )
         for runtime_method, helix_method, runtime_args, helix_args in operations:
             with self.subTest(operation=runtime_method):
                 runtime = self.make_runtime()
                 oauth = SimpleNamespace(
                     store=SimpleNamespace(status=lambda: {
-                        "connected": True, "user_id": "channel-1",
+                        "connected": True, "user_id": "123456789",
                         "scopes": ["channel:manage:redemptions"],
                     }),
                     get_valid_access_token=lambda: "broadcaster-token",
                 )
                 adapter = SimpleNamespace(
-                    identity=ProviderIdentity("twitch", "twitch", "channel-1"),
-                    broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+                    identity=ProviderIdentity("twitch", "twitch", "123456789"),
+                    broadcaster_user_id="123456789", broadcaster_oauth=oauth,
                 )
                 runtime.native_twitch_adapter = adapter
                 state = {"active": True}
