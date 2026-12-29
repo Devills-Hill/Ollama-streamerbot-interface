@@ -67,15 +67,15 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
         # Streamer.bot sends an RFC3339 timestamp, so validate that wire shape
         # before parsing it and requiring a real calendar/time value.
         if not re.fullmatch(
-            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
-            r"(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}"
+            r"(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})",
             first_message_timestamp,
         ):
             raise ValueError("FirstMessageTimestamp must be an RFC3339 timestamp.")
         try:
             parsed_timestamp = datetime.fromisoformat(
                 first_message_timestamp[:-1] + "+00:00"
-                if first_message_timestamp.endswith("Z")
+                if first_message_timestamp[-1:] in {"Z", "z"}
                 else first_message_timestamp
             )
         except ValueError as exc:
