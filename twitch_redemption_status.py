@@ -60,8 +60,8 @@ class TwitchRedemptionStatusStore:
         """Require canonical ASCII decimal Twitch account/reward identifiers."""
         return type(value) is str and re.fullmatch(r"[0-9]{1,64}", value) is not None
 
-    @staticmethod
-    def _compare_timestamps(incoming: str, previous: str) -> int | None:
+    @classmethod
+    def _compare_timestamps(cls, incoming: str, previous: str) -> int | None:
         """Compare timezone-aware ISO timestamps; return None when unordered."""
         if (not cls._valid_timestamp(incoming)
                 or not cls._valid_timestamp(previous)
@@ -69,9 +69,9 @@ class TwitchRedemptionStatusStore:
             return None
         try:
             def precise_value(value: str) -> tuple[datetime, Decimal]:
-                fraction = re.search(r"\\.([0-9]+)(?=(?:Z|[+-]))", value)
+                fraction = re.search(r"\.([0-9]+)(?=(?:Z|[+-]))", value)
                 fractional_seconds = Decimal("0." + fraction.group(1)) if fraction else Decimal(0)
-                whole_value = re.sub(r"\\.[0-9]+(?=(?:Z|[+-]))", "", value)
+                whole_value = re.sub(r"\.[0-9]+(?=(?:Z|[+-]))", "", value)
                 normalized = (whole_value[:-1] + "+00:00"
                               if whole_value.endswith("Z") else whole_value)
                 parsed = datetime.fromisoformat(normalized)
