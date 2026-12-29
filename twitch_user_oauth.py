@@ -120,7 +120,12 @@ def _atomic_private_json(path: Path, payload: dict[str, Any], max_bytes: int) ->
             pass
         finally:
             if directory_fd is not None:
-                os.close(directory_fd)
+                try:
+                    os.close(directory_fd)
+                except OSError:
+                    # Directory-fd cleanup must not report a failed token
+                    # write after the atomic replacement has succeeded.
+                    pass
     except Exception:
         try:
             os.unlink(temporary)
