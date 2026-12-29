@@ -182,7 +182,7 @@ def build_setup_overview(
         model_detail = "The llama.cpp health check timed out. Check that the local inference service is responsive, then refresh preflight."
     else:
         model_detail = "The local inference service is not ready. Check its status and selected GGUF model in Model Management, then refresh preflight."
-    # The standalone V2.0 runtime has no external Streamer.bot dependency.
+    # The standalone V2.0 runtime has no external automation-provider dependency.
     obs = obs if isinstance(obs, dict) else {}
     obs_configured = obs.get("configured") is True
     obs_configuration_valid = obs.get("configuration_valid") is not False
