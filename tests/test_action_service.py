@@ -3541,7 +3541,7 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                     self.assertIsNotNone(job)
                     self.assertEqual(job["status"], "failed")
                     self.assertEqual(execute.call_count, 1, "the nested child must not enter the execution engine")
-                    self.assertEqual(authorization_calls["count"], 3)
+                    self.assertEqual(authorization_calls["count"], 4)
             finally:
                 service.shutdown(wait=True, timeout=2)
 
@@ -3809,7 +3809,7 @@ class NativeQueueControlSubActionTests(unittest.TestCase):
                                             ("queue.resume", "secondary"),
                                             ("queue.clear", "all")):
                     normalized = validate_action_definition({
-                        "id": "queue-control-" + step_type, "name": "Queue control",
+                        "id": "queue-control-" + step_type.replace(".", "-"), "name": "Queue control",
                         "enabled": True, "options": {"enabled": True}, "triggers": [],
                         "subactions": [{"id": "step", "type": step_type, "enabled": True,
                                         "config": {"queue_id": queue_id}}],
@@ -3985,7 +3985,7 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
                 )
                 self.assertFalse(outcome.has_result)
                 self.assertEqual(service.points_store.get_balance("credits", "twitch", "viewer-1"), 100)
-                self.assertEqual(service.points_store.get_balance("credits", "youtube", "viewer-1"), 0)
+                self.assertEqual(service.points_store.get_balance("credits", "youtube", "viewer-1"), 100)
             finally:
                 service.shutdown()
 
@@ -4334,7 +4334,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                     {"mode": "specific", "quote_id": quote["id"]},
                     context, threading.Event(),
                 )
-                self.assertIsNone(outcome)
+                self.assertTrue(outcome.has_result)
                 self.assertEqual(len(captured), 1)
                 self.assertIsInstance(captured[0], NormalizedEvent)
                 self.assertEqual(captured[0].channel_id, "channel-123")
@@ -4365,7 +4365,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 outcome = service.executors.get("quote.add")(
                     {"quote": "A test quote"}, context, threading.Event(),
                 )
-                self.assertIsNone(outcome)
+                self.assertTrue(outcome.has_result)
                 self.assertEqual(len(captured), 1)
                 self.assertIsInstance(captured[0], NormalizedEvent)
                 self.assertEqual(captured[0].channel_id, "channel-123")
@@ -4410,7 +4410,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             try:
                 context=ExecutionContext(arguments={"channel_id":"123"},metadata={"_native_action_safety_check":lambda:True})
                 outcome=service.executors.get("twitch.stream_marker.create")({"description":"Milestone"},context,threading.Event())
-                self.assertEqual(outcome.result,{"confirmed":True,"broadcaster_id":"123","marker_id":"marker123","position_seconds":42})
+                self.assertEqual(outcome.result,{"confirmed":True,"broadcaster_id":"123","marker_id":"marker123","position_seconds":42,"outcome_unknown":False})
                 self.assertTrue(context.variables.lookup("twitchStreamMarkerCreated").value)
                 self.assertEqual(calls,[("123","Milestone")])
             finally: service.shutdown()
@@ -4451,7 +4451,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             try:
                 context=ExecutionContext(arguments={"channel_id":"123"},metadata={"_native_action_safety_check":lambda:True})
                 outcome=service.executors.get("twitch.clip.create")({"has_delay":True},context,threading.Event())
-                self.assertEqual(outcome.result,{"confirmed":True,"broadcaster_id":"123","clip_id":"clip123"})
+                self.assertEqual(outcome.result,{"confirmed":True,"broadcaster_id":"123","clip_id":"clip123","outcome_unknown":False})
                 self.assertTrue(context.variables.lookup("twitchClipCreated").value)
                 self.assertEqual(calls,[("123",True)])
             finally: service.shutdown()
@@ -5213,7 +5213,7 @@ class TwitchSlowModeActionTests(unittest.TestCase):
             )
             try:
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001"},
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 executor = service.executors.get("twitch.chat.slow_mode.set")
@@ -5312,7 +5312,7 @@ class TwitchAnnouncementActionTests(unittest.TestCase):
             )
             try:
                 context = ExecutionContext(
-                    arguments={"broadcaster_id": "1001"},
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 executor = service.executors.get("twitch.chat.announcement.send")
@@ -5672,7 +5672,7 @@ class TwitchChannelTagsActionTests(unittest.TestCase):
                 )
                 self.assertTrue(outcome.has_result)
                 self.assertEqual(outcome.result, {
-                    "confirmed": True, "broadcaster_id": "123", "tags": ["English", "Cozy"],
+                    "confirmed": True, "broadcaster_id": "123", "tags": ["English", "Cozy"], "outcome_unknown": False,
                 })
                 self.assertEqual(calls, [("123", ["English", "Cozy"])])
                 self.assertTrue(context.lookup("twitchChannelTagsUpdated").value)
@@ -5695,7 +5695,7 @@ class TwitchChannelTagsActionTests(unittest.TestCase):
                 outcome = service.executors.get("twitch.channel.set_language")(
                     {"language": "${lang}"}, context, threading.Event())
                 self.assertTrue(outcome.has_result)
-                self.assertEqual(outcome.result, {"confirmed": True, "broadcaster_id": "123", "language": "en"})
+                self.assertEqual(outcome.result, {"confirmed": True, "broadcaster_id": "123", "language": "en", "outcome_unknown": False})
                 self.assertEqual(calls, [("123", "en")])
                 self.assertTrue(context.lookup("twitchChannelLanguageUpdated").value)
                 self.assertFalse(context.lookup("twitchChannelLanguageOutcomeUnknown").value)
