@@ -70,6 +70,33 @@ class LlamaRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["timeout"], 12)
 
     @patch("llama_runtime.requests.post")
+    def test_completion_closes_rejected_response_before_compatibility_retry(self, post):
+        rejected = Mock()
+        rejected.status_code = 400
+        accepted = Mock()
+        accepted.status_code = 200
+        accepted.json.return_value = {"choices": [{"message": {"content": "Ready"}}]}
+        post.side_effect = [rejected, accepted]
+
+        result = llama_chat_completion(
+            "http://127.0.0.1:8081/v1",
+            "nr5-model",
+            [{"role": "user", "content": "Hello"}],
+            {},
+            5,
+        )
+
+        self.assertEqual(result["choices"][0]["message"]["content"], "Ready")
+        rejected.close.assert_called_once_with()
+        self.assertEqual(post.call_count, 2)
+        first_payload = post.call_args_list[0].kwargs["json"]
+        retry_payload = post.call_args_list[1].kwargs["json"]
+        self.assertIn("reasoning_effort", first_payload)
+        self.assertIn("chat_template_kwargs", first_payload)
+        self.assertNotIn("reasoning_effort", retry_payload)
+        self.assertNotIn("chat_template_kwargs", retry_payload)
+
+    @patch("llama_runtime.requests.post")
     def test_completion_allows_only_explicitly_trusted_internal_host(self, post):
         response = Mock()
         response.json.return_value = {"choices": [{"message": {"content": "Ready"}}]}
