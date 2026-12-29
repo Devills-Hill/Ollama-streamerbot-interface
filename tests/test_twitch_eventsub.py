@@ -27,6 +27,38 @@ from twitch_eventsub import (
 )
 
 
+class TwitchEventSubDispatchCoverageContractTests(unittest.TestCase):
+    def test_every_supported_event_family_is_explicitly_dispatched(self):
+        import inspect
+        import twitch_eventsub
+
+        dispatch_source = inspect.getsource(
+            twitch_eventsub.TwitchEventSubWebSocketClient._handle_frame
+        )
+        event_family_constants = (
+            "CHAT_MESSAGE_TYPE", "CHAT_NOTIFICATION_TYPE", "STREAM_EVENT_TYPES",
+            "AD_BREAK_BEGIN_TYPE", "BAN_EVENT_TYPES", "AUTOMOD_MESSAGE_EVENT_TYPES",
+            "FOLLOW_EVENT_TYPE", "RAID_EVENT_TYPE", "CHEER_EVENT_TYPE",
+            "HYPE_TRAIN_EVENT_TYPES", "POLL_EVENT_TYPES", "PREDICTION_EVENT_TYPES",
+            "GOAL_EVENT_TYPES", "CHANNEL_UPDATE_TYPE", "STREAM_MARKER_TYPE",
+            "SHOUTOUT_EVENT_TYPES", "CHAT_MESSAGE_MODERATION_EVENT_TYPES",
+            "CHAT_MESSAGE_DELETE_TYPE", "CHAT_CLEAR_EVENT_TYPES",
+            "WARNING_EVENT_TYPES", "UNBAN_REQUEST_EVENT_TYPES",
+            "SUSPICIOUS_USER_EVENT_TYPES", "SHIELD_MODE_EVENT_TYPES",
+            "VIP_EVENT_TYPES", "MODERATOR_ROLE_EVENT_TYPES",
+            "CHAT_SETTINGS_UPDATE_TYPE", "GUEST_STAR_EVENT_TYPES",
+            "SHARED_CHAT_EVENT_TYPES", "CHARITY_EVENT_TYPES",
+            "SUBSCRIPTION_EVENT_TYPES", "REWARD_REDEMPTION_TYPE",
+            "REWARD_REDEMPTION_UPDATE_TYPE",
+        )
+        for constant_name in event_family_constants:
+            with self.subTest(event_family=constant_name):
+                self.assertIn(constant_name, dispatch_source)
+                self.assertTrue(hasattr(twitch_eventsub, constant_name))
+
+
+
+
 class TwitchAdBreakEventSubTests(unittest.TestCase):
     def test_reward_redemption_subscription_rejects_unverified_scope_before_network(self):
         client = object.__new__(TwitchEventSubSubscriptionClient)
