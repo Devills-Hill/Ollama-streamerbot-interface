@@ -18,6 +18,16 @@ MAX_DELIVERIES = 10000
 _STATUSES = {"unfulfilled", "fulfilled", "canceled"}
 
 
+def _unique_json_object(pairs):
+    """Reject duplicate keys instead of silently accepting ambiguous durable state."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key.")
+        result[key] = value
+    return result
+
+
 class TwitchRedemptionStatusStore:
     """Persist latest status per broadcaster/redemption and dedupe update deliveries.
 
@@ -187,7 +197,7 @@ class TwitchRedemptionStatusStore:
             if fd >= 0:
                 os.close(fd)
         try:
-            data = json.loads(raw)
+            data = json.loads(raw, object_pairs_hook=_unique_json_object)
         except (json.JSONDecodeError, RecursionError, TypeError):
             raise ValueError("Redemption status state is invalid JSON.") from None
         if type(data) is not dict or type(data.get("schema_version")) is not int:
