@@ -1,3 +1,7 @@
+### P1 Commands & Redeems account-isolation regression — December 29, 2026
+- Added a focused test proving a saved command or reward profile scoped to one Twitch broadcaster cannot be dispatched by an event targeting another broadcaster. Both paths must reject before queue admission.
+- Test added but not executed; no test result is claimed.
+
 ### P1 Native Actions and Commands & Redeems audit — December 29, 2026
 - Reviewed the normalized Twitch command/reward admission boundary: commands require matching broadcaster/account identity, canonical channel-scoped command identity, verified actor ID/login and bounded role/context data. Reward dispatch uses the stable broadcaster-scoped redemption ID rather than the EventSub delivery ID, preventing duplicate execution on transport redelivery. Reward updates persist status without invoking the reward handler.
 - Reviewed Native Action trigger coverage tests: every EventSub event type exported by the Twitch provider is required to map into the normalized trigger vocabulary, and provider-specific triggers reject foreign-provider events.
