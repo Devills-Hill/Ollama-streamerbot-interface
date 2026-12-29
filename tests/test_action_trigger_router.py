@@ -8652,30 +8652,65 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
 
 
 class TwitchPredictionOutcomeContractTests(unittest.TestCase):
-    def _event(self, outcomes):
+    def _event(self, outcomes, event_type="channel.prediction.progress", **overrides):
+        data = {
+            "broadcaster_user_id": "100", "id": "prediction-1", "title": "Will it happen?",
+            "started_at": "2026-12-27T12:00:00Z", "locks_at": "2026-12-27T12:05:00Z",
+            "outcomes": outcomes,
+        }
+        data.update(overrides)
         return NormalizedEvent(
-            provider="twitch", platform="twitch", event_type="channel.prediction.progress",
+            provider="twitch", platform="twitch", event_type=event_type,
             channel_id="100", account_id="100", actor_id=None,
             occurred_at="2026-12-27T12:00:00Z", delivery_id="prediction-outcome-contract",
-            data={"broadcaster_user_id": "100", "outcomes": outcomes},
+            data=data,
         )
 
-    def test_prediction_requires_two_complete_unique_outcomes(self):
-        trigger = {"type": "channel.prediction", "config": {}}
-        complete = [
-            {"id": "yes", "title": "Yes", "channel_points": 12, "users": 3},
-            {"id": "no", "title": "No", "channel_points": 8, "users": 2},
+    def _outcomes(self):
+        return [
+            {"id": "yes", "title": "Yes", "color": "BLUE", "channel_points": 12, "users": 3},
+            {"id": "no", "title": "No", "color": "PINK", "channel_points": 8, "users": 2},
         ]
-        self.assertTrue(matches_trigger(trigger, self._event(complete)))
-        for outcomes in (
+
+    def test_prediction_accepts_eventsub_normalized_outcomes(self):
+        self.assertTrue(matches_trigger(
+            {"type": "channel.prediction", "config": {}}, self._event(self._outcomes())))
+
+    def test_prediction_rejects_malformed_or_noncanonical_outcomes(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        complete = self._outcomes()
+        invalid = (
             None, [], complete[:1],
             [complete[0], {**complete[1], "id": "yes"}],
             [{key: value for key, value in complete[0].items() if key != "users"}, complete[1]],
             [{**complete[0], "channel_points": True}, complete[1]],
+            [{**complete[0], "color": "GREEN"}, complete[1]],
             [{**complete[0], "extra": 1}, complete[1]],
-        ):
+            [{**complete[0], "channel_points": 2, "users": 3}, complete[1]],
+        )
+        for outcomes in invalid:
             with self.subTest(outcomes=outcomes):
                 self.assertFalse(matches_trigger(trigger, self._event(outcomes)))
+
+    def test_prediction_requires_ordered_lifecycle_timestamps(self):
+        trigger = {"type": "channel.prediction", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(
+            self._outcomes(), locks_at="2026-12-27T11:59:59Z")))
+        self.assertFalse(matches_trigger(trigger, self._event(
+            self._outcomes(), event_type="channel.prediction.lock",
+            locked_at="2026-12-27T12:04:59Z")))
+        self.assertTrue(matches_trigger(trigger, self._event(
+            self._outcomes(), event_type="channel.prediction.lock",
+            locked_at="2026-12-27T12:05:00Z")))
+        self.assertFalse(matches_trigger(trigger, self._event(
+            self._outcomes(), event_type="channel.prediction.end",
+            locked_at="2026-12-27T12:05:00Z", ended_at="2026-12-27T12:04:59Z",
+            winning_outcome_id="yes")))
+        self.assertTrue(matches_trigger(trigger, self._event(
+            self._outcomes(), event_type="channel.prediction.end",
+            locked_at="2026-12-27T12:05:00Z", ended_at="2026-12-27T12:06:00Z",
+            winning_outcome_id="yes")))
+
 
 class TwitchPollVotingPayloadValidationTests(unittest.TestCase):
     def _event(self, data):
