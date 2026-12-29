@@ -3083,7 +3083,8 @@ class ActionExecutionEngine:
                     outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
             elif step_type in {"logic.loop-break", "logic.loop-continue"}:
                 frames = context.metadata.get("_native_action_loop_frames")
-                if step.get("config", {}) != {} or not isinstance(frames, list) or not frames:
+                if (step.get("config", {}) != {} or not isinstance(frames, list)
+                        or not frames or not isinstance(frames[-1], dict)):
                     outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Loop control is only valid inside a While loop and accepts no configuration."
                 else:
                     frames[-1]["signal"] = "break" if step_type == "logic.loop-break" else "continue"
