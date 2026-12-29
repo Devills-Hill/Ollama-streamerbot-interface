@@ -2672,6 +2672,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             try:
                 delivery = sender(outbound)
                 if (not isinstance(delivery, DeliveryResult)
+                        or delivery.provider.casefold() != "twitch"
                         or delivery.platform.casefold() != outbound.platform.casefold()):
                     self._record_output_diagnostic(
                         diagnostic_kind, outbound.platform, "unknown",
@@ -3733,6 +3734,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 try:
                     delivery = sender(outbound)
                     if (not isinstance(delivery, DeliveryResult)
+                            or delivery.provider.casefold() != "twitch"
                             or delivery.platform.casefold() != platform.casefold()):
                         self._record_output_diagnostic(
                             output_kind, platform, "unknown",
@@ -6494,6 +6496,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 ),
                             ))
                             if (not isinstance(delivery, DeliveryResult)
+                                    or delivery.provider.casefold() != "twitch"
                                     or delivery.platform.casefold() != platform.casefold()):
                                 self._record_output_diagnostic(
                                     "chat", platform, "unknown", "provider_invalid_delivery_result",
