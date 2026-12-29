@@ -257,7 +257,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             "step_type": "action",
             "step_name": "Example",
             "state": "running",
-            "action_id": "action-1",
+            "action_id": "progress-validation",
             "depth": 0,
             "step_started_at_monotonic": time.monotonic(),
         }
