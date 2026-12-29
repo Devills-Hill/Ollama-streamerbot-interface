@@ -728,12 +728,7 @@ class NativeActionTriggerRouter:
                 if (not isinstance(value, str) or not value.strip()
                         or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
                     return False
-            if "followed_at" in event.data and (
-                    not isinstance(event.data["followed_at"], str)
-                    or len(event.data["followed_at"]) > 64
-                    or not re.fullmatch(
-                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
-                        event.data["followed_at"], flags=re.ASCII)):
+            if not _is_rfc3339_timestamp(event.data.get("followed_at")):
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
