@@ -3256,6 +3256,45 @@ class TwitchEventSubReconnectBackoffStabilityTests(unittest.TestCase):
 
 
 class TwitchEventSubCleanCloseBackoffTests(unittest.TestCase):
+    def test_short_clean_session_close_uses_reconnect_backoff(self):
+        delays = []
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=FakeSubscriptionClient(),
+                    on_event=lambda event: True,
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    clock=lambda: 100.0,
+                    sleeper=self._sleep,
+                )
+                self.connect_count = 0
+            def _sleep(self, delay):
+                delays.append(delay)
+                self._stop.set()
+            def _connect(self, url):
+                self.connect_count += 1
+                return FakeSocket()
+            def _welcome(self, sock, **kwargs):
+                return ("short-session", 10)
+            def _subscribe(self, session_id):
+                with self._status_lock:
+                    self._session_id = session_id
+                    self._session_generation += 1
+                    self._session_ready = True
+            def _session_is_ready(self, session_id, generation):
+                return True
+            def _set_state(self, state, detail="", **kwargs):
+                return True
+            def _serve(self, sock):
+                return None
+
+        client = Worker()
+        with patch("twitch_eventsub.random.random", return_value=0.0):
+            client._run()
+        self.assertEqual(client.connect_count, 1)
+        self.assertEqual(delays, [1.0])
+
     def test_stable_session_clean_close_resets_reconnect_backoff(self):
         delays = []
         clock = [0.0]
