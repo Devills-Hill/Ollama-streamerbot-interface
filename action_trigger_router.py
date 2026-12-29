@@ -590,7 +590,7 @@ class NativeActionTriggerRouter:
                 return False
             try:
                 started_at_dt = datetime.fromisoformat(
-                    started_at.replace("Z", "+00:00"))
+                    started_at[:-1] + "+00:00" if started_at[-1:] in {"Z", "z"} else started_at)
             except ValueError:
                 return False
             for key in ("cooldown_ends_at", "target_cooldown_ends_at"):
@@ -601,7 +601,7 @@ class NativeActionTriggerRouter:
                             return False
                         try:
                             cooldown_dt = datetime.fromisoformat(
-                                cooldown.replace("Z", "+00:00"))
+                                cooldown[:-1] + "+00:00" if cooldown[-1:] in {"Z", "z"} else cooldown)
                         except ValueError:
                             return False
                         if cooldown_dt < started_at_dt:
