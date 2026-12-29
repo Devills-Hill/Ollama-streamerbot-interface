@@ -3218,6 +3218,51 @@ class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
         self.assertNotIn(("follows", "channel.follow"), client._optional_retry_state)
 
 
+class TwitchEventSubRevocationFamilyIndexTests(unittest.TestCase):
+    def test_every_optional_revocation_type_has_exactly_one_health_family(self):
+        import twitch_eventsub as eventsub
+
+        expected = {
+            eventsub.CHAT_NOTIFICATION_TYPE: "chat_notifications",
+            eventsub.FOLLOW_EVENT_TYPE: "follows",
+            eventsub.RAID_EVENT_TYPE: "raids",
+            **{item: "stream_lifecycle" for item in eventsub.STREAM_EVENT_TYPES},
+            eventsub.REWARD_REDEMPTION_TYPE: "reward_redemptions",
+            eventsub.REWARD_REDEMPTION_UPDATE_TYPE: "reward_redemptions",
+            **{item: "channel_subscriptions" for item in eventsub.SUBSCRIPTION_EVENT_TYPES},
+            **{item: "automod_messages" for item in eventsub.AUTOMOD_MESSAGE_EVENT_TYPES},
+            **{item: "moderation" for item in eventsub.BAN_EVENT_TYPES},
+            eventsub.AD_BREAK_BEGIN_TYPE: "ad_breaks",
+            **{item: "moderator_roles" for item in eventsub.MODERATOR_ROLE_EVENT_TYPES},
+            **{item: "vips" for item in eventsub.VIP_EVENT_TYPES},
+            **{item: "shield_mode" for item in eventsub.SHIELD_MODE_EVENT_TYPES},
+            **{item: "suspicious_users" for item in eventsub.SUSPICIOUS_USER_EVENT_TYPES},
+            **{item: "unban_requests" for item in eventsub.UNBAN_REQUEST_EVENT_TYPES},
+            **{item: "warnings" for item in eventsub.WARNING_EVENT_TYPES},
+            **{item: "chat_clears" for item in eventsub.CHAT_CLEAR_EVENT_TYPES},
+            eventsub.CHAT_MESSAGE_DELETE_TYPE: "chat_message_delete",
+            **{item: "chat_message_moderation" for item in eventsub.CHAT_MESSAGE_MODERATION_EVENT_TYPES},
+            eventsub.CHAT_SETTINGS_UPDATE_TYPE: "chat_settings",
+            **{item: "shared_chat" for item in eventsub.SHARED_CHAT_EVENT_TYPES},
+            **{item: "guest_star" for item in eventsub.GUEST_STAR_EVENT_TYPES},
+            **{item: "shoutouts" for item in eventsub.SHOUTOUT_EVENT_TYPES},
+            eventsub.STREAM_MARKER_TYPE: "stream_markers",
+            eventsub.CHANNEL_UPDATE_TYPE: "channel_updates",
+            **{item: "charity" for item in eventsub.CHARITY_EVENT_TYPES},
+            **{item: "goals" for item in eventsub.GOAL_EVENT_TYPES},
+            **{item: "predictions" for item in eventsub.PREDICTION_EVENT_TYPES},
+            **{item: "polls" for item in eventsub.POLL_EVENT_TYPES},
+            eventsub.CHEER_EVENT_TYPE: "cheers",
+            **{item: "hype_train" for item in eventsub.HYPE_TRAIN_EVENT_TYPES},
+        }
+        self.assertEqual(eventsub.EVENTSUB_REVOCATION_FAMILY_BY_TYPE, expected)
+        self.assertEqual(
+            set(expected.values()),
+            set(eventsub.BROADCASTER_EVENTSUB_HEALTH_FAMILIES),
+        )
+        self.assertNotIn(eventsub.CHAT_MESSAGE_TYPE, expected)
+
+
 class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
     def test_aggregate_health_inventory_tracks_every_subscribed_optional_family(self):
         import ast
