@@ -5308,3 +5308,11 @@ class NativeActionService:
 - Reworked the regression to deliver both stale `stopped` and `connected` callbacks plus a stale event from generation 1 while generation 2 is active, then verify the current connection/session is unchanged and generation-2 event admission still works.
 - This is a test-contract correction; host verification is pending and no live Twitch connection is claimed.
 - Commit: 02acc2f (tests).
+
+
+### P1 Runtime lifecycle regressions migrated off retired Streamer.bot callback — December 29, 2026
+
+- Follow-up source search found three more runtime tests calling the removed `_connection_status` method. Updated the status-callback failure test, reconnect/session invalidation test, and in-flight event-reaction connection-loss test to exercise `_native_twitch_status`, which is the current native EventSub lifecycle boundary.
+- The stale-generation regression separately verifies old adapter callbacks and queued events cannot mutate the replacement connection.
+- These are test-contract updates only; host test execution is pending and no live Twitch delivery is claimed.
+- Commits: 02acc2f and be0861b (tests).
