@@ -32,5 +32,5 @@ def reply_target_login(reply: Any) -> str:
 
 
 def resolve_bot_login(configured_login: Any, authenticated_login: Any = None) -> str:
-    """Resolve the configured chat bot; broadcaster OAuth identity is not a bot identity."""
-    return normalize_bot_login(configured_login)
+    """Prefer the configured bot login, then use the authenticated bot account identity."""
+    return normalize_bot_login(configured_login) or normalize_bot_login(authenticated_login)
