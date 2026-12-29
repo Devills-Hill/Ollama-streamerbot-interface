@@ -1109,15 +1109,28 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(all(len(item) <= 450 for item in calls))
 
     def test_native_command_permissions_require_normalized_role_evidence(self):
-        resolver = HeadlessChatbotRuntime._resolve_native_command_permission
-        self.assertTrue(resolver("everyone", {}))
-        self.assertTrue(resolver("subscriber", {"roles": ["subscriber"]}))
-        self.assertTrue(resolver("vip", {"roles": ["vip"]}))
-        self.assertTrue(resolver("moderator", {"roles": ["moderator"]}))
-        self.assertTrue(resolver("broadcaster", {"roles": ["broadcaster"]}))
-        self.assertFalse(resolver("moderator", {}))
-        self.assertFalse(resolver("vip", {"roles": ["subscriber"]}))
-        self.assertFalse(resolver("broadcaster", {"roles": ["moderator"]}))
+        runtime = self.make_runtime()
+
+        class ConnectedAdapter:
+            is_connected = True
+
+        runtime.native_twitch_adapter = ConnectedAdapter()
+        runtime._runtime_start_settings = {
+            "provider_mode": "native_twitch",
+            "twitch_broadcaster_user_id": "12345",
+        }
+        try:
+            resolver = runtime._resolve_native_command_permission
+            base = {"kind": "command", "channel": "12345", "user_id": "67890"}
+            self.assertTrue(resolver("everyone", {}))
+            self.assertTrue(resolver("subscriber", {**base, "roles": ["subscriber"]}))
+            self.assertTrue(resolver("vip", {**base, "roles": ["vip"]}))
+            self.assertTrue(resolver("moderator", {**base, "roles": ["moderator"]}))
+            self.assertFalse(resolver("moderator", {**base, "roles": []}))
+            self.assertFalse(resolver("vip", {**base, "roles": ["subscriber"]}))
+            self.assertFalse(resolver("broadcaster", {**base, "roles": ["moderator"]}))
+        finally:
+            runtime.native_action_service.shutdown()
 
     def test_native_command_permission_rejects_broadcaster_badge_for_other_actor(self):
         runtime = self.make_runtime()
