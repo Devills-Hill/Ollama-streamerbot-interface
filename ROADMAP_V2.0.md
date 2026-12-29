@@ -7035,3 +7035,7 @@
 - Added a reconnect regression test that reconciles both required chat and a revoked optional follow contract, then verifies both audit records survive and are resolved. Test added, not executed.
 
 - Reconnect-time optional revocation resolutions are persisted immediately, so a process restart after subscription restoration does not resurrect stale active warnings.
+
+### EventSub handoff diagnostics after fresh-session recovery
+- Fixed stale handoff diagnostics: after a failed reconnect handoff, the worker falls back to Twitch's fresh EventSub endpoint and completes full subscription reconciliation. Once that fresh session is confirmed connected, `last_handoff_error` is now cleared. The cumulative `handoff_failure_count` remains intact as historical reliability telemetry.
+- Added regression assertions to the existing failed-handoff/fresh-session recovery test. Test added, not executed.
