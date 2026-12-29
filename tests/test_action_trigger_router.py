@@ -8601,6 +8601,15 @@ class TwitchHypeTrainPayloadScopeRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.hype_train", "config": {}}
         self.assertFalse(matches_trigger(trigger, self._event({"expires_at": "later"})))
 
+    def test_hype_train_accepts_valid_rfc3339_offset_timestamps(self):
+        trigger = {"type": "channel.hype_train", "config": {}}
+        event = self._event({
+            "started_at": "2026-12-27T13:00:00+01:00",
+            "expires_at": "2026-12-27T13:05:00+01:00",
+            "cooldown_end_time": "2026-12-27T13:10:00+01:00",
+        })
+        self.assertTrue(matches_trigger(trigger, event))
+
     def test_hype_train_accepts_valid_scoped_progress(self):
         trigger = {"type": "channel.hype_train", "config": {"minimum_level": 2}}
         self.assertTrue(matches_trigger(trigger, self._event()))
