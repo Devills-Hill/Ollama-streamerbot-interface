@@ -2996,8 +2996,13 @@ class ActionExecutionEngine:
             pending = [iter(islice(items, start_index, None))]
             visited = 0
             recorded = 0
-            remaining = max(0, self.max_steps - counter[0] - len(records))
-            while pending and visited < remaining and recorded < remaining:
+            # Executed steps already have records, so subtracting both the
+            # execution counter and record count double-charges the same work.
+            # Keep traversal and output budgets separate: comments consume visits,
+            # while only emitted skipped records consume the result-record budget.
+            visit_budget = max(0, self.max_steps - counter[0])
+            record_budget = max(0, self.max_steps - len(records))
+            while pending and visited < visit_budget and recorded < record_budget:
                 try:
                     item = next(pending[-1])
                 except StopIteration:
